@@ -42,6 +42,7 @@ function validateJourney(doc: unknown) {
 const MINIMAL_VALID_JOURNEY = {
   id: 'onboarding',
   scope: 'soul',
+  declaredAt: '2026-05-04',
   states: [
     { id: 'start', terminal: false },
     { id: 'done', terminal: true, successState: true },
@@ -352,5 +353,23 @@ describe('v0.4 success metric fields', () => {
 
   it('rejects a negative ratio', () => {
     expect(validateJourney(withMetric({ ...RATIO, target: -0.1 })).valid).toBe(false);
+  });
+});
+
+// ── AISDLC-1403: declaredAt (RFC-0018 v0.4.1 §5.2) ─────────────────────────────
+
+describe('journey.v1 declaredAt (AISDLC-1403)', () => {
+  it('requires declaredAt', () => {
+    const { declaredAt: _omit, ...legacy } = MINIMAL_VALID_JOURNEY;
+    const { valid, errors } = validateJourney(legacy);
+    expect(valid).toBe(false);
+    expect(JSON.stringify(errors)).toContain('declaredAt');
+  });
+
+  it('requires a YYYY-MM-DD date', () => {
+    expect(
+      validateJourney({ ...MINIMAL_VALID_JOURNEY, declaredAt: '2026-05-04T00:00:00Z' }).valid,
+    ).toBe(false);
+    expect(validateJourney(MINIMAL_VALID_JOURNEY).valid).toBe(true);
   });
 });

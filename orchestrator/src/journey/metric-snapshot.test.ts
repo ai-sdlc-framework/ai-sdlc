@@ -29,6 +29,18 @@ import {
   ERHO5_MULTIPLIERS,
   AUDIT_CADENCE_STRICTNESS,
   GRACE_POLICY_STRICTNESS,
+  computeJourneyAuditDue,
+  computeJourneyAuditOverdue,
+  validateAccessibilityAudit,
+  matchesReleaseTagPattern,
+  findJourneyReleaseDates,
+  findJourneyMergeDates,
+  accessibilityPostureCadences,
+  addMonths,
+  DEFAULT_RELEASE_TAG_PATTERN,
+  DEFAULT_ACCESSIBILITY_REGIMES,
+  type AccessibilityAudit,
+  type ComputeJourneyAuditDueOptions,
   type MetricSnapshot,
   type AuditCadence,
   type AuditOverdueGracePolicy,
@@ -650,3 +662,369 @@ describe('exported constants', () => {
 // @ai-sdlc/reference, not @ai-sdlc/orchestrator. The round-trip tests there
 // cover: accept well-formed, reject missing-required, reject wrong apiVersion const,
 // reject metricId pattern violations, and reject unknown properties.
+
+// ── AISDLC-1403: audit due dates per cadence (RFC-0018 OQ-6 v0.4 + v0.4.1) ──
+
+const J = 'acme/onboarding';
+const STATES = ['arrived', 'profile', 'done'] as const;
+const DECLARED = '2025-01-01';
+
+function audit(
+  auditedAt: string,
+  statesCovered?: string[],
+  journey: string = J,
+): AccessibilityAudit {
+  return {
+    apiVersion: 'ai-sdlc.io/v1alpha1',
+    kind: 'AccessibilityAudit',
+    metadata: { journey },
+    spec: {
+      auditedAt,
+      scope: statesCovered ? 'partial' : 'full',
+      ...(statesCovered ? { statesCovered } : {}),
+      auditor: 'Acme Accessibility Team',
+      reportUrl: 'https://example.com/vpat.pdf',
+    },
+  };
+}
+
+function due(
+  overrides: Partial<ComputeJourneyAuditDueOptions> & Pick<ComputeJourneyAuditDueOptions, 'now'>,
+) {
+  return computeJourneyAuditDue({
+    journey: J,
+    states: STATES,
+    declaredAt: DECLARED,
+    auditCadence: 'annually',
+    audits: [],
+    ...overrides,
+  });
+}
+
+function overdue(
+  overrides: Partial<ComputeJourneyAuditDueOptions> & Pick<ComputeJourneyAuditDueOptions, 'now'>,
+) {
+  return computeJourneyAuditOverdue({
+    soulId: 'acme',
+    journeyId: 'onboarding',
+    journey: J,
+    states: STATES,
+    declaredAt: DECLARED,
+    auditCadence: 'annually',
+    audits: [],
+    ...overrides,
+  });
+}
+
+describe('validateAccessibilityAudit (AISDLC-1403 AC #1)', () => {
+  const journey = { uri: J, states: STATES };
+
+  it('accepts a full audit and a partial audit over declared states', () => {
+    expect(validateAccessibilityAudit(audit('2026-01-01'), journey)).toEqual([]);
+    expect(validateAccessibilityAudit(audit('2026-01-01', ['profile']), journey)).toEqual([]);
+  });
+
+  it('rejects a statesCovered id that is not a state of the journey', () => {
+    const problems = validateAccessibilityAudit(audit('2026-01-01', ['profile', 'cart']), journey);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("covers state 'cart'");
+  });
+
+  it('rejects a partial audit without statesCovered and an audit for another journey', () => {
+    const partial: AccessibilityAudit = {
+      ...audit('2026-01-01'),
+      metadata: { journey: 'acme/checkout' },
+      spec: { ...audit('2026-01-01').spec, scope: 'partial' },
+    };
+    const problems = validateAccessibilityAudit(partial, journey);
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toContain("names journey 'acme/checkout'");
+    expect(problems[1]).toContain('no statesCovered');
+  });
+});
+
+describe('computeJourneyAuditDue — due date per cadence (AISDLC-1403 AC #3)', () => {
+  it('annually: due 12 months after the last audit; days overdue walk the graduated tiers', () => {
+    const audits = [audit('2025-06-01')];
+    const steps: [string, number, string, number][] = [
+      ['2026-05-31T12:00:00Z', -1, 'warn', 1.0],
+      ['2026-06-01T00:00:00Z', 0, 'warn', 1.0],
+      ['2026-07-01T00:00:00Z', 30, 'reduced-25', 0.75],
+      ['2026-07-31T00:00:00Z', 60, 'reduced-50', 0.5],
+      ['2026-08-30T00:00:00Z', 90, 'effective-block', 0],
+    ];
+    for (const [now, days, impact, multiplier] of steps) {
+      const r = overdue({ audits, now });
+      expect(r.due.dueDate).toBe('2026-06-01');
+      expect(r.due.daysOverdue).toBe(days);
+      expect(r.overdue.impact).toBe(impact);
+      expect(r.overdue.erho5Multiplier).toBe(multiplier);
+    }
+    expect(overdue({ audits, now: '2026-05-31T00:00:00Z' }).overdue.decision).toBeNull();
+    expect(overdue({ audits, now: '2026-08-30T00:00:00Z' }).overdue.decision).toBe(
+      'journey-audit-overdue-blocking',
+    );
+  });
+
+  it('quarterly: due 3 months after the last audit', () => {
+    const r = overdue({
+      auditCadence: 'quarterly',
+      audits: [audit('2026-01-15')],
+      now: '2026-05-15T00:00:00Z',
+    });
+    expect(r.due.dueDate).toBe('2026-04-15');
+    expect(r.due.daysOverdue).toBe(30);
+    expect(r.overdue.decision).toBe('journey-audit-overdue-graduated');
+  });
+
+  it('release-gated: due on the date of a release that ships targeting work', () => {
+    const r = overdue({
+      auditCadence: 'release-gated',
+      audits: [audit('2026-01-01')],
+      tags: [{ name: 'v1.0.0', createdAt: '2026-03-01T10:00:00Z' }],
+      merges: [{ mergedAt: '2026-02-20T09:00:00Z', targetedJourneys: [J] }],
+      now: '2026-05-30T00:00:00Z',
+    });
+    expect(r.due.dueDate).toBe('2026-03-01');
+    expect(r.due.obligations[0]).toMatchObject({ reason: 'release', source: 'journey' });
+    expect(r.due.daysOverdue).toBe(90);
+    expect(r.overdue.impact).toBe('effective-block');
+  });
+
+  it('continuous: due on the date each targeting change merges', () => {
+    const r = overdue({
+      auditCadence: 'continuous',
+      audits: [audit('2026-01-01')],
+      merges: [
+        { mergedAt: '2026-04-01T15:00:00Z', targetedJourneys: [J] },
+        { mergedAt: '2026-04-20T15:00:00Z', targetedJourneys: ['acme/checkout'] },
+      ],
+      now: '2026-05-01T00:00:00Z',
+    });
+    expect(r.due.dueDate).toBe('2026-04-01');
+    expect(r.due.obligations.filter((o) => o.reason === 'merge')).toHaveLength(1);
+    expect(r.due.daysOverdue).toBe(30);
+    expect(r.overdue.impact).toBe('reduced-25');
+  });
+
+  it('an audit on or after a release or merge date clears it', () => {
+    const r = due({
+      auditCadence: 'continuous',
+      audits: [audit('2026-04-01', ['profile'])],
+      merges: [{ mergedAt: '2026-04-01T15:00:00Z', targetedJourneys: [J] }],
+      now: '2026-05-01T00:00:00Z',
+    });
+    expect(r.obligations.map((o) => o.reason)).toEqual(['full-audit-interval']);
+  });
+
+  it('ignores audits dated after today and audits of other journeys', () => {
+    const r = due({
+      audits: [audit('2026-03-01'), audit('2025-12-01', undefined, 'acme/checkout')],
+      now: '2026-02-01T00:00:00Z',
+    });
+    expect(r.dueDate).toBe('2026-01-01');
+    expect(r.daysOverdue).toBe(31);
+  });
+
+  it('falls due even for a journey with no states', () => {
+    expect(due({ states: [], now: '2025-01-02T00:00:00Z' }).dueDate).toBe('2026-01-01');
+  });
+});
+
+describe('computeJourneyAuditDue — partial and full audits (AISDLC-1403 AC #4)', () => {
+  it('a partial audit clears due dates only for the states it covers', () => {
+    const r = due({
+      auditCadence: 'quarterly',
+      audits: [audit('2026-01-01'), audit('2026-03-01', ['arrived'])],
+      now: '2026-04-10T00:00:00Z',
+    });
+    expect(r.dueDate).toBe('2026-04-01');
+    expect(r.daysOverdue).toBe(9);
+    expect(r.obligations.map((o) => [o.dueDate, o.states])).toEqual([
+      ['2026-04-01', ['profile', 'done']],
+      ['2026-06-01', ['arrived']],
+    ]);
+  });
+
+  it('a full audit clears all due dates', () => {
+    const r = due({
+      auditCadence: 'quarterly',
+      audits: [audit('2026-01-01'), audit('2026-03-01')],
+      now: '2026-04-10T00:00:00Z',
+    });
+    expect(r.dueDate).toBe('2026-06-01');
+    expect(r.daysOverdue).toBeLessThan(0);
+    expect(r.obligations).toHaveLength(1);
+  });
+
+  for (const cadence of ['release-gated', 'continuous'] as const) {
+    it(`${cadence}: a full audit falls due 12 months after the last full one despite partials`, () => {
+      const r = due({
+        auditCadence: cadence,
+        audits: [
+          audit('2025-03-01'),
+          audit('2025-09-01', ['profile']),
+          audit('2026-02-15', ['done']),
+        ],
+        tags: [
+          { name: 'v1.1.0', createdAt: '2025-08-30T00:00:00Z' },
+          { name: 'v1.2.0', createdAt: '2026-02-14T00:00:00Z' },
+        ],
+        merges: [
+          { mergedAt: '2025-08-29T00:00:00Z', targetedJourneys: [J] },
+          { mergedAt: '2026-02-13T00:00:00Z', targetedJourneys: [J] },
+        ],
+        now: '2026-03-31T00:00:00Z',
+      });
+      expect(r.obligations.map((o) => o.reason)).toEqual(['full-audit-interval']);
+      expect(r.dueDate).toBe('2026-03-01');
+      expect(r.daysOverdue).toBe(30);
+      expect(r.obligations[0].states).toEqual([...STATES]);
+    });
+  }
+});
+
+describe('computeJourneyAuditDue — new journey grace (AISDLC-1403 AC #5)', () => {
+  for (const auditCadence of ['annually', 'quarterly', 'release-gated', 'continuous'] as const) {
+    it(`${auditCadence}: not overdue on its declaredAt date with no audit`, () => {
+      const r = overdue({
+        auditCadence,
+        declaredAt: '2026-05-04',
+        tags: [{ name: 'v2.0.0', createdAt: '2026-05-04T08:00:00Z' }],
+        merges: [{ mergedAt: '2026-05-04T07:00:00Z', targetedJourneys: [J] }],
+        now: '2026-05-04T18:00:00Z',
+      });
+      expect(r.due.daysOverdue).toBeLessThan(0);
+      expect(r.overdue.decision).toBeNull();
+      expect(r.overdue.erho5Multiplier).toBe(1);
+    });
+  }
+});
+
+describe('release detection from releaseTagPattern (AISDLC-1403 AC #6)', () => {
+  it(`default '${DEFAULT_RELEASE_TAG_PATTERN}' matches v1.2.0 but not nightly-1`, () => {
+    expect(matchesReleaseTagPattern('v1.2.0')).toBe(true);
+    expect(matchesReleaseTagPattern('nightly-1')).toBe(false);
+    expect(matchesReleaseTagPattern('release-1.0', 'release-?.*')).toBe(true);
+    expect(matchesReleaseTagPattern('release-10.0', 'release-?.?')).toBe(false);
+  });
+
+  const merges = [{ mergedAt: '2026-03-01T00:00:00Z', targetedJourneys: [J] }];
+
+  it('a v1.2.0 tag is a release for a release-gated journey', () => {
+    const tags = [{ name: 'v1.2.0', createdAt: '2026-03-05T00:00:00Z' }];
+    expect(findJourneyReleaseDates({ journey: J, tags, merges })).toEqual(['2026-03-05']);
+    const r = due({
+      auditCadence: 'release-gated',
+      audits: [audit('2026-01-01')],
+      tags,
+      merges,
+      now: '2026-03-10T00:00:00Z',
+    });
+    expect(r.dueDate).toBe('2026-03-05');
+    expect(r.daysOverdue).toBe(5);
+  });
+
+  it('a nightly-1 tag is not a release', () => {
+    const tags = [{ name: 'nightly-1', createdAt: '2026-03-05T00:00:00Z' }];
+    expect(findJourneyReleaseDates({ journey: J, tags, merges })).toEqual([]);
+    const r = due({ auditCadence: 'release-gated', tags, merges, now: '2026-03-10T00:00:00Z' });
+    expect(r.obligations.map((o) => o.reason)).toEqual(['full-audit-interval']);
+  });
+
+  it('a release whose merges do not target the journey sets no due date', () => {
+    const tags = [
+      { name: 'v1.0.0', createdAt: '2026-02-01T00:00:00Z' },
+      { name: 'v1.1.0', createdAt: '2026-04-01T00:00:00Z' },
+      { name: 'bad-date', createdAt: 'not-a-date' },
+    ];
+    const mixed = [
+      { mergedAt: '2026-01-15T00:00:00Z', targetedJourneys: [J] },
+      { mergedAt: '2026-03-15T00:00:00Z', targetedJourneys: ['acme/checkout'] },
+      { mergedAt: 'not-a-date', targetedJourneys: [J] },
+    ];
+    expect(findJourneyReleaseDates({ journey: J, tags, merges: mixed })).toEqual(['2026-02-01']);
+    expect(findJourneyMergeDates({ journey: J, merges: mixed })).toEqual(['2026-01-15']);
+  });
+});
+
+describe('posture cadences filtered by accessibility regime (AISDLC-1403 AC #7)', () => {
+  const annualJourney = {
+    auditCadence: 'annually' as const,
+    audits: [audit('2026-01-01')],
+    merges: [{ mergedAt: '2026-05-01T00:00:00Z', targetedJourneys: [J] }],
+    now: '2026-05-31T00:00:00Z',
+  };
+
+  it('defaults to the six accessibility regimes', () => {
+    expect(DEFAULT_ACCESSIBILITY_REGIMES).toEqual([
+      'Section-508',
+      'EN-301-549',
+      'EAA',
+      'ADA-Title-II',
+      'ADA-Title-III',
+      'AODA',
+    ]);
+  });
+
+  it('an EN-301-549 posture with continuous tightens an annually journey', () => {
+    const postureCadences = accessibilityPostureCadences({
+      regimes: [{ id: 'EN-301-549', auditFrequency: 'continuous' }],
+    });
+    expect(postureCadences).toEqual(['continuous']);
+    const r = due({ ...annualJourney, postureCadences });
+    expect(r.dueDate).toBe('2026-05-01');
+    expect(r.daysOverdue).toBe(30);
+    expect(r.obligations[0]).toMatchObject({ source: 'posture', reason: 'merge' });
+  });
+
+  it('a SOC2 posture with continuous does not', () => {
+    const postureCadences = accessibilityPostureCadences({
+      regimes: [{ id: 'SOC2-T2', auditFrequency: 'continuous' }],
+    });
+    expect(postureCadences).toEqual([]);
+    const r = due({ ...annualJourney, postureCadences });
+    expect(r.dueDate).toBe('2027-01-01');
+    expect(r.daysOverdue).toBeLessThan(0);
+  });
+
+  it('an org-added regime id in accessibilityRegimes does', () => {
+    const regimes = [{ id: 'ACME-A11Y-POLICY', auditFrequency: 'continuous' as const }];
+    expect(accessibilityPostureCadences({ regimes })).toEqual([]);
+    const postureCadences = accessibilityPostureCadences({
+      regimes,
+      accessibilityRegimes: ['ACME-A11Y-POLICY'],
+    });
+    expect(due({ ...annualJourney, postureCadences }).dueDate).toBe('2026-05-01');
+  });
+
+  it('maps annual to annually and on-demand to no due date', () => {
+    expect(
+      accessibilityPostureCadences({
+        regimes: [
+          { id: 'Section-508', auditFrequency: 'annual' },
+          { id: 'EAA', auditFrequency: 'on-demand' },
+          { id: 'AODA' },
+        ],
+      }),
+    ).toEqual(['annually']);
+    // An annual posture on a quarterly journey: the earlier date (quarterly) wins.
+    const r = due({
+      auditCadence: 'quarterly',
+      postureCadences: ['annually'],
+      audits: [audit('2026-01-01')],
+      now: '2026-02-01T00:00:00Z',
+    });
+    expect(r.dueDate).toBe('2026-04-01');
+    expect(r.obligations.map((o) => o.source)).toEqual(['journey', 'posture']);
+  });
+});
+
+describe('addMonths', () => {
+  it('clamps to the last day of the target month and crosses years', () => {
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2024-01-31', 1)).toBe('2024-02-29');
+    expect(addMonths('2025-11-30', 3)).toBe('2026-02-28');
+    expect(addMonths('2025-06-15', 12)).toBe('2026-06-15');
+  });
+});

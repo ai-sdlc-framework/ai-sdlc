@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1403
 title: 'Journey accessibility audits fall due per cadence from operator-recorded audits'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23'
 labels:
@@ -46,11 +46,11 @@ priority: medium
 
 ## Acceptance Criteria
 
-- [ ] #1 Schema tests: `AccessibilityAudit` without `auditor` or `reportUrl` fails; `scope: partial` without `statesCovered` fails; a `statesCovered` id that isn't a state of the journey fails.
-- [ ] #2 Tests: a journey without `declaredAt` fails to load with the migration message; a future `declaredAt` fails; the comparator fails a PR that changes `declaredAt` on an existing journey and passes one that adds a new journey.
-- [ ] #3 Tests for each cadence: the due date is computed from the last audit, and days overdue feed the existing warn / -25% / -50% / block thresholds.
-- [ ] #4 Tests: a partial audit clears due dates only for the states it covers, and a full audit clears all. For `release-gated` and `continuous`, a full audit falls due 12 months after the last full one even with partial audits in between.
-- [ ] #5 Test: a newly declared journey with no audit is not overdue on its `declaredAt` date.
-- [ ] #6 Tests: under the default `v*` pattern, a `v1.2.0` tag is a release for a `release-gated` journey and a `nightly-1` tag isn't. A release whose merges don't target the journey sets no due date.
-- [ ] #7 Tests: an `EN-301-549` posture with `auditFrequency: continuous` tightens an `annually` journey. A `SOC2` posture with `continuous` doesn't. An org-added regime id in `accessibilityRegimes` does.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Schema tests: `AccessibilityAudit` without `auditor` or `reportUrl` fails; `scope: partial` without `statesCovered` fails; a `statesCovered` id that isn't a state of the journey fails.
+- [x] #2 Tests: a journey without `declaredAt` fails to load with the migration message; a future `declaredAt` fails; the comparator fails a PR that changes `declaredAt` on an existing journey and passes one that adds a new journey.
+- [x] #3 Tests for each cadence: the due date is computed from the last audit, and days overdue feed the existing warn / -25% / -50% / block thresholds.
+- [x] #4 Tests: a partial audit clears due dates only for the states it covers, and a full audit clears all. For `release-gated` and `continuous`, a full audit falls due 12 months after the last full one even with partial audits in between.
+- [x] #5 Test: a newly declared journey with no audit is not overdue on its `declaredAt` date.
+- [x] #6 Tests: under the default `v*` pattern, a `v1.2.0` tag is a release for a `release-gated` journey and a `nightly-1` tag isn't. A release whose merges don't target the journey sets no due date.
+- [x] #7 Tests: an `EN-301-549` posture with `auditFrequency: continuous` tightens an `annually` journey. A `SOC2` posture with `continuous` doesn't. An org-added regime id in `accessibilityRegimes` does.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
