@@ -167,8 +167,8 @@ describe('OQ-6 graduated accessibility cadence', () => {
 });
 
 describe('OQ-7 WCAG version evolution', () => {
-  it('additive enum; 2.0 superseded advisory only', () => {
-    expect(schema.properties.accessibility.properties.wcagVersion.enum).toContain('3.0');
+  it('additive enum without the 3.0 draft (v0.4); 2.0 superseded advisory only', () => {
+    expect(schema.properties.accessibility.properties.wcagVersion.enum).not.toContain('3.0');
     expect(evaluateWcagVersion('2.0')?.advisory).toBe(true);
     expect(evaluateWcagVersion('2.2')).toBeNull();
   });

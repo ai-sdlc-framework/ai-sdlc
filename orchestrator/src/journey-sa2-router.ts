@@ -205,15 +205,20 @@ export interface JourneySuccessMetric {
   alertAbove?: number;
   /** Target seconds (for time-based metrics). */
   targetSeconds?: number;
+  /** Unit of the metric's values (RFC-0018 v0.4 §5.4; required by journey.v1 schema). */
+  unit?: 'ratio' | 'seconds' | 'count';
+  /** Which way the metric improves (RFC-0018 v0.4 §5.4; required by journey.v1 schema). */
+  direction?: 'higher-is-better' | 'lower-is-better';
 }
 
 // ── WCAG version evolution (RFC-0018 OQ-7, AISDLC-469) ──────────────────
 
 /**
- * Additive list of supported `wcagVersion` values. New W3C versions are
- * appended; existing declarations stay valid (OQ-7 resolution).
+ * Additive list of supported `wcagVersion` values. New W3C Recommendations
+ * are appended; existing declarations stay valid (OQ-7 resolution). The
+ * draft `3.0` is not accepted (RFC-0018 v0.4 OQ-7 amendment).
  */
-export const WCAG_VERSIONS = ['2.0', '2.1', '2.2', '3.0'] as const;
+export const WCAG_VERSIONS = ['2.0', '2.1', '2.2'] as const;
 export type WcagVersion = (typeof WCAG_VERSIONS)[number];
 
 /** Versions superseded by a newer W3C Recommendation (advisory only). */

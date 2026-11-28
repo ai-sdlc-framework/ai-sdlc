@@ -5610,72 +5610,119 @@ export const journeyV1Schema = {
     accessibility: {
       type: 'object',
       description:
-        'WCAG level, version, and conformance target for this journey. May set a HIGHER wcagLevel than the parent Soul/Variant (RFC-0018 §5.3). MUST NOT lower below parent.',
-      required: ['wcagLevel', 'wcagVersion', 'conformanceTarget'],
+        "WCAG level, version, conformance target and audit cadence for this journey (RFC-0018 v0.4 §5.3). Tighten-only against the parent floor: wcagLevel and wcagVersion may be higher or later than the parent's and MUST NOT be lower or earlier (checked by the journey inheritance validator).",
+      required: ['wcagLevel', 'wcagVersion', 'conformanceTarget', 'auditCadence'],
       additionalProperties: false,
       properties: {
         wcagLevel: {
           type: 'string',
           enum: ['A', 'AA', 'AAA'],
           description:
-            'Minimum WCAG conformance level. Journey may set higher than soul/variant default (e.g. AAA for regulatory-submission journey).',
+            'Minimum WCAG conformance level. Journey may set higher than the soul/variant floor, never lower.',
         },
         wcagVersion: {
           type: 'string',
-          enum: ['2.0', '2.1', '2.2', '3.0'],
+          enum: ['2.0', '2.1', '2.2'],
           description:
-            'WCAG specification version. Additive enum per OQ-7 resolution: existing journeys keep their declared version; new journeys can pick the latest. Declaration of 2.0 emits Decision: wcag-version-superseded (advisory, no scoring impact).',
+            'WCAG specification version (RFC-0018 v0.4 OQ-7). May be later than the parent floor, never earlier. 3.0 is a W3C draft and is not accepted.',
         },
         conformanceTarget: {
           type: 'number',
-          minimum: 0,
-          maximum: 100,
+          const: 100,
           description:
-            'Percentage of WCAG criteria that must pass for this journey. Assumes binary conformance model (WCAG 2.x). WCAG 3.0 may require a scoringModel discriminant in a future RFC (OQ-7 forward-compat note).',
+            'Conformance is pass/fail (RFC-0018 v0.4 §5.3): 100 is the only valid value. A partial pass rate is declared as a success metric instead.',
         },
         auditCadence: {
           type: 'string',
           enum: ['quarterly', 'annually', 'release-gated', 'continuous'],
           description:
-            'Required audit frequency. Overdue audits trigger graduated Eρ₅ degradation per OQ-6 resolution: 0-30d warn → 30-60d -25% → 60-90d -50% → 90d+ effective-block. Per-Soul config (accessibility.auditOverdueGracePolicy) can select stricter modes (binary-30d, hard-block) for SOC2/HIPAA shops.',
+            'Required audit frequency (RFC-0018 v0.4 OQ-6). Overdue audits trigger graduated Eρ₅ degradation.',
         },
       },
     },
     successMetrics: {
       type: 'array',
       description:
-        'Quantified success signals at journey scope. Feeds Sα₂ + Cκ scoring — Cκ boosts work that addresses this journey when completion-rate is below alertBelow threshold. Hard limit: 50 metrics per journey.',
+        'Quantified success signals at journey scope (RFC-0018 v0.4 §5.4). Each metric declares a unit and a direction; metric ids are unique within the journey (checked by the journey inheritance validator). Feeds Sα₂ + Cκ scoring. Hard limit: 50 metrics per journey.',
       maxItems: 50,
       items: {
         type: 'object',
-        required: ['id'],
+        required: ['id', 'unit', 'direction'],
         additionalProperties: false,
         properties: {
           id: {
             type: 'string',
             description:
-              "Metric identifier (e.g. 'completion-rate', 'median-time-to-first-task-done').",
+              "Metric identifier, unique within the journey (e.g. 'completion-rate', 'median-time-to-first-task-done').",
+          },
+          unit: {
+            type: 'string',
+            enum: ['ratio', 'seconds', 'count'],
+            description:
+              "Unit of every value on this metric: 'ratio' (0 to 1), 'seconds' (0 or more) or 'count' (0 or more).",
+          },
+          direction: {
+            type: 'string',
+            enum: ['higher-is-better', 'lower-is-better'],
+            description:
+              'Which way the metric improves. Selects the allowed alert threshold field.',
           },
           target: {
             type: 'number',
-            description: 'Target metric value (e.g. 0.65 for 65% completion rate).',
+            description:
+              'Desired value, in unit (e.g. 0.65 for a 65% completion rate, 1800 for 30 minutes).',
           },
           alertBelow: {
             type: 'number',
-            description:
-              'When the metric falls below this value, Cκ scoring is boosted for work targeting this journey.',
+            description: "Alert threshold. Allowed only when direction is 'higher-is-better'.",
           },
           alertAbove: {
             type: 'number',
-            description:
-              'When the metric rises above this value (for time-based metrics), Cκ scoring is boosted.',
-          },
-          targetSeconds: {
-            type: 'number',
-            minimum: 0,
-            description: 'For time-based metrics: target duration in seconds.',
+            description: "Alert threshold. Allowed only when direction is 'lower-is-better'.",
           },
         },
+        allOf: [
+          {
+            if: {
+              required: ['direction'],
+              properties: { direction: { const: 'higher-is-better' } },
+            },
+            then: { not: { required: ['alertAbove'] } },
+          },
+          {
+            if: {
+              required: ['direction'],
+              properties: { direction: { const: 'lower-is-better' } },
+            },
+            then: { not: { required: ['alertBelow'] } },
+          },
+          {
+            if: {
+              required: ['unit'],
+              properties: { unit: { const: 'ratio' } },
+            },
+            then: {
+              properties: {
+                target: { minimum: 0, maximum: 1 },
+                alertBelow: { minimum: 0, maximum: 1 },
+                alertAbove: { minimum: 0, maximum: 1 },
+              },
+            },
+          },
+          {
+            if: {
+              required: ['unit'],
+              properties: { unit: { enum: ['seconds', 'count'] } },
+            },
+            then: {
+              properties: {
+                target: { minimum: 0 },
+                alertBelow: { minimum: 0 },
+                alertAbove: { minimum: 0 },
+              },
+            },
+          },
+        ],
       },
     },
     designImperatives: {

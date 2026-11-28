@@ -33,8 +33,8 @@ function ctxFor(version: (typeof WCAG_VERSIONS)[number]): JourneyContext {
 }
 
 describe('additive wcagVersion enum (AC #1)', () => {
-  it('keeps existing versions and appends new ones', () => {
-    expect(WCAG_VERSIONS).toEqual(['2.0', '2.1', '2.2', '3.0']);
+  it('keeps existing versions and appends new W3C Recommendations (3.0 draft excluded, v0.4)', () => {
+    expect(WCAG_VERSIONS).toEqual(['2.0', '2.1', '2.2']);
   });
   it('schema enum matches the router list', () => {
     expect(schema.properties.accessibility.properties.wcagVersion.enum).toEqual([...WCAG_VERSIONS]);

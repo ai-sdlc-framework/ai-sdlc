@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1400
 title: 'Journey declarations validate the v0.4 accessibility and success metric shape'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-23'
 labels:
@@ -49,8 +49,8 @@ priority: medium
 
 ## Acceptance Criteria
 
-- [ ] #1 Schema tests: `conformanceTarget: 99` rejected; `wcagVersion: "3.0"` rejected; missing `auditCadence` rejected; metric without `unit` or `direction` rejected; `targetSeconds` rejected; `alertAbove` with `higher-is-better` rejected; negative `seconds` value rejected; `ratio` above 1 rejected.
-- [ ] #2 Validator tests: 2.1 AAA journey under a 2.2 AA parent is a violation; 2.2 AA under 2.1 AA passes; no parent floor means no check; duplicate metric ids in one journey are a violation.
-- [ ] #3 A v0.3 declaration fixture fails with a message naming each offending field and its v0.4 replacement.
-- [ ] #4 The InternalAdopter journeys validate against the v0.4 schema; ProductD's three `AAA` journeys still load.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Schema tests: `conformanceTarget: 99` rejected; `wcagVersion: "3.0"` rejected; missing `auditCadence` rejected; metric without `unit` or `direction` rejected; `targetSeconds` rejected; `alertAbove` with `higher-is-better` rejected; negative `seconds` value rejected; `ratio` above 1 rejected.
+- [x] #2 Validator tests: 2.1 AAA journey under a 2.2 AA parent is a violation; 2.2 AA under 2.1 AA passes; no parent floor means no check; duplicate metric ids in one journey are a violation.
+- [x] #3 A v0.3 declaration fixture fails with a message naming each offending field and its v0.4 replacement.
+- [x] #4 The InternalAdopter journeys validate against the v0.4 schema; ProductD's three `AAA` journeys still load.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.

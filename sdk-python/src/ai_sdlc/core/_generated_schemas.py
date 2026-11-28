@@ -3007,51 +3007,38 @@ journey_v1_schema: dict[str, Any] = {'$id': 'https://ai-sdlc.io/schemas/v1alpha1
                 'Completion criteria closed enum: terminal-success-state | all-states-reached (OQ-4 resolution). '
                 "Compliance floor must be 'inherit' when scope=variant (§5.3 bounded inheritance).",
  'properties': {'accessibility': {'additionalProperties': False,
-                                  'description': 'WCAG level, version, and conformance target for this journey. May '
-                                                 'set a HIGHER wcagLevel than the parent Soul/Variant (RFC-0018 §5.3). '
-                                                 'MUST NOT lower below parent.',
-                                  'properties': {'auditCadence': {'description': 'Required audit frequency. Overdue '
-                                                                                 'audits trigger graduated Eρ₅ '
-                                                                                 'degradation per OQ-6 resolution: '
-                                                                                 '0-30d warn → 30-60d -25% → 60-90d '
-                                                                                 '-50% → 90d+ effective-block. '
-                                                                                 'Per-Soul config '
-                                                                                 '(accessibility.auditOverdueGracePolicy) '
-                                                                                 'can select stricter modes '
-                                                                                 '(binary-30d, hard-block) for '
-                                                                                 'SOC2/HIPAA shops.',
+                                  'description': 'WCAG level, version, conformance target and audit cadence for this '
+                                                 'journey (RFC-0018 v0.4 §5.3). Tighten-only against the parent floor: '
+                                                 "wcagLevel and wcagVersion may be higher or later than the parent's "
+                                                 'and MUST NOT be lower or earlier (checked by the journey inheritance '
+                                                 'validator).',
+                                  'properties': {'auditCadence': {'description': 'Required audit frequency (RFC-0018 '
+                                                                                 'v0.4 OQ-6). Overdue audits trigger '
+                                                                                 'graduated Eρ₅ degradation.',
                                                                   'enum': ['quarterly',
                                                                            'annually',
                                                                            'release-gated',
                                                                            'continuous'],
                                                                   'type': 'string'},
-                                                 'conformanceTarget': {'description': 'Percentage of WCAG criteria '
-                                                                                      'that must pass for this '
-                                                                                      'journey. Assumes binary '
-                                                                                      'conformance model (WCAG 2.x). '
-                                                                                      'WCAG 3.0 may require a '
-                                                                                      'scoringModel discriminant in a '
-                                                                                      'future RFC (OQ-7 forward-compat '
-                                                                                      'note).',
-                                                                       'maximum': 100,
-                                                                       'minimum': 0,
+                                                 'conformanceTarget': {'const': 100,
+                                                                       'description': 'Conformance is pass/fail '
+                                                                                      '(RFC-0018 v0.4 §5.3): 100 is '
+                                                                                      'the only valid value. A partial '
+                                                                                      'pass rate is declared as a '
+                                                                                      'success metric instead.',
                                                                        'type': 'number'},
                                                  'wcagLevel': {'description': 'Minimum WCAG conformance level. Journey '
-                                                                              'may set higher than soul/variant '
-                                                                              'default (e.g. AAA for '
-                                                                              'regulatory-submission journey).',
+                                                                              'may set higher than the soul/variant '
+                                                                              'floor, never lower.',
                                                                'enum': ['A', 'AA', 'AAA'],
                                                                'type': 'string'},
-                                                 'wcagVersion': {'description': 'WCAG specification version. Additive '
-                                                                                'enum per OQ-7 resolution: existing '
-                                                                                'journeys keep their declared version; '
-                                                                                'new journeys can pick the latest. '
-                                                                                'Declaration of 2.0 emits Decision: '
-                                                                                'wcag-version-superseded (advisory, no '
-                                                                                'scoring impact).',
-                                                                 'enum': ['2.0', '2.1', '2.2', '3.0'],
+                                                 'wcagVersion': {'description': 'WCAG specification version (RFC-0018 '
+                                                                                'v0.4 OQ-7). May be later than the '
+                                                                                'parent floor, never earlier. 3.0 is a '
+                                                                                'W3C draft and is not accepted.',
+                                                                 'enum': ['2.0', '2.1', '2.2'],
                                                                  'type': 'string'}},
-                                  'required': ['wcagLevel', 'wcagVersion', 'conformanceTarget'],
+                                  'required': ['wcagLevel', 'wcagVersion', 'conformanceTarget', 'auditCadence'],
                                   'type': 'object'},
                 'completionCriteria': {'additionalProperties': False,
                                        'description': "How 'done' is defined for this journey. OQ-4 resolution: closed "
@@ -3133,33 +3120,61 @@ journey_v1_schema: dict[str, Any] = {'$id': 'https://ai-sdlc.io/schemas/v1alpha1
                            'maxItems': 100,
                            'minItems': 2,
                            'type': 'array'},
-                'successMetrics': {'description': 'Quantified success signals at journey scope. Feeds Sα₂ + Cκ scoring '
-                                                  '— Cκ boosts work that addresses this journey when completion-rate '
-                                                  'is below alertBelow threshold. Hard limit: 50 metrics per journey.',
+                'successMetrics': {'description': 'Quantified success signals at journey scope (RFC-0018 v0.4 §5.4). '
+                                                  'Each metric declares a unit and a direction; metric ids are unique '
+                                                  'within the journey (checked by the journey inheritance validator). '
+                                                  'Feeds Sα₂ + Cκ scoring. Hard limit: 50 metrics per journey.',
                                    'items': {'additionalProperties': False,
-                                             'properties': {'alertAbove': {'description': 'When the metric rises above '
-                                                                                          'this value (for time-based '
-                                                                                          'metrics), Cκ scoring is '
-                                                                                          'boosted.',
+                                             'allOf': [{'if': {'properties': {'direction': {'const': 'higher-is-better'}},
+                                                               'required': ['direction']},
+                                                        'then': {'not': {'required': ['alertAbove']}}},
+                                                       {'if': {'properties': {'direction': {'const': 'lower-is-better'}},
+                                                               'required': ['direction']},
+                                                        'then': {'not': {'required': ['alertBelow']}}},
+                                                       {'if': {'properties': {'unit': {'const': 'ratio'}},
+                                                               'required': ['unit']},
+                                                        'then': {'properties': {'alertAbove': {'maximum': 1,
+                                                                                               'minimum': 0},
+                                                                                'alertBelow': {'maximum': 1,
+                                                                                               'minimum': 0},
+                                                                                'target': {'maximum': 1,
+                                                                                           'minimum': 0}}}},
+                                                       {'if': {'properties': {'unit': {'enum': ['seconds', 'count']}},
+                                                               'required': ['unit']},
+                                                        'then': {'properties': {'alertAbove': {'minimum': 0},
+                                                                                'alertBelow': {'minimum': 0},
+                                                                                'target': {'minimum': 0}}}}],
+                                             'properties': {'alertAbove': {'description': 'Alert threshold. Allowed '
+                                                                                          'only when direction is '
+                                                                                          "'lower-is-better'.",
                                                                            'type': 'number'},
-                                                            'alertBelow': {'description': 'When the metric falls below '
-                                                                                          'this value, Cκ scoring is '
-                                                                                          'boosted for work targeting '
-                                                                                          'this journey.',
+                                                            'alertBelow': {'description': 'Alert threshold. Allowed '
+                                                                                          'only when direction is '
+                                                                                          "'higher-is-better'.",
                                                                            'type': 'number'},
-                                                            'id': {'description': 'Metric identifier (e.g. '
+                                                            'direction': {'description': 'Which way the metric '
+                                                                                         'improves. Selects the '
+                                                                                         'allowed alert threshold '
+                                                                                         'field.',
+                                                                          'enum': ['higher-is-better',
+                                                                                   'lower-is-better'],
+                                                                          'type': 'string'},
+                                                            'id': {'description': 'Metric identifier, unique within '
+                                                                                  'the journey (e.g. '
                                                                                   "'completion-rate', "
                                                                                   "'median-time-to-first-task-done').",
                                                                    'type': 'string'},
-                                                            'target': {'description': 'Target metric value (e.g. 0.65 '
-                                                                                      'for 65% completion rate).',
+                                                            'target': {'description': 'Desired value, in unit (e.g. '
+                                                                                      '0.65 for a 65% completion rate, '
+                                                                                      '1800 for 30 minutes).',
                                                                        'type': 'number'},
-                                                            'targetSeconds': {'description': 'For time-based metrics: '
-                                                                                             'target duration in '
-                                                                                             'seconds.',
-                                                                              'minimum': 0,
-                                                                              'type': 'number'}},
-                                             'required': ['id'],
+                                                            'unit': {'description': 'Unit of every value on this '
+                                                                                    "metric: 'ratio' (0 to 1), "
+                                                                                    "'seconds' (0 or more) or 'count' "
+                                                                                    '(0 or more).',
+                                                                     'enum': ['ratio', 'seconds', 'count'],
+                                                                     'type': 'string'}},
+                                             'required': ['id', 'unit', 'direction'],
                                              'type': 'object'},
                                    'maxItems': 50,
                                    'type': 'array'},
