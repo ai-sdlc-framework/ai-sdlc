@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1466
 title: "Rotation gated by deterministic code, not a model turn; detect a clear without a handoff and point the next session at the previous transcript (DEC-0455 a)"
-status: To Do
+status: Done
 priority: high
 labels:
   - pipeline-cli
@@ -56,10 +56,50 @@ E. **Logging.** `rotations.jsonl` keeps one line per attempt. Add a `reason` fie
 Authority: DEC-0455 option a (on main) plus the operator's 2026-11-28 instruction in the planner session. This replaces AISDLC-1448's model-proof gate with a code-run gate. The clear is still blocked until the handoff file is written, and D adds a ceiling, so no control is loosened. AISDLC-1465's evidence gate (5 successful module rotations) depends on this task.
 
 ## Acceptance Criteria
-- [ ] #1 Vitest: when the model ignores or refuses the handoff prompt, an over-threshold planner and an over-threshold executor still run `handoff write` through `$.process.run` and clear. The `rotations.jsonl` line shows `handoffOk: true, clearOk: true`.
-- [ ] #2 Vitest: `handoffCli` passes an absolute `--board-dir` and an absolute bin when module options are empty and the process cwd is outside the project. No call uses `pipeline-cli/bin/cli-hierarchy.mjs` when `cli-bin.json` names a bin.
-- [ ] #3 Vitest: a failed `handoff write` is retried once, then the session compacts at 1.5× threshold, then exits if compaction is refused. Each step is logged with its `reason`.
-- [ ] #4 Vitest: after a clear with no handoff written (simulated host clear, forced restart, and a crash with no module involvement), `handoff read` prints `## STALE HANDOFF` naming the previous transcript path and the recall command. After a normal rotation it prints no such section.
-- [ ] #5 `ai-sdlc-plugin/commands/planner.md` and the executor resume path tell the session to read a `## STALE HANDOFF` section and recall the previous transcript before acting. `docs/operations/cli-hierarchy.md` describes the code-run gate, the ceiling and the stale-handoff record.
+- [x] #1 Vitest: when the model ignores or refuses the handoff prompt, an over-threshold planner and an over-threshold executor still run `handoff write` through `$.process.run` and clear. The `rotations.jsonl` line shows `handoffOk: true, clearOk: true`.
+- [x] #2 Vitest: `handoffCli` passes an absolute `--board-dir` and an absolute bin when module options are empty and the process cwd is outside the project. No call uses `pipeline-cli/bin/cli-hierarchy.mjs` when `cli-bin.json` names a bin.
+- [x] #3 Vitest: a failed `handoff write` is retried once, then the session compacts at 1.5× threshold, then exits if compaction is refused. Each step is logged with its `reason`.
+- [x] #4 Vitest: after a clear with no handoff written (simulated host clear, forced restart, and a crash with no module involvement), `handoff read` prints `## STALE HANDOFF` naming the previous transcript path and the recall command. After a normal rotation it prints no such section.
+- [x] #5 `ai-sdlc-plugin/commands/planner.md` and the executor resume path tell the session to read a `## STALE HANDOFF` section and recall the previous transcript before acting. `docs/operations/cli-hierarchy.md` describes the code-run gate, the ceiling and the stale-handoff record.
 - [ ] #6 Manual check written in the PR body: in a live planner session with a low `contextThresholds.planner`, the module rotates once on its own, and a manual `/clear` produces the stale-handoff notice in the next `handoff read`.
-- [ ] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+The hierarchy module no longer needs the model to cooperate before it clears. It runs `cli-hierarchy handoff write` itself through `$.process.run`, with an absolute bin and `--board-dir`, and clears once the write exits 0 and the file exists. The model handoff prompt is now a best-effort turn capped at one turn or 5 minutes. A failed write is retried once; after that the session compacts at 1.5x its threshold, and exits if compaction is refused. `handoff read` now prints a `## STALE HANDOFF` section when a clear or restart happened with no handoff written after the last work. The section names the previous transcript and the recall command, `transcript recall --previous`.
+
+## Changes
+
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/hooks/hierarchy/executor.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/hooks/hierarchy/planner.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/hooks/hierarchy/register.tsx
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/hooks/hierarchy/dispatch.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/mods/tests/hierarchy.test.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/commands/planner.md
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/ai-sdlc-plugin/commands/executor.md
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/pipeline-cli/src/hierarchy/stale-handoff.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/pipeline-cli/src/hierarchy/stale-handoff.test.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/pipeline-cli/src/hierarchy/restart.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/pipeline-cli/src/cli/hierarchy.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/pipeline-cli/src/cli/hierarchy.test.ts
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/docs/operations/cli-hierarchy.md
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1466/backlog/tasks/AISDLC-1466 - rotation gated by code not the model and detect a clear without a handoff.md
+
+## Design decisions
+
+AC6 is not done: it needs a live planner session, which this run cannot drive. The steps are written in the PR body. Choices to check in review: (1) `handoff mark`/`verify`/`unproven` stay in pipeline-cli because the dispatch tick's hard-restart path still uses the RESUME-hash proof; only the module stopped calling them. (2) An open AskUserQuestion still defers the rotation, as AISDLC-1448 did, and the 1.5x ceiling only applies after a failed handoff write. (3) Stale detection runs when `handoff read` is called. It uses the transcript's `SessionStart:clear` markers plus new `written-`/`seen-`/`stale-<name>.json` records under `<board>/handoff/`, with a 2-minute grace after each write; `restart.ts` records its own handoff write so a normal restart is not flagged. (4) `readBinDir` moved from dispatch.ts to executor.ts and dispatch.ts re-exports it. (5) The `executor.md` wording was shortened to stay under the start-context ceiling (7650 tokens). (6) The commit trailer uses the Sonnet 5.5 attribution from the system reminder, not the template's Opus line. The commit scope is `plugin` because commitlint rejects `hierarchy`. Pre-push patch coverage: 325/325 lines.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (240 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

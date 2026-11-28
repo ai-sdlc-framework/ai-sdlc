@@ -18,6 +18,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  recordDyingTranscript,
   renderBriefBlock,
   stripGitRedirects,
   writeRoster,
@@ -2596,5 +2597,150 @@ describe('createSocketSender (AISDLC-1392)', () => {
     await expect(p).rejects.toThrow(/ECONNREFUSED/);
     spy.mockRestore();
     await new Promise<void>((r) => server.close(() => r()));
+  });
+});
+
+describe('stale handoff after a clear without a handoff (AISDLC-1466 AC-4)', () => {
+  const T0 = new Date('2026-11-28T18:00:00.000Z');
+  const at = (min: number, sec = 0) => new Date(T0.getTime() + min * 60_000 + sec * 1000);
+  const identity = {
+    identity: {
+      readSessions: () => [
+        { name: 'ex-1', role: 'executor' as const, pid: 400, status: 'running' },
+      ],
+      parentPid: (pid: number) => (pid === 500 ? 400 : null),
+      comm: (pid: number) => (pid === 400 ? 'claude' : 'zsh'),
+      startPid: 500,
+    } as IdentityDeps,
+  };
+  const live = (sid: string) => {
+    mkdirSync(path.join(tmp, 'sessions'), { recursive: true });
+    writeFileSync(
+      path.join(tmp, 'sessions', '1.json'),
+      JSON.stringify({ pid: 1, name: 'ex-1', sessionId: sid, cwd: tmp }),
+    );
+  };
+  const transcriptOf = (sid: string) =>
+    path.join(tmp, 'projects', tmp.replace(/[^A-Za-z0-9]/g, '-'), `${sid}.jsonl`);
+  const append = (sid: string, ...lines: Array<[string, Date, string?]>) => {
+    const file = transcriptOf(sid);
+    mkdirSync(path.dirname(file), { recursive: true });
+    const rec = ([kind, when, text]: [string, Date, string?]) =>
+      kind === 'clear'
+        ? {
+            type: 'attachment',
+            attachment: { hookName: 'SessionStart:clear' },
+            timestamp: when.toISOString(),
+          }
+        : kind === 'user'
+          ? {
+              type: 'user',
+              message: { role: 'user', content: text },
+              timestamp: when.toISOString(),
+            }
+          : {
+              type: 'assistant',
+              message: { content: [{ type: 'text', text }] },
+              timestamp: when.toISOString(),
+            };
+    fs.appendFileSync(file, lines.map((l) => JSON.stringify(rec(l)) + '\n').join(''));
+  };
+  const out = () => path.join(tmp, 'handoff-ex-1.md');
+  const run = async (args: string[], now: Date) => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    logs = [];
+    const code = await runHierarchyCli(
+      [...args, '--role', 'executor', '--name', 'ex-1'],
+      overrides({ now: () => now }),
+      identity,
+    );
+    expect(code).toBe(0);
+    return logs.join('\n');
+  };
+  const write = (now: Date) => run(['handoff', 'write', '--out', out()], now);
+  const read = (now: Date) => run(['handoff', 'read', '--out', out()], now);
+
+  it('a module rotation (handoff written as code right before the clear) prints no stale section', async () => {
+    live('A');
+    append('A', ['user', at(-10), 'claim AISDLC-1'], ['assistant', at(-9), 'working']);
+    await write(T0);
+    append('A', ['clear', at(0, 5)], ['user', at(0, 10), '/ai-sdlc:executor']);
+    expect(await read(at(0, 20))).not.toContain('## STALE HANDOFF');
+  });
+
+  it('a host clear with work after the last handoff names the transcript, until the next write', async () => {
+    live('A');
+    append('A', ['user', at(-10), 'claim AISDLC-1']);
+    await write(T0);
+    append(
+      'A',
+      ['user', at(10), 'decided to split AISDLC-2'],
+      ['assistant', at(11), 'split done'],
+      ['clear', at(20)],
+      ['user', at(20, 5), 'fresh start'],
+    );
+    const text = await read(at(21));
+    expect(text).toContain('## STALE HANDOFF');
+    expect(text).toContain('cleared at 2026-11-28T18:20:00Z');
+    expect(text).toContain(`Previous transcript: \`${transcriptOf('A')}\``);
+    expect(text).toContain(
+      'cli-hierarchy transcript recall --role executor --name ex-1 --previous',
+    );
+    expect(text.indexOf('## STALE HANDOFF')).toBeLessThan(text.indexOf('# Handoff'));
+    // the recall it names digests the turns before that clear, not after it
+    const recall = await run(['transcript', 'recall', '--previous'], at(21));
+    expect(recall).toContain('decided to split AISDLC-2');
+    expect(recall).not.toContain('fresh start');
+    // read again: still stale; a new handoff write supersedes it
+    expect(await read(at(22))).toContain('## STALE HANDOFF');
+    await write(at(23));
+    expect(await read(at(24))).not.toContain('## STALE HANDOFF');
+  });
+
+  it('a crash with no module involvement: a new session id names the dead session transcript', async () => {
+    live('A');
+    append('A', ['user', at(-10), 'claim AISDLC-1']);
+    await write(T0);
+    expect(await read(at(1))).not.toContain('## STALE HANDOFF');
+    append('A', ['user', at(15), 'opened PR 42'], ['assistant', at(16), 'pushed']);
+    live('B');
+    append('B', ['user', at(30), '/ai-sdlc:executor']);
+    const text = await read(at(30, 10));
+    expect(text).toContain('## STALE HANDOFF');
+    expect(text).toContain('The previous session (A) ended');
+    expect(text).toContain(`Previous transcript: \`${transcriptOf('A')}\``);
+    const recall = await run(['transcript', 'recall', '--previous', '--last-turns', '5'], at(31));
+    expect(recall).toContain('opened PR 42');
+  });
+
+  it('a forced restart with no handoff written names the dying transcript; a sanctioned one does not', async () => {
+    live('A');
+    append('A', ['user', at(5), 'mid-task work']);
+    // restart --force whose handoff write failed: only the dying transcript is recorded
+    recordDyingTranscript(
+      path.join(tmp, 'dispatch'),
+      'ex-1',
+      { file: transcriptOf('A'), sessionId: 'A' },
+      at(6),
+    );
+    live('B');
+    append('B', ['user', at(7), '/ai-sdlc:executor']);
+    const text = await read(at(7, 30));
+    expect(text).toContain('## STALE HANDOFF');
+    expect(text).toContain('after any handoff write');
+    expect(text).toContain(`Previous transcript: \`${transcriptOf('A')}\``);
+
+    // a restart that wrote the handoff right before the stop
+    await write(at(8));
+    append('B', ['user', at(8, 30), 'last words']);
+    live('C');
+    append('C', ['user', at(9), '/ai-sdlc:executor']);
+    expect(await read(at(9, 30))).not.toContain('## STALE HANDOFF');
+  });
+
+  it('recall --previous with no record says so', async () => {
+    expect(await run(['transcript', 'recall', '--previous'], T0)).toContain(
+      'no stale-handoff record names a previous transcript for ex-1',
+    );
   });
 });

@@ -14,6 +14,8 @@ import {
   APPEND_SCRIPT,
   BUSY_SCRIPT,
   EXECUTOR_HANDOFF_PROMPT,
+  FILE_EXISTS_SCRIPT,
+  HANDOFF_TURN_MAX_MS,
   LAST_REPLY_MAX_CHARS,
   RESUME_COMMAND,
   ROTATION_TTL_MS,
@@ -27,7 +29,8 @@ import {
   recognisedTokens,
   senderAddressOf,
   senderOf,
-  UNPROVEN_LINE,
+  resolveHandoffTarget,
+  writeHandoffAsCode,
   writeReceipt,
 } from '../../hooks/hierarchy/executor.ts';
 import {
@@ -586,30 +589,53 @@ describe('hierarchy module: socket-path envelope (AISDLC-1090)', () => {
 });
 
 /**
- * AISDLC-1448: the module's `process.run` stands in for pipeline-cli. `handoff verify` proves the handoff
- * only when `proven` says so, `handoff asking` reports an operator question, `handoff mark` returns the
- * request time, and the transcript script returns `reply`.
+ * AISDLC-1466: the module's `process.run` stands in for pipeline-cli and the board. The project root lookup
+ * returns `/proj`, `cli-bin.json` names `binDir`, `handoff write` fails `writeFails` times and then prints
+ * the handoff file, the existence check passes unless `fileMissing`, `handoff asking` reports an operator
+ * question, and the transcript script returns `reply`.
  */
-const SINCE = '2026-11-26T21:45:28.000Z';
+const BOARD = '/proj/.ai-sdlc/dispatch';
+const BIN_DIR = '/opt/ai-sdlc/node_modules/@ai-sdlc/pipeline-cli/bin';
+const BIN = `${BIN_DIR}/cli-hierarchy.mjs`;
 interface CliFake {
-  proven: boolean;
   asking: boolean;
   reply: string;
+  writeFails: number;
+  fileMissing: boolean;
+  binDir: string;
+  root: string;
   calls: string[][];
 }
 function cliFake(s: ReturnType<typeof setup>, over: Partial<CliFake> = {}): CliFake {
-  const f: CliFake = { proven: false, asking: false, reply: '', calls: [], ...over };
+  const f: CliFake = {
+    asking: false,
+    reply: '',
+    writeFails: 0,
+    fileMissing: false,
+    binDir: BIN_DIR,
+    root: '/proj',
+    calls: [],
+    ...over,
+  };
   s.$.process.run.mockImplementation(async (a: any) => {
     if (!Array.isArray(a) || a.length === 0) throw new Error('process.run: takes argv');
     f.calls.push(a);
+    if (a[1] === '-e' && String(a[2]).includes("'.git'")) return { exitCode: 0, stdout: f.root };
+    if (a[1] === '-e' && String(a[3] ?? '').endsWith('/handoff/cli-bin.json'))
+      return { exitCode: 0, stdout: f.binDir };
+    if (a[1] === '-e' && a[2] === FILE_EXISTS_SCRIPT)
+      return { exitCode: f.fileMissing ? 1 : 0, stdout: '' };
     const action = a[2] === 'handoff' ? a[3] : '';
-    if (action === 'mark')
-      return { exitCode: 0, stdout: JSON.stringify({ ok: true, since: SINCE }) };
-    if (action === 'verify')
+    if (action === 'write') {
+      if (f.writeFails > 0) {
+        f.writeFails--;
+        return { exitCode: 1, stdout: '', stderr: 'board unreadable\nmore' };
+      }
       return {
-        exitCode: f.proven ? 0 : 1,
-        stdout: JSON.stringify({ proven: f.proven, reason: 'x' }),
+        exitCode: 0,
+        stdout: JSON.stringify({ ok: true, file: `${BOARD}/handoff/x.md` }) + '\n',
       };
+    }
     if (action === 'asking')
       return { exitCode: f.asking ? 0 : 1, stdout: JSON.stringify({ pending: f.asking }) };
     if (a[1] === '-e' && a[2] === TRANSCRIPT_REPLY_SCRIPT)
@@ -632,29 +658,42 @@ describe('hierarchy module: rotation', () => {
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
   };
 
-  it('submits the handoff prompt first and clears only once handoff verify proves it (AISDLC-1448)', async () => {
+  it('submits the handoff prompt, then writes the handoff as code and clears at its turn end (AISDLC-1466)', async () => {
     const s = setup();
     const f = cliFake(s);
     await verdict(s);
     expect(submits(s).map((c: any[]) => c[0].text)).toEqual([EXECUTOR_HANDOFF_PROMPT]);
     expect(ran(s)).toEqual([]);
-    expect(handoffCalls(f, 'mark')[0]).toEqual(
-      expect.arrayContaining(['--role', 'executor', '--name', 'executor']),
-    );
-    f.proven = true;
+    expect(handoffCalls(f, 'write')).toEqual([]);
     await handoffEnds(s);
-    expect(handoffCalls(f, 'verify')[0]).toEqual(expect.arrayContaining(['--since', SINCE]));
+    expect(handoffCalls(f, 'write')).toEqual([
+      [
+        'node',
+        BIN,
+        'handoff',
+        'write',
+        '--role',
+        'executor',
+        '--name',
+        'executor',
+        '--board-dir',
+        BOARD,
+      ],
+    ]);
     expect(ran(s)).toEqual(['clear']);
     expect(s.kv.get(ROTATION_KEY)).toMatchObject({
       role: 'executor',
       resume: RESUME_COMMAND,
       lastReply: 'done',
     });
+    // no RESUME-hash proof stands in front of the clear any more
+    expect(handoffCalls(f, 'verify')).toEqual([]);
+    expect(handoffCalls(f, 'mark')).toEqual([]);
   });
 
   it('resumes from the first hook of the new session, since session.start does not fire after a clear', async () => {
     const s = setup();
-    cliFake(s, { proven: true });
+    cliFake(s);
     await verdict(s);
     await handoffEnds(s);
     await s.handlers.get('session.measure')(s.$, { tokens: 10 }, s.next);
@@ -668,7 +707,7 @@ describe('hierarchy module: rotation', () => {
   it('does not resume from a stale record, and session.start clears a stale one', async () => {
     vi.useFakeTimers();
     const s = setup();
-    cliFake(s, { proven: true });
+    cliFake(s);
     await verdict(s);
     await handoffEnds(s);
     vi.setSystemTime(Date.now() + ROTATION_TTL_MS + 1000);
@@ -690,9 +729,9 @@ describe('hierarchy module: rotation', () => {
     expect(submits(s)).toEqual([]);
   });
 
-  it('compacts with the hierarchy summary prompt when a proven clear is dropped', async () => {
+  it('compacts with the hierarchy summary prompt when the clear is dropped', async () => {
     const s = setup({ drop: ['clear'] });
-    cliFake(s, { proven: true });
+    cliFake(s);
     await verdict(s);
     await handoffEnds(s);
     expect(compacts(s)).toHaveLength(1);
@@ -703,7 +742,7 @@ describe('hierarchy module: rotation', () => {
 
   it('ends the session on a second failure, also when the calls throw', async () => {
     const s = setup({ drop: ['clear'] });
-    cliFake(s, { proven: true });
+    cliFake(s);
     s.$.session.compact.mockRejectedValue(new Error('boom'));
     await verdict(s);
     await handoffEnds(s);
@@ -726,7 +765,7 @@ describe('hierarchy module: rotation', () => {
     expect(ran(s)).toEqual([]);
   });
 
-  it('an idle session over the threshold gets the handoff prompt, never an immediate clear', async () => {
+  it('an idle session over the threshold gets the handoff prompt first, not an immediate clear', async () => {
     const s = setup();
     cliFake(s);
     await s.start();
@@ -765,47 +804,83 @@ describe('hierarchy module: rotation', () => {
     expect(logOf(s.kv).filter((l) => l.includes('not recognised'))).toHaveLength(1);
   });
 
-  it('an interrupted handoff turn is resubmitted once, then alerts instead of clearing (AISDLC-1448)', async () => {
+  it('a handoff turn the model ignores or interrupts still writes the handoff and clears; no resubmit (AISDLC-1466 AC-1)', async () => {
     const s = setup();
     const f = cliFake(s);
     await verdict(s);
-    await handoffEnds(s);
-    expect(submits(s)).toHaveLength(2);
-    expect(logOf(s.kv).some((l) => l.includes('resubmitting the handoff prompt once'))).toBe(true);
-    await handoffEnds(s);
-    expect(submits(s)).toHaveLength(2);
-    expect(ran(s)).toEqual([]);
-    expect(logOf(s.kv).some((l) => l.includes(UNPROVEN_LINE))).toBe(true);
-    expect(handoffCalls(f, 'unproven')).toHaveLength(1);
-    // a measure does not restart an alerted rotation; a later proven turn end clears
-    await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
-    expect(submits(s)).toHaveLength(2);
-    f.proven = true;
-    await handoffEnds(s);
+    await s.handlers.get('turn.start')(s.$, {}, s.next);
+    await s.handlers.get('turn.complete')(s.$, { reason: 'interrupted' }, s.next);
+    expect(submits(s)).toHaveLength(1);
+    expect(handoffCalls(f, 'write')).toHaveLength(1);
     expect(ran(s)).toEqual(['clear']);
   });
 
-  it('a refused handoff submit never clears: two refusals alert (AISDLC-1448)', async () => {
-    const s = setup({ drop: ['submit'] });
-    const f = cliFake(s, { proven: true });
-    await verdict(s);
-    expect(ran(s)).toEqual([]);
-    expect(logOf(s.kv).filter((l) => l.includes('handoff turn refused'))).toHaveLength(2);
-    expect(logOf(s.kv).some((l) => l.includes(UNPROVEN_LINE))).toBe(true);
-    expect(handoffCalls(f, 'unproven')).toHaveLength(1);
-  });
-
-  it('a new rotate wake re-arms an alerted rotation with a fresh baseline', async () => {
+  it('a refused handoff prompt goes straight to the code-run write and the clear (AISDLC-1466 AC-1)', async () => {
     const s = setup({ drop: ['submit'] });
     const f = cliFake(s);
     await verdict(s);
-    expect(handoffCalls(f, 'mark')).toHaveLength(1);
+    expect(handoffCalls(f, 'write')).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear']);
+    expect(logOf(s.kv).some((l) => l.includes('handoff turn refused'))).toBe(true);
+  });
+
+  it('a handoff turn still running after 5 minutes is cut off: the next measure writes and clears', async () => {
+    vi.useFakeTimers();
+    const s = setup();
+    const f = cliFake(s);
+    await verdict(s);
+    await s.handlers.get('turn.start')(s.$, {}, s.next);
+    await s.handlers.get('session.measure')(s.$, { tokens: 131_000 }, s.next);
+    expect(ran(s)).toEqual([]);
+    vi.setSystemTime(Date.now() + HANDOFF_TURN_MAX_MS + 1000);
+    await s.handlers.get('session.measure')(s.$, { tokens: 131_000 }, s.next);
+    expect(handoffCalls(f, 'write')).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear']);
+    // a rotate wake during a handoff turn waits for that turn's end
+    const t = setup();
+    const g = cliFake(t);
+    await verdict(t);
+    vi.setSystemTime(Date.now() + HANDOFF_TURN_MAX_MS + 1000);
+    await t.handlers.get('session.receive')(
+      t.$,
+      { text: env('proj-operator-dispatch', 'rotate') },
+      t.next,
+    );
+    expect(handoffCalls(g, 'write')).toHaveLength(0);
+    await t.handlers.get('turn.complete')(t.$, {}, t.next);
+    expect(handoffCalls(g, 'write')).toHaveLength(1);
+  });
+
+  it('a handoff file that does not exist after a zero exit is a failed write', async () => {
+    const s = setup();
+    const f = cliFake(s, { fileMissing: true });
+    await verdict(s);
+    await handoffEnds(s);
+    expect(handoffCalls(f, 'write')).toHaveLength(2);
+    expect(ran(s)).toEqual([]);
+    expect(logOf(s.kv).some((l) => l.includes(`handoff file missing: ${BOARD}/handoff/x.md`))).toBe(
+      true,
+    );
+  });
+
+  it('a new rotate wake retries a failed handoff write', async () => {
+    const s = setup();
+    const f = cliFake(s, { writeFails: 2 });
+    await verdict(s);
+    await handoffEnds(s);
+    expect(handoffCalls(f, 'write')).toHaveLength(2);
+    expect(ran(s)).toEqual([]);
+    // an armed ceiling does not restart the rotation on every measure
+    await s.handlers.get('session.measure')(s.$, { tokens: 140_000 }, s.next);
+    expect(submits(s)).toHaveLength(1);
     await s.handlers.get('session.receive')(
       s.$,
       { text: env('proj-operator-dispatch', 'rotate') },
       s.next,
     );
-    expect(handoffCalls(f, 'mark')).toHaveLength(2);
+    expect(submits(s)).toHaveLength(2);
+    await handoffEnds(s);
+    expect(ran(s)).toEqual(['clear']);
   });
 
   it('a pending operator question defers the rotation to the turn end after the answer', async () => {
@@ -815,11 +890,113 @@ describe('hierarchy module: rotation', () => {
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
     expect(submits(s)).toEqual([]);
     expect(logOf(s.kv).some((l) => l.includes('operator question is pending'))).toBe(true);
+    expect(handoffCalls(f, 'asking')[0]).toEqual(
+      expect.arrayContaining([BIN, '--board-dir', BOARD]),
+    );
     f.asking = false;
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
     expect(submits(s)).toHaveLength(1);
     expect(ran(s)).toEqual([]);
+  });
+});
+
+describe('hierarchy module: absolute handoff bin and board (AISDLC-1466 AC-2)', () => {
+  const projectEnv = (s: ReturnType<typeof setup>, dir: string | undefined) => {
+    const get = s.$.env.get;
+    s.$.env.get = (k: string) => (k === 'CLAUDE_PROJECT_DIR' ? dir : get(k));
+  };
+  const rotateOnce = async (s: ReturnType<typeof setup>) => {
+    await s.start();
+    await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+    await s.handlers.get('turn.start')(s.$, {}, s.next);
+    await s.handlers.get('turn.complete')(s.$, {}, s.next);
+  };
+  const relativeBin = (f: CliFake) =>
+    f.calls.filter((a) => a.includes('pipeline-cli/bin/cli-hierarchy.mjs'));
+
+  for (const role of ['planner', 'executor']) {
+    it(`${role}: empty options and a cwd outside the project still pass an absolute bin and --board-dir`, async () => {
+      const s = setup({ role, name: `ent-${role}` });
+      projectEnv(s, '/proj');
+      // the cwd root lookup finds nothing: the session runs outside the project
+      const f = cliFake(s, { root: '' });
+      await rotateOnce(s);
+      const writes = handoffCalls(f, 'write');
+      expect(writes).toHaveLength(1);
+      expect(writes[0][1]).toBe(BIN);
+      expect(writes[0].slice(-2)).toEqual(['--board-dir', BOARD]);
+      for (const c of f.calls.filter((a) => a[2] === 'handoff')) {
+        expect(path.isAbsolute(c[1])).toBe(true);
+        expect(path.isAbsolute(c[c.indexOf('--board-dir') + 1])).toBe(true);
+      }
+      expect(relativeBin(f)).toEqual([]);
+      expect(ran(s)).toEqual(['clear']);
+    });
+  }
+
+  it('without cli-bin.json the bin is the project checkout one, absolute; never repo-relative', async () => {
+    const s = setup();
+    projectEnv(s, '/proj');
+    const f = cliFake(s, { binDir: '', root: '' });
+    await rotateOnce(s);
+    expect(handoffCalls(f, 'write')[0][1]).toBe('/proj/pipeline-cli/bin/cli-hierarchy.mjs');
+  });
+
+  it('resolves the board from the cwd root when no env is set, and a relative binDir against it', async () => {
+    const s = setup();
+    const f = cliFake(s, { binDir: 'node_modules/.bin' });
+    await rotateOnce(s);
+    expect(handoffCalls(f, 'write')[0][1]).toBe('/proj/node_modules/.bin/cli-hierarchy.mjs');
+    expect(handoffCalls(f, 'write')[0].slice(-1)).toEqual([BOARD]);
+  });
+
+  it('nothing resolves: no handoff call runs, nothing is cleared, and the reason is logged', async () => {
+    const s = setup();
+    const f = cliFake(s, { root: '' });
+    await rotateOnce(s);
+    expect(f.calls.filter((a) => a[2] === 'handoff')).toEqual([]);
+    expect(ran(s)).toEqual([]);
+    expect(logOf(s.kv).some((l) => l.includes('no absolute board directory resolved'))).toBe(true);
+    // a custom absolute board with no project root and no cli-bin.json has no bin
+    const t = setup({ board: '/custom/board' });
+    const g = cliFake(t, { binDir: '' });
+    await rotateOnce(t);
+    expect(g.calls.filter((a) => a[2] === 'handoff')).toEqual([]);
+    expect(logOf(t.kv).some((l) => l.includes('no cli-hierarchy bin resolved'))).toBe(true);
+  });
+
+  it('resolveHandoffTarget caches the board and bin, and a host without process.run writes nothing', async () => {
+    const run = vi.fn(async (a: { command: string; args: string[] }) =>
+      String(a.args[2] ?? '').endsWith('cli-bin.json') ? { stdout: BIN_DIR } : { stdout: '' },
+    );
+    const st: any = { boardDir: '/b' };
+    expect(await resolveHandoffTarget(run, st)).toEqual({ board: '/b', bin: BIN });
+    const n = run.mock.calls.length;
+    expect(await resolveHandoffTarget(run, st)).toEqual({ board: '/b', bin: BIN });
+    expect(run.mock.calls.length).toBe(n);
+    const s = setup();
+    await s.start();
+    const st2: any = { pendingRotate: false, lastReply: '' };
+    const ports = {
+      storeGet: async () => undefined,
+      storeSet: async () => undefined,
+      runCommand: async () => undefined,
+      compact: async () => undefined,
+      submit: async () => undefined,
+    };
+    expect(await writeHandoffAsCode(ports, st2, 'executor')).toEqual({
+      ok: false,
+      reason: 'handoff write exited 1: the host has no process.run',
+    });
+  });
+
+  it('the file-exists script exits 0 for a present file and 1 for a missing one', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'exists-'));
+    const file = path.join(dir, 'h.md');
+    writeFileSync(file, 'x');
+    expect(() => execFileSync('node', ['-e', FILE_EXISTS_SCRIPT, file])).not.toThrow();
+    expect(() => execFileSync('node', ['-e', FILE_EXISTS_SCRIPT, `${file}.nope`])).toThrow();
   });
 });
 
@@ -839,7 +1016,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     expect(logOf(s.kv)[0]).toContain('role=planner');
   });
 
-  it('at 150k submits the handoff prompt, clears on proof, and shows the stored last reply after the clear', async () => {
+  it('at 150k submits the handoff prompt, writes the handoff as code, clears, and shows the stored last reply', async () => {
     const s = planner();
     const f = cliFake(s, { reply: 'ruling recorded' });
     await s.start();
@@ -848,12 +1025,11 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     await s.handlers.get('session.measure')(s.$, { tokens: PLANNER_ROTATE_AT_TOKENS }, s.next);
     expect(submits(s).map((c: any[]) => c[0].text)).toEqual([HANDOFF_PROMPT]);
     expect(ran(s)).toEqual([]);
-    expect(handoffCalls(f, 'mark')[0]).toEqual(
-      expect.arrayContaining(['--role', 'planner', '--name', 'proj-planner']),
-    );
-    f.proven = true;
     f.reply = '/memory/handoff.md';
     await turn(s);
+    expect(handoffCalls(f, 'write')[0]).toEqual(
+      expect.arrayContaining(['--role', 'planner', '--name', 'proj-planner', '--board-dir', BOARD]),
+    );
     expect(ran(s)).toEqual(['clear']);
     expect(s.kv.get(ROTATION_KEY)).toMatchObject({
       role: 'planner',
@@ -870,7 +1046,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
 
   it('never rotates mid-turn: a measure during a turn waits for turn.complete', async () => {
     const s = planner();
-    const f = cliFake(s);
+    cliFake(s);
     await s.start();
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
@@ -881,7 +1057,6 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     await s.handlers.get('turn.complete')(s.$, { text: 'final' }, s.next);
     expect(submits(s)).toHaveLength(1);
     expect(ran(s)).toEqual([]);
-    f.proven = true;
     await turn(s);
     expect(ran(s)).toEqual(['clear']);
   });
@@ -902,7 +1077,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
 
   it('prints one operator line and flags rotate pending when a mid-turn measure crosses (AC-5)', async () => {
     const s = planner();
-    const f = cliFake(s);
+    cliFake(s);
     await s.start();
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -914,7 +1089,6 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     ]);
     expect(s.kv.get(rotatePendingKey('proj-planner'))).toMatchObject({ pending: true });
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
-    f.proven = true;
     await turn(s);
     err.mockRestore();
     expect(s.kv.get(rotatePendingKey('proj-planner'))).toBeNull();
@@ -935,7 +1109,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
 
   it('truncates the carried last reply to the documented cap', async () => {
     const s = planner();
-    cliFake(s, { reply: 'x'.repeat(LAST_REPLY_MAX_CHARS + 500), proven: true });
+    cliFake(s, { reply: 'x'.repeat(LAST_REPLY_MAX_CHARS + 500) });
     await s.start();
     await turn(s);
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
@@ -945,31 +1119,43 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     expect(args.length).toBe('last-reply: '.length + LAST_REPLY_MAX_CHARS);
   });
 
-  it('a refused handoff submit never clears with the state block only (AISDLC-1448)', async () => {
+  it('a refused planner handoff prompt still writes the handoff as code and clears (AISDLC-1466 AC-1)', async () => {
     const s = setup({ role: 'planner', name: 'proj-planner', drop: ['submit'] });
-    const f = cliFake(s, { proven: true });
+    const f = cliFake(s);
     await s.start();
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
-    await s.handlers.get('turn.complete')(s.$, {}, s.next);
     expect(ran(s)).toEqual([]);
-    expect(logOf(s.kv).some((l) => l.includes(UNPROVEN_LINE))).toBe(true);
-    expect(handoffCalls(f, 'unproven')[0]).toEqual(
-      expect.arrayContaining(['--reason', 'the handoff prompt was refused']),
-    );
+    await s.handlers.get('turn.complete')(s.$, {}, s.next);
+    expect(handoffCalls(f, 'write')).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear']);
+    expect(s.kv.get(rotatePendingKey('proj-planner'))).toBeNull();
   });
 
-  it('an interrupted planner handoff turn is resubmitted once, then alerted, not cleared (AISDLC-1448)', async () => {
+  it('an interrupted planner handoff turn still writes the handoff and clears (AISDLC-1466 AC-1)', async () => {
     const s = planner();
     const f = cliFake(s);
     await s.start();
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     await s.handlers.get('turn.complete')(s.$, { reason: 'interrupted' }, s.next);
-    expect(submits(s)).toHaveLength(2);
-    await turn(s);
-    expect(ran(s)).toEqual([]);
-    expect(handoffCalls(f, 'unproven')).toHaveLength(1);
+    expect(submits(s)).toHaveLength(1);
+    expect(handoffCalls(f, 'write')).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear']);
+  });
+
+  it('a planner handoff turn past 5 minutes is cut off by a measure', async () => {
+    vi.useFakeTimers();
+    const s = planner();
+    const f = cliFake(s);
+    await s.start();
+    await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+    await s.handlers.get('turn.start')(s.$, {}, s.next);
+    vi.setSystemTime(Date.now() + HANDOFF_TURN_MAX_MS + 1000);
+    await s.handlers.get('session.measure')(s.$, { tokens: 201_000 }, s.next);
+    expect(handoffCalls(f, 'write')).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear']);
+    expect(s.kv.get(rotatePendingKey('proj-planner'))).toBeNull();
   });
 
   it('reads no reply when the transcript is unreadable', async () => {
@@ -1014,7 +1200,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
 
   it('keeps a planner rotation record when session.start fires after the clear, resuming once (AC-4)', async () => {
     const s = planner();
-    cliFake(s, { proven: true });
+    cliFake(s);
     await s.start();
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
     await turn(s);
@@ -1042,7 +1228,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     expect(submits(s)).toHaveLength(1);
   });
 
-  it('a rotate wake on an idle planner submits the handoff prompt, never an immediate clear (AISDLC-1448)', async () => {
+  it('a rotate wake on an idle planner submits the handoff prompt first, not an immediate clear', async () => {
     const s = planner();
     cliFake(s);
     await s.start();
@@ -1089,14 +1275,14 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
 
   it('falls back to compact, then ends the session, through the shared rotation', async () => {
     const s = setup({ role: 'planner', name: 'proj-planner', drop: ['clear'] });
-    cliFake(s, { proven: true });
+    cliFake(s);
     await s.start();
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
     await turn(s);
     expect(compacts(s)).toHaveLength(1);
     expect(compacts(s)[0][0].instructions).toContain('planner');
     const t = setup({ role: 'planner', drop: ['clear', 'compact'] });
-    cliFake(t, { proven: true });
+    cliFake(t);
     await t.start();
     await t.handlers.get('session.measure')(t.$, { tokens: 200_000 }, t.next);
     await turn(t);
@@ -1292,14 +1478,14 @@ describe('received log script (AISDLC-1392)', () => {
 });
 
 describe('rotation log, receipts and unsent control words (AISDLC-1464)', () => {
-  const boardWrites = (s: ReturnType<typeof setup>, suffix: string) =>
+  const boardWrites = (s: ReturnType<typeof setup>, suffix: string): any[] =>
     s.$.process.run.mock.calls
       .map((c: any[]) => c[0])
       .filter((a: any) => Array.isArray(a) && a[1] === '-e' && String(a[3]).endsWith(suffix))
       .map((a: any) => JSON.parse(String(a[4])));
 
-  // AISDLC-1448: a clear runs only once `handoff verify` proves the handoff turn's RESUME block.
-  const proveAndEnd = async (s: ReturnType<typeof setup>, tokens = 130_000) => {
+  // AISDLC-1466: the handoff turn ends, the module writes the handoff as code, then clears.
+  const rotateAndEnd = async (s: ReturnType<typeof setup>, tokens = 130_000) => {
     await s.start();
     await s.handlers.get('session.measure')(s.$, { tokens }, s.next);
     await s.handlers.get('turn.start')(s.$, {}, s.next);
@@ -1308,8 +1494,8 @@ describe('rotation log, receipts and unsent control words (AISDLC-1464)', () => 
 
   it('appends one rotation log line per attempt: clear, compact fallback, exit fallback', async () => {
     const s = setup({ board: '/b', name: 'exec-1' });
-    cliFake(s, { proven: true });
-    await proveAndEnd(s);
+    cliFake(s);
+    await rotateAndEnd(s);
     expect(boardWrites(s, '/b/log/rotations.jsonl')).toEqual([
       expect.objectContaining({
         role: 'executor',
@@ -1318,39 +1504,90 @@ describe('rotation log, receipts and unsent control words (AISDLC-1464)', () => 
         handoffOk: true,
         clearOk: true,
         fallback: 'none',
+        reason:
+          'the handoff turn ended; handoff written to /proj/.ai-sdlc/dispatch/handoff/x.md; cleared',
       }),
     ]);
     const c = setup({ board: '/b', drop: ['clear'] });
-    cliFake(c, { proven: true });
-    await proveAndEnd(c);
+    cliFake(c);
+    await rotateAndEnd(c);
     expect(boardWrites(c, '/b/log/rotations.jsonl')).toEqual([
       expect.objectContaining({ handoffOk: true, clearOk: false, fallback: 'compact' }),
     ]);
     const x = setup({ board: '/b', drop: ['clear', 'compact'] });
-    cliFake(x, { proven: true });
-    await proveAndEnd(x);
+    cliFake(x);
+    await rotateAndEnd(x);
     expect(boardWrites(x, '/b/log/rotations.jsonl')).toEqual([
       expect.objectContaining({ clearOk: false, fallback: 'exit' }),
     ]);
   });
 
-  it('logs an unproven attempt as no handoff and no clear', async () => {
-    const s = setup({ board: '/b', name: 'exec-1' });
-    cliFake(s);
-    await proveAndEnd(s);
-    expect(boardWrites(s, '/b/log/rotations.jsonl')).toEqual([]);
-    await s.handlers.get('turn.start')(s.$, {}, s.next);
-    await s.handlers.get('turn.complete')(s.$, {}, s.next);
-    expect(ran(s)).not.toContain('clear');
+  it('a model that ignores the handoff prompt still logs handoffOk and clearOk, planner and executor (AISDLC-1466 AC-1)', async () => {
+    for (const role of ['planner', 'executor']) {
+      const s = setup({ role, name: `ent-${role}`, board: '/b' });
+      cliFake(s);
+      await rotateAndEnd(s, 250_000);
+      expect(ran(s)).toEqual(['clear']);
+      expect(boardWrites(s, '/b/log/rotations.jsonl')).toEqual([
+        expect.objectContaining({ role, handoffOk: true, clearOk: true, tokens: 250_000 }),
+      ]);
+    }
+  });
+
+  it('a failed write is retried once; a retry that succeeds clears', async () => {
+    const s = setup({ board: '/b' });
+    const f = cliFake(s, { writeFails: 1 });
+    await rotateAndEnd(s);
+    expect(handoffCalls(f, 'write')).toHaveLength(2);
+    expect(ran(s)).toEqual(['clear']);
     expect(boardWrites(s, '/b/log/rotations.jsonl')).toEqual([
-      expect.objectContaining({ handoffOk: false, clearOk: false, fallback: 'none' }),
+      expect.objectContaining({
+        handoffOk: false,
+        clearOk: false,
+        reason: 'retrying: handoff write exited 1: board unreadable',
+      }),
+      expect.objectContaining({ handoffOk: true, clearOk: true }),
     ]);
+  });
+
+  it('two failed writes never clear: the session compacts at 1.5x the threshold, and exits if refused (AISDLC-1466 AC-3)', async () => {
+    const s = setup({ board: '/b' });
+    const f = cliFake(s, { writeFails: 2 });
+    await rotateAndEnd(s);
+    expect(handoffCalls(f, 'write')).toHaveLength(2);
+    expect(ran(s)).toEqual([]);
+    await s.handlers.get('session.measure')(s.$, { tokens: 179_999 }, s.next);
+    expect(compacts(s)).toEqual([]);
+    await s.handlers.get('session.measure')(s.$, { tokens: 180_000 }, s.next);
+    expect(compacts(s)).toHaveLength(1);
+    expect(ran(s)).toEqual([]);
+    const lines = boardWrites(s, '/b/log/rotations.jsonl');
+    expect(lines.map((l: any) => [l.handoffOk, l.clearOk, l.fallback])).toEqual([
+      [false, false, 'none'],
+      [false, false, 'none'],
+      [false, false, 'compact'],
+    ]);
+    expect(lines.map((l: any) => l.reason)).toEqual([
+      'retrying: handoff write exited 1: board unreadable',
+      'handoff write failed twice (handoff write exited 1: board unreadable); not clearing, compacting at 1.5x the threshold',
+      'context 180000 reached the 1.5x ceiling with no handoff written; compacted',
+    ]);
+    // a refused compaction at the ceiling ends the session; a context already past it acts at once
+    const x = setup({ board: '/b', drop: ['compact'] });
+    cliFake(x, { writeFails: 2 });
+    await rotateAndEnd(x, 200_000);
+    expect(ran(x)).toEqual(['exit']);
+    expect(boardWrites(x, '/b/log/rotations.jsonl').at(-1)).toMatchObject({
+      fallback: 'exit',
+      reason:
+        'context 200000 reached the 1.5x ceiling with no handoff written; compaction refused, ending the session for cli-hierarchy up',
+    });
   });
 
   it('logs the planner rotation with its last measured tokens', async () => {
     const s = setup({ role: 'planner', name: 'proj-planner', board: '/b' });
-    cliFake(s, { proven: true });
-    await proveAndEnd(s, PLANNER_ROTATE_AT_TOKENS);
+    cliFake(s);
+    await rotateAndEnd(s, PLANNER_ROTATE_AT_TOKENS);
     expect(boardWrites(s, '/b/log/rotations.jsonl')).toEqual([
       expect.objectContaining({
         role: 'planner',
@@ -1361,11 +1598,11 @@ describe('rotation log, receipts and unsent control words (AISDLC-1464)', () => 
     ]);
   });
 
-  it('writes nothing when no absolute board directory resolves', async () => {
+  it('a relative board option resolves nothing: no handoff write, no clear, no log line', async () => {
     const s = setup({ board: 'relative/board' });
-    cliFake(s, { proven: true });
-    await proveAndEnd(s);
-    expect(ran(s)).toContain('clear');
+    cliFake(s);
+    await rotateAndEnd(s);
+    expect(ran(s)).not.toContain('clear');
     expect(boardWrites(s, 'rotations.jsonl')).toEqual([]);
   });
 
