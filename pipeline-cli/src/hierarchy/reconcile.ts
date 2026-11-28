@@ -1602,6 +1602,8 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       ...(deliveredAt === undefined ? {} : { delivered: deliveredAt }),
       ...(landedAt === undefined ? {} : { landed: landedAt }),
       ...(landedSha === undefined ? {} : { landedSha }),
+      // AISDLC-1397: a rebuilt record keeps its issue comments, so a landing never comments twice.
+      ...(existing?.issueComments === undefined ? {} : { issueComments: existing.issueComments }),
       history: [...(existing?.history ?? []), entry],
     };
     let result: ActionResult = { ran: false };

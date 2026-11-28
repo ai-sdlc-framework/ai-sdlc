@@ -91,6 +91,21 @@ describe('reconcile comments on referenced issues when a task PR lands (AISDLC-1
     expect(gh.comments).toHaveLength(2);
   });
 
+  it('keeps the recorded comments across differing landing passes', () => {
+    const gh = fakeGh('Refs #2754\n');
+    const opts = {
+      boardDir: board,
+      execute: () => ({ ran: true }),
+      commentLandedIssues: (pr: number, sha: string | undefined, taskId: string | undefined) =>
+        commentLandedIssues(gh.run, '/', pr, sha, taskId),
+    };
+    reconcile([landed({ headSha: 'a' })], opts);
+    reconcile([landed({ headSha: 'b' })], opts);
+    expect(readLanding(board, 3200)?.issueComments).toEqual([2754]);
+    reconcile([landed({ headSha: 'a' })], opts);
+    expect(gh.comments).toHaveLength(1);
+  });
+
   it('does not comment for an open PR or a docs PR', () => {
     let calls = 0;
     const opts = {
