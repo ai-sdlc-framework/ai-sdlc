@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1400
 title: 'Journey declarations validate the v0.4 accessibility and success metric shape'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-23'
 labels:
