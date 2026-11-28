@@ -3071,6 +3071,13 @@ journey_v1_schema: dict[str, Any] = {'$id': 'https://ai-sdlc.io/schemas/v1alpha1
                                                    'diverge from parent compliance regime (RFC-0018 §5.3 bounded '
                                                    'inheritance). Schema validation rejects any other value.',
                                     'type': 'string'},
+                'declaredAt': {'description': 'Date (YYYY-MM-DD) the journey was declared (RFC-0018 v0.4.1 §5.2). It '
+                                              "counts as the journey's first accessibility audit (OQ-6), so a newly "
+                                              'declared journey is not overdue. MUST NOT be in the future and MUST NOT '
+                                              'change once the journey exists; the journey declaration validator '
+                                              'checks both.',
+                               'format': 'date',
+                               'type': 'string'},
                 'designImperatives': {'description': 'Journey-scoped Sα₂ inputs layered on soul + variant level per '
                                                      'most-specific-wins (journey > variant > soul). Feeds Vibe '
                                                      'Coherence scoring at journey scope. Hard limit: 50 imperatives '
@@ -3208,7 +3215,7 @@ journey_v1_schema: dict[str, Any] = {'$id': 'https://ai-sdlc.io/schemas/v1alpha1
                                 'maxItems': 500,
                                 'minItems': 1,
                                 'type': 'array'}},
- 'required': ['id', 'scope', 'states', 'transitions', 'completionCriteria', 'accessibility'],
+ 'required': ['id', 'scope', 'declaredAt', 'states', 'transitions', 'completionCriteria', 'accessibility'],
  'title': 'AI-SDLC Journey v1',
  'type': 'object'}
 

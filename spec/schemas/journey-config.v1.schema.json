@@ -177,6 +177,25 @@
               "default": "graduated",
               "description": "Eρ₅ degradation policy for overdue accessibility audits. 'graduated' (default): progressive reduction matching Vanta/Drata/Secureframe industry pattern. 'binary-30d': no impact within 30d, then fail-closed (SOC2/HIPAA strict). 'hard-block': fail-closed at cadence+0d."
             },
+            "auditRecord": {
+              "type": "string",
+              "const": "AccessibilityAudit",
+              "default": "AccessibilityAudit",
+              "description": "v0.4.1: the operator records each audit as an AccessibilityAudit resource (spec/schemas/accessibility-audit.v1.schema.json), operator-supplied like MetricSnapshot."
+            },
+            "releaseTagPattern": {
+              "type": "string",
+              "minLength": 1,
+              "default": "v*",
+              "description": "v0.4.1: glob ('*' and '?') a git tag must match to count as a release for a release-gated journey. The work a release ships is the merges targeting the journey between the previous matching tag and this one."
+            },
+            "accessibilityRegimes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 },
+              "default": ["Section-508", "EN-301-549", "EAA", "ADA-Title-II", "ADA-Title-III", "AODA"],
+              "description": "v0.4.1: RFC-0022 compliance-posture regime ids whose auditFrequency feeds the earliest-due-date rule. Org entries extend the default list. Other regimes (SOC 2, HIPAA, PCI DSS) set no accessibility due date."
+            },
             "graduatedThresholds": {
               "type": "object",
               "description": "Applies when auditOverdueGracePolicy='graduated'. Days past audit cadence at each degradation tier.",

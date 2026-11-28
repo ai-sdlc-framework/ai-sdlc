@@ -378,6 +378,11 @@ export interface JourneyDeclaration {
    * (`'variant:<variant-id>'`).
    */
   scope: 'soul' | `variant:${string}`;
+  /**
+   * Date (`YYYY-MM-DD`) the journey was declared; counts as its first
+   * accessibility audit (RFC-0018 v0.4.1 §5.2; required by journey.v1 schema).
+   */
+  declaredAt?: string;
   /** v1 closed-enum completion criteria. */
   completionCriteria: JourneyCompletionCriteria;
   /** Accessibility requirements; wcagLevel may exceed soul floor. */

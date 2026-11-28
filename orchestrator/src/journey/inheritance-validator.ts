@@ -35,7 +35,16 @@
  * `wcagVersion: 3.0`, no `auditCadence`, metrics with `targetSeconds` or
  * without `unit` / `direction`) is rejected with one
  * `JourneyV03DeclarationRejected` event naming each offending field and its
- * v0.4 replacement (AISDLC-1400).
+ * v0.4 replacement (AISDLC-1400). A journey without `declaredAt` (v0.4.1) is
+ * reported the same way.
+ *
+ * ### Declaration date (RFC-0018 v0.4.1 OQ-6 Engineering amendment item 3)
+ *
+ * `declaredAt` counts as the journey's first accessibility audit. A future
+ * date is rejected (`JourneyDeclaredAtInvalid`), and
+ * `compareJourneyDeclarationRevisions` compares the PR base and head
+ * declarations to reject any change of `declaredAt` on a journey that already
+ * exists (`JourneyDeclaredAtChanged`). A new journey on the head passes.
  *
  * ### Count + state limits (OQ-1, OQ-2)
  *
@@ -61,6 +70,8 @@
  * @see spec/rfcs/RFC-0018-in-soul-journey-pattern.md §5.3 + §10.1
  * @see orchestrator/src/variant/inheritance-validator.ts — parallel RFC-0017 validator
  */
+
+import { now as clockNow } from '../clock.js';
 
 // ── Inherited (locked) field names per RFC-0018 §5.3 ──────────────────────────
 
@@ -116,7 +127,9 @@ export type JourneyEventKind =
   | 'JourneyStateCountHardLimitExceeded'
   | 'NestedJourneyRejected'
   | 'DuplicateJourneyMetricId'
-  | 'JourneyV03DeclarationRejected';
+  | 'JourneyV03DeclarationRejected'
+  | 'JourneyDeclaredAtInvalid'
+  | 'JourneyDeclaredAtChanged';
 
 /**
  * The 5 violation classes per RFC-0018 §5.3 bounded inheritance.
@@ -268,6 +281,43 @@ export interface JourneyV03DeclarationRejected {
   readonly timestamp: string;
 }
 
+/**
+ * Emitted when a journey's `declaredAt` is not a calendar date or lies after
+ * today (RFC-0018 v0.4.1 §5.2: MUST NOT be in the future). A future date
+ * would push the implied first audit, and so every due date, forward. Blocking.
+ */
+export interface JourneyDeclaredAtInvalid {
+  readonly kind: 'JourneyDeclaredAtInvalid';
+  readonly soulId: string;
+  readonly journeyId: string;
+  readonly declaredAt: string;
+  readonly message: string;
+  readonly blocking: true;
+  readonly timestamp: string;
+}
+
+/**
+ * Emitted by `compareJourneyDeclarationRevisions` when a PR changes the
+ * `declaredAt` of a journey that exists on the base (RFC-0018 v0.4.1 §5.2:
+ * MUST NOT change once the journey exists). Moving the date forward would
+ * reset the audit clock. Blocking.
+ */
+export interface JourneyDeclaredAtChanged {
+  readonly kind: 'JourneyDeclaredAtChanged';
+  readonly soulId: string;
+  readonly journeyId: string;
+  /**
+   * `declaredAt` on the PR base. A base without it (pre-v0.4.1) emits nothing:
+   * the §6.3 migration adds the date the journey was first declared.
+   */
+  readonly baseDeclaredAt: string;
+  /** `declaredAt` on the PR head (absent when the head removes it). */
+  readonly headDeclaredAt?: string;
+  readonly message: string;
+  readonly blocking: true;
+  readonly timestamp: string;
+}
+
 export type JourneyEvent =
   | JourneyInheritanceViolation
   | JourneyCountSoftWarning
@@ -276,7 +326,9 @@ export type JourneyEvent =
   | JourneyStateCountHardLimitExceeded
   | NestedJourneyRejected
   | DuplicateJourneyMetricId
-  | JourneyV03DeclarationRejected;
+  | JourneyV03DeclarationRejected
+  | JourneyDeclaredAtInvalid
+  | JourneyDeclaredAtChanged;
 
 // ── Sub-flow activation counter (OQ-3) ────────────────────────────────────────
 
@@ -468,6 +520,10 @@ export const DEFAULT_SUB_FLOW_ACTIVATION_THRESHOLD = 2;
  *         (blocking) naming each offending field and its replacement.
  *      h. Duplicate metric ids (§5.4) — emit `DuplicateJourneyMetricId`
  *         (blocking) once per repeated id.
+ *      i. `declaredAt` (v0.4.1 §5.2) — a value that is not a `YYYY-MM-DD`
+ *         date, or a date after today (UTC, from `now`), emits
+ *         `JourneyDeclaredAtInvalid` (blocking). A missing value is reported
+ *         by rule g.
  */
 export function validateJourneyDeclarations(
   options: ValidateJourneyDeclarationsOptions,
@@ -704,9 +760,106 @@ export function validateJourneyDeclarations(
       }
       seenMetricIds.add(metricId);
     }
+
+    // Rule 3i — declaredAt is a real date, not in the future (v0.4.1 §5.2)
+    if (journey.declaredAt !== undefined) {
+      const declaredAt = String(journey.declaredAt);
+      const today = timestamp.slice(0, 10);
+      const reason = !isCalendarDate(declaredAt)
+        ? 'is not a calendar date in YYYY-MM-DD form'
+        : declaredAt > today
+          ? `is after today (${today}); a journey cannot be declared in the future`
+          : null;
+      if (reason) {
+        events.push({
+          kind: 'JourneyDeclaredAtInvalid',
+          soulId,
+          journeyId,
+          declaredAt,
+          message:
+            `Journey '${journeyId}' on soul '${soulId}' declares declaredAt='${declaredAt}', which ` +
+            `${reason}. RFC-0018 v0.4.1 §5.2: declaredAt is the date the journey was first ` +
+            `declared and counts as its first accessibility audit.`,
+          blocking: true,
+          timestamp,
+        });
+      }
+    }
   }
 
   return events;
+}
+
+/** True when `value` is a valid `YYYY-MM-DD` calendar date. */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+/** Options for `compareJourneyDeclarationRevisions`. */
+export interface CompareJourneyDeclarationRevisionsOptions {
+  /** Identifier of the Soul DID (or Variant) whose journeys are compared. */
+  soulId: string;
+  /** `journeys[]` on the PR base (the declaration before the change). */
+  base: readonly JourneyDeclarationInput[];
+  /** `journeys[]` on the PR head (the declaration after the change). */
+  head: readonly JourneyDeclarationInput[];
+  /** ISO 8601 timestamp to stamp on emitted events. Defaults to now. */
+  now?: string;
+}
+
+/**
+ * Compare the journey declarations on a PR's base and head (RFC-0018 v0.4.1
+ * OQ-6 Engineering amendment item 3). Stateless: the declaration validator
+ * runs it on the PR that changes the declaration.
+ *
+ * A journey present on both sides (matched by `id`) whose `declaredAt`
+ * differs emits `JourneyDeclaredAtChanged` (blocking), unless the base had no
+ * `declaredAt` (the §6.3 v0.4.1 migration adds it). A journey only on the
+ * head is new and passes; one only on the base was removed, which §6.3 covers.
+ *
+ * OQ-7 item 1 (`wcag-version-not-latest`) emits from this same comparison
+ * (AISDLC-1402).
+ */
+export function compareJourneyDeclarationRevisions(
+  options: CompareJourneyDeclarationRevisionsOptions,
+): JourneyEvent[] {
+  const { soulId, base, head, now } = options;
+  const timestamp = now ?? clockNow().toISOString();
+  const baseById = new Map<string, JourneyDeclarationInput>();
+  for (const j of base) baseById.set(String(j.id), j);
+
+  const events: JourneyEvent[] = [];
+  for (const headJourney of head) {
+    const journeyId = String(headJourney.id);
+    const baseJourney = baseById.get(journeyId);
+    if (!baseJourney) continue;
+    const baseDeclaredAt = asOptionalString(baseJourney.declaredAt);
+    const headDeclaredAt = asOptionalString(headJourney.declaredAt);
+    // A base without declaredAt is a pre-v0.4.1 journey; the §6.3 migration
+    // PR adds the date it was first declared, which is not a change.
+    if (baseDeclaredAt === undefined || baseDeclaredAt === headDeclaredAt) continue;
+    events.push({
+      kind: 'JourneyDeclaredAtChanged',
+      soulId,
+      journeyId,
+      baseDeclaredAt,
+      ...(headDeclaredAt !== undefined ? { headDeclaredAt } : {}),
+      message:
+        `Journey '${journeyId}' on soul '${soulId}' changes declaredAt from ` +
+        `'${baseDeclaredAt}' to '${headDeclaredAt ?? '<absent>'}'. ` +
+        `RFC-0018 v0.4.1 §5.2: declaredAt MUST NOT change once the journey exists, because ` +
+        `it counts as the journey's first accessibility audit. Restore '${baseDeclaredAt}'.`,
+      blocking: true,
+      timestamp,
+    });
+  }
+  return events;
+}
+
+function asOptionalString(value: unknown): string | undefined {
+  return value === undefined || value === null ? undefined : String(value);
 }
 
 /** Success metrics of a raw declaration, skipping anything that is not an object. */
@@ -723,11 +876,19 @@ function metricsOf(journey: JourneyDeclarationInput): Record<string, unknown>[] 
  * shape, each with its v0.4 replacement (§6.3 migration). Returns an empty
  * array for a v0.4 declaration.
  *
- * `declaredAt` (v0.4.1) is not checked here; it lands with the audit due-date
- * work (AISDLC-1403).
+ * A missing `declaredAt` (v0.4.1) is reported here too, since §6.3 lists it
+ * with the v0.4 migration steps.
  */
 export function findV03JourneyFields(journey: JourneyDeclarationInput): JourneyV03Field[] {
   const fields: JourneyV03Field[] = [];
+  if (journey.declaredAt === undefined) {
+    fields.push({
+      field: 'declaredAt',
+      replacement:
+        "missing; add declaredAt: 'YYYY-MM-DD', the date the journey was first declared " +
+        '(RFC-0018 v0.4.1; it counts as the first accessibility audit)',
+    });
+  }
   const a = journey.accessibility;
   if (a && typeof a === 'object') {
     if (a.conformanceTarget !== undefined && a.conformanceTarget !== 100) {

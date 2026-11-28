@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-sdlc.io/schemas/v1alpha1/accessibility-audit.v1.schema.json",
+  "title": "AI-SDLC AccessibilityAudit v1",
+  "description": "Operator-recorded journey accessibility audit per RFC-0018 OQ-6 Engineering amendment (v0.4.1) item 1. Built the same way as MetricSnapshot (OQ-5): the operator records that an audit happened, and the framework reads its date, scope and covered states to compute when the next audit falls due. The framework does not verify the audit itself (the RFC-0022 attestedBy model). Whether every statesCovered id is a state of the journey is checked by the loader, which has the journey declaration.",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "ai-sdlc.io/v1alpha1",
+      "description": "API version. Always 'ai-sdlc.io/v1alpha1' for v1."
+    },
+    "kind": {
+      "type": "string",
+      "const": "AccessibilityAudit",
+      "description": "Resource kind. Always 'AccessibilityAudit'."
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["journey"],
+      "additionalProperties": false,
+      "description": "Metadata identifying the audited journey.",
+      "properties": {
+        "journey": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*/([a-z][a-z0-9-]*/)?[a-z][a-z0-9-]*$",
+          "description": "Path-style journey URI. Soul-scoped: '<soul-id>/<journey-id>'. Variant-scoped: '<soul-id>/<variant-id>/<journey-id>'. Same format as MetricSnapshot metadata.journey and targetedJourneys.",
+          "examples": ["spry-engage/onboarding", "spry-engage/annual-test/submit-results"]
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Optional key/value labels for grouping, filtering, or operator tagging."
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Optional key/value annotations (freeform, not used by the framework)."
+        }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "required": ["auditedAt", "scope", "auditor", "reportUrl"],
+      "additionalProperties": false,
+      "description": "When the audit happened, what it covered, who performed it and where its report lives.",
+      "if": {
+        "required": ["scope"],
+        "properties": { "scope": { "const": "partial" } }
+      },
+      "then": { "required": ["statesCovered"] },
+      "properties": {
+        "auditedAt": {
+          "type": "string",
+          "format": "date",
+          "description": "Date (YYYY-MM-DD) the audit was completed. Due dates count from this date (RFC-0018 OQ-6)."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["full", "partial"],
+          "description": "'full': every screen in every state of the journey, against all success criteria at the declared WCAG level and version plus additionalCriteria. 'partial': only the states listed in statesCovered, the states a release or change touched (allowed for release-gated and continuous journeys). A full audit clears every earlier due date; a partial audit clears only those of the states it covers."
+        },
+        "statesCovered": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "maxLength": 64
+          },
+          "description": "State ids of the journey this audit covered. Required when scope is 'partial'. Every id MUST be a state of the journey (checked by the loader)."
+        },
+        "auditor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Who performed the audit (person, team or firm). Recorded, not verified."
+        },
+        "reportUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Location of the audit report, for example a VPAT or an OpenACR file."
+        }
+      }
+    }
+  }
+}
