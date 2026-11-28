@@ -8,6 +8,7 @@ import {
   innerText,
   log,
   ran,
+  readBinDir,
   readMeasure,
   resolveBoardDir,
   safe,
@@ -17,7 +18,7 @@ import {
 } from './executor.ts';
 import type { Ports } from './executor.ts';
 
-export { resolveBoardDir };
+export { readBinDir, resolveBoardDir };
 
 type Any = any;
 
@@ -181,28 +182,6 @@ export async function writeModuleHealth(
     const msg = `process.run node -e health write exited ${code}: ${String(v.stderr ?? '').slice(0, 200)}`;
     await safe(() => Promise.reject(new Error(msg)), 'process.run');
   }
-}
-
-/** Prints the `binDir` of the JSON record in argv[1] (empty when unreadable). */
-const BIN_DIR_SCRIPT =
-  "try{const d=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).binDir;if(typeof d==='string')process.stdout.write(d)}catch(e){}";
-
-/**
- * AISDLC-1358: the directory `up` ran the pipeline-cli bins from, recorded in `<board>/handoff/cli-bin.json`.
- * Empty when there is no record (this repository: the relative path is right).
- */
-export async function readBinDir(
-  run: (a: { command: string; args: string[] }) => Promise<Any>,
-  boardDir: string | undefined,
-  projectDir?: string,
-): Promise<string | undefined> {
-  const board = await resolveBoardDir(run, boardDir, projectDir);
-  if (!board) return undefined;
-  const r = await safe(() =>
-    run({ command: NODE, args: ['-e', BIN_DIR_SCRIPT, `${board}/handoff/cli-bin.json`] }),
-  );
-  const dir = String(((r.value ?? {}) as Any).stdout ?? '').trim();
-  return dir || undefined;
 }
 
 const EVENT_LIMIT = 10;

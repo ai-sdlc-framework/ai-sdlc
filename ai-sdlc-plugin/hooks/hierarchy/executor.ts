@@ -71,10 +71,12 @@ export interface RotationPlan {
   /** Slash command run in the new session after the clear. */
   resume: string;
   /**
-   * The handoff turn the module submits before any clear (AISDLC-1448); the clear runs only once
-   * `cli-hierarchy handoff verify` proves the RESUME block was rewritten.
+   * The handoff turn the module submits before the clear (AISDLC-1448). AISDLC-1466: enrichment only,
+   * bounded to one turn or 5 minutes; the clear waits for the code-run `handoff write`, never this turn.
    */
   prompt: string;
+  /** The role's threshold constant, used when no configured one was resolved (the ceiling's base). */
+  rotateAt: number;
   /** Summary prompt for the compact fallback. */
   summary: string;
   /** Carry the last reply into the resume command's arguments (the planner prints it after a clear). */
@@ -83,7 +85,8 @@ export interface RotationPlan {
 
 /** The executor's handoff turn (AISDLC-1448): the same RESUME-block contract as the planner's. */
 export const EXECUTOR_HANDOFF_PROMPT =
-  'Handoff routine (context rotation; the clear waits until this is proven): run ' +
+  'Handoff routine (context rotation; the module writes the handoff and clears after this turn, or ' +
+  'after 5 minutes): run ' +
   '`node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff write --role executor --board-dir "$BOARD_DIR"`, then ' +
   'rewrite the ONE `## RESUME HERE` block at the end of that file, outside the markers (replace it, never ' +
   'add a second). It must name: the task you hold and its pipeline step, what you were doing, and what ' +
@@ -93,6 +96,7 @@ export const EXECUTOR_PLAN: RotationPlan = {
   role: 'executor',
   resume: RESUME_COMMAND,
   prompt: EXECUTOR_HANDOFF_PROMPT,
+  rotateAt: ROTATE_AT_TOKENS,
   summary:
     'Summarise for the hierarchy executor: its role (executor), that it holds no task, the board ' +
     'directory, and that its next step is /ai-sdlc:executor. Drop everything about the finished task.',
@@ -355,6 +359,60 @@ export async function resolveBoardDir(
   return root ? `${root}/.ai-sdlc/dispatch` : undefined;
 }
 
+/** Prints the `binDir` of the JSON record in argv[1] (empty when unreadable). */
+const BIN_DIR_SCRIPT =
+  "try{const d=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).binDir;if(typeof d==='string')process.stdout.write(d)}catch(e){}";
+
+/**
+ * AISDLC-1358: the directory `up` ran the pipeline-cli bins from, recorded in `<board>/handoff/cli-bin.json`.
+ * Empty when there is no record (this repository: the relative path is right).
+ */
+export async function readBinDir(
+  run: (a: { command: string; args: string[] }) => Promise<Any>,
+  boardDir: string | undefined,
+  projectDir?: string,
+): Promise<string | undefined> {
+  const board = await resolveBoardDir(run, boardDir, projectDir);
+  if (!board) return undefined;
+  const r = await safe(() =>
+    run({ command: 'node', args: ['-e', BIN_DIR_SCRIPT, `${board}/handoff/cli-bin.json`] }),
+  );
+  const dir = String(((r.value ?? {}) as Any).stdout ?? '').trim();
+  return dir || undefined;
+}
+
+const isAbsolute = (f: string): boolean => f.startsWith('/') || /^[A-Za-z]:[\\/]/.test(f);
+
+/**
+ * AISDLC-1466: the absolute board directory and `cli-hierarchy.mjs` every module `handoff` call uses,
+ * from the same resolver as the rotation-log writer, so a call never follows the session cwd. The bin is
+ * the one `cli-bin.json` names (an adopter's), else `<project>/pipeline-cli/bin/cli-hierarchy.mjs` (this
+ * repository); never a repo-relative path. Resolved once per session and cached on the state.
+ */
+export async function resolveHandoffTarget(
+  run: Run,
+  state: Pick<ExecutorState, 'boardDir' | 'projectDir' | 'cliBin' | 'resolvedBoard'>,
+): Promise<{ board?: string; bin?: string }> {
+  const board =
+    state.resolvedBoard ?? (await resolveBoardDir(run, state.boardDir, state.projectDir));
+  if (!board) return {};
+  state.resolvedBoard = board;
+  if (!state.cliBin || !isAbsolute(state.cliBin)) {
+    const binDir = (await readBinDir(run, board))?.replace(/[\\/]+$/, '');
+    const root =
+      state.projectDir && isAbsolute(state.projectDir)
+        ? state.projectDir.replace(/[\\/]+$/, '')
+        : board.endsWith('/.ai-sdlc/dispatch')
+          ? board.slice(0, -'/.ai-sdlc/dispatch'.length)
+          : undefined;
+    if (binDir && isAbsolute(binDir)) state.cliBin = `${binDir}/cli-hierarchy.mjs`;
+    else if (binDir && root) state.cliBin = `${root}/${binDir}/cli-hierarchy.mjs`;
+    else if (root) state.cliBin = `${root}/pipeline-cli/bin/cli-hierarchy.mjs`;
+    else state.cliBin = undefined;
+  }
+  return { board, ...(state.cliBin ? { bin: state.cliBin } : {}) };
+}
+
 /** Writes the file named by argv[1] (creating its directory) with argv[2]. */
 export const WRITE_SCRIPT =
   "const fs=require('fs');fs.mkdirSync(require('path').dirname(process.argv[1]),{recursive:true});fs.writeFileSync(process.argv[1],process.argv[2])";
@@ -396,6 +454,8 @@ export interface RotationLogLine {
   clearOk: boolean;
   /** The fallback taken when the clear was refused; `none` when the clear ran or nothing was cleared. */
   fallback: 'none' | 'compact' | 'exit';
+  /** AISDLC-1466: why this step ran (a handoff write failure, the ceiling, the clear's trigger). */
+  reason: string;
 }
 
 /** Append one {@link RotationLogLine} to `<board>/log/rotations.jsonl` (AISDLC-1464). Never throws. */
@@ -406,6 +466,7 @@ export async function recordRotation(
   handoffOk: boolean,
   clearOk: boolean,
   fallback: RotationLogLine['fallback'],
+  reason: string,
 ): Promise<boolean> {
   const line: RotationLogLine = {
     at: new Date().toISOString(),
@@ -415,6 +476,7 @@ export async function recordRotation(
     handoffOk,
     clearOk,
     fallback,
+    reason,
   };
   return writeBoardFile(
     p.runProcess,
@@ -472,53 +534,73 @@ export interface ExecutorState {
   lastReply: string;
   /** Board directory the busy predicate reads (module option `boardDir`). */
   boardDir?: string;
-  /** Path of `cli-hierarchy.mjs` (from `<board>/handoff/cli-bin.json`, else the repo-relative bin). */
+  /** Absolute `cli-hierarchy.mjs` path (AISDLC-1466: from `cli-bin.json`, else `<project>/pipeline-cli/bin`). */
   cliBin?: string;
-  /** The handoff prompt turn was submitted; its turn.complete checks the proof. */
+  /** Absolute board directory, resolved once by {@link resolveHandoffTarget}. */
+  resolvedBoard?: string;
+  /** The best-effort handoff turn was submitted; its turn end (or its deadline) runs the code gate. */
   handoffTurnPending?: boolean;
-  /** Handoff prompts submitted for the current rotation request. */
-  handoffAttempts?: number;
-  /** ISO time of the current rotation request (`handoff mark`), the proof's `--since`. */
-  rotationSince?: string;
-  /** No proof after the resubmit: alerted, not cleared; each turn end checks the proof again. */
-  rotationBlocked?: boolean;
+  /** Epoch ms after which the handoff turn no longer delays the code gate (AISDLC-1466: 5 minutes). */
+  handoffTurnDeadline?: number;
+  /**
+   * AISDLC-1466: `handoff write` failed twice, so nothing was cleared; the session compacts at
+   * {@link CEILING_FACTOR} times its threshold, and exits if the compaction is refused.
+   */
+  ceilingArmed?: boolean;
   /** `CLAUDE_PROJECT_DIR`, read at session.start; resolves the board for the rotation log. */
   projectDir?: string;
   /** Last context size a `session.measure` reported; recorded in the rotation log. */
   lastTokens?: number;
 }
 
-/** The repo-relative bin, right in this repository; `up` records the adopter's in `cli-bin.json`. */
-export const HIERARCHY_CLI = 'pipeline-cli/bin/cli-hierarchy.mjs';
-/** Handoff prompts per rotation request: the first and one resubmit (AISDLC-1448). */
-export const MAX_HANDOFF_ATTEMPTS = 2;
-export const UNPROVEN_LINE = 'handoff unproven; not clearing';
+/** AISDLC-1466: the model's handoff turn is enrichment, bounded to one turn or this long. */
+export const HANDOFF_TURN_MAX_MS = 5 * 60 * 1000;
+/** `handoff write` runs as code this many times (the first and one retry) before the ceiling is armed. */
+export const HANDOFF_WRITE_ATTEMPTS = 2;
+/** Multiple of the rotation threshold at which a session whose handoff write failed compacts. */
+export const CEILING_FACTOR = 1.5;
 
-/** Run `cli-hierarchy handoff <action>` for this session; never throws (a failed run reads as code 1). */
-async function handoffCli(
+/** Exits 0 when the file named by argv[1] exists, else 1. */
+export const FILE_EXISTS_SCRIPT =
+  "const p=require('process');p.exitCode=require('fs').existsSync(p.argv[1])?0:1";
+
+const exitCodeOf = (r: { ok: boolean; value?: unknown }): number => {
+  const v = (r.value ?? {}) as Any;
+  const code = v.exitCode ?? v.status ?? v.code;
+  return r.ok && typeof code === 'number' ? code : 1;
+};
+
+/**
+ * Run `cli-hierarchy handoff <action>` for this session with the absolute bin and `--board-dir` of
+ * {@link resolveHandoffTarget}; never throws (a failed or impossible run reads as code 1 with a reason).
+ */
+export async function handoffCli(
   p: Ports,
   state: ExecutorState,
   role: string,
   args: string[],
-): Promise<{ code: number; json: Any }> {
-  if (!p.runProcess) return { code: 1, json: null };
+): Promise<{ code: number; json: Any; error: string }> {
+  if (!p.runProcess) return { code: 1, json: null, error: 'the host has no process.run' };
+  const target = await resolveHandoffTarget(p.runProcess, state);
+  if (!target.board) return { code: 1, json: null, error: 'no absolute board directory resolved' };
+  if (!target.bin) return { code: 1, json: null, error: 'no cli-hierarchy bin resolved' };
   const r = await safe(() =>
     p.runProcess!({
       command: 'node',
       args: [
-        state.cliBin ?? HIERARCHY_CLI,
+        target.bin!,
         'handoff',
         ...args,
         '--role',
         role,
         '--name',
         state.name ?? role,
-        ...(state.boardDir ? ['--board-dir', state.boardDir] : []),
+        '--board-dir',
+        target.board!,
       ],
     }),
   );
   const v = (r.value ?? {}) as Any;
-  const code = v.exitCode ?? v.status ?? v.code;
   let json: Any = null;
   try {
     json = JSON.parse(
@@ -530,7 +612,14 @@ async function handoffCli(
   } catch {
     json = null;
   }
-  return { code: r.ok && typeof code === 'number' ? code : 1, json };
+  const code = exitCodeOf(r);
+  const error = r.ok
+    ? (String(v.stderr ?? '')
+        .trim()
+        .split('\n')[0]
+        ?.slice(0, 200) ?? '')
+    : 'process.run threw';
+  return { code, json, error };
 }
 
 /** True while an AskUserQuestion has no answer (pipeline-cli `handoff asking`); such a session is busy. */
@@ -543,64 +632,46 @@ export async function operatorQuestionPending(
   return r.code === 0 && r.json?.pending === true;
 }
 
-/** The one proof predicate, `handoffWrittenSince`, through `cli-hierarchy handoff verify`. */
-export async function handoffProven(
+/**
+ * AISDLC-1466: the one gate before a clear, run as code: `cli-hierarchy handoff write` through
+ * `$.process.run`. A zero exit code plus the named file existing is the proof; no model turn is needed.
+ */
+export async function writeHandoffAsCode(
   p: Ports,
   state: ExecutorState,
   role: string,
-): Promise<boolean> {
-  if (!state.rotationSince) return false;
-  const r = await handoffCli(p, state, role, ['verify', '--since', state.rotationSince]);
-  return r.code === 0 && r.json?.proven === true;
-}
-
-/** No proof: log to the store and the pane, record it under the board and notify; never clear. */
-async function alertUnproven(
-  p: Ports,
-  state: ExecutorState,
-  role: string,
-  reason: string,
-): Promise<void> {
-  state.rotationBlocked = true;
-  state.pendingRotate = false;
-  state.handoffTurnPending = false;
-  await log(p, `${role}: ${UNPROVEN_LINE} (${reason}); the operator is alerted`);
-  await handoffCli(p, state, role, ['unproven', '--reason', reason]);
-  // AISDLC-1464: an attempt that ends unproven is logged too: no handoff, no clear.
-  await recordRotation(p, state, role, false, false, 'none');
-}
-
-/** Submit the handoff prompt, once more on a refusal, up to {@link MAX_HANDOFF_ATTEMPTS}; else alert. */
-async function submitHandoff(p: Ports, state: ExecutorState, plan: RotationPlan): Promise<void> {
-  while ((state.handoffAttempts ?? 0) < MAX_HANDOFF_ATTEMPTS) {
-    state.handoffAttempts = (state.handoffAttempts ?? 0) + 1;
-    const sent = await safe(() => p.submit({ text: plan.prompt }));
-    if (ran(sent)) {
-      state.handoffTurnPending = true;
-      state.pendingRotate = false;
-      await log(
-        p,
-        `handoff turn submitted (attempt ${state.handoffAttempts}); the clear waits for handoff verify`,
-      );
-      return;
-    }
-    await log(p, `handoff turn refused (attempt ${state.handoffAttempts})`);
-  }
-  await alertUnproven(p, state, plan.role, 'the handoff prompt was refused');
+): Promise<{ ok: boolean; reason: string }> {
+  const r = await handoffCli(p, state, role, ['write']);
+  if (r.code !== 0)
+    return { ok: false, reason: `handoff write exited ${r.code}${r.error ? `: ${r.error}` : ''}` };
+  const file = r.json?.file;
+  if (typeof file !== 'string' || !file)
+    return { ok: false, reason: 'handoff write printed no file' };
+  const exists = await safe(() =>
+    p.runProcess!({ command: 'node', args: ['-e', FILE_EXISTS_SCRIPT, file] }),
+  );
+  if (exitCodeOf(exists) !== 0) return { ok: false, reason: `handoff file missing: ${file}` };
+  return { ok: true, reason: `handoff written to ${file}` };
 }
 
 /**
- * Begin a rotation (AISDLC-1448): every rotation submits the handoff prompt, idle or not. A pending
- * operator question defers it to the first turn.complete after the answer.
+ * Begin a rotation (AISDLC-1466): submit the handoff prompt as a best-effort enrichment turn, then
+ * write the handoff as code and clear at that turn's end, or after {@link HANDOFF_TURN_MAX_MS}. A
+ * refused prompt goes straight to the code gate. A pending operator question defers the rotation to the
+ * first turn.complete after the answer.
  */
 export async function beginRotation(
   p: Ports,
   state: ExecutorState,
   plan: RotationPlan,
 ): Promise<void> {
-  if (state.handoffTurnPending) return;
-  // An alerted rotation restarts only on a new "rotate" request; a measure waits for a turn end's proof.
-  if (state.rotationBlocked) return;
+  if (state.handoffTurnPending) {
+    if (Date.now() >= (state.handoffTurnDeadline ?? 0))
+      await finishRotation(p, state, plan, 'the handoff turn ran past its 5-minute limit');
+    return;
+  }
+  // A failed handoff write is not retried on every measure: the ceiling (or a new rotate request) acts.
+  if (state.ceilingArmed) return;
   if (await operatorQuestionPending(p, state, plan.role)) {
     if (!state.pendingRotate)
       await log(
@@ -610,55 +681,115 @@ export async function beginRotation(
     state.pendingRotate = true;
     return;
   }
-  if (!state.rotationSince) {
-    const mark = await handoffCli(p, state, plan.role, ['mark']);
-    state.rotationSince =
-      typeof mark.json?.since === 'string' ? mark.json.since : new Date().toISOString();
-    state.handoffAttempts = 0;
-    state.rotationBlocked = false;
+  state.pendingRotate = false;
+  const sent = await safe(() => p.submit({ text: plan.prompt }));
+  if (ran(sent)) {
+    state.handoffTurnPending = true;
+    state.handoffTurnDeadline = Date.now() + HANDOFF_TURN_MAX_MS;
+    await log(
+      p,
+      `${plan.role}: handoff turn submitted (best effort, one turn or 5 minutes); the module then writes the handoff and clears`,
+    );
+    return;
   }
-  await submitHandoff(p, state, plan);
+  await log(p, `${plan.role}: handoff turn refused; writing the handoff as code now`);
+  await finishRotation(p, state, plan, 'the handoff turn was refused');
 }
 
 /**
- * At a main-thread turn end: check the handoff turn's proof and clear only on it; resubmit once
- * without it, then alert. A blocked rotation clears as soon as a later turn proves it. Returns
- * true when this turn end belonged to the rotation (the caller does nothing else with it).
+ * The code-run gate (AISDLC-1466): `handoff write` (retried once), then the clear. Two failures never
+ * clear: the ceiling is armed instead, and acts at once when the context is already past it.
+ */
+export async function finishRotation(
+  p: Ports,
+  state: ExecutorState,
+  plan: RotationPlan,
+  trigger: string,
+): Promise<void> {
+  state.handoffTurnPending = false;
+  state.handoffTurnDeadline = undefined;
+  state.pendingRotate = false;
+  let w = { ok: false, reason: 'not run' };
+  for (let attempt = 1; attempt <= HANDOFF_WRITE_ATTEMPTS; attempt++) {
+    w = await writeHandoffAsCode(p, state, plan.role);
+    if (w.ok) break;
+    await log(p, `${plan.role}: handoff write failed (attempt ${attempt}): ${w.reason}`);
+    if (attempt < HANDOFF_WRITE_ATTEMPTS)
+      await recordRotation(p, state, plan.role, false, false, 'none', `retrying: ${w.reason}`);
+  }
+  if (w.ok) {
+    await rotate(p, state, plan, `${trigger}; ${w.reason}`);
+    return;
+  }
+  state.ceilingArmed = true;
+  const reason = `handoff write failed twice (${w.reason}); not clearing, compacting at ${CEILING_FACTOR}x the threshold`;
+  await log(p, `${plan.role}: ${reason}`);
+  await recordRotation(p, state, plan.role, false, false, 'none', reason);
+  if ((state.lastTokens ?? 0) >= ceilingOf(state, plan)) await ceiling(p, state, plan);
+}
+
+/** Tokens at which a session whose handoff write failed compacts. */
+export function ceilingOf(state: ExecutorState, plan: RotationPlan): number {
+  return Math.round((state.rotateAt ?? plan.rotateAt) * CEILING_FACTOR);
+}
+
+/**
+ * The ceiling (AISDLC-1466): a session with no written handoff compacts with the role's summary prompt;
+ * if the compaction is refused it ends, so `cli-hierarchy up` starts a fresh one. Either way it is logged.
+ */
+export async function ceiling(
+  p: Ports,
+  state: ExecutorState,
+  plan: RotationPlan,
+): Promise<'compact' | 'exit'> {
+  state.ceilingArmed = false;
+  const at = `context ${state.lastTokens ?? 0} reached the ${CEILING_FACTOR}x ceiling with no handoff written`;
+  if (ran(await safe(() => p.compact({ instructions: plan.summary })))) {
+    await log(p, `${plan.role}: ${at}; compacted`);
+    await recordRotation(p, state, plan.role, false, false, 'compact', `${at}; compacted`);
+    return 'compact';
+  }
+  const reason = `${at}; compaction refused, ending the session for cli-hierarchy up`;
+  await log(p, `${plan.role}: ${reason}`);
+  await recordRotation(p, state, plan.role, false, false, 'exit', reason);
+  await safe(() => p.runCommand({ command: 'exit' }));
+  return 'exit';
+}
+
+/**
+ * The rotation work a measure does before the threshold check: the ceiling once armed, and the code gate
+ * once a handoff turn is past its deadline. True when the measure belonged to a rotation in progress.
+ */
+export async function rotationOnMeasure(
+  p: Ports,
+  state: ExecutorState,
+  plan: RotationPlan,
+  tokens: number,
+): Promise<boolean> {
+  if (state.ceilingArmed) {
+    if (tokens >= ceilingOf(state, plan)) await ceiling(p, state, plan);
+    return true;
+  }
+  if (state.handoffTurnPending) {
+    if (Date.now() >= (state.handoffTurnDeadline ?? 0))
+      await finishRotation(p, state, plan, 'the handoff turn ran past its 5-minute limit');
+    return true;
+  }
+  return false;
+}
+
+/**
+ * At a main-thread turn end: the handoff turn's end runs the code gate, whatever the model did in it.
+ * Returns true when this turn end belonged to the rotation (the caller does nothing else with it).
  */
 export async function rotationTurnEnd(
   p: Ports,
   state: ExecutorState,
   plan: RotationPlan,
 ): Promise<boolean> {
-  if (state.handoffTurnPending) {
-    state.handoffTurnPending = false;
-    if (await handoffProven(p, state, plan.role)) {
-      await clearProven(p, state, plan);
-    } else if ((state.handoffAttempts ?? 0) < MAX_HANDOFF_ATTEMPTS) {
-      await log(p, 'handoff turn ended without proof; resubmitting the handoff prompt once');
-      await submitHandoff(p, state, plan);
-    } else {
-      await alertUnproven(
-        p,
-        state,
-        plan.role,
-        'the handoff turn ended without a new RESUME HERE block',
-      );
-    }
-    return true;
-  }
-  if (state.rotationBlocked && (await handoffProven(p, state, plan.role))) {
-    await clearProven(p, state, plan);
-    return true;
-  }
-  return false;
-}
-
-async function clearProven(p: Ports, state: ExecutorState, plan: RotationPlan): Promise<void> {
-  state.rotationSince = undefined;
-  state.rotationBlocked = false;
-  state.handoffAttempts = 0;
-  await rotate(p, state, plan);
+  if (!state.handoffTurnPending) return false;
+  await finishRotation(p, state, plan, 'the handoff turn ended');
+  return true;
 }
 
 /**
@@ -706,8 +837,8 @@ export async function logWake(
 }
 
 /**
- * The one rotation (OQ-1), run only once the handoff is proven (AISDLC-1448): `clear` with the role,
- * resume command and last reply in `$.store`; on `{ drop }` or a throw, `compact` with the hierarchy
+ * The one rotation (OQ-1), run only once `handoff write` succeeded as code (AISDLC-1466): `clear` with the
+ * role, resume command and last reply in `$.store`; on `{ drop }` or a throw, `compact` with the hierarchy
  * summary prompt; on a second failure, end the session so `cli-hierarchy up` starts a fresh one.
  * Returns the path taken.
  */
@@ -715,12 +846,13 @@ export async function rotate(
   p: Ports,
   state: ExecutorState,
   plan: RotationPlan = EXECUTOR_PLAN,
+  reason = 'rotation',
 ): Promise<'clear' | 'compact' | 'exit'> {
-  // AISDLC-1448: rotate runs only once `handoff verify` proved the handoff, so the handoff is ok here.
+  // AISDLC-1466: rotate runs only once the code-run `handoff write` succeeded, so the handoff is ok here.
   const handoffOk = true;
   // AISDLC-1464: one log line per attempt, so whether a module clear happened is on record.
-  const record = (clearOk: boolean, fallback: RotationLogLine['fallback']) =>
-    recordRotation(p, state, plan.role, handoffOk, clearOk, fallback);
+  const record = (clearOk: boolean, fallback: RotationLogLine['fallback'], why: string) =>
+    recordRotation(p, state, plan.role, handoffOk, clearOk, fallback, `${reason}; ${why}`);
   await p.storeSet(ROTATION_KEY, {
     role: plan.role,
     resume: plan.resume,
@@ -732,20 +864,20 @@ export async function rotate(
   state.pendingRotate = false;
   if (ran(await safe(() => p.runCommand({ command: 'clear' })))) {
     await log(p, 'rotated with clear');
-    await record(true, 'none');
+    await record(true, 'none', 'cleared');
     return 'clear';
   }
   if (ran(await safe(() => p.compact({ instructions: plan.summary })))) {
     await p.storeSet(ROTATION_KEY, null);
     state.resumePending = false;
     await log(p, 'clear refused; rotated with compact');
-    await record(false, 'compact');
+    await record(false, 'compact', 'clear refused, compacted');
     return 'compact';
   }
   await p.storeSet(ROTATION_KEY, null);
   state.resumePending = false;
   await log(p, 'clear and compact refused; ending the session for cli-hierarchy up');
-  await record(false, 'exit');
+  await record(false, 'exit', 'clear and compact refused, ending the session');
   await safe(() => p.runCommand({ command: 'exit' }));
   return 'exit';
 }
@@ -868,11 +1000,8 @@ export async function executorSessionReceive(
     }
     if (/^rotate\b/i.test(text)) {
       // AISDLC-1121: a rotate wake is a signal, never a prompt; consume it and act deterministically.
-      // AISDLC-1448: a new request re-arms an alerted rotation (a fresh baseline, two more prompts).
-      if (state.rotationBlocked) {
-        state.rotationBlocked = false;
-        state.rotationSince = undefined;
-      }
+      // AISDLC-1466: a new request retries a handoff write that failed (the ceiling is disarmed).
+      state.ceilingArmed = false;
       if (taskRunning(state) || state.handoffTurnPending) {
         state.pendingRotate = true;
         await logWake(p, state, 'rotate', 'skip', 'turn state says a task runs; rotate at its end');
@@ -928,7 +1057,7 @@ export async function executorTurnComplete(
   // A subagent's own turn.complete never ends the main thread's turn.
   if (e?.agentId) return next(e);
   state.turnInFlight = false;
-  // AISDLC-1448: the handoff turn's end checks the proof; nothing else happens on it.
+  // AISDLC-1466: the handoff turn's end runs the code gate; nothing else happens on it.
   if (await rotationTurnEnd(p, state, EXECUTOR_PLAN)) return next(e);
   const reply = String(e?.text ?? e?.reply ?? '');
   if (reply) state.lastReply = reply;
@@ -956,6 +1085,7 @@ export async function executorSessionMeasure(
   await resumeAfterClear(p, state);
   const tokens = await readMeasure(p, state.name, e);
   if (recognisedTokens(e) !== null) state.lastTokens = tokens;
+  if (await rotationOnMeasure(p, state, EXECUTOR_PLAN, tokens)) return next(e);
   if (tokens >= (state.rotateAt ?? ROTATE_AT_TOKENS)) {
     if (taskRunning(state)) state.pendingRotate = true;
     else await rotateUnlessHeld(p, state, 'session.measure');

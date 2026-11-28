@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1466
 title: "Rotation gated by deterministic code, not a model turn; detect a clear without a handoff and point the next session at the previous transcript (DEC-0455 a)"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
