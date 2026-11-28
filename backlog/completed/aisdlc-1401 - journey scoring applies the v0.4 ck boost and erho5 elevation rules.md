@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1401
 title: 'Journey scoring applies the v0.4 Cκ boost and Eρ₅ elevation rules'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-23'
 labels:
