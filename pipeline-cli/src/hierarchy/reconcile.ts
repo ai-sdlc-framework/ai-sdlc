@@ -172,6 +172,8 @@ export interface LandingRecord {
   landed?: string;
   /** AISDLC-1158: the commit that landed, when known. */
   landedSha?: string;
+  /** AISDLC-1397: issues commented on when the task PR landed; set once, never commented again. */
+  issueComments?: number[];
   /** Set once the PR is confirmed closed without landing; the record is not re-checked. */
   closedUnlanded?: string;
   /** AISDLC-1454: the executor re-entry queued when land-prep was exhausted with no live claim. */
@@ -1194,6 +1196,16 @@ export interface ReconcileOpts {
    * Read at most once a pass, only when a landed task PR would retire a verdict or manifest.
    */
   completedOnMain?: () => ReadonlyMap<string, string> | undefined;
+  /**
+   * AISDLC-1397: comments on each issue the landed task PR refers to (`Refs #N`) with the PR
+   * number and merge sha. Returns the issues commented on, or undefined when the PR body could
+   * not be read. Called once per landed task PR; it never closes an issue.
+   */
+  commentLandedIssues?: (
+    pr: number,
+    mergeSha: string | undefined,
+    taskId: string | undefined,
+  ) => number[] | undefined;
 }
 
 /**
@@ -1629,6 +1641,19 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
             ? {}
             : { note: result.holdNote, ...(f.title === undefined ? {} : { title: f.title }) }),
         };
+      }
+    }
+    if (
+      d.state === 'merged' &&
+      kind === 'task' &&
+      existing?.issueComments === undefined &&
+      opts.commentLandedIssues
+    ) {
+      try {
+        const commented = opts.commentLandedIssues(f.prNumber, landedSha, f.taskId);
+        if (commented !== undefined) record.issueComments = commented;
+      } catch {
+        /* a comment is a courtesy to the reporter; it never stops the pass */
       }
     }
     writeLanding(opts.boardDir, record);

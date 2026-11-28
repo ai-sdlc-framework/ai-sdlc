@@ -52,6 +52,7 @@ import {
   NO_REPLACE_ENV,
 } from './untrusted-protected-paths.js';
 import { landPrep } from './land-prep.js';
+import { parseRepoSlug, referencedIssues } from '../util/issue-refs.js';
 import { ensureWorkspaceBuilt } from './ensure-workspace-built.js';
 import { loadVerification } from './verification-config.js';
 import { VERIFICATION_KEYS } from './verify-defaults.js';
@@ -217,7 +218,12 @@ export function composeBody(opts: PushAndPrOptions): string {
     ? `\n## Pipeline build\n\nThis run used the pinned pipeline-cli build ${pipelineRef} (pipeline hotfix lane, AI_SDLC_PIPELINE_REF), not main HEAD.\n`
     : '';
 
-  const footer = isGhIssue ? `\nCloses #${opts.issueNumber}\n` : `\nReferences ${opts.taskId}\n`;
+  // AISDLC-1397: a backlog task's own issues get `Refs #N`, never a closing keyword.
+  const refs = isGhIssue ? [] : referencedIssues(opts.task, opts.repoSlug);
+  const refsLines = refs.map((n) => `Refs #${n}\n`).join('');
+  const footer = isGhIssue
+    ? `\nCloses #${opts.issueNumber}\n`
+    : `\nReferences ${opts.taskId}\n${refsLines}`;
 
   return (
     headerWarning +
@@ -768,7 +774,20 @@ export async function pushAndPr(opts: PushAndPrStepOptions): Promise<PushAndPrRe
       ? { sourceKind: 'gh-issue', issueNumber: opts.issueNumber }
       : undefined,
   );
-  const body = composeBody({ ...opts, prOpenedByPipeline: true });
+  // AISDLC-1397: the origin repository, so only its own issue URLs become `Refs #N`.
+  let repoSlug = opts.repoSlug;
+  if (repoSlug === undefined && opts.sourceKind !== 'gh-issue') {
+    const remote = await runner('git', ['remote', 'get-url', 'origin'], {
+      cwd: opts.worktreePath,
+      allowFailure: true,
+    });
+    if (remote.code === 0) repoSlug = parseRepoSlug(remote.stdout);
+  }
+  const body = composeBody({
+    ...opts,
+    ...(repoSlug === undefined ? {} : { repoSlug }),
+    prOpenedByPipeline: true,
+  });
   // AISDLC-1409: a body citing a protected entry is refused before it is posted. Protected
   // entries live in the main checkout's git-ignored root, so that is the checked project.
   const bodyCheck = await checkPrBodyKnowledge({ ...knowledge, projectDir: opts.workDir, body });

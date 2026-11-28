@@ -231,6 +231,7 @@ import {
   type ReconcilePr,
 } from '../hierarchy/reconcile.js';
 import { autoEnqueueFiled, readTaskOnMain } from '../hierarchy/filing-enqueue.js';
+import { commentLandedIssues } from '../hierarchy/landed-issue-comments.js';
 import { createPlannerNotifier } from '../hierarchy/planner-notify.js';
 import { acquireReconcileLock, releaseReconcileLock } from '../hierarchy/open-pr-limit.js';
 import { gatherPrFacts } from '../hierarchy/pr-facts.js';
@@ -583,6 +584,9 @@ export async function runDispatchCli(
           notifyPlanner,
           // AISDLC-1428: a task retires as landed only when its file is completed on main.
           completedOnMain: () => fetchedCompletedOnMain(cwd),
+          // AISDLC-1397: a landed task PR tells each `Refs #N` issue its PR and merge sha.
+          commentLandedIssues: (pr, mergeSha, taskId) =>
+            commentLandedIssues(systemRun(), cwd, pr, mergeSha, taskId),
           enqueueFiled: (pr, headBranch) =>
             autoEnqueueFiled(boardDir, pr, headBranch, {
               readTaskOnMain: (id) => readTaskOnMain(systemRun(), cwd, id),
