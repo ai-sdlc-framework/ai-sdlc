@@ -698,6 +698,11 @@ export interface PushAndPrOptions {
    * gate the resume lease push (tests).
    */
   resumeLeasePolicy?: ResumeLeasePolicy;
+  /**
+   * AISDLC-1397 — `owner/repo` of origin. Issue URLs of this repository named by the task
+   * become `Refs #N` lines of the PR body; Step 11 reads it from the origin remote when unset.
+   */
+  repoSlug?: string;
   /** Advisory `dev.ac-coverage` result for the "Judgment notes (advisory)" PR-body section. */
   acCoverage?: AcCoverageResult;
   /** Advisory grounding annotations for the same section (falls back to `verdict.groundingAnnotations`). */
