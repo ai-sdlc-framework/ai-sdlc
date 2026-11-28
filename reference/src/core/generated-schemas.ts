@@ -5370,7 +5370,7 @@ export const journeyConfigV1Schema = {
               description:
                 'Additive enum policy: existing journeys keep their declared WCAG version; new journeys can pick the latest.',
             },
-            supersededAdvisory: {
+            notLatestAdvisory: {
               type: 'object',
               additionalProperties: false,
               properties: {
@@ -5378,11 +5378,11 @@ export const journeyConfigV1Schema = {
                   type: 'boolean',
                   default: true,
                   description:
-                    'Whether to emit Decision: wcag-version-superseded when an adopter declares WCAG 2.0 (advisory, no scoring impact).',
+                    'Whether to emit Decision: wcag-version-not-latest when a journey declares a WCAG version older than the latest in the enum (2.0 or 2.1; advisory, no scoring impact).',
                 },
                 decision: {
                   type: 'string',
-                  const: 'wcag-version-superseded',
+                  const: 'wcag-version-not-latest',
                 },
               },
             },

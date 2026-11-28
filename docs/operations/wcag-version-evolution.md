@@ -10,15 +10,19 @@ How journey `accessibility.wcagVersion` handles new WCAG versions (AISDLC-469; R
 
 A journey's `wcagVersion` is tighten-only against its parent Soul or Variant (RFC-0018 v0.4 §5.3): it may be later than the parent's, never earlier. Level and version are checked separately, so a journey at 2.1 AAA under a parent at 2.2 AA violates the floor. `validateJourneyDeclarations` (`orchestrator/src/journey/inheritance-validator.ts`) emits a blocking `JourneyInheritanceViolation` with class `wcagVersion-earlier-than-parent` when `parentWcagVersion` is passed. Where the parent declares no floor, no check runs.
 
-## Superseded-version advisory
+## Not-latest-version advisory
 
-Declaring WCAG 2.0 (superseded by 2.1/2.2 as a W3C Recommendation) emits `Decision: wcag-version-superseded`:
+Declaring a version older than the latest in the enum (today 2.0 or 2.1) emits `Decision: wcag-version-not-latest` (RFC-0018 v0.4 OQ-7 amendment item 2). W3C states that 2.2 does not deprecate or supersede 2.0 or 2.1, so the advisory says "not latest", not "superseded". 2.2 emits nothing.
 
 - severity `low`, advisory only;
 - visible-gap signal for the operator, never a gate;
-- no Eρ₅ scoring impact: `wcagLevel` alone drives Eρ₅ elevation, so scores are identical for every `wcagVersion`.
+- no scoring impact: the advisory never feeds `sa2`, `ck` or `er5Elevated`.
 
-Use `evaluateWcagVersion(version)` to obtain the Decision (or `null`).
+Use `evaluateWcagVersion(version)` to obtain the Decision (or `null`). The Soul's `journey-config` toggles it under `wcag.notLatestAdvisory`.
+
+## Eρ₅ elevation (v0.4)
+
+`isJourneyEr5Elevated(journey, parent)` (`orchestrator/src/journey-sa2-router.ts`) returns true when the journey's accessibility exceeds the parent floor: a higher `wcagLevel` or a later `wcagVersion`. A journey at 2.2 AA under a 2.1 AA parent is elevated; 2.1 AA under 2.1 AA is not. Counting `additionalCriteria` waits on the RFC-0018 v0.4.1 amendment (AISDLC-1402).
 
 ## WCAG 3.0 forward-compatibility
 
@@ -43,4 +47,4 @@ Metric ids must also be unique within a journey; a repeat emits a blocking `Dupl
 
 ## Runtime wiring
 
-`computeJourneyScopedScores` (`orchestrator/src/journey-sa2-router.ts`) calls `evaluateWcagVersion` for every targeted journey and returns the results in `JourneyScopedResult.advisories`. Callers surface these as `wcag-version-superseded` Decisions; the field never feeds `sa2`, `ck` or `er5Elevated`.
+`computeJourneyScopedScores` (`orchestrator/src/journey-sa2-router.ts`) calls `evaluateWcagVersion` for every targeted journey and returns the results in `JourneyScopedResult.advisories`. Callers surface these as `wcag-version-not-latest` Decisions; the field never feeds `sa2`, `ck` or `er5Elevated`. Until AISDLC-1402 moves emission to the declaration validator (PR base against head), the advisory is raised on each scoring pass.
