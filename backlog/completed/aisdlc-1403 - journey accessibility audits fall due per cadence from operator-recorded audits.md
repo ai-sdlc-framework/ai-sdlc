@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1403
 title: 'Journey accessibility audits fall due per cadence from operator-recorded audits'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-23'
 labels:
