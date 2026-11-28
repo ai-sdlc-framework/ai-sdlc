@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1397
 title: 'A backlog-task PR refers to its GitHub issue and comments on it when it lands'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-23'
 labels:
