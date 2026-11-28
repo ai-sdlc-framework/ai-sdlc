@@ -306,8 +306,11 @@ export interface JourneyDeclaredAtChanged {
   readonly kind: 'JourneyDeclaredAtChanged';
   readonly soulId: string;
   readonly journeyId: string;
-  /** `declaredAt` on the PR base (absent when the base declaration lacked it). */
-  readonly baseDeclaredAt?: string;
+  /**
+   * `declaredAt` on the PR base. A base without it (pre-v0.4.1) emits nothing:
+   * the §6.3 migration adds the date the journey was first declared.
+   */
+  readonly baseDeclaredAt: string;
   /** `declaredAt` on the PR head (absent when the head removes it). */
   readonly headDeclaredAt?: string;
   readonly message: string;
@@ -812,7 +815,8 @@ export interface CompareJourneyDeclarationRevisionsOptions {
  * runs it on the PR that changes the declaration.
  *
  * A journey present on both sides (matched by `id`) whose `declaredAt`
- * differs emits `JourneyDeclaredAtChanged` (blocking). A journey only on the
+ * differs emits `JourneyDeclaredAtChanged` (blocking), unless the base had no
+ * `declaredAt` (the §6.3 v0.4.1 migration adds it). A journey only on the
  * head is new and passes; one only on the base was removed, which §6.3 covers.
  *
  * OQ-7 item 1 (`wcag-version-not-latest`) emits from this same comparison
@@ -833,18 +837,20 @@ export function compareJourneyDeclarationRevisions(
     if (!baseJourney) continue;
     const baseDeclaredAt = asOptionalString(baseJourney.declaredAt);
     const headDeclaredAt = asOptionalString(headJourney.declaredAt);
-    if (baseDeclaredAt === headDeclaredAt) continue;
+    // A base without declaredAt is a pre-v0.4.1 journey; the §6.3 migration
+    // PR adds the date it was first declared, which is not a change.
+    if (baseDeclaredAt === undefined || baseDeclaredAt === headDeclaredAt) continue;
     events.push({
       kind: 'JourneyDeclaredAtChanged',
       soulId,
       journeyId,
-      ...(baseDeclaredAt !== undefined ? { baseDeclaredAt } : {}),
+      baseDeclaredAt,
       ...(headDeclaredAt !== undefined ? { headDeclaredAt } : {}),
       message:
         `Journey '${journeyId}' on soul '${soulId}' changes declaredAt from ` +
-        `'${baseDeclaredAt ?? '<absent>'}' to '${headDeclaredAt ?? '<absent>'}'. ` +
+        `'${baseDeclaredAt}' to '${headDeclaredAt ?? '<absent>'}'. ` +
         `RFC-0018 v0.4.1 §5.2: declaredAt MUST NOT change once the journey exists, because ` +
-        `it counts as the journey's first accessibility audit. Restore '${baseDeclaredAt ?? ''}'.`,
+        `it counts as the journey's first accessibility audit. Restore '${baseDeclaredAt}'.`,
       blocking: true,
       timestamp,
     });

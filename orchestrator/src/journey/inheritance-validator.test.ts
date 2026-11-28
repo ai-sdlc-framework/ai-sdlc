@@ -1081,7 +1081,7 @@ describe('compareJourneyDeclarationRevisions — PR base and head (v0.4.1 §5.2)
     expect(Number.isFinite(Date.parse(events[0].timestamp))).toBe(true);
   });
 
-  it('fails a PR that adds declaredAt where the base had none', () => {
+  it('passes the RFC-0018 §6.3 migration PR that adds declaredAt where the base had none', () => {
     const { declaredAt: _omit, ...legacy } = base[0];
     const events = compareJourneyDeclarationRevisions({
       soulId: 's',
@@ -1089,8 +1089,7 @@ describe('compareJourneyDeclarationRevisions — PR base and head (v0.4.1 §5.2)
       head: [base[0]],
       now: FIXED_TS,
     });
-    expect(events).toHaveLength(1);
-    expect(events[0]).not.toHaveProperty('baseDeclaredAt');
+    expect(events).toEqual([]);
   });
 
   it('passes a PR that adds a new journey and leaves existing dates alone', () => {
