@@ -24,6 +24,18 @@
  *   3. `substrateInvariants`  — locked at soul level
  *   4. `complianceFloor`      — when scope=variant, MUST be 'inherit' (never a custom value)
  *   5. `wcagLevel` lowering   — journeys MAY raise WCAG above parent but NEVER lower it
+ *   6. `wcagVersion` lowering — journeys MAY declare a later WCAG version than the
+ *                               parent but NEVER an earlier one (RFC-0018 v0.4 §5.3).
+ *                               Level and version are checked separately.
+ *
+ * ### v0.4 declaration shape (RFC-0018 v0.4 §5.4, §6.3)
+ *
+ * Metric ids are unique within a journey (`DuplicateJourneyMetricId`). A
+ * declaration still in the v0.3 shape (`conformanceTarget` below 100,
+ * `wcagVersion: 3.0`, no `auditCadence`, metrics with `targetSeconds` or
+ * without `unit` / `direction`) is rejected with one
+ * `JourneyV03DeclarationRejected` event naming each offending field and its
+ * v0.4 replacement (AISDLC-1400).
  *
  * ### Count + state limits (OQ-1, OQ-2)
  *
@@ -80,6 +92,17 @@ export const WCAG_LEVEL_ORDER: Record<string, number> = {
   AAA: 3,
 };
 
+/**
+ * Numeric ordering for WCAG versions. Later = higher. Content conforming to a
+ * later 2.x version also conforms to the earlier ones, so a later version is
+ * never a weaker floor (RFC-0018 v0.4 §5.3).
+ */
+export const WCAG_VERSION_ORDER: Record<string, number> = {
+  '2.0': 1,
+  '2.1': 2,
+  '2.2': 3,
+};
+
 // ── Event types ────────────────────────────────────────────────────────────────
 
 /**
@@ -91,7 +114,9 @@ export type JourneyEventKind =
   | 'JourneyCountHardLimitExceeded'
   | 'JourneyStateCountSoftWarning'
   | 'JourneyStateCountHardLimitExceeded'
-  | 'NestedJourneyRejected';
+  | 'NestedJourneyRejected'
+  | 'DuplicateJourneyMetricId'
+  | 'JourneyV03DeclarationRejected';
 
 /**
  * The 5 violation classes per RFC-0018 §5.3 bounded inheritance.
@@ -104,7 +129,8 @@ export type JourneyViolationClass =
   | 'targetAudience'
   | 'substrateInvariants'
   | 'complianceFloor'
-  | 'wcagLevel-lowered-below-parent';
+  | 'wcagLevel-lowered-below-parent'
+  | 'wcagVersion-earlier-than-parent';
 
 /**
  * Emitted when a journey attempts to override an inherited locked field per
@@ -205,13 +231,52 @@ export interface NestedJourneyRejected {
   readonly timestamp: string;
 }
 
+/**
+ * Emitted when a journey declares two success metrics with the same id
+ * (RFC-0018 v0.4 §5.4: metric ids are unique within the journey). Blocking.
+ */
+export interface DuplicateJourneyMetricId {
+  readonly kind: 'DuplicateJourneyMetricId';
+  readonly soulId: string;
+  readonly journeyId: string;
+  readonly metricId: string;
+  readonly message: string;
+  readonly blocking: true;
+  readonly timestamp: string;
+}
+
+/** One v0.3-shaped field on a journey declaration and its v0.4 replacement. */
+export interface JourneyV03Field {
+  /** Path of the offending field, e.g. `accessibility.conformanceTarget`. */
+  readonly field: string;
+  /** What to declare instead under RFC-0018 v0.4 (§6.3 migration). */
+  readonly replacement: string;
+}
+
+/**
+ * Emitted when a journey declaration still uses the RFC-0018 v0.3 shape
+ * (§6.3 migration). One event per journey lists every offending field with
+ * its v0.4 replacement. Blocking.
+ */
+export interface JourneyV03DeclarationRejected {
+  readonly kind: 'JourneyV03DeclarationRejected';
+  readonly soulId: string;
+  readonly journeyId: string;
+  readonly fields: readonly JourneyV03Field[];
+  readonly message: string;
+  readonly blocking: true;
+  readonly timestamp: string;
+}
+
 export type JourneyEvent =
   | JourneyInheritanceViolation
   | JourneyCountSoftWarning
   | JourneyCountHardLimitExceeded
   | JourneyStateCountSoftWarning
   | JourneyStateCountHardLimitExceeded
-  | NestedJourneyRejected;
+  | NestedJourneyRejected
+  | DuplicateJourneyMetricId
+  | JourneyV03DeclarationRejected;
 
 // ── Sub-flow activation counter (OQ-3) ────────────────────────────────────────
 
@@ -252,6 +317,8 @@ export interface JourneyStateInput {
 export interface JourneyAccessibilityInput {
   /** WCAG level declared on this journey. */
   wcagLevel?: string;
+  /** WCAG version declared on this journey. */
+  wcagVersion?: string;
   [key: string]: unknown;
 }
 
@@ -326,6 +393,12 @@ export interface ValidateJourneyDeclarationsOptions {
    * Journeys may RAISE the WCAG level above parent but NEVER LOWER it (§5.3).
    */
   parentWcagLevel?: string;
+  /**
+   * Parent WCAG version. When set, journeys with a wcagVersion EARLIER than this
+   * are in violation. Checked separately from the level (RFC-0018 v0.4 §5.3):
+   * a 2.1 AAA journey under a 2.2 AA parent violates the floor.
+   */
+  parentWcagVersion?: string;
   /** ISO 8601 timestamp to stamp on emitted events. Defaults to now. */
   now?: string;
 }
@@ -386,13 +459,21 @@ export const DEFAULT_SUB_FLOW_ACTIVATION_THRESHOLD = 2;
  *      d. WCAG-level lowering check — if parentWcagLevel provided and journey's
  *         wcagLevel is LOWER than parent, emit `JourneyInheritanceViolation`
  *         (blocking).
- *      e. State count checks (OQ-2) — per-journey state count against
+ *      e. WCAG-version check — if parentWcagVersion provided and journey's
+ *         wcagVersion is EARLIER than parent, emit `JourneyInheritanceViolation`
+ *         (blocking).
+ *      f. State count checks (OQ-2) — per-journey state count against
  *         stateLimits.hardLimit / stateLimits.softWarnAt.
+ *      g. v0.3 shape (§6.3) — emit one `JourneyV03DeclarationRejected`
+ *         (blocking) naming each offending field and its replacement.
+ *      h. Duplicate metric ids (§5.4) — emit `DuplicateJourneyMetricId`
+ *         (blocking) once per repeated id.
  */
 export function validateJourneyDeclarations(
   options: ValidateJourneyDeclarationsOptions,
 ): JourneyEvent[] {
-  const { soulId, journeys, limits, stateLimits, parentWcagLevel, now } = options;
+  const { soulId, journeys, limits, stateLimits, parentWcagLevel, parentWcagVersion, now } =
+    options;
   const timestamp = now ?? new Date().toISOString();
 
   const softWarnAt = limits?.softWarnAt ?? DEFAULT_JOURNEY_SOFT_WARN_AT;
@@ -522,7 +603,30 @@ export function validateJourneyDeclarations(
       }
     }
 
-    // Rule 3e — State count checks (OQ-2)
+    // Rule 3e — WCAG version earlier than parent (v0.4 §5.3)
+    // Checked separately from the level: a later level does not offset an earlier version.
+    if (parentWcagVersion && journey.accessibility?.wcagVersion) {
+      const parentOrder = WCAG_VERSION_ORDER[parentWcagVersion] ?? 0;
+      const journeyOrder = WCAG_VERSION_ORDER[journey.accessibility.wcagVersion] ?? 0;
+      if (journeyOrder > 0 && journeyOrder < parentOrder) {
+        events.push({
+          kind: 'JourneyInheritanceViolation',
+          soulId,
+          journeyId,
+          violationClass: 'wcagVersion-earlier-than-parent',
+          message:
+            `Journey '${journeyId}' on soul '${soulId}' declares wcagVersion='${journey.accessibility.wcagVersion}', ` +
+            `which is EARLIER than the parent's wcagVersion='${parentWcagVersion}'. ` +
+            `RFC-0018 v0.4 §5.3: journeys MAY declare a later WCAG version than the parent but ` +
+            `MUST NOT declare an earlier one; level and version are checked separately. ` +
+            `Set wcagVersion to '${parentWcagVersion}' or later.`,
+          blocking: true,
+          timestamp,
+        });
+      }
+    }
+
+    // Rule 3f — State count checks (OQ-2)
     const stateCount = Array.isArray(journey.states) ? journey.states.length : 0;
 
     if (stateCount >= stateHardLimit) {
@@ -558,9 +662,117 @@ export function validateJourneyDeclarations(
         timestamp,
       });
     }
+
+    // Rule 3g — v0.3 declaration shape (v0.4 §6.3 migration)
+    const v03Fields = findV03JourneyFields(journey);
+    if (v03Fields.length > 0) {
+      events.push({
+        kind: 'JourneyV03DeclarationRejected',
+        soulId,
+        journeyId,
+        fields: v03Fields,
+        message:
+          `Journey '${journeyId}' on soul '${soulId}' uses the RFC-0018 v0.3 declaration shape. ` +
+          `Migrate each field to v0.4 (§6.3): ` +
+          v03Fields.map((f) => `'${f.field}': ${f.replacement}`).join('; ') +
+          '.',
+        blocking: true,
+        timestamp,
+      });
+    }
+
+    // Rule 3h — Duplicate metric ids (v0.4 §5.4)
+    const seenMetricIds = new Set<string>();
+    const reportedMetricIds = new Set<string>();
+    for (const metric of metricsOf(journey)) {
+      const metricId = metric.id;
+      if (typeof metricId !== 'string') continue;
+      if (seenMetricIds.has(metricId) && !reportedMetricIds.has(metricId)) {
+        reportedMetricIds.add(metricId);
+        events.push({
+          kind: 'DuplicateJourneyMetricId',
+          soulId,
+          journeyId,
+          metricId,
+          message:
+            `Journey '${journeyId}' on soul '${soulId}' declares success metric id '${metricId}' ` +
+            `more than once. RFC-0018 v0.4 §5.4: metric ids are unique within a journey. ` +
+            `Rename or remove the duplicate.`,
+          blocking: true,
+          timestamp,
+        });
+      }
+      seenMetricIds.add(metricId);
+    }
   }
 
   return events;
+}
+
+/** Success metrics of a raw declaration, skipping anything that is not an object. */
+function metricsOf(journey: JourneyDeclarationInput): Record<string, unknown>[] {
+  const metrics = journey.successMetrics;
+  if (!Array.isArray(metrics)) return [];
+  return metrics.filter(
+    (m): m is Record<string, unknown> => typeof m === 'object' && m !== null && !Array.isArray(m),
+  );
+}
+
+/**
+ * List the fields of a journey declaration that still use the RFC-0018 v0.3
+ * shape, each with its v0.4 replacement (§6.3 migration). Returns an empty
+ * array for a v0.4 declaration.
+ *
+ * `declaredAt` (v0.4.1) is not checked here; it lands with the audit due-date
+ * work (AISDLC-1403).
+ */
+export function findV03JourneyFields(journey: JourneyDeclarationInput): JourneyV03Field[] {
+  const fields: JourneyV03Field[] = [];
+  const a = journey.accessibility;
+  if (a && typeof a === 'object') {
+    if (a.conformanceTarget !== undefined && a.conformanceTarget !== 100) {
+      fields.push({
+        field: 'accessibility.conformanceTarget',
+        replacement:
+          `${String(a.conformanceTarget)} has no v0.4 equivalent; conformance is pass/fail, so set ` +
+          `conformanceTarget: 100 and declare a partial pass rate as a success metric if it is still wanted`,
+      });
+    }
+    if (a.wcagVersion === '3.0') {
+      fields.push({
+        field: 'accessibility.wcagVersion',
+        replacement: `'3.0' is not accepted; declare '2.2' (or '2.1' / '2.0')`,
+      });
+    }
+    if (a.auditCadence === undefined) {
+      fields.push({
+        field: 'accessibility.auditCadence',
+        replacement: 'missing; add auditCadence: quarterly | annually | release-gated | continuous',
+      });
+    }
+  }
+  metricsOf(journey).forEach((m, i) => {
+    const at = `successMetrics[${i}]${typeof m.id === 'string' ? ` (${m.id})` : ''}`;
+    if (m.targetSeconds !== undefined) {
+      fields.push({
+        field: `${at}.targetSeconds`,
+        replacement: 'removed; use target with unit: seconds',
+      });
+    }
+    if (m.unit === undefined) {
+      fields.push({
+        field: `${at}.unit`,
+        replacement: 'missing; add unit: ratio | seconds | count',
+      });
+    }
+    if (m.direction === undefined) {
+      fields.push({
+        field: `${at}.direction`,
+        replacement: 'missing; add direction: higher-is-better | lower-is-better',
+      });
+    }
+  });
+  return fields;
 }
 
 /**

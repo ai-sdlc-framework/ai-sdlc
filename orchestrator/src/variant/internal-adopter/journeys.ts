@@ -95,8 +95,20 @@ function linear(spec: LinearSpec): InternalAdopterJourney {
       spec.metrics === false
         ? []
         : [
-            { id: 'completion-rate', target: 0.7, alertBelow: 0.5 },
-            { id: 'median-time-to-completion', targetSeconds: 600, alertAbove: 1200 },
+            {
+              id: 'completion-rate',
+              unit: 'ratio',
+              direction: 'higher-is-better',
+              target: 0.7,
+              alertBelow: 0.5,
+            },
+            {
+              id: 'median-time-to-completion',
+              unit: 'seconds',
+              direction: 'lower-is-better',
+              target: 600,
+              alertAbove: 1200,
+            },
           ],
     designImperatives: [`${id}-clarity`],
     ...(scope.startsWith('variant:') ? { complianceFloor: 'inherit' as const } : {}),

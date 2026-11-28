@@ -61,6 +61,19 @@ describe('journey declarations (AC #1-#4)', () => {
     }
     expect(journeysProductD.soulWcagDefault).toBe('AA');
   });
+  it('ProductD AAA journeys still load under the v0.4 schema (AISDLC-1400)', () => {
+    for (const j of journeysProductD.journeys) {
+      const raw = JSON.parse(JSON.stringify(j));
+      expect(validateSchema(raw), JSON.stringify(validateSchema.errors)).toBe(true);
+      expect(raw.accessibility).toMatchObject({ wcagLevel: 'AAA', conformanceTarget: 100 });
+      expect(raw.accessibility.auditCadence).toBe('annually');
+      for (const m of raw.successMetrics) {
+        expect(m.unit).toBeDefined();
+        expect(m.direction).toBeDefined();
+        expect(m.targetSeconds).toBeUndefined();
+      }
+    }
+  });
   it('every journey validates against journey.v1.schema.json', () => {
     for (const soul of INTERNAL_ADOPTER_JOURNEY_SOULS) {
       for (const j of soul.journeys) {
@@ -75,6 +88,7 @@ describe('journey declarations (AC #1-#4)', () => {
         soulId: soul.soulId,
         journeys: soul.journeys.map((j) => JSON.parse(JSON.stringify(j))),
         parentWcagLevel: soul.soulWcagDefault,
+        parentWcagVersion: '2.2',
       });
       expect(events.filter((e) => 'blocking' in e && e.blocking)).toEqual([]);
     }
