@@ -286,7 +286,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'status',
-      'Print the knowledge backend sync status: queued, rejected, last sync time and error',
+      'Print the knowledge backend sync status: queued, rejected, dropped and refused (when the backend reports them), last sync time and error',
       (y) => y,
       async (args) => {
         try {
