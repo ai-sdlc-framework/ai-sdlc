@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
@@ -674,6 +683,101 @@ describe('cli-file', () => {
     it('refuses an invalid option on an in-memory answer', () => {
       commitMain(EVENT_LOG_REL, opened({ options: [{ id: 'a' }] }));
       expect(() => file([answered('DEC-0001', 'zz')])).toThrow(/not an option/);
+    });
+  });
+
+  describe('AISDLC-1474 repository prettier on written files', () => {
+    const realPrettier = join(
+      dirname(createRequire(import.meta.url).resolve('prettier/package.json')),
+      'bin',
+      'prettier.cjs',
+    );
+    const installPrettier = (target = realPrettier) => {
+      commitMain('.gitignore', 'node_modules/\n');
+      mkdirSync(join(repo, 'node_modules/.bin'), { recursive: true });
+      symlinkSync(target, join(repo, 'node_modules/.bin/prettier'));
+    };
+    const ugly = '---\nid: AISDLC-900\n---\n\n*   one\n*   two\n';
+    const check = (branch: string, rel: string) => {
+      const out = join(root, 'check', rel);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, sh(remote, 'show', `${branch}:${rel}`) + '\n');
+      return spawnSync(realPrettier, ['--check', out], { encoding: 'utf8' }).status;
+    };
+
+    it('formats the task file before the commit and removes the source copy', () => {
+      installPrettier();
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = 'backlog/tasks/aisdlc-900 - thing.md';
+      writeFileSync(join(repo, p), ugly);
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(sh(remote, 'show', `${r.branch}:${p}`)).toContain('- one\n- two');
+      expect(check(r.branch, p)).toBe(0);
+      expect(existsSync(join(repo, p))).toBe(false);
+    });
+
+    it('formats the evidence JSON but never the event files', () => {
+      installPrettier();
+      commitMain(
+        EVENT_LOG_REL,
+        ev('DEC-0001', 'decision-opened', { options: [{ id: 'a' }] }) + '\n',
+      );
+      const rel = '.ai-sdlc/decisions/evidence/DEC-0001.json';
+      const answered = {
+        eventVersion: 'v1',
+        type: 'operator-answered',
+        ts: 't',
+        decisionId: 'DEC-0001',
+        chosenOptionId: 'a',
+        by: 'planner',
+      };
+      const r = fileDecision(
+        repo,
+        'DEC-0001',
+        { taskId: 'X-1', pr: false, events: [answered], files: [{ rel, content: '{"ledger":1}' }] },
+        deps,
+      );
+      expect(sh(remote, 'show', `${r.branch}:${rel}`)).toBe('{ "ledger": 1 }');
+      expect(check(r.branch, rel)).toBe(0);
+      const log = sh(remote, 'show', `${r.branch}:${EVENT_LOG_REL}`).split('\n');
+      expect(log[1]).toBe(JSON.stringify(answered));
+    });
+
+    it("honours the repository's .prettierignore", () => {
+      installPrettier();
+      commitMain('.prettierignore', 'backlog/\n');
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = 'backlog/tasks/aisdlc-900 - thing.md';
+      writeFileSync(join(repo, p), ugly);
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
+    });
+
+    it('a prettier error keeps the file as written, warns and still files', () => {
+      const bad = join(root, 'bad-prettier.sh');
+      writeFileSync(bad, '#!/bin/sh\necho boom >&2\nexit 2\n');
+      chmodSync(bad, 0o755);
+      installPrettier(bad);
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = 'backlog/tasks/aisdlc-900 - thing.md';
+      writeFileSync(join(repo, p), ugly);
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+      expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
+      expect(err.mock.calls.flat().join('\n')).toMatch(
+        /warning: prettier could not format backlog\/tasks\/aisdlc-900 - thing\.md.*boom/,
+      );
+      err.mockRestore();
+    });
+
+    it('formats the completed file written by task --close', () => {
+      installPrettier();
+      commitMain('backlog/tasks/aisdlc-900 - thing.md', ugly);
+      ghCalls = [];
+      const r = closeTask(repo, 'AISDLC-900', { reason: 'withdrawn', pr: false }, deps);
+      const dest = 'backlog/completed/aisdlc-900 - thing.md';
+      expect(check(r.branch, dest)).toBe(0);
     });
   });
 
