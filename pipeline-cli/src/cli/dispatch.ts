@@ -94,6 +94,9 @@
  *     `git ` or `gh ` is rejected (AISDLC-800). Same caller check and `requeue` grant as `requeue`.
  *     `--executor-round` (AISDLC-1454) sends a conflicted PR to an executor even when BEHIND;
  *     the reconciler orders it when land-prep is exhausted and no live executor holds the claim.
+ *     The planner may run `reenter <pr> --executor-round` too (AISDLC-1481: the reconciler routes
+ *     a no-match PR to it); that form holds `<board>/reconcile.lock` and is refused while a pass
+ *     holds it. Every other form, and every executor, stays refused.
  *   - `reentry-note <task-id> --note <text>` (AISDLC-1454) puts the planner's conflict
  *     resolution on the queued re-entry and orders a developer round; the executor applies it
  *     in the task worktree and pushes from there. Same caller check and grant as `reenter`.
@@ -233,7 +236,11 @@ import {
 import { autoEnqueueFiled, readTaskOnMain } from '../hierarchy/filing-enqueue.js';
 import { commentLandedIssues } from '../hierarchy/landed-issue-comments.js';
 import { createPlannerNotifier } from '../hierarchy/planner-notify.js';
-import { acquireReconcileLock, releaseReconcileLock } from '../hierarchy/open-pr-limit.js';
+import {
+  acquireReconcileLock,
+  describeReconcileLockHolder,
+  releaseReconcileLock,
+} from '../hierarchy/open-pr-limit.js';
 import { gatherPrFacts } from '../hierarchy/pr-facts.js';
 import { annotateSnapshot, appendReconcileLog, rowsForOpen } from '../hierarchy/pr-rows.js';
 import { createSnapshotRunner } from '../hierarchy/pr-snapshot.js';
@@ -1861,7 +1868,8 @@ export const REENTER_REQUEST_HINT =
  * The `reenter` subcommand up to its result, shared by the CLI and the reconciler.
  *
  * `startedBy` is a code-level argument, never read from argv, the environment or a file:
- * `'session'` (the CLI) requires the caller to be the running dispatch session;
+ * `'session'` (the CLI) requires the caller to be the running dispatch session, or, for
+ * `reenter <pr> --executor-round` only, the planner (AISDLC-1481; that form holds the reconcile lock);
  * `'reconciler'` is passed only by {@link reconcilerRunner}, which the reconcile pass
  * builds for its own actions (AISDLC-1453). Both run the location checks (main checkout,
  * trusted board, install location) and the operational `requeue` grant.
@@ -1889,6 +1897,14 @@ function runReenter(
     return fail(2, 'cli-dispatch reenter: --note <text> (or --note-file <path>) needs a value');
   }
   const cwd = deps.cwd ?? process.cwd();
+  // AISDLC-1481: the reconciler routes a no-match PR to the planner, so the planner may order
+  // the executor round on a PR. Every other form keeps the dispatch session only.
+  const executorRoundOnPr =
+    startedBy === 'session' &&
+    flags['executor-round'] !== undefined &&
+    flags['developer-round'] === undefined &&
+    flags['push-only'] === undefined &&
+    /^#?\d+$/.test(target.trim());
   const caller =
     startedBy === 'reconciler'
       ? // The reconcile pass carries the trust the tick already has; the location checks
@@ -1912,6 +1928,7 @@ function runReenter(
           identity: deps.identity,
           trustedBoard: deps.trustedBoard,
           installDir: deps.installDir,
+          ...(executorRoundOnPr ? { allowedRoles: ['operator-dispatch', 'planner'] } : {}),
         });
   if (!caller.ok) {
     // AISDLC-1488: the planner asks by sending the dispatch session this one line; its host runs it.
@@ -1929,6 +1946,14 @@ function runReenter(
   }
   const workDir = path.resolve(flags['work-dir'] ?? cwd);
   const developerRound = flags['developer-round'] !== undefined;
+  // The session's executor round never runs inside a reconcile pass: it holds the lock.
+  if (executorRoundOnPr && !acquireReconcileLock(boardDir, clockNow())) {
+    return fail(
+      1,
+      `cli-dispatch reenter: refused; a reconcile pass holds ${path.join(boardDir, 'reconcile.lock')} ` +
+        `(${describeReconcileLockHolder(boardDir)}); run it again once the pass ends`,
+    );
+  }
   try {
     const result = reenter(
       {
@@ -1953,6 +1978,8 @@ function runReenter(
     return { ok: true, result, developerRound, workDir };
   } catch (err) {
     return fail(1, `cli-dispatch reenter: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    if (executorRoundOnPr) releaseReconcileLock(boardDir);
   }
 }
 

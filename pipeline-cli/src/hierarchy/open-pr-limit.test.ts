@@ -11,6 +11,7 @@ import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import {
   acquireReconcileLock,
+  describeReconcileLockHolder,
   countedTaskPrs,
   formatOpenPrs,
   openPrState,
@@ -290,5 +291,15 @@ describe('reconcile lock (AC-6)', () => {
   it('treats an unreadable lock as stale', () => {
     writeFileSync(path.join(board, 'reconcile.lock'), 'junk');
     expect(acquireReconcileLock(board, new Date(clock))).toBe(true);
+  });
+
+  it('names the lock holder, or says it is unknown (AISDLC-1481)', () => {
+    const file = path.join(board, 'reconcile.lock');
+    writeFileSync(file, JSON.stringify({ pid: 12, at: '2026-11-30T00:00:00.000Z' }));
+    expect(describeReconcileLockHolder(board)).toBe('pid 12 since 2026-11-30T00:00:00.000Z');
+    writeFileSync(file, JSON.stringify({}));
+    expect(describeReconcileLockHolder(board)).toBe('unknown pid');
+    writeFileSync(file, 'junk');
+    expect(describeReconcileLockHolder(board)).toBe('unknown holder');
   });
 });

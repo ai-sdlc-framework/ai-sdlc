@@ -562,6 +562,13 @@ describe('authoriseResume', () => {
     expect(r).toMatchObject({ ok: true, feedback: { note: `again\n\n${PUSH_INSTRUCTION}` } });
   });
 
+  it('accepts a block left by the planner session (AISDLC-1481)', () => {
+    resumedAndClaimed('AISDLC-836', 'planner');
+    const planner = { name: 'planner', role: 'planner', pid: 402, status: 'running' };
+    const r = authoriseResume(board, 'AISDLC-836', roster([dispatch, planner, executor]));
+    expect(r?.ok).toBe(true);
+  });
+
   it('says nothing when the manifest has no resume block', () => {
     writeManifest(board, mkManifest('AISDLC-831'));
     claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-b' });
@@ -572,7 +579,7 @@ describe('authoriseResume', () => {
     resumedAndClaimed('AISDLC-832', 'mallory');
     const r = authoriseResume(board, 'AISDLC-832', roster([dispatch, executor]));
     expect(r?.ok).toBe(false);
-    expect(r && !r.ok && r.reason).toMatch(/not a dispatch session in the roster/);
+    expect(r && !r.ok && r.reason).toMatch(/not a dispatch or planner session in the roster/);
   });
 
   it('refuses a block left by a roster name that has another role', () => {
