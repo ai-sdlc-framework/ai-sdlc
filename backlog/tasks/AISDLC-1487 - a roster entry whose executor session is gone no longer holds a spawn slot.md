@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1487
 title: "A roster entry whose executor session is gone no longer holds a spawn slot"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
