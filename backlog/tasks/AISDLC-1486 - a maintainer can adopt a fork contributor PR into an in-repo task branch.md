@@ -13,7 +13,7 @@ references:
   - .github/workflows/ai-sdlc-gate.yml
   - .ai-sdlc/untrusted-pr-gate.yaml
   - pipeline-cli/src/pipeline/ast-gate.ts
-  - backlog/tasks/AISDLC-1485 - land the EU AI Act and NIST AI RMF reference fixes from fork PR 2683.md
+  - backlog/completed/AISDLC-1485 - land the EU AI Act and NIST AI RMF reference fixes from fork PR 2683.md
 ---
 
 ## Description
