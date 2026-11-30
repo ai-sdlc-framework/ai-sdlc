@@ -12,6 +12,8 @@ import {
 } from '../attestation/review-coverage.js';
 import { defaultRunner } from '../runtime/exec.js';
 import { FakeRunner, fail, ok } from '../__test-helpers/fake-runner.js';
+import { makeHarness, makeState } from '../__test-helpers/next-step-fixtures.js';
+import { aggregateRound, enforceReviewerCoverage } from '../next-step/review-finalize.js';
 import { cleanupTmpProject, makeTmpProject } from '../__test-helpers/make-task.js';
 import type { TaskSpec } from '../types.js';
 import { buildReviewPrompts } from './07-build-review-prompts.js';
@@ -47,10 +49,10 @@ const task: TaskSpec = {
 };
 
 /** A git repo whose `origin/main` carries the review config under test. */
-function gitInit(securityAlways: boolean): void {
+function gitInit(securityAlways: boolean, extra = ''): void {
   writeFileSync(
     join(tmp, '.ai-sdlc', 'review-config.yaml'),
-    securityAlways ? 'securityReview: always\n' : '# no securityReview key\n',
+    (securityAlways ? 'securityReview: always\n' : '# no securityReview key\n') + extra,
   );
   const g = (...a: string[]) => execFileSync('git', a, { cwd: tmp, stdio: 'ignore' });
   g('init', '-q', '-b', 'main');
@@ -98,6 +100,88 @@ describe('spawned reviewer set equals the required set (AISDLC-1468)', () => {
       expect(spawned).toEqual([...required].sort());
     });
   }
+});
+
+/** Step 7 for `paths` in the tmp repo: the reviewer names it spawns. */
+async function spawnFor(paths: readonly string[]): Promise<string[]> {
+  const runner = new FakeRunner()
+    .on(/ diff --text --no-ext-diff --no-textconv .*\.\.\.HEAD$/, ok('d\n'))
+    .on(/ diff --name-only -z .*\.\.\.HEAD$/, ok(`${paths.join('\0')}\0`))
+    .on(/--numstat/, ok(''));
+  const built = await buildReviewPrompts({
+    taskId: 'AISDLC-1',
+    task,
+    branch: 'b',
+    worktreePath: tmp,
+    workDir: tmp,
+    runner: runner.toRunner(),
+    codexAvailable: false,
+    sourceKind: 'backlog',
+  });
+  return built.prompts.map((p) => p.reviewer).sort();
+}
+
+/** Step 8 with every spawned reviewer approving: the roles the coverage gate reports missing. */
+async function step8Missing(
+  paths: readonly string[],
+  approved: readonly string[],
+  baseConfig: string,
+): Promise<{ missing: string[]; required: string[] | undefined }> {
+  const h = makeHarness({ env: { ...process.env } });
+  try {
+    h.runner
+      .on(/^git diff --name-only/, ok(`${paths.join('\n')}\n`))
+      .on(/^git show origin\/.*:\.ai-sdlc\/review-config\.yaml$/, ok(baseConfig));
+    const verdict = await aggregateRound(
+      approved.map((agentId) => ({
+        agentId,
+        harness: 'claude-code',
+        approved: true,
+        findings: [],
+      })),
+      '',
+    );
+    const missing = await enforceReviewerCoverage(h.ctx, makeState(h.root), verdict);
+    return { missing, required: verdict.verdictRecordDraft?.coverage.required };
+  } finally {
+    h.cleanup();
+  }
+}
+
+// AISDLC-1473: the configured three-reviewer set is spawned by Step 7 and required by Step 8,
+// and a round where every spawned reviewer approves passes the gate.
+describe('configured reviewerSet: three (AISDLC-1473)', () => {
+  const THREE = ['code-reviewer', 'security-reviewer', 'test-reviewer'];
+  const CASES: Array<[string, string[]]> = [
+    ['code', ['src/a.ts']],
+    ['docs-only', ['docs/guide.md']],
+  ];
+  for (const via of ['env', 'base config'] as const) {
+    it.each(CASES)(
+      `%s diff via ${via}: step 7 spawns three, step 8 approves`,
+      async (_l, paths) => {
+        gitInit(false, via === 'base config' ? 'reviewerSet: three\n' : '');
+        if (via === 'env') process.env.AI_SDLC_REVIEWER_SET = 'three';
+        const spawned = await spawnFor(paths);
+        expect(spawned).toEqual(THREE);
+        const base = via === 'base config' ? 'reviewerSet: three\n' : '';
+        const r = await step8Missing(paths, spawned, base);
+        expect(r.missing).toEqual([]);
+        expect([...(r.required ?? [])].sort()).toEqual(THREE);
+        // Step 8 requires the set Step 7 spawned: the two-reviewer set is short.
+        const short = await step8Missing(
+          paths,
+          ['correctness-reviewer', 'security-reviewer'],
+          base,
+        );
+        expect(short.missing).toEqual(['code-reviewer', 'test-reviewer']);
+      },
+    );
+  }
+
+  it('the default code diff accepts the larger three-reviewer set', async () => {
+    expect((await step8Missing(['src/a.ts'], THREE, '')).missing).toEqual([]);
+  });
 });
 
 describe('reviewerSetForDiff (AISDLC-1468)', () => {

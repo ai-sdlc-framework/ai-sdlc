@@ -19,7 +19,11 @@ import { dirname, join, resolve } from 'node:path';
 import { aggregateVerdicts, buildVerdictRecordDraft } from '../steps/08-aggregate-verdicts.js';
 import type { AggregatedVerdict, ReviewerFinding, ReviewerVerdict, Severity } from '../types.js';
 import type { IndependenceTier } from '../attestation/verdict-record.js';
-import { securityReviewAlwaysAt } from '../attestation/review-coverage.js';
+import {
+  coverageMissing,
+  reviewerSetThreeAt,
+  securityReviewAlwaysAt,
+} from '../attestation/review-coverage.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { nonceMarkerLiteral } from '../attestation/harness-transcript.js';
 import { writeRunFile } from './init.js';
@@ -547,13 +551,17 @@ export async function attachVerdictRecordDraft(
     );
     const changedPaths =
       diff.code === 0 ? diff.stdout.split('\n').filter((l) => l.length > 0) : null;
+    const base = `origin/${resolveTargetBranch(ctx.workDir)}`;
     // AISDLC-1468: the same base-branch `securityReview: always` read the spawn side applies.
-    const securityAlways = await securityReviewAlwaysAt(
-      ctx.runner,
-      state.worktreePath,
-      `origin/${resolveTargetBranch(ctx.workDir)}`,
-    );
-    const draft = buildVerdictRecordDraft(verdict, { changedPaths, securityAlways, tiers });
+    const securityAlways = await securityReviewAlwaysAt(ctx.runner, state.worktreePath, base);
+    // AISDLC-1473: the configured `reviewerSet: three` Step 7 spawned under.
+    const requireThree = await reviewerSetThreeAt(ctx.runner, state.worktreePath, base, ctx.env);
+    const draft = buildVerdictRecordDraft(verdict, {
+      changedPaths,
+      requireThree,
+      securityAlways,
+      tiers,
+    });
     if (draft) verdict.verdictRecordDraft = draft;
   } catch (err) {
     ctx.logger.warn(`verdict record draft not built (non-fatal): ${(err as Error).message}`);
@@ -598,12 +606,11 @@ export async function enforceReviewerCoverage(
   if (!verdict.verdictRecordDraft) await attachVerdictRecordDraft(ctx, state, verdict);
   const draft = verdict.verdictRecordDraft;
   if (!draft || draft.coverage.satisfied) return [];
-  // A codex variant (`code-reviewer-codex`) fills the same role as its claude-code namesake.
-  const role = (n: string): string => n.replace(/-codex$/, '');
-  const have = new Set(
-    draft.reviewers.filter((r) => r.verdict === 'approved').map((r) => role(r.name)),
+  // AISDLC-1473: the same role predicate that set `coverage.satisfied`.
+  const missing = coverageMissing(
+    draft.coverage.required,
+    draft.reviewers.filter((r) => r.verdict === 'approved').map((r) => r.name),
   );
-  const missing = draft.coverage.required.filter((r) => !have.has(role(r)));
   if (missing.length === 0) return [];
   if (sets) {
     sets.ran = verdict.verdicts.map((v) => v.agentId);
