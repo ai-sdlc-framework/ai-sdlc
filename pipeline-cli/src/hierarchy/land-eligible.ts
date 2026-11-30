@@ -26,7 +26,7 @@ import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { isFilingBranch } from './filing-branches.js';
 import { cachedGh, GH_READ_TTL_MS } from './gh-read-cache.js';
 import { prFingerprint, recordRefusal, refusalStillValid } from './pr-snapshot.js';
-import { taskIdFrom } from './reconcile.js';
+import { isParked, readLanding, taskIdFrom } from './reconcile.js';
 import type { CommandRunner } from './types.js';
 
 /** What landing one PR came to. */
@@ -168,6 +168,8 @@ export async function landEligiblePrs(deps: LandDeps): Promise<LandReport> {
     if (mode === 'arm' && sha && existsSync(notesPath(deps.boardDir, pr.number, sha, 'armed'))) {
       continue;
     }
+    // AISDLC-1480: the operator parked this PR; it is not landed until unparked.
+    if (isParked(readLanding(deps.boardDir, pr.number))) continue;
     // AISDLC-1449 (DEC-0440): a head held for review authorities is never attempted again;
     // the operator merges it by hand.
     if (sha && existsSync(notesPath(deps.boardDir, pr.number, sha, 'authority-hold'))) continue;

@@ -15,7 +15,7 @@ import path from 'node:path';
 
 import { isReEntering } from '../dispatch/board.js';
 import { resolveExecutorsMax } from './executor-cap.js';
-import { listLanding } from './reconcile.js';
+import { listLanding, type LandingRecord } from './reconcile.js';
 import { configPath } from './thresholds.js';
 
 /** The configured limit: env, then config file, then `executors.max`. */
@@ -47,7 +47,14 @@ export function openTaskPrs(boardDir: string): number[] {
   return openTaskRecords(boardDir).map((r) => r.pr);
 }
 
-function openTaskRecords(boardDir: string): { pr: number; taskId?: string }[] {
+/** AISDLC-1480: open task PRs the operator parked, with when and why. */
+export function parkedTaskPrs(boardDir: string): { pr: number; at: string; reason: string }[] {
+  return openTaskRecords(boardDir).flatMap((r) =>
+    r.parked ? [{ pr: r.pr, at: r.parked.at, reason: r.parked.reason }] : [],
+  );
+}
+
+function openTaskRecords(boardDir: string): LandingRecord[] {
   try {
     return listLanding(boardDir).filter((r) => r.kind === 'task' && !r.landed && !r.closedUnlanded);
   } catch {
@@ -58,11 +65,16 @@ function openTaskRecords(boardDir: string): { pr: number; taskId?: string }[] {
 /**
  * Open task PRs split for the cap (AISDLC-1234, DEC-0396): a PR whose task has an inflight claim
  * or a queued repair manifest is re-entering the pipeline and is excluded from `counted`.
+ * AISDLC-1480: a PR the operator parked is excluded too; the ceiling still counts it.
  */
 export function countedTaskPrs(boardDir: string): { counted: number[]; excluded: number[] } {
   const counted: number[] = [];
   const excluded: number[] = [];
   for (const r of openTaskRecords(boardDir)) {
+    if (r.parked !== undefined) {
+      excluded.push(r.pr);
+      continue;
+    }
     let reEntering = false;
     try {
       reEntering = r.taskId !== undefined && isReEntering(boardDir, r.taskId);
@@ -82,8 +94,10 @@ export interface OpenPrState {
   open: number[];
   /** Open task PRs that count toward `limit`. */
   counted: number[];
-  /** Open task PRs excluded from the count because their task is re-entering. */
+  /** Open task PRs excluded from the count: re-entering or parked. */
   excluded: number[];
+  /** AISDLC-1480: the parked subset of `excluded`. */
+  parked?: number[];
   atLimit: boolean;
 }
 
@@ -95,23 +109,26 @@ export function openPrState(
   const ceiling = limit + resolveExecutorsMax(boardDir, env);
   const open = openTaskPrs(boardDir);
   const { counted, excluded } = countedTaskPrs(boardDir);
+  const parked = parkedTaskPrs(boardDir).map((p) => p.pr);
   return {
     limit,
     ceiling,
     open,
     counted,
     excluded,
+    ...(parked.length > 0 ? { parked } : {}),
     atLimit: counted.length >= limit || open.length >= ceiling,
   };
 }
 
 /** The `OPEN PRS` line of `status`. */
 export function formatOpenPrs(s: OpenPrState): string {
-  const ex =
-    s.excluded.length > 0
-      ? `; excluded (re-entering): ${s.excluded.map((n) => `#${n}`).join(', ')}`
-      : '';
-  return `OPEN PRS ${s.counted.length} counted of limit ${s.limit}, ${s.open.length} total of ceiling ${s.ceiling}${ex}${s.atLimit ? ' (new tasks held; repairs still claimed)' : ''}`;
+  const parked = new Set(s.parked ?? []);
+  const list = (ns: readonly number[]) => ns.map((n) => `#${n}`).join(', ');
+  const reEntering = s.excluded.filter((n) => !parked.has(n));
+  const ex = reEntering.length > 0 ? `; excluded (re-entering): ${list(reEntering)}` : '';
+  const pk = parked.size > 0 ? `; excluded (parked): ${list([...parked])}` : '';
+  return `OPEN PRS ${s.counted.length} counted of limit ${s.limit}, ${s.open.length} total of ceiling ${s.ceiling}${ex}${pk}${s.atLimit ? ' (new tasks held; repairs still claimed)' : ''}`;
 }
 
 /** The reason line logged when new-task entries are held at the limit. */

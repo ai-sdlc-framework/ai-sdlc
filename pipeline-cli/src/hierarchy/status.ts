@@ -454,13 +454,14 @@ export function hierarchyStatus(
     .flatMap((l) => {
       const at = Date.parse(recordLastActionAt(l) ?? '');
       const ageMs = nowMs - at;
-      return Number.isFinite(at) && !l.closedUnlanded && ageMs >= AGING_WINDOW_MS
+      return Number.isFinite(at) && !l.closedUnlanded && !l.parked && ageMs >= AGING_WINDOW_MS
         ? [{ pr: l.pr, ageMs, lane: l.owner, lastAction: l.action }]
         : [];
     })
     .sort((a, b) => b.ageMs - a.ageMs);
   const routedToPlanner = landings
-    .filter((l) => l.action === 'route-to-planner' && !l.landed && !l.closedUnlanded)
+    // AISDLC-1480: a parked PR is not waiting on the planner.
+    .filter((l) => l.action === 'route-to-planner' && !l.landed && !l.closedUnlanded && !l.parked)
     .map((l) => {
       let since = recordLastActionAt(l);
       for (let i = l.history.length - 1; i >= 0 && l.history[i]!.action === 'route-to-planner'; i--)

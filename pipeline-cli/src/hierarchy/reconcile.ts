@@ -185,7 +185,24 @@ export interface LandingRecord {
    * that hold lifts when the head or the title changes.
    */
   authorityHold?: { headSha: string; reason: string; note?: string; title?: string };
+  /**
+   * AISDLC-1480: set by the operator with `cli-hierarchy park-pr`. A parked PR leaves the open-PR
+   * count and the reconciler takes no action on it until `unpark-pr`; it still counts toward the
+   * ceiling.
+   */
+  parked?: ParkMark;
   history: LandingEntry[];
+}
+
+/** AISDLC-1480: an operator park on an open task PR. */
+export interface ParkMark {
+  at: string;
+  reason: string;
+}
+
+/** True for a parked record still open (not landed, not closed). */
+export function isParked(r: LandingRecord | undefined): boolean {
+  return r?.parked !== undefined && !r.landed && !r.closedUnlanded;
 }
 
 /** AISDLC-1454: one executor re-entry per head, queued when land-prep is exhausted. */
@@ -814,7 +831,7 @@ export function listLanding(boardDir: string): LandingRecord[] {
   return out.sort((a, b) => a.pr - b.pr);
 }
 
-function writeLanding(boardDir: string, r: LandingRecord): void {
+export function writeLanding(boardDir: string, r: LandingRecord): void {
   mkdirSync(landingDir(boardDir), { recursive: true });
   const target = landingPath(boardDir, r.pr);
   const tmp = `${target}.tmp-${process.pid}`;
@@ -1284,6 +1301,12 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
   };
   for (const f of facts) {
     const existing = readLanding(opts.boardDir, f.prNumber);
+    // AISDLC-1480: the operator parked this PR: no action, no routing, no stall count. A merge
+    // seen while parked is still recorded below (the rebuilt record drops the park).
+    if (existing && isParked(existing) && f.merged !== true) {
+      report.records.push(existing);
+      continue;
+    }
     const ruled = rulingFacts(opts.boardDir, f, facts);
     let d = decide(f, existing, ruled, opts.maxSameHeadActions, opts.maxCiRounds);
     // AISDLC-1449: a head the merge gate held for review authorities is never armed again; the

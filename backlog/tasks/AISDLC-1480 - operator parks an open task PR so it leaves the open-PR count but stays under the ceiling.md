@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1480
 title: "The operator can park an open task PR: it leaves the open-PR count and planner routing, and still counts toward the ceiling"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
