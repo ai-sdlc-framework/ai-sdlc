@@ -146,6 +146,57 @@ describe('checkVerdict', () => {
     });
     expect(r.code).toBe('replay-dirty');
   });
+  // AISDLC-1468 (DEC-0055): the checker re-derives the same narrowed set the writer required.
+  it('accepts a correctness-only record for a test-only diff unless securityReview: always', async () => {
+    const b = build({ reviewers: ['correctness-reviewer'], required: ['correctness-reviewer'] });
+    const opts = {
+      runner: runnerFor(JSON.stringify(b.record), b.leaves),
+      cwd: '.',
+      headSha: HEAD,
+      pullRequest: 1,
+      changedPaths: ['src/a.test.ts'],
+    };
+    expect((await checkVerdict(opts)).code).toBe('ok');
+    expect((await checkVerdict({ ...opts, securityAlways: true })).code).toBe('coverage-short');
+  });
+  // AISDLC-1473: the checker accepts the records Step 8 writes by the role predicate.
+  describe('role coverage (AISDLC-1473)', () => {
+    const TWO = ['correctness-reviewer', 'security-reviewer'];
+    const THREE = ['code-reviewer', 'test-reviewer', 'security-reviewer'];
+    const run = (b: ReturnType<typeof build>, changedPaths: string[]) =>
+      checkVerdict({
+        runner: runnerFor(JSON.stringify(b.record), b.leaves),
+        cwd: '.',
+        headSha: HEAD,
+        pullRequest: 1,
+        changedPaths,
+      });
+    it.each([['src/a.ts'], ['docs/guide.md']])(
+      'accepts code + test + security approvals on a two requirement (%s)',
+      async (path) => {
+        expect((await run(build({ reviewers: THREE, required: TWO }), [path])).code).toBe('ok');
+      },
+    );
+    it.each([['src/a.ts'], ['docs/guide.md']])(
+      'accepts a record written under reviewerSet: three (%s)',
+      async (path) => {
+        expect((await run(build({ reviewers: THREE, required: THREE }), [path])).code).toBe('ok');
+      },
+    );
+    it('accepts codex variants as their role', async () => {
+      const codex = ['code-reviewer-codex', 'test-reviewer-codex', 'security-reviewer'];
+      expect((await run(build({ reviewers: codex, required: TWO }), ['src/a.ts'])).code).toBe('ok');
+    });
+    it('refuses correctness + security on a three requirement', async () => {
+      const r = await run(build({ reviewers: TWO, required: THREE }), ['.github/workflows/ci.yml']);
+      expect(r.code).toBe('coverage-short');
+      expect(r.detail).toContain('code-reviewer');
+    });
+    it('refuses a record whose requirement is below the rule', async () => {
+      const r = await run(build({ reviewers: THREE, required: TWO }), ['.github/workflows/ci.yml']);
+      expect(r.code).toBe('coverage-short');
+    });
+  });
   it('coverage-short: missing reviewer', async () => {
     const r = await check(build({ reviewers: ['code-reviewer'] }));
     expect(r.code).toBe('coverage-short');

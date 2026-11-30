@@ -5,6 +5,23 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.47.0...orchestrator-v0.48.0) (2026-11-30)
+
+
+### Features
+
+* **orchestrator:** apply RFC-0018 v0.4 Ck boost and Er5 elevation rules (AISDLC-1401) ([#3182](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3182)) ([078c891](https://github.com/ai-sdlc-framework/ai-sdlc/commit/078c8913d45d5e81434db4520e5f4a9442d67e66))
+* **orchestrator:** journey accessibility audits fall due per cadence (AISDLC-1403) ([#3183](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3183)) ([20d99d4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/20d99d447038b731a0e39fba8c1972e47a76ab9f))
+* **spec:** validate the RFC-0018 v0.4 journey accessibility and metric shape (AISDLC-1400) ([#3179](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3179)) ([3a73b09](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a73b09f465a59938ca887a05923f04a2cb90511))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.48.0
+    * @ai-sdlc/reference bumped to 0.48.0
+
 ## [0.47.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.46.0...orchestrator-v0.47.0) (2026-11-28)
 
 

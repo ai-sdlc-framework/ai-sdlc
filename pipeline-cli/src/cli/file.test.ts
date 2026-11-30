@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
@@ -12,6 +21,7 @@ import {
   EVENT_LOG_REL,
   FileRefusal,
   assertAscii,
+  assertNoDuplicatePairs,
   driftRefusal,
   defaultDeps,
   fileDecision,
@@ -676,6 +686,101 @@ describe('cli-file', () => {
     });
   });
 
+  describe('AISDLC-1474 repository prettier on written files', () => {
+    const realPrettier = join(
+      dirname(createRequire(import.meta.url).resolve('prettier/package.json')),
+      'bin',
+      'prettier.cjs',
+    );
+    const installPrettier = (target = realPrettier) => {
+      commitMain('.gitignore', 'node_modules/\n');
+      mkdirSync(join(repo, 'node_modules/.bin'), { recursive: true });
+      symlinkSync(target, join(repo, 'node_modules/.bin/prettier'));
+    };
+    const ugly = '---\nid: AISDLC-900\n---\n\n*   one\n*   two\n';
+    const check = (branch: string, rel: string) => {
+      const out = join(root, 'check', rel);
+      mkdirSync(dirname(out), { recursive: true });
+      writeFileSync(out, sh(remote, 'show', `${branch}:${rel}`) + '\n');
+      return spawnSync(realPrettier, ['--check', out], { encoding: 'utf8' }).status;
+    };
+
+    it('formats the task file before the commit and removes the source copy', () => {
+      installPrettier();
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = 'backlog/tasks/aisdlc-900 - thing.md';
+      writeFileSync(join(repo, p), ugly);
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(sh(remote, 'show', `${r.branch}:${p}`)).toContain('- one\n- two');
+      expect(check(r.branch, p)).toBe(0);
+      expect(existsSync(join(repo, p))).toBe(false);
+    });
+
+    it('formats the evidence JSON but never the event files', () => {
+      installPrettier();
+      commitMain(
+        EVENT_LOG_REL,
+        ev('DEC-0001', 'decision-opened', { options: [{ id: 'a' }] }) + '\n',
+      );
+      const rel = '.ai-sdlc/decisions/evidence/DEC-0001.json';
+      const answered = {
+        eventVersion: 'v1',
+        type: 'operator-answered',
+        ts: 't',
+        decisionId: 'DEC-0001',
+        chosenOptionId: 'a',
+        by: 'planner',
+      };
+      const r = fileDecision(
+        repo,
+        'DEC-0001',
+        { taskId: 'X-1', pr: false, events: [answered], files: [{ rel, content: '{"ledger":1}' }] },
+        deps,
+      );
+      expect(sh(remote, 'show', `${r.branch}:${rel}`)).toBe('{ "ledger": 1 }');
+      expect(check(r.branch, rel)).toBe(0);
+      const log = sh(remote, 'show', `${r.branch}:${EVENT_LOG_REL}`).split('\n');
+      expect(log[1]).toBe(JSON.stringify(answered));
+    });
+
+    it("honours the repository's .prettierignore", () => {
+      installPrettier();
+      commitMain('.prettierignore', 'backlog/\n');
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = 'backlog/tasks/aisdlc-900 - thing.md';
+      writeFileSync(join(repo, p), ugly);
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
+    });
+
+    it('a prettier error keeps the file as written, warns and still files', () => {
+      const bad = join(root, 'bad-prettier.sh');
+      writeFileSync(bad, '#!/bin/sh\necho boom >&2\nexit 2\n');
+      chmodSync(bad, 0o755);
+      installPrettier(bad);
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const p = 'backlog/tasks/aisdlc-900 - thing.md';
+      writeFileSync(join(repo, p), ugly);
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+      expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
+      expect(err.mock.calls.flat().join('\n')).toMatch(
+        /warning: prettier could not format backlog\/tasks\/aisdlc-900 - thing\.md.*boom/,
+      );
+      err.mockRestore();
+    });
+
+    it('formats the completed file written by task --close', () => {
+      installPrettier();
+      commitMain('backlog/tasks/aisdlc-900 - thing.md', ugly);
+      ghCalls = [];
+      const r = closeTask(repo, 'AISDLC-900', { reason: 'withdrawn', pr: false }, deps);
+      const dest = 'backlog/completed/aisdlc-900 - thing.md';
+      expect(check(r.branch, dest)).toBe(0);
+    });
+  });
+
   describe('per-event store (AISDLC-852)', () => {
     const open = () =>
       makeDecisionOpenedEvent({
@@ -791,6 +896,87 @@ describe('cli-file', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  describe('repeatable routing-changed and decision-scoped duplicates (AISDLC-1469)', () => {
+    const move = (id: string, fromTier: string, toTier: string, ts = 't') =>
+      ev(id, 'routing-changed', { ts, fromTier, toTier });
+    const opened4 = ev('DEC-0004', 'decision-opened', { options: [{ id: 'a' }] });
+    const onMain = [opened4, move('DEC-0004', 'operational', 'design', 't1')];
+    const setup = (localExtra: string[]) => {
+      commitMain(EVENT_LOG_REL, onMain.join('\n') + '\n');
+      writeFileSync(join(repo, EVENT_LOG_REL), [...onMain, ...localExtra].join('\n') + '\n');
+    };
+    const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    it('files the DEC-0004 shape: design->operator local beside operational->design on main', () => {
+      setup([
+        move('DEC-0004', 'design', 'operator', 't2'),
+        ev('DEC-0013', 'decision-opened', { ts: 't3' }),
+      ]);
+      const other = fileDecision(repo, 'DEC-0013', { taskId: 'T-1', pr: false }, deps);
+      expect(sh(remote, 'show', `${other.branch}:${EVENT_LOG_REL}`)).toContain('DEC-0013');
+      // appendEvents over the legacy log holds both moves for DEC-0004 and accepts them.
+      const own = fileDecision(repo, 'DEC-0004', { taskId: 'T-1', pr: false }, deps);
+      const log = sh(remote, 'show', `${own.branch}:${EVENT_LOG_REL}`);
+      expect(log).toContain('"toTier":"design"');
+      expect(log).toContain('"toTier":"operator"');
+    });
+
+    it('refuses a double write of the same move on the decision being filed', () => {
+      setup([move('DEC-0004', 'operational', 'design', 't2')]);
+      expect(() => fileDecision(repo, 'DEC-0004', { taskId: 'T-1', pr: false }, deps)).toThrow(
+        /duplicate \(decisionId, type\) pair DEC-0004 routing-changed operational>design/,
+      );
+    });
+
+    it('warns, naming the event file, on a duplicate of another decision and files', () => {
+      setup([
+        move('DEC-0004', 'operational', 'design', 't2'),
+        ev('DEC-0004', 'operator-answered', { ts: 't4' }),
+        ev('DEC-0004', 'operator-answered', { ts: 't5' }),
+        ev('DEC-0013', 'decision-opened', { ts: 't3' }),
+      ]);
+      const warn = quiet();
+      try {
+        const r = fileDecision(repo, 'DEC-0013', { taskId: 'T-1', pr: false }, deps);
+        expect(r.branch).toMatch(/^ai-sdlc\/file-dec-0013-add-\d{4}$/);
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /warning:.*DEC-0004 routing-changed operational>design in \.ai-sdlc\/_decisions\/events\/t2__DEC-0004__routing-changed__\w+\.json; not part of DEC-0013/,
+          ),
+        );
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/warning:.*DEC-0004 operator-answered in .*t5__DEC-0004/),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+      // The same log still refuses filing DEC-0004 itself.
+      expect(() => fileDecision(repo, 'DEC-0004', { taskId: 'T-1', pr: false }, deps)).toThrow(
+        /duplicate/,
+      );
+    });
+
+    it('names the bare pair when an event has no usable timestamp', () => {
+      const warn = quiet();
+      try {
+        assertNoDuplicatePairs(
+          [
+            { decisionId: 'DEC-0004', type: 'operator-answered' },
+            { decisionId: 'DEC-0004', type: 'operator-answered' },
+          ],
+          'x',
+          new Map(),
+          'DEC-0013',
+        );
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/in DEC-0004 operator-answered; not part of DEC-0013/),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 
   it('rebase rebuilds a conflicting branch in place: same branch, same PR, re-armed (DEC-0088)', () => {

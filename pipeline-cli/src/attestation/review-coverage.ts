@@ -9,7 +9,13 @@
  * @module attestation/review-coverage
  */
 
-import { classifyReviewerSet } from '../steps/reviewer-set.js';
+import type { Runner } from '../runtime/exec.js';
+import { parseReviewerSetModeYaml, reviewerSetForDiff } from '../steps/reviewer-set.js';
+import {
+  checkReviewerKindCoverage,
+  isPathMissingGitError,
+  parseSecurityReviewAlways,
+} from '../../attestation-core/review-scope-core.mjs';
 
 export interface RequiredReviewers {
   /** Policy reference the set was derived under (`review-policy@<ref>`). */
@@ -24,15 +30,25 @@ export interface CoverageInput {
   /** Paths the change touches; `null` when the diff could not be read (fails closed to three). */
   changedPaths: readonly string[] | null | undefined;
   requireThree?: boolean;
+  /**
+   * `securityReview: always` read from the BASE branch config (never the PR worktree); keeps
+   * security review on test-only and docs-adjacent diffs. See {@link securityReviewAlwaysAt}.
+   */
+  securityAlways?: boolean;
   /** Identifier of the policy version (for example the base sha); `builtin` when unversioned. */
   policyRef?: string;
 }
 
-/** The single rule: which reviewers must approve for this change. */
+/**
+ * The single rule: which reviewers must approve for this change. AISDLC-1468: this is the same
+ * `reviewerSetForDiff` the Step 7 spawn side reads, so a test-only or docs-adjacent diff
+ * (DEC-0055, AISDLC-723) requires the correctness reviewer alone unless `securityAlways`.
+ */
 export function computeRequiredReviewers(input: CoverageInput): RequiredReviewers {
-  const c = classifyReviewerSet({
+  const c = reviewerSetForDiff({
     changedPaths: input.changedPaths,
     requireThree: input.requireThree,
+    securityAlways: input.securityAlways,
   });
   return {
     policy: `review-policy@${input.policyRef ?? 'builtin'}`,
@@ -52,8 +68,34 @@ export type ReviewOrigin = 'pipeline' | 'clean-room';
 export function requiredReviewersFor(
   origin: ReviewOrigin,
   changedPaths: readonly string[] | null | undefined,
+  opts: { securityAlways?: boolean } = {},
 ): RequiredReviewers {
-  return computeRequiredReviewers({ changedPaths: origin === 'clean-room' ? null : changedPaths });
+  return computeRequiredReviewers({
+    changedPaths: origin === 'clean-room' ? null : changedPaths,
+    securityAlways: opts.securityAlways,
+  });
+}
+
+/**
+ * Whether `.ai-sdlc/review-config.yaml` at `ref` sets `securityReview: always`. Fails closed:
+ * only a file definitely absent at `ref` reads as false; any other git error or a throwing
+ * runner reads as true. Never throws.
+ */
+export async function securityReviewAlwaysAt(
+  runner: Runner,
+  cwd: string,
+  ref: string,
+): Promise<boolean> {
+  try {
+    const r = await runner('git', ['show', `${ref}:.ai-sdlc/review-config.yaml`], {
+      cwd,
+      allowFailure: true,
+    });
+    if (r.code === 0) return parseSecurityReviewAlways(r.stdout);
+    return !isPathMissingGitError({ stderr: r.stderr });
+  } catch {
+    return true;
+  }
 }
 
 export interface Coverage {
@@ -62,15 +104,85 @@ export interface Coverage {
   satisfied: boolean;
 }
 
-/** `satisfied` iff every required reviewer is among the approving reviewers. */
+/** Reviewer names whose role the kind rule knows; any other required name must approve by name. */
+const KNOWN_ROLES = new Set([
+  'correctness-reviewer',
+  'code-reviewer',
+  'test-reviewer',
+  'security-reviewer',
+]);
+
+const role = (name: string): string => name.replace(/-codex$/, '');
+
+/**
+ * The reviewer kind a required set names: `three` when it names the code or test reviewer,
+ * `two` when it names security, `correctness-only` when it names only the correctness
+ * reviewer, `null` when it names none of the known roles.
+ */
+export function requiredKindOf(
+  required: readonly string[],
+): 'correctness-only' | 'two' | 'three' | null {
+  const roles = new Set(required.map(role));
+  if (roles.has('code-reviewer') || roles.has('test-reviewer')) return 'three';
+  if (roles.has('security-reviewer')) return 'two';
+  if (roles.has('correctness-reviewer')) return 'correctness-only';
+  return null;
+}
+
+/**
+ * AISDLC-1473: the ONE coverage predicate. Roles, not exact names, by the
+ * `checkReviewerKindCoverage` rule: correctness is the correctness reviewer or the code + test
+ * pair, a larger approved set covers a smaller requirement, and `-codex` variants count as
+ * their role. Returns the roles still missing (empty when covered).
+ */
+export function coverageMissing(
+  required: readonly string[],
+  approvedReviewers: readonly string[],
+): string[] {
+  const kind = requiredKindOf(required);
+  const missing = kind ? [...checkReviewerKindCoverage(approvedReviewers, kind).missing] : [];
+  const have = new Set(approvedReviewers.map(role));
+  for (const r of required) {
+    if (!KNOWN_ROLES.has(role(r)) && !have.has(role(r))) missing.push(r);
+  }
+  return missing;
+}
+
+/** `satisfied` iff the approving reviewers cover every required role ({@link coverageMissing}). */
 export function evaluateCoverage(
   required: RequiredReviewers,
   approvedReviewers: readonly string[],
 ): Coverage {
-  const have = new Set(approvedReviewers);
   return {
     policy: required.policy,
     required: [...required.required],
-    satisfied: required.required.every((r) => have.has(r)),
+    satisfied: coverageMissing(required.required, approvedReviewers).length === 0,
   };
+}
+
+/**
+ * AISDLC-1473: whether the operator configured the three-reviewer set, read the way Step 7
+ * reads it: `AI_SDLC_REVIEWER_SET` first, then `reviewerSet:` in `.ai-sdlc/review-config.yaml`
+ * at `ref` (the base branch, never the PR worktree). An unreadable config reads as not
+ * configured, as it does at Step 7. Never throws.
+ */
+export async function reviewerSetThreeAt(
+  runner: Runner,
+  cwd: string,
+  ref: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<boolean> {
+  const fromEnv = env.AI_SDLC_REVIEWER_SET;
+  if (fromEnv === 'three' || fromEnv === 'code-test-merged' || fromEnv === 'staged') {
+    return fromEnv === 'three';
+  }
+  try {
+    const r = await runner('git', ['show', `${ref}:.ai-sdlc/review-config.yaml`], {
+      cwd,
+      allowFailure: true,
+    });
+    return r.code === 0 && parseReviewerSetModeYaml(r.stdout) === 'three';
+  } catch {
+    return false;
+  }
 }

@@ -80,7 +80,6 @@ import {
   isPathMissingGitError,
   parseSecurityReviewAlways,
   requiredReviewerKind,
-  reviewerSetKindFor,
   type ReviewScopeClassification,
 } from '../../attestation-core/review-scope-core.mjs';
 import { classifyPathRisk } from '../classifier/classifier.js';
@@ -107,6 +106,11 @@ export const THREE_REVIEWER_SET: readonly ReviewerType[] = [
 export const CODE_TEST_MERGED_REVIEWER_SET: readonly ReviewerType[] = [
   'correctness-reviewer',
   'security-reviewer',
+] as const;
+
+/** The only reviewer a test-only or docs-adjacent diff runs. */
+export const CORRECTNESS_ONLY_REVIEWER_SET: readonly ReviewerType[] = [
+  'correctness-reviewer',
 ] as const;
 
 /** The diff classifier's verdict for the per-PR default (AISDLC-722). */
@@ -143,6 +147,55 @@ export function classifyReviewerSet(input: {
     reviewers: [...CODE_TEST_MERGED_REVIEWER_SET],
     reason: 'no-trust-chain-path',
     triggeringPaths: [],
+  };
+}
+
+/** The reviewer kind a diff requires: AISDLC-722 two/three plus the AISDLC-723 narrowing. */
+export type DiffReviewerKind = 'correctness-only' | 'two' | 'three';
+
+export interface DiffReviewerSet {
+  kind: DiffReviewerKind;
+  reviewers: ReviewerType[];
+  /** Why this set: the three-reviewer reason, `no-trust-chain-path`, or `scope:<classification>`. */
+  reason: string;
+}
+
+/**
+ * AISDLC-1468: the ONE rule for which reviewers a diff needs. The spawn side
+ * ({@link reduceForReviewScope}, Step 7) and the coverage gate
+ * (`computeRequiredReviewers`, Step 8 and the CI verdict check) both call it, so the
+ * reviewers the pipeline spawns are the reviewers the gate requires.
+ *
+ *   - three: a trust-chain path, an unreadable or empty diff, or `requireThree`.
+ *   - correctness-only: a test-only or docs-adjacent diff, unless the base branch sets
+ *     `securityReview: always` (DEC-0055, AISDLC-723).
+ *   - two (correctness + security): every other diff.
+ *
+ * `securityAlways` MUST come from the base branch config, never the PR worktree.
+ */
+export function reviewerSetForDiff(input: {
+  changedPaths: readonly string[] | null | undefined;
+  requireThree?: boolean;
+  securityAlways?: boolean;
+}): DiffReviewerSet {
+  const k = requiredReviewerKind(input.changedPaths, {
+    requireThree: input.requireThree === true,
+    securityAlways: input.securityAlways === true,
+  });
+  if (k.kind === 'three') {
+    return { kind: 'three', reviewers: [...THREE_REVIEWER_SET], reason: k.reason };
+  }
+  if (k.kind === 'correctness-only') {
+    return {
+      kind: 'correctness-only',
+      reviewers: [...CORRECTNESS_ONLY_REVIEWER_SET],
+      reason: `scope:${k.classification}`,
+    };
+  }
+  return {
+    kind: 'two',
+    reviewers: [...CODE_TEST_MERGED_REVIEWER_SET],
+    reason: 'no-trust-chain-path',
   };
 }
 
@@ -565,11 +618,6 @@ export interface ReduceForReviewScopeOpts {
   readBaseConfig?: (workDir: string, baseRef: string) => string | null;
 }
 
-/** The only reviewer a test-only or docs-adjacent diff runs. */
-export const CORRECTNESS_ONLY_REVIEWER_SET: readonly ReviewerType[] = [
-  'correctness-reviewer',
-] as const;
-
 /**
  * Narrow the reviewer set to the correctness reviewer alone when the diff is
  * test-only or docs-adjacent (path-based), no trust-chain / workflow / hook /
@@ -602,11 +650,13 @@ export function reduceForReviewScope(opts: ReduceForReviewScopeOpts): ReviewScop
     ? (opts.readBaseConfig(workDir, baseRef) ?? '')
     : readBaseConfigFailClosed(workDir, baseRef);
   const securityAlways = baseConfig === null ? true : parseSecurityReviewAlways(baseConfig);
-  if (reviewerSetKindFor(scope.classification, { securityAlways }) === 'full') {
+  // AISDLC-1468: narrow only when the shared rule the coverage gate reads says so.
+  const rule = reviewerSetForDiff({ changedPaths: opts.changedFiles, securityAlways });
+  if (rule.kind !== 'correctness-only') {
     return unchanged(scope.classification, scope.reason, securityAlways);
   }
   return {
-    reviewers: [...CORRECTNESS_ONLY_REVIEWER_SET],
+    reviewers: rule.reviewers,
     classification: scope.classification,
     securityAlways,
     reason: scope.reason,

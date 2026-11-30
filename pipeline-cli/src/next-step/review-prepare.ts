@@ -330,6 +330,7 @@ export async function prepareReview(
       : computeRequiredReviewers({
           changedPaths: built.changedFiles,
           requireThree: built.reviewerSet?.reason === 'config:require-three',
+          securityAlways: built.securityAlways,
         }).required,
   );
 

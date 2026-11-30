@@ -38,7 +38,13 @@ describe('context-capture', () => {
   });
   it('supersedes a corrected entry instead of deleting it', () => {
     assert.match(capture, /Supersede, never delete/);
-    assert.match(capture, /supersedes: <old-id>/);
+    assert.match(capture, /cli-context\.mjs" supersede <old-id> <new-id>/);
+  });
+  it('reads and writes only through cli-context, never the entry files (AISDLC-1470)', () => {
+    assert.equal(readKey(capture, 'allowed-tools'), 'Bash, Read');
+    assert.match(capture, /cli-context\.mjs" create/);
+    assert.match(capture, /cli-context list --json/);
+    assert.doesNotMatch(capture, /otherwise grep the knowledge root/);
   });
 });
 
@@ -54,5 +60,9 @@ describe('context-hygiene', () => {
   it('never changes authority and never deletes an entry', () => {
     assert.match(hygiene, /Never change authority/);
     assert.match(hygiene, /Never delete an entry/);
+  });
+  it('loads entries through the store, not from the roots on disk (AISDLC-1470)', () => {
+    assert.match(hygiene, /cli-context\.mjs" list --json --scope all/);
+    assert.doesNotMatch(hygiene, /from both knowledge roots/);
   });
 });

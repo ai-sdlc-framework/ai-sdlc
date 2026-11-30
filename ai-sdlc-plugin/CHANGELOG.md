@@ -5,6 +5,18 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.47.0...ai-sdlc-plugin-v0.48.0) (2026-11-30)
+
+
+### Features
+
+* **pipeline-cli:** cli-context create, list and get through the KnowledgeStore (AISDLC-1470) ([#3202](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3202)) ([7688032](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7688032ba0744376e46ab24e86d6a2110866ce78))
+
+
+### Bug Fixes
+
+* **plugin:** gate rotation on code-run handoff write; flag stale handoffs (AISDLC-1466) ([#3181](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3181)) ([81fd05c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/81fd05cb0ee9a6b553bd8643c6a46ae404653c82))
+
 ## [0.47.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.46.0...ai-sdlc-plugin-v0.47.0) (2026-11-28)
 
 

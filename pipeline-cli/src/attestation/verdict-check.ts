@@ -7,7 +7,7 @@
  */
 
 import type { Runner } from '../runtime/exec.js';
-import { evaluateCoverage, requiredReviewersFor } from './review-coverage.js';
+import { coverageMissing, requiredReviewersFor } from './review-coverage.js';
 import {
   INDEPENDENCE_TIERS,
   LEAVES_FILE,
@@ -44,6 +44,8 @@ export interface VerdictCheckOpts {
   pullRequest: number;
   /** Paths the PR touches; null fails closed to the three-reviewer set. */
   changedPaths: readonly string[] | null;
+  /** AISDLC-1468: `securityReview: always` read from the base branch (fails closed to true). */
+  securityAlways?: boolean;
   requiredTier?: IndependenceTier;
   /**
    * AISDLC-1268: a fork head passes only with a record the gate's clean-room path wrote
@@ -121,19 +123,21 @@ export async function checkVerdict(opts: VerdictCheckOpts): Promise<VerdictCheck
   const required = requiredReviewersFor(
     opts.requireCleanRoom ? 'clean-room' : 'pipeline',
     opts.changedPaths,
+    { securityAlways: opts.securityAlways },
   );
   const approved = parsed.reviewers.filter((r) => r.verdict === 'approved').map((r) => r.name);
-  const recorded = new Set(parsed.coverage.required);
-  const missingFromRecord = required.required.filter((r) => !recorded.has(r));
-  const cov = evaluateCoverage(required, approved);
+  // AISDLC-1473: roles, not exact names. The recorded requirement must cover the checker's (a
+  // record written under `reviewerSet: three` covers a two requirement), and the approvals
+  // must cover it by the same predicate Step 8 used.
+  const missingFromRecord = coverageMissing(required.required, parsed.coverage.required);
+  const notApproved = coverageMissing(required.required, approved);
   if (
     parsed.verdict !== 'approved' ||
     !parsed.coverage.satisfied ||
     missingFromRecord.length > 0 ||
-    !cov.satisfied
+    notApproved.length > 0
   ) {
-    const approvedSet = new Set(approved);
-    const short = required.required.filter((r) => !approvedSet.has(r) || !recorded.has(r));
+    const short = [...new Set([...notApproved, ...missingFromRecord])];
     return fail(
       'coverage-short',
       parsed.verdict !== 'approved'

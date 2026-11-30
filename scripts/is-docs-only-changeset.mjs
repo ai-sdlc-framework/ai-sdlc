@@ -30,6 +30,7 @@
  *   - backlog/completed/**
  *   - .ai-sdlc/attestations/<sha>.dsse.json (chore-commit envelope files)
  *   - .ai-sdlc/_decisions/** (append-only operator governance data; DEC-0010 follow-up)
+ *   - .ai-sdlc/decisions/evidence/<DEC-NNNN>.json (the filing's evidence ledger; AISDLC-1476)
  *   Root *.md (CLAUDE.md, AGENTS.md), .ai-sdlc/dispatch/briefs/**
  *   and .github/** are NOT docs (AISDLC-971): they steer agents or the pipeline.
  *   (.claude/memory/ is gitignored and untracked since DEC-0370.)
@@ -80,7 +81,8 @@ export function isDocsOnly(files) {
 
 /**
  * Returns true iff the file list is non-empty and every file is on the
- * records-only allowlist (backlog/**, .ai-sdlc/_decisions/**, spec/**) and is
+ * records-only allowlist (backlog/**, .ai-sdlc/_decisions/**, the decision
+ * evidence ledgers, spec/**) and is
  * not a trust-chain path (AISDLC-867).
  *
  * @param {string[]} files

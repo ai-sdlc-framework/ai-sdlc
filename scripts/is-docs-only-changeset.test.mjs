@@ -564,6 +564,28 @@ describe('AISDLC-876 decision event files and gate concurrency', () => {
   });
 });
 
+// AISDLC-1476: a decision filing PR carries its evidence ledger with its events.
+describe('AISDLC-1476 decision evidence ledger', () => {
+  const EVENT =
+    '.ai-sdlc/_decisions/events/2026-11-27T22-15-23.798Z__DEC-0457__decision-opened__3a730ad4d95e.json';
+  it('events plus the ledger is docs-only', () => {
+    assert.equal(
+      classifyChangeset([EVENT, '.ai-sdlc/decisions/evidence/DEC-0457.json']),
+      'docs-only',
+    );
+    assert.equal(isDocsOnly(['.ai-sdlc/decisions/evidence/DEC-0457.json']), true);
+  });
+  it('other paths under .ai-sdlc/decisions/ stay code', () => {
+    for (const p of [
+      '.ai-sdlc/decisions/evidence/x/y.json',
+      '.ai-sdlc/decisions/evidence/DEC-1.js',
+      '.ai-sdlc/decisions/other.json',
+    ]) {
+      assert.equal(classifyChangeset([EVENT, p]), 'code', p);
+    }
+  });
+});
+
 describe('AISDLC-867 records-only classifier', () => {
   it('records-only: backlog, decisions and spec paths', () => {
     const files = ['backlog/config.yml', '.ai-sdlc/_decisions/x.json', 'spec/notes/a.json'];

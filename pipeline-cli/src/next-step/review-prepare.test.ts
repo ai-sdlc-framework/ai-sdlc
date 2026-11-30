@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computeRequiredReviewers } from '../attestation/review-coverage.js';
 import { fail, ok } from '../__test-helpers/fake-runner.js';
@@ -21,6 +23,7 @@ import {
 } from '../../attestation-core/review-scope-core.mjs';
 import type { ReviewRoundPlan } from '../incremental-review/review-rounds.js';
 import type { NextStepState } from './types.js';
+import { aggregateRound, enforceReviewerCoverage } from './review-finalize.js';
 
 // The routing table is read from origin/main; pin it for hermetic tests.
 let tableText: string | null = null;
@@ -178,15 +181,23 @@ describe('selectForReview (AISDLC-850, AISDLC-1251)', () => {
     },
   );
 
-  it('spawns correctness and security for the AISDLC-506 docs paths (AISDLC-1251)', () => {
+  it('spawns the coverage-rule set for the AISDLC-506 docs paths (AISDLC-1251, AISDLC-1468)', () => {
     const paths = [
       'backlog/completed/aisdlc-506 - x.md',
       'docs/concepts/zero-trust-untrusted-pr-verification.md',
       'docs/whitepapers/untrusted-contributor-verification.md',
     ];
     const merged = [p('correctness-reviewer'), p('security-reviewer')];
-    const out = selectForReview(merged, ['critic'], req(paths)).map((x) => x.reviewer as string);
-    expect(out).toEqual(['correctness-reviewer', 'security-reviewer']);
+    // DEC-0055: a docs-adjacent diff requires the correctness reviewer alone...
+    expect(selectForReview(merged, ['critic'], req(paths)).map((x) => x.reviewer)).toEqual([
+      'correctness-reviewer',
+    ]);
+    // ...unless the base branch keeps security review on everything.
+    const always = computeRequiredReviewers({ changedPaths: paths, securityAlways: true }).required;
+    expect(selectForReview(merged, ['critic'], always).map((x) => x.reviewer)).toEqual([
+      'correctness-reviewer',
+      'security-reviewer',
+    ]);
   });
 
   it('spawned is a superset of the coverage rule for every class and answer (AISDLC-1251)', () => {
@@ -582,5 +593,52 @@ spec:
       'correctness-reviewer',
       'security-reviewer',
     ]);
+  });
+});
+
+// AISDLC-1468: the ai-sdlc-enterprise deadlock (ENT-1, ENT-8, ENT-46). A test-only diff spawned
+// the correctness reviewer alone while the Step 8 gate demanded security-reviewer, so every round
+// came back CHANGES_REQUESTED. Prepare and the gate now read one rule.
+describe('prepare -> aggregate on a test-only diff (AISDLC-1468)', () => {
+  function gitInit(config: string): void {
+    writeFileSync(join(h.root, '.ai-sdlc', 'review-config.yaml'), config);
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: h.root, stdio: 'ignore' });
+    g('init', '-q', '-b', 'main');
+    g('add', '-A');
+    g('-c', 'user.email=t@e.com', '-c', 'user.name=t', 'commit', '-q', '-m', 'base');
+    g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  }
+
+  async function round(config: string): Promise<{ spawned: string[]; missing: string[] }> {
+    gitInit(config);
+    // Step 7 reads `-z` output; the Step 8 gate reads newline output.
+    h.runner.on(/diff --name-only -z/, ok('src/a.test.ts\0'));
+    h.runner.on(/^git diff --name-only/, ok('src/a.test.ts\n'));
+    h.runner.on(/^git show origin\/main:\.ai-sdlc\/review-config\.yaml$/, ok(config));
+    script({ classifier: { reviewers: ['testing', 'critic'], confidence: 0.9, fellOpen: false } });
+    const res = await prepareReview(h.ctx, state, 1);
+    expect(res.kind).toBe('spawn');
+    if (res.kind !== 'spawn') return { spawned: [], missing: [] };
+    const spawned = res.review.spawned.map((x) => x.agent);
+    // Only the spawned reviewers return, and each approves.
+    const verdict = await aggregateRound(
+      spawned.map((agentId) => ({ agentId, harness: 'claude-code', approved: true, findings: [] })),
+      '',
+    );
+    const missing = await enforceReviewerCoverage(h.ctx, state, verdict);
+    expect(verdict.decision).toBe(missing.length === 0 ? 'APPROVED' : 'CHANGES_REQUESTED');
+    return { spawned, missing };
+  }
+
+  it('spawns correctness alone and the gate approves it', async () => {
+    const r = await round('# no securityReview key\n');
+    expect(r.spawned).toEqual(['correctness-reviewer']);
+    expect(r.missing).toEqual([]);
+  });
+
+  it('spawns security too when the base sets securityReview: always, and the gate approves', async () => {
+    const r = await round('securityReview: always\n');
+    expect(r.spawned.sort()).toEqual(['correctness-reviewer', 'security-reviewer']);
+    expect(r.missing).toEqual([]);
   });
 });
