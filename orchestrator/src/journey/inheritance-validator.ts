@@ -46,6 +46,21 @@
  * declarations to reject any change of `declaredAt` on a journey that already
  * exists (`JourneyDeclaredAtChanged`). A new journey on the head passes.
  *
+ * ### Additional criteria (RFC-0018 v0.4.1 §5.3, OQ-7 Engineering amendment item 2)
+ *
+ * Each `accessibility.additionalCriteria` entry MUST exist in the declared WCAG
+ * version and sit above the declared level; at `wcagLevel: AAA` the list MUST be
+ * empty. Checked against the vendored table generated from W3C's `wcag.json`
+ * (`wcag-criteria-table.ts`); a failing entry emits
+ * `JourneyAdditionalCriterionInvalid` (blocking).
+ *
+ * ### `wcag-version-not-latest` (OQ-7 Engineering amendment item 1)
+ *
+ * `compareJourneyDeclarationRevisions` emits the advisory (non-blocking
+ * `JourneyWcagVersionNotLatest`) when a PR adds a journey at an
+ * older-than-latest version or changes a journey's `wcagVersion` to one. An
+ * unchanged journey and the scoring pass emit nothing.
+ *
  * ### Count + state limits (OQ-1, OQ-2)
  *
  * Per-org configurable via `.ai-sdlc/journey-config.yaml`:
@@ -72,6 +87,8 @@
  */
 
 import { now as clockNow } from '../clock.js';
+import { evaluateWcagVersion, type WcagVersionNotLatestDecision } from '../journey-sa2-router.js';
+import { WCAG_CRITERIA, type WcagCriterion } from './wcag-criteria-table.js';
 
 // ── Inherited (locked) field names per RFC-0018 §5.3 ──────────────────────────
 
@@ -129,7 +146,9 @@ export type JourneyEventKind =
   | 'DuplicateJourneyMetricId'
   | 'JourneyV03DeclarationRejected'
   | 'JourneyDeclaredAtInvalid'
-  | 'JourneyDeclaredAtChanged';
+  | 'JourneyDeclaredAtChanged'
+  | 'JourneyAdditionalCriterionInvalid'
+  | 'JourneyWcagVersionNotLatest';
 
 /**
  * The 5 violation classes per RFC-0018 §5.3 bounded inheritance.
@@ -318,6 +337,45 @@ export interface JourneyDeclaredAtChanged {
   readonly timestamp: string;
 }
 
+/** Why an `additionalCriteria` entry was rejected (RFC-0018 v0.4.1 §5.3). */
+export type AdditionalCriterionProblem =
+  'unknown-criterion' | 'not-in-version' | 'not-above-level' | 'level-aaa';
+
+/**
+ * Emitted when an `accessibility.additionalCriteria` entry is not a WCAG
+ * success criterion, does not exist in the declared version, is not above the
+ * declared level, or is declared at `wcagLevel: AAA` (RFC-0018 v0.4.1 §5.3).
+ * Blocking.
+ */
+export interface JourneyAdditionalCriterionInvalid {
+  readonly kind: 'JourneyAdditionalCriterionInvalid';
+  readonly soulId: string;
+  readonly journeyId: string;
+  /** The offending entry, as declared. */
+  readonly criterion: string;
+  readonly problem: AdditionalCriterionProblem;
+  readonly message: string;
+  readonly blocking: true;
+  readonly timestamp: string;
+}
+
+/**
+ * Emitted by `compareJourneyDeclarationRevisions` when a PR adds a journey at
+ * an older-than-latest `wcagVersion` or changes a journey's version to one
+ * (RFC-0018 v0.4.1 OQ-7 Engineering amendment item 1). Advisory only: never
+ * blocking and no scoring impact.
+ */
+export interface JourneyWcagVersionNotLatest {
+  readonly kind: 'JourneyWcagVersionNotLatest';
+  readonly soulId: string;
+  readonly journeyId: string;
+  /** The `wcag-version-not-latest` Decision to route through the catalog. */
+  readonly decision: WcagVersionNotLatestDecision;
+  readonly message: string;
+  readonly blocking: false;
+  readonly timestamp: string;
+}
+
 export type JourneyEvent =
   | JourneyInheritanceViolation
   | JourneyCountSoftWarning
@@ -328,7 +386,9 @@ export type JourneyEvent =
   | DuplicateJourneyMetricId
   | JourneyV03DeclarationRejected
   | JourneyDeclaredAtInvalid
-  | JourneyDeclaredAtChanged;
+  | JourneyDeclaredAtChanged
+  | JourneyAdditionalCriterionInvalid
+  | JourneyWcagVersionNotLatest;
 
 // ── Sub-flow activation counter (OQ-3) ────────────────────────────────────────
 
@@ -371,6 +431,8 @@ export interface JourneyAccessibilityInput {
   wcagLevel?: string;
   /** WCAG version declared on this journey. */
   wcagVersion?: string;
+  /** WCAG success criteria above the declared level, by number (v0.4.1 §5.3). */
+  additionalCriteria?: unknown;
   [key: string]: unknown;
 }
 
@@ -524,6 +586,10 @@ export const DEFAULT_SUB_FLOW_ACTIVATION_THRESHOLD = 2;
  *         date, or a date after today (UTC, from `now`), emits
  *         `JourneyDeclaredAtInvalid` (blocking). A missing value is reported
  *         by rule g.
+ *      j. `additionalCriteria` (v0.4.1 §5.3) — each entry not in the WCAG
+ *         criteria table, not in the declared version, not above the declared
+ *         level, or declared at level AAA emits
+ *         `JourneyAdditionalCriterionInvalid` (blocking).
  */
 export function validateJourneyDeclarations(
   options: ValidateJourneyDeclarationsOptions,
@@ -785,9 +851,77 @@ export function validateJourneyDeclarations(
         });
       }
     }
+
+    // Rule 3j — additionalCriteria against the WCAG criteria table (v0.4.1 §5.3)
+    const a = journey.accessibility;
+    if (a && Array.isArray(a.additionalCriteria)) {
+      const level = String(a.wcagLevel ?? '');
+      const version = String(a.wcagVersion ?? '');
+      for (const entry of a.additionalCriteria as unknown[]) {
+        const criterion = String(entry);
+        const problem = findAdditionalCriterionProblem(criterion, level, version);
+        if (!problem) continue;
+        events.push({
+          kind: 'JourneyAdditionalCriterionInvalid',
+          soulId,
+          journeyId,
+          criterion,
+          problem,
+          message:
+            `Journey '${journeyId}' on soul '${soulId}' lists additionalCriteria '${criterion}', ` +
+            `which ${describeCriterionProblem(problem, level, version)}. RFC-0018 v0.4.1 §5.3: ` +
+            `each entry MUST exist in the declared WCAG version and be above the declared level, ` +
+            `and additionalCriteria MUST be empty at wcagLevel AAA.`,
+          blocking: true,
+          timestamp,
+        });
+      }
+    }
   }
 
   return events;
+}
+
+const WCAG_CRITERIA_BY_NUM: ReadonlyMap<string, WcagCriterion> = new Map(
+  WCAG_CRITERIA.map((c) => [c.num, c]),
+);
+
+/**
+ * Check one `additionalCriteria` entry against the WCAG criteria table
+ * (RFC-0018 v0.4.1 §5.3). Returns the first problem found, or `null` when the
+ * entry exists in `wcagVersion` and its level is above `wcagLevel`. Any entry
+ * at level AAA is a problem, since no criterion is above AAA. A criterion with
+ * no level in the table (4.1.1) is never above a declared level.
+ */
+export function findAdditionalCriterionProblem(
+  criterion: string,
+  wcagLevel: string,
+  wcagVersion: string,
+): AdditionalCriterionProblem | null {
+  if (wcagLevel === 'AAA') return 'level-aaa';
+  const entry = WCAG_CRITERIA_BY_NUM.get(criterion);
+  if (!entry) return 'unknown-criterion';
+  if (!entry.versions.includes(wcagVersion)) return 'not-in-version';
+  const criterionOrder = WCAG_LEVEL_ORDER[entry.level] ?? 0;
+  if (criterionOrder <= (WCAG_LEVEL_ORDER[wcagLevel] ?? 0)) return 'not-above-level';
+  return null;
+}
+
+function describeCriterionProblem(
+  problem: AdditionalCriterionProblem,
+  level: string,
+  version: string,
+): string {
+  switch (problem) {
+    case 'level-aaa':
+      return 'is declared on a wcagLevel AAA journey, where no criterion is above the level';
+    case 'unknown-criterion':
+      return 'is not a WCAG success criterion number';
+    case 'not-in-version':
+      return `does not exist in WCAG ${version}`;
+    case 'not-above-level':
+      return `is not above the declared level ${level}`;
+  }
 }
 
 /** True when `value` is a valid `YYYY-MM-DD` calendar date. */
@@ -819,8 +953,10 @@ export interface CompareJourneyDeclarationRevisionsOptions {
  * `declaredAt` (the §6.3 v0.4.1 migration adds it). A journey only on the
  * head is new and passes; one only on the base was removed, which §6.3 covers.
  *
- * OQ-7 item 1 (`wcag-version-not-latest`) emits from this same comparison
- * (AISDLC-1402).
+ * The same comparison emits the `wcag-version-not-latest` advisory (OQ-7
+ * Engineering amendment item 1) as a non-blocking `JourneyWcagVersionNotLatest`
+ * when a journey is added at an older-than-latest `wcagVersion` or its version
+ * changes to one. An unchanged journey emits nothing.
  */
 export function compareJourneyDeclarationRevisions(
   options: CompareJourneyDeclarationRevisionsOptions,
@@ -834,6 +970,23 @@ export function compareJourneyDeclarationRevisions(
   for (const headJourney of head) {
     const journeyId = String(headJourney.id);
     const baseJourney = baseById.get(journeyId);
+    const headVersion = asOptionalString(headJourney.accessibility?.wcagVersion);
+    const versionChanged =
+      !baseJourney || asOptionalString(baseJourney.accessibility?.wcagVersion) !== headVersion;
+    const decision = versionChanged && headVersion ? evaluateWcagVersion(headVersion) : null;
+    if (decision) {
+      events.push({
+        kind: 'JourneyWcagVersionNotLatest',
+        soulId,
+        journeyId,
+        decision,
+        message:
+          `Journey '${journeyId}' on soul '${soulId}' ${baseJourney ? 'changes to' : 'is declared at'} ` +
+          `WCAG ${headVersion}. ${decision.message} Decision: ${decision.kind}.`,
+        blocking: false,
+        timestamp,
+      });
+    }
     if (!baseJourney) continue;
     const baseDeclaredAt = asOptionalString(baseJourney.declaredAt);
     const headDeclaredAt = asOptionalString(headJourney.declaredAt);

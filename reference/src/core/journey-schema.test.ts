@@ -288,6 +288,19 @@ describe('v0.4 accessibility block', () => {
     expect(validateJourney(withAccessibility({ wcagVersion })).valid).toBe(true);
   });
 
+  it('accepts additionalCriteria by number (v0.4.1 §5.3)', () => {
+    expect(
+      validateJourney(withAccessibility({ additionalCriteria: ['2.2.5', '3.3.6'] })).valid,
+    ).toBe(true);
+  });
+
+  it.each([[['3.3']], [['3.3.6', '3.3.6']], [[336]]])(
+    'rejects malformed or repeated additionalCriteria %j',
+    (additionalCriteria) => {
+      expect(validateJourney(withAccessibility({ additionalCriteria })).valid).toBe(false);
+    },
+  );
+
   it('rejects a missing auditCadence', () => {
     const { auditCadence: _omit, ...accessibility } = MINIMAL_VALID_JOURNEY.accessibility;
     expect(validateJourney({ ...MINIMAL_VALID_JOURNEY, accessibility }).valid).toBe(false);

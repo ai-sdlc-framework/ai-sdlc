@@ -3007,12 +3007,31 @@ journey_v1_schema: dict[str, Any] = {'$id': 'https://ai-sdlc.io/schemas/v1alpha1
                 'Completion criteria closed enum: terminal-success-state | all-states-reached (OQ-4 resolution). '
                 "Compliance floor must be 'inherit' when scope=variant (§5.3 bounded inheritance).",
  'properties': {'accessibility': {'additionalProperties': False,
-                                  'description': 'WCAG level, version, conformance target and audit cadence for this '
-                                                 'journey (RFC-0018 v0.4 §5.3). Tighten-only against the parent floor: '
-                                                 "wcagLevel and wcagVersion may be higher or later than the parent's "
-                                                 'and MUST NOT be lower or earlier (checked by the journey inheritance '
-                                                 'validator).',
-                                  'properties': {'auditCadence': {'description': 'Required audit frequency (RFC-0018 '
+                                  'description': 'WCAG level, version, conformance target, audit cadence and optional '
+                                                 'additionalCriteria for this journey (RFC-0018 v0.4 §5.3). '
+                                                 'Tighten-only against the parent floor: wcagLevel and wcagVersion may '
+                                                 "be higher or later than the parent's and MUST NOT be lower or "
+                                                 'earlier (checked by the journey inheritance validator).',
+                                  'properties': {'additionalCriteria': {'description': 'WCAG success criteria above '
+                                                                                       'the declared level that the '
+                                                                                       'journey also commits to meet, '
+                                                                                       'by number (RFC-0018 v0.4.1 '
+                                                                                       '§5.3), e.g. ["2.2.5", '
+                                                                                       '"3.3.6"]. Each entry MUST '
+                                                                                       'exist in the declared '
+                                                                                       'wcagVersion and be above the '
+                                                                                       'declared wcagLevel, and the '
+                                                                                       'list MUST be empty at '
+                                                                                       'wcagLevel AAA (checked by the '
+                                                                                       'journey inheritance validator '
+                                                                                       'against a table generated from '
+                                                                                       'W3C wcag.json). Any entry '
+                                                                                       'elevates Eρ₅.',
+                                                                        'items': {'pattern': '^[1-4]\\.[0-9]+\\.[0-9]+$',
+                                                                                  'type': 'string'},
+                                                                        'type': 'array',
+                                                                        'uniqueItems': True},
+                                                 'auditCadence': {'description': 'Required audit frequency (RFC-0018 '
                                                                                  'v0.4 OQ-6). Overdue audits trigger '
                                                                                  'graduated Eρ₅ degradation.',
                                                                   'enum': ['quarterly',
