@@ -13,6 +13,7 @@ import {
 } from '../defaults.js';
 import { buildPrompt } from './claude-code.js';
 import { cleanGitEnv } from '../runtime/git-env.js';
+import { buildRunnerEnv, RUNNER_CREDENTIAL_ENV, TailBuffer, truncationNote } from './runner-env.js';
 
 export { buildPrompt };
 
@@ -140,31 +141,37 @@ export class KiroRunner implements AgentRunner {
         args = kiroArgs;
       }
 
-      const { stdout, stderr, code, signal } = await new Promise<{
+      const { stdout, stderr, code, signal, droppedBytes, capBytes } = await new Promise<{
         stdout: string;
         stderr: string;
         code: number | null;
         signal: NodeJS.Signals | null;
+        droppedBytes: number;
+        capBytes: number;
       }>((resolve, reject) => {
         const child = spawn(cmd, args, {
           cwd: ctx.workDir,
           stdio: ['ignore', 'pipe', 'pipe'],
-          env: { ...process.env },
+          env: buildRunnerEnv(RUNNER_CREDENTIAL_ENV.kiro),
           timeout: timeoutMs,
         });
 
-        const chunks: Buffer[] = [];
-        const errChunks: Buffer[] = [];
+        // Bounded buffers: keep the tail of each stream (AISDLC-1396). The
+        // tail can open mid-line; parseKiroStream skips that partial line.
+        const outBuf = new TailBuffer();
+        const errBuf = new TailBuffer(outBuf.capBytes);
 
-        child.stdout.on('data', (data: Buffer) => chunks.push(data));
-        child.stderr.on('data', (data: Buffer) => errChunks.push(data));
+        child.stdout.on('data', (data: Buffer) => outBuf.push(data));
+        child.stderr.on('data', (data: Buffer) => errBuf.push(data));
 
         child.on('close', (code, signal) => {
           resolve({
-            stdout: Buffer.concat(chunks).toString('utf-8'),
-            stderr: Buffer.concat(errChunks).toString('utf-8'),
+            stdout: outBuf.toString(),
+            stderr: errBuf.toString(),
             code,
             signal,
+            droppedBytes: outBuf.droppedBytes + errBuf.droppedBytes,
+            capBytes: outBuf.capBytes,
           });
         });
 
@@ -177,6 +184,9 @@ export class KiroRunner implements AgentRunner {
         });
       });
 
+      const truncation = droppedBytes > 0 ? { outputTruncatedBytes: droppedBytes } : {};
+      const note = droppedBytes > 0 ? `${truncationNote(droppedBytes, capBytes)}\n` : '';
+
       // Success needs a zero exit and a successful runFinished event: kiro-cli
       // reports auth, model and prompt failures as a runError line on stdout.
       const stream = parseKiroStream(stdout);
@@ -184,7 +194,7 @@ export class KiroRunner implements AgentRunner {
         const exit = signal ? `was terminated by ${signal}` : `exited with code ${code}`;
         const detail =
           stream.failure ?? (code === 0 ? 'no runFinished event in output' : stderr || stdout);
-        throw new Error(`kiro-cli ${exit}: ${detail}`);
+        throw new Error(`${note}kiro-cli ${exit}: ${detail}`);
       }
 
       // Collect changed files
@@ -206,6 +216,7 @@ export class KiroRunner implements AgentRunner {
           filesChanged: [],
           summary: 'Agent made no changes',
           error: 'No files were modified',
+          ...truncation,
         };
       }
 
@@ -221,7 +232,8 @@ export class KiroRunner implements AgentRunner {
       return {
         success: true,
         filesChanged,
-        summary: stream.text.slice(0, 2000),
+        summary: (note + stream.text).slice(0, 2000),
+        ...truncation,
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
