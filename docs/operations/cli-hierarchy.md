@@ -2039,6 +2039,39 @@ total open task PRs of any state may not reach it, even when the count is below 
 Repairs are exempt from both. `status` prints
 `OPEN PRS <counted> counted of limit <m>, <total> total of ceiling <c>; excluded (re-entering): #<pr>, ...`.
 
+### `park-pr`
+
+Park an open task PR nobody is working on (AISDLC-1480). `cli-hierarchy park-pr <n> --reason <text>`
+sets `parked: { at, reason }` on `landing/<n>.json`; `cli-hierarchy unpark-pr <n>` clears it. Both
+take the reconcile lock and refuse a non-task record, a landed or closed record, and (park) an
+empty reason. Prints `{"ok": true, "pr", "parked"}`.
+
+```bash
+cli-hierarchy park-pr <n> --reason <text>
+cli-hierarchy unpark-pr <n>
+```
+
+A parked PR:
+
+- leaves the count: `countedTaskPrs` puts it in `excluded`, so it frees an `openPrLimit` slot;
+- still counts toward the **ceiling** (`openPrLimit + executors.max`), so parking cannot open
+  unbounded PRs (DEC-0396);
+- is skipped by the reconciler: no repair, no arm or landing, no `route-to-planner`, no
+  `stalledRoutes` increment, no stuck-PR stall, and no `held for planner` line in `status`. A merge
+  seen while parked is still recorded (the record is rebuilt without the park). `unpark-pr` resumes
+  normal reconciliation on the next pass;
+- shows in `status` as `; excluded (parked): #<n>` on the `OPEN PRS` line and as
+  `parked <age>: <reason>` on its row of the open-PR list.
+
+Parking loosens `openPrLimit`, so it is operator-only (operator ruling 2026-11-29). Both commands
+refuse when `AI_SDLC_HIERARCHY_ROLE` or `AI_SDLC_HIERARCHY_SESSION` is set, naming the operator.
+That check is a mistake guard on the caller's environment, like the dispatch-only reenter guard;
+the CLI cannot authenticate the operator.
+
+### `unpark-pr`
+
+See [`park-pr`](#park-pr): `cli-hierarchy unpark-pr <n>` clears the park.
+
 ## Claim order and reprioritize (AISDLC-904)
 
 A worker claims the eligible queue entry that sorts first by: `wave` ascending (absent is 0),
