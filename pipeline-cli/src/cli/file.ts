@@ -119,6 +119,27 @@ function git(deps: FileDeps, cwd: string, ...args: string[]): string {
   return r.stdout;
 }
 
+/**
+ * AISDLC-1474: run the repository's own prettier (`<repo>/node_modules/.bin/prettier`) with
+ * `--write` on the files a filing command wrote, from the filing worktree so the repository's
+ * config and `.prettierignore` apply. No prettier in the repository: skip silently. A prettier
+ * error keeps the file as written and prints a warning naming it; filing goes on.
+ * Never pass event files here: their names hash their exact text (AISDLC-719).
+ */
+export function formatWritten(deps: FileDeps, repo: string, wt: string, rels: string[]): void {
+  const bin = join(repo, 'node_modules', '.bin', 'prettier');
+  if (!existsSync(bin)) return;
+  for (const rel of rels) {
+    if (!existsSync(join(wt, rel))) continue;
+    const r = deps.exec(bin, ['--write', '--ignore-unknown', rel], wt);
+    if (r.status !== 0) {
+      console.error(
+        `warning: prettier could not format ${rel}; committing it as written: ${(r.stderr || r.stdout).trim()}`,
+      );
+    }
+  }
+}
+
 // -- Validation ---------------------------------------------------------------
 
 export function assertAscii(path: string): void {
@@ -663,6 +684,17 @@ export function fileTask(
       const dest = join(wt, rel);
       mkdirSync(dirname(dest), { recursive: true });
       copyFileSync(abs, dest);
+      formatWritten(deps, repo, wt, [rel]);
+      // Keep the parent's untracked copy identical to the committed one so the cleanup below
+      // removes it; a tracked parent file is never touched.
+      const formatted = readFileSync(dest, 'utf8');
+      if (
+        abs === join(repo, rel) &&
+        formatted !== readFileSync(abs, 'utf8') &&
+        deps.exec('git', ['ls-files', '--error-unmatch', '--', rel], repo).status !== 0
+      ) {
+        writeFileSync(abs, formatted);
+      }
       return [rel];
     },
   });
@@ -746,6 +778,7 @@ export function closeTask(
       mkdirSync(join(wt, 'backlog/completed'), { recursive: true });
       writeFileSync(join(wt, dest), text + closed);
       unlinkSync(join(wt, existing));
+      formatWritten(deps, repo, wt, [dest]);
       const drift = deps.drift(id, wt);
       if (drift) throw new FileRefusal(drift);
       return [existing, dest];
@@ -972,6 +1005,7 @@ export function fileDecision(
         writeFileSync(dest, content);
         return rel;
       });
+      formatWritten(deps, repo, wt, extra);
       if (useLegacy) {
         appendEvents(wt, fresh, `log for ${decisionId}`, onMainPairs, decisionId);
         return [EVENT_LOG_REL, ...extra];
