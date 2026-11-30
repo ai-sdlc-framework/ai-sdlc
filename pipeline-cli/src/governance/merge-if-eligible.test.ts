@@ -45,6 +45,10 @@ import {
 } from './merge-if-eligible.js';
 import { type ExecResult, type Runner } from '../runtime/exec.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import {
+  DOCS_ONLY_PATTERN,
+  RECORDS_ONLY_PATTERN,
+} from '../../attestation-core/docs-only-paths.mjs';
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -2391,6 +2395,29 @@ describe('runMergeIfEligible - decisions-sync source kind (AISDLC-895)', () => {
   });
 });
 
+describe('decision evidence ledger paths (AISDLC-1476)', () => {
+  it('both lists accept one DEC-NNNN.json ledger file', () => {
+    for (const re of [DOCS_ONLY_PATTERN, RECORDS_ONLY_PATTERN]) {
+      expect(re.test('.ai-sdlc/decisions/evidence/DEC-0056.json')).toBe(true);
+      expect(re.test('.ai-sdlc/decisions/evidence/DEC-12345.json')).toBe(true);
+    }
+  });
+
+  it('both lists reject nested, non-json, malformed and sibling paths', () => {
+    for (const re of [DOCS_ONLY_PATTERN, RECORDS_ONLY_PATTERN]) {
+      for (const p of [
+        '.ai-sdlc/decisions/evidence/x/y.json',
+        '.ai-sdlc/decisions/evidence/DEC-1.js',
+        '.ai-sdlc/decisions/evidence/DEC-0056.js',
+        '.ai-sdlc/decisions/evidence/DEC-0056.json.sh',
+        '.ai-sdlc/decisions/other.json',
+      ]) {
+        expect(re.test(p), `${p} must not match`).toBe(false);
+      }
+    }
+  });
+});
+
 describe('runMergeIfEligible - docs lane (AISDLC-878)', () => {
   const DOC = 'backlog/tasks/aisdlc-900 - thing.md';
   const base = (files: ReturnType<typeof changedFiles>, pr: Record<string, unknown> = {}) => ({
@@ -2465,6 +2492,27 @@ describe('runMergeIfEligible - docs lane (AISDLC-878)', () => {
         /"ai-sdlc\/file-\*" or "ai-sdlc\/update-\*" or "docs\/\*"/,
       );
     }
+  });
+
+  it('arms an ai-sdlc/file-dec-* PR carrying decision events and the evidence ledger (AISDLC-1476)', async () => {
+    const { promise, calls } = run(
+      base(
+        changedFiles([
+          [
+            '.ai-sdlc/_decisions/events/2026-11-27T22-15-23.798Z__DEC-0457__decision-opened__3a.json',
+          ],
+          [
+            '.ai-sdlc/_decisions/events/2026-11-27T22-47-06.077Z__DEC-0457__operator-answered__72.json',
+          ],
+          ['.ai-sdlc/decisions/evidence/DEC-0457.json'],
+        ]),
+        { headRefName: 'ai-sdlc/file-dec-0457-answer-2247' },
+      ),
+    );
+    const r = await promise;
+    expect(r.eligibility.reason ?? '').not.toMatch(/docs-only list/);
+    expect(r.armed).toBe(true);
+    expect(armed(calls)).toBe(true);
   });
 
   it('docsLanePathRefusal handles renames and traversal', () => {

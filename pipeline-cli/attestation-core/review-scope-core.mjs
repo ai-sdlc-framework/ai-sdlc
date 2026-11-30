@@ -85,6 +85,8 @@ const AGENT_INSTRUCTION_BASENAMES = Object.freeze(['claude.md', 'agents.md', 'sk
 const TRUST_CHAIN_DATA_EXCEPTIONS = Object.freeze([
   /^\.ai-sdlc\/attestations\/[^/]+\.dsse\.json$/,
   /^\.ai-sdlc\/_decisions\//,
+  // The evidence ledger a decision filing PR carries with its events (AISDLC-1476).
+  /^\.ai-sdlc\/decisions\/evidence\/dec-[0-9]{4,}\.json$/, // paths are lowercased
   // Runtime artifacts every reviewed PR carries: transcript leaves, the findings
   // ledger and audit records are outputs of the review, not configuration.
   /^\.ai-sdlc\/transcript-leaves(\.jsonl|\/)/,
