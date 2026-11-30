@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1447
 title: "The recommended option of an operator question is recorded with the question and its decision"
-status: To Do
+status: Done
 priority: medium
 labels:
   - judgment
