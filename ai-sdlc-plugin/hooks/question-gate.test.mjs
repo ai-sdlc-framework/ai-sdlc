@@ -403,6 +403,7 @@ describe('kill switch and log records', () => {
         'questionHash',
         'questionHead',
         'questionId',
+        'recommendedOptionId',
         'role',
         'sessionId',
         'ts',
@@ -413,6 +414,36 @@ describe('kill switch and log records', () => {
       assert.equal(rec.ts, '2026-11-27T10:00:00.000Z');
     }
     assert.notEqual(gate.questionId(PLAIN, 'a'), gate.questionId(PLAIN, 'b'));
+  });
+
+  it('records the option whose label ends in (Recommended) (AISDLC-1447)', () => {
+    const opt = (label) => ({ label, description: `${label} costs or buys something.` });
+    const recOf = (options) =>
+      run(ask('Which store?', { options }), { turn: RUBRIC_TURN }).records.map(
+        (r) => r.recommendedOptionId,
+      );
+    const one = recOf([opt('Mounted store'), opt('Prebuilt image (Recommended)')]);
+    assert.ok(one.length > 0);
+    assert.ok(one.every((id) => id === 'Prebuilt image (Recommended)'));
+    const none = recOf([opt('Mounted store'), opt('Prebuilt image')]);
+    assert.ok(none.every((id) => id === null));
+    const two = recOf([opt('Mounted store (Recommended)'), opt('Prebuilt image (Recommended)')]);
+    assert.ok(two.every((id) => id === null));
+    // not a suffix: the marker in the middle of a label does not count
+    assert.equal(
+      gate.recommendedOptionId({ options: [opt('(Recommended) first'), opt('Other')] }),
+      null,
+    );
+    assert.equal(gate.recommendedOptionId({}), null);
+    // several questions: one entry per question, in order
+    const multi = {
+      questions: [
+        ask('Q1', { options: [opt('A (Recommended)'), opt('B')] }).questions[0],
+        ask('Q2', { options: [opt('C'), opt('D')] }).questions[0],
+      ],
+    };
+    assert.deepEqual(gate.recommendedOptionIds(multi), ['A (Recommended)', null]);
+    assert.deepEqual(gate.recommendedOptionIds({}), []);
   });
 
   it('appendGateLog writes one JSON line per record under _question-gate', () => {

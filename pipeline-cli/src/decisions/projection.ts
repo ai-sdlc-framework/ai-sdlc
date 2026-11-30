@@ -71,6 +71,9 @@ function applyEvent(current: Decision | null, event: DecisionEvent): Decision | 
         ...(opened.autonomousFallbackOptionId !== undefined
           ? { autonomousFallbackOptionId: opened.autonomousFallbackOptionId }
           : {}),
+        ...(opened.recommendedOptionId !== undefined
+          ? { recommendedOptionId: opened.recommendedOptionId }
+          : {}),
         ...(opened.contextRef !== undefined ? { contextRef: opened.contextRef } : {}),
         ...(opened.governanceChange !== undefined
           ? { governanceChange: opened.governanceChange }

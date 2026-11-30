@@ -176,6 +176,13 @@ export interface DecisionSpec {
    * pending past expiry (operator must answer manually).
    */
   autonomousFallbackOptionId?: string;
+  /**
+   * AISDLC-1447 — option id the session that framed the question recommended.
+   * Must reference one of `options[].id`. Absent on older records and on
+   * decisions filed without `--recommended`. Feeds the RFC-0049 OQ-8 deviation
+   * set (questions where the operator did not pick the recommendation).
+   */
+  recommendedOptionId?: string;
   /** AISDLC-703 — governance-change tag (DEC-0053); see governance-fallback.ts. */
   governanceChange?: GovernanceChange;
   /**
@@ -310,6 +317,8 @@ export interface DecisionOpenedEvent extends DecisionEventEnvelope {
   impactScore?: number;
   /** AISDLC-463 — autonomous-fallback option id chosen at timebox expiry. */
   autonomousFallbackOptionId?: string;
+  /** AISDLC-1447 — recommended option id (see DecisionSpec). */
+  recommendedOptionId?: string;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
   governanceChange?: GovernanceChange;
   /** AISDLC-463 — surfacing-context backlink (PR url / `pr:N` / task id). */

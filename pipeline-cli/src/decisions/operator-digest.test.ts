@@ -115,6 +115,30 @@ describe('buildOperatorDigest', () => {
     expect(d.pending).toHaveLength(1);
   });
 
+  it('prints the recommended option for answered and pending decisions (AISDLC-1447)', () => {
+    const d = buildOperatorDigest(
+      [
+        opened('DEC-1', { recommendedOptionId: 'opt-a' }),
+        answered('DEC-1', '2026-10-04T12:00:00.000Z'),
+        opened('DEC-2', {
+          timeboxExpiresAt: '2026-10-05T10:00:00.000Z',
+          recommendedOptionId: 'opt-b',
+        }),
+        opened('DEC-3'),
+        answered('DEC-3', '2026-10-04T12:00:00.000Z'),
+      ],
+      '2026-10-03T00:00:00.000Z',
+      NOW,
+    );
+    expect(d.answered.find((a) => a.decisionId === 'DEC-1')!.recommendedOptionId).toBe('opt-a');
+    expect(d.answered.find((a) => a.decisionId === 'DEC-3')!.recommendedOptionId).toBeUndefined();
+    expect(d.pending[0]!.recommendedOptionId).toBe('opt-b');
+    const md = renderOperatorDigestMarkdown(d);
+    expect(md).toContain('  - recommended: `opt-a`');
+    expect(md).toContain('  - recommended: `opt-b`');
+    expect(md.match(/recommended:/g)).toHaveLength(2);
+  });
+
   it('renders empty sections', () => {
     const md = renderOperatorDigestMarkdown(buildOperatorDigest([], '2026-10-03T00:00:00Z', NOW));
     expect(md).toContain('## Decided (0)');

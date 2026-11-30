@@ -325,6 +325,9 @@ function renderShow(decision: Decision): string {
   if (decision.status.deadline) {
     lines.push(`  deadline:    ${decision.status.deadline}`);
   }
+  if (decision.spec.recommendedOptionId !== undefined) {
+    lines.push(`  recommended: ${decision.spec.recommendedOptionId}`);
+  }
   if (decision.spec.body) {
     lines.push('');
     lines.push('Body:');
@@ -333,7 +336,8 @@ function renderShow(decision: Decision): string {
   lines.push('');
   lines.push('Options:');
   for (const opt of decision.spec.options) {
-    lines.push(`  - ${opt.id}: ${opt.description}`);
+    const rec = opt.id === decision.spec.recommendedOptionId ? ' (recommended)' : '';
+    lines.push(`  - ${opt.id}${rec}: ${opt.description}`);
     for (const c of opt.consequences ?? []) lines.push(`      • ${c}`);
     for (const sd of opt.subDecisions ?? []) lines.push(`      ↳ sub-decision: ${sd}`);
   }
@@ -392,6 +396,8 @@ interface AddInputs {
   impactScore?: number;
   /** AISDLC-463 — autonomous-fallback option id (validated against options). */
   autonomousFallbackOptionId?: string;
+  /** AISDLC-1447 — recommended option id (validated against options). */
+  recommendedOptionId?: string;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
   governanceChange?: GovernanceChange;
   /** AISDLC-463 — surfacing-context backlink. */
@@ -609,6 +615,16 @@ function gatherAddInputsFromFlags(argv: Record<string, unknown>): AddInputs {
       );
     }
     inputs.autonomousFallbackOptionId = fb;
+  }
+
+  if (argv.recommended !== undefined) {
+    const rec = String(argv.recommended);
+    if (!options.some((o) => o.id === rec)) {
+      throw new Error(
+        `--recommended "${rec}" must reference one of the declared option ids: ${options.map((o) => o.id).join(', ')}`,
+      );
+    }
+    inputs.recommendedOptionId = rec;
   }
 
   // AISDLC-703 (DEC-0053): governance-change tag and the weakening-fallback rule.
@@ -942,6 +958,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             describe:
               'AISDLC-463 — option id auto-selected by `auto-expire` when the timebox lapses unanswered. Must reference a declared --option id.',
           })
+          .option('recommended', {
+            type: 'string',
+            describe:
+              'AISDLC-1447 — option id the session that framed the question recommended. Must reference a declared --option id. Feeds the RFC-0049 OQ-8 deviation set.',
+          })
           .option('governance-change', {
             type: 'string',
             choices: ['weakening', 'tightening'] as const,
@@ -1081,6 +1102,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           ...(inputs.autonomousFallbackOptionId !== undefined
             ? { autonomousFallbackOptionId: inputs.autonomousFallbackOptionId }
             : {}),
+          ...(inputs.recommendedOptionId !== undefined
+            ? { recommendedOptionId: inputs.recommendedOptionId }
+            : {}),
           ...(inputs.contextRef !== undefined ? { contextRef: inputs.contextRef } : {}),
           ...(inputs.standingRule !== undefined ? { standingRule: inputs.standingRule } : {}),
           ...(inputs.governanceChange !== undefined
@@ -1112,6 +1136,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           if (inputs.impactScore !== undefined) emitText(`  impact:    ${inputs.impactScore}`);
           if (inputs.autonomousFallbackOptionId !== undefined) {
             emitText(`  fallback:  ${inputs.autonomousFallbackOptionId}`);
+          }
+          if (inputs.recommendedOptionId !== undefined) {
+            emitText(`  recommended: ${inputs.recommendedOptionId}`);
           }
           if (inputs.contextRef !== undefined) emitText(`  context:   ${inputs.contextRef}`);
         }

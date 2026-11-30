@@ -146,6 +146,8 @@ export interface DigestAnswered {
   decisionClass: DecisionClass;
   summary: string;
   chosenOptionId: string;
+  /** AISDLC-1447 — the option the framing session recommended; absent when none was recorded. */
+  recommendedOptionId?: string;
   chosenDescription: string;
   rationale: string;
   answeredAt: string;
@@ -162,6 +164,8 @@ export interface DigestPending {
   decisionClass: DecisionClass;
   summary: string;
   fallbackOptionId: string | null;
+  /** AISDLC-1447 — the option the framing session recommended; absent when none was recorded. */
+  recommendedOptionId?: string;
   timeboxExpiresAt: string;
   msRemaining: number;
   extend: string;
@@ -281,6 +285,9 @@ export function buildOperatorDigest(
       decisionClass: classifyDecision(o),
       summary: oneLine(o.summary),
       chosenOptionId: ans.chosenOptionId,
+      ...(o.recommendedOptionId !== undefined
+        ? { recommendedOptionId: o.recommendedOptionId }
+        : {}),
       chosenDescription: oneLine(chosen?.description),
       rationale: oneLine(ans.rationale),
       answeredAt: ans.ts,
@@ -308,6 +315,9 @@ export function buildOperatorDigest(
       decisionClass: classifyDecision(o),
       summary: oneLine(o.summary),
       fallbackOptionId: o.autonomousFallbackOptionId ?? null,
+      ...(o.recommendedOptionId !== undefined
+        ? { recommendedOptionId: o.recommendedOptionId }
+        : {}),
       timeboxExpiresAt: exp,
       msRemaining: ms,
       flags: digestFlags(o, o.by ?? 'unknown', pendingProvenance),
@@ -355,6 +365,9 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
     lines.push(
       `- **${a.decisionId}** (class ${a.decisionClass}) ${a.summary}`,
       `  - chose \`${a.chosenOptionId}\`: ${a.chosenDescription} (by ${a.answeredBy})`,
+      ...(a.recommendedOptionId !== undefined
+        ? [`  - recommended: \`${a.recommendedOptionId}\``]
+        : []),
       `  - why: ${a.rationale || '(none recorded)'}`,
       ...(a.provenance !== undefined
         ? [`  - record: ${describeProvenance(a.provenance, a.answeredBy)}`]
@@ -395,6 +408,9 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
     lines.push(
       `- **${p.decisionId}** (class ${p.decisionClass}) ${p.summary}`,
       `  - applies \`${p.fallbackOptionId ?? 'nothing (no fallback)'}\` in about ${hours}h (${p.timeboxExpiresAt})`,
+      ...(p.recommendedOptionId !== undefined
+        ? [`  - recommended: \`${p.recommendedOptionId}\``]
+        : []),
       `  - override: ${p.extend}`,
       ...(p.provenance !== undefined
         ? [`  - record: ${describeProvenance(p.provenance, undefined)}`]

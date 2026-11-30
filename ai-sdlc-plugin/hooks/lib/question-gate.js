@@ -18,6 +18,9 @@
  * Every outcome is one JSONL record in
  * `.ai-sdlc/artifacts/_question-gate/log-YYYY-MM-DD.jsonl`. The question is
  * stored as a hash plus its first 200 characters; the transcript never is.
+ * Each record also carries `recommendedOptionId` (AISDLC-1447): the label of the
+ * option ending in `(Recommended)`, or null when no label or more than one does.
+ * A call with several questions records an array, one entry per question.
  * Kill switch: `AI_SDLC_QUESTION_GATE=off`.
  */
 
@@ -95,6 +98,26 @@ function questionText(toolInput) {
     .map((q) => str(q.question).trim())
     .filter(Boolean)
     .join('\n');
+}
+
+const RECOMMENDED_SUFFIX = /\(Recommended\)\s*$/i;
+
+/**
+ * The option a question recommends (AISDLC-1447): the label of the one option
+ * whose label ends in `(Recommended)`, or null when no label does or more than
+ * one does. The full label is the id, matching the gate's judgment option ids.
+ * @param {object} q one AskUserQuestion question.
+ * @returns {string | null}
+ */
+function recommendedOptionId(q) {
+  const recs = optionsOf(q).filter((o) => RECOMMENDED_SUFFIX.test(str(o.label)));
+  return recs.length === 1 ? str(recs[0].label) : null;
+}
+
+/** `recommendedOptionId` for the gate log: one value for one question, else one per question. */
+function recommendedOptionIds(toolInput) {
+  const ids = questionsOf(toolInput).map(recommendedOptionId);
+  return ids.length === 1 ? ids[0] : ids;
 }
 
 /** Every piece of text the question shows: question, header, option labels and descriptions. */
@@ -320,6 +343,7 @@ function runQuestionGate({
     questionId: questionId(toolInput, sessionId),
     questionHash: sha256(text),
     questionHead: text.slice(0, 200),
+    recommendedOptionId: recommendedOptionIds(toolInput),
   };
   const records = [];
   const record = (check, outcome, basis = null, mode = 'enforce') =>
@@ -444,6 +468,8 @@ module.exports = {
   CLASS_C_MARKERS,
   MESSAGES,
   questionText,
+  recommendedOptionId,
+  recommendedOptionIds,
   isTurnStart,
   currentTurn,
   readCurrentTurn,
