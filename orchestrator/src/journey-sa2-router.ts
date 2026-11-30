@@ -18,7 +18,8 @@
  *     Cκ(w)  = boosted once when any fresh journey metric is past its alert
  *              threshold in the wrong direction (`evaluateJourneyCkBoost`)
  *     Eρ₅(w) = elevated when the journey's wcagLevel is higher or its
- *              wcagVersion later than the parent's (`isJourneyEr5Elevated`)
+ *              wcagVersion later than the parent's, or it lists additionalCriteria
+ *              (`isJourneyEr5Elevated`)
  *
  *   Else (multi-journey):
  *     Per-journey scores aggregated via `crossJourneyAggregation` config
@@ -305,7 +306,10 @@ export interface WcagVersionNotLatestDecision {
 /**
  * Returns a low-severity advisory Decision when the declared version is in
  * the enum but older than `LATEST_WCAG_VERSION` (today 2.0 and 2.1),
- * otherwise `null`. Pure; no scoring impact.
+ * otherwise `null`. Pure; no scoring impact. Emitted only by the declaration
+ * validator when a PR adds a journey or changes its version
+ * (`compareJourneyDeclarationRevisions`, RFC-0018 v0.4.1 OQ-7 item 1), never
+ * on a scoring pass.
  */
 export function evaluateWcagVersion(version: string): WcagVersionNotLatestDecision | null {
   if (!isWcagVersionLater(LATEST_WCAG_VERSION, version)) return null;
@@ -328,6 +332,11 @@ export interface JourneyAccessibility {
   wcagVersion: WcagVersion;
   conformanceTarget: number;
   auditCadence?: 'quarterly' | 'annually' | 'release-gated' | 'continuous';
+  /**
+   * WCAG success criteria above the declared level the journey also meets, by
+   * number (RFC-0018 v0.4.1 §5.3). Checked by the inheritance validator.
+   */
+  additionalCriteria?: readonly string[];
 }
 
 /** The parent Soul or Variant accessibility floor a journey is compared against. */
@@ -339,16 +348,16 @@ export interface ParentAccessibilityFloor {
 /**
  * Eρ₅ elevation (RFC-0018 v0.4 §5.4, §6.2): true when the journey's
  * accessibility requirements exceed the parent floor, by a higher
- * `wcagLevel` or a later `wcagVersion`. `additionalCriteria` counting waits
- * on the v0.4.1 amendment (AISDLC-1402).
+ * `wcagLevel`, a later `wcagVersion`, or any `additionalCriteria`.
  */
 export function isJourneyEr5Elevated(
-  journey: Pick<JourneyAccessibility, 'wcagLevel' | 'wcagVersion'>,
+  journey: Pick<JourneyAccessibility, 'wcagLevel' | 'wcagVersion' | 'additionalCriteria'>,
   parent: ParentAccessibilityFloor,
 ): boolean {
   return (
     isWcagElevated(journey.wcagLevel, parent.wcagLevel) ||
-    isWcagVersionLater(journey.wcagVersion, parent.wcagVersion)
+    isWcagVersionLater(journey.wcagVersion, parent.wcagVersion) ||
+    (journey.additionalCriteria?.length ?? 0) > 0
   );
 }
 
@@ -417,7 +426,8 @@ export interface JourneyScores {
   ck: number;
   /**
    * Whether journey accessibility requirements are elevated above the parent
-   * floor (`isJourneyEr5Elevated`: higher wcagLevel or later wcagVersion).
+   * floor (`isJourneyEr5Elevated`: higher wcagLevel, later wcagVersion or any
+   * additionalCriteria).
    * When true, Eρ₅ Compliance Clearance is checked at journey-elevated WCAG
    * level rather than the soul-default. Categorical: `true` = elevation active.
    */
@@ -636,30 +646,6 @@ export interface JourneyScopedResult {
    * for `single-journey` and `no-journey-routing` paths. Exposed for audit.
    */
   aggregationRule?: JourneyAggregationRule;
-  /**
-   * Advisory Decisions raised while resolving targeted journeys (AISDLC-469),
-   * e.g. `wcag-version-not-latest`. Visible-gap signal only: never affects
-   * sa2, ck or er5Elevated.
-   */
-  advisories: WcagVersionNotLatestDecision[];
-}
-
-/** Collect wcag-version-not-latest advisories for the targeted journeys (deduped). */
-function collectWcagAdvisories(
-  refs: ParsedJourneyRef[],
-  ctx: JourneyContext | undefined,
-): WcagVersionNotLatestDecision[] {
-  const out: WcagVersionNotLatestDecision[] = [];
-  const seen = new Set<string>();
-  for (const ref of refs) {
-    const key = `${ref.soulId}/${ref.journeyId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const decl = ctx?.journeysBySoul[ref.soulId]?.find((j) => j.id === ref.journeyId);
-    const d = decl ? evaluateWcagVersion(decl.accessibility.wcagVersion) : null;
-    if (d) out.push(d);
-  }
-  return out;
 }
 
 /**
@@ -681,7 +667,8 @@ function collectWcagAdvisories(
  * metric snapshots to the loader that builds `journeyScores`.
  *
  * **Eρ₅ Compliance Clearance** — elevated when the journey's wcagLevel is
- * higher or its wcagVersion later than the parent's (`isJourneyEr5Elevated`).
+ * higher, its wcagVersion later than the parent's, or it lists any
+ * additionalCriteria (`isJourneyEr5Elevated`).
  * The pre-computed `JourneyScores.er5Elevated` flag captures this; the caller
  * applies Eρ₅ gating at the journey's elevated level when `er5Elevated = true`.
  *
@@ -712,7 +699,6 @@ export function computeJourneyScopedScores(
       er5Elevated: fallbackEr5Elevated,
       routingPath: 'no-journey-routing',
       targetedJourneys: [],
-      advisories: [],
     };
   }
 
@@ -726,7 +712,6 @@ export function computeJourneyScopedScores(
       er5Elevated: scores?.er5Elevated ?? fallbackEr5Elevated,
       routingPath: 'single-journey',
       targetedJourneys,
-      advisories: collectWcagAdvisories(targetedJourneys, journeyCtx),
     };
   }
 
@@ -783,6 +768,5 @@ export function computeJourneyScopedScores(
     routingPath: 'multi-journey',
     targetedJourneys,
     aggregationRule: firstAggregationRule ?? 'min',
-    advisories: collectWcagAdvisories(targetedJourneys, journeyCtx),
   };
 }

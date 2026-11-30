@@ -127,7 +127,7 @@
     },
     "accessibility": {
       "type": "object",
-      "description": "WCAG level, version, conformance target and audit cadence for this journey (RFC-0018 v0.4 §5.3). Tighten-only against the parent floor: wcagLevel and wcagVersion may be higher or later than the parent's and MUST NOT be lower or earlier (checked by the journey inheritance validator).",
+      "description": "WCAG level, version, conformance target, audit cadence and optional additionalCriteria for this journey (RFC-0018 v0.4 §5.3). Tighten-only against the parent floor: wcagLevel and wcagVersion may be higher or later than the parent's and MUST NOT be lower or earlier (checked by the journey inheritance validator).",
       "required": ["wcagLevel", "wcagVersion", "conformanceTarget", "auditCadence"],
       "additionalProperties": false,
       "properties": {
@@ -145,6 +145,12 @@
           "type": "number",
           "const": 100,
           "description": "Conformance is pass/fail (RFC-0018 v0.4 §5.3): 100 is the only valid value. A partial pass rate is declared as a success metric instead."
+        },
+        "additionalCriteria": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "WCAG success criteria above the declared level that the journey also commits to meet, by number (RFC-0018 v0.4.1 §5.3), e.g. [\"2.2.5\", \"3.3.6\"]. Each entry MUST exist in the declared wcagVersion and be above the declared wcagLevel, and the list MUST be empty at wcagLevel AAA (checked by the journey inheritance validator against a table generated from W3C wcag.json). Any entry elevates Eρ₅.",
+          "items": { "type": "string", "pattern": "^[1-4]\\.[0-9]+\\.[0-9]+$" }
         },
         "auditCadence": {
           "type": "string",

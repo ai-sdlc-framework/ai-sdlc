@@ -77,21 +77,15 @@ describe('advisory has no scoring impact (AC #3)', () => {
   });
 });
 
-describe('runtime wiring through computeJourneyScopedScores (AC #2)', () => {
-  it.each(['2.0', '2.1'] as const)('surfaces the advisory for a targeted WCAG %s journey', (v) => {
-    const r = computeJourneyScopedScores('T-1', 0.5, 0.5, false, ctxFor(v));
-    expect(r.advisories).toHaveLength(1);
-    expect(r.advisories[0].kind).toBe('wcag-version-not-latest');
-    expect(r.advisories[0].severity).toBe('low');
-  });
-  it('surfaces no advisory for the latest version or untargeted items', () => {
-    expect(computeJourneyScopedScores('T-1', 0.5, 0.5, false, ctxFor('2.2')).advisories).toEqual(
-      [],
-    );
-    expect(computeJourneyScopedScores('T-9', 0.5, 0.5, false, ctxFor('2.0')).advisories).toEqual(
-      [],
-    );
-  });
+describe('no emission on a scoring pass (RFC-0018 v0.4.1 OQ-7 item 1, AISDLC-1402 AC #3)', () => {
+  it.each(WCAG_VERSIONS)(
+    'computeJourneyScopedScores returns no advisory for a WCAG %s journey',
+    (v) => {
+      const r = computeJourneyScopedScores('T-1', 0.5, 0.5, false, ctxFor(v));
+      expect(r.routingPath).toBe('single-journey');
+      expect(r).not.toHaveProperty('advisories');
+    },
+  );
 });
 
 describe('WCAG 3.0 forward-compat (AC #4, #5)', () => {

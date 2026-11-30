@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1402
 title: 'Journeys declare additionalCriteria checked against a WCAG success criteria table'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23'
 labels:
@@ -41,8 +41,8 @@ priority: medium
 
 ## Acceptance Criteria
 
-- [ ] #1 Tests: `["3.3.6"]` on a 2.2 AA journey passes. `["4.1.1"]` on 2.2 fails (not in the version). `["1.4.3"]` on an AA journey fails (not above the level). An unknown number fails. Any entry at `AAA` fails.
-- [ ] #2 Test: a journey with non-empty `additionalCriteria` is Eρ₅-elevated under a parent at the same level and version.
-- [ ] #3 Tests: the advisory is emitted when a 2.1 journey is added or changed to 2.1. It isn't emitted for an unchanged 2.1 journey on a PR, or on any scoring pass.
-- [ ] #4 Test: the table's set of versions equals the `wcagVersion` enum, and the file names its W3C source URL and fetch date.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Tests: `["3.3.6"]` on a 2.2 AA journey passes. `["4.1.1"]` on 2.2 fails (not in the version). `["1.4.3"]` on an AA journey fails (not above the level). An unknown number fails. Any entry at `AAA` fails.
+- [x] #2 Test: a journey with non-empty `additionalCriteria` is Eρ₅-elevated under a parent at the same level and version.
+- [x] #3 Tests: the advisory is emitted when a 2.1 journey is added or changed to 2.1. It isn't emitted for an unchanged 2.1 journey on a PR, or on any scoring pass.
+- [x] #4 Test: the table's set of versions equals the `wcagVersion` enum, and the file names its W3C source URL and fetch date.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.

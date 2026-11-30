@@ -20,9 +20,17 @@ Declaring a version older than the latest in the enum (today 2.0 or 2.1) emits `
 
 Use `evaluateWcagVersion(version)` to obtain the Decision (or `null`). The Soul's `journey-config` toggles it under `wcag.notLatestAdvisory`.
 
+The advisory is emitted by the declaration validator, not the scorer (RFC-0018 v0.4.1 OQ-7 Engineering amendment item 1). `compareJourneyDeclarationRevisions` (`orchestrator/src/journey/inheritance-validator.ts`) compares the PR base and head declarations and emits a non-blocking `JourneyWcagVersionNotLatest` event, carrying the Decision, when a journey is added at an older-than-latest version or its `wcagVersion` changes to one. An unchanged journey emits nothing, and `computeJourneyScopedScores` never emits it. A change that reaches `main` without a PR misses the advisory, as it misses every other declaration check.
+
 ## Eρ₅ elevation (v0.4)
 
-`isJourneyEr5Elevated(journey, parent)` (`orchestrator/src/journey-sa2-router.ts`) returns true when the journey's accessibility exceeds the parent floor: a higher `wcagLevel` or a later `wcagVersion`. A journey at 2.2 AA under a 2.1 AA parent is elevated; 2.1 AA under 2.1 AA is not. Counting `additionalCriteria` waits on the RFC-0018 v0.4.1 amendment (AISDLC-1402).
+`isJourneyEr5Elevated(journey, parent)` (`orchestrator/src/journey-sa2-router.ts`) returns true when the journey's accessibility exceeds the parent floor: a higher `wcagLevel`, a later `wcagVersion`, or any `additionalCriteria`. A journey at 2.2 AA under a 2.1 AA parent is elevated; 2.1 AA under 2.1 AA is not, unless it lists `additionalCriteria`.
+
+## Additional criteria (v0.4.1)
+
+`accessibility.additionalCriteria` lists WCAG success criteria above the declared level, by number (for example `["2.2.5", "3.3.6"]` on a 2.2 AA journey). `validateJourneyDeclarations` emits a blocking `JourneyAdditionalCriterionInvalid` for each entry that is not a success criterion (`unknown-criterion`), does not exist in the declared version (`not-in-version`, for example 4.1.1 in 2.2 or 2.4.13 in 2.1), or is not above the declared level (`not-above-level`, for example 1.4.3 on an AA journey). At `wcagLevel: AAA` the list MUST be empty, so every entry fails (`level-aaa`).
+
+The checks read `orchestrator/src/journey/wcag-criteria-table.ts`, a table of each criterion's number, level and versions generated from W3C's `wcag.json` and committed with its source URL and fetch date (OQ-7 Engineering amendment item 2). Regenerate it with `node scripts/generate-wcag-criteria-table.mjs` (add `--input <file>` to read a local copy); a test keeps the table's versions equal to the `wcagVersion` enum, so adding a version regenerates the table in the same change.
 
 ## WCAG 3.0 forward-compatibility
 
@@ -34,17 +42,17 @@ Scoring-model shift (pre-documented): WCAG 2.x conformance is binary (a criterio
 
 RFC-0018 v0.4 §6.3 changes the journey shape. `validateJourneyDeclarations` emits one blocking `JourneyV03DeclarationRejected` event per journey that still uses the v0.3 shape, naming each offending field and what replaces it:
 
-| v0.3 field | v0.4 replacement |
-|---|---|
+| v0.3 field                                  | v0.4 replacement                                                                                |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `accessibility.conformanceTarget` below 100 | `conformanceTarget: 100`; declare a partial pass rate as a success metric if it is still wanted |
-| `accessibility.wcagVersion: "3.0"` | `2.2` (or `2.1` / `2.0`) |
-| `accessibility.auditCadence` missing | `quarterly`, `annually`, `release-gated` or `continuous` |
-| `successMetrics[].targetSeconds` | `target` with `unit: seconds` |
-| `successMetrics[].unit` missing | `ratio` (0 to 1), `seconds` (0 or more) or `count` (0 or more) |
-| `successMetrics[].direction` missing | `higher-is-better` (allows `alertBelow`) or `lower-is-better` (allows `alertAbove`) |
+| `accessibility.wcagVersion: "3.0"`          | `2.2` (or `2.1` / `2.0`)                                                                        |
+| `accessibility.auditCadence` missing        | `quarterly`, `annually`, `release-gated` or `continuous`                                        |
+| `successMetrics[].targetSeconds`            | `target` with `unit: seconds`                                                                   |
+| `successMetrics[].unit` missing             | `ratio` (0 to 1), `seconds` (0 or more) or `count` (0 or more)                                  |
+| `successMetrics[].direction` missing        | `higher-is-better` (allows `alertBelow`) or `lower-is-better` (allows `alertAbove`)             |
 
 Metric ids must also be unique within a journey; a repeat emits a blocking `DuplicateJourneyMetricId`.
 
 ## Runtime wiring
 
-`computeJourneyScopedScores` (`orchestrator/src/journey-sa2-router.ts`) calls `evaluateWcagVersion` for every targeted journey and returns the results in `JourneyScopedResult.advisories`. Callers surface these as `wcag-version-not-latest` Decisions; the field never feeds `sa2`, `ck` or `er5Elevated`. Until AISDLC-1402 moves emission to the declaration validator (PR base against head), the advisory is raised on each scoring pass.
+`computeJourneyScopedScores` (`orchestrator/src/journey-sa2-router.ts`) does not raise the advisory; since RFC-0018 v0.4.1 it comes only from the PR base-and-head comparison above.

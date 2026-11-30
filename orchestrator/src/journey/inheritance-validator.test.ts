@@ -31,9 +31,16 @@ import {
   WCAG_VERSION_ORDER,
   findV03JourneyFields,
   compareJourneyDeclarationRevisions,
+  findAdditionalCriterionProblem,
   isCalendarDate,
   type JourneyDeclarationInput,
 } from './inheritance-validator.js';
+import { WCAG_VERSIONS, isJourneyEr5Elevated } from '../journey-sa2-router.js';
+import {
+  WCAG_CRITERIA,
+  WCAG_CRITERIA_FETCHED_AT,
+  WCAG_CRITERIA_SOURCE_URL,
+} from './wcag-criteria-table.js';
 
 // ── Helper factories ────────────────────────────────────────────────────────────
 
@@ -66,6 +73,13 @@ function makeJourney(
     ...overrides,
   };
 }
+
+const A11Y = {
+  wcagLevel: 'AA',
+  wcagVersion: '2.1',
+  conformanceTarget: 100,
+  auditCadence: 'quarterly',
+};
 
 /** Build an array of N valid journeys. */
 function makeJourneys(n: number): JourneyDeclarationInput[] {
@@ -1093,7 +1107,9 @@ describe('compareJourneyDeclarationRevisions — PR base and head (v0.4.1 §5.2)
   });
 
   it('passes a PR that adds a new journey and leaves existing dates alone', () => {
-    const head = [...base, makeJourney('settings', 2, { declaredAt: '2026-05-30' })];
+    // At the latest WCAG version, so the wcag-version-not-latest advisory stays quiet.
+    const settings = makeJourney('settings', 2, { declaredAt: '2026-05-30' });
+    const head = [...base, { ...settings, accessibility: { ...A11Y, wcagVersion: '2.2' } }];
     expect(compareJourneyDeclarationRevisions({ soulId: 's', base, head, now: FIXED_TS })).toEqual(
       [],
     );
@@ -1103,5 +1119,190 @@ describe('compareJourneyDeclarationRevisions — PR base and head (v0.4.1 §5.2)
     expect(
       compareJourneyDeclarationRevisions({ soulId: 's', base, head: [base[0]], now: FIXED_TS }),
     ).toEqual([]);
+  });
+});
+
+// ── additionalCriteria against the WCAG criteria table (AISDLC-1402) ────────────
+
+describe('additionalCriteria checks (RFC-0018 v0.4.1 §5.3, AISDLC-1402 AC #1)', () => {
+  const journeyWith = (
+    additionalCriteria: unknown[],
+    a11y: Record<string, unknown> = {},
+  ): JourneyDeclarationInput =>
+    makeJourney('submit', 2, {
+      accessibility: { ...A11Y, wcagVersion: '2.2', ...a11y, additionalCriteria },
+    });
+  const run = (journey: JourneyDeclarationInput) =>
+    validateJourneyDeclarations({ soulId: 's', journeys: [journey], now: FIXED_TS }).filter(
+      (e) => e.kind === 'JourneyAdditionalCriterionInvalid',
+    );
+
+  it('passes ["3.3.6"] on a 2.2 AA journey', () => {
+    expect(run(journeyWith(['3.3.6']))).toEqual([]);
+  });
+
+  it('passes the RFC-0018 §5.1 example ["2.2.5", "3.3.6"]', () => {
+    expect(run(journeyWith(['2.2.5', '3.3.6']))).toEqual([]);
+  });
+
+  it('fails ["4.1.1"] on 2.2: not in the version', () => {
+    const events = run(journeyWith(['4.1.1']));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      criterion: '4.1.1',
+      problem: 'not-in-version',
+      blocking: true,
+      timestamp: FIXED_TS,
+    });
+    expect(events[0].message).toContain('does not exist in WCAG 2.2');
+  });
+
+  it('fails ["2.4.13"] on 2.1: it exists only from 2.2', () => {
+    expect(run(journeyWith(['2.4.13'], { wcagVersion: '2.1' }))[0]).toMatchObject({
+      problem: 'not-in-version',
+    });
+    expect(run(journeyWith(['2.4.13']))).toEqual([]);
+  });
+
+  it('fails ["1.4.3"] on an AA journey: not above the level', () => {
+    const events = run(journeyWith(['1.4.3']));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ criterion: '1.4.3', problem: 'not-above-level' });
+    expect(events[0].message).toContain('not above the declared level AA');
+  });
+
+  it('passes ["1.4.3"] on an A journey (AA is above A)', () => {
+    expect(run(journeyWith(['1.4.3'], { wcagLevel: 'A' }))).toEqual([]);
+  });
+
+  it('fails 4.1.1 on a 2.1 A journey: a criterion with no level is never above', () => {
+    expect(findAdditionalCriterionProblem('4.1.1', 'A', '2.1')).toBe('not-above-level');
+  });
+
+  it.each(['9.9.9', '1.4', 'abc', 42])('fails an unknown number (%s)', (entry) => {
+    const events = run(journeyWith([entry]));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ criterion: String(entry), problem: 'unknown-criterion' });
+    expect(events[0].message).toContain('not a WCAG success criterion number');
+  });
+
+  it.each(['3.3.6', '1.4.3', '9.9.9'])('fails any entry at AAA (%s)', (entry) => {
+    const events = run(journeyWith([entry], { wcagLevel: 'AAA' }));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ problem: 'level-aaa' });
+    expect(events[0].message).toContain('wcagLevel AAA');
+  });
+
+  it('passes an empty list at AAA, and a journey without additionalCriteria', () => {
+    expect(run(journeyWith([], { wcagLevel: 'AAA' }))).toEqual([]);
+    expect(run(makeJourney('plain'))).toEqual([]);
+  });
+
+  it('reports each failing entry and blocks the declaration', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [journeyWith(['3.3.6', '1.4.3', '9.9.9'])],
+      now: FIXED_TS,
+    });
+    expect(
+      events
+        .filter((e) => e.kind === 'JourneyAdditionalCriterionInvalid')
+        .map((e) => (e.kind === 'JourneyAdditionalCriterionInvalid' ? e.problem : null)),
+    ).toEqual(['not-above-level', 'unknown-criterion']);
+    expect(hasBlockingJourneyViolations(events)).toBe(true);
+  });
+});
+
+describe('additionalCriteria elevates Eρ₅ (AISDLC-1402 AC #2)', () => {
+  const parent = { wcagLevel: 'AA', wcagVersion: '2.2' } as const;
+
+  it('elevates a journey with non-empty additionalCriteria at the parent level and version', () => {
+    expect(
+      isJourneyEr5Elevated(
+        { wcagLevel: 'AA', wcagVersion: '2.2', additionalCriteria: ['3.3.6'] },
+        parent,
+      ),
+    ).toBe(true);
+  });
+
+  it('does not elevate an empty or absent list at the parent level and version', () => {
+    expect(
+      isJourneyEr5Elevated({ wcagLevel: 'AA', wcagVersion: '2.2', additionalCriteria: [] }, parent),
+    ).toBe(false);
+    expect(isJourneyEr5Elevated({ wcagLevel: 'AA', wcagVersion: '2.2' }, parent)).toBe(false);
+  });
+});
+
+describe('wcag-version-not-latest from PR base and head (AISDLC-1402 AC #3)', () => {
+  const at = (version: string, id = 'onboarding') =>
+    makeJourney(id, 2, { accessibility: { ...A11Y, wcagVersion: version } });
+  const advisories = (base: JourneyDeclarationInput[], head: JourneyDeclarationInput[]) =>
+    compareJourneyDeclarationRevisions({ soulId: 's', base, head, now: FIXED_TS }).filter(
+      (e) => e.kind === 'JourneyWcagVersionNotLatest',
+    );
+
+  it('emits when a 2.1 journey is added', () => {
+    const events = advisories([], [at('2.1')]);
+    expect(events).toHaveLength(1);
+    const e = events[0];
+    if (e.kind !== 'JourneyWcagVersionNotLatest') throw new Error('unexpected event');
+    expect(e).toMatchObject({
+      journeyId: 'onboarding',
+      blocking: false,
+      timestamp: FIXED_TS,
+      decision: {
+        kind: 'wcag-version-not-latest',
+        severity: 'low',
+        advisory: true,
+        declaredVersion: '2.1',
+        latestVersion: '2.2',
+      },
+    });
+    expect(e.message).toContain('is declared at WCAG 2.1');
+  });
+
+  it('emits when a journey changes to 2.1', () => {
+    const events = advisories([at('2.2')], [at('2.1')]);
+    expect(events).toHaveLength(1);
+    expect(events[0].message).toContain('changes to WCAG 2.1');
+  });
+
+  it('is non-blocking', () => {
+    const events = compareJourneyDeclarationRevisions({ soulId: 's', base: [], head: [at('2.0')] });
+    expect(events).toHaveLength(1);
+    expect(hasBlockingJourneyViolations(events)).toBe(false);
+  });
+
+  it('does not emit for an unchanged 2.1 journey on a PR', () => {
+    expect(advisories([at('2.1')], [at('2.1')])).toEqual([]);
+  });
+
+  it('does not emit for a journey added or changed to the latest version', () => {
+    expect(advisories([], [at('2.2')])).toEqual([]);
+    expect(advisories([at('2.1')], [at('2.2')])).toEqual([]);
+  });
+
+  it('does not emit for a journey without a wcagVersion', () => {
+    expect(advisories([], [makeJourney('bare', 2, { accessibility: undefined })])).toEqual([]);
+  });
+});
+
+describe('WCAG criteria table (AISDLC-1402 AC #4)', () => {
+  it('has the same set of versions as the wcagVersion enum', () => {
+    const versions = new Set(WCAG_CRITERIA.flatMap((c) => c.versions));
+    expect([...versions].sort()).toEqual([...WCAG_VERSIONS].sort());
+  });
+
+  it('names its W3C source URL and fetch date', () => {
+    expect(WCAG_CRITERIA_SOURCE_URL).toBe('https://www.w3.org/WAI/WCAG22/wcag.json');
+    expect(WCAG_CRITERIA_FETCHED_AT).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(isCalendarDate(WCAG_CRITERIA_FETCHED_AT)).toBe(true);
+  });
+
+  it('records 4.1.1 without a level and 2.4.13 only from 2.2', () => {
+    const byNum = new Map(WCAG_CRITERIA.map((c) => [c.num, c]));
+    expect(byNum.get('4.1.1')).toMatchObject({ level: '', versions: ['2.0', '2.1'] });
+    expect(byNum.get('2.4.13')).toMatchObject({ level: 'AAA', versions: ['2.2'] });
+    expect(new Set(WCAG_CRITERIA.map((c) => c.num)).size).toBe(WCAG_CRITERIA.length);
   });
 });
