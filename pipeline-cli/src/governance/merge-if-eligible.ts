@@ -45,7 +45,11 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { auditGovernanceDir } from './audit-dir.js';
 import { reviewAuthorityRefusal } from './rfc-review-authorities.js';
-import { FILE_BRANCH_PREFIX, UPDATE_BRANCH_PREFIX } from '../hierarchy/filing-branches.js';
+import {
+  CLOSE_BRANCH_PREFIX,
+  FILE_BRANCH_PREFIX,
+  UPDATE_BRANCH_PREFIX,
+} from '../hierarchy/filing-branches.js';
 import { DOCS_ONLY_PATTERN } from '../../attestation-core/docs-only-paths.mjs';
 import { now } from '../clock.js';
 import type { Runner } from '../runtime/exec.js';
@@ -374,6 +378,7 @@ export function decisionsSyncPathRefusal(files: ChangedFile[]): string | null {
 export const DOCS_LANE_HEAD_PREFIXES: readonly string[] = [
   FILE_BRANCH_PREFIX,
   UPDATE_BRANCH_PREFIX,
+  CLOSE_BRANCH_PREFIX,
   'docs/',
 ];
 

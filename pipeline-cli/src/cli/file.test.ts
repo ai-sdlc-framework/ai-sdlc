@@ -151,6 +151,42 @@ describe('cli-file', () => {
       );
     });
 
+    it('AISDLC-1477: a repeat --update after a merged update PR pushes the lowest free -<n>', () => {
+      commitMain('backlog/tasks/aisdlc-900 - thing.md', '---\nid: AISDLC-900\n---\nold\n');
+      const stale = (branch: string) => {
+        sh(repo, 'checkout', '-q', '--orphan', `stale-${branch.split('/').pop()}`);
+        sh(repo, 'commit', '-q', '--allow-empty', '-m', 'merged update');
+        sh(repo, 'push', '-q', 'origin', `HEAD:refs/heads/${branch}`);
+        sh(repo, 'checkout', '-q', 'main');
+      };
+      stale('ai-sdlc/update-aisdlc-900');
+      const r = fileTask(repo, writeTask(), { pr: true, brief: false, update: true }, deps);
+      expect(r.branch).toBe('ai-sdlc/update-aisdlc-900-2');
+      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+      expect(sh(remote, 'log', '-1', '--format=%s', r.branch)).toBe(
+        'chore(docs): update backlog task AISDLC-900 (AISDLC-900)',
+      );
+      stale('ai-sdlc/update-aisdlc-900-3');
+      const again = fileTask(repo, writeTask(), { pr: true, brief: false, update: true }, deps);
+      expect(again.branch).toBe('ai-sdlc/update-aisdlc-900-4');
+    });
+
+    it('AISDLC-1477: --update refuses when origin cannot be listed', () => {
+      commitMain('backlog/tasks/aisdlc-900 - thing.md', '---\nid: AISDLC-900\n---\nold\n');
+      const inner = deps.exec;
+      const broken: FileDeps = {
+        ...deps,
+        exec(cmd, args, cwd) {
+          if (cmd === 'git' && args[0] === 'ls-remote' && args[1] === '--heads')
+            return { status: 128, stdout: '', stderr: 'no remote' };
+          return inner(cmd, args, cwd);
+        },
+      };
+      expect(() =>
+        fileTask(repo, writeTask(), { pr: true, brief: false, update: true }, broken),
+      ).toThrow(/git ls-remote failed: no remote/);
+    });
+
     it('with --update the drift and DoR checks still run', () => {
       commitMain('backlog/tasks/aisdlc-900 - thing.md', '---\nid: AISDLC-900\n---\nold\n');
       const p = writeTask();
@@ -1107,7 +1143,7 @@ describe('cli-file', () => {
         { reason: 'superseded', supersededBy: 'AISDLC-901', pr: false },
         deps,
       );
-      expect(r.branch).toBe('ai-sdlc/file-aisdlc-900');
+      expect(r.branch).toBe('ai-sdlc/close-aisdlc-900');
       const names = sh(remote, 'diff', '--name-status', 'main', r.branch).split('\n');
       expect(names.map((l) => l.split('\t')[0]).sort()).toEqual(['A', 'D']);
       const moved = sh(remote, 'show', `${r.branch}:backlog/completed/aisdlc-900 - thing.md`);
@@ -1143,6 +1179,36 @@ describe('cli-file', () => {
     it('refuses an open PR', () => {
       seed();
       prList(['ai-sdlc/aisdlc-900-thing']);
+      expect(() => closeTask(repo, 'AISDLC-900', { reason: 'x', pr: false }, deps)).toThrow(
+        /open PR \(#7\)/,
+      );
+    });
+
+    it('AISDLC-1477: pushes ai-sdlc/close-<id> when the merged filing branch is on origin', () => {
+      seed();
+      // A squash-merged filing PR leaves ai-sdlc/file-<id> on origin off main's history.
+      sh(repo, 'checkout', '-q', '--orphan', 'stale');
+      sh(repo, 'commit', '-q', '--allow-empty', '-m', 'filing');
+      sh(repo, 'push', '-q', 'origin', 'HEAD:refs/heads/ai-sdlc/file-aisdlc-900');
+      sh(repo, 'checkout', '-q', 'main');
+      const r = closeTask(repo, 'AISDLC-900', { reason: 'shipped', pr: true }, deps);
+      expect(r.branch).toBe('ai-sdlc/close-aisdlc-900');
+      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+      const create = ghCalls.find((c) => c[1] === 'create')!;
+      expect(create[create.indexOf('--head') + 1]).toBe('ai-sdlc/close-aisdlc-900');
+      expect(sh(remote, 'log', '-1', '--format=%s', r.branch)).toBe(
+        'chore(docs): close backlog task AISDLC-900 (AISDLC-900)',
+      );
+    });
+
+    it.each([
+      'ai-sdlc/close-aisdlc-900',
+      'ai-sdlc/file-aisdlc-900',
+      'ai-sdlc/update-aisdlc-900',
+      'ai-sdlc/update-aisdlc-900-2',
+    ])('AISDLC-1477: refuses an open PR from %s', (head) => {
+      seed();
+      prList([head]);
       expect(() => closeTask(repo, 'AISDLC-900', { reason: 'x', pr: false }, deps)).toThrow(
         /open PR \(#7\)/,
       );

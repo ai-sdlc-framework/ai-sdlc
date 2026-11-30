@@ -2489,7 +2489,7 @@ describe('runMergeIfEligible - docs lane (AISDLC-878)', () => {
       const r = await run(base(changedFiles([[DOC]]), { headRefName: head })).promise;
       expect(r.armed).toBeFalsy();
       expect(r.eligibility.reason).toMatch(
-        /"ai-sdlc\/file-\*" or "ai-sdlc\/update-\*" or "docs\/\*"/,
+        /"ai-sdlc\/file-\*" or "ai-sdlc\/update-\*" or "ai-sdlc\/close-\*" or "docs\/\*"/,
       );
     }
   });

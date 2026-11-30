@@ -5,8 +5,18 @@
 export const FILE_BRANCH_PREFIX = 'ai-sdlc/file-';
 /** `cli-file task --update` branch: `ai-sdlc/update-<id>`. */
 export const UPDATE_BRANCH_PREFIX = 'ai-sdlc/update-';
+/**
+ * `cli-file task --close` branch: `ai-sdlc/close-<id>` (AISDLC-1477). Never the task's own
+ * `ai-sdlc/file-<id>`, which a merged filing PR leaves on origin off main's history.
+ */
+export const CLOSE_BRANCH_PREFIX = 'ai-sdlc/close-';
 /** Head branches the reconciler's docs lane owns (never a task manifest's branch). */
-export const DOCS_BRANCH_PREFIXES = [FILE_BRANCH_PREFIX, UPDATE_BRANCH_PREFIX, 'docs/'] as const;
+export const DOCS_BRANCH_PREFIXES = [
+  FILE_BRANCH_PREFIX,
+  UPDATE_BRANCH_PREFIX,
+  CLOSE_BRANCH_PREFIX,
+  'docs/',
+] as const;
 
 /** True when a head branch is a filing/docs branch (AISDLC-1248); shared by every guard. */
 export function isFilingBranch(branch: string | undefined): boolean {
