@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-11-30T23:03:11.015Z","decisionId":"DEC-0464","chosenOptionId":"rerun","rationale":"Operator chose rerun (2026-11-30): a macOS arm64 hosted runner not being acquired is a transient GitHub capacity limit; re-run the failed macOS job when capacity returns. No runner-label or required-check change.","by":"operator"}
