@@ -30,7 +30,7 @@ Hygiene pass for the context engine (RFC-0053). Adapted from the knowledge-hygie
 
 ## Steps
 
-1. Load all entries from both knowledge roots (skip nothing for scope; do not copy protected content into any tracked file or decision body, cite entry ids only for protected entries).
+1. Load all entries through the configured knowledge store: `node "$PIPELINE_CLI_BIN/cli-context.mjs" list --json --scope all` (skip nothing for scope; never read the knowledge roots on disk, which are stale on a remote backend; do not copy protected content into any tracked file or decision body, cite entry ids only for protected entries). `cli-context get <id> --json` reads one entry.
 2. Compute freshness per entry; collect stale entries (below 0.3).
 3. Detect contradictions; raise up to 3 per rule 4 and 5.
 4. Print the report: contradictions raised (with DEC ids), deferred contradictions, questions to re-verify, and entry counts by band.

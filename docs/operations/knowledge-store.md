@@ -186,6 +186,33 @@ Every caller awaits its result:
   because the log records field names only.
 - `capture` of an id that already exists is rejected instead of overwriting it.
 
+### Create, list and get (AISDLC-1470)
+
+Agents enter and read knowledge through `cli-context`, never through the entry files, so
+every backend sees every write and serves every read. The three commands use only `create`,
+`list` and `get`; the store has no query method, so filters run in the CLI.
+
+- `cli-context create [--input <file>]` reads one entry as JSON on stdin (or `--input`):
+  `{ "fields": { ... }, "body"?: "..." }`. In an agent session `writtenBy: agent` is set, so
+  the agent caps apply (authority `inferred`, confidence at most 0.85, a `reverify` note).
+  `contentHash` is filled from `value` when absent. The fields are validated against the
+  schema and the store ontology; `scope: protected` routes the entry to the protected root,
+  anything else to the tracked root. It calls `store.create` with the session principal and
+  prints the `WriteResult` as one JSON line (`id, path, created, status, reason?, version?`).
+  Malformed JSON, an invalid entry, `rejected` and `conflict` exit 1.
+- `cli-context list [--json] [--scope tracked|protected|all] [--trunk <t>] [--type <t>]
+  [--status <s>] [--authority <a>]` lists `store.list(scope)` (default `tracked`) with every
+  given filter applied; an entry without `status` counts as `active`. `--json` prints an
+  array of `{ id, scope, path, version?, fields, body }`; without it, one tab-separated line
+  per entry (id, root, trunk, type, authority, status).
+- `cli-context get <id> [--json]` prints the entry `store.get(id)` finds (tracked root first,
+  then protected), as the same JSON object or as an entry file. An unknown id prints
+  `error: no knowledge entry with id '<id>'` and exits 1.
+
+`/ai-sdlc context-capture` creates entries with `create`, searches with `list` and `query`,
+and corrects with `supersede`; it has no `Write` tool. `/ai-sdlc context-hygiene` loads
+entries with `list --json --scope all`.
+
 ## Scaffold
 
 `/ai-sdlc init` (and `ai-sdlc init`, `cli-init`, `doctor --fix`) writes two optional files
