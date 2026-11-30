@@ -2436,6 +2436,11 @@ export const decisionV1Schema = {
           description:
             'RFC-0035 AISDLC-463 — option id the framework auto-selects when the timebox expires unanswered (cli-decisions auto-expire).',
         },
+        recommendedOptionId: {
+          type: 'string',
+          description:
+            'AISDLC-1447 — option id the session that framed the question recommended (cli-decisions add --recommended). Must reference one of options[].id. Feeds the RFC-0049 OQ-8 deviation set.',
+        },
         contextRef: {
           type: 'string',
           description:

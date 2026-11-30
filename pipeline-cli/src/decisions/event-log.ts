@@ -524,6 +524,8 @@ export interface OpenDecisionInput {
   impactScore?: number;
   /** AISDLC-463 — autonomous-fallback option id (must reference an option). */
   autonomousFallbackOptionId?: string;
+  /** AISDLC-1447 — recommended option id (must reference an option). */
+  recommendedOptionId?: string;
   /** AISDLC-463 — surfacing-context backlink. */
   contextRef?: string;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
@@ -565,6 +567,9 @@ export function makeDecisionOpenedEvent(input: OpenDecisionInput): DecisionOpene
   if (input.impactScore !== undefined) event.impactScore = input.impactScore;
   if (input.autonomousFallbackOptionId !== undefined) {
     event.autonomousFallbackOptionId = input.autonomousFallbackOptionId;
+  }
+  if (input.recommendedOptionId !== undefined) {
+    event.recommendedOptionId = input.recommendedOptionId;
   }
   if (input.contextRef !== undefined) event.contextRef = input.contextRef;
   if (input.governanceChange !== undefined) event.governanceChange = input.governanceChange;

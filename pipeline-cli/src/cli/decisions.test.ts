@@ -2064,6 +2064,63 @@ describe('AISDLC-463 — add new flags + backward-compat', () => {
     await expect(buildDecisionsCli().parseAsync()).rejects.toThrow(/process\.exit\(1\)/);
     expect(stderrText()).toMatch(/\[0,100\]/);
   });
+
+  it('AISDLC-1447 — --recommended stores recommendedOptionId on the decision-opened event', async () => {
+    const d = await addDecision('--recommended', 'opt-b');
+    expect(d.spec.recommendedOptionId).toBe('opt-b');
+    const opened = d.decisionLog[0] as { type: string; recommendedOptionId?: string };
+    expect(opened.type).toBe('decision-opened');
+    expect(opened.recommendedOptionId).toBe('opt-b');
+  });
+
+  it('AISDLC-1447 — omitting --recommended stores nothing', async () => {
+    const d = await addDecision();
+    expect(d.spec.recommendedOptionId).toBeUndefined();
+    expect('recommendedOptionId' in (d.decisionLog[0] as object)).toBe(false);
+  });
+
+  it('AISDLC-1447 — rejects a --recommended that is not a declared option', async () => {
+    setArgv(
+      'add',
+      '--summary',
+      's',
+      '--scope',
+      'workspace',
+      '--option',
+      'opt-a:A',
+      '--recommended',
+      'opt-zzz',
+      '--format',
+      'json',
+    );
+    await expect(buildDecisionsCli().parseAsync()).rejects.toThrow(/process\.exit\(1\)/);
+    expect(stderrText()).toMatch(/--recommended "opt-zzz" must reference one of the declared/);
+  });
+
+  it('AISDLC-1447 — add and show print the recommended option in text mode', async () => {
+    setArgv(
+      'add',
+      '--summary',
+      's',
+      '--scope',
+      'workspace',
+      '--option',
+      'opt-a:A',
+      '--option',
+      'opt-b:B',
+      '--recommended',
+      'opt-a',
+    );
+    await buildDecisionsCli().parseAsync();
+    expect(stdoutText()).toMatch(/recommended: opt-a/);
+    stdoutChunks = [];
+    setArgv('show', 'DEC-0001');
+    await buildDecisionsCli().parseAsync();
+    const out = stdoutText();
+    expect(out).toMatch(/recommended: opt-a/);
+    expect(out).toMatch(/opt-a \(recommended\): A/);
+    expect(out).toMatch(/opt-b: B/);
+  });
 });
 
 // ── AISDLC-463 — list --ranked ───────────────────────────────────────────────
