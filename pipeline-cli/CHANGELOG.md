@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.47.0...pipeline-cli-v0.48.0) (2026-11-30)
+
+
+### Features
+
+* **pipeline-cli:** cli-context create, list and get through the KnowledgeStore (AISDLC-1470) ([#3202](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3202)) ([7688032](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7688032ba0744376e46ab24e86d6a2110866ce78))
+* **pipeline-cli:** refer task PRs to their issues, comment on landing (AISDLC-1397) ([#3177](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3177)) ([bc4bb97](https://github.com/ai-sdlc-framework/ai-sdlc/commit/bc4bb9770ef5913c346ab2c41f73fdf6b0d3d7f1))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** accept repeated routing-changed moves when filing (AISDLC-1469) ([#3201](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3201)) ([f65a2dc](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f65a2dc2d61af32b846993729664e06c3c2890c9))
+* **pipeline-cli:** format filed files with the repository prettier (AISDLC-1474) ([#3204](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3204)) ([8be7ee9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8be7ee9e6bdb728cd2ee6b313b71744f9b08b10d))
+* **pipeline-cli:** land decision evidence ledgers in the docs lane (AISDLC-1476) ([#3206](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3206)) ([3876c06](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3876c0634448c6ebaea85c8f696ba62691cb6e6b))
+* **pipeline-cli:** spawn and coverage gate read one reviewer-set rule (AISDLC-1468) ([#3200](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3200)) ([5ea1c6c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5ea1c6c5917706c965f02986926bba68a5fc4f07))
+* **pipeline-cli:** step 8 coverage checks roles, honours reviewerSet three (AISDLC-1473) ([#3205](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3205)) ([c0a275d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c0a275d7a5370bd798dcac46c8a8ccddf301464d))
+* **plugin:** gate rotation on code-run handoff write; flag stale handoffs (AISDLC-1466) ([#3181](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3181)) ([81fd05c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/81fd05cb0ee9a6b553bd8643c6a46ae404653c82))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.48.0
+
 ## [0.47.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.46.0...pipeline-cli-v0.47.0) (2026-11-28)
 
 

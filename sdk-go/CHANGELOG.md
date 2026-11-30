@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-go-v0.11.0...sdk-go-v0.12.0) (2026-11-30)
+
+
+### Features
+
+* **orchestrator:** journey accessibility audits fall due per cadence (AISDLC-1403) ([#3183](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3183)) ([20d99d4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/20d99d447038b731a0e39fba8c1972e47a76ab9f))
+* **spec:** validate the RFC-0018 v0.4 journey accessibility and metric shape (AISDLC-1400) ([#3179](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3179)) ([3a73b09](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a73b09f465a59938ca887a05923f04a2cb90511))
+
 ## [0.11.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-go-v0.10.0...sdk-go-v0.11.0) (2026-11-28)
 
 
