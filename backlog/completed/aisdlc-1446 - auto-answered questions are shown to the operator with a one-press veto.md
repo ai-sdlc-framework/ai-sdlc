@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1446
 title: "Every question answered without the operator is shown on screen with a one-press veto"
-status: In Progress
+status: Done
 priority: medium
 labels:
   - governance
