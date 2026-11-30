@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1483
 title: "journey-wcag-version test passes in the dependency-PR sandbox without a git checkout"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - orchestrator

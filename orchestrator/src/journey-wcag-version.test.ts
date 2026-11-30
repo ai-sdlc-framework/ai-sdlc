@@ -1,8 +1,9 @@
 /**
  * RFC-0018 Phase 5 — WCAG version evolution (AISDLC-469, OQ-7).
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
@@ -104,33 +105,72 @@ describe('WCAG 3.0 forward-compat (AC #4, #5)', () => {
   });
 });
 
-describe('old advisory name retired (AISDLC-1401 AC #3)', () => {
-  it('appears only in RFC, changelog and backlog history', () => {
-    // Built at runtime so this file does not match itself.
-    const oldName = ['wcag', 'version', 'superseded'].join('-');
-    const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
-    let hits = '';
-    try {
-      hits = execFileSync(
-        'git',
-        [
-          'grep',
-          '-l',
-          '--fixed-strings',
-          oldName,
-          '--',
-          '.',
-          ':(exclude)spec/rfcs/**',
-          ':(exclude)**/CHANGELOG.md',
-          ':(exclude)CHANGELOG.md',
-          ':(exclude)backlog/**',
-        ],
-        { cwd: repoRoot, encoding: 'utf8' },
-      );
-    } catch (err) {
-      // git grep exits 1 when nothing matches.
-      if ((err as { status?: number }).status !== 1) throw err;
+// Directories never searched: build output, vendored packages, git metadata and
+// sibling worktrees (all git-ignored), plus the history paths allowed to keep the
+// retired name. Walking the tree with node:fs instead of `git grep` keeps the check
+// working in the dependency-PR sandbox, which has no `.git` (AISDLC-1483).
+const SKIPPED_DIR_NAMES = new Set(['node_modules', 'dist', '.git', '.worktrees']);
+const SKIPPED_REL_DIRS = new Set(['backlog', ['spec', 'rfcs'].join(sep)]);
+
+/** Repo-relative paths (posix separators) of files whose text contains `needle`. */
+function filesContaining(root: string, needle: string): string[] {
+  const hits: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name);
+      const rel = relative(root, abs);
+      if (entry.isDirectory()) {
+        if (SKIPPED_DIR_NAMES.has(entry.name) || SKIPPED_REL_DIRS.has(rel)) continue;
+        walk(abs);
+      } else if (entry.isFile() && entry.name !== 'CHANGELOG.md') {
+        if (readFileSync(abs, 'utf8').includes(needle)) hits.push(rel.split(sep).join('/'));
+      }
     }
-    expect(hits.trim()).toBe('');
+  };
+  walk(root);
+  return hits.sort();
+}
+
+describe('old advisory name retired (AISDLC-1401 AC #3)', () => {
+  // Built at runtime so this file does not match itself.
+  const oldName = ['wcag', 'version', 'superseded'].join('-');
+
+  it('appears only in RFC, changelog and backlog history', () => {
+    const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+    expect(filesContaining(repoRoot, oldName)).toEqual([]);
+  });
+
+  it('walker reports files outside the excluded paths and skips the excluded ones', () => {
+    const root = mkdtempSync(join(tmpdir(), 'wcag-retired-'));
+    try {
+      const put = (rel: string): void => {
+        const abs = join(root, ...rel.split('/'));
+        mkdirSync(join(abs, '..'), { recursive: true });
+        writeFileSync(abs, `mentions ${oldName} here\n`);
+      };
+      for (const rel of [
+        'src/leak.ts',
+        'docs/nested/leak.md',
+        'spec/rfcs/RFC-0018.md',
+        'spec/schemas/leak.json',
+        'backlog/tasks/t.md',
+        'CHANGELOG.md',
+        'pkg/CHANGELOG.md',
+        'node_modules/x/index.js',
+        'pkg/dist/out.js',
+        '.git/config',
+        '.worktrees/t/src/leak.ts',
+      ]) {
+        put(rel);
+      }
+      writeFileSync(join(root, 'clean.ts'), 'nothing here\n');
+      expect(filesContaining(root, oldName)).toEqual([
+        'docs/nested/leak.md',
+        'spec/schemas/leak.json',
+        'src/leak.ts',
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
