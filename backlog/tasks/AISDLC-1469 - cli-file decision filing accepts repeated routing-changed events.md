@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1469
 title: "cli-file decision filing accepts repeated routing-changed events and scopes the duplicate check to the decision being filed"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
