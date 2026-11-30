@@ -166,14 +166,15 @@ function primitiveOf(fn: () => unknown): string {
 export async function safe<T>(
   fn: () => Promise<T> | T,
   what?: string,
-): Promise<{ ok: boolean; value?: T }> {
+): Promise<{ ok: boolean; value?: T; error?: string }> {
   try {
     return { ok: true, value: await fn() };
   } catch (err) {
+    // AISDLC-1479: the message also goes back to the caller, so a rejection can be named where it is recorded.
+    const text = err instanceof Error ? err.message : String(err);
     if (swallowSink && !reporting) {
       reporting = true;
       try {
-        const text = err instanceof Error ? err.message : String(err);
         await swallowSink(`swallowed ${what ?? primitiveOf(fn)}: ${text}`);
       } catch {
         // reporting must never fail the caller
@@ -181,7 +182,7 @@ export async function safe<T>(
         reporting = false;
       }
     }
-    return { ok: false };
+    return { ok: false, error: text };
   }
 }
 

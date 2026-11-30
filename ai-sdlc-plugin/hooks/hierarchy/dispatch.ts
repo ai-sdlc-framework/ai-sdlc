@@ -203,11 +203,20 @@ export async function runCli(
   p: DispatchPorts,
   bin: string,
   args: string[],
-): Promise<{ ok: boolean; stdout: string; stderr: string; code: unknown; signal?: string }> {
+): Promise<{
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+  code: unknown;
+  signal?: string;
+  rejected?: string;
+}> {
   const file = p.binDir ? `${p.binDir.replace(/[\\/]+$/, '')}/${bin.split('/').pop()}` : bin;
   const r = await safe(() => p.runProcess({ command: NODE, args: [file, ...args] }));
+  // AISDLC-1479: the run itself rejected (a host timeout or kill), so there is no child exit code to report.
+  if (!r.ok) return { ok: false, stdout: '', stderr: '', code: undefined, rejected: r.error ?? '' };
   const v = (r.value ?? {}) as Any;
-  const code = v.exitCode ?? v.status ?? v.code ?? (r.ok ? 0 : 1);
+  const code = v.exitCode ?? v.status ?? v.code ?? 0;
   return {
     ok: r.ok && code === 0,
     stdout: String(v.stdout ?? ''),
@@ -443,8 +452,11 @@ async function recordHealth(
   );
 }
 
-const firstLineOf = (r: { stderr?: string; stdout?: string }): string =>
-  ((r.stderr || r.stdout || '').split('\n').find((l) => l.trim()) ?? 'no output').slice(0, 160);
+const firstLineOf = (r: { stderr?: string; stdout?: string; rejected?: string }): string =>
+  (r.rejected !== undefined
+    ? `process run rejected: ${r.rejected || 'no message'}`
+    : ((r.stderr || r.stdout || '').split('\n').find((l) => l.trim()) ?? 'no output')
+  ).slice(0, 160);
 
 /**
  * AISDLC-1379: true when this timer fire must run the reconcile and CI sweep. Always at the fast cadence unless the
@@ -480,17 +492,27 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     const r = await runCli(p, HIERARCHY_BIN, ['tick', ...boardArgs(state)]);
     const result = parseJson(r.stdout) as Any;
     if (!r.ok || !result || typeof result !== 'object') {
-      const firstLine = (r.stderr || r.stdout).split('\n')[0] || 'no output';
+      const took = ((Date.now() - startedMs) / 1000).toFixed(1);
+      // AISDLC-1479: a rejected run has no child output or exit code; name the rejection instead.
+      const rejected =
+        r.rejected !== undefined ? `process run rejected: ${r.rejected || 'no message'}` : '';
+      const firstLine = rejected || (r.stderr || r.stdout).split('\n')[0] || 'no output';
       note(state, `tick failed: ${firstLine}`);
       await recordHealth(p, state, { state: 'failing', reason: firstLine.slice(0, 200) });
       // AISDLC-1382: name how it ended and how long it ran, so an empty-output failure under load says something.
       const ended = r.signal ? `signal ${r.signal}` : `exit code ${String(r.code)}`;
       const output = (r.stderr || r.stdout).trim() || 'no output';
-      const failure = `cli-hierarchy tick did not return a result: ${output}`.slice(0, 450);
+      const failure = rejected
+        ? `cli-hierarchy tick did not return a result: ${rejected}`.slice(0, 450)
+        : `cli-hierarchy tick did not return a result: ${output}`.slice(0, 450);
       if (failure !== state.lastTickFailure) {
         state.lastTickFailure = failure;
-        const took = ((Date.now() - startedMs) / 1000).toFixed(1);
-        await escalate(p, state, 'TICK', `${failure} (${ended}, after ${took}s)`);
+        await escalate(
+          p,
+          state,
+          'TICK',
+          rejected ? `${failure} (after ${took}s)` : `${failure} (${ended}, after ${took}s)`,
+        );
       }
       await refreshPane(p, state);
       return;
