@@ -1,5 +1,20 @@
 # @ai-sdlc/conformance
 
+## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/conformance/runner-v0.47.0...conformance/runner-v0.48.0) (2026-11-30)
+
+
+### Miscellaneous
+
+* **conformance/runner:** Synchronize node-packages versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/orchestrator bumped to 0.48.0
+    * @ai-sdlc/reference bumped to 0.48.0
+
 ## [0.47.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/conformance/runner-v0.46.0...conformance/runner-v0.47.0) (2026-11-28)
 
 
