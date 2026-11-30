@@ -3,7 +3,6 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import React from 'react';
 import { render } from 'ink-testing-library';
 
 import { DecisionsPendingPane } from './pane.js';

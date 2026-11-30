@@ -12,7 +12,6 @@
  *   - AISDLC-178.4.1: detail view renders chain tree
  */
 
-import React from 'react';
 import { describe, expect, it, afterEach } from 'vitest';
 import { render, cleanup } from 'ink-testing-library';
 

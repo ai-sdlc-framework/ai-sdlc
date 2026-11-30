@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1484
 title: "Drop unused React default imports from pipeline-cli TUI tests"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

@@ -10,7 +10,6 @@
  *   - Detail view: ASCII dep tree, task info
  */
 
-import React from 'react';
 import { describe, expect, it, afterEach } from 'vitest';
 import { render, cleanup } from 'ink-testing-library';
 
