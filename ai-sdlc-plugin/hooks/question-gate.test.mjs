@@ -224,6 +224,21 @@ describe('check 3: the session decides its own class', () => {
     assert.deepEqual(r.checks.slice(-1), ['own-class:deny']);
   });
 
+  it('links the record to the deny with a question-gate context ref and records the session name (AISDLC-1446)', () => {
+    const res = gate.runQuestionGate({
+      input: { tool_name: 'AskUserQuestion', tool_input: PLAIN, session_id: 'sess-1' },
+      role: 'planner',
+      sessionName: 'planner-1',
+      judge: () => judged({ rev: { mode: 'enforce', decision: 'reversible' } }),
+      turn: [],
+      env: OFF,
+      now: NOW,
+    });
+    const qid = res.records[0].questionId;
+    assert.match(res.reason, new RegExp(`--context-ref question-gate:${qid}`));
+    assert.ok(res.records.every((r) => r.sessionName === 'planner-1'));
+  });
+
   it('a one-way (class b) act names the timebox', () => {
     const r = run(PLAIN, {
       judge: () => judged({ rev: { mode: 'enforce', decision: 'one-way' } }),

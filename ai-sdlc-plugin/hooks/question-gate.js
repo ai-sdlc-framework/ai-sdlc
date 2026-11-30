@@ -109,12 +109,18 @@ function makeJudge(projectDir, env = process.env, run = spawnSync) {
   };
 }
 
-/** The hierarchy role of this session, or null outside the hierarchy. */
-function resolveRole(input, env = process.env) {
+/** The hierarchy role and roster name of this session, or null outside the hierarchy. */
+function resolveSession(input, env = process.env) {
   const boardDir = findRoster(input, env);
   if (!boardDir) return null;
   const { resolveSessionRole, ancestorPids } = require('./lib/hierarchy-role');
   const session = resolveSessionRole({ boardDir, pids: ancestorPids() });
+  return session ? { role: session.role, name: session.name } : null;
+}
+
+/** The hierarchy role of this session, or null outside the hierarchy. */
+function resolveRole(input, env = process.env) {
+  const session = resolveSession(input, env);
   return session ? session.role : null;
 }
 
@@ -123,13 +129,19 @@ function main(env = process.env) {
   const input = JSON.parse(readStdinSync());
   if (!input || input.tool_name !== 'AskUserQuestion') return null;
   const projectDir = resolve(env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
-  let role = null;
+  let session = null;
   try {
-    role = resolveRole(input, env);
+    session = resolveSession(input, env);
   } catch {
-    role = null;
+    session = null;
   }
-  const result = runQuestionGate({ input, role, judge: makeJudge(projectDir, env), env });
+  const result = runQuestionGate({
+    input,
+    role: session ? session.role : null,
+    sessionName: session ? session.name : null,
+    judge: makeJudge(projectDir, env),
+    env,
+  });
   if (result.decision !== 'allow') {
     appendGateLog(projectDir, result.records);
     return result;
@@ -169,5 +181,6 @@ module.exports = {
   makeJudge,
   makeEvidenceCheck,
   resolveRole,
+  resolveSession,
   main,
 };

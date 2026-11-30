@@ -131,6 +131,7 @@ import { classifyHumanAttention, fetchHumanAttentionPrs } from '../hierarchy/hum
 import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
 import { createSystemRunner } from '../hierarchy/system-runner.js';
 import { renderOperatorDigestMarkdown, runOperatorDigest } from '../decisions/operator-digest.js';
+import { digestReviewLine, reviewDigestEntry } from '../decisions/digest-delivery.js';
 import {
   afterAnswer,
   answerRefusal,
@@ -1566,6 +1567,47 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         } else {
           process.stdout.write(renderOperatorDigestMarkdown(digest));
         }
+      },
+    )
+    .command(
+      'digest-review',
+      'AISDLC-1446 — act on one entry of a delivered operator digest report: --action ok marks it reviewed; --action reverse answers the decision with another option (or, for an already-decided denial, messages the session and labels the gate log) and marks it vetoed only when every step succeeded.',
+      (y) =>
+        y
+          .option('report', { type: 'string', demandOption: true, describe: 'Report JSON path.' })
+          .option('entry', { type: 'string', demandOption: true, describe: 'Entry id.' })
+          .option('action', {
+            type: 'string',
+            choices: ['reverse', 'ok'] as const,
+            demandOption: true,
+          })
+          .option('option', { type: 'string', describe: 'Option a reverse picks.' }),
+      (argv) => {
+        let entry;
+        try {
+          entry = reviewDigestEntry({
+            reportJson: String(argv.report),
+            entryId: String(argv.entry),
+            action: argv.action === 'ok' ? 'ok' : 'reverse',
+            ...(typeof argv.option === 'string' ? { optionId: argv.option } : {}),
+          });
+        } catch (e) {
+          return fail((e as Error).message);
+        }
+        emitText(`${entry.id}: ${entry.status}`);
+        for (const st of entry.steps ?? []) {
+          emitText(`  ${st.ok ? 'done' : 'FAILED'} ${st.step}${st.detail ? `: ${st.detail}` : ''}`);
+        }
+        if (entry.status === 'veto-failed') process.exitCode = 1;
+      },
+    )
+    .command(
+      'digest-status',
+      'AISDLC-1446 — print `N delivered, none reviewed` when delivered digest entries wait for review; print nothing otherwise.',
+      (y) => y,
+      (argv) => {
+        const line = digestReviewLine(String(argv['work-dir']));
+        if (line) emitText(line);
       },
     )
     .command(

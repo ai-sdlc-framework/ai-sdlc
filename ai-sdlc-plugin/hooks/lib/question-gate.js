@@ -277,9 +277,10 @@ const MESSAGES = {
     `Record the question for the planner instead: \`${ESCALATE_CMD}\`, then keep working other eligible tasks.`,
   duplicate: (m) =>
     `${m.id} already answered this (option \`${m.option || '?'}\`${m.optionDescription ? ` (${m.optionDescription})` : ''}: ${m.summary}). Proceed on it.`,
-  ownClass: (cls) =>
+  // AISDLC-1446: the context ref links the record to this deny, so the operator digest lists it.
+  ownClass: (cls, questionId) =>
     `decide this yourself: the question is class ${cls} under docs/operations/decision-authority.md, which a session decides by rubric. ` +
-    `Record it with \`${ADD_CMD}\`${cls === '(b)' ? ' plus `--timebox PT10H --autonomous-fallback <id>`' : ''}, then answer and proceed.`,
+    `Record it with \`${ADD_CMD}${questionId ? ` --context-ref question-gate:${questionId}` : ''}\`${cls === '(b)' ? ' plus `--timebox PT10H --autonomous-fallback <id>`' : ''}, then answer and proceed.`,
   rubric: () =>
     'run the ai-sdlc:decision-rubric skill first (problem, options, recommendation, counter-argument), then ask again with its framing. ' +
     'A short yes/no question (option labels of five words or fewer, no descriptions) needs no rubric.',
@@ -291,6 +292,8 @@ const MESSAGES = {
  * @param {object} args
  * @param {object} args.input hook input (`tool_input`, `session_id`, `transcript_path`).
  * @param {string | null} args.role hierarchy role, or null outside the hierarchy.
+ * @param {string | null} [args.sessionName] roster name of the session, recorded so the operator
+ *   digest can message it (AISDLC-1446).
  * @param {(req: object) => object | null} [args.judge] checks 2 and 3; returns the
  *   `cli-judgment question-gate` JSON, or null on failure.
  * @param {object[]} [args.turn] current-turn entries; read from `transcript_path` when absent.
@@ -302,6 +305,7 @@ const MESSAGES = {
 function runQuestionGate({
   input,
   role,
+  sessionName = null,
   judge,
   turn,
   env = process.env,
@@ -317,6 +321,7 @@ function runQuestionGate({
   const base = {
     sessionId,
     role: role || null,
+    ...(sessionName ? { sessionName } : {}),
     questionId: questionId(toolInput, sessionId),
     questionHash: sha256(text),
     questionHead: text.slice(0, 200),
@@ -383,7 +388,7 @@ function runQuestionGate({
       record('own-class', 'abstain', null, 'off');
     } else if (rev.outcome === 'act' && rev.mode === 'enforce' && classOf(rev.decision)) {
       record('own-class', 'deny', rev.basis || null, rev.mode);
-      return deny(MESSAGES.ownClass(classOf(rev.decision)));
+      return deny(MESSAGES.ownClass(classOf(rev.decision), base.questionId));
     } else if (rev.shadow && rev.shadow.outcome === 'act' && classOf(rev.shadow.decision)) {
       record('own-class', 'shadow-would-deny', rev.basis || null, rev.mode);
     } else {

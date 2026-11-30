@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1446
 title: "Every question answered without the operator is shown on screen with a one-press veto"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - governance
@@ -36,10 +36,10 @@ references:
 **Delivery record.** `.ai-sdlc/state/operator-digest/last-delivery.json`: `{ "schema": 1, "deliveredAt": "<ISO-8601>", "entries": <n>, "report": "<path>", "channel": "<name>" }`. One exported reader `lastDigestDelivery(projectRoot)` returns it or `null` on a missing or malformed file; AISDLC-1445 treats `null` or an age over 26 hours as not delivered.
 
 ## Acceptance Criteria
-- [ ] #1 The dispatch tick runs the producer and delivers per the rule above; tested with a fake clock: >= N entries at a window end delivers, fewer waits for the daily time, zero entries delivers nothing.
-- [ ] #2 The report lists every entry since the last delivery with the fields above; reverse on an auto-answer or a check-3 record reverses that DEC (verified with `cli-decisions show`) and marks the entry vetoed only when every step succeeded; reverse on a check-2 entry leaves the matched DEC unchanged and messages the session; a failed step is shown in the report, never marked done.
-- [ ] #3 `N`, the daily time and the channel are read from `.ai-sdlc/decisions-config` with defaults 10, a configured local time, and `pane`; each channel is tested with a recorded fixture.
-- [ ] #4 Each delivery writes the delivery record and `operator-digest --mark`; `lastDigestDelivery` is exported and tested (fresh record, missing file, malformed file).
-- [ ] #5 Planner orientation (`/ai-sdlc:planner` step 3) prints `N delivered, none reviewed` when delivered entries are still unreviewed, and nothing otherwise.
-- [ ] #6 `docs/operations/decision-authority.md` describes the digest and the veto path.
-- [ ] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 The dispatch tick runs the producer and delivers per the rule above; tested with a fake clock: >= N entries at a window end delivers, fewer waits for the daily time, zero entries delivers nothing.
+- [x] #2 The report lists every entry since the last delivery with the fields above; reverse on an auto-answer or a check-3 record reverses that DEC (verified with `cli-decisions show`) and marks the entry vetoed only when every step succeeded; reverse on a check-2 entry leaves the matched DEC unchanged and messages the session; a failed step is shown in the report, never marked done.
+- [x] #3 `N`, the daily time and the channel are read from `.ai-sdlc/decisions-config` with defaults 10, a configured local time, and `pane`; each channel is tested with a recorded fixture.
+- [x] #4 Each delivery writes the delivery record and `operator-digest --mark`; `lastDigestDelivery` is exported and tested (fresh record, missing file, malformed file).
+- [x] #5 Planner orientation (`/ai-sdlc:planner` step 3) prints `N delivered, none reviewed` when delivered entries are still unreviewed, and nothing otherwise.
+- [x] #6 `docs/operations/decision-authority.md` describes the digest and the veto path.
+- [x] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.

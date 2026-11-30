@@ -94,6 +94,7 @@ import process from 'node:process';
 
 import { promoteExpiredDecisions } from '../decisions/escalation-chain.js';
 import { isDecisionCatalogEnabled } from '../decisions/feature-flag.js';
+import { notifyChannel, runDigestProducer } from '../decisions/digest-delivery.js';
 import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
 import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
 import {
@@ -124,6 +125,7 @@ import {
   fetchUsage,
   overrideBudget,
   readKeychainToken,
+  readUsage,
   recordUsage,
   type UsageDeps,
 } from '../hierarchy/budget.js';
@@ -800,6 +802,8 @@ export async function runHierarchyCli(
     boardBackup?: () => void;
     /** Replaces the capability liveness pass the tick runs (tests). */
     capabilityLiveness?: () => void;
+    /** Replaces the operator digest producer the tick runs (tests). */
+    operatorDigest?: () => void;
     /** Replaces the landed-task read of `origin/main` (tests). */
     completedOnMain?: () => ReadonlyMap<string, string> | undefined;
     /** Replaces the usage endpoint and credential reads (tests). */
@@ -1682,6 +1686,26 @@ export async function runHierarchyCli(
                 emit: (event) => emit(event as HierarchyEvent),
                 nextId: () => nextDecisionIdDurable({ workDir: repoRoot }),
                 persist: () => persistDecisionLog({ workDir: repoRoot }),
+              });
+            }),
+          // AISDLC-1446 (RFC-0049 OQ-9): deliver the digest of questions settled without the operator.
+          operatorDigest:
+            extras.operatorDigest ??
+            (() => {
+              const windowResetsAt = readUsage(deps.boardDir).sample?.fiveHour?.resetsAt;
+              runDigestProducer({
+                workDir: repoRoot,
+                now: deps.now(),
+                ...(windowResetsAt ? { windowResetsAt } : {}),
+                channels: {
+                  pane: createPlannerNotifier(
+                    deps.boardDir,
+                    deps.run,
+                    extras.sendBrief,
+                    extras.sendSocket,
+                  ),
+                  notify: notifyChannel((cmd, args) => deps.run(cmd, args)),
+                },
               });
             }),
           // AISDLC-1122: every tick ingests what is new; detached, so the tick never waits.
