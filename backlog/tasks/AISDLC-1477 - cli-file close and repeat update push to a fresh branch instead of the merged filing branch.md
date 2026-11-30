@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1477
 title: "cli-file --close and a repeat --update push to a fresh branch instead of the merged filing branch"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
