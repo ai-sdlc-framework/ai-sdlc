@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0463",
+  "draftSha256": "34c0c765454b715fb8f2fc97c460f32ee84a396b999b8e7c8f597f9b7ac6a56c",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-11-30T17:27:20Z",
+  "entries": [
+    {
+      "id": "fix-landed",
+      "claim": "The prettier fix for DEC-0457.json is on origin/main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline origin/main --grep='format DEC-0457' -1",
+        "output": "f7f371892 fix(ci): format DEC-0457 evidence so format:check passes on main (#3222)",
+        "ranAt": "2026-11-30T17:27:20Z"
+      }
+    },
+    {
+      "id": "format-clean",
+      "claim": "DEC-0457.json passes prettier --check",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "npx prettier --check .ai-sdlc/decisions/evidence/DEC-0457.json",
+        "output": "All matched files use Prettier code style!",
+        "ranAt": "2026-11-30T17:27:20Z"
+      }
+    },
+    {
+      "id": "pr-open",
+      "claim": "PR #3219 (AISDLC-1481) is still open",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3219 --json state --jq .state",
+        "output": "OPEN",
+        "ranAt": "2026-11-30T17:27:20Z"
+      }
+    },
+    {
+      "id": "task",
+      "claim": "AISDLC-1481 is a task on main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1481"
+      }
+    }
+  ]
+}
