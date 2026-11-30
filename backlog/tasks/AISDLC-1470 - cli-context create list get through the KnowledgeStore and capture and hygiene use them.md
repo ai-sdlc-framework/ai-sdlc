@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1470
 title: "cli-context create, list and get go through the KnowledgeStore; context-capture and context-hygiene use them"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
