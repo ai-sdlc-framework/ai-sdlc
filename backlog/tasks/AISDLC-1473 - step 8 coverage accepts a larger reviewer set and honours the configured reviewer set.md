@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1473
 title: "Step 8 coverage accepts a larger reviewer set and honours the configured reviewer set"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
