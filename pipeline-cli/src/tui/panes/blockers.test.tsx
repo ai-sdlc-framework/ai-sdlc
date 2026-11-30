@@ -17,7 +17,6 @@
  * Pattern matches `app.test.tsx` — ink-testing-library + injected hookOpts.
  */
 
-import React from 'react';
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import { render, cleanup } from 'ink-testing-library';
 import { BlockersPane, BLOCKERS_EMPTY_STATE } from './blockers.js';

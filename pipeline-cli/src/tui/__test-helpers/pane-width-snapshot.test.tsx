@@ -48,7 +48,6 @@
  *   - Config Browser (config-browser/pane.tsx)— "⚙ CONFIGURATION"
  */
 
-import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // Pane components

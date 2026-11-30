@@ -6,7 +6,6 @@
  * deterministic.
  */
 
-import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render, cleanup } from 'ink-testing-library';
 

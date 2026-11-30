@@ -8,7 +8,6 @@
  *   - Blockers placeholder shows the OQ-9 affirming empty-state copy
  */
 
-import React from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { render, cleanup } from 'ink-testing-library';
 import { App, handleAppKey } from './app.js';

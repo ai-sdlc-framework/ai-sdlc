@@ -7,7 +7,6 @@
  * router.test.ts).
  */
 
-import React from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { render, cleanup } from 'ink-testing-library';
 import { Box, Text } from 'ink';
