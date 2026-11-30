@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1481
 title: "The planner may run cli-dispatch reenter --executor-round on a PR routed to it"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
