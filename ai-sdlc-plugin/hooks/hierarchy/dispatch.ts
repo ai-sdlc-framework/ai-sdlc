@@ -104,6 +104,8 @@ export interface DispatchState {
   lastReconcileAt?: number;
   /** `.reconcile-wake` mtime the last reconcile accounted for (AISDLC-1379). */
   lastWakeSeen?: number;
+  /** AISDLC-1488: planner reenter requests received during a tick; run when the tick ends. */
+  reenterQueue?: Array<{ sender: string; request: ReenterRequest }>;
   /** Number of in-flight ticks: a slow tick must not overlap the next. */
   ticking: boolean;
 }
@@ -559,6 +561,8 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     }
   } finally {
     state.ticking = false;
+    // AISDLC-1488: a reenter request that arrived during this tick runs now, never inside the reconcile pass.
+    await drainReenterQueue(p, state);
   }
 }
 
@@ -587,16 +591,99 @@ export type Classified =
   | { kind: 'landed'; pr: string; text: string }
   | { kind: 'status'; text: string }
   | { kind: 'planner'; text: string }
+  | { kind: 'reenter'; request: ReenterRequest; text: string }
+  | { kind: 'reenter-refused'; reason: string; text: string }
   | { kind: 'unknown'; text: string };
+
+/** AISDLC-1488: the one-line re-entry request the planner sends the dispatch host. */
+export const REENTER_SHAPE =
+  'reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]';
+
+/** AISDLC-1488: every message shape the host acts on, named in the reply to an unclassified planner message. */
+export const ACCEPTED_SHAPES = [
+  'verdict <task-id> ...',
+  'landed #<pr>',
+  'status ...',
+  'planner: <text>',
+  REENTER_SHAPE,
+].join('; ');
+
+/** A parsed reenter request: `args` are passed to `cli-dispatch reenter` as they are, the target first. */
+export interface ReenterRequest {
+  target: string;
+  args: string[];
+  noteFile?: string;
+}
+
+const ABSOLUTE_PATH = /^(?:\/|[A-Za-z]:[\\/])/;
+
+/**
+ * AISDLC-1488: parse `reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN]
+ * [--note-file <absolute path>]`. Any other token, a second round flag, a repeated flag, a malformed value
+ * or a second line is refused with the reason; nothing free-text is ever passed on.
+ */
+export function parseReenter(
+  text: string,
+): { ok: true; request: ReenterRequest } | { ok: false; reason: string } {
+  const refuse = (reason: string) => ({ ok: false as const, reason });
+  const line = text.trim();
+  if (/[\r\n]/.test(line)) return refuse('the request must be a single line');
+  const tokens = line.split(/\s+/).slice(1);
+  const raw = tokens.shift();
+  if (!raw) return refuse('pass a pull request number or a task id');
+  const pr = /^#?(\d+)$/.exec(raw)?.[1];
+  const target = pr ?? (TASK_ID.exec(raw)?.[0] === raw ? raw : undefined);
+  if (!target) return refuse(`${raw.slice(0, 40)} is not a pull request number or a task id`);
+  const args = [target];
+  const seen = new Set<string>();
+  let noteFile: string | undefined;
+  while (tokens.length > 0) {
+    const flag = tokens.shift()!;
+    const round = flag === '--executor-round' || flag === '--developer-round';
+    if (!round && flag !== '--decision' && flag !== '--note-file') {
+      return refuse(`unknown argument ${flag.slice(0, 40)}`);
+    }
+    const key = round ? 'round' : flag;
+    if (seen.has(key)) {
+      return refuse(
+        round ? 'pass one of --executor-round and --developer-round' : `${flag} given twice`,
+      );
+    }
+    seen.add(key);
+    if (round) {
+      args.push(flag);
+      continue;
+    }
+    const value = tokens.shift();
+    if (flag === '--decision') {
+      if (!value || !/^DEC-\d+$/.test(value)) return refuse('--decision needs a DEC-NNNN id');
+    } else if (!value || !ABSOLUTE_PATH.test(value)) {
+      return refuse('--note-file needs an absolute path');
+    } else {
+      noteFile = value;
+    }
+    args.push(flag, value);
+  }
+  return { ok: true, request: { target, args, ...(noteFile ? { noteFile } : {}) } };
+}
 
 /** AISDLC-1382: an executor's status line, `<TASK-ID> <outcome>, PR <n>, decisions <ids>`. */
 const EXECUTOR_STATUS =
   /^([A-Z][A-Z0-9]*-\d+(?:\.\d+)*)\s+(?:success|failed|failure|parked|blocked|aborted|timeout|iterate-needed)\b/;
 
-/** Classify a message by its text; the sender is recorded for the pane but never trusted for authority. */
+/**
+ * Classify a message by its text. The sender is recorded for the pane; only a `reenter` request also needs it,
+ * since the host runs one only for the roster's planner session (AISDLC-1488).
+ */
 export function classify(text: string): Classified {
   const planner = PLANNER_ADDRESSED.exec(text);
   if (planner) return { kind: 'planner', text: text.slice(planner[0].length) };
+  if (/^reenter(?:\s|$)/.test(text)) {
+    const parsed = parseReenter(text);
+    return parsed.ok
+      ? { kind: 'reenter', request: parsed.request, text }
+      : { kind: 'reenter-refused', reason: parsed.reason, text };
+  }
   if (/^verdict\b/i.test(text)) {
     const id = TASK_ID.exec(text)?.[0];
     if (id) return { kind: 'verdict', taskId: id, text };
@@ -619,6 +706,104 @@ export function stripSenderPrefix(text: string, sender: string): string {
   let out = text;
   while (sender && out.startsWith(`${sender}:`)) out = out.slice(sender.length + 1).trimStart();
   return out;
+}
+
+/** Send one line to a session by name or address; never throws. */
+async function replyTo(p: DispatchPorts, state: DispatchState, to: string, text: string) {
+  const r = await safe(() => p.send({ to, text }));
+  await recordSend(p, state, to, text, ran(r));
+  if (!r.ok) await log(p, `send to ${to} failed`);
+}
+
+/** AISDLC-1488: true when `sender` is the planner: the configured planner name or a planner entry of the roster. */
+export async function isPlannerSender(
+  p: DispatchPorts,
+  state: DispatchState,
+  sender: string,
+): Promise<boolean> {
+  if (!sender || sender === 'unknown') return false;
+  if (sender === state.plannerName) return true;
+  const status = await currentStatus(p, state);
+  return ((status?.rows ?? []) as Any[]).some(
+    (r) => r?.entry?.role === 'planner' && r?.entry?.name === sender,
+  );
+}
+
+/** Exits 0 only when argv[1] is a regular file this process can read. */
+export const READABLE_SCRIPT =
+  "const fs=require('fs');const f=process.argv[1];if(!fs.statSync(f).isFile())process.exit(1);fs.accessSync(f,fs.constants.R_OK)";
+
+async function readable(p: DispatchPorts, file: string): Promise<boolean> {
+  const r = await safe(() => p.runProcess({ command: NODE, args: ['-e', READABLE_SCRIPT, file] }));
+  const v = (r.value ?? {}) as Any;
+  return r.ok && (v.exitCode ?? v.status ?? v.code ?? 0) === 0;
+}
+
+/** Run one accepted reenter request now, holding the tick off, and reply to the sender with the outcome. */
+async function runReenter(
+  p: DispatchPorts,
+  state: DispatchState,
+  sender: string,
+  request: ReenterRequest,
+): Promise<void> {
+  state.ticking = true;
+  try {
+    p.binDir = await readBinDir(p.runProcess, state.boardDir, state.projectDir);
+    const r = await runCli(p, DISPATCH_BIN, ['reenter', ...request.args, ...boardArgs(state)]);
+    const last = r.stdout.trim().split('\n').filter(Boolean).pop() ?? '';
+    const err = r.stderr.trim();
+    const outcome = r.ok
+      ? `${last || 'no output'}${err ? ` (${err.split('\n')[0]})` : ''}`
+      : err || last || `exit code ${String(r.code)}`;
+    await replyTo(
+      p,
+      state,
+      sender,
+      `reenter ${request.target} ${r.ok ? 'ran' : 'failed'}: ${outcome}`.slice(0, 800),
+    );
+    note(state, `reenter ${request.target} for ${sender}: ${r.ok ? 'ran' : 'failed'}`);
+  } finally {
+    state.ticking = false;
+  }
+}
+
+/** Run the reenter requests that waited for a tick to end. */
+export async function drainReenterQueue(p: DispatchPorts, state: DispatchState): Promise<void> {
+  while (!state.ticking && state.reenterQueue?.length) {
+    const next = state.reenterQueue.shift()!;
+    await runReenter(p, state, next.sender, next.request);
+  }
+}
+
+/**
+ * AISDLC-1488: act on a `reenter` request. Only the planner session may send one; a request from anyone else,
+ * a malformed one or an unreadable `--note-file` is refused back to the sender. During a tick the request
+ * waits for the tick to end, so it never runs inside a reconcile pass.
+ */
+async function handleReenter(
+  p: DispatchPorts,
+  state: DispatchState,
+  sender: string,
+  c: Extract<Classified, { kind: 'reenter' | 'reenter-refused' }>,
+): Promise<void> {
+  const refuse = async (reason: string) => {
+    await replyTo(p, state, sender, `reenter refused: ${reason}. Accepted: ${REENTER_SHAPE}`);
+    note(state, `reenter from ${sender} refused`);
+  };
+  if (!(await isPlannerSender(p, state, sender))) {
+    return refuse(`only the planner session (${state.plannerName}) may send it, not ${sender}`);
+  }
+  if (c.kind === 'reenter-refused') return refuse(c.reason);
+  const { request } = c;
+  if (request.noteFile && !(await readable(p, request.noteFile))) {
+    return refuse(`--note-file ${request.noteFile} is not a readable file`);
+  }
+  if (state.ticking) {
+    (state.reenterQueue ??= []).push({ sender, request });
+    note(state, `reenter ${request.target} for ${sender} waits for the tick`);
+    return;
+  }
+  await runReenter(p, state, sender, request);
 }
 
 /** Consume one message. Returns the label the hook reports as consumed; never prompts the model. */
@@ -655,10 +840,23 @@ export async function handleMessage(
     case 'status':
       note(state, `status from ${sender}: ${c.text.slice(0, 80)}`);
       break;
+    case 'reenter':
+    case 'reenter-refused':
+      await handleReenter(p, state, sender, c);
+      break;
     default: {
       // Not a shape the tables know: write it for the planner instead of prompting the model.
       const id = TASK_ID.exec(text)?.[0] ?? 'UNKNOWN';
       await escalate(p, state, id, `unclassified message from ${sender}: ${text.slice(0, 300)}`);
+      // AISDLC-1488: tell the planner at once that nothing ran, and what the host would have run.
+      if (await isPlannerSender(p, state, sender)) {
+        await replyTo(
+          p,
+          state,
+          sender,
+          `not acted on: the dispatch host runs only these message shapes: ${ACCEPTED_SHAPES}`,
+        );
+      }
     }
   }
   await refreshPane(p, state);

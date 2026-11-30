@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ACCEPTED_SHAPES,
   classify,
   deliverRotateRequests,
   newDispatchState,
@@ -25,10 +26,17 @@ const EMPTY_TICK = { blockers: [], ingested: [], verdicts: [], escalations: [], 
 
 function setup(
   tickResult: unknown = EMPTY_TICK,
-  opts: { binDir?: string; tickFails?: boolean } = {},
+  opts: {
+    binDir?: string;
+    tickFails?: boolean;
+    status?: unknown;
+    unreadable?: string[];
+    reenter?: { exitCode: number; stdout?: string; stderr?: string };
+    boardDir?: string;
+  } = {},
   failSubs: Set<string> = new Set(),
 ) {
-  const handlers = registerStrict({});
+  const handlers = registerStrict(opts.boardDir ? { boardDir: opts.boardDir } : {});
   const kv = new Map<string, any>();
   let timer: (() => Promise<void>) | undefined;
   const runs: string[][] = [];
@@ -88,6 +96,9 @@ function setup(
         const sub = a[2];
         if (a[1] === '-e' && String(a[2]).includes('.binDir'))
           return { exitCode: 0, stdout: opts.binDir ?? '' };
+        if (a[1] === '-e' && String(a[2]).includes('R_OK'))
+          return { exitCode: opts.unreadable?.includes(a[3]) ? 1 : 0, stdout: '' };
+        if (sub === 'reenter' && opts.reenter) return { stdout: '', stderr: '', ...opts.reenter };
         if (typeof sub === 'string' && failSubs.has(sub))
           return { exitCode: 1, stdout: '', stderr: `${sub} exploded\n  at x` };
         if (sub === 'tick' && failTick)
@@ -97,7 +108,7 @@ function setup(
             ? { exitCode: 0, stdout: '' }
             : { exitCode: 0, stdout: JSON.stringify(tickOut) };
         }
-        if (sub === 'status') return { exitCode: 0, stdout: JSON.stringify(STATUS) };
+        if (sub === 'status') return { exitCode: 0, stdout: JSON.stringify(opts.status ?? STATUS) };
         if (sub === 'escalation-file')
           return { exitCode: 0, stdout: '{"file":"/b/escalations/x.json"}' };
         return { exitCode: 0, stdout: '[]' };
@@ -683,5 +694,237 @@ describe('heartbeat reports the last tick result (AISDLC-1358)', () => {
     await s.start();
     await s.timer();
     expect(s.argvs.some((a) => a[1] === 'pipeline-cli/bin/cli-hierarchy.mjs')).toBe(true);
+  });
+});
+
+describe('reenter request from the planner (AISDLC-1488)', () => {
+  const reenterRuns = (s: ReturnType<typeof setup>) =>
+    s.argvs.filter((a) => a[1]?.endsWith('cli-dispatch.mjs') && a[2] === 'reenter');
+
+  it('classifies each flag form of the documented grammar', () => {
+    const args = (t: string) => {
+      const c = classify(t);
+      return c.kind === 'reenter' ? c.request.args : c;
+    };
+    expect(args('reenter 3219')).toEqual(['3219']);
+    expect(args('reenter #3216 --executor-round')).toEqual(['3216', '--executor-round']);
+    expect(args('reenter AISDLC-1481 --developer-round')).toEqual([
+      'AISDLC-1481',
+      '--developer-round',
+    ]);
+    expect(args('reenter 3203 --decision DEC-0462')).toEqual(['3203', '--decision', 'DEC-0462']);
+    expect(
+      args('reenter 3223 --developer-round --note-file /tmp/ruling.md --decision DEC-1'),
+    ).toEqual([
+      '3223',
+      '--developer-round',
+      '--note-file',
+      '/tmp/ruling.md',
+      '--decision',
+      'DEC-1',
+    ]);
+    const c = classify('reenter 3223 --note-file /tmp/n.md');
+    expect(c.kind === 'reenter' && c.request.noteFile).toBe('/tmp/n.md');
+  });
+
+  it('refuses a malformed request in classify with the reason', () => {
+    const reason = (t: string) => {
+      const c = classify(t);
+      return c.kind === 'reenter-refused' ? c.reason : c.kind;
+    };
+    expect(reason('reenter')).toMatch(/pull request number or a task id/);
+    expect(reason('reenter main')).toMatch(/not a pull request number/);
+    expect(reason('reenter 12 --note fix it')).toBe('unknown argument --note');
+    expect(reason('reenter 12 --executor-round --developer-round')).toMatch(/pass one of/);
+    expect(reason('reenter 12 --decision DEC-1 --decision DEC-2')).toBe('--decision given twice');
+    expect(reason('reenter 12 --decision later')).toMatch(/DEC-NNNN/);
+    expect(reason('reenter 12 --note-file notes/r.md')).toMatch(/absolute path/);
+    expect(reason('reenter 12 --note-file')).toMatch(/absolute path/);
+    expect(reason('reenter 12\nand also this')).toMatch(/single line/);
+    expect(classify('reentered the queue').kind).toBe('unknown');
+  });
+
+  it('runs cli-dispatch reenter with exactly the request arguments and the board dir, and replies', async () => {
+    const s = setup(EMPTY_TICK, {
+      reenter: { exitCode: 0, stdout: '{"ok":true,"kind":"manifest","taskId":"AISDLC-9"}\n' },
+      boardDir: '/b/dispatch',
+    });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    const r = await s.receive(
+      'planner',
+      'reenter 3223 --developer-round --note-file /tmp/ruling.md --decision DEC-0462',
+    );
+    expect(r).toEqual({ consumed: 'hierarchy:reenter' });
+    const run = reenterRuns(s);
+    expect(run).toHaveLength(1);
+    expect(run[0]!.slice(2)).toEqual([
+      'reenter',
+      '3223',
+      '--developer-round',
+      '--note-file',
+      '/tmp/ruling.md',
+      '--decision',
+      'DEC-0462',
+      '--board-dir',
+      '/b/dispatch',
+    ]);
+    expect(sends(s)).toEqual([
+      {
+        to: 'planner',
+        text: 'reenter 3223 ran: {"ok":true,"kind":"manifest","taskId":"AISDLC-9"}',
+      },
+    ]);
+    expect((await s.render()).text).toContain('reenter 3223 for planner: ran');
+    expect(submits(s)).toHaveLength(0);
+  });
+
+  it('replies with the refusal or error text of the CLI', async () => {
+    const s = setup(EMPTY_TICK, {
+      reenter: { exitCode: 1, stderr: 'cli-dispatch reenter: loop guard: rebase@abc x2\n' },
+    });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('planner', 'reenter 3219 --executor-round');
+    expect(sends(s)).toEqual([
+      {
+        to: 'planner',
+        text: 'reenter 3219 failed: cli-dispatch reenter: loop guard: rebase@abc x2',
+      },
+    ]);
+    expect((await s.render()).text).toContain('reenter 3219 for planner: failed');
+  });
+
+  it('accepts the planner by its roster entry when the name differs from plannerName', async () => {
+    const status = {
+      ...STATUS,
+      rows: [
+        ...STATUS.rows,
+        { entry: { role: 'planner', name: 'ai-sdlc-planner' }, state: 'busy' },
+      ],
+    };
+    const s = setup(EMPTY_TICK, {
+      status,
+      reenter: {
+        exitCode: 0,
+        stdout: '{"ok":true,"kind":"machine"}',
+        stderr: 'cli-dispatch reenter: --developer-round ignored\nmore',
+      },
+    });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('ai-sdlc-planner', 'reenter 3216 --developer-round');
+    expect(reenterRuns(s)).toHaveLength(1);
+    expect(sends(s)).toEqual([
+      {
+        to: 'ai-sdlc-planner',
+        text: 'reenter 3216 ran: {"ok":true,"kind":"machine"} (cli-dispatch reenter: --developer-round ignored)',
+      },
+    ]);
+  });
+
+  it('refuses a request from any other sender and tells that sender', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('executor-alpha', 'reenter 3216 --executor-round');
+    expect(reenterRuns(s)).toHaveLength(0);
+    const out = sends(s);
+    expect(out).toHaveLength(1);
+    expect(out[0].to).toBe('executor-alpha');
+    expect(out[0].text).toMatch(/^reenter refused: only the planner session \(planner\)/);
+    expect(s.runs.some((a) => a[1] === 'escalation-file')).toBe(false);
+  });
+
+  it('refuses an unknown flag and a relative or unreadable note file back to the planner', async () => {
+    const s = setup(EMPTY_TICK, { unreadable: ['/tmp/missing.md'] });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('planner', 'reenter 3216 --push-only');
+    await s.receive('planner', 'reenter 3216 --note-file ruling.md');
+    await s.receive('planner', 'reenter 3216 --note-file /tmp/missing.md');
+    expect(reenterRuns(s)).toHaveLength(0);
+    const texts = sends(s).map((a: any) => `${a.to}|${a.text}`);
+    expect(texts).toEqual([
+      expect.stringMatching(
+        /^planner\|reenter refused: unknown argument --push-only\. Accepted: reenter </,
+      ),
+      expect.stringMatching(/^planner\|reenter refused: --note-file needs an absolute path/),
+      expect.stringMatching(
+        /^planner\|reenter refused: --note-file \/tmp\/missing\.md is not a readable/,
+      ),
+    ]);
+  });
+
+  it('never runs inside a tick: a request during a tick waits and runs when the tick ends', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    const run = s.$.process.run;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let order: string[] = [];
+    s.$.process.run = vi.fn(async (a: string[]) => {
+      if (a[2] === 'reconcile') {
+        order.push('reconcile');
+        await gate;
+      }
+      if (a[2] === 'reenter') order.push('reenter');
+      return run(a);
+    });
+    order = [];
+    const ticking = s.timer();
+    await flush();
+    expect(order).toEqual(['reconcile']);
+    await s.receive('planner', 'reenter 3203 --decision DEC-0462');
+    expect(order).toEqual(['reconcile']);
+    expect((await s.render()).text).toContain('waits for the tick');
+    release();
+    await ticking;
+    expect(order).toEqual(['reconcile', 'reenter']);
+  });
+
+  it('a tick that fires while a reenter runs is skipped', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    const run = s.$.process.run;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    s.$.process.run = vi.fn(async (a: string[]) => {
+      if (a[2] === 'reenter') await gate;
+      return run(a);
+    });
+    const pending = s.receive('planner', 'reenter 3203');
+    await flush();
+    const before = s.runs.filter((a) => a[1] === 'tick').length;
+    await s.timer();
+    expect(s.runs.filter((a) => a[1] === 'tick').length).toBe(before);
+    release();
+    await pending;
+  });
+
+  it('tells the planner an unclassified message was not acted on, besides the escalation file', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('planner', 'please reenter 3219 with an executor round');
+    expect(s.runs.some((a) => a[1] === 'escalation-file')).toBe(true);
+    const out = sends(s);
+    expect(out).toHaveLength(2);
+    expect(out[1]).toEqual({
+      to: 'planner',
+      text: `not acted on: the dispatch host runs only these message shapes: ${ACCEPTED_SHAPES}`,
+    });
+    expect(ACCEPTED_SHAPES).toContain('reenter <pr|task-id>');
+    s.$.session.send.mockClear();
+    await s.receive('executor-alpha', 'what is AISDLC-3 doing');
+    expect(sends(s)).toHaveLength(1);
   });
 });

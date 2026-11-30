@@ -117,6 +117,13 @@ without the operator) wait for a reverse or OK; it prints nothing otherwise.
 2. Edit the brief with the operator; the `dispatchBrief` YAML block is what dispatch reads.
 3. When confirmed: `node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --rfc RFC-NNNN --notify`.
 
+**Re-entering a PR.** `cli-dispatch reenter` runs only in the dispatch session. To have it run, `SendMessage` the
+dispatch session exactly one line:
+`reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]`.
+Write a note (a ruling, say) to a file under the board directory or the temp directory and pass its absolute path;
+any other flag is refused. The dispatch host replies with the result, the refusal or the error. Any other wording is
+not run: it becomes an escalation file and a reply naming the accepted shapes.
+
 Messages never carry assignments. Summarize the roster, briefs and decisions in a few lines and wait for direction.
 
 ## Context and handoff
