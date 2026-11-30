@@ -131,6 +131,40 @@ beforeEach(() => {
 afterEach(() => removeFixtureDir(tmp));
 
 describe('ephemeral executors in the tick', () => {
+  it('downs gone entries so their slots spawn queued claims (AISDLC-1487 AC2)', async () => {
+    writeRoster(board, {
+      schemaVersion: 'v1',
+      sessions: [entry('AISDLC-1402'), entry('AISDLC-1446'), entry('AISDLC-1483')],
+    });
+    for (const id of ['AISDLC-1', 'AISDLC-2', 'AISDLC-3']) queue(id);
+    const gone = new Set(['ai-sdlc-executor-aisdlc-1402', 'ai-sdlc-executor-aisdlc-1446']);
+    const r = await runDispatchTick(
+      deps({
+        ephemeral: {
+          ...deps().ephemeral!,
+          cap: () => 3,
+          sessionGone: (e) => gone.has(e.name),
+        },
+      }),
+    );
+    expect(downs).toEqual([...gone]);
+    expect(r.ephemeral?.downed.map((d) => [d.taskId, d.why])).toEqual([
+      ['AISDLC-1402', 'gone'],
+      ['AISDLC-1446', 'gone'],
+    ]);
+    expect(spawns).toEqual(['AISDLC-1', 'AISDLC-2']);
+    expect(readRosterChecked(board).roster.sessions.map((s) => s.taskId)).toEqual(['AISDLC-1483']);
+  });
+
+  it('never downs a live entry (AISDLC-1487 AC3)', async () => {
+    writeRoster(board, { schemaVersion: 'v1', sessions: [entry('AISDLC-1483')] });
+    const r = await runDispatchTick(
+      deps({ ephemeral: { ...deps().ephemeral!, sessionGone: () => false } }),
+    );
+    expect(downs).toEqual([]);
+    expect(r.ephemeral?.downed ?? []).toEqual([]);
+  });
+
   it('downs the executor of a verdict recorded this tick and removes its roster entry', async () => {
     writeRoster(board, { schemaVersion: 'v1', sessions: [entry('AISDLC-71')] });
     verdictAt('AISDLC-71', clock - MIN);

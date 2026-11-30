@@ -1,9 +1,9 @@
 /**
  * The dispatch tick's ephemeral-executor steps (RFC-0059, AISDLC-1074).
  *
- * Order within a tick: down every finished executor, reap orphaned sessions and crashed
- * claims, then spawn one executor per eligible claim up to the cap, so the cap frees before
- * it is consumed. A static roster entry (no `taskId`) is never touched here.
+ * Order within a tick: down every finished executor and every executor whose session is gone
+ * (AISDLC-1487), reap orphaned sessions and crashed claims, then spawn one executor per eligible
+ * claim up to the cap, so the cap frees before it is consumed. A static roster entry (no `taskId`) is never touched here.
  *
  * AISDLC-1417: teardown has one owner, {@link downFinishedExecutors}. It is level-triggered
  * from durable facts (the roster, the verdict files, the inflight manifests) and runs on
@@ -27,18 +27,23 @@ export interface EphemeralDeps {
   spawn: (taskId: string) => Promise<void>;
   /** Kills unrostered spawned-executor tmux sessions; returns the names reaped (AISDLC-1117). */
   reapOrphans?: () => string[];
+  /** True when a rostered executor's tmux session no longer exists (AISDLC-1487). */
+  sessionGone?: (entry: RosterEntry) => boolean;
   /** Maximum number of live dynamic executors, given how many are live now (the load headroom counts them). */
   cap: (live?: number) => number;
   /** Open task PRs and their limit (AISDLC-1189); absent means no limit. */
   openPrs?: () => OpenPrState;
 }
 
+/** Why the tick downed an executor: its verdict, surplus above the cap, or its session is gone. */
+export type DownReason = 'verdict' | 'surplus' | 'gone';
+
 /** What the ephemeral steps did this tick. */
 export interface EphemeralReport {
   downed: {
     name: string;
     taskId: string;
-    why: 'verdict' | 'surplus';
+    why: DownReason;
     ok: boolean;
     reason?: string;
   }[];
@@ -74,7 +79,7 @@ export function isEphemeralWorker(boardDir: string, worker: string): boolean {
 async function downOne(
   deps: EphemeralDeps,
   entry: RosterEntry,
-  why: 'verdict' | 'surplus',
+  why: DownReason,
   out: EphemeralReport,
 ): Promise<void> {
   let r: { ok: boolean; reason?: string };
@@ -135,6 +140,23 @@ export async function downFinishedExecutors(
   for (const entry of live) {
     if (inflight.some((i) => i.workerId === entry.name || i.taskId === entry.taskId)) continue;
     if (finishedAt(entry, verdicts) !== undefined) await downOne(deps, entry, 'verdict', out);
+  }
+}
+
+/**
+ * AISDLC-1487: down every rostered dynamic executor whose tmux session no longer exists, so a
+ * dead entry never holds a spawn slot. The down returns any inflight manifest it held to the
+ * queue. A session that exists (live, or tagged with another board's dir) is never touched.
+ */
+export async function downGoneExecutors(
+  boardDir: string,
+  deps: EphemeralDeps,
+  out: EphemeralReport,
+): Promise<void> {
+  if (!deps.sessionGone) return;
+  for (const entry of dynamicExecutors(boardDir)) {
+    if (out.downed.some((d) => d.name === entry.name && d.ok)) continue;
+    if (deps.sessionGone(entry)) await downOne(deps, entry, 'gone', out);
   }
 }
 

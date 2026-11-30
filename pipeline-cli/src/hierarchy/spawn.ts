@@ -183,6 +183,15 @@ export function sweepOrphanExecutorSessions(deps: HierarchyDeps): {
   return { reaped, skipped };
 }
 
+/**
+ * AISDLC-1487: true when a rostered executor's tmux session no longer exists, the fact
+ * `cli-hierarchy status` prints as `(gone)`. A session that exists is never gone, whether it is
+ * live or tagged with another board's dir, so the tick never downs a session it does not own.
+ */
+export function executorSessionGone(deps: HierarchyDeps, entry: RosterEntry): boolean {
+  return !hasSession(deps.run, entry.tmuxSession);
+}
+
 /** {@link sweepOrphanExecutorSessions}, returning the names reaped. */
 export function reapOrphanExecutorSessions(deps: HierarchyDeps): string[] {
   return sweepOrphanExecutorSessions(deps).reaped;
