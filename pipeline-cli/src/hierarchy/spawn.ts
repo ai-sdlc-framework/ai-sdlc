@@ -14,7 +14,7 @@ import { readNvmrc } from './node-pin.js';
 import { rosterProject } from './peer-guard.js';
 import { readRosterChecked, writeRoster } from './roster.js';
 import { listInflight } from './inflight.js';
-import { hasSession, killSession, listSessionNames, sessionBoardTag } from './tmux.js';
+import { hasSession, killSession, listSessionNames, sessionBoardTag, tmuxRun } from './tmux.js';
 import type { HierarchyDeps, RosterEntry } from './types.js';
 import { launchSession, resolveProfile, ROLE_PROMPT, withProfile } from './up.js';
 import {
@@ -187,9 +187,13 @@ export function sweepOrphanExecutorSessions(deps: HierarchyDeps): {
  * AISDLC-1487: true when a rostered executor's tmux session no longer exists, the fact
  * `cli-hierarchy status` prints as `(gone)`. A session that exists is never gone, whether it is
  * live or tagged with another board's dir, so the tick never downs a session it does not own.
+ * Only tmux's clean "absent" answer (exit 1: no such session, or no server) counts as gone. A
+ * timed-out probe (AISDLC-1255), a runner that could not start tmux, or any other status is
+ * inconclusive and reads as not gone, so a stalled tmux server never tears down live work.
  */
 export function executorSessionGone(deps: HierarchyDeps, entry: RosterEntry): boolean {
-  return !hasSession(deps.run, entry.tmuxSession);
+  const r = tmuxRun(deps.run, ['has-session', '-t', `=${entry.tmuxSession}`]);
+  return r.status === 1 && r.timedOut !== true;
 }
 
 /** {@link sweepOrphanExecutorSessions}, returning the names reaped. */

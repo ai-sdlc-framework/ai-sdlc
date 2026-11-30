@@ -314,6 +314,21 @@ describe('gone executor sessions (AISDLC-1487)', () => {
     expect(executorSessionGone(deps, entry)).toBe(true);
   });
 
+  it('a timed-out or failed probe is not gone, so a stalled tmux never tears down live work', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
+    const entry = readRoster(deps.boardDir).sessions[0]!;
+    const probe = (result: ReturnType<HierarchyDeps['run']>): HierarchyDeps => ({
+      ...deps,
+      run: (f, a, o) => (a[0] === 'has-session' ? result : deps.run(f, a, o)),
+    });
+    const timedOut = probe({ status: 124, stdout: '', stderr: '', timedOut: true });
+    expect(executorSessionGone(timedOut, entry)).toBe(false);
+    const flagged = probe({ status: 1, stdout: '', stderr: '', timedOut: true });
+    expect(executorSessionGone(flagged, entry)).toBe(false);
+    const noSpawn = probe({ status: null, stdout: '', stderr: 'spawn tmux ENOENT' });
+    expect(executorSessionGone(noSpawn, entry)).toBe(false);
+  });
+
   it('a session tagged with another board dir is never gone (AC3)', async () => {
     await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
     const entry = readRoster(deps.boardDir).sessions[0]!;

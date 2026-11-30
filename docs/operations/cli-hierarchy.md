@@ -952,7 +952,8 @@ session no longer exists (the entry `status` prints as `(gone)`), verdict or not
 never holds a spawn slot. The down returns any inflight manifest the entry held to the queue, as
 `cli-hierarchy down` does, and the tick result lists it under `downed` with `why: 'gone'`. A session
 that exists is never downed by this rule: a live session, and one tagged with another board's dir,
-stay. No timer or setting applies; the next spawn step on the same tick uses the freed slots.
+stay. Only tmux's clean "no such session" answer counts as gone: a timed-out or failed probe
+(a stalled tmux server) leaves the entry in place. No timer or setting applies; the next spawn step on the same tick uses the freed slots.
 With the variable set, `executor-start` claims only that task, exits `1` naming the reason
 when it is not claimable (or the board is held), and refuses `--wait`.
 
