@@ -41,7 +41,6 @@ spec:
       - mark-ready-after-codeql
       - land-eligible-prs
   constraints:
-    maxFilesPerChange: 15
     requireTests: true
     blockedPaths:
       # OpenCode governance + config (AISDLC-660): the agent-writable worktree
