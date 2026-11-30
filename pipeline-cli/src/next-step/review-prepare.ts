@@ -34,7 +34,13 @@ import type { ReviewerType, ReviewerVerdict } from '../types.js';
 import { computeRequiredReviewers } from '../attestation/review-coverage.js';
 import { writeRunFile } from './init.js';
 import { startStagedRound } from './staged-round.js';
-import type { NextStepContext, NextStepState, ReviewRoundState, SpawnedReviewer } from './types.js';
+import type {
+  NextStepContext,
+  NextStepState,
+  ReviewRoundState,
+  ReviewedPaths,
+  SpawnedReviewer,
+} from './types.js';
 
 /** Names the deterministic classifier emits (RFC-0010 §12). */
 export type ClassifierName = 'testing' | 'critic' | 'security';
@@ -273,6 +279,13 @@ export async function prepareReview(
   const reviewRound = built.roundPlan?.round ?? round;
   writeRunFile(ctx, 'pr-diff.txt', built.diff);
   const pathsFile = writeRunFile(ctx, 'pr-files.txt', built.changedFiles.join('\n') + '\n');
+  // AISDLC-1471: the coverage gate classifies the same list Step 7 did.
+  const reviewedPaths: ReviewedPaths = {
+    headSha: built.headSha ?? '',
+    paths: built.changedFiles,
+    requireThree: built.reviewerSet?.reason === 'config:require-three',
+    ...(built.securityAlways !== undefined ? { securityAlways: built.securityAlways } : {}),
+  };
 
   // AISDLC-947: on a resume, the patch id decides what reviews. Only the first round is covered;
   // a later round follows a developer fix and reviews as before.
@@ -295,6 +308,7 @@ export async function prepareReview(
         spawned: [],
         autoApproved: verdicts.map((v) => ({ agent: String(v.agentId), reviewedSha })),
         headSha: head.stdout.trim(),
+        reviewedPaths,
         nonce: '',
         harnessNote: `${built.harnessNote}; ${resumeDecision.note}`,
         classifier: { reviewers: [], confidence: 1, fellOpen: false },
@@ -370,6 +384,7 @@ export async function prepareReview(
     spawned: [],
     autoApproved: [],
     headSha,
+    reviewedPaths,
     nonce: '',
     harnessNote,
     classifier: {

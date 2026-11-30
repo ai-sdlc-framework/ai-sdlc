@@ -669,7 +669,7 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
   it('turns a resumed round with only correctness-reviewer into CHANGES_REQUESTED naming security', async () => {
     h = makeHarness();
     state = makeState(h.root);
-    h.runner.on(/^git diff --name-only/, ok('src/a.ts\n'));
+    h.runner.on(/^git -c core\.quotePath=false diff --name-only -z /, ok('src/a.ts\0'));
     const verdict = await aggregateRound(
       [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
       '',
@@ -686,12 +686,12 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
   it('reports both sets when coverage is short (AISDLC-1229)', async () => {
     h = makeHarness();
     state = makeState(h.root);
-    h.runner.on(/^git diff --name-only/, ok('src/a.ts\n'));
+    h.runner.on(/^git -c core\.quotePath=false diff --name-only -z /, ok('src/a.ts\0'));
     const verdict = await aggregateRound(
       [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
       '',
     );
-    const sets = { ran: [] as string[], required: [] as string[] };
+    const sets = { ran: [] as string[], required: [] as string[], requirement: '' };
     await enforceReviewerCoverage(h.ctx, state, verdict, sets);
     expect(sets.ran).toContain('correctness-reviewer');
     expect(sets.required).toEqual(['correctness-reviewer', 'security-reviewer']);
@@ -704,7 +704,7 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
     async (path) => {
       h = makeHarness();
       state = makeState(h.root);
-      h.runner.on(/^git diff --name-only/, ok(`${path}\n`));
+      h.runner.on(/^git -c core\.quotePath=false diff --name-only -z /, ok(`${path}\0`));
       const verdict = await aggregateRound(
         [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
         '',
@@ -721,9 +721,9 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
   it('still requires security on a docs round when the base sets securityReview: always', async () => {
     h = makeHarness();
     state = makeState(h.root);
-    h.runner.on(/^git diff --name-only/, ok('docs/readme.md\n'));
+    h.runner.on(/^git -c core\.quotePath=false diff --name-only -z /, ok('docs/readme.md\0'));
     h.runner.on(
-      /^git show origin\/.*:\.ai-sdlc\/review-config\.yaml$/,
+      /^git show refs\/remotes\/origin\/.*:\.ai-sdlc\/review-config\.yaml$/,
       ok('securityReview: always\n'),
     );
     const verdict = await aggregateRound(
@@ -737,7 +737,7 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
   it('leaves a fully covered round approved', async () => {
     h = makeHarness();
     state = makeState(h.root);
-    h.runner.on(/^git diff --name-only/, ok('docs/readme.md\n'));
+    h.runner.on(/^git -c core\.quotePath=false diff --name-only -z /, ok('docs/readme.md\0'));
     const verdict = await aggregateRound(
       [
         { agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] },

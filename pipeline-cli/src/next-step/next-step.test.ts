@@ -338,7 +338,11 @@ describe('happy path', () => {
   });
 
   it('iterates a resumed round whose only approval leaves a required reviewer uncovered (AISDLC-1197)', async () => {
-    h.runner.on(/^git diff --name-only/, { code: 0, stdout: 'src/a.ts\n', stderr: '' });
+    h.runner.on(/^git -c core\.quotePath=false diff --name-only -z /, {
+      code: 0,
+      stdout: 'src/a.ts\0',
+      stderr: '',
+    });
     const base = deps();
     const { instructions } = await drive({
       ...base,

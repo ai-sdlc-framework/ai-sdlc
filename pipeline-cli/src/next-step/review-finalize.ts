@@ -24,10 +24,10 @@ import {
   reviewerSetThreeAt,
   securityReviewAlwaysAt,
 } from '../attestation/review-coverage.js';
-import { resolveTargetBranch } from '../steps/02-compute-branch.js';
+import { readReviewChangedFiles, reviewBaseRef } from '../steps/07-build-review-prompts.js';
 import { nonceMarkerLiteral } from '../attestation/harness-transcript.js';
 import { writeRunFile } from './init.js';
-import type { NextStepContext, NextStepState } from './types.js';
+import type { NextStepContext, NextStepState, ReviewedPaths } from './types.js';
 import { DEFAULT_HARNESS } from '../harness-defaults.js';
 
 /** What the model reports for one reviewer. */
@@ -519,11 +519,11 @@ export async function finalizeReview(
   const verdict = await aggregateRound(verdicts, review.harnessNote);
   await attachVerdictRecordDraft(ctx, state, verdict, tiers);
   // A staged round (RFC-0052) covers correctness through its synthesizer, not a named reviewer.
-  const sets: CoverageSets = { ran: [], required: [] };
+  const sets: CoverageSets = { ran: [], required: [], requirement: '' };
   const missing = review.staged ? [] : await enforceReviewerCoverage(ctx, state, verdict, sets);
   if (missing.length > 0)
     warnings.push(
-      `coverage short: ran ${sets.ran.join(', ') || 'none'}; required ${sets.required.join(', ')}; ` +
+      `coverage short: ran ${sets.ran.join(', ') || 'none'}; required ${sets.required.join(', ')} (${sets.requirement}); ` +
         `missing ${missing.join(', ')}; not approved`,
     );
   if (review.staged?.verdict) verdict.stagedAdvisory = review.staged.verdict;
@@ -532,9 +532,53 @@ export async function finalizeReview(
 }
 
 /**
+ * AISDLC-1471: the changed-path list the coverage gate classifies. It is the list Step 7 read for
+ * this round (`state.review.reviewedPaths`), so the gate requires the set for the diff the
+ * reviewers saw. Only when HEAD has moved since Step 7 is the list read again, through Step 7's
+ * own helper (same fully qualified base ref, flags and worktree). An unreadable HEAD (a stale
+ * `worktreePath`) cannot show a move, so the reviewed list stands. `securityAlways` (AISDLC-1468)
+ * is Step 7's base-branch read when it recorded one, else read here from the same fully qualified
+ * base ref (fails closed).
+ */
+export async function gateChangedPaths(
+  ctx: NextStepContext,
+  state: NextStepState,
+): Promise<ReviewedPaths & { securityAlways: boolean }> {
+  const reviewed = state.review?.reviewedPaths;
+  const base = reviewBaseRef(ctx.workDir);
+  const securityAlways = async (): Promise<boolean> =>
+    reviewed?.securityAlways ??
+    (await securityReviewAlwaysAt(ctx.runner, state.worktreePath, base));
+  // AISDLC-1473: the configured `reviewerSet: three` (env, then base-branch config). It can only
+  // add reviewers to what Step 7 recorded.
+  const requireThree = async (): Promise<boolean> =>
+    reviewed?.requireThree === true ||
+    (await reviewerSetThreeAt(ctx.runner, state.worktreePath, base, ctx.env));
+  const head = await ctx.runner('git', ['rev-parse', 'HEAD'], {
+    cwd: state.worktreePath,
+    allowFailure: true,
+  });
+  const current = head.code === 0 ? head.stdout.trim() : '';
+  if (reviewed && reviewed.headSha !== '' && (current === '' || current === reviewed.headSha)) {
+    return {
+      ...reviewed,
+      requireThree: await requireThree(),
+      securityAlways: await securityAlways(),
+    };
+  }
+  const paths = await readReviewChangedFiles(ctx.runner, state.worktreePath, base);
+  return {
+    headSha: current,
+    paths,
+    requireThree: await requireThree(),
+    securityAlways: await securityAlways(),
+  };
+}
+
+/**
  * RFC-0061 Phase 1 (Step 8): on APPROVED, attach the verdict record draft. The reviewer set the
- * policy requires is computed by the shared coverage rule over the touched paths. Never throws:
- * the v6 envelope path still gates during the shadow phase.
+ * policy requires is computed by the shared coverage rule over the paths Step 7 classified
+ * ({@link gateChangedPaths}). Never throws: the v6 envelope path still gates during the shadow phase.
  */
 export async function attachVerdictRecordDraft(
   ctx: NextStepContext,
@@ -544,25 +588,17 @@ export async function attachVerdictRecordDraft(
 ): Promise<void> {
   if (!verdict.approved) return;
   try {
-    const diff = await ctx.runner(
-      'git',
-      ['diff', '--name-only', `origin/${resolveTargetBranch(ctx.workDir)}...HEAD`],
-      { cwd: state.worktreePath, allowFailure: true },
-    );
-    const changedPaths =
-      diff.code === 0 ? diff.stdout.split('\n').filter((l) => l.length > 0) : null;
-    const base = `origin/${resolveTargetBranch(ctx.workDir)}`;
-    // AISDLC-1468: the same base-branch `securityReview: always` read the spawn side applies.
-    const securityAlways = await securityReviewAlwaysAt(ctx.runner, state.worktreePath, base);
-    // AISDLC-1473: the configured `reviewerSet: three` Step 7 spawned under.
-    const requireThree = await reviewerSetThreeAt(ctx.runner, state.worktreePath, base, ctx.env);
+    const { paths, requireThree, securityAlways } = await gateChangedPaths(ctx, state);
     const draft = buildVerdictRecordDraft(verdict, {
-      changedPaths,
+      changedPaths: paths,
       requireThree,
       securityAlways,
       tiers,
     });
-    if (draft) verdict.verdictRecordDraft = draft;
+    if (draft) {
+      draft.coverage = { ...draft.coverage, paths };
+      verdict.verdictRecordDraft = draft;
+    }
   } catch (err) {
     ctx.logger.warn(`verdict record draft not built (non-fatal): ${(err as Error).message}`);
   }
@@ -593,6 +629,8 @@ export interface CoverageSets {
   ran: string[];
   /** Reviewers the coverage rule requires for the touched paths. */
   required: string[];
+  /** AISDLC-1471: why that set was required (classifier reason and the paths it read). */
+  requirement: string;
 }
 
 export async function enforceReviewerCoverage(
@@ -615,8 +653,12 @@ export async function enforceReviewerCoverage(
   if (sets) {
     sets.ran = verdict.verdicts.map((v) => v.agentId);
     sets.required = [...draft.coverage.required];
+    sets.requirement = describeRequirement(draft.coverage);
   }
-  const message = `required reviewers did not approve this head: missing ${missing.join(', ')}; run them before approval`;
+  const message =
+    `required reviewers did not approve this head: missing ${missing.join(', ')}; ` +
+    `required ${draft.coverage.required.join(', ')} (${describeRequirement(draft.coverage)}); ` +
+    'run them before approval';
   verdict.approved = false;
   verdict.decision = 'CHANGES_REQUESTED';
   verdict.counts = { ...verdict.counts, critical: verdict.counts.critical + 1 };
@@ -633,4 +675,20 @@ export async function enforceReviewerCoverage(
   verdict.summary = `${verdict.summary}\nVerdict: CHANGES_REQUESTED - ${message}`;
   delete verdict.verdictRecordDraft;
   return missing;
+}
+
+const LISTED_PATHS = 10;
+
+/** AISDLC-1471: the classifier reason and the paths it classified, for a refusal message. */
+export function describeRequirement(coverage: {
+  reason?: string;
+  paths?: readonly string[] | null;
+}): string {
+  const reason = `reason: ${coverage.reason ?? 'unknown'}`;
+  const paths = coverage.paths;
+  if (paths === undefined) return reason;
+  if (paths === null) return `${reason}; paths: unreadable`;
+  if (paths.length === 0) return `${reason}; paths: none`;
+  const more = paths.length > LISTED_PATHS ? `, ... (${paths.length} total)` : '';
+  return `${reason}; paths: ${paths.slice(0, LISTED_PATHS).join(', ')}${more}`;
 }

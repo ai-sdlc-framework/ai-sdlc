@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1471
 title: "Review coverage gate reuses the changed-path list step 7 computed instead of re-running git diff"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
