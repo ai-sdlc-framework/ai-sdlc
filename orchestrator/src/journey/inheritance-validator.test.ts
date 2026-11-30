@@ -28,6 +28,10 @@ import {
   DEFAULT_SUB_FLOW_ACTIVATION_THRESHOLD,
   JOURNEY_INHERITED_LOCKED_FIELDS,
   WCAG_LEVEL_ORDER,
+  WCAG_VERSION_ORDER,
+  findV03JourneyFields,
+  compareJourneyDeclarationRevisions,
+  isCalendarDate,
   type JourneyDeclarationInput,
 } from './inheritance-validator.js';
 
@@ -49,10 +53,16 @@ function makeJourney(
   return {
     id,
     scope: 'soul',
+    declaredAt: '2026-05-04',
     states,
     transitions: [{ from: 'state-1', to: `state-${stateCount}`, trigger: 'complete' }],
     completionCriteria: { kind: 'terminal-success-state', target: `state-${stateCount}` },
-    accessibility: { wcagLevel: 'AA', wcagVersion: '2.1', conformanceTarget: 100 },
+    accessibility: {
+      wcagLevel: 'AA',
+      wcagVersion: '2.1',
+      conformanceTarget: 100,
+      auditCadence: 'quarterly',
+    },
     ...overrides,
   };
 }
@@ -192,7 +202,12 @@ describe('validateJourneyDeclarations — inheritance violations (AC #5)', () =>
 
   it('violation class 5: emits JourneyInheritanceViolation when WCAG level lowered below parent', () => {
     const journey = makeJourney('onboarding', 2, {
-      accessibility: { wcagLevel: 'A', wcagVersion: '2.1', conformanceTarget: 100 },
+      accessibility: {
+        wcagLevel: 'A',
+        wcagVersion: '2.1',
+        conformanceTarget: 100,
+        auditCadence: 'quarterly',
+      },
     });
     const events = validateJourneyDeclarations({
       soulId: 'spry-engage',
@@ -217,7 +232,12 @@ describe('validateJourneyDeclarations — inheritance violations (AC #5)', () =>
 
   it('does NOT emit violation when WCAG level raised above parent', () => {
     const journey = makeJourney('regulatory', 2, {
-      accessibility: { wcagLevel: 'AAA', wcagVersion: '2.1', conformanceTarget: 100 },
+      accessibility: {
+        wcagLevel: 'AAA',
+        wcagVersion: '2.1',
+        conformanceTarget: 100,
+        auditCadence: 'quarterly',
+      },
     });
     const events = validateJourneyDeclarations({
       soulId: 'spry-engage',
@@ -231,7 +251,12 @@ describe('validateJourneyDeclarations — inheritance violations (AC #5)', () =>
 
   it('does NOT emit WCAG violation when no parentWcagLevel provided', () => {
     const journey = makeJourney('onboarding', 2, {
-      accessibility: { wcagLevel: 'A', wcagVersion: '2.1', conformanceTarget: 100 },
+      accessibility: {
+        wcagLevel: 'A',
+        wcagVersion: '2.1',
+        conformanceTarget: 100,
+        auditCadence: 'quarterly',
+      },
     });
     const events = validateJourneyDeclarations({
       soulId: 'spry-engage',
@@ -809,5 +834,274 @@ describe('hasBlockingJourneyViolations', () => {
       now: FIXED_TS,
     });
     expect(hasBlockingJourneyViolations(events)).toBe(true);
+  });
+});
+
+// ── RFC-0018 v0.4: WCAG version floor, metric ids, v0.3 migration (AISDLC-1400) ──
+
+describe('validateJourneyDeclarations — v0.4 WCAG version floor (§5.3)', () => {
+  const access = (wcagLevel: string, wcagVersion: string) => ({
+    accessibility: { wcagLevel, wcagVersion, conformanceTarget: 100, auditCadence: 'quarterly' },
+  });
+  const classes = (events: ReturnType<typeof validateJourneyDeclarations>) =>
+    events.map((e) => (e.kind === 'JourneyInheritanceViolation' ? e.violationClass : e.kind));
+
+  it('orders WCAG versions 2.0 < 2.1 < 2.2', () => {
+    expect(WCAG_VERSION_ORDER['2.0']).toBeLessThan(WCAG_VERSION_ORDER['2.1']);
+    expect(WCAG_VERSION_ORDER['2.1']).toBeLessThan(WCAG_VERSION_ORDER['2.2']);
+  });
+
+  it('flags a 2.1 AAA journey under a 2.2 AA parent (level and version checked separately)', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [makeJourney('regulatory', 2, access('AAA', '2.1'))],
+      parentWcagLevel: 'AA',
+      parentWcagVersion: '2.2',
+      now: FIXED_TS,
+    });
+    expect(classes(events)).toEqual(['wcagVersion-earlier-than-parent']);
+    const v = events[0];
+    expect(v.blocking).toBe(true);
+    expect(v.message).toContain("wcagVersion='2.1'");
+    expect(v.message).toContain("wcagVersion='2.2'");
+  });
+
+  it('passes a 2.2 AA journey under a 2.1 AA parent', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [makeJourney('later', 2, access('AA', '2.2'))],
+      parentWcagLevel: 'AA',
+      parentWcagVersion: '2.1',
+      now: FIXED_TS,
+    });
+    expect(events).toEqual([]);
+  });
+
+  it('runs no floor check when the parent declares no floor', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [makeJourney('nofloor', 2, access('A', '2.0'))],
+      now: FIXED_TS,
+    });
+    expect(events).toEqual([]);
+  });
+});
+
+describe('validateJourneyDeclarations — unique metric ids (§5.4)', () => {
+  const metric = (id: string) => ({
+    id,
+    unit: 'ratio',
+    direction: 'higher-is-better',
+    target: 0.7,
+  });
+
+  it('flags a metric id declared twice in one journey, once per id', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [
+        makeJourney('dup', 2, {
+          successMetrics: [
+            metric('completion-rate'),
+            metric('completion-rate'),
+            metric('completion-rate'),
+            metric('other'),
+          ],
+        }),
+      ],
+      now: FIXED_TS,
+    });
+    expect(events.map((e) => e.kind)).toEqual(['DuplicateJourneyMetricId']);
+    const e = events[0];
+    if (e.kind !== 'DuplicateJourneyMetricId') throw new Error('unexpected event');
+    expect(e.metricId).toBe('completion-rate');
+    expect(e.blocking).toBe(true);
+    expect(e.message).toContain("'completion-rate'");
+  });
+
+  it('allows the same metric id on different journeys and skips malformed entries', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [
+        makeJourney('a', 2, { successMetrics: [metric('completion-rate')] }),
+        makeJourney('b', 2, { successMetrics: [metric('completion-rate'), null, 'x'] }),
+      ],
+      now: FIXED_TS,
+    });
+    expect(events).toEqual([]);
+  });
+});
+
+describe('validateJourneyDeclarations — v0.3 declaration migration (§6.3)', () => {
+  const V03_JOURNEY: JourneyDeclarationInput = {
+    ...makeJourney('legacy'),
+    accessibility: { wcagLevel: 'AA', wcagVersion: '3.0', conformanceTarget: 90 },
+    successMetrics: [
+      { id: 'completion-rate', target: 0.65, alertBelow: 0.5 },
+      { id: 'median-time', targetSeconds: 1800, alertAbove: 3600 },
+    ],
+  };
+
+  it('rejects a v0.3 fixture naming each offending field and its v0.4 replacement', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [V03_JOURNEY],
+      now: FIXED_TS,
+    });
+    expect(events.map((e) => e.kind)).toEqual(['JourneyV03DeclarationRejected']);
+    const e = events[0];
+    if (e.kind !== 'JourneyV03DeclarationRejected') throw new Error('unexpected event');
+    expect(e.blocking).toBe(true);
+    expect(e.fields.map((f) => f.field)).toEqual([
+      'accessibility.conformanceTarget',
+      'accessibility.wcagVersion',
+      'accessibility.auditCadence',
+      'successMetrics[0] (completion-rate).unit',
+      'successMetrics[0] (completion-rate).direction',
+      'successMetrics[1] (median-time).targetSeconds',
+      'successMetrics[1] (median-time).unit',
+      'successMetrics[1] (median-time).direction',
+    ]);
+    for (const f of e.fields) expect(e.message).toContain(`'${f.field}': ${f.replacement}`);
+    expect(e.message).toContain('conformanceTarget: 100');
+    expect(e.message).toContain('success metric');
+    expect(e.message).toContain("declare '2.2'");
+    expect(e.message).toContain('auditCadence: quarterly | annually');
+    expect(e.message).toContain('use target with unit: seconds');
+    expect(e.message).toContain('unit: ratio | seconds | count');
+    expect(e.message).toContain('direction: higher-is-better | lower-is-better');
+  });
+
+  it('returns no fields for a v0.4 declaration', () => {
+    expect(
+      findV03JourneyFields(
+        makeJourney('current', 2, {
+          successMetrics: [
+            { id: 'm', unit: 'seconds', direction: 'lower-is-better', target: 60, alertAbove: 90 },
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('labels a metric without an id by index only and ignores a missing accessibility block', () => {
+    expect(
+      findV03JourneyFields({
+        id: 'x',
+        declaredAt: '2026-05-04',
+        successMetrics: [{ unit: 'count' }],
+      }).map((f) => f.field),
+    ).toEqual(['successMetrics[0].direction']);
+  });
+});
+
+// ── AISDLC-1403: declaredAt (RFC-0018 v0.4.1 OQ-6 Engineering amendment item 3) ──
+
+describe('validateJourneyDeclarations — declaredAt (v0.4.1 §5.2)', () => {
+  it('rejects a journey without declaredAt with the migration message', () => {
+    const { declaredAt: _omit, ...legacy } = makeJourney('legacy');
+    const events = validateJourneyDeclarations({ soulId: 's', journeys: [legacy], now: FIXED_TS });
+    expect(events.map((e) => e.kind)).toEqual(['JourneyV03DeclarationRejected']);
+    const e = events[0];
+    if (e.kind !== 'JourneyV03DeclarationRejected') throw new Error('unexpected event');
+    expect(e.blocking).toBe(true);
+    expect(e.fields.map((f) => f.field)).toEqual(['declaredAt']);
+    expect(e.message).toContain("'declaredAt': missing; add declaredAt: 'YYYY-MM-DD'");
+    expect(e.message).toContain('first declared');
+  });
+
+  it('rejects a declaredAt after today', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [makeJourney('future', 2, { declaredAt: '2026-06-01' })],
+      now: FIXED_TS,
+    });
+    expect(events.map((e) => e.kind)).toEqual(['JourneyDeclaredAtInvalid']);
+    expect(events[0].blocking).toBe(true);
+    expect(events[0].message).toContain('after today (2026-05-31)');
+  });
+
+  it('accepts a declaredAt of today', () => {
+    expect(
+      validateJourneyDeclarations({
+        soulId: 's',
+        journeys: [makeJourney('today', 2, { declaredAt: '2026-05-31' })],
+        now: FIXED_TS,
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects a declaredAt that is not a calendar date', () => {
+    const events = validateJourneyDeclarations({
+      soulId: 's',
+      journeys: [makeJourney('bad', 2, { declaredAt: '2026-02-30' })],
+      now: FIXED_TS,
+    });
+    expect(events.map((e) => e.kind)).toEqual(['JourneyDeclaredAtInvalid']);
+    expect(events[0].message).toContain('not a calendar date');
+  });
+
+  it('isCalendarDate accepts real dates only', () => {
+    expect(isCalendarDate('2024-02-29')).toBe(true);
+    expect(isCalendarDate('2025-02-29')).toBe(false);
+    expect(isCalendarDate('2026-5-4')).toBe(false);
+    expect(isCalendarDate('2026-05-04T00:00:00Z')).toBe(false);
+  });
+});
+
+describe('compareJourneyDeclarationRevisions — PR base and head (v0.4.1 §5.2)', () => {
+  const base = [makeJourney('onboarding'), makeJourney('checkout')];
+
+  it('fails a PR that changes declaredAt on an existing journey', () => {
+    const head = [makeJourney('onboarding', 2, { declaredAt: '2026-05-20' }), base[1]];
+    const events = compareJourneyDeclarationRevisions({ soulId: 's', base, head, now: FIXED_TS });
+    expect(events).toHaveLength(1);
+    const e = events[0];
+    if (e.kind !== 'JourneyDeclaredAtChanged') throw new Error('unexpected event');
+    expect(e).toMatchObject({
+      journeyId: 'onboarding',
+      baseDeclaredAt: '2026-05-04',
+      headDeclaredAt: '2026-05-20',
+      blocking: true,
+      timestamp: FIXED_TS,
+    });
+    expect(hasBlockingJourneyViolations(events)).toBe(true);
+    expect(e.message).toContain("Restore '2026-05-04'");
+  });
+
+  it('fails a PR that removes declaredAt from an existing journey', () => {
+    const { declaredAt: _omit, ...withoutDate } = base[0];
+    const events = compareJourneyDeclarationRevisions({
+      soulId: 's',
+      base,
+      head: [withoutDate, base[1]],
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]).not.toHaveProperty('headDeclaredAt');
+    expect(events[0].message).toContain("to '<absent>'");
+    expect(Number.isFinite(Date.parse(events[0].timestamp))).toBe(true);
+  });
+
+  it('passes the RFC-0018 §6.3 migration PR that adds declaredAt where the base had none', () => {
+    const { declaredAt: _omit, ...legacy } = base[0];
+    const events = compareJourneyDeclarationRevisions({
+      soulId: 's',
+      base: [legacy],
+      head: [base[0]],
+      now: FIXED_TS,
+    });
+    expect(events).toEqual([]);
+  });
+
+  it('passes a PR that adds a new journey and leaves existing dates alone', () => {
+    const head = [...base, makeJourney('settings', 2, { declaredAt: '2026-05-30' })];
+    expect(compareJourneyDeclarationRevisions({ soulId: 's', base, head, now: FIXED_TS })).toEqual(
+      [],
+    );
+  });
+
+  it('passes a PR that removes a journey', () => {
+    expect(
+      compareJourneyDeclarationRevisions({ soulId: 's', base, head: [base[0]], now: FIXED_TS }),
+    ).toEqual([]);
   });
 });

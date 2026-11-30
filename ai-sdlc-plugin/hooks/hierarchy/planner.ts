@@ -11,6 +11,7 @@ import {
   operatorQuestionPending,
   readMeasure,
   recognisedTokens,
+  rotationOnMeasure,
   rotationTurnEnd,
   resumeAfterClear,
   safe,
@@ -25,11 +26,12 @@ export const PLANNER_ROTATE_AT_TOKENS = 150_000;
 export const PLANNER_RESUME_COMMAND = 'ai-sdlc:planner';
 /**
  * The handoff turn the module submits before a rotation clear (AISDLC-1159). It mirrors steps 1-2 of the
- * Handoff routine in `ai-sdlc-plugin/commands/planner.md`; the text lives here only. The clear runs only
- * once `cli-hierarchy handoff verify` proves the block was rewritten (AISDLC-1448).
+ * Handoff routine in `ai-sdlc-plugin/commands/planner.md`; the text lives here only. AISDLC-1466: it is
+ * enrichment only; the module then runs `handoff write` itself and clears, whatever this turn did.
  */
 export const HANDOFF_PROMPT =
-  'Handoff routine (context rotation; the clear waits until this is proven): run ' +
+  'Handoff routine (context rotation; the module writes the handoff and clears after this turn, or ' +
+  'after 5 minutes): run ' +
   '`node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff write --role planner --board-dir "$BOARD_DIR"`, then ' +
   'rewrite the ONE `## RESUME HERE` block at the end of that file, outside the markers (replace it, never ' +
   'add a second). It must name: open ' +
@@ -41,6 +43,7 @@ export const PLANNER_PLAN: RotationPlan = {
   role: 'planner',
   resume: PLANNER_RESUME_COMMAND,
   prompt: HANDOFF_PROMPT,
+  rotateAt: PLANNER_ROTATE_AT_TOKENS,
   summary:
     'Summarise for the hierarchy planner: its role (planner), the board directory, the open ' +
     'briefs and rulings, and that its next step is /ai-sdlc:planner followed by handoff read.',
@@ -80,7 +83,7 @@ export async function readTranscriptReply(p: Ports, e: Any): Promise<string> {
 
 /**
  * A planner turn with no turn.complete for this long is presumed lost, unless an operator question is
- * pending; either way the rotation still submits the handoff prompt and never clears without proof.
+ * pending; either way the rotation still submits the handoff prompt first.
  */
 export const PLANNER_TURN_STALE_MS = 30 * 60 * 1000;
 
@@ -123,8 +126,8 @@ async function restoreLastReply(p: Ports, state: PlannerState): Promise<void> {
 }
 
 /**
- * Start the planner's rotation (AISDLC-1448): always the handoff prompt first, idle or not; the clear
- * waits for `handoff verify`.
+ * Start the planner's rotation (AISDLC-1466): the best-effort handoff prompt first, idle or not; the
+ * clear follows the code-run `handoff write`.
  */
 export async function rotatePlanner(
   p: Ports,
@@ -167,11 +170,8 @@ export async function plannerSessionReceive(
       const text = innerText(raw);
       // `cli-hierarchy clear planner` (RFC-0058 phase 4): rotate now, or at the end of the turn.
       if (/^rotate\b/i.test(text)) {
-        // A new request re-arms an alerted rotation: a fresh baseline and two more prompts.
-        if (state.rotationBlocked) {
-          state.rotationBlocked = false;
-          state.rotationSince = undefined;
-        }
+        // AISDLC-1466: a new request retries a handoff write that failed (the ceiling is disarmed).
+        state.ceilingArmed = false;
         if ((await turnRunning(p, state)) || state.handoffTurnPending)
           await scheduleRotation(
             p,
@@ -240,7 +240,7 @@ export async function plannerTurnComplete(
       await safe(() => p.storeSet(lastReplyKey(state.name), reply));
     }
   }
-  // AISDLC-1448: the clear runs only on proof; without it the prompt is resubmitted once, then alerted.
+  // AISDLC-1466: the handoff turn's end runs `handoff write` as code, then the clear.
   await restoreLastReply(p, state);
   if (await rotationTurnEnd(p, state, PLANNER_PLAN)) {
     if (!state.pendingRotate && !state.handoffTurnPending)
@@ -269,11 +269,13 @@ export async function plannerSessionMeasure(
   await resumeAfterClear(p, state);
   const tokens = await readMeasure(p, state.name, e);
   if (recognisedTokens(e) !== null) state.lastTokens = tokens;
-  if (tokens >= (state.rotateAt ?? PLANNER_ROTATE_AT_TOKENS)) {
+  if (await rotationOnMeasure(p, state, PLANNER_PLAN, tokens)) {
+    // the ceiling, or a handoff turn past its deadline, was handled as part of the rotation
+    if (!state.pendingRotate && !state.handoffTurnPending)
+      await safe(() => p.storeSet(rotatePendingKey(state.name), null));
+  } else if (tokens >= (state.rotateAt ?? PLANNER_ROTATE_AT_TOKENS)) {
     // Never mid-turn: a measure that lands while the main thread runs waits for its turn.complete.
-    if (state.handoffTurnPending || state.rotationBlocked) {
-      // a handoff turn runs, or the operator was alerted: the turn end checks the proof
-    } else if (await turnRunning(p, state)) {
+    if (await turnRunning(p, state)) {
       await scheduleRotation(
         p,
         state,

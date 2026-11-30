@@ -457,6 +457,38 @@ describe('Step 11 — composeBody', () => {
     expect(body).toContain('References AISDLC-1');
     expect(body).not.toContain('Closes #');
   });
+
+  // AISDLC-1397 — a backlog task naming this repository's issue refers to it, never closes it.
+  const ISSUE_URL = 'https://github.com/ai-sdlc-framework/ai-sdlc/issues/2754';
+  const refsBody = (over: Partial<TaskSpec>, sourceKind?: 'backlog' | 'gh-issue') =>
+    composeBody({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      branch: 'b',
+      task: { ...task, ...over },
+      developerReturn: dev,
+      verdict: approved,
+      repoSlug: 'ai-sdlc-framework/ai-sdlc',
+      ...(sourceKind === 'gh-issue' ? { sourceKind, issueNumber: 612 } : {}),
+    });
+
+  it('writes Refs #2754 and no closing keyword for an issue URL in references (AISDLC-1397)', () => {
+    const body = refsBody({ references: [ISSUE_URL, 'pipeline-cli/src/x.ts'] });
+    expect(body.endsWith('\nReferences AISDLC-1\nRefs #2754\n')).toBe(true);
+    expect(body).not.toMatch(/\b(close[sd]?|fix(e[sd])?|resolve[sd]?) #\d+/i);
+  });
+
+  it('ignores an issue URL of another repository (AISDLC-1397)', () => {
+    const body = refsBody({ references: ['https://github.com/other/repo/issues/2754'] });
+    expect(body).not.toContain('Refs #');
+  });
+
+  it('the gh-issue path still writes Closes #N and no Refs line (AISDLC-1397)', () => {
+    const body = refsBody({ references: [ISSUE_URL] }, 'gh-issue');
+    expect(body.endsWith('\nCloses #612\n')).toBe(true);
+    expect(body).not.toContain('Refs #');
+  });
 });
 
 describe('Step 11 — pushAndPr', () => {
@@ -664,6 +696,27 @@ describe('Step 11 — pushAndPr', () => {
       ghPrCreateCall!.args.includes('--draft'),
       `gh pr create args must include --draft (AISDLC-218); got: ${ghPrCreateCall!.args.join(' ')}`,
     ).toBe(true);
+  });
+
+  it('reads the origin repository for the Refs lines of the PR body (AISDLC-1397)', async () => {
+    const fake = new FakeRunner()
+      .on(/^git remote get-url origin/, ok('git@github.com:ai-sdlc-framework/ai-sdlc.git\n'))
+      .on(/^git push -u origin/, ok())
+      .on(/^gh pr create/, ok('https://github.com/x/y/pull/1\n'));
+    await pushAndPr({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      branch: 'b',
+      task: { ...task, references: ['https://github.com/ai-sdlc-framework/ai-sdlc/issues/2754'] },
+      developerReturn: dev,
+      verdict: approved,
+      runner: fake.toRunner(),
+    });
+    const call = fake.calls.find((c) => c.command === 'gh' && c.args[1] === 'create');
+    const body = call!.args[call!.args.indexOf('--body') + 1]!;
+    expect(body).toContain('\nRefs #2754\n');
+    expect(body).not.toContain('Closes #');
   });
 
   it('opens the PR ready when no pull-request CodeQL exists (AISDLC-1149)', async () => {

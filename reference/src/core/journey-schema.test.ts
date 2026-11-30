@@ -42,6 +42,7 @@ function validateJourney(doc: unknown) {
 const MINIMAL_VALID_JOURNEY = {
   id: 'onboarding',
   scope: 'soul',
+  declaredAt: '2026-05-04',
   states: [
     { id: 'start', terminal: false },
     { id: 'done', terminal: true, successState: true },
@@ -51,7 +52,8 @@ const MINIMAL_VALID_JOURNEY = {
   accessibility: {
     wcagLevel: 'AA',
     wcagVersion: '2.2',
-    conformanceTarget: 90,
+    conformanceTarget: 100,
+    auditCadence: 'quarterly',
   },
 };
 
@@ -186,6 +188,8 @@ describe('AC#3: maxItems on states/transitions/successMetrics/designImperatives;
   it('rejects successMetrics array exceeding 50 items', () => {
     const tooManyMetrics = Array.from({ length: 51 }, (_, i) => ({
       id: `metric-${i}`,
+      unit: 'count',
+      direction: 'higher-is-better',
     }));
     const doc = {
       ...MINIMAL_VALID_JOURNEY,
@@ -257,5 +261,115 @@ describe('AC#3: maxItems on states/transitions/successMetrics/designImperatives;
     };
     const { valid } = validateJourney(doc);
     expect(valid).toBe(true);
+  });
+});
+
+// ── RFC-0018 v0.4 accessibility and success metric shape (AISDLC-1400) ─────────
+
+describe('v0.4 accessibility block', () => {
+  const withAccessibility = (patch: Record<string, unknown>) => ({
+    ...MINIMAL_VALID_JOURNEY,
+    accessibility: { ...MINIMAL_VALID_JOURNEY.accessibility, ...patch },
+  });
+
+  it('accepts conformanceTarget 100', () => {
+    expect(validateJourney(withAccessibility({ conformanceTarget: 100 })).valid).toBe(true);
+  });
+
+  it('rejects conformanceTarget 99 (conformance is pass/fail)', () => {
+    expect(validateJourney(withAccessibility({ conformanceTarget: 99 })).valid).toBe(false);
+  });
+
+  it('rejects wcagVersion "3.0"', () => {
+    expect(validateJourney(withAccessibility({ wcagVersion: '3.0' })).valid).toBe(false);
+  });
+
+  it.each(['2.0', '2.1', '2.2'])('accepts wcagVersion %s', (wcagVersion) => {
+    expect(validateJourney(withAccessibility({ wcagVersion })).valid).toBe(true);
+  });
+
+  it('rejects a missing auditCadence', () => {
+    const { auditCadence: _omit, ...accessibility } = MINIMAL_VALID_JOURNEY.accessibility;
+    expect(validateJourney({ ...MINIMAL_VALID_JOURNEY, accessibility }).valid).toBe(false);
+  });
+});
+
+describe('v0.4 success metric fields', () => {
+  const withMetric = (metric: Record<string, unknown>) => ({
+    ...MINIMAL_VALID_JOURNEY,
+    successMetrics: [metric],
+  });
+  const RATIO = { id: 'completion-rate', unit: 'ratio', direction: 'higher-is-better' };
+  const SECONDS = { id: 'median-time', unit: 'seconds', direction: 'lower-is-better' };
+
+  it('accepts the RFC-0018 §5.1 example metrics', () => {
+    const doc = {
+      ...MINIMAL_VALID_JOURNEY,
+      successMetrics: [
+        { ...RATIO, target: 0.65, alertBelow: 0.5 },
+        { ...SECONDS, target: 1800, alertAbove: 3600 },
+        { id: 'retries', unit: 'count', direction: 'lower-is-better', target: 0 },
+      ],
+    };
+    const { valid, errors } = validateJourney(doc);
+    expect(errors).toEqual([]);
+    expect(valid).toBe(true);
+  });
+
+  it('rejects a metric without unit', () => {
+    expect(validateJourney(withMetric({ id: 'm', direction: 'higher-is-better' })).valid).toBe(
+      false,
+    );
+  });
+
+  it('rejects a metric without direction', () => {
+    expect(validateJourney(withMetric({ id: 'm', unit: 'ratio' })).valid).toBe(false);
+  });
+
+  it('rejects targetSeconds', () => {
+    expect(validateJourney(withMetric({ ...SECONDS, targetSeconds: 1800 })).valid).toBe(false);
+  });
+
+  it('rejects alertAbove with higher-is-better', () => {
+    expect(validateJourney(withMetric({ ...RATIO, alertAbove: 0.9 })).valid).toBe(false);
+  });
+
+  it('rejects alertBelow with lower-is-better', () => {
+    expect(validateJourney(withMetric({ ...SECONDS, alertBelow: 10 })).valid).toBe(false);
+  });
+
+  it.each(['target', 'alertAbove'])('rejects a negative seconds %s', (field) => {
+    expect(validateJourney(withMetric({ ...SECONDS, [field]: -1 })).valid).toBe(false);
+  });
+
+  it('rejects a negative count target', () => {
+    const count = { id: 'retries', unit: 'count', direction: 'lower-is-better' };
+    expect(validateJourney(withMetric({ ...count, target: -1 })).valid).toBe(false);
+  });
+
+  it.each(['target', 'alertBelow'])('rejects a ratio %s above 1', (field) => {
+    expect(validateJourney(withMetric({ ...RATIO, [field]: 1.01 })).valid).toBe(false);
+  });
+
+  it('rejects a negative ratio', () => {
+    expect(validateJourney(withMetric({ ...RATIO, target: -0.1 })).valid).toBe(false);
+  });
+});
+
+// ── AISDLC-1403: declaredAt (RFC-0018 v0.4.1 §5.2) ─────────────────────────────
+
+describe('journey.v1 declaredAt (AISDLC-1403)', () => {
+  it('requires declaredAt', () => {
+    const { declaredAt: _omit, ...legacy } = MINIMAL_VALID_JOURNEY;
+    const { valid, errors } = validateJourney(legacy);
+    expect(valid).toBe(false);
+    expect(JSON.stringify(errors)).toContain('declaredAt');
+  });
+
+  it('requires a YYYY-MM-DD date', () => {
+    expect(
+      validateJourney({ ...MINIMAL_VALID_JOURNEY, declaredAt: '2026-05-04T00:00:00Z' }).valid,
+    ).toBe(false);
+    expect(validateJourney(MINIMAL_VALID_JOURNEY).valid).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "ai-sdlc",
-  "version": "0.46.0",
+  "version": "0.47.0",
   "description": "AI-SDLC governance framework for Claude Code — action enforcement, telemetry, quality gates, and review agents",
   "author": {
     "name": "AI-SDLC Framework",
@@ -212,15 +212,15 @@
     ]
   },
   "runtimeDependencies": {
-    "@ai-sdlc/orchestrator": "0.46.0",
-    "@ai-sdlc/pipeline-cli": "0.46.0",
+    "@ai-sdlc/orchestrator": "0.47.0",
+    "@ai-sdlc/pipeline-cli": "0.47.0",
     "@ai-sdlc/plugin-mcp-server": "0.9.2"
   },
   "mcpServers": {
     "ai-sdlc": {
-      "command": "node",
+      "command": "bash",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/node_modules/@ai-sdlc/plugin-mcp-server/dist/bin.js"
+        "${CLAUDE_PLUGIN_ROOT}/scripts/mcp-server-launcher.sh"
       ],
       "env": {
         "AI_SDLC_PROJECT_ROOT": "${CLAUDE_PLUGIN_DATA}"

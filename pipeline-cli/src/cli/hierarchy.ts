@@ -243,6 +243,13 @@ import {
   readRotateRequest,
   recordDyingTranscript,
 } from '../hierarchy/index.js';
+import {
+  readStaleRecord,
+  recallPrevious,
+  recordHandoffWritten,
+  renderStaleSection,
+  staleHandoffForRead,
+} from '../hierarchy/stale-handoff.js';
 import { loadPrLifecycleConfig } from '../hierarchy/pr-lifecycle-config.js';
 import { createSnapshotRunner } from '../hierarchy/pr-snapshot.js';
 import { resolvePlannerModel } from '../hierarchy/model-fallback.js';
@@ -457,6 +464,8 @@ Options for transcript:
   --role <r>               planner, operator-dispatch (or dispatch), or executor
   --since-clear            Window between the previous two clear markers (default)
   --last-turns <n>         The last n turns instead
+  --previous               The previous transcript a \`## STALE HANDOFF\` notice names (its last turns
+                           before the clear or restart; AISDLC-1466); --name <n> picks the session
   --file <path>            An archived copy under .claude/transcripts/ (whole file)
   --max-chars <n>          Output cap (default 12000); the oldest lines are dropped first
 
@@ -2003,6 +2012,12 @@ export async function runHierarchyCli(
           }
         } else if (action === 'write') {
           const r = writeHandoff(opts);
+          // AISDLC-1466: an explicit write supersedes any stale-handoff finding for this session.
+          try {
+            recordHandoffWritten(deps.boardDir, name ?? role, opts.transcript, deps.now());
+          } catch {
+            /* the record only feeds the stale-handoff notice; the write itself succeeded */
+          }
           deps.log(
             JSON.stringify({
               ok: true,
@@ -2014,12 +2029,14 @@ export async function runHierarchyCli(
             }),
           );
         } else {
+          // AISDLC-1466: a clear or restart with no handoff written after the last work is named first.
+          const session = name ?? role;
+          const stale = staleHandoffForRead(deps.boardDir, session, opts.transcript, deps.now());
           const r = readGeneratedHandoff(opts);
-          deps.log(
-            argv.includes('--full')
-              ? `${r.content.trimEnd()}\n\n${r.file}`
-              : boundedHandoffView(r.content, r.file),
-          );
+          const view = argv.includes('--full')
+            ? `${r.content.trimEnd()}\n\n${r.file}`
+            : boundedHandoffView(r.content, r.file);
+          deps.log(stale ? `${renderStaleSection(stale, role, session)}\n\n${view}` : view);
           if (r.regenerated) {
             process.stderr.write(
               `cli-hierarchy handoff: ${r.file} (was missing or stale; regenerated from live state)\n`,
@@ -2039,6 +2056,26 @@ export async function runHierarchyCli(
         const lastTurns = intFlag(flags, 'last-turns');
         const maxChars = intFlag(flags, 'max-chars');
         if (lastTurns === null || maxChars === null) return 2;
+        if (flags.previous === 'true') {
+          // AISDLC-1466: the transcript a `## STALE HANDOFF` section names.
+          const session = flags.name && flags.name !== 'true' ? flags.name : role;
+          let rec;
+          try {
+            rec = readStaleRecord(deps.boardDir, session);
+          } catch (err) {
+            process.stderr.write(`cli-hierarchy transcript recall: ${(err as Error).message}\n`);
+            return 2;
+          }
+          if (!rec) {
+            deps.log(`notice: no stale-handoff record names a previous transcript for ${session}`);
+            return 0;
+          }
+          deps.log(`notice: previous transcript ${rec.previousTranscript}`);
+          const r = recallPrevious(rec, lastTurns, maxChars);
+          for (const n of r.notices) deps.log(`notice: ${n}`);
+          if (r.digest) deps.log(r.digest);
+          return 0;
+        }
         const src = resolveTranscriptSource(deps, role, flags.name);
         let file = src.file;
         if (flags.file && flags.file !== 'true') {

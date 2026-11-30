@@ -15,8 +15,10 @@
  *   Else if |targeted| == 1 (single-journey):
  *     Sα₂(w) = scoreSα₂(journey.designImperatives UNION variant's UNION soul's;
  *              most-specific wins: journey > variant > soul)
- *     Cκ(w)  = boosted when journey.successMetrics.completion-rate < alertBelow
- *     Eρ₅(w) = elevated when journey.accessibility.wcagLevel > soul/variant default
+ *     Cκ(w)  = boosted once when any fresh journey metric is past its alert
+ *              threshold in the wrong direction (`evaluateJourneyCkBoost`)
+ *     Eρ₅(w) = elevated when the journey's wcagLevel is higher or its
+ *              wcagVersion later than the parent's (`isJourneyEr5Elevated`)
  *
  *   Else (multi-journey):
  *     Per-journey scores aggregated via `crossJourneyAggregation` config
@@ -39,6 +41,8 @@
  * @see orchestrator/src/variant-admission.ts — sibling RFC-0017 Phase 2 router
  * @see orchestrator/src/compliance-clearance.ts — Eρ₅ base scorer
  */
+
+import type { MetricSnapshotResult } from './journey/metric-snapshot.js';
 
 // ── Completion-criteria closed enum (OQ-4 v1) ──────────────────────────
 
@@ -197,52 +201,121 @@ export function isWcagElevated(journeyLevel: WcagLevel, soulDefault: WcagLevel):
 export interface JourneySuccessMetric {
   /** Metric identifier (e.g. `'completion-rate'`, `'median-time-to-first-task-done'`). */
   id: string;
-  /** Target value (e.g. `0.65` for 65% completion rate). */
+  /** Unit of the metric's values (RFC-0018 v0.4 §5.4). */
+  unit: 'ratio' | 'seconds' | 'count';
+  /** Which way the metric improves (RFC-0018 v0.4 §5.4). */
+  direction: 'higher-is-better' | 'lower-is-better';
+  /** Desired value, in `unit`. */
   target?: number;
-  /** Alert threshold: when current value drops below this, Cκ boost applies. */
+  /** Alert threshold for `higher-is-better`: a value below it is past threshold. */
   alertBelow?: number;
-  /** Alert threshold: when current value rises above this, signal fires. */
+  /** Alert threshold for `lower-is-better`: a value above it is past threshold. */
   alertAbove?: number;
-  /** Target seconds (for time-based metrics). */
-  targetSeconds?: number;
+}
+
+// ── Cκ boost (RFC-0018 v0.4 §5.4) ───────────────────────────────────────
+
+/**
+ * True when `value` is past the metric's alert threshold in the wrong
+ * direction: below `alertBelow` for `higher-is-better`, above `alertAbove`
+ * for `lower-is-better`. A threshold on the wrong side for the direction
+ * (rejected by the journey.v1 schema) never counts.
+ */
+export function isMetricPastThreshold(metric: JourneySuccessMetric, value: number): boolean {
+  if (metric.direction === 'higher-is-better') {
+    return metric.alertBelow !== undefined && value < metric.alertBelow;
+  }
+  return metric.alertAbove !== undefined && value > metric.alertAbove;
+}
+
+/** Outcome of `evaluateJourneyCkBoost`. */
+export interface JourneyCkBoost {
+  /** True when the journey's Cκ boost applies. Applies once per journey. */
+  boosted: boolean;
+  /** Ids of the fresh metrics past threshold (audit only; never multiplies the boost). */
+  triggeredBy: string[];
+}
+
+/**
+ * Decide whether work targeting a journey gets the Cκ boost (RFC-0018 v0.4
+ * §5.4): any declared metric past its alert threshold in the wrong direction
+ * triggers it, once per journey however many metrics are past threshold.
+ * Only `fresh` readings count; a stale or missing snapshot (OQ-5) is an
+ * unknown input and never triggers the boost.
+ *
+ * The boost magnitude is not set here: RFC-0018 v0.4 leaves it to a PPA
+ * amendment. The loader that builds `JourneyScores.ck` applies it.
+ *
+ * @param metrics  - The journey's declared `successMetrics`.
+ * @param readings - `getLatestMetricSnapshot` results for this journey.
+ */
+export function evaluateJourneyCkBoost(
+  metrics: readonly JourneySuccessMetric[] | undefined,
+  readings: readonly MetricSnapshotResult[],
+): JourneyCkBoost {
+  const triggeredBy: string[] = [];
+  for (const metric of metrics ?? []) {
+    const reading = readings.find((r) => r.metricId === metric.id && r.freshness === 'fresh');
+    if (!reading?.snapshot) continue;
+    if (isMetricPastThreshold(metric, reading.snapshot.spec.value)) triggeredBy.push(metric.id);
+  }
+  return { boosted: triggeredBy.length > 0, triggeredBy };
 }
 
 // ── WCAG version evolution (RFC-0018 OQ-7, AISDLC-469) ──────────────────
 
 /**
- * Additive list of supported `wcagVersion` values. New W3C versions are
- * appended; existing declarations stay valid (OQ-7 resolution).
+ * Additive list of supported `wcagVersion` values. New W3C Recommendations
+ * are appended; existing declarations stay valid (OQ-7 resolution). The
+ * draft `3.0` is not accepted (RFC-0018 v0.4 OQ-7 amendment).
  */
-export const WCAG_VERSIONS = ['2.0', '2.1', '2.2', '3.0'] as const;
+export const WCAG_VERSIONS = ['2.0', '2.1', '2.2'] as const;
 export type WcagVersion = (typeof WCAG_VERSIONS)[number];
 
-/** Versions superseded by a newer W3C Recommendation (advisory only). */
-export const WCAG_SUPERSEDED_VERSIONS: ReadonlySet<WcagVersion> = new Set<WcagVersion>(['2.0']);
+/** The latest version in the enum. */
+export const LATEST_WCAG_VERSION: WcagVersion = WCAG_VERSIONS[WCAG_VERSIONS.length - 1];
 
-/** Decision kind emitted when an adopter declares a W3C-superseded WCAG version. */
-export const WCAG_VERSION_SUPERSEDED_DECISION_KIND = 'wcag-version-superseded' as const;
+/**
+ * Returns true when `journeyVersion` is strictly later than `parentVersion`
+ * in `WCAG_VERSIONS` order. Unknown versions never count as later.
+ */
+export function isWcagVersionLater(journeyVersion: string, parentVersion: string): boolean {
+  const j = WCAG_VERSIONS.indexOf(journeyVersion as WcagVersion);
+  const p = WCAG_VERSIONS.indexOf(parentVersion as WcagVersion);
+  return j >= 0 && p >= 0 && j > p;
+}
 
-export interface WcagVersionSupersededDecision {
-  kind: typeof WCAG_VERSION_SUPERSEDED_DECISION_KIND;
+/**
+ * Decision kind emitted when a journey declares a WCAG version older than
+ * the latest in the enum (RFC-0018 v0.4 OQ-7 amendment item 2). W3C states
+ * 2.2 does not supersede 2.0 or 2.1, hence "not latest".
+ */
+export const WCAG_VERSION_NOT_LATEST_DECISION_KIND = 'wcag-version-not-latest' as const;
+
+export interface WcagVersionNotLatestDecision {
+  kind: typeof WCAG_VERSION_NOT_LATEST_DECISION_KIND;
   severity: 'low';
   /** Advisory only: never affects Eρ₅ or any score. */
   advisory: true;
   declaredVersion: WcagVersion;
+  latestVersion: WcagVersion;
   message: string;
 }
 
 /**
- * Returns a low-severity advisory Decision when the declared version is
- * W3C-superseded (WCAG 2.0), otherwise `null`. Pure; no scoring impact.
+ * Returns a low-severity advisory Decision when the declared version is in
+ * the enum but older than `LATEST_WCAG_VERSION` (today 2.0 and 2.1),
+ * otherwise `null`. Pure; no scoring impact.
  */
-export function evaluateWcagVersion(version: string): WcagVersionSupersededDecision | null {
-  if (!WCAG_SUPERSEDED_VERSIONS.has(version as WcagVersion)) return null;
+export function evaluateWcagVersion(version: string): WcagVersionNotLatestDecision | null {
+  if (!isWcagVersionLater(LATEST_WCAG_VERSION, version)) return null;
   return {
-    kind: WCAG_VERSION_SUPERSEDED_DECISION_KIND,
+    kind: WCAG_VERSION_NOT_LATEST_DECISION_KIND,
     severity: 'low',
     advisory: true,
     declaredVersion: version as WcagVersion,
-    message: `WCAG ${version} is superseded by a newer W3C Recommendation; consider declaring 2.2. Advisory only.`,
+    latestVersion: LATEST_WCAG_VERSION,
+    message: `WCAG ${version} is not the latest version in the enum; consider declaring ${LATEST_WCAG_VERSION}. Advisory only.`,
   };
 }
 
@@ -255,6 +328,28 @@ export interface JourneyAccessibility {
   wcagVersion: WcagVersion;
   conformanceTarget: number;
   auditCadence?: 'quarterly' | 'annually' | 'release-gated' | 'continuous';
+}
+
+/** The parent Soul or Variant accessibility floor a journey is compared against. */
+export interface ParentAccessibilityFloor {
+  wcagLevel: WcagLevel;
+  wcagVersion: WcagVersion;
+}
+
+/**
+ * Eρ₅ elevation (RFC-0018 v0.4 §5.4, §6.2): true when the journey's
+ * accessibility requirements exceed the parent floor, by a higher
+ * `wcagLevel` or a later `wcagVersion`. `additionalCriteria` counting waits
+ * on the v0.4.1 amendment (AISDLC-1402).
+ */
+export function isJourneyEr5Elevated(
+  journey: Pick<JourneyAccessibility, 'wcagLevel' | 'wcagVersion'>,
+  parent: ParentAccessibilityFloor,
+): boolean {
+  return (
+    isWcagElevated(journey.wcagLevel, parent.wcagLevel) ||
+    isWcagVersionLater(journey.wcagVersion, parent.wcagVersion)
+  );
 }
 
 /**
@@ -283,6 +378,11 @@ export interface JourneyDeclaration {
    * (`'variant:<variant-id>'`).
    */
   scope: 'soul' | `variant:${string}`;
+  /**
+   * Date (`YYYY-MM-DD`) the journey was declared; counts as its first
+   * accessibility audit (RFC-0018 v0.4.1 §5.2; required by journey.v1 schema).
+   */
+  declaredAt?: string;
   /** v1 closed-enum completion criteria. */
   completionCriteria: JourneyCompletionCriteria;
   /** Accessibility requirements; wcagLevel may exceed soul floor. */
@@ -311,11 +411,13 @@ export interface JourneyScores {
   sa2: number;
   /**
    * Journey-scoped Cκ (Capability Coverage) in [0, 1].
-   * Boosted above the soul/variant baseline when `completion-rate < alertBelow`.
+   * Boosted above the soul/variant baseline when `evaluateJourneyCkBoost`
+   * reports `boosted` (any fresh metric past threshold; once per journey).
    */
   ck: number;
   /**
-   * Whether journey accessibility requirements are elevated above soul floor.
+   * Whether journey accessibility requirements are elevated above the parent
+   * floor (`isJourneyEr5Elevated`: higher wcagLevel or later wcagVersion).
    * When true, Eρ₅ Compliance Clearance is checked at journey-elevated WCAG
    * level rather than the soul-default. Categorical: `true` = elevation active.
    */
@@ -536,18 +638,18 @@ export interface JourneyScopedResult {
   aggregationRule?: JourneyAggregationRule;
   /**
    * Advisory Decisions raised while resolving targeted journeys (AISDLC-469),
-   * e.g. `wcag-version-superseded`. Visible-gap signal only: never affects
+   * e.g. `wcag-version-not-latest`. Visible-gap signal only: never affects
    * sa2, ck or er5Elevated.
    */
-  advisories: WcagVersionSupersededDecision[];
+  advisories: WcagVersionNotLatestDecision[];
 }
 
-/** Collect wcag-version-superseded advisories for the targeted journeys (deduped). */
+/** Collect wcag-version-not-latest advisories for the targeted journeys (deduped). */
 function collectWcagAdvisories(
   refs: ParsedJourneyRef[],
   ctx: JourneyContext | undefined,
-): WcagVersionSupersededDecision[] {
-  const out: WcagVersionSupersededDecision[] = [];
+): WcagVersionNotLatestDecision[] {
+  const out: WcagVersionNotLatestDecision[] = [];
   const seen = new Set<string>();
   for (const ref of refs) {
     const key = `${ref.soulId}/${ref.journeyId}`;
@@ -573,11 +675,13 @@ function collectWcagAdvisories(
  * soul's; conflict resolution: most-specific wins (journey > variant > soul).
  * The pre-computed `JourneyScores.sa2` in the context encodes this resolution.
  *
- * **Cκ Capability Coverage** — boosted when `completion-rate < alertBelow`.
+ * **Cκ Capability Coverage** — boosted once per journey when any fresh metric
+ * is past its alert threshold in the wrong direction (`evaluateJourneyCkBoost`).
  * The pre-computed `JourneyScores.ck` encodes the boost; callers supply live
  * metric snapshots to the loader that builds `journeyScores`.
  *
- * **Eρ₅ Compliance Clearance** — elevated when journey WCAG > soul-default.
+ * **Eρ₅ Compliance Clearance** — elevated when the journey's wcagLevel is
+ * higher or its wcagVersion later than the parent's (`isJourneyEr5Elevated`).
  * The pre-computed `JourneyScores.er5Elevated` flag captures this; the caller
  * applies Eρ₅ gating at the journey's elevated level when `er5Elevated = true`.
  *

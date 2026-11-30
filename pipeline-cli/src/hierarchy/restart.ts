@@ -36,6 +36,7 @@ import { stopSessionWindow } from './down.js';
 import { listInflight } from './inflight.js';
 import { schedulerDown, schedulerUp } from './reconcile-scheduler.js';
 import { readSessionRegistry } from './registry.js';
+import { recordHandoffWritten } from './stale-handoff.js';
 import {
   defaultProjectForBoard,
   isLegacyLayoutEntry,
@@ -316,6 +317,12 @@ export async function hierarchyRestart(
         boardDir: deps.boardDir,
         now: deps.now,
       }).file;
+      // AISDLC-1466: this write covers the session up to the stop, so its successor is not stale.
+      try {
+        recordHandoffWritten(deps.boardDir, entry.name, transcript, deps.now());
+      } catch (err) {
+        deps.log(`warning: handoff write not recorded: ${(err as Error).message}`);
+      }
     } catch (err) {
       handoffError = err instanceof Error ? err.message : String(err);
       // AISDLC-1448: a failed write blocks the restart; only the operator's --force goes ahead.

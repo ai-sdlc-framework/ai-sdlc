@@ -60,6 +60,9 @@ interface LinearSpec {
   readonly extraTerminalSuccess?: string;
 }
 
+/** Date the InternalAdopter journeys were first declared (RFC-0018 v0.4.1 `declaredAt`). */
+const INTERNAL_ADOPTER_JOURNEYS_DECLARED_AT = '2026-05-28';
+
 function linear(spec: LinearSpec): InternalAdopterJourney {
   const { id, scope, path } = spec;
   const abandoned = spec.abandonedAs ?? 'abandoned';
@@ -82,6 +85,7 @@ function linear(spec: LinearSpec): InternalAdopterJourney {
   const journey: InternalAdopterJourney = {
     id,
     scope,
+    declaredAt: INTERNAL_ADOPTER_JOURNEYS_DECLARED_AT,
     states,
     transitions,
     completionCriteria: { kind: 'terminal-success-state', target: last },
@@ -95,8 +99,20 @@ function linear(spec: LinearSpec): InternalAdopterJourney {
       spec.metrics === false
         ? []
         : [
-            { id: 'completion-rate', target: 0.7, alertBelow: 0.5 },
-            { id: 'median-time-to-completion', targetSeconds: 600, alertAbove: 1200 },
+            {
+              id: 'completion-rate',
+              unit: 'ratio',
+              direction: 'higher-is-better',
+              target: 0.7,
+              alertBelow: 0.5,
+            },
+            {
+              id: 'median-time-to-completion',
+              unit: 'seconds',
+              direction: 'lower-is-better',
+              target: 600,
+              alertAbove: 1200,
+            },
           ],
     designImperatives: [`${id}-clarity`],
     ...(scope.startsWith('variant:') ? { complianceFloor: 'inherit' as const } : {}),

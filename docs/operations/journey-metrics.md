@@ -116,11 +116,29 @@ Metric freshness state determines how Cκ uses the value:
 
 | Freshness | Cκ behavior |
 |---|---|
-| `fresh` | Uses `snapshot.spec.value` directly. Cκ boost applies if value is below `alertBelow`. |
-| `stale` | Treated as unknown input. Cκ does not apply the `alertBelow` boost or penalize. `Decision: journey-metric-stale` emitted. |
+| `fresh` | Uses `snapshot.spec.value` directly. The value counts toward the Cκ boost (table below). |
+| `stale` | Treated as unknown input. Never triggers the Cκ boost and never penalizes. `Decision: journey-metric-stale` emitted. |
 | `missing` | Treated as unknown input. No Cκ impact. |
 
 Stale and missing both result in the same Cκ scoring behavior (unknown input), ensuring that journeys with temporarily absent metrics do not systematically under-score compared to fully-instrumented journeys.
+
+### Cκ boost (RFC-0018 v0.4 §5.4)
+
+Every metric declares `unit` (`ratio`, `seconds` or `count`) and `direction`. A metric is past threshold when its fresh value is on the wrong side of the threshold its direction allows:
+
+| `direction` | Threshold field | Past threshold when | Example |
+|---|---|---|---|
+| `higher-is-better` | `alertBelow` | value < `alertBelow` | `completion-rate` (`ratio`) 0.42 with `alertBelow: 0.5` |
+| `lower-is-better` | `alertAbove` | value > `alertAbove` | `median-time-to-first-task-done` (`seconds`) 4000 with `alertAbove: 3600` |
+
+| Journey state | Cκ boost |
+|---|---|
+| No fresh metric past threshold | Not applied |
+| One fresh metric past threshold | Applied once |
+| Two or more fresh metrics past threshold | Applied once (never stacked) |
+| A metric past threshold whose snapshot is stale or missing | Not applied for that metric |
+
+`evaluateJourneyCkBoost(successMetrics, readings)` in `orchestrator/src/journey-sa2-router.ts` takes the journey's declared metrics and the `getLatestMetricSnapshot` results and returns `{ boosted, triggeredBy }`. The loader that builds `JourneyScores.ck` applies the boost. Its magnitude and cap are not set by RFC-0018: v0.4 leaves them to a PPA amendment, applied in shadow mode first.
 
 ---
 

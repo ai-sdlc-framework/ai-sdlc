@@ -4,9 +4,10 @@
  * Covers acceptance criteria from AISDLC-466:
  *   AC #1: Sα₂ scoring routes through journey `designImperatives` (UNION with
  *          variant + soul; most-specific wins) when `targetedJourneys` declared
- *   AC #2: Cκ scoring boosted when journey `successMetrics.completion-rate <
- *          alertBelow` threshold
- *   AC #3: Eρ₅ elevated when journey `accessibility.wcagLevel` > soul-default
+ *   AC #2: Cκ scoring boosted once when any fresh journey metric is past its
+ *          alert threshold in the wrong direction (RFC-0018 v0.4, AISDLC-1401)
+ *   AC #3: Eρ₅ elevated when the journey's wcagLevel is higher or its
+ *          wcagVersion later than the parent's (RFC-0018 v0.4, AISDLC-1401)
  *   AC #4: Cross-journey aggregation: default `min`; per-Soul
  *          `crossJourneyAggregation` override respected
  *   AC #5: Closed completion-criteria enum: `terminal-success-state` +
@@ -22,6 +23,7 @@
 
 import { describe, it, expect } from 'vitest';
 
+import type { MetricSnapshotResult } from './journey/metric-snapshot.js';
 import {
   // Completion-criteria closed enum
   validateCompletionCriteriaKind,
@@ -32,6 +34,10 @@ import {
   incrementDecisionCounter,
   // WCAG level ordering
   isWcagElevated,
+  isJourneyEr5Elevated,
+  isWcagVersionLater,
+  isMetricPastThreshold,
+  evaluateJourneyCkBoost,
   // URI parsing
   parseTargetedJourneyRef,
   // Resolution
@@ -55,8 +61,20 @@ function makeJourneys(): Record<string, JourneyDeclaration[]> {
         completionCriteria: { kind: 'terminal-success-state', target: 'first-task-done' },
         accessibility: { wcagLevel: 'AA', wcagVersion: '2.1', conformanceTarget: 100 },
         successMetrics: [
-          { id: 'completion-rate', target: 0.65, alertBelow: 0.5 },
-          { id: 'median-time-to-first-task-done', targetSeconds: 1800, alertAbove: 3600 },
+          {
+            id: 'completion-rate',
+            unit: 'ratio',
+            direction: 'higher-is-better',
+            target: 0.65,
+            alertBelow: 0.5,
+          },
+          {
+            id: 'median-time-to-first-task-done',
+            unit: 'seconds',
+            direction: 'lower-is-better',
+            target: 1800,
+            alertAbove: 3600,
+          },
         ],
         designImperatives: [
           'first-task-done within 30 min of account creation',
@@ -68,7 +86,15 @@ function makeJourneys(): Record<string, JourneyDeclaration[]> {
         scope: 'soul',
         completionCriteria: { kind: 'all-states-reached' },
         accessibility: { wcagLevel: 'AAA', wcagVersion: '2.1', conformanceTarget: 95 },
-        successMetrics: [{ id: 'completion-rate', target: 0.8, alertBelow: 0.7 }],
+        successMetrics: [
+          {
+            id: 'completion-rate',
+            unit: 'ratio',
+            direction: 'higher-is-better',
+            target: 0.8,
+            alertBelow: 0.7,
+          },
+        ],
         designImperatives: ['task-list-visible-on-login', 'bulk-actions-available'],
       },
       {
@@ -86,7 +112,15 @@ function makeJourneys(): Record<string, JourneyDeclaration[]> {
         scope: 'soul',
         completionCriteria: { kind: 'terminal-success-state', target: 'resolved' },
         accessibility: { wcagLevel: 'AA', wcagVersion: '2.1', conformanceTarget: 90 },
-        successMetrics: [{ id: 'completion-rate', target: 0.9, alertBelow: 0.75 }],
+        successMetrics: [
+          {
+            id: 'completion-rate',
+            unit: 'ratio',
+            direction: 'higher-is-better',
+            target: 0.9,
+            alertBelow: 0.75,
+          },
+        ],
         designImperatives: [],
       },
     ],
@@ -696,7 +730,7 @@ describe('computeJourneyScopedScores — conflict resolution + Sα₂ compositio
 
 // ── Cκ boost pattern (AC #2) ─────────────────────────────────────────────
 
-describe('computeJourneyScopedScores — Cκ boost when completion-rate < alertBelow (AC #2)', () => {
+describe('computeJourneyScopedScores — trusts the loader-applied Cκ boost (AC #2)', () => {
   it('uses elevated ck score when journey is below alertBelow threshold', () => {
     // Journey has ck=0.9 (boosted because current completion-rate < alertBelow)
     // The loader computes the boost; the router trusts journeyScores.ck.
@@ -705,7 +739,7 @@ describe('computeJourneyScopedScores — Cκ boost when completion-rate < alertB
         'spry-engage': {
           onboarding: {
             sa2: 0.85,
-            ck: 0.9, // boosted: completion-rate was 0.42 < alertBelow 0.5
+            ck: 0.9, // boosted: completion-rate 0.42 is below alertBelow 0.5
             er5Elevated: false,
           },
         },
@@ -803,5 +837,129 @@ describe('JourneyScopedResult return shape (AC #8)', () => {
     });
     const r2 = computeJourneyScopedScores('AISDLC-100', 0.5, 0.5, false, ctx);
     expect(Array.isArray(r2.targetedJourneys)).toBe(true);
+  });
+});
+
+// ── Cκ boost rules (RFC-0018 v0.4 §5.4, AISDLC-1401) ─────────────────────
+
+describe('evaluateJourneyCkBoost — v0.4 Cκ boost rules', () => {
+  const reading = (
+    metricId: string,
+    value: number,
+    freshness: MetricSnapshotResult['freshness'] = 'fresh',
+  ): MetricSnapshotResult => ({
+    journey: 'spry-engage/onboarding',
+    metricId,
+    freshness,
+    thresholdDays: 30,
+    snapshot:
+      freshness === 'missing'
+        ? undefined
+        : {
+            apiVersion: 'ai-sdlc.io/v1alpha1',
+            kind: 'MetricSnapshot',
+            metadata: { journey: 'spry-engage/onboarding', metricId },
+            spec: { value, recordedAt: '2026-11-01T00:00:00.000Z', sourceTool: 'test' },
+          },
+  });
+  const onboardingMetrics = makeJourneys()['spry-engage'][0].successMetrics;
+
+  it('a lower-is-better seconds metric above alertAbove boosts Cκ', () => {
+    const r = evaluateJourneyCkBoost(onboardingMetrics, [
+      reading('median-time-to-first-task-done', 4000),
+    ]);
+    expect(r).toEqual({ boosted: true, triggeredBy: ['median-time-to-first-task-done'] });
+  });
+
+  it('two metrics past threshold on one journey boost once', () => {
+    const r = evaluateJourneyCkBoost(onboardingMetrics, [
+      reading('completion-rate', 0.3),
+      reading('median-time-to-first-task-done', 4000),
+    ]);
+    expect(r.boosted).toBe(true);
+    expect(r.triggeredBy).toEqual(['completion-rate', 'median-time-to-first-task-done']);
+  });
+
+  it('a past-threshold metric with a stale snapshot does not boost', () => {
+    const r = evaluateJourneyCkBoost(onboardingMetrics, [
+      reading('median-time-to-first-task-done', 4000, 'stale'),
+      reading('completion-rate', 0.1, 'stale'),
+    ]);
+    expect(r).toEqual({ boosted: false, triggeredBy: [] });
+  });
+
+  it('a missing snapshot does not boost', () => {
+    expect(
+      evaluateJourneyCkBoost(onboardingMetrics, [reading('completion-rate', 0, 'missing')]),
+    ).toEqual({ boosted: false, triggeredBy: [] });
+  });
+
+  it('a higher-is-better metric above alertBelow does not boost', () => {
+    const r = evaluateJourneyCkBoost(onboardingMetrics, [reading('completion-rate', 0.6)]);
+    expect(r.boosted).toBe(false);
+  });
+
+  it('a lower-is-better metric at or below alertAbove does not boost', () => {
+    const r = evaluateJourneyCkBoost(onboardingMetrics, [
+      reading('median-time-to-first-task-done', 3600),
+    ]);
+    expect(r.boosted).toBe(false);
+  });
+
+  it('a journey with no declared metrics never boosts', () => {
+    expect(evaluateJourneyCkBoost(undefined, [reading('completion-rate', 0)]).boosted).toBe(false);
+  });
+
+  it('a threshold on the wrong side for the direction never counts', () => {
+    expect(
+      isMetricPastThreshold(
+        { id: 'm', unit: 'count', direction: 'higher-is-better', alertAbove: 1 },
+        5,
+      ),
+    ).toBe(false);
+    expect(
+      isMetricPastThreshold(
+        { id: 'm', unit: 'count', direction: 'lower-is-better', alertBelow: 10 },
+        5,
+      ),
+    ).toBe(false);
+  });
+});
+
+// ── Eρ₅ elevation rules (RFC-0018 v0.4 §5.4, §6.2, AISDLC-1401) ──────────
+
+describe('isJourneyEr5Elevated — v0.4 Eρ₅ elevation rules', () => {
+  it('journey 2.2 AA under a 2.1 AA parent is elevated', () => {
+    expect(
+      isJourneyEr5Elevated(
+        { wcagLevel: 'AA', wcagVersion: '2.2' },
+        { wcagLevel: 'AA', wcagVersion: '2.1' },
+      ),
+    ).toBe(true);
+  });
+
+  it('journey 2.1 AA under a 2.1 AA parent is not elevated', () => {
+    expect(
+      isJourneyEr5Elevated(
+        { wcagLevel: 'AA', wcagVersion: '2.1' },
+        { wcagLevel: 'AA', wcagVersion: '2.1' },
+      ),
+    ).toBe(false);
+  });
+
+  it('a higher wcagLevel at the same version is elevated', () => {
+    expect(
+      isJourneyEr5Elevated(
+        { wcagLevel: 'AAA', wcagVersion: '2.1' },
+        { wcagLevel: 'AA', wcagVersion: '2.1' },
+      ),
+    ).toBe(true);
+  });
+
+  it('version order ignores unknown versions', () => {
+    expect(isWcagVersionLater('2.2', '2.0')).toBe(true);
+    expect(isWcagVersionLater('2.0', '2.2')).toBe(false);
+    expect(isWcagVersionLater('3.0', '2.2')).toBe(false);
+    expect(isWcagVersionLater('2.2', 'bogus')).toBe(false);
   });
 });

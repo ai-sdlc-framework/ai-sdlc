@@ -22,6 +22,8 @@ import {
   applyCrossJourneyRule,
   computeJourneyScopedScores,
   evaluateWcagVersion,
+  evaluateJourneyCkBoost,
+  isJourneyEr5Elevated,
   validateCompletionCriteriaKind,
   createCustomPredicateDecisionCounter,
   incrementDecisionCounter,
@@ -122,11 +124,11 @@ describe('OQ-4 completion criteria closed enum', () => {
 });
 
 describe('OQ-5 stale metrics (warn-and-unknown)', () => {
-  const snap = (recordedAt: string): MetricSnapshot => ({
+  const snap = (recordedAt: string, metricId = 'completion-rate', value = 0.4): MetricSnapshot => ({
     apiVersion: 'ai-sdlc.io/v1alpha1',
     kind: 'MetricSnapshot',
-    metadata: { journey: 'product-a/onboarding', metricId: 'completion-rate' },
-    spec: { value: 0.4, recordedAt, sourceTool: 'internal-pipeline' },
+    metadata: { journey: 'product-a/onboarding', metricId },
+    spec: { value, recordedAt, sourceTool: 'internal-pipeline' },
   });
   const now = '2026-06-30T00:00:00.000Z';
   it('fresh within 30d, stale beyond with Decision, missing when absent', () => {
@@ -146,6 +148,32 @@ describe('OQ-5 stale metrics (warn-and-unknown)', () => {
     expect(getLatestMetricSnapshot(j, 'completion-rate', { snapshots: [], now }).freshness).toBe(
       'missing',
     );
+  });
+  it('v0.4 Cκ boost: any fresh metric past threshold boosts once; stale never boosts', () => {
+    const metrics = onboarding.successMetrics ?? [];
+    const j = 'product-a/onboarding';
+    const read = (snapshots: MetricSnapshot[]) =>
+      metrics.map((m) => getLatestMetricSnapshot(j, m.id, { snapshots, now }));
+    const fresh = '2026-06-20T00:00:00.000Z';
+    const old = '2026-04-01T00:00:00.000Z';
+    // lower-is-better seconds metric above alertAbove (1200)
+    expect(
+      evaluateJourneyCkBoost(metrics, read([snap(fresh, 'median-time-to-completion', 1500)])),
+    ).toEqual({ boosted: true, triggeredBy: ['median-time-to-completion'] });
+    // both metrics past threshold: one boost
+    expect(
+      evaluateJourneyCkBoost(
+        metrics,
+        read([snap(fresh), snap(fresh, 'median-time-to-completion', 1500)]),
+      ).boosted,
+    ).toBe(true);
+    // past threshold but stale: no boost
+    expect(
+      evaluateJourneyCkBoost(
+        metrics,
+        read([snap(old), snap(old, 'median-time-to-completion', 1500)]),
+      ).boosted,
+    ).toBe(false);
   });
 });
 
@@ -167,10 +195,22 @@ describe('OQ-6 graduated accessibility cadence', () => {
 });
 
 describe('OQ-7 WCAG version evolution', () => {
-  it('additive enum; 2.0 superseded advisory only', () => {
-    expect(schema.properties.accessibility.properties.wcagVersion.enum).toContain('3.0');
-    expect(evaluateWcagVersion('2.0')?.advisory).toBe(true);
+  it('additive enum without the 3.0 draft (v0.4); not-latest advisory for 2.0 and 2.1', () => {
+    expect(schema.properties.accessibility.properties.wcagVersion.enum).not.toContain('3.0');
+    expect(evaluateWcagVersion('2.0')).toMatchObject({
+      kind: 'wcag-version-not-latest',
+      advisory: true,
+    });
+    expect(evaluateWcagVersion('2.1')).toMatchObject({
+      kind: 'wcag-version-not-latest',
+      advisory: true,
+    });
     expect(evaluateWcagVersion('2.2')).toBeNull();
+  });
+  it('a later wcagVersion elevates Eρ₅ (v0.4 §5.4)', () => {
+    const parent = { wcagLevel: 'AA', wcagVersion: '2.1' } as const;
+    expect(isJourneyEr5Elevated({ wcagLevel: 'AA', wcagVersion: '2.2' }, parent)).toBe(true);
+    expect(isJourneyEr5Elevated({ wcagLevel: 'AA', wcagVersion: '2.1' }, parent)).toBe(false);
   });
 });
 

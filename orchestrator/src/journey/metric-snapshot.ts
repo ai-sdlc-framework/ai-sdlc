@@ -40,6 +40,13 @@
  *   Policy `hard-block`:
  *     Immediate Eρ₅ fail at cadence+0d (strictest, no grace)
  *
+ * ### Audit due dates (RFC-0018 OQ-6 v0.4 + v0.4.1, AISDLC-1403)
+ *
+ * `computeJourneyAuditDue` reads operator-recorded `AccessibilityAudit`
+ * resources, the journey's `declaredAt`, release tags and targeting merges,
+ * and the accessibility posture regimes, and returns the earliest outstanding
+ * due date with the days overdue that feed `computeAuditOverdueErho5`.
+ *
  * ### RFC-0022 multi-posture composition (AC #6)
  *
  * When the RFC-0022 compliance posture declares a stricter cadence than
@@ -64,6 +71,8 @@
  * @see spec/rfcs/RFC-0018-in-soul-journey-pattern.md §10.1 OQ-5 + OQ-6
  * @see spec/schemas/metric-snapshot.v1.schema.json
  */
+
+import { now as clockNow } from '../clock.js';
 
 // ── MetricSnapshot types ───────────────────────────────────────────────
 
@@ -581,6 +590,9 @@ export interface ResolveStrictestCadenceOptions {
  * Resolve the effective audit cadence by applying the strictest constraint
  * from the journey declaration and all active RFC-0022 compliance postures.
  *
+ * RFC-0018 OQ-6 v0.4 replaces ranking cadences by strictness with the
+ * earliest due date across cadences; `computeJourneyAuditDue` implements that.
+ *
  * This implements RFC-0018 AC #6 + RFC-0030 OQ-13.3 UNION precedent:
  * the strictest constraint among all active postures and the journey's own
  * declaration wins.
@@ -664,4 +676,411 @@ export function resolveStrictestGracePolicy(
     const candidateOrder = GRACE_POLICY_STRICTNESS[candidate] ?? 0;
     return candidateOrder > currentOrder ? candidate : strictest;
   });
+}
+
+// ── Accessibility audit due dates (RFC-0018 OQ-6 v0.4 + v0.4.1) ────────
+
+/**
+ * Operator-recorded accessibility audit (RFC-0018 OQ-6 Engineering amendment
+ * v0.4.1 item 1). Matches `spec/schemas/accessibility-audit.v1.schema.json`.
+ * The framework reads the date, scope and covered states; it does not verify
+ * the audit (the RFC-0022 `attestedBy` model).
+ */
+export interface AccessibilityAudit {
+  readonly apiVersion: 'ai-sdlc.io/v1alpha1';
+  readonly kind: 'AccessibilityAudit';
+  readonly metadata: {
+    /** Path-style journey URI, as on MetricSnapshot. */
+    readonly journey: string;
+    readonly labels?: Record<string, string>;
+    readonly annotations?: Record<string, string>;
+  };
+  readonly spec: {
+    /** Date (`YYYY-MM-DD`) the audit was completed. */
+    readonly auditedAt: string;
+    /** `full` covers every state; `partial` covers `statesCovered` only. */
+    readonly scope: 'full' | 'partial';
+    /** Required when `scope` is `partial`; every id is a state of the journey. */
+    readonly statesCovered?: readonly string[];
+    readonly auditor: string;
+    readonly reportUrl: string;
+  };
+}
+
+/**
+ * Check an audit against the journey it names, beyond what the JSON Schema
+ * can see: the URI matches and every `statesCovered` id is a state of the
+ * journey. Returns one message per problem; empty when the audit is valid.
+ *
+ * @param audit    The recorded audit (already schema-valid).
+ * @param journey  The journey URI and its declared state ids.
+ */
+export function validateAccessibilityAudit(
+  audit: AccessibilityAudit,
+  journey: { readonly uri: string; readonly states: readonly string[] },
+): string[] {
+  const problems: string[] = [];
+  if (audit.metadata.journey !== journey.uri) {
+    problems.push(
+      `AccessibilityAudit names journey '${audit.metadata.journey}', not '${journey.uri}'.`,
+    );
+  }
+  if (audit.spec.scope === 'partial' && !audit.spec.statesCovered?.length) {
+    problems.push(
+      `AccessibilityAudit for '${journey.uri}' has scope 'partial' but no statesCovered.`,
+    );
+  }
+  const known = new Set(journey.states);
+  for (const state of audit.spec.statesCovered ?? []) {
+    if (!known.has(state)) {
+      problems.push(
+        `AccessibilityAudit for '${journey.uri}' covers state '${state}', which is not a ` +
+          `state of the journey (states: ${journey.states.join(', ')}).`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** A merged PR and the journeys its work item targets (`targetedJourneys`). */
+export interface JourneyTargetingMerge {
+  /** ISO 8601 date or timestamp the PR was merged. */
+  readonly mergedAt: string;
+  /** Journey URIs from the work item's `targetedJourneys[]`. */
+  readonly targetedJourneys: readonly string[];
+}
+
+/** A git tag and the date it was created. */
+export interface ReleaseTagInput {
+  readonly name: string;
+  /** ISO 8601 date or timestamp of the tag. */
+  readonly createdAt: string;
+}
+
+/** Default `accessibility.releaseTagPattern` (RFC-0018 v0.4.1 §10.1). */
+export const DEFAULT_RELEASE_TAG_PATTERN = 'v*';
+
+/**
+ * RFC-0022 regime ids whose `auditFrequency` feeds the earliest-due-date rule
+ * by default (RFC-0018 OQ-6 v0.4.1 item 4). Orgs extend the list with
+ * `accessibility.accessibilityRegimes` in `journey-config`.
+ */
+export const DEFAULT_ACCESSIBILITY_REGIMES: readonly string[] = [
+  'Section-508',
+  'EN-301-549',
+  'EAA',
+  'ADA-Title-II',
+  'ADA-Title-III',
+  'AODA',
+];
+
+/** Months between audits for the calendar cadences. */
+const CALENDAR_CADENCE_MONTHS = { quarterly: 3, annually: 12 } as const;
+
+/** For `release-gated` and `continuous`, a full audit is due this long after the last full one. */
+const FULL_AUDIT_INTERVAL_MONTHS = 12;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * True when a git tag name matches a `releaseTagPattern` glob. `*` matches
+ * any run of characters and `?` one character; everything else is literal and
+ * the whole name must match.
+ */
+export function matchesReleaseTagPattern(
+  tagName: string,
+  pattern: string = DEFAULT_RELEASE_TAG_PATTERN,
+): boolean {
+  const source = pattern
+    .split('')
+    .map((c) => (c === '*' ? '.*' : c === '?' ? '.' : c.replace(/[.+^${}()|[\]\\]/g, '\\$&')))
+    .join('');
+  return new RegExp(`^${source}$`).test(tagName);
+}
+
+/**
+ * Release dates that ship work targeting the journey (RFC-0018 OQ-6 v0.4.1
+ * item 2). A release is a tag matching `releaseTagPattern`; the work it ships
+ * is the targeting merges after the previous matching tag and up to this one.
+ * A release with no targeting merge sets no due date. Returns `YYYY-MM-DD`
+ * dates, oldest first.
+ */
+export function findJourneyReleaseDates(options: {
+  readonly journey: string;
+  readonly tags: readonly ReleaseTagInput[];
+  readonly merges: readonly JourneyTargetingMerge[];
+  readonly releaseTagPattern?: string;
+}): string[] {
+  const { journey, tags, merges, releaseTagPattern = DEFAULT_RELEASE_TAG_PATTERN } = options;
+  const releases = tags
+    .filter((t) => matchesReleaseTagPattern(t.name, releaseTagPattern))
+    .map((t) => ({ name: t.name, at: Date.parse(t.createdAt) }))
+    .filter((t) => Number.isFinite(t.at))
+    .sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
+  const mergeTimes = merges
+    .filter((m) => m.targetedJourneys.includes(journey))
+    .map((m) => Date.parse(m.mergedAt))
+    .filter((at) => Number.isFinite(at));
+
+  const dates: string[] = [];
+  let previous = Number.NEGATIVE_INFINITY;
+  for (const release of releases) {
+    if (mergeTimes.some((at) => at > previous && at <= release.at)) {
+      dates.push(toDateString(release.at));
+    }
+    previous = release.at;
+  }
+  return dates;
+}
+
+/**
+ * Merge dates of PRs whose work item targets the journey, the due dates of a
+ * `continuous` cadence (RFC-0018 OQ-6 v0.4.1 item 2). `YYYY-MM-DD`, oldest first.
+ */
+export function findJourneyMergeDates(options: {
+  readonly journey: string;
+  readonly merges: readonly JourneyTargetingMerge[];
+}): string[] {
+  return options.merges
+    .filter((m) => m.targetedJourneys.includes(options.journey))
+    .map((m) => Date.parse(m.mergedAt))
+    .filter((at) => Number.isFinite(at))
+    .sort((a, b) => a - b)
+    .map(toDateString);
+}
+
+/** The fields of an RFC-0022 regime this rule reads. */
+export interface PostureRegimeInput {
+  readonly id: string;
+  readonly auditFrequency?: 'annual' | 'continuous' | 'on-demand';
+}
+
+/**
+ * Audit cadences that active RFC-0022 posture regimes add to a journey
+ * (RFC-0018 OQ-6 v0.4 + v0.4.1 item 4). Only regimes whose id is in the
+ * accessibility regime list count (the defaults plus `accessibilityRegimes`);
+ * `annual` maps to `annually`, `continuous` to `continuous`, and `on-demand`
+ * (or no `auditFrequency`) sets no due date.
+ */
+export function accessibilityPostureCadences(options: {
+  readonly regimes: readonly PostureRegimeInput[];
+  /** Org additions from `journey-config` `accessibility.accessibilityRegimes`. */
+  readonly accessibilityRegimes?: readonly string[];
+}): AuditCadence[] {
+  const allowed = new Set([
+    ...DEFAULT_ACCESSIBILITY_REGIMES,
+    ...(options.accessibilityRegimes ?? []),
+  ]);
+  const cadences = new Set<AuditCadence>();
+  for (const regime of options.regimes) {
+    if (!allowed.has(regime.id)) continue;
+    if (regime.auditFrequency === 'annual') cadences.add('annually');
+    if (regime.auditFrequency === 'continuous') cadences.add('continuous');
+  }
+  return [...cadences];
+}
+
+/** Why an audit falls due. */
+export type AuditDueReason =
+  | 'calendar'
+  | 'release'
+  | 'merge'
+  /** release-gated / continuous: a full audit 12 months after the last full one. */
+  | 'full-audit-interval';
+
+/** One outstanding audit due date. */
+export interface AuditObligation {
+  /** `journey` for the journey's own cadence, `posture` for an RFC-0022 regime. */
+  readonly source: 'journey' | 'posture';
+  readonly cadence: AuditCadence;
+  readonly reason: AuditDueReason;
+  /** `YYYY-MM-DD` date the audit falls due. */
+  readonly dueDate: string;
+  /**
+   * States the audit must cover to clear this due date. Empty for a release
+   * or merge, which any later audit clears: its scope is the operator's
+   * record of the states the release or change touched (OQ-6 v0.4 item 2).
+   */
+  readonly states: readonly string[];
+}
+
+/** Options for `computeJourneyAuditDue`. */
+export interface ComputeJourneyAuditDueOptions {
+  /** Path-style journey URI (e.g. 'spry-engage/onboarding'). */
+  readonly journey: string;
+  /** State ids declared on the journey. */
+  readonly states: readonly string[];
+  /** Journey `declaredAt` (`YYYY-MM-DD`); counts as a full audit on that date. */
+  readonly declaredAt: string;
+  /** Journey `accessibility.auditCadence`. */
+  readonly auditCadence: AuditCadence;
+  /** Recorded audits; those for other journeys are ignored. */
+  readonly audits: readonly AccessibilityAudit[];
+  /** Cadences from `accessibilityPostureCadences`. */
+  readonly postureCadences?: readonly AuditCadence[];
+  /** Git tags, for `release-gated`. */
+  readonly tags?: readonly ReleaseTagInput[];
+  /** Merged PRs with their `targetedJourneys`, for `release-gated` and `continuous`. */
+  readonly merges?: readonly JourneyTargetingMerge[];
+  /** `accessibility.releaseTagPattern` from `journey-config`. Default `v*`. */
+  readonly releaseTagPattern?: string;
+  /** Reference "now" (ISO 8601). Defaults to the clock seam. */
+  readonly now?: string;
+}
+
+/** Result of `computeJourneyAuditDue`. */
+export interface JourneyAuditDueResult {
+  readonly journey: string;
+  /** Earliest outstanding due date across the journey and posture cadences. */
+  readonly dueDate: string;
+  /**
+   * Whole days from `dueDate` to today (UTC). Negative when the audit is not
+   * yet due, 0 on the due date. Feeds `computeAuditOverdueErho5`.
+   */
+  readonly daysOverdue: number;
+  /** Every outstanding due date, earliest first. */
+  readonly obligations: readonly AuditObligation[];
+}
+
+/**
+ * Compute when a journey's accessibility audit falls due (RFC-0018 OQ-6 v0.4
+ * amendment items 2-3 and the v0.4.1 Engineering amendment).
+ *
+ * - `declaredAt` counts as a full audit, so a new journey is not overdue.
+ * - `annually` / `quarterly`: due 12 / 3 months after the last audit, tracked
+ *   per state; a partial audit moves only the states it covers, a full audit
+ *   moves them all.
+ * - `release-gated`: due on each release date that ships targeting work;
+ *   `continuous`: due on each targeting merge date. Any audit on or after that
+ *   date clears it. A full audit is also due 12 months after the last full
+ *   one, whatever partial audits happened in between.
+ * - Posture cadences (`accessibilityPostureCadences`) add their own due
+ *   dates; the earliest outstanding date wins (no ranking by strictness).
+ *
+ * Audits dated after today are ignored until their date arrives.
+ */
+export function computeJourneyAuditDue(
+  options: ComputeJourneyAuditDueOptions,
+): JourneyAuditDueResult {
+  const {
+    journey,
+    states,
+    declaredAt,
+    auditCadence,
+    postureCadences = [],
+    tags = [],
+    merges = [],
+    releaseTagPattern,
+  } = options;
+  const today = (options.now ?? clockNow().toISOString()).slice(0, 10);
+
+  // The declaration date is the implied first full audit.
+  const audits: { readonly date: string; readonly covers: readonly string[] | 'all' }[] = [
+    { date: declaredAt, covers: 'all' },
+    ...options.audits
+      .filter((a) => a.metadata.journey === journey && a.spec.auditedAt.slice(0, 10) <= today)
+      .map((a) => ({
+        date: a.spec.auditedAt.slice(0, 10),
+        covers: a.spec.scope === 'full' ? ('all' as const) : (a.spec.statesCovered ?? []),
+      })),
+  ];
+  const lastAuditOf = (state: string): string =>
+    audits
+      .filter((a) => a.covers === 'all' || a.covers.includes(state))
+      .reduce((latest, a) => (a.date > latest ? a.date : latest), declaredAt);
+  const lastFullAudit = audits
+    .filter((a) => a.covers === 'all')
+    .reduce((latest, a) => (a.date > latest ? a.date : latest), declaredAt);
+  const lastAnyAudit = audits.reduce(
+    (latest, a) => (a.date > latest ? a.date : latest),
+    declaredAt,
+  );
+
+  const obligations: AuditObligation[] = [];
+  const addCadence = (cadence: AuditCadence, source: AuditObligation['source']): void => {
+    if (cadence === 'quarterly' || cadence === 'annually') {
+      const byDue = new Map<string, string[]>();
+      for (const state of states) {
+        const due = addMonths(lastAuditOf(state), CALENDAR_CADENCE_MONTHS[cadence]);
+        byDue.set(due, [...(byDue.get(due) ?? []), state]);
+      }
+      // A journey with no declared states (schema-invalid) still falls due.
+      if (states.length === 0) {
+        byDue.set(addMonths(lastFullAudit, CALENDAR_CADENCE_MONTHS[cadence]), []);
+      }
+      for (const [dueDate, dueStates] of byDue) {
+        obligations.push({ source, cadence, reason: 'calendar', dueDate, states: dueStates });
+      }
+      return;
+    }
+    const eventDates =
+      cadence === 'release-gated'
+        ? findJourneyReleaseDates({ journey, tags, merges, releaseTagPattern })
+        : findJourneyMergeDates({ journey, merges });
+    const reason: AuditDueReason = cadence === 'release-gated' ? 'release' : 'merge';
+    for (const dueDate of new Set(eventDates)) {
+      // An audit on or after the release / merge date clears it.
+      if (lastAnyAudit >= dueDate) continue;
+      obligations.push({ source, cadence, reason, dueDate, states: [] });
+    }
+    if (source === 'journey') {
+      obligations.push({
+        source,
+        cadence,
+        reason: 'full-audit-interval',
+        dueDate: addMonths(lastFullAudit, FULL_AUDIT_INTERVAL_MONTHS),
+        states: [...states],
+      });
+    }
+  };
+
+  addCadence(auditCadence, 'journey');
+  for (const cadence of new Set(postureCadences)) addCadence(cadence, 'posture');
+
+  obligations.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const dueDate = obligations[0].dueDate;
+  return {
+    journey,
+    dueDate,
+    daysOverdue: Math.round((Date.parse(today) - Date.parse(dueDate)) / DAY_MS),
+    obligations,
+  };
+}
+
+/**
+ * Due date plus the OQ-6 graduated Eρ₅ result for one journey: the days
+ * overdue from `computeJourneyAuditDue` feed `computeAuditOverdueErho5`.
+ */
+export function computeJourneyAuditOverdue(
+  options: ComputeJourneyAuditDueOptions & {
+    readonly soulId: string;
+    readonly journeyId: string;
+    readonly policy?: AuditOverdueGracePolicy;
+    readonly graduatedThresholds?: GraduatedThresholds;
+  },
+): { readonly due: JourneyAuditDueResult; readonly overdue: AuditOverdueResult } {
+  const due = computeJourneyAuditDue(options);
+  const overdue = computeAuditOverdueErho5({
+    soulId: options.soulId,
+    journeyId: options.journeyId,
+    daysOverdue: due.daysOverdue,
+    policy: options.policy,
+    graduatedThresholds: options.graduatedThresholds,
+  });
+  return { due, overdue };
+}
+
+/** `YYYY-MM-DD` (UTC) of an epoch-ms instant. */
+function toDateString(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Add calendar months to a `YYYY-MM-DD` date, clamping to the month's last day. */
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+  const monthIndex = m - 1 + months;
+  const year = y + Math.floor(monthIndex / 12);
+  const month = ((monthIndex % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return toDateString(Date.UTC(year, month, Math.min(d, lastDay)));
 }

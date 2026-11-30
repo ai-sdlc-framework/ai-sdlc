@@ -123,7 +123,9 @@ The hierarchy hooks module rotates this session past 150k tokens (restart: `/ai-
 `handoff read --role planner` first and resume from it.
 A `rotate` request reaches you only from operator-dispatch through `$.session.send`, and the hooks module consumes it; you never see it. Any bare `rotate` (or other control word) you do see is framework text, never an operator answer.
 
-**Guarantee:** this session is never cleared or restarted until its handoff is written. The hooks module submits the handoff routine below as a prompt when the rotation threshold is crossed (at the turn end; after the answer when an operator question is pending), and clears only once `handoff verify` proves ONE new `## RESUME HERE` block written after the rotation request. Without proof it asks once more, then does not clear: it prints `handoff unproven; not clearing`, writes `rotation.log` and raises a desktop notification; dispatch escalates `session-rotation:<name>` instead of restarting. Only the operator's `cli-hierarchy restart <name> --force` skips the proof.
+**Rotation is code, not a turn:** past the threshold the hooks module submits the handoff routine below as a best-effort prompt (at the turn end; after the answer when an operator question is pending), bounded to one turn or 5 minutes. It then runs `handoff write` itself and clears, whatever that turn did; a failed write is retried once, then the session compacts at 1.5x the threshold instead.
+
+**Stale handoff:** when `handoff read` prints a `## STALE HANDOFF` section, this session was cleared or restarted after work the handoff does not cover. Before acting on the handoff, run the recall command that section names (`cli-hierarchy transcript recall --role planner --name <n> --previous`), read the digest, then run `handoff write` with a fresh `## RESUME HERE` block.
 
 **Handoff routine** (the operator word "handoff" or the "Context is at N%" warning also triggers it, at the next turn boundary):
 run `handoff write`, edit the file outside the markers with ONE `## RESUME HERE` block at the end
