@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1402
 title: 'Journeys declare additionalCriteria checked against a WCAG success criteria table'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-23'
 labels:
