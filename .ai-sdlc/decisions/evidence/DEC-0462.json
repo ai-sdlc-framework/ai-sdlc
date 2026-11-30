@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0462",
+  "draftSha256": "81ab232145a4126040bf41941c70234b70c7fc3199c8834ff3a00f63596b3a1c",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-11-30T17:28:11Z",
+  "entries": [
+    {
+      "id": "1473-landed",
+      "claim": "AISDLC-1473 landed on main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline origin/main --grep=AISDLC-1473 -1",
+        "output": "c0a275d7a fix(pipeline-cli): step 8 coverage checks roles, honours reviewerSet three (AISDLC-1473) (#3205)",
+        "ranAt": "2026-11-30T17:28:11Z"
+      }
+    },
+    {
+      "id": "pr-dirty",
+      "claim": "PR #3203 cannot merge cleanly with main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3203 --json mergeStateStatus --jq .mergeStateStatus",
+        "output": "DIRTY",
+        "ranAt": "2026-11-30T17:28:11Z"
+      }
+    },
+    {
+      "id": "main-predicate",
+      "claim": "main's review-coverage.ts uses coverageMissing",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git grep -c coverageMissing origin/main -- pipeline-cli/src/attestation/review-coverage.ts",
+        "output": "origin/main:pipeline-cli/src/attestation/review-coverage.ts:3",
+        "ranAt": "2026-11-30T17:28:11Z"
+      }
+    },
+    {
+      "id": "file-finalize",
+      "claim": "review-finalize.ts defines attachVerdictRecord",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/review-finalize.ts",
+        "line": 520,
+        "quote": "await attachVerdictRecordDraft(ctx, state, verdict, tiers);"
+      }
+    },
+    {
+      "id": "task",
+      "claim": "AISDLC-1471 is a task on main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1471"
+      }
+    }
+  ]
+}
