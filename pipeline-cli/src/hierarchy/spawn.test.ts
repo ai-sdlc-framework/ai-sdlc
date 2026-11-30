@@ -1,15 +1,18 @@
 /** Hermetic tests for `cli-hierarchy spawn` (AISDLC-1073): fake tmux runner, temp board. */
 
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { manifestPathIn } from '../dispatch/board.js';
+import { manifestPathIn, writeHeartbeat } from '../dispatch/board.js';
+import { enqueueTasks } from '../dispatch/enqueue.js';
+import { downGoneExecutors, type EphemeralReport } from './ephemeral-tick.js';
 import { readRoster, readRosterChecked, writeRoster } from './roster.js';
 import { hierarchyDown } from './down.js';
 import {
+  executorSessionGone,
   hierarchySpawn,
   reapOrphanExecutorSessions,
   sweepOrphanExecutorSessions,
@@ -297,5 +300,94 @@ describe('ephemeral down (AISDLC-1117 AC4)', () => {
     await hierarchyDown({ role: name }, down);
     expect(live.has(name)).toBe(false);
     expect(readRoster(deps.boardDir).sessions).toHaveLength(0);
+  });
+});
+
+describe('gone executor sessions (AISDLC-1487)', () => {
+  const name = 'ai-sdlc-executor-aisdlc-7';
+
+  it('a session that no longer exists is gone', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
+    const entry = readRoster(deps.boardDir).sessions[0]!;
+    expect(executorSessionGone(deps, entry)).toBe(false);
+    live.delete(name);
+    expect(executorSessionGone(deps, entry)).toBe(true);
+  });
+
+  it('a timed-out or failed probe is not gone, so a stalled tmux never tears down live work', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
+    const entry = readRoster(deps.boardDir).sessions[0]!;
+    const probe = (result: ReturnType<HierarchyDeps['run']>): HierarchyDeps => ({
+      ...deps,
+      run: (f, a, o) => (a[0] === 'has-session' ? result : deps.run(f, a, o)),
+    });
+    const timedOut = probe({ status: 124, stdout: '', stderr: '', timedOut: true });
+    expect(executorSessionGone(timedOut, entry)).toBe(false);
+    const flagged = probe({ status: 1, stdout: '', stderr: '', timedOut: true });
+    expect(executorSessionGone(flagged, entry)).toBe(false);
+    const noSpawn = probe({ status: null, stdout: '', stderr: 'spawn tmux ENOENT' });
+    expect(executorSessionGone(noSpawn, entry)).toBe(false);
+  });
+
+  it('a session tagged with another board dir is never gone (AC3)', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
+    const entry = readRoster(deps.boardDir).sessions[0]!;
+    tags.set(name, '/elsewhere/dispatch');
+    expect(executorSessionGone(deps, entry)).toBe(false);
+  });
+
+  it('the tick downs a gone entry and returns its inflight manifest to the queue (AC1)', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
+    enqueueTasks(deps.boardDir, [{ taskId: 'AISDLC-7', wave: 1 }], {
+      baseSha: 'abc1234',
+      dispatchedBy: 'operator-dispatch',
+      resolveTaskFile: () => 'backlog/tasks/aisdlc-7.md',
+    });
+    mkdirSync(path.join(deps.boardDir, 'inflight'), { recursive: true });
+    renameSync(
+      path.join(deps.boardDir, 'queue', 'AISDLC-7.dispatch.json'),
+      path.join(deps.boardDir, 'inflight', 'AISDLC-7.dispatch.json'),
+    );
+    const at = deps.now().toISOString();
+    writeHeartbeat(deps.boardDir, {
+      taskId: 'AISDLC-7',
+      workerId: name,
+      workerKind: 'in-session-agent',
+      currentStep: '05-dev-running',
+      startedAt: at,
+      lastHeartbeat: at,
+      phase: 'awaiting-developer',
+    });
+    live.delete(name);
+    const out: EphemeralReport = { downed: [], spawned: [], spawnErrors: [] };
+    await downGoneExecutors(
+      deps.boardDir,
+      {
+        down: async (n) => {
+          const r = await hierarchyDown({ role: n }, deps);
+          return r.refused.length > 0 ? { ok: false, reason: r.refused[0]!.reason } : { ok: true };
+        },
+        spawn: async () => {},
+        cap: () => 3,
+        sessionGone: (e) => executorSessionGone(deps, e),
+      },
+      out,
+    );
+    expect(out.downed).toEqual([{ name, taskId: 'AISDLC-7', why: 'gone', ok: true }]);
+    expect(readRoster(deps.boardDir).sessions).toHaveLength(0);
+    expect(existsSync(path.join(deps.boardDir, 'queue', 'AISDLC-7.dispatch.json'))).toBe(true);
+    expect(existsSync(path.join(deps.boardDir, 'inflight', 'AISDLC-7.dispatch.json'))).toBe(false);
+  });
+
+  it('without a liveness probe nothing is downed', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-7' }, deps);
+    live.delete(name);
+    const out: EphemeralReport = { downed: [], spawned: [], spawnErrors: [] };
+    await downGoneExecutors(
+      deps.boardDir,
+      { down: async () => ({ ok: true }), spawn: async () => {}, cap: () => 3 },
+      out,
+    );
+    expect(out.downed).toEqual([]);
   });
 });

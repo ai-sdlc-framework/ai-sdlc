@@ -54,6 +54,7 @@ import { pruneEvents } from './pr-snapshot.js';
 import { processCanaryEvents, type CanaryReport } from './canary.js';
 import {
   downFinishedExecutors,
+  downGoneExecutors,
   dynamicExecutors,
   isEphemeralWorker,
   downIdleSurplus,
@@ -857,8 +858,9 @@ async function checkStalls(
 
 /**
  * RFC-0059 order: verdicts are recorded (by the caller), then every finished executor is
- * downed, orphaned sessions are reaped, crashed claims are reaped by the stall path (which
- * downs rather than clears them), then a spawn per eligible claim up to the cap.
+ * downed, every executor whose session is gone is downed (AISDLC-1487), orphaned sessions are
+ * reaped, crashed claims are reaped by the stall path (which downs rather than clears them),
+ * then a spawn per eligible claim up to the cap.
  *
  * AISDLC-1417: teardown (finished, orphaned, idle surplus) runs whatever the hold, budget-pacer
  * hold or quota skip; a hold or a quota skip gates the spawn step only, and a hold the
@@ -880,6 +882,11 @@ async function runEphemeralSteps(
     await downFinishedExecutors(deps.boardDir, eph, report, seen);
   } catch {
     /* an unreadable verdict or roster must not stop the dispatch loop */
+  }
+  try {
+    await downGoneExecutors(deps.boardDir, eph, report);
+  } catch {
+    /* an unreadable roster or tmux server must not stop the dispatch loop */
   }
   try {
     reapOrphanSessions(eph, report);

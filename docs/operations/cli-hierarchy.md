@@ -946,7 +946,15 @@ downs it, held or not. A failed one under a hold keeps the held behaviour (no pl
 notice) and the executor is still downed: its worktree, branch and failure record stay on disk for
 inspection, the idle session itself holds nothing more. `status` shows a rostered dynamic executor
 whose verdict is over 10 minutes old as `finished, not stopped` instead of its live state, so a
-missed teardown is visible. With the variable set, `executor-start` claims only that task, exits `1` naming the reason
+missed teardown is visible.
+**Gone sessions (AISDLC-1487).** The same tick also downs each rostered dynamic executor whose tmux
+session no longer exists (the entry `status` prints as `(gone)`), verdict or not, so a dead entry
+never holds a spawn slot. The down returns any inflight manifest the entry held to the queue, as
+`cli-hierarchy down` does, and the tick result lists it under `downed` with `why: 'gone'`. A session
+that exists is never downed by this rule: a live session, and one tagged with another board's dir,
+stay. Only tmux's clean "no such session" answer counts as gone: a timed-out or failed probe
+(a stalled tmux server) leaves the entry in place. No timer or setting applies; the next spawn step on the same tick uses the freed slots.
+With the variable set, `executor-start` claims only that task, exits `1` naming the reason
 when it is not claimable (or the board is held), and refuses `--wait`.
 
 ### `executor-start`

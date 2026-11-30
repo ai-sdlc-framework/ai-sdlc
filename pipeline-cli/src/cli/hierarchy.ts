@@ -148,6 +148,7 @@ import {
   hierarchyPaneExited,
   hierarchySpawn,
   reapOrphanExecutorSessions,
+  executorSessionGone,
   resolveCaller,
   createSystemRunner,
   createTmuxBriefSender,
@@ -1651,6 +1652,8 @@ export async function runHierarchyCli(
                     await hierarchySpawn({ taskId }, deps);
                   },
                   reapOrphans: () => reapOrphanExecutorSessions(deps),
+                  // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
+                  sessionGone: (entry) => executorSessionGone(deps, entry),
                   // AISDLC-1189: new tasks wait while open task PRs are at the limit.
                   openPrs: () => openPrState(deps.boardDir, deps.env),
                   // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.

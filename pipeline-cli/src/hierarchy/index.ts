@@ -216,6 +216,7 @@ export {
 export {
   hierarchySpawn,
   reapOrphanExecutorSessions,
+  executorSessionGone,
   type SpawnOptions,
   type SpawnResult,
 } from './spawn.js';
