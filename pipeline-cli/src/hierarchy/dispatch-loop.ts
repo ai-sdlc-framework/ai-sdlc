@@ -515,6 +515,8 @@ export interface LoopDeps {
    * degraded or never-observed required capability. Once per tick; its failure never fails the tick.
    */
   capabilityLiveness?: () => void;
+  /** Operator digest producer (AISDLC-1446); once per tick, its failure never fails the tick. */
+  operatorDigest?: () => void;
   /** Landed task ids for retiring failed verdicts (AISDLC-1243); absent means no retire step. */
   completedOnMain?: () => ReadonlyMap<string, string> | undefined;
   /** Ephemeral executors (RFC-0059): down on verdict, sweep, spawn per claim; absent means standing executors only. */
@@ -1212,6 +1214,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     deps.capabilityLiveness?.();
   } catch {
     /* capability liveness is reporting only and must never stop the dispatch loop */
+  }
+  try {
+    deps.operatorDigest?.();
+  } catch {
+    /* a failed digest delivery is retried next tick and must never stop the dispatch loop */
   }
   if (deps.completedOnMain) {
     try {

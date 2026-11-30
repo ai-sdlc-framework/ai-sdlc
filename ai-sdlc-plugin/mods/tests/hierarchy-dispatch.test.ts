@@ -543,6 +543,47 @@ describe('dispatch host (AISDLC-1035)', () => {
     expect(sends(s).some((a: any) => a.to === 'bad')).toBe(false);
   });
 
+  it('delivers a queued message once, marks it delivered and retries a refused one (AISDLC-1446)', async () => {
+    const msg = {
+      id: '1764493200000-abc123',
+      to: 'proj-planner',
+      text: 'operator veto: x',
+      at: 't',
+    };
+    const s = setup({
+      ...EMPTY_TICK,
+      messageRequests: [
+        msg,
+        { id: '../evil', to: 'proj-planner', text: 'x' },
+        { id: '1-a', to: 7, text: 'x' },
+        null,
+      ],
+    });
+    await s.start();
+    s.$.session.send.mockImplementationOnce(async () => ({ drop: 'busy' }));
+    await s.timer();
+    const delivered = () =>
+      s.argvs.filter(
+        (a) =>
+          a[1] === '-e' &&
+          String(a[3]).endsWith(
+            '/proj/.ai-sdlc/dispatch/message-requests/1764493200000-abc123.delivered',
+          ),
+      );
+    expect(delivered()).toHaveLength(0);
+    await s.timer();
+    await s.timer();
+    expect(sends(s).filter((a: any) => a.text === 'operator veto: x')).toEqual([
+      { to: 'proj-planner', text: 'operator veto: x' },
+      { to: 'proj-planner', text: 'operator veto: x' },
+    ]);
+    expect(delivered()).toHaveLength(1);
+    expect(sends(s).some((a: any) => a.text === 'x')).toBe(false);
+    s.setTick({ ...EMPTY_TICK, messageRequests: 'not a list' });
+    await s.timer();
+    expect(sends(s).filter((a: any) => a.text === 'operator veto: x')).toHaveLength(2);
+  });
+
   it('never sends rotate to its own session, and records no send for an unsafe name (AISDLC-1464)', async () => {
     const send = vi.fn(async () => undefined);
     const runProcess = vi.fn(async () => ({ exitCode: 0, stdout: '' }));

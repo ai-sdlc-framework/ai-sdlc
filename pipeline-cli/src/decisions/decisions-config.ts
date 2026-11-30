@@ -226,6 +226,38 @@ export interface DecisionsConfig {
   syncPrMinIntervalMinutes?: number;
   /** AISDLC-1344: most decisions-sync pull requests opened per UTC day. Default 24. */
   syncPrMaxPerDay?: number;
+  /** AISDLC-1446 (RFC-0049 OQ-9): delivery of the digest of questions settled without the operator. */
+  digest?: DigestConfig;
+}
+
+export type DigestChannelName = 'pane' | 'notify';
+
+export interface DigestConfig {
+  /** `pane` (default): a line to the planner session; `notify`: the platform notification. */
+  channel?: DigestChannelName;
+  /** Entries that must build up for a delivery at the end of a 5-hour window. Default 10. */
+  minEntries?: number;
+  /** Local time (`HH:MM`) of the daily delivery when a window end delivered nothing. Default 09:00. */
+  dailyTime?: string;
+}
+
+export const DEFAULT_DIGEST_MIN_ENTRIES = 10;
+export const DEFAULT_DIGEST_DAILY_TIME = '09:00';
+
+/** The digest delivery settings, defaults filled in for unset or invalid values. */
+export function resolveDigestConfig(loaded: DecisionsConfig): Required<DigestConfig> {
+  const d = loaded.digest ?? {};
+  return {
+    channel: d.channel === 'notify' ? 'notify' : 'pane',
+    minEntries:
+      typeof d.minEntries === 'number' && Number.isInteger(d.minEntries) && d.minEntries >= 1
+        ? d.minEntries
+        : DEFAULT_DIGEST_MIN_ENTRIES,
+    dailyTime:
+      typeof d.dailyTime === 'string' && /^([01]?\d|2[0-3]):[0-5]\d$/.test(d.dailyTime)
+        ? d.dailyTime
+        : DEFAULT_DIGEST_DAILY_TIME,
+  };
 }
 
 export const DEFAULT_SYNC_PR_MIN_INTERVAL_MINUTES = 15;

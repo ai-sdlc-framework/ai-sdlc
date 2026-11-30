@@ -475,9 +475,13 @@ export function runOperatorDigest(opts: RunOperatorDigestOpts): OperatorDigest {
   digest.spend = filterSpend(readSpendEvents(opts.workDir), { since });
   const humanPrs = opts.humanPrs?.(now) ?? [];
   if (humanPrs.length > 0) digest.humanPrs = humanPrs;
-  if (opts.mark) {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(markerPath, JSON.stringify({ at: digest.generatedAt }) + '\n');
-  }
+  if (opts.mark) writeDigestMark(opts.workDir, digest.generatedAt);
   return digest;
+}
+
+/** Record `atIso` as the last-digest time (`operator-digest --mark`). */
+export function writeDigestMark(workDir: string, atIso: string): void {
+  const dir = resolveDecisionsDir(workDir);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'last-digest.json'), JSON.stringify({ at: atIso }) + '\n');
 }

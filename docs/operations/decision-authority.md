@@ -180,6 +180,17 @@ The digest also annotates, and never blocks. It adds a `FLAG` line when a record
 
 A record that is not yet on main is not authority, whether it sits in an unmerged PR or arrives in the same PR as the change that relies on it.
 
+### Delivered digest of questions settled without the operator (AISDLC-1446, RFC-0049 OQ-9)
+
+Every question settled without the operator is an entry of a delivered report: an auto-answer (an answer `--by judgment:<provider>@<model>`), a record a session filed after a question-gate check-3 deny (its `--context-ref question-gate:<questionId>` links it to the deny), and a check-2 deny ("already decided by DEC-NNNN"). Answers take effect at once; the report is how the operator sees and vetoes them in one sitting.
+
+- **When.** The dispatch tick runs the producer. At the end of each 5-hour budget window (the `fiveHour.resetsAt` of the usage sample) it delivers once at least `digest.minEntries` entries (default 10) built up since the last delivery; otherwise it delivers once a day, on the first tick at or after `digest.dailyTime` (local `HH:MM`, default `09:00`) with at least one entry. An empty digest is never delivered. A failed delivery is retried on the next tick.
+- **Where.** The report is `.ai-sdlc/artifacts/_operator-digest/<ts>.html` with the same data as `<ts>.json`: time, session, question, chosen option and basis (judgment and probability, `session decided (class a)`, or the matched DEC) per entry.
+- **Channel.** `digest.channel` in `.ai-sdlc/decisions-config.yaml`: `pane` (default, one line to the running planner session) or `notify` (the platform notification). The line carries the count and the report link.
+- **Record.** Each delivery writes `.ai-sdlc/state/operator-digest/last-delivery.json` (`schema`, `deliveredAt`, `entries`, `report`, `channel`) and the `operator-digest --mark` time. `lastDigestDelivery(projectRoot)` reads it (null when missing or malformed); the judgment runtime treats null or an age over 26 hours as not delivered and stops answering in place.
+- **Veto.** Each button in the report copies one command, `cli-decisions digest-review --report <json> --entry <id> --action reverse|ok [--option <id>]`. A reverse of an auto-answer or session-decided record runs `cli-decisions answer DEC-NNNN <other option> --by operator --rationale "operator veto"` and confirms it with `cli-decisions show`; a reverse of a check-2 entry never touches the matched DEC, queues the message "operator veto: DEC-NNNN does not answer ...; ask the operator" for the originating session in `<board>/message-requests/` (refused, and the entry veto-failed, when that session is not in the roster), which the dispatch hooks module delivers through `$.session.send` on its next tick (`cli-hierarchy send` delivers nothing since AISDLC-1464), and labels the gate log `veto:not-duplicate`. The entry is marked vetoed only when every step succeeded; a failed step is shown in the report as `veto-failed`. `OK` marks the entry reviewed.
+- **Orientation.** `cli-decisions digest-status` (planner step 3) prints `N delivered, none reviewed` while delivered entries have neither a reverse nor an OK, and nothing otherwise.
+
 ## Weakening decisions: the control stays on a lapse
 
 A decision that weakens a control (removes or loosens a hook, gate, required check, review or attestation requirement, merge restriction or role restriction, or moves a governance default in the permissive direction) is tagged when it is added:

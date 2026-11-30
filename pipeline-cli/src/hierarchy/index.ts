@@ -152,6 +152,12 @@ export {
   writeRotateRequest,
 } from './rotate-request.js';
 export {
+  MESSAGE_REQUEST_DIR,
+  settleMessageRequests,
+  writeMessageRequest,
+  type MessageRequest,
+} from './message-request.js';
+export {
   acquireRestartLock,
   takeRestartRequests,
   writeRestartRequest,

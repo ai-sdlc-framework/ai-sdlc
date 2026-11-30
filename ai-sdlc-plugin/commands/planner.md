@@ -104,7 +104,11 @@ node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief-status --board-dir "$BOARD_DIR"
 node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" peek --board-dir "$BOARD_DIR"
 node "$PIPELINE_CLI_BIN/cli-decisions.mjs" list --route design --format table
 node "$PIPELINE_CLI_BIN/cli-decisions.mjs" operator-digest [--mark]
+node "$PIPELINE_CLI_BIN/cli-decisions.mjs" digest-status
 ```
+
+`digest-status` prints `N delivered, none reviewed` while delivered digest entries (questions settled
+without the operator) wait for a reverse or OK; it prints nothing otherwise.
 
 ## Step 4 — Hand-off flow
 

@@ -335,6 +335,21 @@ describe('auto-brief (AISDLC-930)', () => {
     ).resolves.toBeDefined();
   });
 
+  it('runs the operator digest producer once per tick and survives a throwing one (AISDLC-1446)', async () => {
+    let calls = 0;
+    await runDispatchTick(deps({ operatorDigest: () => void calls++ }));
+    expect(calls).toBe(1);
+    await expect(
+      runDispatchTick(
+        deps({
+          operatorDigest: () => {
+            throw new Error('boom');
+          },
+        }),
+      ),
+    ).resolves.toBeDefined();
+  });
+
   it('skips the parent upkeep for low quota and omits it when not wired (AISDLC-981)', async () => {
     let calls = 0;
     const low = await runDispatchTick(
