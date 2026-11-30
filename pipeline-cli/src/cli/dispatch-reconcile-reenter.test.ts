@@ -228,6 +228,10 @@ describe('reconciler re-entry from the host (AISDLC-1453)', () => {
     expect(errs.join('')).toContain(
       'cli-dispatch reenter: the calling session is not a running session in the roster; run it from the dispatch session in the main checkout, or ask the dispatch session to run it',
     );
+    // AISDLC-1488: the refusal names the one-line request the dispatch host runs for the planner.
+    expect(errs.join('')).toContain(
+      'The planner asks for it by sending the dispatch session the single line `reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]`',
+    );
     expect(calls).toEqual([]);
     expect(existsSync(path.join(board, 'landing', String(PR), 'guard.json'))).toBe(false);
   });

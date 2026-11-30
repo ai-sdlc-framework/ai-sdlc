@@ -1849,6 +1849,15 @@ type ReenterRun =
   | { ok: true; result: ReenterResult; developerRound: boolean; workDir: string };
 
 /**
+ * AISDLC-1488: how a session that may not run `reenter` asks the dispatch session for it. The dispatch hooks
+ * module parses exactly this line from the planner session and runs the command (`classify` in
+ * `ai-sdlc-plugin/hooks/hierarchy/dispatch.ts`).
+ */
+export const REENTER_REQUEST_HINT =
+  'The planner asks for it by sending the dispatch session the single line ' +
+  '`reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]`';
+
+/**
  * The `reenter` subcommand up to its result, shared by the CLI and the reconciler.
  *
  * `startedBy` is a code-level argument, never read from argv, the environment or a file:
@@ -1904,7 +1913,11 @@ function runReenter(
           trustedBoard: deps.trustedBoard,
           installDir: deps.installDir,
         });
-  if (!caller.ok) return fail(1, caller.reason);
+  if (!caller.ok) {
+    // AISDLC-1488: the planner asks by sending the dispatch session this one line; its host runs it.
+    const ask = startedBy === 'session' ? `. ${REENTER_REQUEST_HINT}` : '';
+    return fail(1, `${caller.reason}${ask}`);
+  }
   // Sending a PR back to an executor is a kind of requeue: the same grant applies.
   const granted = deps.operational ?? loadOperational(cwd, cwd);
   if (!granted.has('requeue')) {

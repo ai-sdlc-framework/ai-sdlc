@@ -1002,7 +1002,19 @@ loop and **never submits a prompt to the dispatch model**; its dispatch code has
 - **Consumed events.** `session.receive` consumes `verdict <task-id> ...` (applied with `cli-dispatch collect-verdicts`,
   then an immediate tick), `landed #<pr>` (`cli-dispatch reconcile --pr <n>`) and `status ...` messages, then refreshes
   the pane. A message starting `planner:` or `to planner:` is forwarded with `$.session.send` to the planner roster
-  name (module option `plannerName`, default `planner`). A message of an unknown shape becomes an escalation file.
+  name (module option `plannerName`, default `planner`). A message of an unknown shape becomes an escalation file;
+  when the planner sent it, the host also replies with one line saying nothing was done and naming the accepted shapes.
+- **Re-entry request (AISDLC-1488).** The planner session asks for a [`reenter`](#sending-a-finished-task-back-reenter)
+  by sending the dispatch session one line:
+  `reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]`.
+  The host runs `cli-dispatch reenter` with exactly those arguments and `--board-dir`, under its own role. It runs between
+  ticks: a request that arrives during a tick waits for the tick (and its reconcile pass) to end, and the tick does not
+  start while a request runs. The host replies to the sender with the CLI's outcome (the result JSON line, or the
+  refusal or error text) and notes it in the pane. Refused, with the reason sent back to the sender: a sender that is
+  neither `plannerName` nor a `planner` entry of the roster, any other flag (`--note` included: a note goes in a file),
+  a second round flag or repeated flag, a malformed value, a second line, or a `--note-file` path that is not absolute
+  or not a readable file. The CLI still applies its own checks (the `requeue` grant, a note file under the board
+  directory or the temp directory, the loop guard).
 - **Escalation file.** A tick `escalations` entry, a tick that returns no result, or an unclassified message is written
   with [`escalation-file`](#escalation-file) (failure record, log tail, PR check summary, the RFC-0056 OQ-5 shape) and announced to the
   planner by one `$.session.send`. The dispatch model is not prompted. Tick `reports` and a changed `blockers` list
@@ -2082,7 +2094,10 @@ node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" reenter "<pr-number|task-id>" --board-
   [--note "<what the executor must fix>" | --note-file <path>] [--developer-round]
 ```
 
-It needs the `requeue` grant and runs only from the dispatch session. It reads the PR from
+It needs the `requeue` grant and runs only from the dispatch session. The planner asks for it by sending the
+dispatch session the one-line request `reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN]
+[--note-file <absolute path>]`, which the dispatch host runs and answers ([dispatch role](#the-hierarchy-hooks-module-dispatch-role-model-less-host));
+the refusal another session gets names that line. It reads the PR from
 GitHub, classifies it (`pr-state.ts`) and then:
 
 - BEHIND with no other failure, or a cancelled or infra check: runs the machine action
