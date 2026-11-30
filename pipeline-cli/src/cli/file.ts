@@ -162,35 +162,70 @@ export function parseLogStrict(text: string, label: string): ParsedLog {
   return { lines, events };
 }
 
-/** Count of each (decisionId, type) pair. */
+/**
+ * Event types a decision legitimately carries more than once (AISDLC-1469): the escalation chain
+ * moves a decision operational -> design -> operator, one `routing-changed` per lapsed tier.
+ * Their duplicate key adds the move, so only a double write of the same move collides.
+ */
+export const REPEATABLE_EVENT_TYPES: ReadonlySet<string> = new Set(['routing-changed']);
+
+/** Duplicate key: `decisionId|type`, plus `|fromTier>toTier` for a repeatable type. */
+export function pairKey(e: Record<string, unknown>): string {
+  const base = `${String(e.decisionId)}|${String(e.type)}`;
+  if (!REPEATABLE_EVENT_TYPES.has(String(e.type))) return base;
+  return `${base}|${String(e.fromTier)}>${String(e.toTier)}`;
+}
+
+/** Count of each duplicate key (see `pairKey`). */
 export function pairCounts(events: Array<Record<string, unknown>>): Map<string, number> {
   const counts = new Map<string, number>();
   for (const e of events) {
     if (typeof e.decisionId !== 'string') continue;
-    const key = `${e.decisionId}|${String(e.type)}`;
+    const key = pairKey(e);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
 }
 
+/** Per-event file name of an event, for a warning; the bare key when no name can be built. */
+function eventFileHint(e: Record<string, unknown>): string {
+  try {
+    return `${EVENTS_DIR_REL}/${eventFileName(e as unknown as DecisionEvent)}`;
+  } catch {
+    return `${String(e.decisionId)} ${String(e.type)}`;
+  }
+}
+
 /**
- * Refuses a duplicate (decisionId, type) pair, except a pair already duplicated
- * on origin/main (`onMain` counts): that one is warned about, never grown (AISDLC-922).
+ * Refuses a duplicate pair (see `pairKey`), except a pair already duplicated on origin/main
+ * (`onMain` counts): that one is warned about, never grown (AISDLC-922). With `scope` set, only
+ * a duplicate on that decision is fatal; a duplicate on another decision is a warning naming the
+ * event file, so one decision's log never blocks filing another (AISDLC-1469).
  */
 export function assertNoDuplicatePairs(
   events: Array<Record<string, unknown>>,
   label: string,
   onMain: Map<string, number> = new Map(),
+  scope?: string,
 ): void {
   for (const [key, n] of pairCounts(events)) {
     if (n < 2) continue;
     const allowed = onMain.get(key) ?? 1;
-    const pretty = key.replace('|', ' ');
-    if (n > allowed) {
+    const pretty = key.split('|').join(' ');
+    if (n <= allowed) {
+      console.error(
+        `warning: ${label}: duplicate (decisionId, type) pair ${pretty} already on origin/main`,
+      );
+      continue;
+    }
+    const id = key.slice(0, key.indexOf('|'));
+    if (scope === undefined || id === scope) {
       throw new FileRefusal(`${label}: duplicate (decisionId, type) pair ${pretty}`);
     }
+    const last = events.filter((e) => typeof e.decisionId === 'string' && pairKey(e) === key).pop();
     console.error(
-      `warning: ${label}: duplicate (decisionId, type) pair ${pretty} already on origin/main`,
+      `warning: ${label}: duplicate (decisionId, type) pair ${pretty} in ${eventFileHint(last ?? {})}; ` +
+        `not part of ${scope}, filing proceeds`,
     );
   }
 }
@@ -320,13 +355,14 @@ function appendEvents(
   newLines: string[],
   label: string,
   onMain: Map<string, number> = new Map(),
+  scope?: string,
 ): void {
   const p = join(worktree, EVENT_LOG_REL);
   mkdirSync(dirname(p), { recursive: true });
   let text = existsSync(p) ? readFileSync(p, 'utf8') : '';
   if (text !== '' && !text.endsWith('\n')) text += '\n';
   const combined = text + newLines.map((l) => l + '\n').join('');
-  assertNoDuplicatePairs(parseLogStrict(combined, label).events, label, onMain);
+  assertNoDuplicatePairs(parseLogStrict(combined, label).events, label, onMain, scope);
   writeFileSync(p, combined);
 }
 
@@ -860,13 +896,13 @@ export function fileDecision(
     }
   }
   const onMainPairs = pairCounts(mainEvents);
-  assertNoDuplicatePairs(local.events, 'local log', onMainPairs);
+  assertNoDuplicatePairs(local.events, 'local log', onMainPairs, decisionId);
   const own = local.events.filter((e) => e.decisionId === decisionId);
   const opened =
     own.find((e) => e.type === 'decision-opened') ??
     mainEvents.find((e) => e.decisionId === decisionId && e.type === 'decision-opened');
   for (const e of inMemory) {
-    if ((onMainPairs.get(`${decisionId}|${String(e.type)}`) ?? 0) > 0) {
+    if ((onMainPairs.get(pairKey(e)) ?? 0) > 0) {
       throw new FileRefusal(`duplicate (decisionId, type) pair ${decisionId} ${String(e.type)}`);
     }
     if (e.type === 'operator-answered' && opened) {
@@ -937,7 +973,7 @@ export function fileDecision(
         return rel;
       });
       if (useLegacy) {
-        appendEvents(wt, fresh, `log for ${decisionId}`, onMainPairs);
+        appendEvents(wt, fresh, `log for ${decisionId}`, onMainPairs, decisionId);
         return [EVENT_LOG_REL, ...extra];
       }
       return [...writeEventFiles(wt, fresh), ...extra];

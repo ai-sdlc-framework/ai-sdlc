@@ -12,6 +12,7 @@ import {
   EVENT_LOG_REL,
   FileRefusal,
   assertAscii,
+  assertNoDuplicatePairs,
   driftRefusal,
   defaultDeps,
   fileDecision,
@@ -791,6 +792,87 @@ describe('cli-file', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  describe('repeatable routing-changed and decision-scoped duplicates (AISDLC-1469)', () => {
+    const move = (id: string, fromTier: string, toTier: string, ts = 't') =>
+      ev(id, 'routing-changed', { ts, fromTier, toTier });
+    const opened4 = ev('DEC-0004', 'decision-opened', { options: [{ id: 'a' }] });
+    const onMain = [opened4, move('DEC-0004', 'operational', 'design', 't1')];
+    const setup = (localExtra: string[]) => {
+      commitMain(EVENT_LOG_REL, onMain.join('\n') + '\n');
+      writeFileSync(join(repo, EVENT_LOG_REL), [...onMain, ...localExtra].join('\n') + '\n');
+    };
+    const quiet = () => vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    it('files the DEC-0004 shape: design->operator local beside operational->design on main', () => {
+      setup([
+        move('DEC-0004', 'design', 'operator', 't2'),
+        ev('DEC-0013', 'decision-opened', { ts: 't3' }),
+      ]);
+      const other = fileDecision(repo, 'DEC-0013', { taskId: 'T-1', pr: false }, deps);
+      expect(sh(remote, 'show', `${other.branch}:${EVENT_LOG_REL}`)).toContain('DEC-0013');
+      // appendEvents over the legacy log holds both moves for DEC-0004 and accepts them.
+      const own = fileDecision(repo, 'DEC-0004', { taskId: 'T-1', pr: false }, deps);
+      const log = sh(remote, 'show', `${own.branch}:${EVENT_LOG_REL}`);
+      expect(log).toContain('"toTier":"design"');
+      expect(log).toContain('"toTier":"operator"');
+    });
+
+    it('refuses a double write of the same move on the decision being filed', () => {
+      setup([move('DEC-0004', 'operational', 'design', 't2')]);
+      expect(() => fileDecision(repo, 'DEC-0004', { taskId: 'T-1', pr: false }, deps)).toThrow(
+        /duplicate \(decisionId, type\) pair DEC-0004 routing-changed operational>design/,
+      );
+    });
+
+    it('warns, naming the event file, on a duplicate of another decision and files', () => {
+      setup([
+        move('DEC-0004', 'operational', 'design', 't2'),
+        ev('DEC-0004', 'operator-answered', { ts: 't4' }),
+        ev('DEC-0004', 'operator-answered', { ts: 't5' }),
+        ev('DEC-0013', 'decision-opened', { ts: 't3' }),
+      ]);
+      const warn = quiet();
+      try {
+        const r = fileDecision(repo, 'DEC-0013', { taskId: 'T-1', pr: false }, deps);
+        expect(r.branch).toMatch(/^ai-sdlc\/file-dec-0013-add-\d{4}$/);
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /warning:.*DEC-0004 routing-changed operational>design in \.ai-sdlc\/_decisions\/events\/t2__DEC-0004__routing-changed__\w+\.json; not part of DEC-0013/,
+          ),
+        );
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/warning:.*DEC-0004 operator-answered in .*t5__DEC-0004/),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+      // The same log still refuses filing DEC-0004 itself.
+      expect(() => fileDecision(repo, 'DEC-0004', { taskId: 'T-1', pr: false }, deps)).toThrow(
+        /duplicate/,
+      );
+    });
+
+    it('names the bare pair when an event has no usable timestamp', () => {
+      const warn = quiet();
+      try {
+        assertNoDuplicatePairs(
+          [
+            { decisionId: 'DEC-0004', type: 'operator-answered' },
+            { decisionId: 'DEC-0004', type: 'operator-answered' },
+          ],
+          'x',
+          new Map(),
+          'DEC-0013',
+        );
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/in DEC-0004 operator-answered; not part of DEC-0013/),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 
   it('rebase rebuilds a conflicting branch in place: same branch, same PR, re-armed (DEC-0088)', () => {
