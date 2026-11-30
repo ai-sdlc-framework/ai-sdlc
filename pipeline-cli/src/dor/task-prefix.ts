@@ -20,7 +20,7 @@ export function taskPrefixSource(workDir?: string): string {
   return escapeRegex((configured ?? DEFAULT_TASK_PREFIX).toUpperCase());
 }
 
-/** Source of a task id: `<PREFIX>-N` or `<PREFIX>-N.M`. */
+/** Source of a task id: `<PREFIX>-N`, `<PREFIX>-N.M`, `<PREFIX>-N.M.K`, .... */
 export function taskIdSource(workDir?: string): string {
-  return String.raw`${taskPrefixSource(workDir)}-\d+(?:\.\d+)?`;
+  return String.raw`${taskPrefixSource(workDir)}-\d+(?:\.\d+)*`;
 }

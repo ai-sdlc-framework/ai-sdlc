@@ -20,7 +20,7 @@ const SCRUBBERS: [RegExp, string][] = [
   [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '<email>'],
   [/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, '<ip>'],
   [/(?:\/Users|\/home)\/[^\s/]+/g, '<home>'],
-  [/\b(?:AISDLC|DEC|RFC)-\d+(?:\.\d+)?\b/g, '<id>'],
+  [/\b(?:AISDLC|DEC|RFC)-\d+(?:\.\d+)*\b/g, '<id>'],
   [/https?:\/\/\S+/g, '<url>'],
 ];
 

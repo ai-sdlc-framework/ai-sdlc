@@ -30,12 +30,12 @@ import { routeDecisionPointForTaskFile } from '../dor/decision-point.js';
 function extractTaskIdFromFile(taskFile: string): string | null {
   // Backlog convention: `aisdlc-<n> - <slug>.md`. Pull the ID from the basename.
   const name = basename(taskFile);
-  const match = name.match(/^(aisdlc-\d+(?:\.\d+)?)\s/i);
+  const match = name.match(/^(aisdlc-\d+(?:\.\d+)*)\s/i);
   if (match) return match[1].toUpperCase();
   // Fallback: read frontmatter `id:` field
   if (existsSync(taskFile)) {
     const text = readFileSync(taskFile, 'utf8');
-    const fmMatch = text.match(/^id:\s*['"]?([A-Z]+-\d+(?:\.\d+)?)['"]?\s*$/m);
+    const fmMatch = text.match(/^id:\s*['"]?([A-Z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
     if (fmMatch) return fmMatch[1].toUpperCase();
   }
   return null;

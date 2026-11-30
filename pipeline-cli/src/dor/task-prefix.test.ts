@@ -40,9 +40,9 @@ describe('task prefix of the repository (AISDLC-1360)', () => {
   });
 
   it('AISDLC prefix and no prefix behave as before', () => {
-    expect(taskIdSource(tmp)).toBe(String.raw`AISDLC-\d+(?:\.\d+)?`);
+    expect(taskIdSource(tmp)).toBe(String.raw`AISDLC-\d+(?:\.\d+)*`);
     setPrefix('AISDLC');
-    expect(taskIdSource(tmp)).toBe(String.raw`AISDLC-\d+(?:\.\d+)?`);
+    expect(taskIdSource(tmp)).toBe(String.raw`AISDLC-\d+(?:\.\d+)*`);
     const input = { source: 'backlog' as const, id: 'X-1', title: 't', workDir: tmp };
     expect(findInvisibleDependencies({ ...input, body: 'after AISDLC-12 ships' })).toHaveLength(1);
     expect(findSurfaceSignals('AISDLC-5')).toContain('aisdlc-ref');

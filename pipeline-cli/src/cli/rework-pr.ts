@@ -242,7 +242,7 @@ async function runReworkPrInner(
   }
 
   // 2. Extract task ID from branch name (e.g. ai-sdlc/aisdlc-273-... → AISDLC-273)
-  const taskIdMatch = branch.match(/aisdlc-(\d+(?:\.\d+)?)/i);
+  const taskIdMatch = branch.match(/aisdlc-(\d+(?:\.\d+)*)/i);
   if (!taskIdMatch) {
     return {
       ok: false,

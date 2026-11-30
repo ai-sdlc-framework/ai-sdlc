@@ -150,9 +150,9 @@ export function assertAscii(path: string): void {
 }
 
 export function taskIdOf(file: string): string {
-  const m = basename(file).match(/^([a-z]+-\d+(?:\.\d+)?)\s/i);
+  const m = basename(file).match(/^([a-z]+-\d+(?:\.\d+)*)\s/i);
   if (m) return m[1].toUpperCase();
-  const fm = readFileSync(file, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)?)['"]?\s*$/m);
+  const fm = readFileSync(file, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
   if (fm) return fm[1].toUpperCase();
   throw new FileRefusal(`cannot derive a task id from ${file}`);
 }
@@ -490,7 +490,7 @@ function findOnMain(
     const path = line.trim();
     if (!path) continue;
     const name = basename(path).toLowerCase();
-    const m = name.match(/^([a-z]+-\d+(?:\.\d+)?)\s/);
+    const m = name.match(/^([a-z]+-\d+(?:\.\d+)*)\s/);
     if (name === wantName || (m !== null && wantIds.has(m[1]))) return path;
   }
   return null;
@@ -567,7 +567,7 @@ export function validateTaskFile(
   }
   if (!existsSync(abs)) throw new FileRefusal(`task file not found: ${abs}`);
   const id = taskIdOf(abs);
-  const fm = readFileSync(abs, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)?)['"]?\s*$/m);
+  const fm = readFileSync(abs, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
   if (update) {
     // AISDLC-921: --update edits a task already on main, in place, through the same checks.
     const existing = findOnMain(deps, repo, rel, id, fm ? [fm[1]] : []);
@@ -600,7 +600,7 @@ function onlyOnFilingBranch(deps: FileDeps, repo: string, taskPath: string): boo
   const abs = resolveSource(repo, taskPath);
   if (!existsSync(abs)) return false;
   const id = taskIdOf(abs);
-  const fm = readFileSync(abs, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)?)['"]?\s*$/m);
+  const fm = readFileSync(abs, 'utf8').match(/^id:\s*['"]?([A-Za-z]+-\d+(?:\.\d+)*)['"]?\s*$/m);
   const rel = `backlog/tasks/${basename(abs)}`;
   if (findOnMain(deps, repo, rel, id, fm ? [fm[1]] : []) !== null) return false;
   const ref = `refs/remotes/origin/ai-sdlc/file-${id.toLowerCase()}`;
