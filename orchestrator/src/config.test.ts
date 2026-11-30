@@ -44,7 +44,8 @@ describe('loadConfig()', () => {
   it('returns correct agent constraints', () => {
     const config = loadConfig(CONFIG_DIR);
     const constraints = config.agentRole!.spec.constraints!;
-    expect(constraints.maxFilesPerChange).toBe(15);
+    // AISDLC-1478: the repo sets no per-change file cap.
+    expect(constraints.maxFilesPerChange).toBeUndefined();
     expect(constraints.requireTests).toBe(true);
     // AISDLC-721: '.github/workflows/**' and '.ai-sdlc/**' were removed from the repo's
     // blockedPaths (internal agents may edit them via reviewed PRs); assert entries that remain.
