@@ -98,6 +98,8 @@ export interface DispatchState {
    * rotating ignores the repeat, and the tick drops a marker once its session is back under threshold).
    */
   rotateSent?: Record<string, string>;
+  /** AISDLC-1446: ids of queued messages already delivered; the tick drops them once marked delivered. */
+  messageSent?: Record<string, true>;
   /** Epoch ms of the last reconcile this host ran from the timer (AISDLC-1379). */
   lastReconcileAt?: number;
   /** `.reconcile-wake` mtime the last reconcile accounted for (AISDLC-1379). */
@@ -337,6 +339,33 @@ export async function deliverRotateRequests(
   }
 }
 
+/**
+ * AISDLC-1446: deliver each queued message the tick reports (`message-requests/<id>.json`, written by a CLI
+ * such as the operator digest veto, since `cli-hierarchy send` delivers nothing) through `$.session.send`,
+ * then write `<id>.delivered` so the next tick drops the request. A refused send is retried next tick.
+ */
+export async function deliverMessageRequests(
+  p: DispatchPorts,
+  state: DispatchState,
+  requests: unknown,
+): Promise<void> {
+  if (!Array.isArray(requests)) return;
+  const sent = (state.messageSent ??= {});
+  for (const req of requests as Any[]) {
+    if (!req || typeof req !== 'object') continue;
+    const { id, to, text } = req;
+    if (typeof id !== 'string' || !/^[0-9]+-[a-z0-9]+$/.test(id)) continue;
+    if (typeof to !== 'string' || typeof text !== 'string' || sent[id]) continue;
+    const ok = ran(await safe(() => p.send({ to, text })));
+    await recordSend(p, state, to, text, ok);
+    if (ok) {
+      sent[id] = true;
+      await writeBoardFile(p.runProcess, state, `message-requests/${id}.delivered`, '');
+    }
+    note(state, ok ? `message ${id} sent to ${to}` : `message ${id} to ${to} refused`);
+  }
+}
+
 /** Wake one executor by roster name. The executor module consumes `enqueue ...` from the dispatch session. */
 export async function wake(p: DispatchPorts, name: string, taskId: string): Promise<boolean> {
   const r = await safe(() => p.send({ to: name, text: `enqueue ${taskId}` }));
@@ -483,6 +512,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
       );
     }
     await deliverRotateRequests(p, state, result.rotateRequests);
+    await deliverMessageRequests(p, state, result.messageRequests);
     const blockersText = state.blockers.join('\n');
     if (blockersText !== state.lastBlockers) {
       state.lastBlockers = blockersText;

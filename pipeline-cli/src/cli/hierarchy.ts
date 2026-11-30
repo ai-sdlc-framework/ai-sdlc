@@ -193,6 +193,7 @@ import {
   resolveDeliveryTarget,
   readSessionRegistry,
   readRotateRequests,
+  settleMessageRequests,
   writeRotateRequest,
   type SocketSender,
   rosterProject,
@@ -1695,6 +1696,7 @@ export async function runHierarchyCli(
               const windowResetsAt = readUsage(deps.boardDir).sample?.fiveHour?.resetsAt;
               runDigestProducer({
                 workDir: repoRoot,
+                boardDir: deps.boardDir,
                 now: deps.now(),
                 ...(windowResetsAt ? { windowResetsAt } : {}),
                 channels: {
@@ -1884,6 +1886,8 @@ export async function runHierarchyCli(
               .map((r) => r.entry.name),
             // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
             rotateRequests: readRotateRequests(deps.boardDir),
+            // AISDLC-1446: queued peer messages (a digest veto) the module delivers through $.session.send.
+            messageRequests: settleMessageRequests(deps.boardDir),
             webhookGate: webhookGate(deps),
             identity: { name: worker, planner: planner?.name ?? '' },
             handoff: dispatchHandoff(deps, worker),

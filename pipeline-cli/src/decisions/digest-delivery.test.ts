@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { settleMessageRequests } from '../hierarchy/message-request.js';
 import { createPlannerNotifier } from '../hierarchy/planner-notify.js';
 import { resolveDigestConfig } from './decisions-config.js';
 import type { DecisionEvent } from './decision-record.js';
@@ -379,7 +380,7 @@ describe('reviewDigestEntry', () => {
       {
         ts: '2026-11-30T05:00:00Z',
         questionId: 'q5',
-        sessionName: 'planner-1',
+        sessionName: 'p-planner',
         questionHead: 'Same <as> before?',
         check: 'already-decided',
         outcome: 'deny',
@@ -405,7 +406,7 @@ describe('reviewDigestEntry', () => {
     const calls: Array<[string, string[]]> = [];
     const run: CliRunner = (bin, args) => {
       calls.push([bin, args]);
-      const sub = bin === 'cli-hierarchy.mjs' ? 'send' : args[2]!;
+      const sub = args[2]!;
       if (fail.includes(sub)) return { status: 1, stdout: '', stderr: `${sub} refused` };
       if (sub === 'answer') answers[args[3]!] = args[4]!;
       if (sub === 'show') {
@@ -503,23 +504,50 @@ describe('reviewDigestEntry', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('a check-2 reverse leaves the matched decision alone, messages the session and labels the gate log', () => {
+  function writeBoard(sessionName: string, role = 'planner'): string {
+    const board = join(dir, '.ai-sdlc', 'dispatch');
+    mkdirSync(board, { recursive: true });
+    writeFileSync(
+      join(board, 'hierarchy.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        sessions: [
+          {
+            role,
+            name: sessionName,
+            tmuxSession: sessionName,
+            tmuxWindow: sessionName,
+            model: 'opus',
+            permissionMode: 'default',
+            startedAt: '2026-11-01T00:00:00Z',
+            status: 'running',
+            paneId: '',
+            pid: 1,
+            project: 'p',
+          },
+        ],
+      }),
+    );
+    return board;
+  }
+
+  it('a check-2 reverse leaves the matched decision alone, queues the message for the dispatch module and labels the gate log', () => {
     const file = makeReport();
+    const board = writeBoard('p-planner');
     const { run, calls } = fakeRun({});
     const e = reviewDigestEntry({ reportJson: file, entryId: 'q:q5', action: 'reverse', run, now });
     expect(e.status).toBe('vetoed');
-    expect(calls).toEqual([
-      [
-        'cli-hierarchy.mjs',
-        [
-          'send',
-          '--to',
-          'planner-1',
-          '--text',
-          'operator veto: DEC-0002 does not answer "Same <as> before?"; ask the operator',
-        ],
-      ],
+    // no cli-decisions call: the matched DEC-0002 is never answered again
+    expect(calls).toEqual([]);
+    // the queue the tick reports and the dispatch module delivers through $.session.send
+    expect(settleMessageRequests(board)).toEqual([
+      expect.objectContaining({
+        to: 'p-planner',
+        text: 'operator veto: DEC-0002 does not answer "Same <as> before?"; ask the operator',
+        at: now.toISOString(),
+      }),
     ]);
+    expect(e.steps![0]).toMatchObject({ step: 'message p-planner', ok: true });
     const log = readFileSync(
       join(dir, '.ai-sdlc', 'artifacts', '_question-gate', 'log-2026-11-30.jsonl'),
       'utf8',
@@ -531,12 +559,30 @@ describe('reviewDigestEntry', () => {
     });
   });
 
-  it('a check-2 reverse whose message fails is veto-failed', () => {
+  it('a check-2 reverse for a session not in the roster is veto-failed and queues nothing', () => {
     const file = makeReport();
-    const { run } = fakeRun({}, ['send']);
-    const e = reviewDigestEntry({ reportJson: file, entryId: 'q:q5', action: 'reverse', run, now });
+    const board = writeBoard('p-executor-alpha', 'executor');
+    const e = reviewDigestEntry({ reportJson: file, entryId: 'q:q5', action: 'reverse', now });
     expect(e.status).toBe('veto-failed');
-    expect(e.steps![0]).toMatchObject({ ok: false, detail: 'send refused' });
+    expect(e.steps![0]).toMatchObject({ ok: false });
+    expect(e.steps![0]!.detail).toMatch(/refusing to send to 'p-planner'/);
+    expect(settleMessageRequests(board)).toEqual([]);
+    expect(readFileSync(file.replace(/\.json$/, '.html'), 'utf8')).toContain('FAILED');
+  });
+
+  it('a check-2 reverse queues on the board recorded in the report', () => {
+    const file = makeReport();
+    const board = join(dir, 'other-board');
+    mkdirSync(board, { recursive: true });
+    writeFileSync(
+      join(board, 'hierarchy.json'),
+      readFileSync(join(writeBoard('p-planner'), 'hierarchy.json'), 'utf8'),
+    );
+    const report = JSON.parse(readFileSync(file, 'utf8')) as DigestReport;
+    writeFileSync(file, JSON.stringify({ ...report, boardDir: board }));
+    const e = reviewDigestEntry({ reportJson: file, entryId: 'q:q5', action: 'reverse', now });
+    expect(e.status).toBe('vetoed');
+    expect(settleMessageRequests(board)).toHaveLength(1);
   });
 
   it('OK marks an entry reviewed; the orientation line counts only unreviewed entries', () => {

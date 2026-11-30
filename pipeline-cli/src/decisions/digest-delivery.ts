@@ -43,6 +43,8 @@ import type {
   OperatorAnsweredEvent,
 } from './decision-record.js';
 import { now as clockNow } from '../clock.js';
+import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
+import { writeMessageRequest } from '../hierarchy/message-request.js';
 import { readDecisionEvents } from './event-log.js';
 import { writeDigestMark } from './operator-digest.js';
 
@@ -272,6 +274,8 @@ export interface DigestReport {
   /** Absolute path of the `cli-decisions` bin the report's commands run. */
   bin: string;
   workDir: string;
+  /** Dispatch board the tick ran with; a veto message is queued there. Default `<workDir>/.ai-sdlc/dispatch`. */
+  boardDir?: string;
   entries: DigestEntry[];
 }
 
@@ -446,6 +450,8 @@ export interface DigestProducerDeps {
   /** Replaces the decision event read (tests). */
   events?: () => DecisionEvent[];
   bin?: string;
+  /** Dispatch board directory, recorded in the report for the veto message queue. */
+  boardDir?: string;
 }
 
 export interface DigestProducerResult {
@@ -520,6 +526,7 @@ function deliver(
     reason,
     bin: deps.bin ?? DEFAULT_BIN,
     workDir: deps.workDir,
+    ...(deps.boardDir ? { boardDir: deps.boardDir } : {}),
     entries,
   };
   const jsonPath = join(digestReportDir(deps.workDir), `${generatedAt.replace(/[:.]/g, '-')}.json`);
@@ -573,6 +580,8 @@ export interface ReviewOpts {
   action: 'reverse' | 'ok';
   optionId?: string;
   run?: CliRunner;
+  /** Overrides the report's dispatch board directory (tests). */
+  boardDir?: string;
   now?: Date;
 }
 
@@ -583,7 +592,7 @@ function tail(s: string): string {
 /**
  * Reviews one entry and re-renders the report. A reverse of a decision entry answers the decision
  * with another option and confirms it with `show`; a reverse of an already-decided denial leaves the
- * matched decision untouched, messages the session and labels the gate log `veto:not-duplicate`.
+ * matched decision untouched, queues a message to the session for the dispatch module and labels the gate log `veto:not-duplicate`.
  * The entry is `vetoed` only when every step succeeded, else `veto-failed` with the failed step.
  */
 export function reviewDigestEntry(opts: ReviewOpts): DigestEntry {
@@ -596,7 +605,8 @@ export function reviewDigestEntry(opts: ReviewOpts): DigestEntry {
     entry.status = 'reviewed';
     entry.reviewedAt = now.toISOString();
   } else if (entry.kind === 'already-decided') {
-    entry.steps = vetoDuplicate(entry, report.workDir, run, now);
+    const boardDir = opts.boardDir ?? report.boardDir ?? join(report.workDir, DEFAULT_BOARD_DIR);
+    entry.steps = vetoDuplicate(entry, report.workDir, boardDir, now);
     entry.status = entry.steps.every((s) => s.ok) ? 'vetoed' : 'veto-failed';
   } else {
     entry.steps = reverseDecision(entry, report.workDir, run, opts.optionId);
@@ -670,21 +680,33 @@ function reverseDecision(
   return steps;
 }
 
+/**
+ * `cli-hierarchy send` delivers nothing since AISDLC-1464, so the message is queued on the dispatch
+ * board; the dispatch hooks module sends it through `$.session.send` on its next tick. Queueing fails
+ * (and the entry is veto-failed) when the session is not in the roster.
+ */
 function vetoDuplicate(
   entry: DigestEntry,
   workDir: string,
-  run: CliRunner,
+  boardDir: string,
   now: Date,
 ): DigestStep[] {
-  const text = `operator veto: ${entry.decisionId} does not answer "${entry.question}"; ask the operator`;
-  const sent = run('cli-hierarchy.mjs', ['send', '--to', entry.session, '--text', text]);
-  const steps: DigestStep[] = [
-    {
+  const text = `operator veto: ${entry.decisionId} does not answer "${entry.question.replace(/[\r\n]+/g, ' ')}"; ask the operator`;
+  const steps: DigestStep[] = [];
+  try {
+    const id = writeMessageRequest(boardDir, entry.session, text, now);
+    steps.push({
       step: `message ${entry.session}`,
-      ok: sent.status === 0,
-      detail: sent.status === 0 ? '' : tail(sent.stderr || sent.stdout),
-    },
-  ];
+      ok: true,
+      detail: `queued ${id}; the dispatch module delivers it on its next tick`,
+    });
+  } catch (err) {
+    steps.push({
+      step: `message ${entry.session}`,
+      ok: false,
+      detail: err instanceof Error ? err.message : String(err),
+    });
+  }
   try {
     const file = join(gateLogDir(workDir), `log-${now.toISOString().slice(0, 10)}.jsonl`);
     mkdirSync(dirname(file), { recursive: true });
