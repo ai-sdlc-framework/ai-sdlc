@@ -520,6 +520,7 @@ describe('helpers', () => {
     expect(detectKind({ headBranch: 'docs/x', taskId: 'A-1' })).toBe('docs');
     expect(detectKind({ headBranch: 'ai-sdlc/decisions-sync' })).toBe('decisions-sync');
     expect(detectKind({ headBranch: 'ai-sdlc/file-x' })).toBe('docs');
+    expect(detectKind({ headBranch: 'ai-sdlc/close-x', taskId: 'X-1' })).toBe('docs');
     // AISDLC-1241: a `task --close` PR is a filing, never a task PR that records a landing.
     expect(
       detectKind({
