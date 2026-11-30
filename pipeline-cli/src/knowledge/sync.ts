@@ -37,6 +37,10 @@ export type StatusResult =
       supported: true;
       queued: number;
       rejected: number;
+      /** Writes that expired before reaching the remote; present only when the backend reports it. */
+      dropped?: number;
+      /** Writes purged because their id was excised; present only when the backend reports it. */
+      refused?: number;
       lastSyncAt?: string;
       lastError?: string;
       /** The stamp of the last `cli-context sync` run, or null when none ran. */
@@ -110,6 +114,8 @@ export async function knowledgeSyncStatus(
     supported: true,
     queued: s.queued,
     rejected: s.rejected,
+    ...(s.dropped !== undefined && { dropped: s.dropped }),
+    ...(s.refused !== undefined && { refused: s.refused }),
     ...(lastSyncAt !== undefined && { lastSyncAt }),
     ...(lastError !== undefined && { lastError }),
     lastSync: stamp,

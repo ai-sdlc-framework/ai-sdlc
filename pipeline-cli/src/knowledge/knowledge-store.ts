@@ -189,8 +189,18 @@ export interface KnowledgeStore {
    * Writes waiting to reach the remote (`queued`), writes it refused (`rejected`), and the
    * backend's own record of its last sync. `cli-context status` prints it merged with the
    * stamp of the last `cli-context sync`. Optional, like `sync`; the files backend omits it.
+   * Two optional counts report other writes that did not land (AISDLC-1472): `dropped`,
+   * queued writes that expired before reaching the remote, and `refused`, writes purged
+   * because their id was excised. A backend without them omits both.
    */
-  status?(): Promise<{ queued: number; rejected: number; lastSyncAt?: string; lastError?: string }>;
+  status?(): Promise<{
+    queued: number;
+    rejected: number;
+    dropped?: number;
+    refused?: number;
+    lastSyncAt?: string;
+    lastError?: string;
+  }>;
   /**
    * The ontology this backend supplies (AISDLC-1435), so a shared remote store can hold one
    * ontology for every clone. Optional: a backend without it, `files` included, uses

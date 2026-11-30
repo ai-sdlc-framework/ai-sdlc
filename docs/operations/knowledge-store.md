@@ -287,14 +287,18 @@ both:
 
 - `sync(): Promise<{ pulled, pushed }>` refreshes the replica `list()` reads and sends queued
   writes.
-- `status(): Promise<{ queued, rejected, lastSyncAt?, lastError? }>` reports writes waiting
-  for the remote, writes it refused, and the backend's own last sync.
+- `status(): Promise<{ queued, rejected, dropped?, refused?, lastSyncAt?, lastError? }>`
+  reports writes waiting for the remote, writes it refused, and the backend's own last sync.
+  The two optional counts (AISDLC-1472) cover the other writes that did not land: `dropped`,
+  queued writes that expired before reaching the remote, and `refused`, writes purged because
+  their id was excised. A backend that does not track them omits both.
 
 `cli-context sync` calls `sync()`, then `rebuildIndex`, prints one JSON line
 (`{"supported":true,"at":...,"ok":true,"pulled":N,"pushed":N,"indexed":N}`) and records the
 same outcome in `.ai-sdlc/state/knowledge-sync.json` (git-ignored runtime state). A sync or
 rebuild error is recorded as `ok: false` with `error` and the command exits 1.
 `cli-context status` prints `status()` merged with that stamp: `queued`, `rejected`,
+`dropped` and `refused` (only when the backend returns them; a zero is kept),
 `lastSyncAt` and `lastError` (the stamp's time and error win when a `cli-context sync` ran)
 plus the raw stamp as `lastSync`. A `status()` that throws prints
 `{"ok":false,"supported":true,"error":...}` and exits 1. On a backend without the method,

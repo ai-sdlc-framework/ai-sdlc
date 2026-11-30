@@ -226,7 +226,7 @@ describe('cli-context sync and status (AISDLC-1459)', () => {
       if (globalThis.__syncFail) throw new Error('remote unreachable');
       return { pulled: 2, pushed: 1 };
     },
-    status: async () => ({ queued: 4, rejected: 1 }),
+    status: async () => ({ queued: 4, rejected: 1, dropped: 3, refused: 0 }),
   }));
 `,
     );
@@ -261,6 +261,8 @@ describe('cli-context sync and status (AISDLC-1459)', () => {
       supported: true,
       queued: 4,
       rejected: 1,
+      dropped: 3,
+      refused: 0,
       lastError: 'remote unreachable',
     });
     expect(typeof status.lastSyncAt).toBe('string');

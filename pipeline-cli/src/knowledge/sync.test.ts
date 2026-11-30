@@ -112,6 +112,38 @@ describe('knowledgeSyncStatus (AISDLC-1459)', () => {
     });
   });
 
+  it('passes dropped and refused through when the backend reports them (AISDLC-1472)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'knowledge-sync-'));
+    const store = stub({
+      status: async () => ({ queued: 0, rejected: 1, dropped: 4, refused: 2 }),
+    });
+    expect(await knowledgeSyncStatus(dir, { store })).toEqual({
+      ok: true,
+      supported: true,
+      queued: 0,
+      rejected: 1,
+      dropped: 4,
+      refused: 2,
+      lastSync: null,
+    });
+  });
+
+  it('keeps zero dropped and refused counts (AISDLC-1472)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'knowledge-sync-'));
+    const store = stub({
+      status: async () => ({ queued: 0, rejected: 0, dropped: 0, refused: 0 }),
+    });
+    const r = await knowledgeSyncStatus(dir, { store });
+    expect(r).toMatchObject({ dropped: 0, refused: 0 });
+  });
+
+  it('omits dropped and refused when the backend does not report them (AISDLC-1472)', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'knowledge-sync-'));
+    const r = await knowledgeSyncStatus(dir, { store: stub() });
+    expect(r).not.toHaveProperty('dropped');
+    expect(r).not.toHaveProperty('refused');
+  });
+
   it('ignores an unreadable stamp', async () => {
     dir = mkdtempSync(join(tmpdir(), 'knowledge-sync-'));
     mkdirSync(join(dir, '.ai-sdlc/state'), { recursive: true });
