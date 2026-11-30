@@ -1350,6 +1350,24 @@ describe('cli-file', () => {
     expect(defaultDeps.exec('node', ['-e', '1'], root).status).toBe(0);
   });
 
+  it('taskIdOf accepts nested subtask ids (AISDLC-1467)', () => {
+    expect(taskIdOf('/x/ENT-31 - a.md')).toBe('ENT-31');
+    expect(taskIdOf('/x/ENT-31.1 - a.md')).toBe('ENT-31.1');
+    expect(taskIdOf('/x/ENT-31.1.1 - a.md')).toBe('ENT-31.1.1');
+    expect(taskIdOf('/x/ent-31.1.1.2 - a.md')).toBe('ENT-31.1.1.2');
+    const p = join(root, 'nested.md');
+    for (const [fm, want] of [
+      ['id: ENT-31', 'ENT-31'],
+      ['id: ENT-31.1', 'ENT-31.1'],
+      ['id: ENT-31.1.1', 'ENT-31.1.1'],
+      ["id: 'ENT-31.1.1'", 'ENT-31.1.1'],
+      ['id: "ENT-31.1.1"', 'ENT-31.1.1'],
+    ]) {
+      writeFileSync(p, `---\n${fm}\ntitle: t\n---\n`);
+      expect(taskIdOf(p)).toBe(want);
+    }
+  });
+
   it('default validators report failures', () => {
     expect(defaultDeps.dor(join(root, 'nope.md'), root)).toMatch(/^DoR:/);
     // non-git temp dir: backlog-drift cannot pass, so a failure string is returned

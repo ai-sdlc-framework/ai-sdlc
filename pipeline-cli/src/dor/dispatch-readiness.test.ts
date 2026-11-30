@@ -349,6 +349,10 @@ describe('canonicaliseTaskId', () => {
     expect(canonicaliseTaskId('AISDLC-451')).toBe('AISDLC-451');
   });
 
+  it('preserves nested sub-IDs (AISDLC-1467)', () => {
+    expect(canonicaliseTaskId('ent-31.1.1')).toBe('ENT-31.1.1');
+  });
+
   it('preserves dotted sub-IDs (e.g. AISDLC-100.5)', () => {
     expect(canonicaliseTaskId('aisdlc-100.5')).toBe('AISDLC-100.5');
   });

@@ -393,7 +393,7 @@ export function findClosedPriorPRs(taskId: string, opts: CheckDispatchReadinessO
 /** Normalise a task ID to the canonical `PREFIX-NNN` (UPPER-CASE) form. */
 export function canonicaliseTaskId(taskId: string): string {
   // Match a `LETTERS-DIGITS` (or with sub-id `.DIGITS`) tail anywhere in the input.
-  const match = taskId.match(/([A-Za-z]+)-(\d+(?:\.\d+)?)/);
+  const match = taskId.match(/([A-Za-z]+)-(\d+(?:\.\d+)*)/);
   if (!match) return taskId.toUpperCase();
   return `${match[1].toUpperCase()}-${match[2]}`;
 }

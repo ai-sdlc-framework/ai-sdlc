@@ -34,7 +34,7 @@ import { basename, isAbsolute, resolve } from 'node:path';
 import { parseSimpleYaml } from '../steps/01-validate.js';
 
 /** Filename pattern: `aisdlc-NN[.M] - <slug>.md`. Case-insensitive. */
-const TASK_FILENAME_RE = /^(aisdlc-\d+(?:\.\d+)?)\s+-\s+([^\n]+)\.md$/i;
+const TASK_FILENAME_RE = /^(aisdlc-\d+(?:\.\d+)*)\s+-\s+([^\n]+)\.md$/i;
 
 export interface ResolvedTaskFromFile {
   /** Canonical task id in upper-case form (e.g. `AISDLC-373`). */
