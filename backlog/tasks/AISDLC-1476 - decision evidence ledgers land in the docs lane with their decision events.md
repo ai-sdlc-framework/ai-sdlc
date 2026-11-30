@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1476
 title: "Decision evidence ledgers land in the docs lane with their decision events"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
