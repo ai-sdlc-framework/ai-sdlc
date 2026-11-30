@@ -418,7 +418,7 @@ describe('KiroRunner', () => {
       expect((opts as Record<string, unknown>).timeout).toBe(DEFAULT_RUNNER_TIMEOUT_MS);
     });
 
-    it('passes KIRO_API_KEY through the inherited environment, never argv', async () => {
+    it('passes KIRO_API_KEY through the allow-listed environment, never argv', async () => {
       vi.stubEnv('KIRO_API_KEY', 'kiro-test-placeholder-key');
       setupSpawn({ stdout: successStream() });
       setupGitExec(['src/auth.ts']);
@@ -762,6 +762,112 @@ describe('KiroRunner', () => {
 
       const [, args] = spawnMock.mock.calls[0];
       expect(args).not.toContain('--model');
+    });
+  });
+  describe('child environment and output cap (AISDLC-1396)', () => {
+    function childEnv(): NodeJS.ProcessEnv {
+      const [, , opts] = spawnMock.mock.calls[0];
+      return (opts as { env: NodeJS.ProcessEnv }).env;
+    }
+
+    /** A run whose output is well past a 512-byte cap, ending in `last`. */
+    function longStream(last: string): string {
+      return jsonl(RUN_STARTED, messageChunk('x'.repeat(2000)), last);
+    }
+
+    it('drops secrets not on the allow-list and keeps its own credential', async () => {
+      vi.stubEnv('GH_TOKEN', 'secret-not-for-the-agent');
+      vi.stubEnv('KIRO_API_KEY', 'runner-credential');
+      setupSpawn({ stdout: successStream() });
+      setupGitExec(['f.ts']);
+
+      await new KiroRunner().run(makeCtx());
+
+      const env = childEnv();
+      expect(env.GH_TOKEN).toBeUndefined();
+      expect(env.KIRO_API_KEY).toBe('runner-credential');
+      expect(env.PATH).toBe(process.env.PATH);
+    });
+
+    it('passes names listed in AI_SDLC_RUNNER_ENV_PASSTHROUGH through', async () => {
+      vi.stubEnv('FOO', 'bar');
+      vi.stubEnv('AI_SDLC_RUNNER_ENV_PASSTHROUGH', 'FOO');
+      setupSpawn({ stdout: successStream() });
+      setupGitExec(['f.ts']);
+
+      await new KiroRunner().run(makeCtx());
+
+      expect(childEnv().FOO).toBe('bar');
+    });
+
+    it('keeps the tail of output past the cap and says so in the result', async () => {
+      vi.stubEnv('AI_SDLC_RUNNER_OUTPUT_CAP_BYTES', '512');
+      const big = longStream(runFinished('final'));
+      setupSpawn({ stdout: big });
+      setupGitExec(['f.ts']);
+
+      const result = await new KiroRunner().run(makeCtx());
+
+      expect(result.success).toBe(true);
+      expect(result.outputTruncatedBytes).toBe(big.length - 512);
+      expect(result.summary).toBe(
+        `[output truncated: dropped the first ${big.length - 512} bytes, kept the last 512]\nfinal`,
+      );
+    });
+
+    it('reports outputTruncatedBytes when the agent made no changes', async () => {
+      vi.stubEnv('AI_SDLC_RUNNER_OUTPUT_CAP_BYTES', '512');
+      const big = longStream(runFinished('final'));
+      setupSpawn({ stdout: big });
+      setupGitExec([], []);
+
+      const result = await new KiroRunner().run(makeCtx());
+
+      expect(result.success).toBe(false);
+      expect(result.summary).toBe('Agent made no changes');
+      expect(result.outputTruncatedBytes).toBe(big.length - 512);
+    });
+
+    it('leaves outputTruncatedBytes out when nothing was dropped', async () => {
+      setupSpawn({ stdout: successStream() });
+      setupGitExec(['f.ts']);
+
+      const result = await new KiroRunner().run(makeCtx());
+
+      expect(result.outputTruncatedBytes).toBeUndefined();
+      expect(result.summary).not.toContain('[output truncated');
+    });
+
+    it('puts the truncation note in the failure text', async () => {
+      vi.stubEnv('AI_SDLC_RUNNER_OUTPUT_CAP_BYTES', '512');
+      const big = longStream(runError('auth', NOT_LOGGED_IN));
+      setupSpawn({ stdout: big, stderr: 'e'.repeat(600), code: 1 });
+
+      const result = await new KiroRunner().run(makeCtx());
+
+      expect(result.success).toBe(false);
+      const dropped = big.length - 512 + (600 - 512);
+      expect(result.error).toBe(
+        `[output truncated: dropped the first ${dropped} bytes, kept the last 512]\n` +
+          `kiro-cli exited with code 1: auth error: ${NOT_LOGGED_IN}`,
+      );
+    });
+
+    it('finds the final runFinished when the kept tail starts mid-line', async () => {
+      vi.stubEnv('AI_SDLC_RUNNER_OUTPUT_CAP_BYTES', '512');
+      const big = longStream(runFinished('final'));
+      const tail = big.slice(-512);
+      // The kept tail opens inside the long agent_message_chunk line.
+      expect(tail.startsWith('{')).toBe(false);
+      expect(parseKiroStream(tail)).toEqual({ succeeded: true, text: 'final', failure: undefined });
+
+      setupSpawn({ stdout: [big.slice(0, 700), big.slice(700)] });
+      setupGitExec(['f.ts']);
+
+      const result = await new KiroRunner().run(makeCtx());
+
+      expect(result.success).toBe(true);
+      expect(result.summary.endsWith('\nfinal')).toBe(true);
     });
   });
 });
