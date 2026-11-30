@@ -105,12 +105,31 @@ describe('WCAG 3.0 forward-compat (AC #4, #5)', () => {
   });
 });
 
-// Directories never searched: build output, vendored packages, git metadata and
-// sibling worktrees (all git-ignored), plus the history paths allowed to keep the
-// retired name. Walking the tree with node:fs instead of `git grep` keeps the check
-// working in the dependency-PR sandbox, which has no `.git` (AISDLC-1483).
-const SKIPPED_DIR_NAMES = new Set(['node_modules', 'dist', '.git', '.worktrees']);
-const SKIPPED_REL_DIRS = new Set(['backlog', ['spec', 'rfcs'].join(sep)]);
+// Directories never searched: build output, coverage, vendored packages, git metadata,
+// sibling worktrees and machine-local runtime state (all git-ignored, so `git grep`
+// never saw them; reviewer transcripts quote task prompts that name the retired
+// advisory), plus the history paths allowed to keep the retired name. Walking the tree
+// with node:fs instead of `git grep` keeps the check working in the dependency-PR
+// sandbox, which has no `.git` (AISDLC-1483).
+const SKIPPED_DIR_NAMES = new Set(['node_modules', 'dist', 'coverage', '.git', '.worktrees']);
+const SKIPPED_REL_DIRS = new Set(
+  [
+    'backlog',
+    'spec/rfcs',
+    '.ai-sdlc/transcripts',
+    '.ai-sdlc/state',
+    '.ai-sdlc/memory',
+    '.ai-sdlc/review-state',
+    '.claude/transcripts',
+    '.claude/memory',
+  ].map((p) => p.split('/').join(sep)),
+);
+
+/** Git-ignored local files: logs and the `.ai-sdlc/state.db*` runtime database. */
+const isIgnoredFile = (name: string, rel: string): boolean =>
+  name === 'CHANGELOG.md' ||
+  name.endsWith('.log') ||
+  rel.startsWith(['.ai-sdlc', 'state.db'].join(sep));
 
 /** Repo-relative paths (posix separators) of files whose text contains `needle`. */
 function filesContaining(root: string, needle: string): string[] {
@@ -122,7 +141,7 @@ function filesContaining(root: string, needle: string): string[] {
       if (entry.isDirectory()) {
         if (SKIPPED_DIR_NAMES.has(entry.name) || SKIPPED_REL_DIRS.has(rel)) continue;
         walk(abs);
-      } else if (entry.isFile() && entry.name !== 'CHANGELOG.md') {
+      } else if (entry.isFile() && !isIgnoredFile(entry.name, rel)) {
         if (readFileSync(abs, 'utf8').includes(needle)) hits.push(rel.split(sep).join('/'));
       }
     }
@@ -160,11 +179,17 @@ describe('old advisory name retired (AISDLC-1401 AC #3)', () => {
         'pkg/dist/out.js',
         '.git/config',
         '.worktrees/t/src/leak.ts',
+        'coverage/lcov-report/index.html',
+        '.ai-sdlc/transcripts/T-1/correctness-reviewer.jsonl',
+        '.ai-sdlc/state.db',
+        'debug.log',
+        '.ai-sdlc/reviews/t.jsonl',
       ]) {
         put(rel);
       }
       writeFileSync(join(root, 'clean.ts'), 'nothing here\n');
       expect(filesContaining(root, oldName)).toEqual([
+        '.ai-sdlc/reviews/t.jsonl',
         'docs/nested/leak.md',
         'spec/schemas/leak.json',
         'src/leak.ts',
