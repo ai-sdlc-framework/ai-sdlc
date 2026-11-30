@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1472
 title: "Knowledge store status() and cli-context status report dropped and refused writes"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
