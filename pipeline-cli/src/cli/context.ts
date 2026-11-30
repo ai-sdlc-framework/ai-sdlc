@@ -30,6 +30,8 @@
  *   sync / status   — run the backend's optional `sync()` then rebuild the index, recording the
  *                     outcome in a stamp file; print `status()` merged with that stamp. One JSON
  *                     line each; `supported: false` on a backend without them (AISDLC-1459).
+ *   create / list / get — create one entry from JSON on stdin, list entries with filters, read one
+ *                     entry, all through the configured KnowledgeStore (AISDLC-1470).
  */
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
@@ -38,9 +40,12 @@ import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { now } from '../clock.js';
 import { DEFAULT_KNOWLEDGE_BACKEND, loadKnowledgeConfig } from '../knowledge/config.js';
+import { hashValue, validateEntryFields } from '../knowledge/entry.js';
 import {
   backendSelection,
+  type ListScope,
   openKnowledgeStore,
+  type StoredEntry,
   storeOntology,
   toEntries,
   type WriteResult,
@@ -101,20 +106,77 @@ import {
 } from '../knowledge/retrieval/service.js';
 import { findProtectedCitations, validateKnowledge } from '../knowledge/store.js';
 import { knowledgeSyncStatus, runKnowledgeSync } from '../knowledge/sync.js';
+import { dump } from '../util/yaml.js';
 
 function knowledgeCtx(projectDir: string) {
   const config = loadKnowledgeConfig(projectDir);
-  const trackedAbs = isAbsolute(config.trackedRoot)
-    ? config.trackedRoot
-    : join(projectDir, config.trackedRoot);
+  const abs = (p: string): string => (isAbsolute(p) ? p : join(projectDir, p));
+  const trackedAbs = abs(config.trackedRoot);
   const store = openKnowledgeStore(
-    { ...backendSelection(config), trackedRoot: trackedAbs },
+    {
+      ...backendSelection(config),
+      trackedRoot: trackedAbs,
+      protectedRoot: abs(config.protectedRoot),
+    },
     projectDir,
   );
   return {
     trackedAbs,
+    store,
     verify: { projectDir, config, ontology: storeOntology(store, trackedAbs).ontology },
   };
+}
+
+/** A stored entry as printed by `list --json` and `get --json`. */
+function entryJson(e: StoredEntry): Record<string, unknown> {
+  return {
+    id: e.fields.id,
+    scope: e.scope,
+    path: e.path,
+    ...(e.version === undefined ? {} : { version: e.version }),
+    fields: e.fields,
+    body: e.body,
+  };
+}
+
+/** Filters `cli-context list` applies over `store.list()` (the store has no query method). */
+export interface ListFilters {
+  trunk?: string;
+  type?: string;
+  status?: string;
+  authority?: string;
+}
+
+/** Entries matching every given filter; an entry without `status` counts as `active`. */
+export function filterEntries(entries: StoredEntry[], f: ListFilters): StoredEntry[] {
+  const is = (want: string | undefined, got: unknown): boolean =>
+    want === undefined || String(got) === want;
+  return entries.filter(
+    (e) =>
+      is(f.trunk, e.fields.trunk) &&
+      is(f.type, e.fields.type) &&
+      is(f.status, e.fields.status ?? 'active') &&
+      is(f.authority, e.fields.authority),
+  );
+}
+
+/**
+ * Parse the `cli-context create` input: `{ "fields": {...}, "body"?: "..." }`. Throws on
+ * malformed JSON or a wrong shape.
+ */
+export function parseCreateInput(text: string): { fields: Record<string, unknown>; body: string } {
+  const raw = JSON.parse(text) as unknown;
+  const obj = raw as { fields?: unknown; body?: unknown } | null;
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    throw new Error('input must be a JSON object { "fields": {...}, "body"?: "..." }');
+  }
+  if (!obj.fields || typeof obj.fields !== 'object' || Array.isArray(obj.fields)) {
+    throw new Error("input must carry a 'fields' object");
+  }
+  if (obj.body !== undefined && typeof obj.body !== 'string') {
+    throw new Error("'body' must be a string");
+  }
+  return { fields: { ...(obj.fields as Record<string, unknown>) }, body: obj.body ?? '' };
 }
 
 /**
@@ -780,6 +842,105 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           principal: resolveActor(projectDir).principal,
         });
         reportWrite(r, `captured ${r.file}`);
+      },
+    )
+    .command(
+      'create',
+      'Create one entry from JSON on stdin ({fields, body?}) through the knowledge store; prints the WriteResult',
+      (y) =>
+        y.option('input', { type: 'string', describe: 'Read the JSON from this file, not stdin' }),
+      async (args) => {
+        const projectDir = String(args['project-dir']);
+        const fail = (reason: string): void => {
+          process.stdout.write(
+            `${JSON.stringify({ id: '', path: '', created: false, status: 'rejected', reason })}\n`,
+          );
+          process.exitCode = 1;
+        };
+        let entry: { fields: Record<string, unknown>; body: string };
+        try {
+          entry = parseCreateInput(readFileSync((args.input as string | undefined) ?? 0, 'utf-8'));
+        } catch (err) {
+          fail(`malformed input: ${(err as Error).message}`);
+          return;
+        }
+        const ctx = knowledgeCtx(projectDir);
+        const actor = resolveActor(projectDir);
+        const { fields } = entry;
+        // An agent writes agent entries: the OQ-3 caps (inferred, 0.85, reverify) apply.
+        if (actor.by === 'agent') fields.writtenBy = 'agent';
+        if (fields.contentHash === undefined && typeof fields.value === 'string') {
+          fields.contentHash = hashValue(fields.value);
+        }
+        const errors = validateEntryFields(fields, ctx.verify.ontology);
+        if (errors.length > 0) {
+          fail(`invalid entry: ${errors.join('; ')}`);
+          return;
+        }
+        const scope = fields.scope === 'protected' ? 'protected' : 'tracked';
+        const r = await ctx.store.create(entry, { scope, principal: actor.principal });
+        process.stdout.write(`${JSON.stringify(r)}\n`);
+        if (r.status === 'rejected' || r.status === 'conflict') process.exitCode = 1;
+      },
+    )
+    .command(
+      'list',
+      'List entries from the knowledge store, filtered by trunk, type, status, authority and root',
+      (y) =>
+        y
+          .option('json', { type: 'boolean', default: false })
+          .option('scope', {
+            type: 'string',
+            choices: ['tracked', 'protected', 'all'],
+            default: 'tracked',
+            describe: 'Store root to list',
+          })
+          .option('trunk', { type: 'string' })
+          .option('type', { type: 'string' })
+          .option('status', { type: 'string', describe: 'Entries without a status are active' })
+          .option('authority', { type: 'string' }),
+      (args) => {
+        const { store } = knowledgeCtx(String(args['project-dir']));
+        const entries = filterEntries(store.list(args.scope as ListScope), {
+          trunk: args.trunk as string | undefined,
+          type: args.type as string | undefined,
+          status: args.status as string | undefined,
+          authority: args.authority as string | undefined,
+        });
+        if (args.json) {
+          process.stdout.write(`${JSON.stringify(entries.map(entryJson), null, 2)}\n`);
+          return;
+        }
+        for (const e of entries) {
+          const f = e.fields;
+          process.stdout.write(
+            `${String(f.id)}\t${e.scope}\t${String(f.trunk)}\t${String(f.type)}\t${String(
+              f.authority,
+            )}\t${String(f.status ?? 'active')}\n`,
+          );
+        }
+      },
+    )
+    .command(
+      'get <id>',
+      'Print one entry from the knowledge store',
+      (y) =>
+        y
+          .positional('id', { type: 'string', demandOption: true })
+          .option('json', { type: 'boolean', default: false }),
+      (args) => {
+        const { store } = knowledgeCtx(String(args['project-dir']));
+        const e = store.get(String(args.id));
+        if (!e) {
+          process.stderr.write(`error: no knowledge entry with id '${String(args.id)}'\n`);
+          process.exitCode = 1;
+          return;
+        }
+        process.stdout.write(
+          args.json
+            ? `${JSON.stringify(entryJson(e), null, 2)}\n`
+            : `---\n${dump(e.fields)}---\n${e.body}`,
+        );
       },
     )
     .command(

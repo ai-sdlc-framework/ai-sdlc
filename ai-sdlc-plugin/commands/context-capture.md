@@ -2,12 +2,14 @@
 name: context-capture
 description: Capture facts from a conversation, document or finding as inferred knowledge entries with a confidence band and a re-verify note; a correction supersedes the earlier entry.
 argument-hint: '<source: path | url | "text"> [--scope internal|protected]'
-allowed-tools: Bash, Read, Write
+allowed-tools: Bash, Read
 model: sonnet
 rung: 4
 ---
 
 Capture knowledge into the context engine (RFC-0053). Adapted from the capture-knowledge mechanics of the data-room kit. Capture writes entries, never documents.
+
+Every read and write goes through `cli-context`, which uses the configured knowledge store, so a non-files backend sees every entry (AISDLC-1470). Never write or edit an entry file directly and never grep a knowledge root.
 
 ## Rules (hard)
 
@@ -20,15 +22,21 @@ Capture knowledge into the context engine (RFC-0053). Adapted from the capture-k
    | working | 0.7 to 0.85 | agent inference, usable |
    Confidence is capped at 0.85 for agent-written entries.
 4. **Every entry carries a source citation and an observed date**, and a decay class (volatile 30 days, seasonal 180 days, durable 2 years, evergreen).
-5. **Supersede, never delete.** When the user or the source corrects an earlier entry, write a new `inferred` entry with `supersedes: <old-id>` and mark the old entry `superseded_by: <new-id>`. Do not remove or overwrite the old entry body.
-6. **Scope routes the root.** `scope: protected` entries go to the gitignored protected root and never into a tracked file or a PR body.
+5. **Supersede, never delete.** When the user or the source corrects an earlier entry, run `node "$PIPELINE_CLI_BIN/cli-context.mjs" supersede <old-id> <new-id> --value "<corrected value>"`. It creates the new entry from the old one and marks the old one superseded in one store write; the old entry is kept.
+6. **Scope routes the root.** `scope: protected` entries go to the protected root (the store routes them by the `scope` field) and never into a tracked file or a PR body.
 7. **Re-observation** of an existing fact moves confidence 30 percent toward the new value and never changes authority.
 
 ## Steps
 
 1. Read the source named in `$ARGUMENTS`.
-2. Search for an existing entry on the same fact before writing (`cli-context query` when available, otherwise grep the knowledge root).
-3. For each new fact, write an entry with the full schema (id, value, confidence, band, `authority: inferred`, scope, source, observed, decay, relations, `reverify:`).
+2. Search for an existing entry on the same fact before writing: `node "$PIPELINE_CLI_BIN/cli-context.mjs" query "<fact>"` for a text search, `cli-context list --json --scope all [--trunk <t>] [--type <t>] [--status active]` to list candidates, and `cli-context get <id> --json` to read one.
+3. For each new fact, create the entry through the store with the full schema (id, trunk, type, value, confidence, band, `authority: inferred`, scope, source, observed, decay, relations, `reverify:`):
+   ```bash
+   node "$PIPELINE_CLI_BIN/cli-context.mjs" create <<'JSON'
+   {"fields": {"id": "<id>", "trunk": "<trunk>", "type": "fact", "value": "<value>", "confidence": 0.7, "band": "working", "authority": "inferred", "scope": "internal", "source": "<citation>", "observed": "<YYYY-MM-DD>", "decay": "durable", "relations": [], "reverify": "<how to re-check>"}, "body": "<optional markdown>"}
+   JSON
+   ```
+   It prints the WriteResult as JSON (`contentHash` is filled from `value`). `applied` is done; `proposed` is queued for someone with authority, so report it as pending; `rejected` or `conflict` exits non-zero with a `reason`: fix the entry and retry, never fall back to writing a file.
 4. For each correction, follow rule 5 and report the superseded id.
 5. Print a table: id, band, confidence, supersedes, reverify.
 
