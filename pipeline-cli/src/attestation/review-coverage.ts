@@ -10,8 +10,9 @@
  */
 
 import type { Runner } from '../runtime/exec.js';
-import { reviewerSetForDiff } from '../steps/reviewer-set.js';
+import { parseReviewerSetModeYaml, reviewerSetForDiff } from '../steps/reviewer-set.js';
 import {
+  checkReviewerKindCoverage,
   isPathMissingGitError,
   parseSecurityReviewAlways,
 } from '../../attestation-core/review-scope-core.mjs';
@@ -103,15 +104,85 @@ export interface Coverage {
   satisfied: boolean;
 }
 
-/** `satisfied` iff every required reviewer is among the approving reviewers. */
+/** Reviewer names whose role the kind rule knows; any other required name must approve by name. */
+const KNOWN_ROLES = new Set([
+  'correctness-reviewer',
+  'code-reviewer',
+  'test-reviewer',
+  'security-reviewer',
+]);
+
+const role = (name: string): string => name.replace(/-codex$/, '');
+
+/**
+ * The reviewer kind a required set names: `three` when it names the code or test reviewer,
+ * `two` when it names security, `correctness-only` when it names only the correctness
+ * reviewer, `null` when it names none of the known roles.
+ */
+export function requiredKindOf(
+  required: readonly string[],
+): 'correctness-only' | 'two' | 'three' | null {
+  const roles = new Set(required.map(role));
+  if (roles.has('code-reviewer') || roles.has('test-reviewer')) return 'three';
+  if (roles.has('security-reviewer')) return 'two';
+  if (roles.has('correctness-reviewer')) return 'correctness-only';
+  return null;
+}
+
+/**
+ * AISDLC-1473: the ONE coverage predicate. Roles, not exact names, by the
+ * `checkReviewerKindCoverage` rule: correctness is the correctness reviewer or the code + test
+ * pair, a larger approved set covers a smaller requirement, and `-codex` variants count as
+ * their role. Returns the roles still missing (empty when covered).
+ */
+export function coverageMissing(
+  required: readonly string[],
+  approvedReviewers: readonly string[],
+): string[] {
+  const kind = requiredKindOf(required);
+  const missing = kind ? [...checkReviewerKindCoverage(approvedReviewers, kind).missing] : [];
+  const have = new Set(approvedReviewers.map(role));
+  for (const r of required) {
+    if (!KNOWN_ROLES.has(role(r)) && !have.has(role(r))) missing.push(r);
+  }
+  return missing;
+}
+
+/** `satisfied` iff the approving reviewers cover every required role ({@link coverageMissing}). */
 export function evaluateCoverage(
   required: RequiredReviewers,
   approvedReviewers: readonly string[],
 ): Coverage {
-  const have = new Set(approvedReviewers);
   return {
     policy: required.policy,
     required: [...required.required],
-    satisfied: required.required.every((r) => have.has(r)),
+    satisfied: coverageMissing(required.required, approvedReviewers).length === 0,
   };
+}
+
+/**
+ * AISDLC-1473: whether the operator configured the three-reviewer set, read the way Step 7
+ * reads it: `AI_SDLC_REVIEWER_SET` first, then `reviewerSet:` in `.ai-sdlc/review-config.yaml`
+ * at `ref` (the base branch, never the PR worktree). An unreadable config reads as not
+ * configured, as it does at Step 7. Never throws.
+ */
+export async function reviewerSetThreeAt(
+  runner: Runner,
+  cwd: string,
+  ref: string,
+  env: Readonly<Record<string, string | undefined>>,
+): Promise<boolean> {
+  const fromEnv = env.AI_SDLC_REVIEWER_SET;
+  if (fromEnv === 'three' || fromEnv === 'code-test-merged' || fromEnv === 'staged') {
+    return fromEnv === 'three';
+  }
+  try {
+    const r = await runner('git', ['show', `${ref}:.ai-sdlc/review-config.yaml`], {
+      cwd,
+      allowFailure: true,
+    });
+    return r.code === 0 && parseReviewerSetModeYaml(r.stdout) === 'three';
+  } catch {
+    return false;
+  }
 }
