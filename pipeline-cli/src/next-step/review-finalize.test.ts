@@ -669,7 +669,7 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
   it('turns a resumed round with only correctness-reviewer into CHANGES_REQUESTED naming security', async () => {
     h = makeHarness();
     state = makeState(h.root);
-    h.runner.on(/^git diff --name-only/, ok('docs/readme.md\n'));
+    h.runner.on(/^git diff --name-only/, ok('src/a.ts\n'));
     const verdict = await aggregateRound(
       [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
       '',
@@ -686,7 +686,7 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
   it('reports both sets when coverage is short (AISDLC-1229)', async () => {
     h = makeHarness();
     state = makeState(h.root);
-    h.runner.on(/^git diff --name-only/, ok('docs/readme.md\n'));
+    h.runner.on(/^git diff --name-only/, ok('src/a.ts\n'));
     const verdict = await aggregateRound(
       [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
       '',
@@ -695,6 +695,43 @@ describe('enforceReviewerCoverage (AISDLC-1197)', () => {
     await enforceReviewerCoverage(h.ctx, state, verdict, sets);
     expect(sets.ran).toContain('correctness-reviewer');
     expect(sets.required).toEqual(['correctness-reviewer', 'security-reviewer']);
+  });
+
+  // AISDLC-1468 (DEC-0055): a test-only / docs-adjacent diff requires the correctness reviewer
+  // alone, the same set Step 7 spawns, so the enterprise round is not marked short.
+  it.each([['docs/readme.md'], ['src/a.test.ts']])(
+    'approves a %s round with only correctness-reviewer (AISDLC-1468)',
+    async (path) => {
+      h = makeHarness();
+      state = makeState(h.root);
+      h.runner.on(/^git diff --name-only/, ok(`${path}\n`));
+      const verdict = await aggregateRound(
+        [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
+        '',
+      );
+      expect(await enforceReviewerCoverage(h.ctx, state, verdict)).toEqual([]);
+      expect(verdict.approved).toBe(true);
+      expect(verdict.verdictRecordDraft?.coverage).toMatchObject({
+        required: ['correctness-reviewer'],
+        satisfied: true,
+      });
+    },
+  );
+
+  it('still requires security on a docs round when the base sets securityReview: always', async () => {
+    h = makeHarness();
+    state = makeState(h.root);
+    h.runner.on(/^git diff --name-only/, ok('docs/readme.md\n'));
+    h.runner.on(
+      /^git show origin\/.*:\.ai-sdlc\/review-config\.yaml$/,
+      ok('securityReview: always\n'),
+    );
+    const verdict = await aggregateRound(
+      [{ agentId: 'correctness-reviewer', harness: 'claude-code', approved: true, findings: [] }],
+      '',
+    );
+    expect(await enforceReviewerCoverage(h.ctx, state, verdict)).toEqual(['security-reviewer']);
+    expect(verdict.decision).toBe('CHANGES_REQUESTED');
   });
 
   it('leaves a fully covered round approved', async () => {

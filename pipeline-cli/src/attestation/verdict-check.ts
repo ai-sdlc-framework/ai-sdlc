@@ -44,6 +44,8 @@ export interface VerdictCheckOpts {
   pullRequest: number;
   /** Paths the PR touches; null fails closed to the three-reviewer set. */
   changedPaths: readonly string[] | null;
+  /** AISDLC-1468: `securityReview: always` read from the base branch (fails closed to true). */
+  securityAlways?: boolean;
   requiredTier?: IndependenceTier;
   /**
    * AISDLC-1268: a fork head passes only with a record the gate's clean-room path wrote
@@ -121,6 +123,7 @@ export async function checkVerdict(opts: VerdictCheckOpts): Promise<VerdictCheck
   const required = requiredReviewersFor(
     opts.requireCleanRoom ? 'clean-room' : 'pipeline',
     opts.changedPaths,
+    { securityAlways: opts.securityAlways },
   );
   const approved = parsed.reviewers.filter((r) => r.verdict === 'approved').map((r) => r.name);
   const recorded = new Set(parsed.coverage.required);

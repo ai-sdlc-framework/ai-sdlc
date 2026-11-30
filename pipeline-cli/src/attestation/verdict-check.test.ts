@@ -146,6 +146,19 @@ describe('checkVerdict', () => {
     });
     expect(r.code).toBe('replay-dirty');
   });
+  // AISDLC-1468 (DEC-0055): the checker re-derives the same narrowed set the writer required.
+  it('accepts a correctness-only record for a test-only diff unless securityReview: always', async () => {
+    const b = build({ reviewers: ['correctness-reviewer'], required: ['correctness-reviewer'] });
+    const opts = {
+      runner: runnerFor(JSON.stringify(b.record), b.leaves),
+      cwd: '.',
+      headSha: HEAD,
+      pullRequest: 1,
+      changedPaths: ['src/a.test.ts'],
+    };
+    expect((await checkVerdict(opts)).code).toBe('ok');
+    expect((await checkVerdict({ ...opts, securityAlways: true })).code).toBe('coverage-short');
+  });
   it('coverage-short: missing reviewer', async () => {
     const r = await check(build({ reviewers: ['code-reviewer'] }));
     expect(r.code).toBe('coverage-short');

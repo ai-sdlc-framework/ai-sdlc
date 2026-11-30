@@ -9,7 +9,12 @@
  * @module attestation/review-coverage
  */
 
-import { classifyReviewerSet } from '../steps/reviewer-set.js';
+import type { Runner } from '../runtime/exec.js';
+import { reviewerSetForDiff } from '../steps/reviewer-set.js';
+import {
+  isPathMissingGitError,
+  parseSecurityReviewAlways,
+} from '../../attestation-core/review-scope-core.mjs';
 
 export interface RequiredReviewers {
   /** Policy reference the set was derived under (`review-policy@<ref>`). */
@@ -24,15 +29,25 @@ export interface CoverageInput {
   /** Paths the change touches; `null` when the diff could not be read (fails closed to three). */
   changedPaths: readonly string[] | null | undefined;
   requireThree?: boolean;
+  /**
+   * `securityReview: always` read from the BASE branch config (never the PR worktree); keeps
+   * security review on test-only and docs-adjacent diffs. See {@link securityReviewAlwaysAt}.
+   */
+  securityAlways?: boolean;
   /** Identifier of the policy version (for example the base sha); `builtin` when unversioned. */
   policyRef?: string;
 }
 
-/** The single rule: which reviewers must approve for this change. */
+/**
+ * The single rule: which reviewers must approve for this change. AISDLC-1468: this is the same
+ * `reviewerSetForDiff` the Step 7 spawn side reads, so a test-only or docs-adjacent diff
+ * (DEC-0055, AISDLC-723) requires the correctness reviewer alone unless `securityAlways`.
+ */
 export function computeRequiredReviewers(input: CoverageInput): RequiredReviewers {
-  const c = classifyReviewerSet({
+  const c = reviewerSetForDiff({
     changedPaths: input.changedPaths,
     requireThree: input.requireThree,
+    securityAlways: input.securityAlways,
   });
   return {
     policy: `review-policy@${input.policyRef ?? 'builtin'}`,
@@ -52,8 +67,34 @@ export type ReviewOrigin = 'pipeline' | 'clean-room';
 export function requiredReviewersFor(
   origin: ReviewOrigin,
   changedPaths: readonly string[] | null | undefined,
+  opts: { securityAlways?: boolean } = {},
 ): RequiredReviewers {
-  return computeRequiredReviewers({ changedPaths: origin === 'clean-room' ? null : changedPaths });
+  return computeRequiredReviewers({
+    changedPaths: origin === 'clean-room' ? null : changedPaths,
+    securityAlways: opts.securityAlways,
+  });
+}
+
+/**
+ * Whether `.ai-sdlc/review-config.yaml` at `ref` sets `securityReview: always`. Fails closed:
+ * only a file definitely absent at `ref` reads as false; any other git error or a throwing
+ * runner reads as true. Never throws.
+ */
+export async function securityReviewAlwaysAt(
+  runner: Runner,
+  cwd: string,
+  ref: string,
+): Promise<boolean> {
+  try {
+    const r = await runner('git', ['show', `${ref}:.ai-sdlc/review-config.yaml`], {
+      cwd,
+      allowFailure: true,
+    });
+    if (r.code === 0) return parseSecurityReviewAlways(r.stdout);
+    return !isPathMissingGitError({ stderr: r.stderr });
+  } catch {
+    return true;
+  }
 }
 
 export interface Coverage {
