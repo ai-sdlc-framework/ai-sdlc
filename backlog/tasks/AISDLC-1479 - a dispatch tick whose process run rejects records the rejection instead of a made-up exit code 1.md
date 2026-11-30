@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1479
 title: "A dispatch tick whose process run rejects records the rejection, not a made-up exit code 1 with no output"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - plugin

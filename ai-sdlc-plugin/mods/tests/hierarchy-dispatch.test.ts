@@ -293,6 +293,66 @@ describe('dispatch host (AISDLC-1035)', () => {
     expect(msg(oom)).toMatch(/: oom \(signal SIGKILL, after \d+\.\ds\)$/);
   });
 
+  it('names a rejected process run instead of a made-up exit code 1 (AISDLC-1479)', async () => {
+    const s = setup();
+    await s.start();
+    const run = s.$.process.run;
+    s.$.process.run = vi.fn(async (a: string[]) => {
+      if (a[2] === 'tick') throw new Error('timed out after 30000ms');
+      return run(a);
+    });
+    s.runs.length = 0;
+    await s.timer();
+    const msg = (argv: string[]) => argv[argv.indexOf('--message') + 1];
+    const esc = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'))!;
+    expect(msg(esc)).toMatch(
+      /^cli-hierarchy tick did not return a result: process run rejected: timed out after 30000ms \(after \d+\.\ds\)$/,
+    );
+    expect(msg(esc)).not.toContain('exit code 1');
+    expect(msg(esc)).not.toContain('no output');
+    const health = s.stores.filter(([k]) => k.startsWith('hierarchy/health/')).at(-1)?.[1];
+    expect(health).toMatchObject({
+      state: 'failing',
+      reason: 'process run rejected: timed out after 30000ms',
+    });
+    expect(health.reason).not.toContain('exit code 1');
+    expect(health.reason).not.toContain('no output');
+  });
+
+  it('still reports a child that exits 1 with empty output as no output, exit code 1 (AISDLC-1479)', async () => {
+    const s = setup();
+    await s.start();
+    const run = s.$.process.run;
+    s.$.process.run = vi.fn(async (a: string[]) =>
+      a[2] === 'tick' ? { exitCode: 1, stdout: '', stderr: '' } : run(a),
+    );
+    s.runs.length = 0;
+    await s.timer();
+    const msg = (argv: string[]) => argv[argv.indexOf('--message') + 1];
+    const esc = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'))!;
+    expect(msg(esc)).toMatch(
+      /^cli-hierarchy tick did not return a result: no output \(exit code 1, after \d+\.\ds\)$/,
+    );
+  });
+
+  it('names a rejected reconcile run in the health reason (AISDLC-1479)', async () => {
+    const s = setup();
+    await s.start();
+    const run = s.$.process.run;
+    s.$.process.run = vi.fn(async (a: string[]) => {
+      if (a[2] === 'reconcile') throw 'killed';
+      if (a[2] === 'sweep') throw new Error('');
+      return run(a);
+    });
+    await s.timer();
+    const health = s.stores.filter(([k]) => k.startsWith('hierarchy/health/')).at(-1)?.[1];
+    expect(health).toMatchObject({
+      state: 'failing',
+      reason:
+        'reconcile failed: process run rejected: killed; cli-ci sweep failed: process run rejected: no message',
+    });
+  });
+
   it('classifies an executor status line with a doubled sender prefix (AISDLC-1382)', async () => {
     const s = setup();
     await s.start();
