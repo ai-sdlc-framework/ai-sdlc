@@ -8,6 +8,7 @@
 
 import type { Runner } from '../runtime/exec.js';
 import { findCarriedVerdict, type ReplaySubject } from './clean-replay.js';
+import { securityReviewAlwaysAt } from './review-coverage.js';
 import { checkVerdict, type VerdictCheckResult } from './verdict-check.js';
 import {
   RECORD_FILE,
@@ -133,6 +134,8 @@ export async function runVerdictCheck(run: VerdictCheckRun): Promise<VerdictChec
     headSha: run.headSha,
     pullRequest: run.pullRequest,
     changedPaths,
+    // AISDLC-1468: re-derive the reviewer set with the base branch's `securityReview: always`.
+    securityAlways: await securityReviewAlwaysAt(run.runner, run.cwd, run.baseSha),
     requiredTier: run.requiredTier,
     requireCleanRoom: run.requireCleanRoom,
     carryForward: makeCarryForward(run.runner, run.cwd, replayBase, run.pullRequest),

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1468
 title: "Review coverage gate and reviewer spawn use one rule: a test-only or docs-adjacent diff spawns correctness only but the gate demands security"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

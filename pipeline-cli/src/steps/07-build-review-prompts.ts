@@ -251,6 +251,7 @@ export async function buildReviewPrompts(
   let reviewerSetRecord: BuildReviewPromptsResult['reviewerSet'];
   let reviewerSetMode: BuildReviewPromptsResult['reviewerSetMode'];
   let selected: ReviewerType[];
+  let securityAlways: boolean | undefined;
   if (opts.reviewers) {
     // An explicit override is the caller's decision and is left untouched.
     selected = opts.reviewers;
@@ -278,6 +279,18 @@ export async function buildReviewPrompts(
         `reason: ${reviewerSetRecord.reason}${paths.length > 0 ? `, trust-chain paths: ${paths.slice(0, 5).join(', ')}${paths.length > 5 ? ', ...' : ''}` : ''})\n`,
     );
     reviewerSetMode = selection.mode;
+    const requireThree = selection.classifier.reason === 'config:require-three';
+    // AISDLC-723 / AISDLC-1468: test-only / docs-adjacent diffs run the correctness reviewer
+    // alone, by the same rule (`reviewerSetForDiff`) the coverage gate reads, unless the
+    // repository requires three always (`reviewerSet: three`) or `securityReview: always`.
+    const scope = reduceForReviewScope({
+      reviewers: selection.reviewers,
+      changedFiles,
+      diffUnavailable,
+      requireThree,
+      workDir: opts.workDir,
+    });
+    securityAlways = scope.securityAlways;
     if (selection.mode === 'staged') {
       // The staged set is a pipeline (risk map, plan, probes, synthesis) that `/ai-sdlc execute`
       // drives through `cli-staged-review`; these prompts are only the reviewer fan-out. A caller
@@ -286,22 +299,15 @@ export async function buildReviewPrompts(
       // (AISDLC-1229): the same set the verdict gate checks, never a larger or smaller one.
       const required = computeRequiredReviewers({
         changedPaths: diffUnavailable ? null : changedFiles,
-        requireThree: selection.classifier.reason === 'config:require-three',
+        requireThree,
+        securityAlways,
       });
       process.stderr.write(
         `[reviewer-set] reviewerSet 'staged' is driven by /ai-sdlc execute; this path reviews with the coverage-rule set (${required.required.join(', ')})\n`,
       );
       selected = required.required as ReviewerType[];
     } else {
-      // AISDLC-723: test-only / docs-adjacent diffs run the correctness reviewer alone, unless
-      // the repository requires three always (`reviewerSet: three`).
-      selected = reduceForReviewScope({
-        reviewers: selection.reviewers,
-        changedFiles,
-        diffUnavailable,
-        requireThree: selection.classifier.reason === 'config:require-three',
-        workDir: opts.workDir,
-      }).reviewers;
+      selected = scope.reviewers;
     }
   }
   // review.routing runs after set selection and can only add reviewers.
@@ -398,6 +404,7 @@ export async function buildReviewPrompts(
     headSha,
     ...(reviewerSetRecord ? { reviewerSet: reviewerSetRecord } : {}),
     ...(reviewerSetMode ? { reviewerSetMode } : {}),
+    ...(securityAlways !== undefined ? { securityAlways } : {}),
     roundPlan,
   };
 }

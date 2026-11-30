@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { aggregateVerdicts, buildVerdictRecordDraft } from '../steps/08-aggregate-verdicts.js';
 import type { AggregatedVerdict, ReviewerFinding, ReviewerVerdict, Severity } from '../types.js';
 import type { IndependenceTier } from '../attestation/verdict-record.js';
+import { securityReviewAlwaysAt } from '../attestation/review-coverage.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { nonceMarkerLiteral } from '../attestation/harness-transcript.js';
 import { writeRunFile } from './init.js';
@@ -546,7 +547,13 @@ export async function attachVerdictRecordDraft(
     );
     const changedPaths =
       diff.code === 0 ? diff.stdout.split('\n').filter((l) => l.length > 0) : null;
-    const draft = buildVerdictRecordDraft(verdict, { changedPaths, tiers });
+    // AISDLC-1468: the same base-branch `securityReview: always` read the spawn side applies.
+    const securityAlways = await securityReviewAlwaysAt(
+      ctx.runner,
+      state.worktreePath,
+      `origin/${resolveTargetBranch(ctx.workDir)}`,
+    );
+    const draft = buildVerdictRecordDraft(verdict, { changedPaths, securityAlways, tiers });
     if (draft) verdict.verdictRecordDraft = draft;
   } catch (err) {
     ctx.logger.warn(`verdict record draft not built (non-fatal): ${(err as Error).message}`);
