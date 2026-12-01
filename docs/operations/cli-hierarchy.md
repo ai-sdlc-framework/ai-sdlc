@@ -1154,6 +1154,14 @@ existing dated file is reused). The generated text sits between
 `<!-- ai-sdlc-handoff:begin -->` and `<!-- ai-sdlc-handoff:end -->` with a hash of the state it
 was built from; text outside the markers (the planner's own notes) is kept on every rewrite.
 A file without markers gets the block right after its frontmatter.
+**Malformed markers are repaired (AISDLC-1490).** A file holds exactly one generated block.
+`write` removes every extra begin/end pair and any unpaired marker (an end marker before the first
+begin marker, a begin marker with no end), writes the one block where the first pair was (or after
+the frontmatter when there is no pair), and keeps the text outside the markers byte for byte. The
+end marker is always followed by a line break, so a `## RESUME HERE` heading glued to it starts its
+own line. The rotation proof reads markers with the same helper and ignores headings inside every
+generated block; `handoff verify` lists each extra block and unpaired marker with its line under
+`markerProblems`, and the next `write` repairs them with no operator edit.
 **One current notes block (AISDLC-933).** For the planner, `write` keeps exactly one
 `## RESUME HERE` section in the live file (the last one) and appends the older ones, plus any
 prose before the markers that is not frontmatter or the `# ` title, to

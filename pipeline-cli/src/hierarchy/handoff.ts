@@ -388,22 +388,126 @@ function pointMemoryIndexAt(file: string): void {
   if (out !== current) writeFileSync(index, out, 'utf-8');
 }
 
+/** One begin/end marker pair; `end` is the offset just past the end marker. */
+export interface HandoffMarkerPair {
+  start: number;
+  end: number;
+}
+
+/** A begin or end marker with no partner. */
+export interface UnpairedHandoffMarker {
+  index: number;
+  marker: typeof HANDOFF_BEGIN | typeof HANDOFF_END;
+}
+
+/**
+ * Every generated-block marker in `content` (AISDLC-1490), in order. An end marker closes the
+ * nearest open begin marker; an end marker with no open begin, and a begin marker followed by
+ * another begin or by nothing, are unpaired. `splice` and the RESUME proof both read markers
+ * through this one function, so they agree on what is generated.
+ */
+export function findHandoffMarkers(content: string): {
+  pairs: HandoffMarkerPair[];
+  unpaired: UnpairedHandoffMarker[];
+} {
+  const pairs: HandoffMarkerPair[] = [];
+  const unpaired: UnpairedHandoffMarker[] = [];
+  let open = -1;
+  let at = 0;
+  for (;;) {
+    const b = content.indexOf(HANDOFF_BEGIN, at);
+    const e = content.indexOf(HANDOFF_END, at);
+    if (b === -1 && e === -1) break;
+    if (b !== -1 && (e === -1 || b < e)) {
+      if (open !== -1) unpaired.push({ index: open, marker: HANDOFF_BEGIN });
+      open = b;
+      at = b + HANDOFF_BEGIN.length;
+    } else {
+      if (open === -1) unpaired.push({ index: e, marker: HANDOFF_END });
+      else pairs.push({ start: open, end: e + HANDOFF_END.length });
+      open = -1;
+      at = e + HANDOFF_END.length;
+    }
+  }
+  if (open !== -1) unpaired.push({ index: open, marker: HANDOFF_BEGIN });
+  unpaired.sort((x, y) => x.index - y.index);
+  return { pairs, unpaired };
+}
+
+/** Every marker range (pairs and unpaired markers), sorted by offset. */
+function markerCuts(content: string): { from: number; to: number; pair: boolean }[] {
+  const { pairs, unpaired } = findHandoffMarkers(content);
+  return [
+    ...pairs.map((p) => ({ from: p.start, to: p.end, pair: true })),
+    ...unpaired.map((u) => ({ from: u.index, to: u.index + u.marker.length, pair: false })),
+  ].sort((a, b) => a.from - b.from);
+}
+
+/**
+ * `content` with every generated block and stray marker taken out. Each cut leaves a line break
+ * when the text on both sides would otherwise share a line, so a heading glued to a marker starts
+ * its own line. `firstPairAt` is the offset in the result where the first generated block was.
+ */
+export function stripHandoffMarkers(content: string): { text: string; firstPairAt: number } {
+  let text = '';
+  let pos = 0;
+  let firstPairAt = -1;
+  for (const cut of markerCuts(content)) {
+    text += content.slice(pos, cut.from);
+    const first = cut.pair && firstPairAt === -1;
+    if (first) firstPairAt = text.length;
+    let to = cut.to;
+    const lineStart = text === '' || text.endsWith('\n');
+    const nextIsBreak = /^\r?\n/.exec(content.slice(to));
+    if (lineStart && nextIsBreak && !first) {
+      // A marker or extra block on its own line: drop the line break with it.
+      to += nextIsBreak[0].length;
+    } else if (!lineStart && to < content.length && !nextIsBreak) {
+      text += '\n';
+    }
+    pos = to;
+  }
+  text += content.slice(pos);
+  return { text, firstPairAt };
+}
+
+/**
+ * Every place the file departs from "exactly one generated block": a second (or later) block and
+ * each unpaired marker, with its 1-based line. Empty for a well-formed file.
+ */
+export function handoffMarkerProblems(content: string): string[] {
+  const { pairs, unpaired } = findHandoffMarkers(content);
+  const lineOf = (i: number): number => content.slice(0, i).split('\n').length;
+  const problems: { at: number; text: string }[] = [
+    ...pairs.slice(1).map((p) => ({
+      at: p.start,
+      text: `extra generated block at line ${lineOf(p.start)}`,
+    })),
+    ...unpaired.map((u) => ({
+      at: u.index,
+      text: `unpaired ${u.marker === HANDOFF_BEGIN ? 'begin' : 'end'} marker at line ${lineOf(u.index)}`,
+    })),
+  ];
+  return problems.sort((a, b) => a.at - b.at).map((p) => p.text);
+}
+
 function splice(existing: string | undefined, block: string): string {
   if (!existing) return block;
-  const start = existing.indexOf(HANDOFF_BEGIN);
-  const end = existing.indexOf(HANDOFF_END);
-  if (start === -1 || end === -1 || end < start) {
-    const fm = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(existing);
+  const { text, firstPairAt } = stripHandoffMarkers(existing);
+  if (firstPairAt === -1) {
+    const fm = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
     const at = fm ? fm[0].length : 0;
-    const rest = existing.slice(at).replace(/^\s+/, '');
+    const rest = text.slice(at).replace(/^\s+/, '');
     return (
-      existing.slice(0, at) +
-      (at && !existing.slice(0, at).endsWith('\n') ? '\n' : '') +
+      text.slice(0, at) +
+      (at && !text.slice(0, at).endsWith('\n') ? '\n' : '') +
       block +
       (rest ? '\n' + rest : '')
     );
   }
-  return existing.slice(0, start) + block.trimEnd() + existing.slice(end + HANDOFF_END.length);
+  const after = text.slice(firstPairAt);
+  // AISDLC-1490: the end marker is always followed by a line break.
+  return text.slice(0, firstPairAt) + block.trimEnd() + (/^\r?\n/.test(after) ? '' : '\n') + after;
 }
 
 const RESUME_HEADING_RE = /^## RESUME HERE\b/;
