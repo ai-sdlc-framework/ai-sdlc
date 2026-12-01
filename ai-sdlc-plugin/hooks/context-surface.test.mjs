@@ -4,7 +4,15 @@
  */
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  chmodSync,
+  existsSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = join(here, '..');
 const HOOK_SH = join(here, 'context-surface.sh');
 const require = createRequire(import.meta.url);
-const { parseProfiles, render } = require('./lib/context-surface.js');
+const { parseProfiles, render, surface } = require('./lib/context-surface.js');
 
 let dir;
 let stub;
@@ -239,5 +247,89 @@ describe('profile gating', () => {
     assert.deepEqual(p.a.moments, ['x', 'y']);
     assert.deepEqual(p.a.budget, { x: 5 });
     assert.equal(p.a.minScore, 0.4);
+  });
+});
+
+describe('maxInjectionsPerNTurns cap (AISDLC-1493)', () => {
+  const hit = () => ({
+    status: 0,
+    stdout: JSON.stringify({ results: [{ id: 'DEC-0038', score: 0.9, citations: [] }] }),
+  });
+  const env = { AI_SDLC_CONTEXT_ROLE: 'planner', AI_SDLC_CONTEXT_CLI: 'x' };
+  const turns = (profiles, count, spawn = hit) => {
+    const p = project(profiles);
+    const out = [];
+    for (let i = 0; i < count; i++)
+      out.push(surface('userPrompt', { session_id: 'cap1', prompt: 'q' }, env, p, spawn) !== null);
+    return { p, out };
+  };
+  const ledger = (p) =>
+    readFileSync(join(p, '.ai-sdlc', 'context', 'sessions', 'cap1.jsonl'), 'utf-8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+
+  it('skips the fourth injection within five turns and allows one once a turn leaves the window', () => {
+    // Default planner profile: { n: 5, max: 3 }.
+    const { out } = turns(undefined, 8);
+    // Turns 1-3 inject; 4-5 are capped; turn 6 drops turn 1 from the window, and so on.
+    assert.deepEqual(out, [true, true, true, false, false, true, true, true]);
+  });
+
+  it('does not query the CLI for a capped turn', () => {
+    let calls = 0;
+    turns(undefined, 5, () => {
+      calls++;
+      return hit();
+    });
+    assert.equal(calls, 3);
+  });
+
+  it('a turn without hits does not count against the cap', () => {
+    let i = 0;
+    const { out } = turns(undefined, 5, () =>
+      i++ === 0 ? { status: 0, stdout: '{"results":[]}' } : hit(),
+    );
+    assert.deepEqual(out, [false, true, true, true, false]);
+  });
+
+  it('a profile without the key is unlimited', () => {
+    const { p, out } = turns('profiles:\n  planner:\n    moments: [userPrompt]\n', 12);
+    assert.ok(out.every(Boolean));
+    assert.equal(existsSync(join(p, '.ai-sdlc', 'context', 'sessions', 'cap1.turns.json')), false);
+  });
+
+  it('honours a cap from the profile file, including max 0', () => {
+    const cfg = (c) =>
+      `profiles:\n  planner:\n    moments: [userPrompt]\n    maxInjectionsPerNTurns: ${c}\n`;
+    assert.deepEqual(turns(cfg('{ n: 2, max: 1 }'), 4).out, [true, false, true, false]);
+    assert.deepEqual(turns(cfg('{ n: 3, max: 0 }'), 2).out, [false, false]);
+  });
+
+  it('a skipped injection writes a ledger row with reason rate-capped', () => {
+    const { p } = turns(undefined, 4);
+    const rows = ledger(p).filter((r) => r.reason === 'rate-capped');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].kind, 'skip');
+    assert.equal(rows[0].moment, 'userPrompt');
+    assert.equal(rows[0].turn, 4);
+    assert.deepEqual(rows[0].cap, { n: 5, max: 3 });
+  });
+
+  it('a corrupt state file restarts the count instead of failing', () => {
+    const p = project();
+    const dir = join(p, '.ai-sdlc', 'context', 'sessions');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'cap1.turns.json'), '{not json');
+    assert.notEqual(surface('userPrompt', { session_id: 'cap1', prompt: 'q' }, env, p, hit), null);
+  });
+
+  it('an unsafe session id disables the cap rather than writing outside the sessions dir', () => {
+    const p = project();
+    for (let i = 0; i < 5; i++)
+      assert.notEqual(
+        surface('userPrompt', { session_id: '../x', prompt: 'q' }, env, p, hit),
+        null,
+      );
   });
 });
