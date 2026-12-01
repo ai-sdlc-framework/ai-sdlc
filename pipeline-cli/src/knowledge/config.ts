@@ -1,6 +1,7 @@
 /**
- * Reads the `knowledge.*` keys of `.ai-sdlc/context.yaml` (RFC-0053 Configuration).
- * Missing file or missing keys fall back to the stated defaults.
+ * Reads the `knowledge.*` keys of `.ai-sdlc/context.yaml` (RFC-0053 Configuration), with the
+ * git-ignored `.ai-sdlc/context.local.yaml` merged over it (AISDLC-1497).
+ * Missing files or missing keys fall back to the stated defaults.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,6 +10,12 @@ import * as yaml from '../util/yaml.js';
 export const DEFAULT_TRACKED_ROOT = '.ai-sdlc/knowledge';
 export const DEFAULT_PROTECTED_ROOT = '.ai-sdlc/knowledge-protected';
 export const CONTEXT_CONFIG_PATH = '.ai-sdlc/context.yaml';
+/**
+ * One machine's git-ignored override of `context.yaml` (AISDLC-1497). Same schema; merged over
+ * the committed file by `mergeContextDocuments`. Adopter tools (the enterprise knowledge
+ * client) read the same file with the same rule.
+ */
+export const CONTEXT_LOCAL_CONFIG_PATH = '.ai-sdlc/context.local.yaml';
 /** The only store backend open source ships (RFC-0053 OQ-1/OQ-2, amendment DEC-0427). */
 export const DEFAULT_KNOWLEDGE_BACKEND = 'files';
 
@@ -33,6 +40,89 @@ export interface KnowledgeConfig {
   clientIdentifiers: string[];
   /** Promotion proof allowlist (RFC-0053 OQ-3): command id -> argv. Empty = no command proofs. */
   allowlistedCommands: Record<string, string[]>;
+  /** `CONTEXT_LOCAL_CONFIG_PATH` when that override file exists and was merged, else null. */
+  override?: string | null;
+}
+
+/** An unreadable or malformed context config; names every file that fed the merged result. */
+export class KnowledgeConfigError extends Error {
+  override name = 'KnowledgeConfigError';
+}
+
+const isMapping = (v: unknown): v is Record<string, unknown> =>
+  v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Deep merge of mappings, `local` winning per key. Arrays and scalars in `local` replace the
+ * committed value whole (never concatenated). The contract adopter tools must match.
+ */
+export function mergeContextDocuments(base: unknown, local: unknown): unknown {
+  if (!isMapping(base) || !isMapping(local)) return local;
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(local)) {
+    out[key] = Object.hasOwn(base, key) ? mergeContextDocuments(base[key], value) : value;
+  }
+  return out;
+}
+
+function readContextFile(projectRoot: string, rel: string): { found: boolean; doc: unknown } {
+  const file = join(projectRoot, rel);
+  if (!existsSync(file)) return { found: false, doc: null };
+  try {
+    return {
+      found: true,
+      doc: yaml.load(readFileSync(file, 'utf-8'), { schema: yaml.JSON_SCHEMA }),
+    };
+  } catch (err) {
+    throw new KnowledgeConfigError(
+      `invalid ${rel}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+/**
+ * `.ai-sdlc/context.yaml` with `.ai-sdlc/context.local.yaml` merged over it, plus the override
+ * path when that file exists. A missing local file changes nothing. Throws
+ * `KnowledgeConfigError` when either file fails to parse or the merged document is malformed;
+ * the message names the override file when one is in effect.
+ */
+export function loadContextDocument(projectRoot: string): {
+  doc: unknown;
+  override: string | null;
+} {
+  const base = readContextFile(projectRoot, CONTEXT_CONFIG_PATH);
+  const local = readContextFile(projectRoot, CONTEXT_LOCAL_CONFIG_PATH);
+  const override = local.found ? CONTEXT_LOCAL_CONFIG_PATH : null;
+  // An empty local file parses to null: an override that sets nothing changes nothing.
+  const doc =
+    local.found && local.doc != null ? mergeContextDocuments(base.doc, local.doc) : base.doc;
+  const problem = validateContextDocument(doc);
+  if (problem !== null) {
+    const source = override
+      ? `${CONTEXT_CONFIG_PATH} merged with override ${override}`
+      : CONTEXT_CONFIG_PATH;
+    throw new KnowledgeConfigError(`invalid ${source}: ${problem}`);
+  }
+  return { doc, override };
+}
+
+/** The first structural problem of a (merged) context document, or null. */
+function validateContextDocument(doc: unknown): string | null {
+  if (doc === null || doc === undefined) return null;
+  if (!isMapping(doc)) return 'the document must be a mapping';
+  const knowledge = doc.knowledge;
+  if (knowledge === null || knowledge === undefined) return null;
+  if (!isMapping(knowledge)) return '`knowledge` must be a mapping';
+  for (const key of ['backend', 'backendModule'] as const) {
+    if (
+      knowledge[key] !== undefined &&
+      knowledge[key] !== null &&
+      typeof knowledge[key] !== 'string'
+    ) {
+      return `\`knowledge.${key}\` must be a string`;
+    }
+  }
+  return null;
 }
 
 function stringList(v: unknown): string[] {
@@ -50,10 +140,10 @@ export function loadKnowledgeConfig(projectRoot: string): KnowledgeConfig {
     dataRoomRoots: [],
     clientIdentifiers: [],
     allowlistedCommands: {},
+    override: null,
   };
-  const file = join(projectRoot, CONTEXT_CONFIG_PATH);
-  if (!existsSync(file)) return config;
-  const doc = yaml.load(readFileSync(file, 'utf-8'), { schema: yaml.JSON_SCHEMA });
+  const { doc, override } = loadContextDocument(projectRoot);
+  config.override = override;
   const knowledge = (doc as { knowledge?: Record<string, unknown> } | null)?.knowledge;
   if (!knowledge || typeof knowledge !== 'object') return config;
   if (typeof knowledge.backend === 'string' && knowledge.backend !== '') {
@@ -95,15 +185,13 @@ export interface RetrievalConfig {
   indexPath: string;
 }
 
-/** Reads `retrieval.adapter` and `retrieval.indexPath` (RFC-0053 Configuration). */
+/** Reads `retrieval.adapter` and `retrieval.indexPath` (RFC-0053 Configuration), override merged. */
 export function loadRetrievalConfig(projectRoot: string): RetrievalConfig {
   const config: RetrievalConfig = {
     adapter: DEFAULT_RETRIEVAL_ADAPTER,
     indexPath: DEFAULT_RETRIEVAL_INDEX_PATH,
   };
-  const file = join(projectRoot, CONTEXT_CONFIG_PATH);
-  if (!existsSync(file)) return config;
-  const doc = yaml.load(readFileSync(file, 'utf-8'), { schema: yaml.JSON_SCHEMA });
+  const { doc } = loadContextDocument(projectRoot);
   const retrieval = (doc as { retrieval?: Record<string, unknown> } | null)?.retrieval;
   if (!retrieval || typeof retrieval !== 'object') return config;
   if (typeof retrieval.adapter === 'string' && retrieval.adapter !== '') {

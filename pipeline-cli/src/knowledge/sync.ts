@@ -30,7 +30,8 @@ export interface SyncStamp {
 
 export type SyncResult = { ok: true; supported: false } | ({ supported: true } & SyncStamp);
 
-export type StatusResult =
+/** `override` names `.ai-sdlc/context.local.yaml` when that file is merged into the config. */
+export type StatusResult = { override?: string } & (
   | { ok: true; supported: false }
   | {
       ok: true;
@@ -45,7 +46,8 @@ export type StatusResult =
       lastError?: string;
       /** The stamp of the last `cli-context sync` run, or null when none ran. */
       lastSync: SyncStamp | null;
-    };
+    }
+);
 
 export interface SyncDeps {
   store?: KnowledgeStore;
@@ -104,7 +106,9 @@ export async function knowledgeSyncStatus(
   deps: SyncDeps = {},
 ): Promise<StatusResult> {
   const store = openStore(projectRoot, deps);
-  if (typeof store.status !== 'function') return { ok: true, supported: false };
+  const override = loadKnowledgeConfig(projectRoot).override;
+  const overrideField = override ? { override } : {};
+  if (typeof store.status !== 'function') return { ok: true, supported: false, ...overrideField };
   const s = await store.status();
   const stamp = readSyncStamp(projectRoot);
   const lastSyncAt = stamp?.at ?? s.lastSyncAt;
@@ -119,5 +123,6 @@ export async function knowledgeSyncStatus(
     ...(lastSyncAt !== undefined && { lastSyncAt }),
     ...(lastError !== undefined && { lastError }),
     lastSync: stamp,
+    ...overrideField,
   };
 }

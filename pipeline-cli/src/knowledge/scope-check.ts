@@ -247,6 +247,8 @@ export interface KnowledgeBackendReport {
   /** Why resolving or opening failed, or why `localPaths()` could not be read. */
   error: string | null;
   localPaths: BackendLocalPathReport[];
+  /** `.ai-sdlc/context.local.yaml` when that override is merged into the config, else null. */
+  override: string | null;
 }
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
@@ -267,6 +269,7 @@ export function checkKnowledgeBackend(
     opened: false,
     error: null,
     localPaths: [],
+    override: config.override ?? null,
   };
   try {
     resolveKnowledgeBackend(config, projectRoot);

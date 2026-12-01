@@ -188,3 +188,7 @@ ai-sdlc-plugin/.stale-runtime-cache.json
 
 # AISDLC-1166: machine-local usage ledgers written by the pipeline must not block Step 0.5
 .ai-sdlc/usage/
+
+# AISDLC-1497: one machine's override of .ai-sdlc/context.yaml (for example a maintainer
+# selecting the remote knowledge backend). The committed context.yaml stays on `files`.
+.ai-sdlc/context.local.yaml

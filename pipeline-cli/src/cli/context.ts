@@ -43,6 +43,7 @@ import { DEFAULT_KNOWLEDGE_BACKEND, loadKnowledgeConfig } from '../knowledge/con
 import { hashValue, validateEntryFields } from '../knowledge/entry.js';
 import {
   backendSelection,
+  KnowledgeBackendError,
   type ListScope,
   openKnowledgeStore,
   type StoredEntry,
@@ -242,7 +243,14 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
       if (args._[0] === 'check-backend') return;
       const projectDir = String(args['project-dir']);
       const config = loadKnowledgeConfig(projectDir);
-      if (config.backend !== DEFAULT_KNOWLEDGE_BACKEND) openKnowledgeStore(config, projectDir);
+      if (config.backend === DEFAULT_KNOWLEDGE_BACKEND) return;
+      try {
+        openKnowledgeStore(config, projectDir);
+      } catch (err) {
+        // A backend picked by the git-ignored override still fails closed; say where it came from.
+        if (!config.override || !(err instanceof KnowledgeBackendError)) throw err;
+        throw new KnowledgeBackendError(`${err.message} (configured via ${config.override})`);
+      }
     })
     .command(
       'validate',
@@ -504,7 +512,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           process.stdout.write(
             `backend ${report.backend}: ${report.opened ? 'opens' : 'does not open'}, ${
               report.localPaths.length
-            } local path(s)\n`,
+            } local path(s)${report.override ? `, override ${report.override} in effect` : ''}\n`,
           );
           if (report.error) process.stderr.write(`error: ${report.error}\n`);
           for (const p of bad) process.stderr.write(`error: ${p.path} is not git-ignored\n`);
