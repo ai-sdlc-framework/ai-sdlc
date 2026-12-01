@@ -13,7 +13,7 @@ references:
   - pipeline-cli/src/hierarchy/dispatch-caller.ts
   - pipeline-cli/src/cli/dispatch.ts
   - docs/operations/cli-hierarchy.md
-  - backlog/tasks/AISDLC-1481 - the planner may run reenter --executor-round on a PR routed to it.md
+  - backlog/completed/AISDLC-1481 - the planner may run reenter --executor-round on a PR routed to it.md
 ---
 
 ## Description

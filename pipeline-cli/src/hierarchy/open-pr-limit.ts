@@ -7,7 +7,8 @@
  * then `executors.max`. An invalid value falls through to the next source.
  *
  * The lock keeps the in-tick reconcile pass and the `reconcile --watch` process from running a
- * pass at the same time.
+ * pass at the same time. A session's `cli-dispatch reenter <pr> --executor-round` takes it too
+ * (AISDLC-1481), so a planner's re-entry never runs inside a pass.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -167,6 +168,20 @@ export function acquireReconcileLock(boardDir: string, now: Date): boolean {
     rmSync(file, { force: true });
   }
   return false;
+}
+
+/** Name the holder of the reconcile lock (`pid <n> since <iso>`), or `unknown holder`. */
+export function describeReconcileLockHolder(boardDir: string): string {
+  try {
+    const held = JSON.parse(readFileSync(lockFile(boardDir), 'utf-8')) as {
+      pid?: unknown;
+      at?: unknown;
+    };
+    const pid = typeof held.pid === 'number' ? `pid ${held.pid}` : 'unknown pid';
+    return typeof held.at === 'string' ? `${pid} since ${held.at}` : pid;
+  } catch {
+    return 'unknown holder';
+  }
 }
 
 export function releaseReconcileLock(boardDir: string): void {

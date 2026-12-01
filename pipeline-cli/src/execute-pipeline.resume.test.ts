@@ -116,7 +116,7 @@ describe('executePipeline on a resumed task', () => {
       resumeLeasePolicy: ALLOW,
     });
     expect(result.outcome).toBe('aborted');
-    expect(result.notes).toMatch(/not a dispatch session in the roster/);
+    expect(result.notes).toMatch(/not a dispatch or planner session in the roster/);
     // The Step 0 sweep's read-only `git worktree list` is allowed (AISDLC-1412).
     const wtWrite = (a: string[]) => a[0] === 'worktree' && a[1] !== 'list';
     expect(runner.calls.some((c) => c.args[0] === 'push' || wtWrite(c.args))).toBe(false);

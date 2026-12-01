@@ -8,6 +8,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   utimesSync,
@@ -2407,6 +2408,94 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
       (await cli(['reentry-note', TASK, '--note-file', path.join(root, 'nope.txt')], 'planner'))
         .exit,
     ).toBe(2);
+  });
+
+  /** Run the CLI and return its exit code and what it wrote to stderr. */
+  const cliErr = async (argv: string[], role: string, granted = ['requeue']) => {
+    const errs: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((c: string) => {
+      errs.push(String(c));
+      return true;
+    }) as typeof process.stderr.write);
+    try {
+      const { exit } = await cli(argv, role, granted);
+      return { exit, err: errs.join('') };
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const lock = () => path.join(board, 'reconcile.lock');
+
+  it('AISDLC-1481 AC1: the planner queues the executor round on a PR and is recorded as reenteredBy', async () => {
+    const queued = await cli(
+      ['reenter', '7', '--executor-round', '--base-sha', 'abc1234'],
+      'planner',
+    );
+    expect(queued.exit).toBe(0);
+    const r = readLastJson(queued.captured) as {
+      kind: string;
+      queuePath: string;
+      resume: { resumedBy: string };
+    };
+    expect(r.kind).toBe('manifest');
+    expect(r.resume.resumedBy).toBe('planner');
+    const q = JSON.parse(readFileSync(r.queuePath, 'utf-8')) as {
+      resume: { resumedBy: string };
+    };
+    expect(q.resume.resumedBy).toBe('planner');
+    // The lock is held only for the call.
+    expect(existsSync(lock())).toBe(false);
+  });
+
+  it('AISDLC-1481 AC2: every other planner form is refused with the dispatch-only message, and an executor for every form', async () => {
+    const dispatchOnly = "only the dispatch session may run this command (the caller's role is";
+    for (const argv of [
+      ['reenter', '7', '--note', 'go again'],
+      ['reenter', '7', '--developer-round', '--note', 'go again'],
+      ['reenter', '7', '--executor-round', '--developer-round', '--note', 'x'],
+      ['reenter', '7', '--executor-round', '--push-only'],
+      ['reenter', TASK, '--executor-round'],
+    ]) {
+      const planner = await cliErr(argv, 'planner');
+      expect(planner.exit).toBe(1);
+      expect(planner.err).toContain(`cli-dispatch reenter: ${dispatchOnly} planner)`);
+      const exec = await cliErr(argv, 'executor');
+      expect(exec.exit).toBe(1);
+      expect(exec.err).toContain(`${dispatchOnly} executor)`);
+    }
+    const exec = await cliErr(['reenter', '7', '--executor-round'], 'executor');
+    expect(exec.exit).toBe(1);
+    expect(exec.err).toContain(
+      "cli-dispatch reenter: only the dispatch or planner session may run this command (the caller's role is executor)",
+    );
+    expect(readdirSync(path.join(board, 'queue'))).toEqual([]);
+  });
+
+  it('AISDLC-1481 AC3: the requeue grant still applies, and a held reconcile lock refuses naming the holder', async () => {
+    const ungranted = await cliErr(['reenter', '7', '--executor-round'], 'planner', []);
+    expect(ungranted.exit).toBe(1);
+    expect(ungranted.err).toContain('does not grant requeue');
+
+    const at = new Date().toISOString();
+    writeFileSync(lock(), JSON.stringify({ pid: 4242, at }));
+    const held = await cliErr(
+      ['reenter', '7', '--executor-round', '--base-sha', 'abc1234'],
+      'planner',
+    );
+    expect(held.exit).toBe(1);
+    expect(held.err).toContain(`a reconcile pass holds ${lock()} (pid 4242 since ${at})`);
+    // The holder's lock is left alone and nothing was queued.
+    expect(existsSync(lock())).toBe(true);
+    expect(readdirSync(path.join(board, 'queue'))).toEqual([]);
+
+    writeFileSync(lock(), 'not json');
+    // An unreadable lock is stale and taken over.
+    const after = await cliErr(
+      ['reenter', '7', '--executor-round', '--base-sha', 'abc1234'],
+      'planner',
+    );
+    expect(after.exit).toBe(0);
+    expect(existsSync(lock())).toBe(false);
   });
 
   it('reads the note from --note-file', async () => {

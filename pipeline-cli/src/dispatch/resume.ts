@@ -566,8 +566,9 @@ export type ResumeAuthority =
  * Decide whether the resume block on a task's claimed manifest may start resume
  * mode (worktree re-entry, lease push). Nothing is refused when the manifest has
  * no block. With one, two things must hold:
- *  - `resumedBy` names a dispatch-role (`operator-dispatch`) session in the roster
- *    of the board, so a block written by anyone else is not honoured;
+ *  - `resumedBy` names a dispatch-role (`operator-dispatch`) or planner session in the
+ *    roster of the board, so a block written by anyone else is not honoured (the planner
+ *    orders `reenter <pr> --executor-round`, AISDLC-1481);
  *  - when this session can be identified from the roster and the process tree, the
  *    manifest was claimed by it (`workerId` equals its roster name). When the session
  *    cannot be identified, this second check is skipped.
@@ -589,14 +590,17 @@ export function authoriseResume(
     sessions = [];
   }
   const issuer = sessions.find(
-    (s) => s && s.name === feedback.resumedBy && s.role === 'operator-dispatch',
+    (s) =>
+      s &&
+      s.name === feedback.resumedBy &&
+      (s.role === 'operator-dispatch' || s.role === 'planner'),
   );
   if (!issuer) {
     return {
       ok: false,
       reason:
         `${taskId}: the resume feedback was left by '${oneLine(feedback.resumedBy, 80)}', which is not a ` +
-        `dispatch session in the roster; resume mode is not entered. Run a normal execute, or ${next}`,
+        `dispatch or planner session in the roster; resume mode is not entered. Run a normal execute, or ${next}`,
     };
   }
   const me = resolveCaller(identity);
