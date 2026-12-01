@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1495
 title: "cli-file warns when a filed task decision or RFC draft cites no knowledge entry"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli

@@ -14,7 +14,7 @@ AISDLC-651.2. "Never do X" rules used to be pasted (and sometimes escalated in l
   <!-- prompt-rules:end -->
   ```
 
-- Regenerate with `node ai-sdlc-plugin/scripts/sync-prompt-rules.mjs` (`--check` exits 1 on drift). Never edit text inside the markers by hand.
+- Blocks live in `agents/*.md`, `commands/*.md` and `skills/*/SKILL.md`. Regenerate with `node ai-sdlc-plugin/scripts/sync-prompt-rules.mjs` (`--check` exits 1 on drift). Never edit text inside the markers by hand.
 - Do not restate a rule in prose elsewhere in the same prompt. Role-specific carve-outs (for example "`git rebase --abort` is allowed") are fine as long as they do not repeat the rule's trigger text.
 - `ai-sdlc-plugin/commands/prompt-rules.test.mjs` fails when a block drifts from the source, when a rule is restated more than once in a prompt, and when a guarded prompt loses its block.
 
@@ -26,7 +26,7 @@ AISDLC-651.2. "Never do X" rules used to be pasted (and sometimes escalated in l
 
 ## Rule ids
 
-`merge`, `force-push`, `close`, `branch-delete`, `destructive-git`, `stash`, `ci-skip`, `governance-config`, `oq-resolution`, `pre-work`, `worktree-cwd`, `executor-no-question`, `hold-reporting`, `hook-git-env`, and `dependency-limit` (AISDLC-1438, DEC-0433: rendered in every prompt that carries a block, reviewers included, so a reviewer flags a throttle shipped against a dependency limit).
+`merge`, `force-push`, `close`, `branch-delete`, `destructive-git`, `stash`, `ci-skip`, `governance-config`, `oq-resolution`, `pre-work`, `worktree-cwd`, `executor-no-question`, `hold-reporting`, `hook-git-env`, `knowledge-context` (AISDLC-1495: planner, rfc-init and the decision-rubric skill ask for a `## Context` section citing knowledge entry ids; `cli-file` warns on a filing that cites none; marked `promptOnly`, so the SessionStart fixed prefix leaves it out), and `dependency-limit` (AISDLC-1438, DEC-0433: rendered in every prompt that carries a block, reviewers included, so a reviewer flags a throttle shipped against a dependency limit).
 
 ## Session hooks
 

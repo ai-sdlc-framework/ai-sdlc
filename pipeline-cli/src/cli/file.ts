@@ -55,6 +55,7 @@ import {
   readQueuedManifest,
 } from '../dispatch/board.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';
+import { knowledgeCitationWarning } from '../knowledge/filing-citation.js';
 import { writeAdoptDraft } from './file-adopt.js';
 
 export const EVENT_LOG_REL = '.ai-sdlc/_decisions/events.jsonl';
@@ -705,6 +706,7 @@ export function fileTask(
     );
   }
   const { abs, rel, id } = opts.validated ?? validateTaskFile(repo, taskPath, deps, update);
+  const filedText = readFileSync(abs, 'utf8');
   const slug = id.toLowerCase();
   const verb = update ? 'update' : 'file';
   const res = publish(deps, {
@@ -742,6 +744,9 @@ export function fileTask(
   }
   // Only a source inside the parent's own backlog/tasks is a leftover (AISDLC-931 sources are elsewhere).
   if (abs === join(repo, rel)) removeSourceCopy(deps, repo, abs, rel, `origin/${res.branch}`);
+  // AISDLC-1495: one warning line when the task cites no knowledge entry; never refuses.
+  const uncited = knowledgeCitationWarning(repo, rel, filedText);
+  if (uncited) console.error(uncited);
   return res;
 }
 
@@ -1056,6 +1061,12 @@ export function fileDecision(
       const rel = `${EVENTS_DIR_REL}/${eventFileName(JSON.parse(line) as DecisionEvent, line)}`;
       removeSourceCopy(deps, repo, join(repo, rel), rel, `origin/${res.branch}`);
     }
+  }
+  // AISDLC-1495: a newly opened decision that cites no knowledge entry gets one warning line.
+  const openedLine = fresh.find((l) => JSON.parse(l).type === 'decision-opened');
+  if (openedLine) {
+    const uncited = knowledgeCitationWarning(repo, `decision ${decisionId}`, openedLine);
+    if (uncited) console.error(uncited);
   }
   return res;
 }

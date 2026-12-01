@@ -9,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import Database from 'better-sqlite3';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -209,6 +210,73 @@ describe('cli-file', () => {
     const title = ghCalls[0][ghCalls[0].indexOf('--title') + 1];
     expect(title.endsWith('(AISDLC-900)')).toBe(true);
     expect(ghCalls[0]).not.toContain('--draft');
+  });
+
+  describe('AISDLC-1495 knowledge citation warning', () => {
+    const indexIds = (ids: string[]) => {
+      mkdirSync(join(repo, '.ai-sdlc'), { recursive: true });
+      const db = new Database(join(repo, '.ai-sdlc/context-index.db'));
+      db.exec('CREATE TABLE entries (id TEXT PRIMARY KEY)');
+      for (const id of ids) db.prepare('INSERT INTO entries VALUES (?)').run(id);
+      db.close();
+    };
+    const warnings = (spy: { mock: { calls: unknown[][] } }) =>
+      spy.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('cites no knowledge'));
+
+    it('warns once, naming the file, and still files the task', () => {
+      indexIds(['rfc-rfc-0053']);
+      const p = writeTask();
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+      const w = warnings(err);
+      err.mockRestore();
+      expect(w).toHaveLength(1);
+      expect(w[0]).toContain(p);
+    });
+
+    it('stays quiet when the task cites an entry id, or the index is missing', () => {
+      const p = writeTask();
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      fileTask(repo, p, { pr: false, brief: false }, deps);
+      expect(warnings(err)).toHaveLength(0);
+      indexIds(['rfc-rfc-0053']);
+      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+      const q = join('backlog/tasks', 'aisdlc-901 - cited.md');
+      writeFileSync(join(repo, q), '---\nid: AISDLC-901\n---\n## Context\n- rfc-rfc-0053\n');
+      fileTask(repo, q, { pr: false, brief: false }, deps);
+      expect(warnings(err)).toHaveLength(0);
+      err.mockRestore();
+    });
+
+    it('warns for a newly opened decision, not for an answer', () => {
+      indexIds(['rfc-rfc-0053']);
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const opened = {
+        eventVersion: 'v1',
+        type: 'decision-opened',
+        ts: 't',
+        decisionId: 'DEC-0005',
+        summary: 'pick one',
+        options: [{ id: 'a' }],
+      };
+      fileDecision(repo, 'DEC-0005', { taskId: 'X-1', pr: false, events: [opened] }, deps);
+      const w = warnings(err);
+      expect(w).toHaveLength(1);
+      expect(w[0]).toContain('decision DEC-0005');
+      commitMain(EVENT_LOG_REL, JSON.stringify({ ...opened, decisionId: 'DEC-0006' }) + '\n');
+      const answered = {
+        eventVersion: 'v1',
+        type: 'operator-answered',
+        ts: 't',
+        decisionId: 'DEC-0006',
+        chosenOptionId: 'a',
+        by: 'planner',
+      };
+      fileDecision(repo, 'DEC-0006', { taskId: 'X-1', pr: false, events: [answered] }, deps);
+      expect(warnings(err)).toHaveLength(1);
+      err.mockRestore();
+    });
   });
 
   describe('AISDLC-950 post-push cleanup of the source copy', () => {

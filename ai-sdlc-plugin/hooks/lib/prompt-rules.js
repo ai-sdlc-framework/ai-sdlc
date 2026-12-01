@@ -22,9 +22,11 @@
  */
 
 /**
- * @typedef {{ id: string, text: string, detect: RegExp }} PromptRule
+ * @typedef {{ id: string, text: string, detect: RegExp, promptOnly?: boolean }} PromptRule
  * `detect` matches a restatement of the rule anywhere in a prompt; the block line
  * for the rule must match it exactly once and nothing else in the file may.
+ * `promptOnly` rules render only in the prompts whose block names them, never in the
+ * session-wide fixed prefix (fixed-prefix.js), so a role-specific rule costs no other session.
  */
 
 /** @type {PromptRule[]} */
@@ -98,6 +100,12 @@ const PROMPT_RULES = [
     id: 'hook-git-env',
     text: '**Hook-spawned processes (AISDLC-1129):** a change that spawns a process from a git hook (husky, pre-push, lint-staged) must state how it handles `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and `GIT_PREFIX` (unset, scrub with `gitSafeEnv()`, or justify keeping one); an undeclared inheritance is a critical finding (the 2026-10-30 parent-checkout deletion).',
     detect: /Hook-spawned processes/g,
+  },
+  {
+    id: 'knowledge-context',
+    text: '**Knowledge context:** give a filed task, decision or RFC draft a `## Context` section citing knowledge entry ids found with `cli-context query`; `cli-file` and `cli-decisions add --file` warn on none, never refuse.',
+    detect: /citing knowledge entry ids/g,
+    promptOnly: true,
   },
   {
     id: 'dependency-limit',

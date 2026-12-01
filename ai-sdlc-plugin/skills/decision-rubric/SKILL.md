@@ -19,6 +19,11 @@ A review of about 37 decisions that were later reversed or amended (DEC records 
 
 Counts are approximate; many cases had two causes.
 
+<!-- prompt-rules:begin ids=knowledge-context,dependency-limit -->
+- **Knowledge context:** give a filed task, decision or RFC draft a `## Context` section citing knowledge entry ids found with `cli-context query`; `cli-file` and `cli-decisions add --file` warn on none, never refuse.
+- **Dependency limits go to the operator:** when a rate limit, API quota or other limit of a dependency (GitHub, Actions, npm, the Claude Code harness) blocks or slows work, escalate it with `cli-decisions escalate` or `add --scope dependency-limit:<dependency>`, giving the error, when it hit, the call volume and the options; never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record; a reviewer flags one as critical.
+<!-- prompt-rules:end -->
+
 ## When to invoke this rubric
 
 **YES** when the user is choosing:
