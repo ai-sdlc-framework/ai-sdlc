@@ -185,11 +185,23 @@ function shellSegments(command) {
   return segments.filter((t) => t.length);
 }
 
+const WRAPPERS = ['node', 'npx', 'pnpm', 'exec'];
+const VALUED_WRAPPER_FLAGS = ['--filter', '-F', '--dir', '-C', '--package', '-p'];
+
 /** Program name and arguments of a segment, past env assignments and node/npx/pnpm exec wrappers. */
 function program(tokens) {
   let i = 0;
   while (i < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[i])) i++;
-  while (i < tokens.length && ['node', 'npx', 'pnpm', 'exec'].includes(tokens[i])) i++;
+  // Wrappers and their flags (`npx -y`, `pnpm --filter X exec`); a valued flag takes the next token.
+  let wrapped = false;
+  while (i < tokens.length) {
+    if (WRAPPERS.includes(tokens[i])) {
+      wrapped = true;
+      i++;
+    } else if (wrapped && tokens[i].startsWith('-')) {
+      i += VALUED_WRAPPER_FLAGS.includes(tokens[i]) ? 2 : 1;
+    } else break;
+  }
   if (i >= tokens.length) return null;
   return { name: basename(tokens[i]).replace(/\.m?js$/, ''), args: tokens.slice(i + 1) };
 }
@@ -302,7 +314,10 @@ function renderWithText(moment, hits, budget, fetchText) {
     const header = `- ${h.id} (score ${Number(h.score).toFixed(2)}; citations: ${cites})`;
     const share = Math.floor(left / (hits.length - i));
     const room = Math.max(0, share - tokens(header) - 1) * CHARS_PER_TOKEN;
-    let text = String(fetchText(h.id) || '').trim();
+    // An entry body cannot close the data wrapper early and put text outside it.
+    let text = String(fetchText(h.id) || '')
+      .replace(/<\/?\s*context-engine-data/gi, '&lt;context-engine-data')
+      .trim();
     if (text.length > room) {
       const marker = ' [truncated]';
       text = room > marker.length ? text.slice(0, room - marker.length).trimEnd() + marker : '';
@@ -446,5 +461,6 @@ module.exports = {
   render,
   renderWithText,
   decisionPointKey,
+  fetchEntryText,
   MOMENTS,
 };
