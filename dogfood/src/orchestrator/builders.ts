@@ -23,7 +23,6 @@ import {
 } from '@ai-sdlc/reference';
 import {
   DEFAULT_COMPLEXITY_THRESHOLDS,
-  DEFAULT_MAX_FILES_PER_CHANGE,
   DEFAULT_REQUIRE_TESTS,
   DEFAULT_BLOCKED_PATHS,
   DEFAULT_MAX_LINES_PER_PR,
@@ -83,7 +82,6 @@ export function buildDogfoodAgentRole() {
     .backstory('Expert developer working on the ai-sdlc framework')
     .tools(['Edit', 'Write', 'Read', 'Glob', 'Grep', 'Bash'])
     .withConstraints({
-      maxFilesPerChange: DEFAULT_MAX_FILES_PER_CHANGE,
       requireTests: DEFAULT_REQUIRE_TESTS,
       blockedPaths: DEFAULT_BLOCKED_PATHS,
     })

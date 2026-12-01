@@ -67,7 +67,6 @@ export const DEFAULT_ALLOWED_TOOLS = 'Edit,Write,Read,Glob,Grep,Bash';
 
 // ── Agent constraints ────────────────────────────────────────────────
 
-export const DEFAULT_MAX_FILES_PER_CHANGE = 15;
 export const DEFAULT_REQUIRE_TESTS = true;
 export const DEFAULT_BLOCKED_PATHS = ['.github/workflows/**', `${DEFAULT_CONFIG_DIR_NAME}/**`];
 

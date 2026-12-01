@@ -298,7 +298,9 @@ try {
 
 const role = extractField(yaml, 'role') || 'agent';
 const goal = extractField(yaml, 'goal') || '';
-const maxFiles = extractField(yaml, 'maxFilesPerChange') || '15';
+// AISDLC-1478: no default. An omitted maxFilesPerChange means no file limit; when set
+// it is a warning-level guideline (the orchestrator only warns; /ai-sdlc execute ignores it).
+const maxFiles = extractField(yaml, 'maxFilesPerChange');
 const requireTests = extractField(yaml, 'requireTests') || 'true';
 const blockedPaths = parseListField(yaml, 'blockedPaths');
 // Render the force-push rule / operational grants from the SAME trusted source
@@ -409,7 +411,11 @@ const prefixText = (extraSections) =>
       taskId: process.env.AI_SDLC_ACTIVE_TASK_ID || undefined,
       frameExtra: [
         `Goal: ${goal}`,
-        `Limits: max ${maxFiles} files per change; tests required: ${requireTests}${
+        `Limits: ${
+          maxFiles
+            ? `max ${maxFiles} files per change (warning-level guideline, not enforced); `
+            : ''
+        }tests required: ${requireTests}${
           blockedPaths.length > 0 ? `; blocked paths: ${blockedPaths.join(', ')}` : ''
         }.`,
       ],

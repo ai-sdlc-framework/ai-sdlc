@@ -111,9 +111,14 @@ export class GenericLLMRunner implements AgentRunner {
       '',
       `Working directory: ${ctx.workDir}`,
       `Branch: ${ctx.branch}`,
-      `Max files: ${ctx.constraints.maxFilesPerChange}`,
       `Require tests: ${ctx.constraints.requireTests}`,
     ];
+    // AISDLC-1478: warning-level guideline only when set; omitted means no limit.
+    if (ctx.constraints.maxFilesPerChange !== undefined) {
+      userContent.push(
+        `File-count guideline (warning only, not enforced): at most ${ctx.constraints.maxFilesPerChange} files`,
+      );
+    }
 
     if (ctx.codebaseContext) {
       userContent.push('', `Codebase: ${JSON.stringify(ctx.codebaseContext)}`);

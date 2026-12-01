@@ -11,7 +11,8 @@ export interface ValidationContext {
   filesChanged: string[];
   workDir: string;
   constraints: {
-    maxFilesPerChange: number;
+    /** Warning-level file-count guideline; undefined means no limit (AISDLC-1478). */
+    maxFilesPerChange?: number;
     requireTests: boolean;
     blockedPaths: string[];
   };
@@ -73,11 +74,12 @@ export async function validateAgentOutput(ctx: ValidationContext): Promise<Valid
     }
   }
 
-  // 2. File count
-  if (ctx.filesChanged.length > ctx.constraints.maxFilesPerChange) {
+  // 2. File count (warning-level guideline, only when the operator set one)
+  const maxFiles = ctx.constraints.maxFilesPerChange;
+  if (maxFiles !== undefined && ctx.filesChanged.length > maxFiles) {
     violations.push({
       rule: 'max-files',
-      message: `Changed ${ctx.filesChanged.length} files (max ${ctx.constraints.maxFilesPerChange}). Split this change into smaller PRs.`,
+      message: `Changed ${ctx.filesChanged.length} files (guideline ${maxFiles}). Split this change into smaller PRs.`,
       severity: 'warning',
     });
   }
@@ -135,5 +137,8 @@ export async function validateAgentOutput(ctx: ValidationContext): Promise<Valid
     }
   }
 
-  return { passed: violations.length === 0, violations };
+  // AISDLC-1478: the file-count guideline is advisory. It is reported but never fails
+  // validation, so prompts can truthfully call it "not enforced". Every other rule
+  // keeps its existing blocking behaviour.
+  return { passed: violations.every((v) => v.rule === 'max-files'), violations };
 }

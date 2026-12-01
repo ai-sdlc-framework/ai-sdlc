@@ -270,7 +270,6 @@ spec:
   goal: ${t.goal}
 ${AGENT_ROLE_BACKSTORY}${t.comment}  tools:
 ${t.tools}${AGENT_ROLE_TOOLS_TAIL}  constraints:
-    maxFilesPerChange: 15
     requireTests: true
     blockedPaths:
       - .github/workflows/**

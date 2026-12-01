@@ -30,7 +30,6 @@ import {
   DEFAULT_GITHUB_ORG,
   DEFAULT_GITHUB_REPO,
   DEFAULT_CONFIG_DIR_NAME,
-  DEFAULT_MAX_FILES_PER_CHANGE,
   DEFAULT_REQUIRE_TESTS,
   DEFAULT_BRANCH_TEMPLATE,
   DEFAULT_BRANCH_PATTERN,
@@ -260,15 +259,15 @@ export function mergeBlockedPaths(
 export function resolveConstraints(
   agentConstraints: AgentConstraints | undefined,
   autonomyLevel: AutonomyLevel,
-): { maxFiles: number; requireTests: boolean; blockedPaths: string[] } {
+): { maxFiles: number | undefined; requireTests: boolean; blockedPaths: string[] } {
   const constraints = agentConstraints ?? {
-    maxFilesPerChange: DEFAULT_MAX_FILES_PER_CHANGE,
     requireTests: DEFAULT_REQUIRE_TESTS,
     blockedPaths: [],
   };
+  // AISDLC-1478: no file-count default. An omitted maxFilesPerChange means no limit.
   return {
-    maxFiles: constraints.maxFilesPerChange ?? 15,
-    requireTests: constraints.requireTests ?? true,
+    maxFiles: constraints.maxFilesPerChange,
+    requireTests: constraints.requireTests ?? DEFAULT_REQUIRE_TESTS,
     blockedPaths: mergeBlockedPaths(constraints, autonomyLevel.guardrails),
   };
 }
@@ -299,7 +298,7 @@ import type { Logger } from './logger.js';
 export interface ValidateAndAuditParams {
   filesChanged: string[];
   workDir: string;
-  constraints: { maxFilesPerChange: number; requireTests: boolean; blockedPaths: string[] };
+  constraints: { maxFilesPerChange?: number; requireTests: boolean; blockedPaths: string[] };
   guardrails: { maxLinesPerPR?: number };
   auditLog: AuditLog;
   log: Logger;
@@ -341,11 +340,16 @@ export async function validateAndAuditOutput(params: ValidateAndAuditParams): Pr
     throw new Error('Agent output failed guardrail validation');
   }
 
+  // AISDLC-1478: advisory findings (the file-count guideline) are logged and kept
+  // in the audit record, but do not block.
+  const warnings = validation.violations.map((v) => v.rule);
+  for (const v of validation.violations) log.info(`warning (${v.rule}): ${v.message}`);
   auditLog.record({
     actor: 'system',
     action: 'check',
     resource: 'agent-output',
     decision: 'allowed',
+    ...(warnings.length > 0 ? { details: { warnings } } : {}),
   });
 }
 

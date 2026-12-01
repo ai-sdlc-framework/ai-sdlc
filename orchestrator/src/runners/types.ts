@@ -16,7 +16,8 @@ export interface AgentContext {
   workDir: string;
   branch: string;
   constraints: {
-    maxFilesPerChange: number;
+    /** Warning-level file-count guideline; undefined means no limit (AISDLC-1478). */
+    maxFilesPerChange?: number;
     requireTests: boolean;
     blockedPaths: string[];
     /** Maximum budget in USD for a single agent run (SDK runner only). */

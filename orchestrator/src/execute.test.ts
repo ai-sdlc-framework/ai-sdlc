@@ -241,7 +241,8 @@ describe('executePipeline()', () => {
     expect(runner.run).toHaveBeenCalledWith(
       expect.objectContaining({
         constraints: expect.objectContaining({
-          maxFilesPerChange: 15,
+          // AISDLC-1478: the repo config sets no file limit, and there is no default.
+          maxFilesPerChange: undefined,
           requireTests: true,
           // AISDLC-380 fix #3: added verifier scripts to blockedPaths — use arrayContaining
           // so the test doesn't need to enumerate every entry (forward-compatible).
@@ -308,53 +309,29 @@ describe('executePipeline()', () => {
     expect(sc.createPR).not.toHaveBeenCalled();
   });
 
-  it('rejects when agent changes too many files', async () => {
+  it('does not reject a many-file change when no file limit is set (AISDLC-1478)', async () => {
     const issue = makeIssue();
     const tracker = makeMockTracker(issue);
     const sc = makeMockSourceControl();
-    const files = Array.from({ length: 20 }, (_, i) => `src/file${i}.ts`);
+    const files = Array.from({ length: 40 }, (_, i) => `src/file${i}.ts`);
     files.push('src/file.test.ts');
     const runner = makeMockRunner({ filesChanged: files });
     const auditLog = makeMockAuditLog();
 
-    await expect(
-      executePipeline('42', {
-        configDir: CONFIG_DIR,
-        workDir: '/tmp/test-repo',
-        tracker,
-        sourceControl: sc,
-        runner,
-        auditLog,
-      }),
-    ).rejects.toThrow('guardrail validation');
+    await executePipeline('42', {
+      configDir: CONFIG_DIR,
+      workDir: '/tmp/test-repo',
+      tracker,
+      sourceControl: sc,
+      runner,
+      auditLog,
+    });
 
-    // Branch should have been pushed even though validation failed
-    expect(execFile).toHaveBeenCalledWith(
-      'git',
-      ['push', 'origin', 'ai-sdlc/issue-42'],
-      expect.any(Object),
-      expect.any(Function),
+    expect(auditLog.record).not.toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'check', decision: 'denied' }),
     );
-
-    // Audit log should record both push and validation failure
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'push',
-        decision: 'allowed',
-      }),
-    );
-    expect(auditLog.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'check',
-        decision: 'denied',
-      }),
-    );
-
-    // Comment should have been posted with violation details
-    expect(tracker.addComment).toHaveBeenCalledWith('42', expect.stringContaining('max-files'));
-
-    // PR should NOT have been created
-    expect(sc.createPR).not.toHaveBeenCalled();
+    expect(tracker.addComment).not.toHaveBeenCalledWith('42', expect.stringContaining('max-files'));
+    expect(sc.createPR).toHaveBeenCalled();
   });
 
   it('rejects when agent produces no test files', async () => {

@@ -55,7 +55,7 @@ describe('Resource builders', () => {
     it('includes constraints and handoffs', () => {
       const role = buildDogfoodAgentRole();
       expect(role.spec.constraints).toBeDefined();
-      expect(role.spec.constraints!.maxFilesPerChange).toBe(15);
+      expect(role.spec.constraints!.maxFilesPerChange).toBeUndefined();
       expect(role.spec.handoffs!.length).toBe(1);
     });
 

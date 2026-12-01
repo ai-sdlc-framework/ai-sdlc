@@ -409,9 +409,34 @@ describe('ClaudeCodeRunner', () => {
         }),
       );
       expect(prompt).toContain('## Constraints');
-      expect(prompt).toContain('Maximum files to change: 15');
       expect(prompt).toContain('Tests required: true');
       expect(prompt).toContain('.github/workflows/**, .ai-sdlc/**');
+    });
+
+    // AISDLC-1478: the file count is a warning-level guideline, never under "enforced".
+    it('describes a set file limit as a warning-level guideline, not enforced', () => {
+      const prompt = buildPrompt(makeCtx());
+      const enforced = prompt.slice(
+        prompt.indexOf('## Constraints (enforced'),
+        prompt.indexOf('## Guidelines'),
+      );
+      expect(enforced).not.toMatch(/files/i);
+      expect(prompt).toContain('## Guidelines (warning-level, not enforced)');
+      const fileLines = prompt.split('\n').filter((l) => /at most 10 files/.test(l));
+      expect(fileLines.length).toBeGreaterThan(0);
+      for (const l of fileLines) {
+        expect(l).toContain('not enforced');
+        expect(l).not.toMatch(/rejected/);
+      }
+    });
+
+    it('omits every file-limit line when maxFilesPerChange is unset', () => {
+      const base = { requireTests: true, blockedPaths: ['.ai-sdlc/**'] };
+      for (const extra of [{}, { ciErrors: 'boom' }, { reviewFindings: 'fix it' }]) {
+        const prompt = buildPrompt(makeCtx({ ...extra, constraints: base }));
+        expect(prompt).not.toMatch(/files to change|at most \d+ files|undefined/);
+        expect(prompt).not.toContain('## Guidelines');
+      }
     });
   });
 

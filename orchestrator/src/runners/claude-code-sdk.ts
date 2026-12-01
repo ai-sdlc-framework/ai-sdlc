@@ -63,7 +63,12 @@ export function buildGovernancePrompt(ctx: AgentContext): string {
       `Blocked actions (NEVER execute): ${ctx.constraints.blockedActions.map((a) => `\`${a}\``).join(', ')}`,
     );
   }
-  lines.push(`Max files per change: ${ctx.constraints.maxFilesPerChange}`);
+  // AISDLC-1478: warning-level guideline only when set; omitted means no limit.
+  if (ctx.constraints.maxFilesPerChange !== undefined) {
+    lines.push(
+      `File-count guideline (warning only, not enforced): aim for at most ${ctx.constraints.maxFilesPerChange} files per change.`,
+    );
+  }
   if (ctx.constraints.requireTests) {
     lines.push('Tests required: every new module must have tests.');
   }
