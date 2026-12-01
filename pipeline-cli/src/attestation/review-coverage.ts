@@ -102,6 +102,11 @@ export interface Coverage {
   policy: string;
   required: string[];
   satisfied: boolean;
+  /**
+   * AISDLC-1471: why this set (the `requiredReviewerKind` reason: `diff-unavailable`,
+   * `no-changed-files`, `trust-chain-path`, ...). Not part of the signed record schema.
+   */
+  reason?: string;
 }
 
 /** Reviewer names whose role the kind rule knows; any other required name must approve by name. */
@@ -157,6 +162,7 @@ export function evaluateCoverage(
     policy: required.policy,
     required: [...required.required],
     satisfied: coverageMissing(required.required, approvedReviewers).length === 0,
+    reason: required.reason,
   };
 }
 

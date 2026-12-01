@@ -107,6 +107,44 @@ export interface BuildReviewPromptsOptions {
   }) => ReviewRoundPlan;
 }
 
+/**
+ * AISDLC-638.1: the fully qualified base ref the review diff is taken against. The target branch
+ * comes from the TRUSTED `workDir` config, and the ref is fully qualified so a local branch or tag
+ * named `origin/<target>` cannot shadow the remote-tracking ref.
+ */
+export function reviewBaseRef(workDir: string): string {
+  return `refs/remotes/origin/${resolveTargetBranch(workDir)}`;
+}
+
+/**
+ * The changed-path list of a review: `git diff --name-only` against `baseRef`, with literal
+ * non-ASCII bytes, NUL-separated unquoted paths and both sides of a rename. Step 7 reads it once;
+ * the coverage gate reuses that list and calls this helper only when HEAD moved since (AISDLC-1471),
+ * so both sides classify the same paths. Returns `null` when git fails.
+ */
+export async function readReviewChangedFiles(
+  runner: Runner,
+  worktreePath: string,
+  baseRef: string,
+): Promise<string[] | null> {
+  const res = await runner(
+    'git',
+    [
+      '-c',
+      'core.quotePath=false',
+      'diff',
+      '--name-only',
+      '-z',
+      '--no-renames',
+      '--no-ext-diff',
+      '--no-textconv',
+      `${baseRef}...HEAD`,
+    ],
+    { cwd: worktreePath, allowFailure: true },
+  );
+  return res.code === 0 ? res.stdout.split('\0').filter((p) => p !== '') : null;
+}
+
 export async function buildReviewPrompts(
   opts: BuildReviewPromptsOptions,
 ): Promise<BuildReviewPromptsResult> {
@@ -118,8 +156,7 @@ export async function buildReviewPrompts(
   // AISDLC-638.1 — the target branch comes from the TRUSTED `workDir` config (never the PR
   // worktree's copy, which the PR controls), and the ref is fully qualified so a local
   // branch or tag of the same short name cannot shadow the remote-tracking ref.
-  const targetBranch = resolveTargetBranch(opts.workDir);
-  const baseRef = `refs/remotes/origin/${targetBranch}`;
+  const baseRef = reviewBaseRef(opts.workDir);
   const baseRefSource = `trusted-workdir:${join(opts.workDir, '.ai-sdlc', 'pipeline.yaml')}`;
 
   // AISDLC-725: ONE shared incremental decision for every prompt build. A first round (no
@@ -187,28 +224,13 @@ export async function buildReviewPrompts(
       : null;
   const binaryDiff = stubbed || binaryPaths.size > 0 || diffHasBinaryHunk(rawDiff);
 
-  const filesResult = await runner(
-    'git',
-    [
-      '-c',
-      'core.quotePath=false',
-      'diff',
-      '--name-only',
-      '-z',
-      '--no-renames',
-      '--no-ext-diff',
-      '--no-textconv',
-      `${baseRef}...HEAD`,
-    ],
-    { cwd: opts.worktreePath, allowFailure: true },
-  );
-  const changedFiles =
-    filesResult.code === 0 ? filesResult.stdout.split('\0').filter((p) => p !== '') : [];
+  const listed = await readReviewChangedFiles(runner, opts.worktreePath, baseRef);
+  const changedFiles = listed ?? [];
   // A failed git call, or a diff that came back empty for a non-empty file list, means the
   // judgment would see file names alone. It must not relax review in that case.
   const diffUnavailable =
     diffResult.code !== 0 ||
-    filesResult.code !== 0 ||
+    listed === null ||
     numstatResult.code !== 0 ||
     (changedFiles.length > 0 && diff.trim() === '');
 

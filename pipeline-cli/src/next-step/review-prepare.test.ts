@@ -611,14 +611,18 @@ describe('prepare -> aggregate on a test-only diff (AISDLC-1468)', () => {
 
   async function round(config: string): Promise<{ spawned: string[]; missing: string[] }> {
     gitInit(config);
-    // Step 7 reads `-z` output; the Step 8 gate reads newline output.
+    // AISDLC-1471: Step 7 reads the diff once; the Step 8 gate reuses the list it saved.
     h.runner.on(/diff --name-only -z/, ok('src/a.test.ts\0'));
-    h.runner.on(/^git diff --name-only/, ok('src/a.test.ts\n'));
-    h.runner.on(/^git show origin\/main:\.ai-sdlc\/review-config\.yaml$/, ok(config));
     script({ classifier: { reviewers: ['testing', 'critic'], confidence: 0.9, fellOpen: false } });
     const res = await prepareReview(h.ctx, state, 1);
     expect(res.kind).toBe('spawn');
     if (res.kind !== 'spawn') return { spawned: [], missing: [] };
+    expect(res.review.reviewedPaths).toMatchObject({
+      paths: ['src/a.test.ts'],
+      requireThree: false,
+      securityAlways: config.includes('always'),
+    });
+    state.review = res.review;
     const spawned = res.review.spawned.map((x) => x.agent);
     // Only the spawned reviewers return, and each approves.
     const verdict = await aggregateRound(

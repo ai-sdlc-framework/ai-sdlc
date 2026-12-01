@@ -67,7 +67,11 @@ export type VerdictReviewer = VerdictRecord['reviewers'][number];
 export interface VerdictRecordDraft {
   verdict: VerdictRecord['verdict'];
   reviewers: VerdictReviewer[];
-  coverage: VerdictRecord['coverage'];
+  /**
+   * The record's coverage, plus (AISDLC-1471) the classifier reason and the paths it classified.
+   * Both extras are diagnostics for a refusal message; the record schema strips them.
+   */
+  coverage: VerdictRecord['coverage'] & { reason?: string; paths?: string[] | null };
   /** One JSON-serialisable object per reviewer leaf. */
   leaves: Array<Record<string, unknown>>;
 }
@@ -98,7 +102,11 @@ export function finalizeVerdictRecord(
     subject: opts.subject,
     verdict: draft.verdict,
     reviewers: draft.reviewers,
-    coverage: draft.coverage,
+    coverage: {
+      policy: draft.coverage.policy,
+      required: draft.coverage.required,
+      satisfied: draft.coverage.satisfied,
+    },
     evidence: { leaves: LEAVES_FILE, digest: leavesDigest(leavesJsonl) },
     issuedBy: {
       principal: opts.principal ?? 'pipeline-step-11',

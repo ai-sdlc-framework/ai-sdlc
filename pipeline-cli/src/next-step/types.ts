@@ -101,6 +101,11 @@ export interface ReviewRoundState {
   };
   /** AISDLC-725: the shared round plan (without the delta diff) this round was built from. */
   roundPlan?: Omit<import('../incremental-review/review-rounds.js').ReviewRoundPlan, 'deltaDiff'>;
+  /**
+   * AISDLC-1471: the changed-path list Step 7 classified, with the head it was read at. The
+   * coverage gate reuses it instead of running its own `git diff`.
+   */
+  reviewedPaths?: ReviewedPaths;
   /** Set while the staged review (RFC-0052) is driving this round. */
   staged?: StagedRoundState;
   /** AISDLC-1335: reviewers asked to run again alone (transcript lacked the nonce marker). */
@@ -109,6 +114,18 @@ export interface ReviewRoundState {
   heldReports?: import('./review-finalize.js').ReviewerReport[];
   /** AISDLC-1335: re-runs asked so far this round, by reviewer agent. */
   rerunAttempts?: Record<string, number>;
+}
+
+/** AISDLC-1471: what Step 7 classified for a round. */
+export interface ReviewedPaths {
+  /** HEAD the list was read at (empty when unreadable). */
+  headSha: string;
+  /** Changed paths against the fully qualified base ref; `null` when the diff could not be read. */
+  paths: string[] | null;
+  /** The repository requires three reviewers always (`reviewerSet: three`). */
+  requireThree: boolean;
+  /** AISDLC-1468: Step 7's base-branch `securityReview: always` read, when it made one. */
+  securityAlways?: boolean;
 }
 
 /** Durable state, JSON on disk between `next-step` invocations. */

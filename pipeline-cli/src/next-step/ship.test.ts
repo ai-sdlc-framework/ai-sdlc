@@ -925,7 +925,7 @@ describe('shipTask: verdict ref on every approved push (AISDLC-1193)', () => {
 
   function scriptVerdictGit(remoteUrl: string): void {
     const r = h.runner;
-    r.on(/^git diff --name-only/, ok('docs/readme.md\n'));
+    r.on(/^git -c core\.quotePath=false diff --name-only -z /, ok('docs/readme.md\0'));
     r.on(/^git config --get remote\.origin\.url/, ok(`${remoteUrl}\n`));
     r.on(/^git merge-base HEAD/, ok('b'.repeat(40) + '\n'));
     r.on(/^git rev-parse HEAD$/, ok(HEAD40 + '\n'));
