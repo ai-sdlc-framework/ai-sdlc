@@ -1,5 +1,12 @@
 # @ai-sdlc/reference
 
+## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.49.0...reference-v0.50.0) (2026-12-01)
+
+
+### Features
+
+* **pipeline-cli:** add decisions import for historical records (AISDLC-1491) ([#3265](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3265)) ([7a459da](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7a459daf08f3154f10bacd8b81e0d26c5dcbc83d))
+
 ## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.48.0...reference-v0.49.0) (2026-12-01)
 
 

@@ -5,6 +5,16 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.49.0...ai-sdlc-plugin-v0.50.0) (2026-12-01)
+
+
+### Features
+
+* **hooks:** enforce context profile maxInjectionsPerNTurns cap (AISDLC-1493) ([#3272](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3272)) ([80deb27](https://github.com/ai-sdlc-framework/ai-sdlc/commit/80deb279db4b04da05bc1d2256264c1d859eaf04))
+* **hooks:** fire decisionPoint on task, decision and RFC filing (AISDLC-1492) ([#3273](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3273)) ([77f4b09](https://github.com/ai-sdlc-framework/ai-sdlc/commit/77f4b095208f3fc42489ce9d419dcce7fea6b8be))
+* **pipeline-cli:** record an outcome row for every knowledge query (AISDLC-1494) ([#3275](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3275)) ([a74bb61](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a74bb61c029b4bbd1d2778d6c48198bffde8ce60))
+* **pipeline-cli:** warn when a filing cites no knowledge entry (AISDLC-1495) ([#3277](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3277)) ([3a8b11d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a8b11d252dfcf211b02d6ab32d1770fe75a4bf2))
+
 ## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.48.0...ai-sdlc-plugin-v0.49.0) (2026-12-01)
 
 
