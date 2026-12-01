@@ -1143,6 +1143,14 @@ describe('hierarchy status', () => {
     expect(formatStatus({ ...result, rows: [], unbriefed: ['AISDLC-5'] }).join('\n')).toContain(
       'AISDLC-5',
     );
+    const waiting = formatStatus({
+      ...result,
+      unbriefedWaiting: [{ taskId: 'AISDLC-6', waitsOn: [{ id: 'AISDLC-7', missing: true }] }],
+    }).join('\n');
+    expect(waiting).toContain(
+      'unbriefed, waiting (a brief would queue them held): AISDLC-6 waits on AISDLC-7 (no task file)',
+    );
+    expect(waiting).not.toContain('unbriefed (dispatchable');
     expect(text).toContain('HIERARCHY_ROLE');
     const alphaLine = text.split('\n').find((l) => l.includes(Q('executor-alpha')));
     expect(alphaLine).toMatch(new RegExp(`${Q('executor-alpha')}\\s+executor$`));

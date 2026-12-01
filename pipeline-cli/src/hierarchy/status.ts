@@ -12,7 +12,7 @@ import {
 import { collectVerdicts, listBoard, peekQueue } from '../dispatch/board.js';
 import { readHold, type Hold } from './hold.js';
 import { listHeld } from './held-triage.js';
-import { listUnbriefed } from './auto-brief.js';
+import { formatWaiting, scanUnbriefed, type UnbriefedScan } from './auto-brief.js';
 import type { QueueCounts } from '../dispatch/types.js';
 import { listInflight } from './inflight.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -160,6 +160,8 @@ export interface StatusResult {
   openPrs?: OpenPrState;
   /** Dispatchable tasks on no brief and not on the board (AISDLC-930); absent when none. */
   unbriefed?: string[];
+  /** Unbriefed tasks with a dependency not done (AISDLC-1475); absent when none. */
+  unbriefedWaiting?: UnbriefedScan['waiting'];
   /** Tasks parked in `blocked/` with the reason (AISDLC-1043); absent when none. */
   blocked?: { taskId: string; reason: string }[];
   /** Queued tasks held on a dependency, with the hold class (AISDLC-1244); absent when none. */
@@ -398,8 +400,9 @@ export function hierarchyStatus(
     };
   });
   let unbriefed: string[] = [];
+  let unbriefedWaiting: UnbriefedScan['waiting'] = [];
   try {
-    unbriefed = listUnbriefed(deps.cwd, deps.boardDir);
+    ({ ready: unbriefed, waiting: unbriefedWaiting } = scanUnbriefed(deps.cwd, deps.boardDir));
   } catch {
     /* an unreadable backlog must not break status */
   }
@@ -519,6 +522,7 @@ export function hierarchyStatus(
     executorCap: capNow,
     openPrs: openPrState(deps.boardDir, deps.env),
     ...(unbriefed.length > 0 ? { unbriefed } : {}),
+    ...(unbriefedWaiting.length > 0 ? { unbriefedWaiting } : {}),
     ...(blocked.length > 0 ? { blocked } : {}),
     ...(held.length > 0 ? { held } : {}),
   };
@@ -571,6 +575,11 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
         `unbriefed (dispatchable, on no brief, not on the board): ${result.unbriefed.join(', ')}; write a brief with \`cli-hierarchy brief --tasks <id,...>\``,
       ]
     : [];
+  if (result.unbriefedWaiting?.length) {
+    unbriefed.push(
+      `unbriefed, waiting (a brief would queue them held): ${result.unbriefedWaiting.map(formatWaiting).join('; ')}`,
+    );
+  }
   const ghLines = formatGhCalls(result);
   const stallLines = result.drainStall
     ? [
