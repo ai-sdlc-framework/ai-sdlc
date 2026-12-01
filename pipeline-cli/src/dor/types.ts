@@ -159,6 +159,12 @@ export interface GateEvaluation {
    * PR comment names each one so the dependency is visible.
    */
   pending?: Array<{ ref: string; where: string }>;
+  /**
+   * AISDLC-1390: URL references the checker could not verify because the
+   * host refused a non-browser client (401, 403, 429). The gate passes and
+   * reports each one with its status.
+   */
+  unverified?: Array<{ ref: string; status: string }>;
 }
 
 /**
@@ -237,6 +243,13 @@ export interface ResolveResult {
   resolved: boolean;
   /** Optional reason on failure (e.g. 'HTTP 404', 'file not found'). */
   reason?: string;
+  /**
+   * AISDLC-1390: the target exists but refused to let the checker confirm it
+   * (HTTP 401, 403 or 429, typically bot protection). Set alongside
+   * `resolved: true` so the reference does not fail the gate; `reason` names
+   * the status so the verdict can report it as unverified.
+   */
+  unverified?: boolean;
 }
 
 export interface Resolver {

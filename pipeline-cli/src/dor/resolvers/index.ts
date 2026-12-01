@@ -153,7 +153,7 @@ export function extractReferences(body: string): Reference[] {
   return out;
 }
 
-function classifyUrl(url: string): Reference['kind'] {
+export function classifyUrl(url: string): Reference['kind'] {
   if (/^https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(issues|pull)\/\d+/i.test(url)) {
     return 'github-issue';
   }
