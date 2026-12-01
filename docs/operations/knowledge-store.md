@@ -123,6 +123,37 @@ fail when the module does not resolve, the factory does not open, or a path is n
 git-ignored; warn when a non-files backend declares zero paths; pass otherwise and for
 `files` ([doctor.md](doctor.md)). `localPaths()` changes no write signature.
 
+#### Machine-local override (AISDLC-1497)
+
+`.ai-sdlc/context.local.yaml` lets one machine change the configuration, for example select
+`backend: remote`, without a committed change. The file is git-ignored (`.gitignore`), so the
+committed `context.yaml` stays on `files` and outside contributors never meet a backend they
+cannot load. It has the same schema as `context.yaml`.
+
+Merge rule (a contract):
+
+- Mappings deep-merge; the local value wins per key.
+- Arrays and scalars in the local file replace the committed value whole. They are never
+  concatenated.
+- A missing local file changes nothing; so does an empty one. A local file without a
+  committed `context.yaml` is read on its own.
+
+The merged result goes through the same validation as `context.yaml` alone. A file that does
+not parse, a document or `knowledge` block that is not a mapping, or a non-string
+`knowledge.backend`/`knowledge.backendModule` raises `KnowledgeConfigError`; when the override
+is in effect the message names it (`invalid .ai-sdlc/context.yaml merged with override
+.ai-sdlc/context.local.yaml: ...`). A backend selected by the override fails closed exactly as
+DEC-0427 says above: `KnowledgeBackendError`, exit 1, no fall-back to files, and the message
+ends `(configured via .ai-sdlc/context.local.yaml)`.
+
+`cli-context status` adds `"override": ".ai-sdlc/context.local.yaml"` to its JSON line, and
+`cli-context check-backend` reports `override` (and prints `override ... in effect` in text
+form), whenever the file is merged.
+
+Adopters' tools that read this configuration, for example the enterprise knowledge client's
+`loadRemoteConfig`, must read the same file name and apply the same merge rule, or the two
+sides will disagree about which backend is in effect.
+
 ### Named writes (AISDLC-1455, DEC-0443)
 
 `KnowledgeStore` writes are two async named operations; reads (`get`, `list`, `listRaw`)

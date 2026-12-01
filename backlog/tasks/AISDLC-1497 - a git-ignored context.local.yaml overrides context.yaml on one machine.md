@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1497
 title: "A git-ignored context.local.yaml overrides context.yaml on one machine"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

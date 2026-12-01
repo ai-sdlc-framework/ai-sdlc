@@ -56,6 +56,8 @@ describe('runtime gitignore list', () => {
     '.ai-sdlc/kpi/',
     '.ai-sdlc/pipeline-builds/',
     '.ai-sdlc/usage/',
+    // AISDLC-1497: a maintainer machine's context.yaml override, not a runtime artifact.
+    '.ai-sdlc/context.local.yaml',
   ]);
   // The evaluator-only quarantine under .ai-sdlc/context/ is named by prefix: a test in
   // pipeline-cli bans spelling its directory outside the eval sources.
