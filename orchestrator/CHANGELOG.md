@@ -5,6 +5,22 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.48.0...orchestrator-v0.49.0) (2026-12-01)
+
+
+### Features
+
+* **orchestrator:** check journey additionalCriteria against a WCAG table (AISDLC-1402) ([#3232](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3232)) ([a5f3a08](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a5f3a08f583391488cd39cd5a57992f9ba5beb82))
+* **pipeline-cli:** record command, gate and wait timings (AISDLC-1414) ([#3141](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3141)) ([70e7420](https://github.com/ai-sdlc-framework/ai-sdlc/commit/70e74202be3c0446d7f29fdc188f487281ac6e26))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.49.0
+    * @ai-sdlc/reference bumped to 0.49.0
+
 ## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.47.0...orchestrator-v0.48.0) (2026-11-30)
 
 

@@ -15,4 +15,4 @@
 package aisdlc
 
 // Version is the current version of the AI-SDLC Go SDK.
-const Version = "0.12.0" // x-release-please-version
+const Version = "0.13.0" // x-release-please-version

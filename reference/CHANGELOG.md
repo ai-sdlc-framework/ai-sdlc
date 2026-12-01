@@ -1,5 +1,19 @@
 # @ai-sdlc/reference
 
+## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.48.0...reference-v0.49.0) (2026-12-01)
+
+
+### Features
+
+* **orchestrator:** check journey additionalCriteria against a WCAG table (AISDLC-1402) ([#3232](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3232)) ([a5f3a08](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a5f3a08f583391488cd39cd5a57992f9ba5beb82))
+* **pipeline-cli:** record the recommended option of a question (AISDLC-1447) ([#3233](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3233)) ([1adbad1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1adbad135dca67bcf98acab8d1655ee311757aa3))
+* **reference:** run operator-question.auto-answer in shadow with labels (AISDLC-1445) ([#3248](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3248)) ([dcdcc03](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dcdcc03816ad28068537598c1b1706ea8e1cbf22))
+
+
+### Bug Fixes
+
+* **reference:** correct EU AI Act and NIST AI RMF references (AISDLC-1485) ([#3229](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3229)) ([711b5a0](https://github.com/ai-sdlc-framework/ai-sdlc/commit/711b5a0cdf02f15d6784fc8d745775170e165af0))
+
 ## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.47.0...reference-v0.48.0) (2026-11-30)
 
 

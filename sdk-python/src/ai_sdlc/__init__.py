@@ -1,6 +1,6 @@
 """AI-SDLC Python SDK — native implementation of the AI-SDLC Framework."""
 
-__version__ = "0.6.0"  # x-release-please-version
+__version__ = "0.7.0"  # x-release-please-version
 
 from ai_sdlc.builders.builders import (
     AdapterBindingBuilder,

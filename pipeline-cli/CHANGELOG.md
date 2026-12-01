@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.48.0...pipeline-cli-v0.49.0) (2026-12-01)
+
+
+### Features
+
+* **pipeline-cli:** adopt a fork contributor PR into a task branch (AISDLC-1486) ([#3245](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3245)) ([21598f3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/21598f30f79091bccf83acd635abf337db5e76d6))
+* **pipeline-cli:** deliver the digest of questions settled without the operator (AISDLC-1446) ([#3234](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3234)) ([9ae75b3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9ae75b3d7df4c6f1aa526b5f06db2ddaf3e5fc1c))
+* **pipeline-cli:** keep an all-blocked task off auto-brief and auto-enqueue (AISDLC-1482) ([#3244](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3244)) ([fbec058](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fbec0587110befdba9fa35ca25cdc225445a9f0a))
+* **pipeline-cli:** let the operator park an open task PR (AISDLC-1480) ([#3243](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3243)) ([e2778e5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e2778e5e237e75d903d02318bb930859aff23a12))
+* **pipeline-cli:** let the planner run reenter &lt;pr&gt; --executor-round (AISDLC-1481) ([#3219](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3219)) ([fa6ff16](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fa6ff1661b63344faec4b60a0e6ef3f29d0ce80e))
+* **pipeline-cli:** record command, gate and wait timings (AISDLC-1414) ([#3141](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3141)) ([70e7420](https://github.com/ai-sdlc-framework/ai-sdlc/commit/70e74202be3c0446d7f29fdc188f487281ac6e26))
+* **pipeline-cli:** record the recommended option of a question (AISDLC-1447) ([#3233](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3233)) ([1adbad1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1adbad135dca67bcf98acab8d1655ee311757aa3))
+* **pipeline-cli:** report dropped and refused writes in knowledge status (AISDLC-1472) ([#3237](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3237)) ([7c904f5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7c904f594c2c967c69ff6259ebbf00cf6a830bbb))
+* **plugin:** run a planner reenter request from the dispatch host (AISDLC-1488) ([#3240](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3240)) ([99bf8b4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/99bf8b4be0888c08dc42100c00d8aac26a4d5385))
+* **reference:** run operator-question.auto-answer in shadow with labels (AISDLC-1445) ([#3248](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3248)) ([dcdcc03](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dcdcc03816ad28068537598c1b1706ea8e1cbf22))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** accept task ids with nested dot suffixes (AISDLC-1467) ([#3235](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3235)) ([a513332](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a513332eb78139ede0538d6b42dbfad9da8ce177))
+* **pipeline-cli:** coverage gate reuses step 7 changed paths (AISDLC-1471) ([#3203](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3203)) ([f491b44](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f491b445e5018a255d0d78cbb7cf10188c7624bf))
+* **pipeline-cli:** down rostered executors whose session is gone (AISDLC-1487) ([#3230](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3230)) ([967ed42](https://github.com/ai-sdlc-framework/ai-sdlc/commit/967ed421de381f47e15667c56ec6457137e06ead))
+* **pipeline-cli:** drop unused React default imports from TUI tests (AISDLC-1484) ([#3228](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3228)) ([5f09b35](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5f09b3576cc4a5f9c97a1e73ad9f78a585be4376))
+* **pipeline-cli:** publish close and repeat update on fresh branches (AISDLC-1477) ([#3238](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3238)) ([943bc9a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/943bc9ae2998b4950b88deed2e1557e33e800921))
+* **pipeline-cli:** split unbriefed tasks waiting on dependencies (AISDLC-1475) ([#3258](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3258)) ([0e032ae](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0e032aee274db0fb2df51a0760fe5f2b092b13b6))
+* **pipeline-cli:** treat bot-blocked URLs as unverified in gate 3 (AISDLC-1390) ([#3256](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3256)) ([79886cc](https://github.com/ai-sdlc-framework/ai-sdlc/commit/79886cc240f43f39e7442a0b213d023835afd49c))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.49.0
+
 ## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.47.0...pipeline-cli-v0.48.0) (2026-11-30)
 
 
