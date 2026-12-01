@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1482
 title: "A task whose every referenced path is blocked is not auto-briefed or auto-enqueued"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
