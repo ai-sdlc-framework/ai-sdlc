@@ -3253,10 +3253,24 @@ judgment_config_v1_schema: dict[str, Any] = {'$defs': {'egressClass': {'enum': [
            'promotionRecord': {'additionalProperties': False,
                                'properties': {'actBandPrecision': {'maximum': 1, 'minimum': 0, 'type': 'number'},
                                               'cacheHits': {'minimum': 0, 'type': 'integer'},
+                                              'deviationAccuracy': {'description': 'Accuracy on the deviation set '
+                                                                                   '(RFC-0049 OQ-8).',
+                                                                    'maximum': 1,
+                                                                    'minimum': 0,
+                                                                    'type': 'number'},
+                                              'deviationN': {'description': 'Deviation-set size the eval scored '
+                                                                            '(RFC-0049 OQ-8).',
+                                                             'minimum': 0,
+                                                             'type': 'integer'},
                                               'evalReport': {'type': 'string'},
                                               'evidence': {'type': 'string'},
                                               'n': {'minimum': 0, 'type': 'integer'},
-                                              'path': {'enum': ['corpus', 'override'], 'type': 'string'}},
+                                              'path': {'enum': ['corpus', 'override'], 'type': 'string'},
+                                              'promotedAt': {'description': 'Date the record was written; a veto-rate '
+                                                                            'demotion counts only enforced answers '
+                                                                            'from this date on.',
+                                                             'format': 'date',
+                                                             'type': 'string'}},
                                'required': ['path'],
                                'type': 'object'}},
  '$id': 'https://ai-sdlc.io/schemas/v1alpha1/judgment-config.v1.schema.json',
