@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1489
 title: "The untrusted PR gate diffs against the merge base, not the moving base tip"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - ci
