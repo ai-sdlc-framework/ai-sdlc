@@ -796,6 +796,11 @@ export function buildBlockedComment(gateResult: AstGateResult, author: string): 
     '',
     'If you believe this change is legitimate, please open a discussion',
     'with the maintainers.',
+    '',
+    'Maintainers: to land a correct change from this PR, adopt it into a branch in',
+    'this repository with `cli-file adopt-pr <number>`. That files a task that',
+    'cherry-picks the contributor commits with their authorship kept, and the',
+    'normal review and merge gates check the result.',
   );
 
   return lines.join('\n');
