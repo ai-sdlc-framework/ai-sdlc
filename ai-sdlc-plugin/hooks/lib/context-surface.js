@@ -9,7 +9,7 @@
 
 'use strict';
 
-const { existsSync, readFileSync } = require('fs');
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('fs');
 const { spawnSync } = require('child_process');
 const { join, basename } = require('path');
 
@@ -33,6 +33,70 @@ const HOOK_EVENT = {
 };
 const GOVERNANCE_PATH =
   /(^|\/)(\.ai-sdlc|\.claude|\.github\/workflows|spec|ai-sdlc-plugin\/hooks)(\/|$)|(^|\/)(CLAUDE\.md|AGENTS\.md)$/;
+
+const SESSION_ID_RE = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * RFC-0053 OQ-8 injection cap (AISDLC-1493): no more than `max` injections in any `n`
+ * consecutive turns. A turn is one surfacing opportunity (an enabled moment with a key).
+ * State lives beside the session ledger at `.ai-sdlc/context/sessions/<session>.turns.json`
+ * as `{turn, injected: [turn numbers still inside the window]}`.
+ * @returns {null|{turn: number, capped: boolean, markInjected: () => void}} null = unlimited
+ */
+function openRateCap(projectDir, session, cap) {
+  if (!cap || typeof cap !== 'object') return null;
+  if (!Number.isInteger(cap.n) || cap.n <= 0 || !Number.isInteger(cap.max) || cap.max < 0)
+    return null;
+  if (!SESSION_ID_RE.test(session) || session === '.' || session === '..') return null;
+  const dir = join(projectDir, '.ai-sdlc', 'context', 'sessions');
+  const file = join(dir, `${session}.turns.json`);
+  let prev = { turn: 0, injected: [] };
+  try {
+    if (existsSync(file)) {
+      const s = JSON.parse(readFileSync(file, 'utf-8'));
+      if (Number.isInteger(s.turn) && s.turn > 0) prev.turn = s.turn;
+      if (Array.isArray(s.injected)) prev.injected = s.injected.filter(Number.isInteger);
+    }
+  } catch {
+    prev = { turn: 0, injected: [] };
+  }
+  const turn = prev.turn + 1;
+  const recent = prev.injected.filter((t) => t > turn - cap.n && t < turn);
+  const save = (injected) => {
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, JSON.stringify({ turn, injected }));
+    } catch {
+      // fail open: an unwritable state file never blocks surfacing
+    }
+  };
+  save(recent);
+  return {
+    turn,
+    capped: recent.length >= cap.max,
+    markInjected: () => save([...recent, turn]),
+  };
+}
+
+/** Ledger row for a suppressed injection, so the eval loop can see what the cap withheld. */
+function recordRateCapped(projectDir, session, moment, turn, cap) {
+  try {
+    const dir = join(projectDir, '.ai-sdlc', 'context', 'sessions');
+    mkdirSync(dir, { recursive: true });
+    const row = {
+      kind: 'skip',
+      reason: 'rate-capped',
+      moment,
+      turn,
+      cap: { n: cap.n, max: cap.max },
+      tokens: 0,
+      at: new Date().toISOString(),
+    };
+    appendFileSync(join(dir, `${session}.jsonl`), `${JSON.stringify(row)}\n`);
+  } catch {
+    // fail open
+  }
+}
 
 /** Profiles section of the config file. */
 function parseProfiles(text) {
@@ -139,7 +203,12 @@ function surface(moment, input, env, projectDir, spawn = spawnSync) {
     }
     const budget = (profile.budget && profile.budget[moment]) || DEFAULT_BUDGET[moment];
     const minScore = typeof profile.minScore === 'number' ? profile.minScore : 0;
-    const session = input.session_id || env.CLAUDE_SESSION_ID || 'unknown';
+    const session = String(input.session_id || env.CLAUDE_SESSION_ID || 'unknown');
+    const cap = openRateCap(projectDir, session, profile.maxInjectionsPerNTurns);
+    if (cap && cap.capped) {
+      recordRateCapped(projectDir, session, moment, cap.turn, profile.maxInjectionsPerNTurns);
+      return null;
+    }
     const cli = resolveCli(projectDir, env);
     const res = spawn(
       cli.cmd,
@@ -169,6 +238,7 @@ function surface(moment, input, env, projectDir, spawn = spawnSync) {
     }
     const hits = (JSON.parse(res.stdout).results || []).filter((h) => h && h.id);
     if (hits.length === 0) return null;
+    if (cap) cap.markInjected();
     return {
       hookSpecificOutput: {
         hookEventName: HOOK_EVENT[moment],
