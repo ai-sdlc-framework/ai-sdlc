@@ -1,7 +1,8 @@
 ---
 id: AISDLC-759
 title: >-
-  Executor idle path blocks on claim and self-clears instead of polling every 30 seconds
+  Executor idle path blocks on claim and self-clears instead of polling every 30
+  seconds
 status: Done
 assignee: []
 created_date: '2026-10-08'
@@ -13,10 +14,15 @@ dependencies: []
 references:
   - ai-sdlc-plugin/commands/executor.md
   - pipeline-cli/src/dispatch/
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/cli/hierarchy.ts
 priority: critical
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

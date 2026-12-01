@@ -291,8 +291,14 @@ never a bare control word; each is removed when its Mods replacement is proven:
 
 - `brief-notify.ts` `createTmuxBriefSender`: `cli-hierarchy brief --notify` and expired-decision
   promotion; `escalation-chain.ts` builds the same sender for escalation notices.
-- `tmux.ts` `sendExit` (`/exit`) and the exit-dialog answer, for `down` and `restart`.
-- `tmux.ts` `sendLine`: the dispatch-owned executor `/clear` (AISDLC-1107); removal is AISDLC-1465.
+- `tmux.ts` `sendExit` (`/exit`) and the exit-dialog answer, for `down` and an explicit `restart`.
+
+Rotation has no exception (AISDLC-1465, dated 2026-11-30). The dispatch-owned executor `/clear`
+(`clear.ts`, `tmux.ts` `sendLine`, AISDLC-1107) is deleted after the rotation log showed module
+rotations with handoff and clear ok and no fallback for executor and planner sessions in real runs
+(DEC-0415). `cli-hierarchy clear` and the verdict-time clear record a rotate request for the
+session's module, and the dispatch tick never restarts an over-context session; a missing rotation
+is reported by its `rotations.jsonl` line and a `cli-hierarchy status` alert.
 
 ## Backward Compatibility
 
@@ -559,3 +565,4 @@ Product approves RFC-0058. The Phase 0 spike measured the saving before the desi
 |---|---|---|
 | v0.1 | 2026-10-22 | Draft from the ai-sdlc-io planner's Mods report; six Open Questions, none resolved; phase 0 spike before Ready for Review. |
 | v0.2 | 2026-10-22 | OQ walkthrough with the operator (full rubric, 6/6 resolved): OQ-1 clear > compact > relaunch with `$.store`; OQ-2 one role-gated hooks module in the plugin; OQ-3 tmux as window manager only, separate sessions, headless revisited when upstream teammates leave tmux; OQ-4 user tier default, managed features when present; OQ-5 version floor plus capability probe refusing with a named reason; OQ-6 model-less dispatch session hosts the RFC-0057 scheduler, phase 2 ships the host. Cross-cutting rule under "Upstream gaps": report Mods gaps upstream first, workarounds interim. Lifecycle Signed Off; Engineering + Operator signed; tasks AISDLC-1033 to 1037. |
+| v0.3 | 2026-11-30 | AISDLC-1465 (DEC-0455 a, DEC-0415): the rotation interim keystroke exception is removed; every rotation is the hooks module's own, and the typed executor `/clear` and the over-context hard restart are deleted. |

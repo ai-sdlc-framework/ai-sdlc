@@ -1,14 +1,31 @@
 ---
 id: AISDLC-912
-title: 'fix: the planner auto clear re-issues /ai-sdlc:planner within seconds of the clear instead of after the 60 second dispatch wait'
+title: >-
+  fix: the planner auto clear re-issues /ai-sdlc:planner within seconds of the
+  clear instead of after the 60 second dispatch wait
 status: Done
 assignee: []
 created_date: '2026-10-14'
-labels: [bug, pipeline-cli, hierarchy]
+labels:
+  - bug
+  - pipeline-cli
+  - hierarchy
 dependencies: []
-references: [pipeline-cli/src/hierarchy/clear.ts, pipeline-cli/src/hierarchy/clear.test.ts, pipeline-cli/src/cli/hierarchy.ts, docs/operations/cli-hierarchy.md]
+references:
+  - pipeline-cli/src/cli/hierarchy.ts
+  - docs/operations/cli-hierarchy.md
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.test.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

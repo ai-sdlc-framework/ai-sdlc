@@ -57,7 +57,7 @@ Run the bare binary from the repository root. The examples below use the bare na
 | `up`     | Start the planner, dispatch and up to five executors; idempotent, only missing ones start. |
 | `status` | Show the roster with each session's live state and the board counts.                      |
 | `down`   | Stop sessions and return their inflight manifests to the queue.                           |
-| `clear`  | Empty an executor's context (dispatch-session command; see [Context clearing](#context-clearing)). |
+| `clear`  | Ask a session's hooks module to rotate (dispatch-session command; see [Context clearing](#context-clearing)). |
 | `brief`  | Write a dispatch brief from task metadata and optionally notify dispatch.                 |
 
 ```bash
@@ -101,7 +101,7 @@ Notes:
 The roster is `.ai-sdlc/dispatch/hierarchy.json`, written atomically by `up` and `down`.
 Each entry records the role, project, registered name, tmux session and window (equal),
 pane id, process id, model, permission mode, start time and status (`starting` or
-`running`). Keystrokes (`clear`, `down`) are sent only to the pane the roster names, and
+`running`). Keystrokes (`down`, `restart`) are sent only to the pane the roster names, and
 only to a session carrying the `@ai-sdlc-hierarchy` ownership marker, so a personal tmux
 session that happens to share a name is never touched.
 
@@ -159,8 +159,8 @@ The operating cycle is **brief, tick, clear**:
    identity and the repository, then blocks (costing no model calls) until a manifest can be
    claimed. The executor then runs `/ai-sdlc execute` on the task, opens its draft pull
    request, writes its verdict and stops.
-4. **Clear.** The next tick clears that executor so it starts the next task from an empty
-   context.
+4. **Clear.** The next tick asks that executor's hooks module to rotate, so it starts the next
+   task from an empty context.
 
 Loop bodies and the liveness reaper are described in
 [`cli-hierarchy.md`](cli-hierarchy.md). A task in `done/` whose pull request later
@@ -193,17 +193,19 @@ in the Decision Catalog. Review with `cli-decisions operator-digest`; override w
 
 ## Context clearing
 
-Each executor handles one task per context. When a verdict lands, dispatch runs
-`cli-hierarchy clear <executor>`, which sends `/clear` to the executor's pane, waits for
-the settle time, then types `/ai-sdlc executor` so the loop restarts. The session keeps its
-name and permission mode, and the plugin's `SessionStart` hook re-injects the role from the
-roster, so the executor needs no re-briefing. `clear` refuses an executor that still holds
-an inflight task, so work in progress is never destroyed.
+Each executor handles one task per context. There is one rotation path, the session's own
+hooks module (AISDLC-1465, DEC-0455 a); nothing types `/clear` into a pane. When a verdict
+lands, the dispatch tick records a rotate request for the executor (the same request
+`cli-hierarchy clear <name>` records), and the dispatch hooks module delivers `rotate` through
+`$.session.send`. The executor's module writes the handoff as code, runs `clear` through
+`$.command.run` and resumes `/ai-sdlc:executor`. The session keeps its name and permission
+mode, so the executor needs no re-briefing. An executor that still holds a board claim defers
+the rotation to the end of its task, so work in progress is never destroyed. Every attempt is
+a line in `.ai-sdlc/dispatch/log/rotations.jsonl`, and `cli-hierarchy status` alerts on a
+session over its threshold with no rotation logged within one tick interval.
 
 Other clearing paths:
 
-- The dispatch tick clears an executor's pane after its verdict file appears (`cli-hierarchy clear <name>`,
-  AISDLC-1107); the executor does not take part.
 - An idle executor with an empty queue clears itself instead of polling, so an idle
   executor costs one short turn about every 25 minutes.
 - Every session also clears itself automatically when its context passes a threshold

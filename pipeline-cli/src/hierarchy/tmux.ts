@@ -259,12 +259,6 @@ export function paneShowsPrompt(tail: string): boolean {
   return lines.slice(-8).some((l) => /^[│|]?\s*[❯>](\s|$)/u.test(l));
 }
 
-/** Type a line into a pane and press Enter; false when either key send fails. */
-export function sendLine(run: CommandRunner, target: string, text: string): boolean {
-  const typed = tmuxRun(run, ['send-keys', '-t', target, '-l', '--', text]);
-  return typed.status === 0 && tmuxRun(run, ['send-keys', '-t', target, 'Enter']).status === 0;
-}
-
 /** True when the window's pane shows an idle input prompt right now. */
 export function paneIsIdle(run: CommandRunner, session: string, window: string): boolean {
   return paneShowsPrompt(paneTail(run, session, window));

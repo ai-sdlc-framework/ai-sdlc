@@ -8,8 +8,9 @@
  *     enqueues it again. A brief the board refuses is not retried until the file
  *     changes.
  *  2. Verdict watch: every new verdict in `done/` or `failed/` is recorded, then
- *     the executor that produced it is cleared (once per verdict), then the
- *     unblocking playbook runs on failures.
+ *     the executor that produced it is asked to rotate (once per verdict; its hooks
+ *     module writes the handoff and clears, AISDLC-1465), then the unblocking
+ *     playbook runs on failures.
  *  3. Reports: a progress line at the configured cadence, and one summary when
  *     every task of an ingested brief has reached a final state.
  *
@@ -91,7 +92,6 @@ import {
   type HumanAttentionPr,
   type HumanAttentionRow,
 } from './human-attention.js';
-import type { ClearResult } from './clear.js';
 import { noteMissingLandGrant, type LandReport } from './land-eligible.js';
 import type { DispatchTickMarker } from '../usage/dispatch-turns.js';
 import type { MarkReadyReport } from './mark-ready.js';
@@ -105,7 +105,8 @@ import { withReconcileLock } from './open-pr-limit.js';
 import { summariseLanding, takeSuppressedNote } from './reconcile.js';
 import { triageHeld } from './held-triage.js';
 import { takeRestartRequests } from './restart-lock.js';
-import { clearRotateRequest } from './rotate-request.js';
+import { clearRotateRequest, readRotateRequests } from './rotate-request.js';
+import { readLastRotations } from './delivery.js';
 import { readRosterChecked } from './roster.js';
 import type { ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
 import { formatStall, reapStalledClaims, type StallDeps, type StalledReport } from './stall.js';
@@ -155,8 +156,13 @@ export interface LoopState {
   overCapTicks?: number;
   /** Ticks since dispatch asked an over-context session to rotate (AISDLC-1150); dropped once it is under threshold. */
   rotateAsked?: Record<string, number>;
-  /** Over-context sessions whose grace lapsed without handoff proof and were escalated once (AISDLC-1448). */
+  /** Over-context sessions whose grace lapsed with no rotation and were escalated once (AISDLC-1448). */
   rotateEscalated?: string[];
+  /**
+   * AISDLC-1465: when the tick first saw each session over its context threshold; dropped once it is
+   * under. `status` alerts when no rotation was logged within one tick interval of it.
+   */
+  overSince?: Record<string, string>;
   /**
    * Failed verdicts already escalated while the board was held (AISDLC-1382), as
    * `<handled key>:<outcome>:<head sha>`; dropped on the first tick that is not held.
@@ -236,6 +242,11 @@ export function readLoopState(boardDir: string): LoopState {
       ...(parsed.restartStreak ? { restartStreak: parsed.restartStreak } : {}),
       ...(typeof parsed.overCapTicks === 'number' ? { overCapTicks: parsed.overCapTicks } : {}),
       ...(parsed.rotateAsked ? { rotateAsked: parsed.rotateAsked } : {}),
+      ...(parsed.overSince &&
+      typeof parsed.overSince === 'object' &&
+      !Array.isArray(parsed.overSince)
+        ? { overSince: parsed.overSince }
+        : {}),
       ...(Array.isArray(parsed.rotateEscalated) && parsed.rotateEscalated.length > 0
         ? { rotateEscalated: parsed.rotateEscalated }
         : {}),
@@ -290,7 +301,8 @@ export function findUnresolvedAfter(
 
 /** What a clear attempt did for one verdict. */
 export interface ClearReport {
-  status: 'cleared' | 'failed' | 'refused' | 'not-permitted' | 'skipped';
+  /** `rotate-requested`: the executor's hooks module was asked to rotate (AISDLC-1465); nothing is typed. */
+  status: 'rotate-requested' | 'failed' | 'refused' | 'not-permitted' | 'skipped';
   executor?: string;
   reason?: string;
 }
@@ -468,8 +480,11 @@ export interface LoopDeps {
   now: () => Date;
   /** Writes manifests for the entries, or throws without writing any. */
   enqueue: (entries: EnqueueEntry[]) => string[];
-  /** Clears one executor's context. */
-  clear: (opts: { executor: string; taskId?: string }) => Promise<ClearResult>;
+  /**
+   * Asks one executor's hooks module to rotate (AISDLC-1465): a rotate request the dispatch module
+   * delivers through `$.session.send`. The module writes the handoff and clears; nothing types into a pane.
+   */
+  clear: (opts: { executor: string; taskId?: string }) => Promise<{ ok: boolean; reason?: string }>;
   /** Applies the unblocking playbook to a failure. */
   playbook: (verdict: DispatchVerdict) => PlaybookOutcome | Promise<PlaybookOutcome>;
   /** Actions the policy grants the dispatch role. */
@@ -552,13 +567,11 @@ export interface LoopDeps {
   sessions?: () => SessionHealth[];
   /** Restarts one roster session of any role; called by the tick only. */
   restartSession?: (name: string) => Promise<{ ok: boolean; reason?: string }>;
-  /** Asks a session's hooks module to rotate (AISDLC-1150); absent means over-context restarts directly. */
-  requestRotate?: (name: string) => Promise<{ ok: boolean; reason?: string }>;
   /**
-   * `handoffWrittenSince` for the session's current rotation request (AISDLC-1448). Absent or
-   * false: the over-context hard restart never runs; the lapse is escalated instead.
+   * Asks a session's hooks module to rotate (AISDLC-1150). The module's rotation is the only one
+   * (AISDLC-1465): an over-context session is never restarted; a lapsed grace is escalated.
    */
-  handoffProven?: (name: string) => boolean;
+  requestRotate?: (name: string) => Promise<{ ok: boolean; reason?: string }>;
   /** Files the one `session-rotation:<name>` escalation and alerts the operator; returns its id. */
   escalateRotation?: (name: string) => string | Promise<string>;
   /** Records the tick marker; its failure never fails the tick. */
@@ -733,12 +746,12 @@ async function clearOnce(
   try {
     // The task id goes on the clear event only when it is well formed.
     const taskId = TASK_ID_RE.test(verdict.taskId) ? verdict.taskId : undefined;
-    // The pane is driven here, on the tick that consumes the verdict (AISDLC-1107).
+    // AISDLC-1465: the executor's module rotates itself; the tick only records the request.
     const r = await deps.clear({ executor, ...(taskId ? { taskId } : {}) });
     if (r.ok) writeClearStamp(deps.boardDir, executor, deps.now());
     return r.ok
-      ? { status: 'cleared', executor }
-      : { status: 'failed', executor, reason: r.reason ?? 'the pane did not reach a fresh prompt' };
+      ? { status: 'rotate-requested', executor }
+      : { status: 'failed', executor, reason: r.reason ?? 'the rotate request was not recorded' };
   } catch (err) {
     return {
       status: 'refused',
@@ -987,7 +1000,36 @@ function githubReadFresh(deps: LoopDeps, state: LoopState): boolean {
 /** Consecutive ticks a rule must hold before the tick restarts the session. */
 export const RESTART_AFTER_TICKS = 2;
 
-/** Ticks a rotate request may stay unanswered before an over-context session is hard-restarted (AISDLC-1150). */
+/**
+ * AISDLC-1465: record when each session was first seen over its threshold (`status` alerts when no
+ * rotation follows within one tick interval), and drop a rotate request a logged rotation answered
+ * (the verdict-time request is never dropped by the over-context path). Never throws.
+ */
+function trackRotations(deps: LoopDeps, state: LoopState): void {
+  try {
+    const sessions = deps.sessions?.();
+    if (sessions) {
+      const prev = state.overSince ?? {};
+      const next: Record<string, string> = {};
+      for (const s of sessions) {
+        if (s.overThreshold && s.role !== 'operator-dispatch') {
+          next[s.name] = prev[s.name] ?? deps.now().toISOString();
+        }
+      }
+      if (Object.keys(next).length > 0) state.overSince = next;
+      else delete state.overSince;
+    }
+    const rotations = readLastRotations(deps.boardDir);
+    for (const [name, at] of Object.entries(readRotateRequests(deps.boardDir))) {
+      const last = rotations.get(name);
+      if (last && Date.parse(last.at) >= Date.parse(at)) clearRotateRequest(deps.boardDir, name);
+    }
+  } catch {
+    /* a rotation bookkeeping failure only mis-reports status */
+  }
+}
+
+/** Ticks a rotate request may stay unanswered before an over-context session is escalated (AISDLC-1150). */
 export const ROTATE_GRACE_TICKS = 6;
 
 /**
@@ -1053,13 +1095,6 @@ async function runRestarts(
   const next: Record<string, number> = {};
   const askRotate = deps.requestRotate;
   const escalated = new Set(state.rotateEscalated ?? []);
-  const proven = (name: string): boolean => {
-    try {
-      return deps.handoffProven?.(name) === true;
-    } catch {
-      return false;
-    }
-  };
   for (const s of sessions) {
     if (s.name === deps.workerId || s.role === 'operator-dispatch' || done.has(s.name)) continue;
     let cause: RestartReport['cause'] | undefined;
@@ -1074,10 +1109,11 @@ async function runRestarts(
       next[s.name] = streak;
       continue;
     }
-    // Over-context: the module's graceful rotation comes first (AISDLC-1150); the hard
-    // restart is the last resort once the grace lapses, and never while the session is busy.
-    if (cause === 'over-context' && askRotate && (s.role === 'planner' || s.role === 'executor')) {
+    // Over-context: the module's rotation is the only one (AISDLC-1465). Dispatch asks once; a lapsed
+    // grace is escalated once and never restarted, so nothing types into the pane.
+    if (cause === 'over-context') {
       next[s.name] = streak;
+      if (!askRotate || (s.role !== 'planner' && s.role !== 'executor')) continue;
       const age = asked[s.name];
       if (age === undefined) {
         try {
@@ -1099,16 +1135,10 @@ async function runRestarts(
         nextAsked[s.name] = 0;
         continue;
       }
-      // AISDLC-1448: the hard restart needs handoff proof; without it the lapse is escalated, once.
-      if (age + 1 >= ROTATE_GRACE_TICKS && s.state !== 'busy' && proven(s.name)) {
-        await attempt(s.name, cause);
-        delete next[s.name];
-        continue;
-      }
       nextAsked[s.name] = age + 1;
       if (age + 1 >= ROTATE_GRACE_TICKS && s.state !== 'busy' && !escalated.has(s.name)) {
         escalated.add(s.name);
-        let reason = 'grace lapsed without handoff proof; not restarted';
+        let reason = 'grace lapsed with no module rotation; not restarted';
         try {
           if (deps.escalateRotation) reason += `; escalated ${await deps.escalateRotation(s.name)}`;
         } catch (err) {
@@ -1273,6 +1303,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   await landAndRepair();
   const stalled = ephemeral.stalled;
   const restarts = await runRestarts(deps, state, held);
+  trackRotations(deps, state);
   state.drainStartedAt ??= deps.now().toISOString();
   let closedUnmerged: ClosedUnmergedReport | undefined;
   try {

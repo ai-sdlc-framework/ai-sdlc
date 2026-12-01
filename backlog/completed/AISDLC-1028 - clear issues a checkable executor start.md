@@ -1,7 +1,8 @@
 ---
 id: AISDLC-1028
 title: >-
-  A start issued by `cli-hierarchy clear` is checkable: the clear writes a start token that executor-start consumes when no sender flag is given
+  A start issued by `cli-hierarchy clear` is checkable: the clear writes a start
+  token that executor-start consumes when no sender flag is given
 status: Done
 assignee: []
 created_date: '2026-10-22'
@@ -11,7 +12,6 @@ labels:
   - hotfix
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/executor-start.ts
   - pipeline-cli/src/hierarchy/peer-guard.ts
   - pipeline-cli/src/hierarchy/caller-identity.ts
@@ -19,6 +19,12 @@ references:
   - docs/operations/cli-hierarchy.md
 priority: high
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

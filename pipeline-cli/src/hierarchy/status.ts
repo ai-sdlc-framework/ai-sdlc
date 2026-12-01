@@ -47,7 +47,7 @@ import {
   schedulerStatus,
   type SchedulerStatus,
 } from './reconcile-scheduler.js';
-import { readLoopState } from './dispatch-loop.js';
+import { readLoopState, WAKE_ACTIVE_SEC } from './dispatch-loop.js';
 import { formatLastTick, lastTickInfo } from './host-liveness.js';
 import {
   formatWebhookForeign,
@@ -128,6 +128,11 @@ export interface StatusRow {
   rotateRequest?: { at: string; ageSec: number };
   /** Last send to this session, its receipt and its last logged rotation (AISDLC-1464). */
   delivery?: DeliveryState;
+  /**
+   * AISDLC-1465: the session has been over its threshold since `since` (first seen by the dispatch tick)
+   * and no rotation was logged within one tick interval ({@link WAKE_ACTIVE_SEC}) after it.
+   */
+  rotationOverdue?: { since: string; ageSec: number };
   /** Present with `launchEnv: 'missing'`: how to repair it. */
   nextStep?: string;
 }
@@ -305,6 +310,7 @@ export function hierarchyStatus(
   });
   const rotateRequests = readRotateRequests(deps.boardDir);
   const rotations = readLastRotations(deps.boardDir);
+  const overSince = readLoopState(deps.boardDir).overSince ?? {};
   const dynamicNames = new Set(dynamicExecutors(deps.boardDir).map((e) => e.name));
   let verdicts: ReturnType<typeof collectVerdicts> = [];
   try {
@@ -359,10 +365,16 @@ export function hierarchyStatus(
       socketPath,
       rotations,
     );
+    const overdue = rotationOverdue(
+      overSince[entry.name],
+      rotations.get(entry.name)?.at,
+      deps.now().getTime(),
+    );
     return {
       entry,
       state,
       ...(delivery.lastSend || delivery.lastRotation ? { delivery } : {}),
+      ...(overdue ? { rotationOverdue: overdue } : {}),
       ...(finishedNotStopped ? { finishedNotStopped: true as const } : {}),
       ...(rotatePending ? { rotatePending } : {}),
       ...(contextTokens !== undefined
@@ -526,6 +538,22 @@ export function hierarchyStatus(
     ...(blocked.length > 0 ? { blocked } : {}),
     ...(held.length > 0 ? { held } : {}),
   };
+}
+
+/**
+ * AISDLC-1465: the overdue record for a session first seen over its threshold at `since`, when one tick
+ * interval has passed and no rotation was logged at or after `since`; undefined otherwise.
+ */
+export function rotationOverdue(
+  since: string | undefined,
+  lastRotationAt: string | undefined,
+  nowMs: number,
+): { since: string; ageSec: number } | undefined {
+  const sinceMs = since === undefined ? Number.NaN : Date.parse(since);
+  if (!Number.isFinite(sinceMs) || nowMs - sinceMs <= WAKE_ACTIVE_SEC * 1000) return undefined;
+  const rotatedMs = lastRotationAt === undefined ? Number.NaN : Date.parse(lastRotationAt);
+  if (Number.isFinite(rotatedMs) && rotatedMs >= sinceMs) return undefined;
+  return { since: since!, ageSec: Math.round((nowMs - sinceMs) / 1000) };
 }
 
 /** Render the status result as a plain-text table. */
@@ -698,6 +726,13 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
         : [],
     ),
     ...result.rows.flatMap((r) => formatDelivery(r.entry.name, r.delivery)),
+    ...result.rows.flatMap((r) =>
+      r.rotationOverdue
+        ? [
+            `ALERT: ${r.entry.name} has been over its context threshold since ${r.rotationOverdue.since} (${r.rotationOverdue.ageSec} s) and no module rotation was logged within one tick interval (${WAKE_ACTIVE_SEC} s); see <board>/log/rotations.jsonl`,
+          ]
+        : [],
+    ),
   ];
   return [
     fmt(header),

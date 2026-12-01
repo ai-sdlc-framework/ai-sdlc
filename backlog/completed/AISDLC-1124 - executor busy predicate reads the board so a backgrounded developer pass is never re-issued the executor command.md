@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1124
-title: executor busy predicate reads the board so a backgrounded developer pass is never re-issued the executor command
+title: >-
+  executor busy predicate reads the board so a backgrounded developer pass is
+  never re-issued the executor command
 status: Done
 assignee: []
 created_date: '2026-10-30'
@@ -11,9 +13,14 @@ priority: high
 references:
   - ai-sdlc-plugin/hooks/hierarchy/executor.ts
   - ai-sdlc-plugin/hooks/hierarchy/register.tsx
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/stall.ts
   - docs/operations/cli-hierarchy.md
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

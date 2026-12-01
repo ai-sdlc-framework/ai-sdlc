@@ -28,11 +28,10 @@
  *     checking its tmux pane and process.
  *   - `executor-start` — an executor's identity, repository check and one claim
  *     in one call; prints `{taskId|null, ...}`.
- *   - `clear <name> [--settle-ms <n>]` — dispatch drives the executor's pane (/clear, then the
- *     executor command), falling back to restart; no request file, no acknowledgement. Reports the
- *     acknowledgement or a named refusal. Types nothing. Refuses an executor that holds
- *     an inflight task.
- *   - `tick [--worker <dispatch-name>] [--report-every-ms <n>] [--settle-ms <n>]
+ *   - `clear <name>` — record a rotate request; the dispatch module delivers `rotate` through
+ *     `$.session.send` and the session's hooks module writes the handoff and clears (AISDLC-1465).
+ *     Types nothing into any pane.
+ *   - `tick [--worker <dispatch-name>] [--report-every-ms <n>]
  *     [--retry-limit <n>] [--work-dir <path>]` — one wake-up of the dispatch
  *     loop: ingest briefs, handle new verdicts (clear, unblocking playbook),
  *     and print the escalations and reports to send, as JSON.
@@ -149,7 +148,6 @@ import {
   attachTmuxSession,
   checkDispatchCaller,
   checkOwnWorktreeForOperator,
-  clearExecutor,
   boundedHandoffView,
   readHandoff as readGeneratedHandoff,
   writeHandoff,
@@ -393,13 +391,12 @@ Options for down:
   --role <name-or-role>    Stop one session by name (executor-beta) or a role (executor)
 
 Usage for clear:
-  cli-hierarchy clear <name> [--settle-ms <n>]
-  Empties an idle executor's context from the dispatch side (AISDLC-1107): waits for the pane's
-  prompt, types /clear, waits for the fresh prompt, types /ai-sdlc:executor. No message goes to the
-  executor model and no request file exists. When the pane shows no fresh prompt within the ceiling
-  the command falls back to restart (kill and relaunch). Refusals: unknown or stopped session, a
-  session that is not an executor, an executor that holds an inflight task, a tmux session
-  cli-hierarchy did not start.
+  cli-hierarchy clear <name>
+  Asks a planner's or executor's hooks module to rotate (AISDLC-1465): records a rotate request,
+  which the dispatch module delivers through $.session.send. The module writes the handoff as code
+  and clears with $.command.run, then resumes the role command; every attempt is a line in
+  <board>/log/rotations.jsonl. Nothing is typed into a pane. Refusals: a session the roster cannot
+  address.
 
 Usage for restart and register (dispatch or planner session for restart; dispatch only for register):
   cli-hierarchy restart <name> [--after-task] [--wait <seconds>] [--force]
@@ -451,7 +448,6 @@ Options for resume:
 Options for tick:
   --worker <name>          Optional; when given it must equal the calling session's own roster name
   --report-every-ms <n>    Spacing of progress reports (default 900000)
-  --settle-ms <n>          Ceiling for each wait for the pane prompt (default 30000, config clear.handshakeCeilingMs)
   --retry-limit <n>        Re-queues allowed per failed task (default 2; a larger value is refused)
   --work-dir <path>        Repository root (default the current directory)
   --by scheduler           Used by the watch scheduler: ticks only when the host missed three intervals
@@ -543,15 +539,6 @@ function requestRotate(deps: HierarchyDeps, name: string): void {
   if (entry && entry.role !== 'operator-dispatch') {
     markRotation(entry.role, name, { boardDir: deps.boardDir, now: deps.now });
   } else writeRotateRequest(deps.boardDir, name, deps.now());
-}
-
-/** `handoffWrittenSince` for the session's current rotation request (AISDLC-1448). */
-function rotationProven(deps: HierarchyDeps, name: string): boolean {
-  const entry = readRosterChecked(deps.boardDir).roster.sessions.find((e) => e.name === name);
-  const request = readRotateRequest(deps.boardDir, name);
-  if (!entry || !request || entry.role === 'operator-dispatch') return false;
-  return checkHandoffProof(entry.role, name, request.at, { boardDir: deps.boardDir, now: deps.now })
-    .proven;
 }
 
 /** File the one escalation for an unproven rotation, log it and raise a desktop notification (AISDLC-1448). */
@@ -1195,46 +1182,15 @@ export async function runHierarchyCli(
           process.stderr.write('cli-hierarchy clear: a session name is required\n');
           return 2;
         }
-        // A planner is rotated by its own module at the turn boundary (RFC-0058 phase 4, AISDLC-1150).
-        const targetRole = readRosterChecked(deps.boardDir).roster.sessions.find(
-          (e) => e.name === target,
-        )?.role;
-        if (targetRole === 'planner') {
-          try {
-            requestRotate(deps, target);
-          } catch (err) {
-            process.stderr.write(`cli-hierarchy clear: ${(err as Error).message}\n`);
-            return 1;
-          }
-          deps.log(JSON.stringify({ ok: true, rotateRequested: target }));
-          return 0;
-        }
-        const flagSettleMs = intFlag(flags, 'settle-ms');
-        if (flagSettleMs === null) return 2;
-        const settleMs = flagSettleMs ?? loadPrLifecycleConfig(deps.cwd).clear.handshakeCeilingMs;
+        // AISDLC-1465: every role is rotated by its own module at the turn boundary (RFC-0058 OQ-1).
         try {
-          const result = await clearExecutor(
-            {
-              executor: target,
-              workerId: caller.name,
-              ...(settleMs === undefined ? {} : { settleMs }),
-            },
-            {
-              boardDir: deps.boardDir,
-              run: deps.run,
-              sleep: deps.sleep,
-              now: deps.now,
-              ...(deps.emit ? { emit: deps.emit } : {}),
-              log: deps.log,
-              restart: (name) => hierarchyRestart({ session: name }, deps),
-            },
-          );
-          deps.log(JSON.stringify(result));
-          return result.ok ? 0 : 1;
+          requestRotate(deps, target);
         } catch (err) {
           process.stderr.write(`cli-hierarchy clear: ${(err as Error).message}\n`);
           return 1;
         }
+        deps.log(JSON.stringify({ ok: true, rotateRequested: target }));
+        return 0;
       }
       case 'restart':
       case 'register': {
@@ -1575,10 +1531,9 @@ export async function runHierarchyCli(
           }
           worker = caller.name;
         }
-        const flagSettleMs = intFlag(flags, 'settle-ms');
         const reportEveryMs = intFlag(flags, 'report-every-ms');
         const retryLimit = intFlag(flags, 'retry-limit');
-        if (flagSettleMs === null || reportEveryMs === null || retryLimit === null) return 2;
+        if (reportEveryMs === null || retryLimit === null) return 2;
         // Refused, not clamped; checked after the caller guard, like `cli-dispatch requeue`,
         // and before anything is read, written or sent.
         if (retryLimit !== undefined && retryLimit > DEFAULT_REQUEUE_RETRY_LIMIT) {
@@ -1633,23 +1588,15 @@ export async function runHierarchyCli(
                 resolveTaskFile: (id) => findTaskFileRelative(id, repoRoot),
                 workDir: repoRoot,
               })),
-          clear: (o) =>
-            clearExecutor(
-              {
-                executor: o.executor,
-                taskId: o.taskId,
-                workerId: worker,
-                settleMs: loadPrLifecycleConfig(deps.cwd).clear.handshakeCeilingMs,
-              },
-              {
-                boardDir: deps.boardDir,
-                run: deps.run,
-                sleep: deps.sleep,
-                now: deps.now,
-                emit,
-                restart: (name) => hierarchyRestart({ session: name }, deps),
-              },
-            ),
+          // AISDLC-1465: the executor's hooks module rotates itself; nothing is typed into its pane.
+          clear: async (o) => {
+            try {
+              requestRotate(deps, o.executor);
+              return { ok: true };
+            } catch (err) {
+              return { ok: false, reason: (err as Error).message };
+            }
+          },
           playbook: (verdict) => runPlaybook(verdict, playbookDeps(retryLimit)),
           operational,
           stall: {
@@ -1703,7 +1650,6 @@ export async function runHierarchyCli(
               return { ok: false, reason: (err as Error).message };
             }
           },
-          handoffProven: (name) => rotationProven(deps, name),
           escalateRotation: (name) => escalateRotation(deps, repoRoot, name),
           idleExecutors: () =>
             hierarchyStatus(deps, { rosterOnly: true })

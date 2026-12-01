@@ -603,28 +603,24 @@ describe('clear, tick and route-decision', () => {
     ownWorktree: () => 'not a test worktree',
   };
 
-  it('clear needs an executor name and a numeric settle time', async () => {
+  it('clear needs a session name', async () => {
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(await runHierarchyCli(['clear'], overrides(), dispatchCaller)).toBe(2);
-    expect(
-      await runHierarchyCli(
-        ['clear', 'executor-alpha', '--settle-ms', 'soon'],
-        overrides(),
-        dispatchCaller,
-      ),
-    ).toBe(2);
-    expect(String(err.mock.calls.at(-1)?.[0])).toContain('--settle-ms');
+    expect(String(err.mock.calls.at(-1)?.[0])).toContain('a session name is required');
     expect(calls).toEqual([]);
   });
 
-  it('clear refuses a name that is not in the roster and writes no request', async () => {
+  it('clear refuses a name the roster cannot address and writes no request', async () => {
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(await runHierarchyCli(['clear', 'executor-alpha'], overrides(), dispatchCaller)).toBe(1);
-    expect(String(err.mock.calls[0]?.[0])).toContain('not in the roster');
+    expect(String(err.mock.calls[0]?.[0])).toContain(
+      "cli-hierarchy clear: refusing to send to 'executor-alpha'",
+    );
+    expect(readRotateRequests(path.join(tmp, 'dispatch'))).toEqual({});
     expect(calls).toEqual([]);
   });
 
-  it('clear drives the pane directly and reports success with no handshake (AISDLC-1107)', async () => {
+  it('clear of an executor records the rotate request and sends no keys (AISDLC-1465)', async () => {
     const board = path.join(tmp, 'dispatch');
     writeRoster(board, {
       schemaVersion: 'v1',
@@ -633,28 +629,18 @@ describe('clear, tick and route-decision', () => {
         entry('executor', 'executor-alpha'),
       ],
     });
-    const events: { type: string }[] = [];
-    const keys: string[] = [];
     const run: CommandRunner = (_f, args) => {
-      if (args[0] === 'display-message') return { status: 0, stdout: '%3\n', stderr: '' };
-      if (args[0] === 'capture-pane')
-        return { status: 0, stdout: keys.length ? '│ > │\nfresh\n' : '│ > │\n', stderr: '' };
-      if (args[0] === 'send-keys') keys.push(args.at(-1)!);
+      calls.push([...args]);
       return { status: 0, stdout: '', stderr: '' };
     };
     expect(
-      await runHierarchyCli(
-        ['clear', 'executor-alpha', '--settle-ms', '500'],
-        overrides({ run, emit: (e) => events.push(e) }),
-        dispatchCaller,
-      ),
+      await runHierarchyCli(['clear', 'executor-alpha'], overrides({ run }), dispatchCaller),
     ).toBe(0);
-    expect(keys).toEqual(['/clear', 'Enter', '/ai-sdlc:executor', 'Enter']);
-    expect(events.map((e) => e.type)).toEqual(['ExecutorContextCleared']);
-    expect(JSON.parse(logs.at(-1) as string)).toMatchObject({
-      executor: 'executor-alpha',
+    expect(calls.filter((c) => c[0] === 'send-keys')).toEqual([]);
+    expect(readRotateRequests(board)['executor-alpha']).toBeTruthy();
+    expect(JSON.parse(logs.at(-1) as string)).toEqual({
       ok: true,
-      via: 'clear',
+      rotateRequested: 'executor-alpha',
     });
   });
 
@@ -684,26 +670,6 @@ describe('clear, tick and route-decision', () => {
     expect(JSON.parse(logs.at(-1) as string)).toEqual({ ok: true, rotateRequested: 'planner' });
   });
 
-  it('clear exits 1 with the named refusal when the recorded pane cannot be confirmed', async () => {
-    writeRoster(path.join(tmp, 'dispatch'), {
-      schemaVersion: 'v1',
-      sessions: [
-        entry('operator-dispatch', 'operator-dispatch'),
-        entry('executor', 'executor-alpha'),
-      ],
-    });
-    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
-    expect(
-      await runHierarchyCli(
-        ['clear', 'executor-alpha', '--settle-ms', '500'],
-        overrides({ sleep: async () => {} }),
-        dispatchCaller,
-      ),
-    ).toBe(1);
-    expect(String(err.mock.calls.at(-1)?.[0])).toMatch(/does not belong to window/);
-    expect(calls.some((c) => c[0] === 'send-keys')).toBe(false);
-  });
-
   /** Every file under the board, so a refused command can be shown to have written nothing. */
   const boardListing = () =>
     existsSync(path.join(tmp, 'dispatch'))
@@ -730,7 +696,7 @@ describe('clear, tick and route-decision', () => {
   const refusedCommands: [string, string[]][] = [
     ['tick', ['tick', '--worker', 'operator-dispatch']],
     ['tick without --worker', ['tick']],
-    ['clear', ['clear', 'executor-alpha', '--settle-ms', '0', '--worker', 'operator-dispatch']],
+    ['clear', ['clear', 'executor-alpha', '--worker', 'operator-dispatch']],
     [
       'route-decision',
       [
@@ -1091,7 +1057,7 @@ describe('clear, tick and route-decision', () => {
 
     it.each([
       ['tick', ['tick', '--worker', 'operator-dispatch']],
-      ['clear', ['clear', 'executor-alpha', '--settle-ms', '0']],
+      ['clear', ['clear', 'executor-alpha']],
       [
         'route-decision',
         ['route-decision', '--decision-id', 'DEC-0001', '--route', 'design', '--to', 'planner'],
@@ -1201,7 +1167,7 @@ describe('clear, tick and route-decision', () => {
       pid,
     });
     const tickArgv = ['tick', '--worker', 'operator-dispatch'];
-    const clearArgv = ['clear', 'executor-alpha', '--settle-ms', '0'];
+    const clearArgv = ['clear', 'executor-alpha'];
 
     let main: string;
     let mainBoard: string;

@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1150
-title: 'Dispatch over-context restart defers to the graceful rotation: rotate request first, handoff written before any kill, no hard restart of a busy planner'
+title: >-
+  Dispatch over-context restart defers to the graceful rotation: rotate request
+  first, handoff written before any kill, no hard restart of a busy planner
 status: Done
 assignee: []
 created_date: '2026-11-01'
@@ -12,12 +14,17 @@ dependencies: []
 references:
   - pipeline-cli/src/hierarchy/dispatch-loop.ts
   - pipeline-cli/src/hierarchy/restart.ts
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/status.ts
   - ai-sdlc-plugin/hooks/hierarchy/planner.ts
   - docs/operations/cli-hierarchy.md
 priority: high
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

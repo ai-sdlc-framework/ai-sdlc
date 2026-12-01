@@ -11,7 +11,6 @@ labels:
   - root-cause
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/clear.ts
   - docs/operations/cli-hierarchy.md
 priority: high
 dispatchable: true
@@ -20,7 +19,11 @@ drift_log:
     type: ref-deleted
     detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/auto-clear.ts'
     resolution: flagged
-drift_checked: '2026-10-23'
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

@@ -1,6 +1,9 @@
 ---
 id: AISDLC-1035
-title: 'Hierarchy mod phase 2: model-less dispatch host ($.clock.every tick, consumed board events, ui.render board pane, $.session.send wakes); delete idle-backoff and the dispatch half of clear.ts'
+title: >-
+  Hierarchy mod phase 2: model-less dispatch host ($.clock.every tick, consumed
+  board events, ui.render board pane, $.session.send wakes); delete idle-backoff
+  and the dispatch half of clear.ts
 status: Done
 assignee: []
 created_date: '2026-10-22'
@@ -15,10 +18,15 @@ references:
   - spec/rfcs/RFC-0058-session-hierarchy-on-mods.md
   - ai-sdlc-plugin/.claude-plugin/plugin.json
   - ai-sdlc-plugin/commands/operator-dispatch.md
-  - pipeline-cli/src/hierarchy/clear.ts
   - docs/operations/cli-hierarchy.md
 priority: high
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

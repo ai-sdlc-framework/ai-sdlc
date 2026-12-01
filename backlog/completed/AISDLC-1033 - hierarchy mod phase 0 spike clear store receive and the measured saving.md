@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1033
-title: 'Hierarchy mod phase 0: spike a minimal hooks module (clear, $.store, session.receive, prompt.submit) and measure the saving'
+title: >-
+  Hierarchy mod phase 0: spike a minimal hooks module (clear, $.store,
+  session.receive, prompt.submit) and measure the saving
 status: Done
 assignee: []
 created_date: '2026-10-22'
@@ -13,10 +15,15 @@ dependencies: []
 references:
   - spec/rfcs/RFC-0058-session-hierarchy-on-mods.md
   - ai-sdlc-plugin/.claude-plugin/plugin.json
-  - pipeline-cli/src/hierarchy/clear.ts
   - docs/operations/cli-hierarchy.md
 priority: high
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

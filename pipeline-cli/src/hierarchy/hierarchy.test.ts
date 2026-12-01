@@ -76,6 +76,8 @@ import {
 import { executorStart } from './executor-start.js';
 import { isNodeInstalled, paneNodeVersion, readNvmrc } from './node-pin.js';
 import { overContextWarnings } from './context-size.js';
+import { rotationOverdue } from './status.js';
+import { LOOP_STATE_FILENAME, WAKE_ACTIVE_SEC } from './dispatch-loop.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { resolveSendTarget } from './tmux.js';
 import { markRotation, rotationLogPath } from './handoff-proof.js';
@@ -2888,6 +2890,54 @@ describe('hierarchy restart and register (AISDLC-713)', () => {
         `rotate requested of ${planner} 90 s ago`,
       );
       expect(readRotateRequests(boardDir)[planner]).toBeTruthy();
+    });
+
+    it('status alerts when a session over its threshold logged no rotation within one tick interval (AISDLC-1465)', async () => {
+      const state = (since: string) =>
+        writeFileSync(
+          path.join(boardDir, LOOP_STATE_FILENAME),
+          JSON.stringify({
+            schemaVersion: 'v1',
+            ingested: {},
+            rejected: {},
+            handled: [],
+            overSince: { [planner]: since },
+          }),
+        );
+      const rowOf = () => hierarchyStatus(deps).rows.find((r) => r.entry.name === planner);
+      // crossed 4 minutes ago: still inside one tick interval, no alert yet
+      state(new Date(NOW.getTime() - 4 * 60_000).toISOString());
+      expect(rowOf()?.rotationOverdue).toBeUndefined();
+      // crossed 10 minutes ago with no rotation logged: alert
+      const since = new Date(NOW.getTime() - 10 * 60_000).toISOString();
+      state(since);
+      expect(rowOf()?.rotationOverdue).toEqual({ since, ageSec: 600 });
+      expect(formatStatus(hierarchyStatus(deps)).join('\n')).toContain(
+        `ALERT: ${planner} has been over its context threshold since ${since} (600 s) and no module rotation was logged within one tick interval (${WAKE_ACTIVE_SEC} s)`,
+      );
+      // a rotation logged before the crossing does not answer it; one after it does
+      mkdirSync(path.join(boardDir, 'log'), { recursive: true });
+      const log = (at: string) =>
+        writeFileSync(
+          path.join(boardDir, 'log', 'rotations.jsonl'),
+          JSON.stringify({
+            at,
+            role: 'planner',
+            session: planner,
+            handoffOk: true,
+            clearOk: true,
+          }) + '\n',
+        );
+      log(new Date(NOW.getTime() - 20 * 60_000).toISOString());
+      expect(rowOf()?.rotationOverdue).toBeDefined();
+      log(new Date(NOW.getTime() - 2 * 60_000).toISOString());
+      expect(rowOf()?.rotationOverdue).toBeUndefined();
+      expect(formatStatus(hierarchyStatus(deps)).join('\n')).not.toContain('ALERT:');
+    });
+
+    it('rotationOverdue ignores an unreadable crossing time', () => {
+      expect(rotationOverdue(undefined, undefined, NOW.getTime())).toBeUndefined();
+      expect(rotationOverdue('not a date', undefined, NOW.getTime())).toBeUndefined();
     });
 
     it('status shows the last send, its receipt and the last logged rotation; a socket with no receipt is unhealthy (AISDLC-1464)', async () => {

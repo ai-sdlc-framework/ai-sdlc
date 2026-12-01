@@ -17,7 +17,6 @@ references:
   - ai-sdlc-plugin/commands/planner.md
   - ai-sdlc-plugin/commands/planner.test.mjs
   - ai-sdlc-plugin/commands/executor.md
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/cli/hierarchy.ts
 priority: high
 dispatchable: true
@@ -26,7 +25,11 @@ drift_log:
     type: ref-deleted
     detail: 'Referenced file no longer exists: docs/operations/parallel-dispatch.md'
     resolution: flagged
-drift_checked: '2026-10-16'
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description
