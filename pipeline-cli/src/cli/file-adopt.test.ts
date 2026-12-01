@@ -10,10 +10,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   ADOPT_DOC_REL,
   assertAdoptable,
   buildAdoptTaskDraft,
+  loadProtectedPaths,
+  protectedChanges,
   readForkPr,
   writeAdoptDraft,
   type ForkPrFacts,
@@ -52,6 +55,7 @@ const ghJson = (over: Record<string, unknown> = {}) =>
       { path: 'new/file-added-by-pr.ts' },
       { path: 'weird path: x.ts' },
     ],
+    changedFiles: 4,
     ...over,
   });
 
@@ -148,6 +152,64 @@ describe('assertAdoptable (AISDLC-1486 AC#2)', () => {
   });
 });
 
+describe('protected paths (AISDLC-1486 security review)', () => {
+  const withFiles = (paths: string[]) =>
+    facts({ files: paths.map((path) => ({ path })), changedFiles: paths.length });
+
+  it.each([
+    '.github/workflows/exfil.yml',
+    '.ai-sdlc/agent-role.yaml',
+    'package.json',
+    'pipeline-cli/package.json',
+    'pnpm-lock.yaml',
+    'ai-sdlc-plugin/agents/developer.md',
+    'sub/.github/workflows/x.yml',
+    '../escape.ts',
+  ])('refuses a PR that changes %s', (path) => {
+    expect(() => assertAdoptable(withFiles(['reference/src/a.ts', path]))).toThrow(
+      /paths the untrusted-contributor gate protects/,
+    );
+  });
+
+  it('accepts the motivating case: a manifest outside the allowed types but not protected', () => {
+    expect(() =>
+      assertAdoptable(withFiles(['reference/src/a.ts', 'conformance/parity/manifest.json'])),
+    ).not.toThrow();
+  });
+
+  it('refuses when the changed-file list is empty or truncated', () => {
+    expect(() => assertAdoptable(facts({ files: [], changedFiles: 0 }))).toThrow(
+      /full changed-file list/,
+    );
+    expect(() => assertAdoptable(facts({ changedFiles: 250 }))).toThrow(/4 of 250/);
+  });
+
+  it('uses the caller-supplied protected list', () => {
+    expect(() => assertAdoptable(withFiles(['conformance/x.json']), ['conformance/**'])).toThrow(
+      /conformance\/x\.json/,
+    );
+  });
+
+  it('protectedChanges lists matches and unnormalizable paths', () => {
+    expect(protectedChanges(['a.ts', '.github/x', 'a\\b.ts'], ['.github/**'])).toEqual([
+      '.github/x',
+      'a\\b.ts',
+    ]);
+  });
+
+  it('loadProtectedPaths reads the gate config and falls back to the strict defaults', () => {
+    const repoRoot = fileURLToPath(new URL('../../../', import.meta.url));
+    expect(loadProtectedPaths(repoRoot)).toContain('.github/**');
+    expect(loadProtectedPaths('/nowhere')).toContain('.ai-sdlc/**');
+  });
+
+  it('the draft tells the developer to stop on a protected path after the cherry-pick', () => {
+    const { content } = buildAdoptTaskDraft(facts(), 'AISDLC-9001');
+    expect(content).toContain('git diff --name-only origin/main...HEAD');
+    expect(content).toMatch(/protectedPaths.*stop before pushing/);
+  });
+});
+
 describe('readForkPr', () => {
   it('refuses when gh fails or prints non-JSON', () => {
     expect(() => readForkPr(ghDeps('', 1), '/r', 5)).toThrow(/could not read PR #5: boom/);
@@ -156,7 +218,14 @@ describe('readForkPr', () => {
 
   it('tolerates missing fields', () => {
     const f = readForkPr(ghDeps('{}'), '/r', 7);
-    expect(f).toMatchObject({ number: 7, state: '', commits: [], files: [], headSha: '' });
+    expect(f).toMatchObject({
+      number: 7,
+      state: '',
+      commits: [],
+      files: [],
+      headSha: '',
+      changedFiles: -1,
+    });
     expect(() => assertAdoptable(f)).toThrow(FileRefusal);
   });
 });

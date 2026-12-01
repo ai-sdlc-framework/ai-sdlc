@@ -25,7 +25,20 @@ around a review finding, and never run it automatically.
 The command refuses:
 
 - a PR whose head branch is in this repository (run the normal pipeline on it);
-- a PR that is closed or merged.
+- a PR that is closed or merged;
+- a PR that changes any path in the gate's `protectedPaths`
+  (`.github/**`, `.ai-sdlc/**`, a `package.json`, a lockfile,
+  `ai-sdlc-plugin/agents/**`), or whose full changed-file list it cannot read.
+  A cherry-pick goes through git, not the editor hooks, and an in-repo branch
+  runs its workflows with repository secrets on push, so adopting such a change
+  would turn the gate's hardest refusal into trusted code. A maintainer who
+  wants a protected change makes it in their own commit. A file that is only
+  outside `allowedMutationGlobs` (such as `conformance/parity/manifest.json`)
+  is not protected and can be adopted.
+
+After the cherry-pick the developer round runs
+`git diff --name-only origin/main...HEAD` and stops before pushing if any path
+is protected (the fork PR may have changed after adoption).
 
 ## How
 
