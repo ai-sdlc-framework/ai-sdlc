@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1491
 title: 'cli-decisions import records historical decisions in one batch'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-01'
 labels:

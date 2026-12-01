@@ -2335,6 +2335,7 @@ export const decisionV1Schema = {
             'framework-calibration',
             'subagent-escalation',
             'ad-hoc',
+            'historical-import',
           ],
           description: 'Generator class — see RFC-0035 §4.1.',
         },
@@ -2452,6 +2453,18 @@ export const decisionV1Schema = {
           pattern: '^[^\\r\\n\\u2028\\u2029]+$',
           description:
             'AISDLC-873 — one-line standing rule rendered into the dispatch and executor prompts once the decision is answered and on main.',
+        },
+        importedFrom: {
+          type: 'object',
+          required: ['file', 'ref', 'importedAt'],
+          additionalProperties: false,
+          description:
+            'AISDLC-1491 — where a historical-import decision was first written down, so its old number can still be found.',
+          properties: {
+            file: { type: 'string', minLength: 1 },
+            ref: { type: 'string', minLength: 1 },
+            importedAt: { type: 'string', format: 'date-time' },
+          },
         },
         escalation: {
           type: 'object',

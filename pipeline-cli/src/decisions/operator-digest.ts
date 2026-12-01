@@ -196,6 +196,8 @@ export interface OperatorDigest {
   spend?: SpendEvent[];
   /** Default class (b) timebox in hours, from config (DEC-0059). */
   defaultTimeboxHours?: number;
+  /** AISDLC-1491 — historical decisions imported since the cutoff; summarised in one line. */
+  imported?: number;
 }
 
 const CLASS_LINE = /^\s*Class:\s*\(?([abc])\)?\b/im;
@@ -256,9 +258,16 @@ export function buildOperatorDigest(
   const expiry = new Map<string, string>();
   const supers = new Map<string, { supersededBy: string; reason: string; ts: string }>();
 
+  // AISDLC-1491: imported historical records are counted once by import time, never listed; with
+  // no entry in `opened`, their answer and superseded events are skipped below.
+  let imported = 0;
   for (const ev of events) {
     if (ev.type === 'decision-opened') {
       const o = ev as DecisionOpenedEvent;
+      if (o.source === 'historical-import') {
+        if (o.importedFrom && Date.parse(o.importedFrom.importedAt) > since) imported += 1;
+        continue;
+      }
       opened.set(o.decisionId, o);
       if (o.timeboxExpiresAt) expiry.set(o.decisionId, o.timeboxExpiresAt);
     } else if (ev.type === 'timebox-extended') {
@@ -341,7 +350,14 @@ export function buildOperatorDigest(
   }
   superseded.sort((a, b) => a.supersededAt.localeCompare(b.supersededAt));
 
-  return { since: sinceIso, generatedAt: now.toISOString(), answered, superseded, pending };
+  return {
+    since: sinceIso,
+    generatedAt: now.toISOString(),
+    answered,
+    superseded,
+    pending,
+    ...(imported > 0 ? { imported } : {}),
+  };
 }
 
 function describeProvenance(p: Provenance | null, author: string | undefined): string {
@@ -375,6 +391,9 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
       `  - reverse: ${a.reverse}`,
       ...a.flags.map((f) => `  - FLAG: ${f}`),
     );
+  }
+  if (d.imported !== undefined && d.imported > 0) {
+    lines.push('', `## Imported historical decisions: ${d.imported}`);
   }
   if (d.superseded !== undefined && d.superseded.length > 0) {
     lines.push('', `## Superseded (${d.superseded.length})`, '');

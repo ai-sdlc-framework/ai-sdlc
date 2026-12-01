@@ -534,6 +534,8 @@ export interface OpenDecisionInput {
   escalation?: DecisionEscalation;
   /** AISDLC-873 — one-line standing rule rendered into dispatch and executor prompts. */
   standingRule?: string;
+  /** AISDLC-1491 — origin of a `historical-import` record. */
+  importedFrom?: DecisionOpenedEvent['importedFrom'];
   by?: string;
   now?: Date;
 }
@@ -575,6 +577,7 @@ export function makeDecisionOpenedEvent(input: OpenDecisionInput): DecisionOpene
   if (input.governanceChange !== undefined) event.governanceChange = input.governanceChange;
   if (input.escalation !== undefined) event.escalation = input.escalation;
   if (input.standingRule !== undefined) event.standingRule = input.standingRule;
+  if (input.importedFrom !== undefined) event.importedFrom = input.importedFrom;
   if (input.by !== undefined) event.by = input.by;
   return event;
 }

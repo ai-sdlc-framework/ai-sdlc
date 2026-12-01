@@ -5,6 +5,7 @@
  *   list                 — enumerate decisions projected from the event log
  *   show <id>            — render one decision with full event history
  *   add                  — author a new Decision (interactive or via flags)
+ *   import <path>        — record historical decisions from a JSON batch (AISDLC-1491)
  *   evidence check|hash  — validate a decision evidence ledger / hash its draft (AISDLC-1451)
  *
  * Storage: `.ai-sdlc/_decisions/events/` (one file per event; legacy events.jsonl still read).
@@ -20,7 +21,15 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
-import { fileDecision } from './file.js';
+import { fileDecision, fileDecisionBatch } from './file.js';
+import { validateDecisionEvent } from '../decisions/decision-record.js';
+import {
+  ImportRefusal,
+  importedRecords,
+  parseImportItems,
+  planHistoricalImport,
+  type ImportPlan,
+} from '../decisions/historical-import.js';
 import { resolveCatalogRoot, resolveWriteRoot } from '../decisions/catalog-root.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join as joinPath } from 'node:path';
@@ -114,7 +123,11 @@ import {
   fallbackWeakensControl,
   type GovernanceChange,
 } from '../decisions/governance-fallback.js';
-import { migrateLegacyEventLog, resolveEventsDir } from '../decisions/event-log.js';
+import {
+  migrateLegacyEventLog,
+  readDecisionEvents,
+  resolveEventsDir,
+} from '../decisions/event-log.js';
 import {
   DECISION_EVIDENCE_DIR,
   checkEvidenceLedger,
@@ -314,6 +327,10 @@ function renderShow(decision: Decision): string {
   lines.push(`  scope:       ${decision.metadata.scope}`);
   lines.push(`  created:     ${decision.metadata.created}`);
   lines.push(`  updated:     ${decision.metadata.updated}`);
+  if (decision.spec.importedFrom) {
+    const f = decision.spec.importedFrom;
+    lines.push(`  imported:    ${f.file} ${f.ref} (on ${f.importedAt})`);
+  }
   if (decision.spec.reversible !== undefined) {
     lines.push(`  reversible:  ${decision.spec.reversible}`);
   }
@@ -1143,6 +1160,88 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           }
           if (inputs.contextRef !== undefined) emitText(`  context:   ${inputs.contextRef}`);
         }
+      },
+    )
+    .command(
+      'import <path>',
+      'AISDLC-1491 — record historical decisions (ADRs, dated tables, plan rows) from a JSON array of {date, by, summary, decision, rationale?, source: {file, ref}, supersedes?}. Each item gets an opened + answered event pair dated at its original date (source historical-import, no evidence ledger); a supersedes ref in the batch marks the named record superseded. Refuses the whole batch on any invalid item; re-running an imported batch writes nothing. Prints the ref-to-DEC-id map as JSON. With --file --pr the batch is filed as one branch and one PR.',
+      (y) =>
+        y
+          .positional('path', {
+            type: 'string',
+            demandOption: true,
+            describe: 'JSON file holding the array of historical decisions.',
+          })
+          .option('task-id', {
+            type: 'string',
+            describe:
+              'With --file: task id named in the filing commit (default: active task, else planner).',
+          }),
+      async (argv) => {
+        if (argv.file && !argv.pr) {
+          fail('import --file needs --pr: a filing branch without a PR never lands');
+        }
+        const workDir = writeRoot(Boolean(argv.file));
+        if (!isDecisionCatalogEnabled()) {
+          fail(
+            decisionCatalogDisabledMessage() +
+              '\n[cli-decisions] import: refusing to mutate the event log while the flag is off.',
+          );
+        }
+        const path = String(argv.path);
+        let raw: unknown;
+        try {
+          raw = JSON.parse(readFileSync(path, 'utf8'));
+        } catch (err) {
+          fail(`import: cannot read ${path}: ${(err as Error).message}`);
+        }
+        let plan: ImportPlan;
+        try {
+          const items = parseImportItems(raw);
+          const readRoot = String(argv['work-dir']);
+          const known = readDecisionEvents({ workDir: readRoot }).events;
+          if (workDir !== readRoot) known.push(...readDecisionEvents({ workDir }).events);
+          plan = planHistoricalImport(items, importedRecords(known), () =>
+            nextDecisionIdDurable({ workDir }),
+          );
+          for (const e of plan.events) {
+            const bad = validateDecisionEvent(e);
+            if (bad) throw new ImportRefusal(`${e.decisionId}: ${bad}`);
+          }
+        } catch (err) {
+          fail(`import: refused, nothing written.\n${(err as Error).message}`);
+        }
+        let where: string | null = null;
+        if (plan.events.length > 0) {
+          if (argv.file) {
+            const taskId =
+              (typeof argv['task-id'] === 'string' && argv['task-id'].trim()) ||
+              process.env.AI_SDLC_ACTIVE_TASK_ID?.trim() ||
+              'planner';
+            try {
+              const r = fileDecisionBatch(workDir, {
+                taskId,
+                pr: true,
+                events: plan.events as unknown as Array<Record<string, unknown>>,
+                what: 'historical decisions',
+              });
+              where = r.prUrl ?? r.branch;
+            } catch (err) {
+              fail(`import: ${(err as Error).message}`);
+            }
+          } else {
+            // Not --file here, so recordEvents appends every event locally and persists once.
+            recordEvents(argv, workDir, plan.events[0].decisionId, plan.events, true);
+            where = resolveEventsDir(workDir);
+          }
+        }
+        emit({
+          ok: true,
+          imported: plan.alreadyImported ? 0 : Object.keys(plan.map).length,
+          alreadyImported: plan.alreadyImported,
+          ...(where !== null ? { path: where } : {}),
+          map: plan.map,
+        });
       },
     )
     .command(

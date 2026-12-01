@@ -80,6 +80,7 @@ function applyEvent(current: Decision | null, event: DecisionEvent): Decision | 
           : {}),
         ...(opened.escalation !== undefined ? { escalation: opened.escalation } : {}),
         ...(opened.standingRule !== undefined ? { standingRule: opened.standingRule } : {}),
+        ...(opened.importedFrom !== undefined ? { importedFrom: opened.importedFrom } : {}),
       },
       status: {
         lifecycle: 'open',
@@ -207,9 +208,12 @@ function applyEvent(current: Decision | null, event: DecisionEvent): Decision | 
     // AISDLC-1162 — terminal: closed without choosing one of its own options.
     if (current === null) return null;
     // AISDLC-1405: only the DEC-0091 shape of answer may still be superseded.
+    // AISDLC-1491: so may an imported historical decision, superseded by a later one in its batch.
     const lc = current.status.lifecycle;
     if (
-      (lc === 'answered' && !isUnattributedFallbackAnswer(current)) ||
+      (lc === 'answered' &&
+        !isUnattributedFallbackAnswer(current) &&
+        current.metadata.source !== 'historical-import') ||
       lc === 'superseded' ||
       lc === 'archived'
     ) {
