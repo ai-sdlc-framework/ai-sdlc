@@ -47,6 +47,27 @@ describe('cli-context ingest-sections', () => {
   });
 });
 
+describe('cli-context ingest-sections directory (AISDLC-1496)', () => {
+  it('ingests every md under a directory recursively and is idempotent', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'cli-context-'));
+    mkdirSync(join(dir, 'docs/sub'), { recursive: true });
+    writeFileSync(join(dir, 'docs/b.md'), '# T\n\n## Beta topic\n\nB body.\n');
+    writeFileSync(join(dir, 'docs/sub/a.md'), '# T\n\n## Alpha topic\n\nA body.\n');
+    writeFileSync(join(dir, 'docs/skip.txt'), 'x');
+    await buildContextCli(['ingest-sections', 'docs/', '--project-dir', dir]).parseAsync();
+    expect(existsSync(join(dir, '.ai-sdlc/knowledge/process/beta-topic.md'))).toBe(true);
+    expect(existsSync(join(dir, '.ai-sdlc/knowledge/process/alpha-topic.md'))).toBe(true);
+    const out: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((c) => !!out.push(String(c)));
+    try {
+      await buildContextCli(['ingest-sections', 'docs', '--project-dir', dir]).parseAsync();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(out).toEqual(['0 created, 2 updated\n']);
+  });
+});
+
 describe('cli-context knowledge.backend (DEC-0427)', () => {
   it('fails closed on an unregistered backend instead of using files', async () => {
     dir = mkdtempSync(join(tmpdir(), 'cli-context-'));

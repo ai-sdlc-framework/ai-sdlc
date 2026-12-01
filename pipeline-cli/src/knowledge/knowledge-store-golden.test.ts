@@ -151,6 +151,7 @@ describe('entry bytes on disk (golden)', () => {
       proof: T-1
       ---
 
+      body
       "
     `);
     writeFileSync(task, '---\nid: T-1\ntitle: Do another thing\nstatus: Done\n---\n\nbody\n');
@@ -178,6 +179,7 @@ describe('entry bytes on disk (golden)', () => {
       supersedes: task-t-1@1351d1d79eba8f162cbf9748d72fb276ed20146592f66eba9aa66d62f1a4757a
       ---
 
+      body
       "
     `);
 

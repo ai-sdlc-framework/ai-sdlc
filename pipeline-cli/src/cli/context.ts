@@ -33,7 +33,7 @@
  *   create / list / get — create one entry from JSON on stdin, list entries with filters, read one
  *                     entry, all through the configured KnowledgeStore (AISDLC-1470).
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import process from 'node:process';
 import yargs, { type Argv } from 'yargs';
@@ -230,6 +230,21 @@ function reportIngest<T extends IngestWriteCounts>(r: T, keys: (keyof T & string
   if (r.rejected > 0) parts.push(`${r.rejected} rejected`);
   process.stdout.write(`${parts.join(', ')}\n`);
   if (r.rejected > 0) process.exitCode = 1;
+}
+
+/** `target` itself when a file; else every `*.md` under it, recursively, sorted (project-relative). */
+function markdownFilesUnder(projectDir: string, target: string): string[] {
+  if (!statSync(join(projectDir, target)).isDirectory()) return [target];
+  const out: string[] = [];
+  const walk = (rel: string): void => {
+    for (const e of readdirSync(join(projectDir, rel), { withFileTypes: true })) {
+      const next = `${rel}/${e.name}`;
+      if (e.isDirectory()) walk(next);
+      else if (e.name.endsWith('.md')) out.push(next);
+    }
+  };
+  walk(target.replace(/\/+$/, ''));
+  return out.sort();
 }
 
 export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
@@ -537,7 +552,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'ingest-sections <file>',
-      'Ingest the ## sections of a markdown file as knowledge entries',
+      'Ingest the ## sections of a markdown file, or of every *.md under a directory, as knowledge entries',
       (y) =>
         y
           .positional('file', { type: 'string', demandOption: true })
@@ -554,12 +569,14 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           projectDir,
         );
         const { ontology } = storeOntology(store, trackedAbs);
-        const file = String(args.file);
-        const entries = sectionsToEntries(readFileSync(join(projectDir, file), 'utf-8'), ontology, {
-          source: file,
-          observed: String(args.observed),
-          headings: args.heading as string[] | undefined,
-        });
+        const target = String(args.file);
+        const entries = markdownFilesUnder(projectDir, target).flatMap((file) =>
+          sectionsToEntries(readFileSync(join(projectDir, file), 'utf-8'), ontology, {
+            source: file,
+            observed: String(args.observed),
+            headings: args.heading as string[] | undefined,
+          }),
+        );
         const { principal } = resolveActor(projectDir);
         const counts = emptyIngestCounts();
         const report = (line: string): boolean => process.stderr.write(`${line}\n`);

@@ -136,7 +136,7 @@ function rfcCandidates(o: IngestOptions): Candidate[] {
       decay: 'durable',
       source,
       proof: rfc,
-      body: '',
+      body: fm.body.trim(),
     });
     const oq = /^## Open Questions\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(fm.body);
     if (!oq) continue;
@@ -226,7 +226,7 @@ function taskCandidates(o: IngestOptions): Candidate[] {
         decay: 'seasonal',
         source: `${dir}/${file.split('/').pop()}`,
         proof: id,
-        body: '',
+        body: fm.body.trim(),
       });
     }
   }
@@ -338,12 +338,15 @@ export async function ingestSource(kind: IngestSource, o: IngestOptions): Promis
     if (errors.length > 0) throw new Error(`${c.id}: ${errors.join('; ')}`);
     const path = join(c.trunk, `${c.id}.md`);
     const prior = store.get(c.id, { scope: 'tracked', path });
-    if (prior && prior.fields.contentHash === fields.contentHash) {
+    const body = `\n${c.body}${c.body ? '\n' : ''}`;
+    // contentHash covers the value only (validated against it), so compare the body too: a body
+    // edit, or the first body ingest over an old empty-body entry, must rewrite the entry.
+    const sameHash = prior !== null && prior.fields.contentHash === fields.contentHash;
+    if (prior && sameHash && prior.body === body) {
       result.unchanged++;
       continue;
     }
-    if (prior) fields.supersedes = `${c.id}@${String(prior.fields.contentHash)}`;
-    const body = `\n${c.body}${c.body ? '\n' : ''}`;
+    if (prior && !sameHash) fields.supersedes = `${c.id}@${String(prior.fields.contentHash)}`;
     const r = await ingestEntry(
       store,
       { fields, body },
