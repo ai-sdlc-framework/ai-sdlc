@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1486
 title: "A maintainer can adopt a fork contributor PR into an in-repo task branch"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - contributor
