@@ -5,7 +5,7 @@ profiles:
   planner:
     moments: [sessionStart, taskClaim, userPrompt, toolTouch, decisionPoint, compaction]
     # prettier-ignore
-    budget: { sessionStart: 3000, taskClaim: 3000, userPrompt: 1500, toolTouch: 800, compaction: 3000 }
+    budget: { sessionStart: 3000, taskClaim: 3000, userPrompt: 1500, toolTouch: 800, decisionPoint: 3000, compaction: 3000 }
     minScore: 0.4
     maxInjectionsPerNTurns: { n: 5, max: 3 }
   operator-dispatch:

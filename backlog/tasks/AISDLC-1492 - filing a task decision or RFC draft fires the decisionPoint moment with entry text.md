@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1492
 title: "Filing a task, decision or RFC draft fires the decisionPoint moment with entry text"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli

@@ -361,6 +361,34 @@ sync or status never blocks the session; a status failure prints
 With a configured API embedder each rebuild re-embeds every entry; there is no embedding
 cache. A `contentHash` cache is a follow-up only if measured cost requires it.
 
+## Decision-point moment (AISDLC-1492)
+
+`decisionPoint` is the RFC-0053 decision-point moment. It has no hook of its own: the
+PreToolUse `context-surface.sh toolTouch` hook fires it instead of `toolTouch` when the tool
+call files a draft and the role's profile lists `decisionPoint`. The triggers, and the query
+text each one sends to `cli-context query --moment decisionPoint`:
+
+| Tool call | Query text |
+| --- | --- |
+| Bash `cli-file task <path>` (also through `node`, `npx`, `pnpm exec`) | the task file's frontmatter `title` and its markdown body |
+| Bash `cli-decisions add ...` | every `--summary` and `--option` value |
+| Write of a new `spec/rfcs/RFC-*.md` (the file does not exist yet) | the written content |
+
+Anything else, such as `cli-decisions list`, `cli-file task --close`, an Edit of an RFC or a
+Write over an existing RFC, stays a plain `toolTouch`.
+
+At this moment the injected data carries entry text: for each hit the hook runs
+`cli-context get <id> --json` and adds the entry body under its id, score and citations. The
+text fits the moment budget (estimated at 4 characters per token): each entry gets an even
+share of the budget left, a longer body is cut with a `[truncated]` marker, and the id and
+citations are always kept. A failing `get` leaves the id and citations alone. Other moments
+render ids and citations only, as before.
+
+The planner profile enables the moment with a budget of 3000 tokens. The executor,
+operator-dispatch, reviewer and relay profiles do not list it. `.ai-sdlc/context-profiles.yaml`
+overrides the budget (`budget: { decisionPoint: N }`) or removes the moment from a role's
+`moments`; adding it to a role or raising its budget is a widening and needs a decision record.
+
 ## Known gaps
 
 - The agent caps (authority `inferred`, confidence 0.85, `reverify` note) apply only when

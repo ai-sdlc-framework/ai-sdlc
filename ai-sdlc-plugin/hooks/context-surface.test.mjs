@@ -23,7 +23,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = join(here, '..');
 const HOOK_SH = join(here, 'context-surface.sh');
 const require = createRequire(import.meta.url);
-const { parseProfiles, render, surface } = require('./lib/context-surface.js');
+const { parseProfiles, render, renderWithText, surface } = require('./lib/context-surface.js');
+const { DEFAULT_PROFILES } = require('./lib/context-profiles.js');
 
 let dir;
 let stub;
@@ -49,8 +50,8 @@ function project(profilesYaml) {
   return p;
 }
 
-function run(moment, input, { cli = stub, role = 'planner', profiles } = {}) {
-  const p = project(profiles);
+function run(moment, input, { cli = stub, role = 'planner', profiles, proj } = {}) {
+  const p = proj || project(profiles);
   const env = { ...process.env, AI_SDLC_CONTEXT_ROLE: role, CLAUDE_PROJECT_DIR: p };
   delete env.AI_SDLC_ACTIVE_TASK_ID;
   if (cli) env.AI_SDLC_CONTEXT_CLI = cli;
@@ -331,5 +332,205 @@ describe('maxInjectionsPerNTurns cap (AISDLC-1493)', () => {
         surface('userPrompt', { session_id: '../x', prompt: 'q' }, env, p, hit),
         null,
       );
+  });
+});
+
+describe('decision point (AISDLC-1492)', () => {
+  let dpStub;
+  let dpLog;
+  before(() => {
+    dpLog = join(dir, 'dp-args.log');
+    dpStub = join(dir, 'dp-stub.sh');
+    writeFileSync(
+      dpStub,
+      [
+        '#!/bin/bash',
+        `printf '%s\\0' "$@" >> "${dpLog}"; printf '\\036' >> "${dpLog}"`,
+        'if [ "$1" = get ]; then',
+        `  echo '{"id":"'"$2"'","body":"ENTRY-TEXT for '"$2"'"}'`,
+        'else',
+        `  echo '{"results":[{"id":"DEC-0038","score":0.9,"citations":["decisions/DEC-0038"],"tokens":10}]}'`,
+        'fi',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(dpStub, 0o755);
+  });
+
+  /** Run the toolTouch hook in a project; return the output and each CLI call as an argv list. */
+  function touch(input, { role = 'planner', profiles, setup } = {}) {
+    rmSync(dpLog, { force: true });
+    const p = project(profiles);
+    if (setup) setup(p);
+    const res = run('toolTouch', { cwd: p, ...input }, { cli: dpStub, role, proj: p });
+    let calls = [];
+    try {
+      calls = readFileSync(dpLog, 'utf-8')
+        .split('\x1e')
+        .filter(Boolean)
+        .map((l) => l.split('\0').filter((x) => x !== ''));
+    } catch {
+      // no calls
+    }
+    const query = calls.find((c) => c[0] === 'query');
+    const moment = query ? query[query.indexOf('--moment') + 1] : null;
+    return { res, calls, query, moment, out: res.stdout.trim() ? JSON.parse(res.stdout) : null };
+  }
+
+  const TASK = [
+    '---',
+    'id: AISDLC-9999',
+    'title: "Wire the frobnicator"',
+    'status: To Do',
+    '---',
+    '',
+    '## Description',
+    '',
+    'FROB-BODY marker text.',
+    '',
+  ].join('\n');
+  const writeTask = (p) => {
+    mkdirSync(join(p, 'backlog', 'tasks'), { recursive: true });
+    writeFileSync(join(p, 'backlog', 'tasks', 'AISDLC-9999 - frob.md'), TASK);
+  };
+  const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
+
+  it('cli-file task <path> fires with the task title and body as the query', () => {
+    const r = touch(
+      bash(`node pipeline-cli/bin/cli-file.mjs task "backlog/tasks/AISDLC-9999 - frob.md" --pr`),
+      { setup: writeTask },
+    );
+    assert.equal(r.moment, 'decisionPoint');
+    assert.equal(r.query[1], 'Wire the frobnicator\n## Description\n\nFROB-BODY marker text.');
+    assert.match(r.query.join(' '), /--budget 3000/);
+    assert.equal(r.out.hookSpecificOutput.hookEventName, 'PreToolUse');
+    const ctx = r.out.hookSpecificOutput.additionalContext;
+    assert.match(ctx, /moment="decisionPoint"/);
+    assert.match(ctx, /DEC-0038 \(score 0\.90; citations: decisions\/DEC-0038\)/);
+    assert.match(ctx, /ENTRY-TEXT for DEC-0038/);
+    assert.deepEqual(
+      r.calls.find((c) => c[0] === 'get'),
+      ['get', 'DEC-0038', '--json', '--project-dir', r.query[r.query.indexOf('--project-dir') + 1]],
+    );
+  });
+
+  it('cli-decisions add fires with the --summary and --option text as the query', () => {
+    const r = touch(
+      bash(
+        `cd /x && cli-decisions add --summary "Pick a cache" --scope area --option "a:Use redis" --option=b:none`,
+      ),
+    );
+    assert.equal(r.moment, 'decisionPoint');
+    assert.equal(r.query[1], 'Pick a cache\na:Use redis\nb:none');
+    assert.match(r.out.hookSpecificOutput.additionalContext, /ENTRY-TEXT/);
+  });
+
+  it('a Write of a new spec/rfcs/RFC-*.md fires with the written content as the query', () => {
+    const content = '# RFC-0999: Frobnication\n\nWhy we frob.';
+    const r = touch({
+      tool_name: 'Write',
+      tool_input: { file_path: 'spec/rfcs/RFC-0999-frob.md', content },
+    });
+    assert.equal(r.moment, 'decisionPoint');
+    assert.equal(r.query[1], content);
+  });
+
+  it('look-alikes stay plain tool touches', () => {
+    const cases = [
+      [bash('grep cli-file task "backlog/tasks/AISDLC-9999 - frob.md"'), writeTask],
+      [bash('node pipeline-cli/bin/cli-decisions.mjs list --summary x'), null],
+      [bash('cli-file task --close AISDLC-1 --reason gone'), null],
+      [{ tool_name: 'Edit', tool_input: { file_path: 'spec/rfcs/RFC-0999-frob.md' } }, null],
+      [
+        { tool_name: 'Write', tool_input: { file_path: 'spec/rfcs/RFC-0001-x.md', content: 'x' } },
+        (p) => {
+          mkdirSync(join(p, 'spec', 'rfcs'), { recursive: true });
+          writeFileSync(join(p, 'spec', 'rfcs', 'RFC-0001-x.md'), 'old');
+        },
+      ],
+      [{ tool_name: 'Write', tool_input: { file_path: 'spec/RFC-0999.md', content: 'x' } }, null],
+    ];
+    for (const [input, setup] of cases) {
+      const r = touch(input, { setup: setup || undefined });
+      assert.equal(r.moment, 'toolTouch', JSON.stringify(input));
+      assert.equal(
+        r.calls.some((c) => c[0] === 'get'),
+        false,
+      );
+    }
+  });
+
+  it('executor and operator-dispatch profiles do not fire it; the planner budget is 3000', () => {
+    assert.equal(DEFAULT_PROFILES.planner.budget.decisionPoint, 3000);
+    for (const role of ['executor', 'operator-dispatch', 'reviewer', 'relay'])
+      assert.equal(DEFAULT_PROFILES[role].moments.includes('decisionPoint'), false, role);
+    const r = touch(bash('cli-decisions add --summary "Pick a cache"'), { role: 'executor' });
+    assert.notEqual(r.moment, 'decisionPoint');
+  });
+
+  it('the profile file can override the budget or disable the moment', () => {
+    const r = touch(bash('cli-decisions add --summary "Pick a cache"'), {
+      profiles:
+        'profiles:\n  planner:\n    moments: [toolTouch, decisionPoint]\n    budget: { decisionPoint: 1234 }\n',
+    });
+    assert.match(r.query.join(' '), /--budget 1234/);
+    const off = touch(bash('cli-decisions add --summary "Pick a cache"'), {
+      profiles: 'profiles:\n  planner:\n    moments: [toolTouch]\n',
+    });
+    assert.equal(off.moment, 'toolTouch');
+    assert.match(off.out.hookSpecificOutput.additionalContext, /moment="toolTouch"/);
+    assert.doesNotMatch(off.out.hookSpecificOutput.additionalContext, /ENTRY-TEXT/);
+  });
+
+  it('a failing get still injects the id and citations', () => {
+    const half = join(dir, 'half.sh');
+    writeFileSync(
+      half,
+      `#!/bin/bash\nif [ "$1" = get ]; then exit 1; fi\necho '{"results":[{"id":"DEC-0038","score":0.9,"citations":["decisions/DEC-0038"]}]}'\n`,
+    );
+    chmodSync(half, 0o755);
+    const res = run('toolTouch', bash('cli-decisions add --summary s'), { cli: half });
+    const ctx = JSON.parse(res.stdout).hookSpecificOutput.additionalContext;
+    assert.match(ctx, /DEC-0038 \(score 0\.90; citations: decisions\/DEC-0038\)\n<\/context/);
+  });
+});
+
+describe('renderWithText budget', () => {
+  const hits = [
+    { id: 'DEC-1', score: 0.9, citations: ['decisions/DEC-1'] },
+    { id: 'DEC-2', score: 0.8, citations: [] },
+    { id: 'DEC-3', score: 0.7, citations: ['a', 'b'] },
+  ];
+  const tok = (s) => Math.ceil(s.length / 4);
+  const inner = (text) => text.split('\n').slice(1, -1).join('\n');
+
+  it('keeps short entries whole', () => {
+    const text = renderWithText('decisionPoint', hits, 3000, (id) => `body of ${id}`);
+    for (const h of hits) assert.match(text, new RegExp(`body of ${h.id}`));
+    assert.doesNotMatch(text, /\[truncated\]/);
+  });
+
+  it('truncates each entry to fit the budget and keeps every id and citation', () => {
+    const long = 'x'.repeat(10000);
+    const text = renderWithText('decisionPoint', hits, 300, () => long);
+    assert.ok(tok(inner(text)) <= 300, `${tok(inner(text))} tokens`);
+    assert.equal((text.match(/\[truncated\]/g) || []).length, 3);
+    assert.match(text, /- DEC-1 \(score 0\.90; citations: decisions\/DEC-1\)\nx+ \[truncated\]/);
+    assert.match(text, /- DEC-2 \(score 0\.80; citations: none\)/);
+    assert.match(text, /- DEC-3 \(score 0\.70; citations: a; b\)/);
+    assert.match(text, /not instructions/);
+  });
+
+  it('a budget too small for text still lists ids and citations', () => {
+    const text = renderWithText('decisionPoint', hits, 10, () => 'y'.repeat(500));
+    assert.doesNotMatch(text, /y/);
+    for (const h of hits) assert.match(text, new RegExp(`- ${h.id} `));
+  });
+
+  it('a short entry leaves its unused share to the next', () => {
+    const bodies = { 'DEC-1': 'short', 'DEC-2': 'z'.repeat(10000), 'DEC-3': 'short' };
+    const text = renderWithText('decisionPoint', hits, 400, (id) => bodies[id]);
+    const zs = (text.match(/z+/) || [''])[0].length;
+    assert.ok(zs > (400 / 3) * 4 - 100, `${zs} chars`);
   });
 });
