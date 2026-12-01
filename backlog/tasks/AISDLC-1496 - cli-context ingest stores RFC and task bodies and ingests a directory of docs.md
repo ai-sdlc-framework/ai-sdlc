@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1496
 title: "cli-context ingest stores RFC and task bodies and ingests a directory of docs"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
