@@ -7,7 +7,7 @@
  *   node ai-sdlc-plugin/scripts/sync-prompt-rules.mjs          # rewrite drifted blocks
  *   node ai-sdlc-plugin/scripts/sync-prompt-rules.mjs --check  # exit 1 if any block drifted
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -22,19 +22,29 @@ const events = loadCatalogEvents(join(pluginDir, '..'));
 const check = process.argv.includes('--check');
 let drifted = 0;
 
-for (const dir of ['agents', 'commands']) {
-  for (const f of readdirSync(join(pluginDir, dir)).filter((n) => n.endsWith('.md'))) {
-    const path = join(pluginDir, dir, f);
-    const before = readFileSync(path, 'utf-8');
-    const after = syncStandingRules(syncPromptRules(before), events);
-    if (after === before) continue;
-    drifted += 1;
-    if (check) {
-      console.error(`drifted: ${dir}/${f}`);
-    } else {
-      writeFileSync(path, after);
-      console.log(`updated: ${dir}/${f}`);
-    }
+// Plugin skills carry blocks too (AISDLC-1495): `skills/<name>/SKILL.md`.
+const prompts = [
+  ...['agents', 'commands'].flatMap((dir) =>
+    readdirSync(join(pluginDir, dir))
+      .filter((n) => n.endsWith('.md'))
+      .map((f) => `${dir}/${f}`),
+  ),
+  ...readdirSync(join(pluginDir, 'skills'))
+    .filter((d) => existsSync(join(pluginDir, 'skills', d, 'SKILL.md')))
+    .map((d) => `skills/${d}/SKILL.md`),
+];
+
+for (const rel of prompts) {
+  const path = join(pluginDir, rel);
+  const before = readFileSync(path, 'utf-8');
+  const after = syncStandingRules(syncPromptRules(before), events);
+  if (after === before) continue;
+  drifted += 1;
+  if (check) {
+    console.error(`drifted: ${rel}`);
+  } else {
+    writeFileSync(path, after);
+    console.log(`updated: ${rel}`);
   }
 }
 

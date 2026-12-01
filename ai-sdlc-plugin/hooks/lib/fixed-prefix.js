@@ -32,7 +32,7 @@ function buildFixedPrefix({
   const resolved = resolvedIn || resolveGovernanceFromYaml(governanceYaml);
   const controls = [
     ...renderSessionStartHardRules(resolved).split('\n'),
-    ...PROMPT_RULES.map((r) => r.text),
+    ...PROMPT_RULES.filter((r) => !r.promptOnly).map((r) => r.text),
     ...controlsExtra,
   ].filter((c) => c.trim());
   const frame = [];

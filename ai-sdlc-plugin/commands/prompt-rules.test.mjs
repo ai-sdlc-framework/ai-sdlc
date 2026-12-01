@@ -9,7 +9,15 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -41,11 +49,16 @@ const GUARDED = [
 ];
 
 function allPrompts() {
-  return ['agents', 'commands'].flatMap((dir) =>
-    readdirSync(join(pluginDir, dir))
-      .filter((f) => f.endsWith('.md'))
-      .map((f) => `${dir}/${f}`),
-  );
+  return [
+    ...['agents', 'commands'].flatMap((dir) =>
+      readdirSync(join(pluginDir, dir))
+        .filter((f) => f.endsWith('.md'))
+        .map((f) => `${dir}/${f}`),
+    ),
+    ...readdirSync(join(pluginDir, 'skills'))
+      .filter((d) => existsSync(join(pluginDir, 'skills', d, 'SKILL.md')))
+      .map((d) => `skills/${d}/SKILL.md`),
+  ];
 }
 const read = (rel) => readFileSync(join(pluginDir, rel), 'utf-8');
 
@@ -139,6 +152,34 @@ describe('dependency-limit rule (AISDLC-1438)', () => {
     assert.match(block, /--scope dependency-limit:<dependency>/);
     assert.match(block, /critical/);
     assert.doesNotMatch(block, /\b[A-Z]{3,}-\d+\b/);
+  });
+});
+
+describe('knowledge-context rule (AISDLC-1495)', () => {
+  for (const rel of [
+    'commands/planner.md',
+    'commands/rfc-init.md',
+    'skills/decision-rubric/SKILL.md',
+  ]) {
+    it(`${rel} renders the rule exactly once`, () => {
+      const found = findPromptRulesBlock(read(rel));
+      assert.ok(found?.ids.includes('knowledge-context'), `${rel} must carry knowledge-context`);
+      assert.equal(countRuleRestatements(read(rel))['knowledge-context'], 1);
+    });
+  }
+
+  it('asks for a ## Context section citing entry ids found with cli-context', () => {
+    const block = renderPromptRulesBlock(['knowledge-context']);
+    assert.match(block, /## Context/);
+    assert.match(block, /cli-context/);
+    assert.match(block, /never refuse/);
+  });
+
+  it('stays out of the session-wide fixed prefix (planner-facing only)', () => {
+    const { buildFixedPrefix } = require(join(pluginDir, 'hooks', 'lib', 'fixed-prefix.js'));
+    const { controls } = buildFixedPrefix({});
+    assert.ok(!controls.some((c) => /citing knowledge entry ids/.test(c)));
+    assert.ok(controls.some((c) => /Dependency limits go to the operator/.test(c)));
   });
 });
 

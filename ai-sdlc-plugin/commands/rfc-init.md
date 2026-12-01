@@ -15,6 +15,11 @@ template. Writes to `<adopter-repo>/rfcs/<slug>.md` by default; honours
 `.ai-sdlc/adopter-authoring.yaml`'s `rfc-scaffold.rfcDir` override per
 RFC-0036 OQ-4, and respects an explicit `--rfc-dir` flag override.
 
+<!-- prompt-rules:begin ids=knowledge-context,dependency-limit -->
+- **Knowledge context:** give a filed task, decision or RFC draft a `## Context` section citing knowledge entry ids found with `cli-context query`; `cli-file` and `cli-decisions add --file` warn on none, never refuse.
+- **Dependency limits go to the operator:** when a rate limit, API quota or other limit of a dependency (GitHub, Actions, npm, the Claude Code harness) blocks or slows work, escalate it with `cli-decisions escalate` or `add --scope dependency-limit:<dependency>`, giving the error, when it hit, the call volume and the options; never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record; a reviewer flags one as critical.
+<!-- prompt-rules:end -->
+
 ## Per RFC-0036 OQ-5 + OQ-12 (resolved 2026-05-16)
 
 - **One template — `framework-rfc.md`.** Variants (architecture /
