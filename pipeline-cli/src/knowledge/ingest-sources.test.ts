@@ -145,11 +145,23 @@ describe('cli-context ingest', () => {
     expect(rfcDoc).toContain('## Open Questions');
     expect(rfcDoc).not.toContain('lifecycle: Signed Off');
     const taskDoc = files.find((t) => t.includes('AISDLC-1: Do thing')) ?? '';
-    expect(taskDoc).toContain('body');
-    expect(taskDoc).not.toContain('status: To Do\n---\n\nbody');
+    expect(taskDoc).toContain('\nbody\n');
+    expect(taskDoc).not.toContain('status: To Do');
+    expect(taskDoc).not.toContain('title: Do thing');
     const before = snapshot();
     for (const kind of ['rfc', 'tasks'] as const) await ingest(kind);
     expect(snapshot()).toEqual(before);
+  });
+
+  it('tasks: an edited body is re-ingested although title and status are unchanged', async () => {
+    const file = 'backlog/tasks/AISDLC-1 - t.md';
+    FIXTURES.tasks();
+    await ingest('tasks');
+    put(file, '---\nid: AISDLC-1\ntitle: Do thing\nstatus: To Do\n---\n\nnew substance\n');
+    await ingest('tasks');
+    const doc = Object.values(snapshot()).find((t) => t.includes('AISDLC-1: Do thing')) ?? '';
+    expect(doc).toContain('new substance');
+    expect(doc).not.toContain('\nbody\n');
   });
 
   it('reviews, events and tasks write entries', async () => {
