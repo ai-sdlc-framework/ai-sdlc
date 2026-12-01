@@ -637,6 +637,52 @@ describe('CRITICAL fix #1 — Stage 1 ast-gate fed via stdin pipe (not process s
   });
 });
 
+// ── AISDLC-1489: Stage 1 diffs against the merge base ─────────────────────────
+
+describe('AISDLC-1489 — Stage 1 diff uses the merge base (three-dot), not the moving base tip', () => {
+  function stage1Run() {
+    const stage1Steps = allSteps(wf).filter(
+      ({ step }) =>
+        typeof step.name === 'string' && /stage.?1.*ast.gate|ast.gate.*stage.?1/i.test(step.name),
+    );
+    assert.ok(stage1Steps.length > 0, `${WORKFLOW_NAME} must have a Stage 1 ast-gate step`);
+    return stage1Steps.map(({ step }) => String(step.run ?? '')).join('\n');
+  }
+
+  it('Stage 1 computes changed files with a three-dot range between base and head', () => {
+    const run = stage1Run();
+    assert.match(
+      run,
+      /git -C pr-content diff "\$PR_BASE_SHA"\.\.\."\$PR_HEAD_SHA" --name-only/,
+      'Stage 1 must diff "$PR_BASE_SHA"..."$PR_HEAD_SHA" (merge-base set the merge applies)',
+    );
+  });
+
+  it('Stage 1 never uses a two-dot range between base and head', () => {
+    const run = stage1Run();
+    // A two-dot range: exactly two dots between the base and head SHA references.
+    assert.doesNotMatch(
+      run,
+      /PR_BASE_SHA[}"']*(?<!\.)\.\.(?!\.)[{"']*\$\{?PR_HEAD_SHA/,
+      'Stage 1 MUST NOT diff base..head: base.sha is the moving tip of main, so a ' +
+        'two-dot diff lists files only main changed as contributor changes',
+    );
+  });
+
+  it('Stage 1 still fails closed when the diff (merge base) cannot be computed', () => {
+    const run = stage1Run();
+    assert.match(
+      run,
+      /if ! CHANGED_FILES=\$\(git -C pr-content diff [^\n]*\); then\s*\n\s*echo "::error::could not compute the PR diff from fetched git objects"\s*\n\s*exit 1/,
+      'Stage 1 must exit 1 with the existing error when the diff fails',
+    );
+  });
+
+  it('the obsolete "only valid diff is base..head" comment is gone', () => {
+    assert.doesNotMatch(raw, /only valid diff is\s*#?\s*base\.\.head/);
+  });
+});
+
 // ── CRITICAL fix #2: Report artifact cross-runner transfer ────────────────────
 
 describe('CRITICAL fix #2 — Report artifact upload/download for cross-runner transfer', () => {
