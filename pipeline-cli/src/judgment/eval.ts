@@ -35,7 +35,17 @@ export class JudgmentCliError extends Error {}
 export interface CorpusItem {
   input: unknown;
   label: unknown;
+  /**
+   * Answers already recorded for this input (a shadow prediction from the judgment
+   * log, joined by `cli-judgment question-corpus`); when present no provider call is made.
+   */
+  answers?: Record<string, JudgmentAnswer> | null;
+  /** When the label was recorded; a definition with `labelMinAgeDays` scores only old enough labels. */
+  labelledAt?: string;
 }
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Parse a corpus JSONL text. Throws JudgmentCliError naming the offending line. */
 export function parseCorpus(text: string): CorpusItem[] {
@@ -57,7 +67,12 @@ export function parseCorpus(text: string): CorpusItem[] {
     if (!Object.hasOwn(obj, 'input') || !Object.hasOwn(obj, 'label')) {
       throw new JudgmentCliError(`corpus line ${i + 1} must have "input" and "label" fields`);
     }
-    items.push({ input: obj.input, label: obj.label });
+    items.push({
+      input: obj.input,
+      label: obj.label,
+      ...(isRecord(obj.answers) ? { answers: obj.answers as Record<string, JudgmentAnswer> } : {}),
+      ...(typeof obj.labelledAt === 'string' ? { labelledAt: obj.labelledAt } : {}),
+    });
     if (items.length > MAX_CORPUS_ITEMS) {
       throw new JudgmentCliError(`corpus has more than ${MAX_CORPUS_ITEMS} items`);
     }
@@ -93,6 +108,8 @@ export interface CollectedItem extends CorpusItem {
   costUsd: number | null;
   cacheHit: boolean;
   called: boolean;
+  /** True when the answers came from the corpus row, not a provider call. */
+  recorded?: boolean;
 }
 
 export interface CollectContext {
@@ -151,6 +168,21 @@ export async function collectAnswers(
 ): Promise<CollectedItem[]> {
   const out: CollectedItem[] = [];
   for (let i = 0; i < corpus.length; i++) {
+    const given = corpus[i].answers;
+    if (given) {
+      out.push({
+        ...corpus[i],
+        index: i,
+        answers: given,
+        latencyMs: null,
+        inputTokens: null,
+        costUsd: null,
+        cacheHit: false,
+        called: false,
+        recorded: true,
+      });
+      continue;
+    }
     const rec = await evaluateOnce(definition, corpus[i].input, ctx);
     out.push({
       ...corpus[i],
@@ -275,6 +307,76 @@ export function computeStats(
     actBandPrecision: counts.act === 0 ? null : round4(actAgreeing / counts.act),
     confusion: enumerable ? { rows } : null,
   };
+}
+
+// --- label aging and the deviation test (RFC-0049 OQ-8) ----------------
+
+/**
+ * Keep only items whose label is at least `definition.labelMinAgeDays` old; an
+ * item with no `labelledAt` is dropped too. Definitions without the setting keep all.
+ */
+export function ageFilter(
+  definition: AnyDefinition,
+  items: CollectedItem[],
+  now: Date,
+): { kept: CollectedItem[]; tooYoung: number } {
+  const days = definition.labelMinAgeDays;
+  if (typeof days !== 'number') return { kept: items, tooYoung: 0 };
+  const cutoff = now.getTime() - days * 86_400_000;
+  const kept = items.filter((i) => {
+    const t = typeof i.labelledAt === 'string' ? Date.parse(i.labelledAt) : Number.NaN;
+    return !Number.isNaN(t) && t <= cutoff;
+  });
+  return { kept, tooYoung: items.length - kept.length };
+}
+
+export interface DeviationStats {
+  /** Items whose label is a deviation (`definition.isDeviation`). */
+  n: number;
+  /** Deviation items the judgment acted on with the operator's own answer. */
+  correct: number;
+  /** `correct / n`, null for an empty set. */
+  accuracy: number | null;
+}
+
+/**
+ * Score the deviation set: an item counts as correct only when the judgment acts
+ * and agrees with the label; asking the operator, or a wrong answer, is not correct.
+ */
+export function computeDeviationStats(
+  definition: AnyDefinition,
+  items: CollectedItem[],
+  thresholds: Thresholds,
+  sourceKind: string,
+): DeviationStats | null {
+  if (!definition.deviationBar || typeof definition.isDeviation !== 'function') return null;
+  let n = 0;
+  let correct = 0;
+  for (const item of items) {
+    let dev: boolean;
+    try {
+      dev = definition.isDeviation(item.input, item.label) === true;
+    } catch {
+      dev = false;
+    }
+    if (!dev) continue;
+    n += 1;
+    const outcome = composeOutcome(
+      definition,
+      item.answers,
+      item.input,
+      thresholds,
+      sourceKind,
+      item.abstainReason,
+    );
+    if (outcome.kind !== 'act') continue;
+    try {
+      if (definition.agrees?.(outcome.decision, item.label) === true) correct += 1;
+    } catch {
+      // a throwing comparison counts as wrong
+    }
+  }
+  return { n, correct, accuracy: n === 0 ? null : round4(correct / n) };
 }
 
 // --- sweep --------------------------------------------------------------
@@ -407,14 +509,25 @@ export function buildPromotion(
   stats: Pick<EvalStats, 'n' | 'actBandPrecision'>,
   evalReportPath: string,
   cacheHits = 0,
+  deviation: DeviationStats | null = null,
+  date?: string,
 ): PromotionSummary {
   const bar = promotionCorpusBar(definition.riskClass);
-  const met = promotionSatisfies(definition.riskClass, {
-    path: 'corpus',
-    n: stats.n,
-    ...(cacheHits > 0 ? { cacheHits } : {}),
-    ...(stats.actBandPrecision !== null ? { actBandPrecision: stats.actBandPrecision } : {}),
-  });
+  const devBar = definition.deviationBar;
+  const met = promotionSatisfies(
+    definition.riskClass,
+    {
+      path: 'corpus',
+      n: stats.n,
+      ...(cacheHits > 0 ? { cacheHits } : {}),
+      ...(stats.actBandPrecision !== null ? { actBandPrecision: stats.actBandPrecision } : {}),
+      ...(deviation ? { deviationN: deviation.n } : {}),
+      ...(deviation && deviation.accuracy !== null
+        ? { deviationAccuracy: deviation.accuracy }
+        : {}),
+    },
+    devBar,
+  );
   const pct = Math.round(bar.minActBandPrecision * 100);
   const bits = [
     ...(cacheHits > 0
@@ -424,6 +537,11 @@ export function buildPromotion(
     stats.actBandPrecision === null
       ? 'no items in the act band (needs act-band precision >= ' + `${pct}%)`
       : `act-band precision ${stats.actBandPrecision} (needs >= ${bar.minActBandPrecision})`,
+    ...(devBar
+      ? [
+          `deviation set n=${deviation?.n ?? 0} (needs >= ${devBar.minN}), accuracy ${deviation?.accuracy ?? 'n/a'} (needs >= ${devBar.minAccuracy})`,
+        ]
+      : []),
   ];
   const tail =
     definition.riskClass === 'relax'
@@ -442,6 +560,11 @@ export function buildPromotion(
     lines.push(`        actBandPrecision: ${stats.actBandPrecision}`);
   }
   if (cacheHits > 0) lines.push(`        cacheHits: ${cacheHits}`);
+  if (devBar && deviation) {
+    lines.push(`        deviationN: ${deviation.n}`);
+    if (deviation.accuracy !== null) lines.push(`        deviationAccuracy: ${deviation.accuracy}`);
+    if (date) lines.push(`        promotedAt: '${date}'`);
+  }
   lines.push(`        evalReport: ${evalReportPath}`);
   return {
     key,

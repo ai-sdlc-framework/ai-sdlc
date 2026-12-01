@@ -7,6 +7,7 @@ import { decisionReversibilityDefinition } from './decision-reversibility.js';
 import { decisionStageBSignalsDefinition } from './decision-stage-b-signals.js';
 import { estimateClassDefinition } from './estimate-class.js';
 import { findingGroundingJudgment } from './finding-grounding.js';
+import { operatorQuestionAutoAnswerDefinition } from './operator-question-auto-answer.js';
 
 export * from './ac-coverage.js';
 export * from './common.js';
@@ -16,6 +17,7 @@ export * from './decision-reversibility.js';
 export * from './decision-stage-b-signals.js';
 export * from './estimate-class.js';
 export * from './finding-grounding.js';
+export * from './operator-question-auto-answer.js';
 
 /** The judgments that replace the Decision and estimation heuristics (RFC-0049 Group A). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,7 +29,13 @@ export const DECISION_ESTIMATION_JUDGMENTS: readonly JudgmentDefinition<any, any
   estimateClassDefinition,
 ];
 
-for (const def of DECISION_ESTIMATION_JUDGMENTS) {
+/** Group D (amendment of 2026-11-26): answers an operator question in place, shadow until promoted. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const OPERATOR_QUESTION_JUDGMENTS: readonly JudgmentDefinition<any, any>[] = [
+  operatorQuestionAutoAnswerDefinition,
+];
+
+for (const def of [...DECISION_ESTIMATION_JUDGMENTS, ...OPERATOR_QUESTION_JUDGMENTS]) {
   if (!getJudgmentDefinition(def.id)) registerJudgmentDefinition(def);
 }
 

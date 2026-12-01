@@ -30,6 +30,10 @@ export interface JudgmentLogEntry {
   cacheHit: boolean;
   /** Why the cache was not read (`enforce`), when recorded. */
   cacheMissReason: string | null;
+  /** Why an `enforce` judgment ran as `shadow`, when recorded. */
+  downgradeReason: string | null;
+  /** Caller id of the thing judged (the question-gate `questionId`), when recorded. */
+  subjectId: string | null;
 }
 
 export interface ReadJudgmentLogOptions {
@@ -81,6 +85,8 @@ function parseEntry(line: string): JudgmentLogEntry | undefined {
     latencyMs: typeof raw.latencyMs === 'number' ? raw.latencyMs : null,
     cacheHit: raw.cacheHit === true,
     cacheMissReason: str(raw.cacheMissReason),
+    downgradeReason: str(raw.downgradeReason),
+    subjectId: str(raw.subjectId),
   };
 }
 

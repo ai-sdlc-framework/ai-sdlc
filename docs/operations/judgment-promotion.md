@@ -223,6 +223,40 @@ for a `relax` judgment.
 
 ---
 
+## `operator-question.auto-answer` (RFC-0049 Group D, OQ-8 to OQ-10)
+
+This judgment answers an operator `AskUserQuestion` in place, so its bar is higher than
+the `relax` bar alone (AISDLC-1445). Until it is promoted it runs in `shadow`: the
+question gate asks it about every question that reaches the operator, logs the
+prediction under the gate's `questionId`, and the question is asked as today.
+
+- **Labels.** The PostToolUse hook `hooks/question-label.js` reads the operator's answer
+  and appends a `check: label` record to `.ai-sdlc/artifacts/_question-gate/` under the
+  same `questionId`, with the recommended option the gate logged and `deviation: true`
+  when the answer differs from it. An "Other" free-text answer is `label: unknown`,
+  `deviation: true`; a dismissed question is `unlabelled`. Class-(c) questions and RFC
+  Open Questions never reach the provider.
+- **Corpus.** `cli-judgment question-corpus --out corpus.jsonl` joins predictions to
+  labels. Only labels at least 28 days old count.
+- **Eval.** `cli-judgment eval operator-question.auto-answer --corpus corpus.jsonl`
+  reports act-band precision, coverage (the share it would have answered), the
+  confusion against the operator's answers and the deviation set. The report is MET
+  only with n >= 50, act-band precision >= 0.95 and accuracy >= 0.80 on >= 20
+  deviation labels; an answer counts as correct on a deviation only when the judgment
+  answered with the operator's own option. The promotion snippet carries
+  `deviationN`, `deviationAccuracy` and `promotedAt`; the runtime refuses a record
+  without them. There is no override path.
+- **Runtime conditions.** Even with the record, `enforce` runs as `shadow` with the
+  reason logged when the session's `AI_SDLC_HIERARCHY_ROLE` is not `planner`
+  (`not-planner-session`), when no operator digest was delivered in the last 26 hours
+  (`digest-not-delivered`), or when more than 2 of the last 20 enforced answers since
+  `promotedAt` were reversed (`veto-rate-demoted`; write a new promotion record to
+  reset it).
+- **Effect.** An enforced answer is written first as a class (a) decision answered
+  `--by judgment:<provider>@<model>` with the probability in the rationale; the
+  operator reverses it with `cli-decisions answer DEC-NNNN <other option>`. When the
+  record cannot be written, the operator is asked.
+
 ## Rollback
 
 Set the judgment's mode back to `shadow` in `.ai-sdlc/judgment-config.yaml` and merge.

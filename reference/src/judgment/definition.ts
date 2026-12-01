@@ -59,6 +59,26 @@ export interface JudgmentDefinition<I, D> {
   reducingOutcomes?: readonly string[];
   /** Name of the capability this judgment serves. */
   capabilityId?: string;
+  /**
+   * Inputs the judgment must never be asked about. Returns the reason, which the
+   * runtime returns as `abstain(<reason>)` before any provider call; undefined
+   * lets the evaluation proceed. Pure.
+   */
+  precheck?(input: I): string | undefined;
+  /**
+   * When true, `enforce` also needs the caller's `enforceGuard` to clear; a
+   * caller that supplies none runs the judgment as `shadow` (fails closed).
+   */
+  requiresEnforceGuard?: boolean;
+  /**
+   * Promotion conditions beyond the `riskClass` corpus bar (RFC-0049 OQ-8): a
+   * deviation set of at least `minN` labels scored at `minAccuracy` or better.
+   */
+  deviationBar?: { minN: number; minAccuracy: number };
+  /** Labels younger than this many days are not scored by `cli-judgment eval` (OQ-8). */
+  labelMinAgeDays?: number;
+  /** True when a labelled item belongs to the deviation set; required with `deviationBar`. */
+  isDeviation?(input: I, label: unknown): boolean;
   /** Pure: selects only the fields the questions need. Must not truncate. */
   buildState(input: I): JsonValue;
   questions(input: I): Record<string, JudgmentQuestion>;

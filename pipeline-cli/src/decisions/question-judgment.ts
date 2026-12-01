@@ -12,6 +12,11 @@
  *  - check 3, `decision.reversibility`: is it a class (a)/(b) decision the
  *    session may take itself?
  *
+ * Then, when neither check denies, `operator-question.auto-answer` (AISDLC-1445,
+ * Group D) predicts the operator's answer. It is in `shadow`: the prediction is
+ * logged under the gate's `questionId`, so the PostToolUse label hook's record of
+ * the operator's actual answer can be joined to it (`cli-judgment question-corpus`).
+ *
  * Both judgments are in `shadow` until their promotion record exists, so the
  * evaluator returns `abstain` for them. The answers still come back in the
  * evaluation record, and the outcome the definition would have composed is
@@ -29,6 +34,9 @@ import {
   decisionDuplicateDefinition,
   decisionReversibilityDefinition,
   evaluateJudgment,
+  operatorQuestionAutoAnswerDefinition,
+  type AutoAnswerDecision,
+  type OperatorQuestionInput,
   type EvaluateJudgmentContext,
   type JudgmentDefinition,
   type JudgmentEvaluationRecord,
@@ -74,6 +82,16 @@ export interface QuestionJudgment {
   duplicate?: QuestionCheckResult<{ duplicateOf: string | null }> & { match?: DuplicateMatch };
   /** Absent when the caller skipped it (a class-(c) question). */
   reversibility?: QuestionCheckResult<'reversible' | 'one-way' | 'unknown'>;
+  /** Absent when no auto-answer input was given or a check denied the question. */
+  autoAnswer?: QuestionCheckResult<AutoAnswerDecision> & {
+    /** The class (a) decision an enforced answer was recorded as. */
+    decisionId?: string;
+  };
+}
+
+/** The auto-answer request: the judgment input plus the gate's question id. */
+export interface AutoAnswerRequest extends Omit<OperatorQuestionInput, 'decisions'> {
+  questionId: string;
 }
 
 export interface JudgeQuestionOptions {
@@ -81,6 +99,19 @@ export interface JudgeQuestionOptions {
   sourceKind?: string;
   /** Skip check 3 (the gate never lets check 3 deny a class-(c) question). */
   skipReversibility?: boolean;
+  /** Ask `operator-question.auto-answer` too (AISDLC-1445). */
+  autoAnswer?: AutoAnswerRequest;
+  /** The runtime's enforce guard for the auto-answer judgment. */
+  enforceGuard?: EvaluateJudgmentContext['enforceGuard'];
+  /**
+   * Record an enforced answer as a decision; returns its id. Called before the
+   * answer is returned. A throw turns the answer into an abstain (the operator is asked).
+   */
+  recordAnswer?: (
+    req: AutoAnswerRequest,
+    d: AutoAnswerDecision,
+    providerModelKey: string,
+  ) => string;
 }
 
 /**
@@ -116,6 +147,7 @@ async function evaluateCapturing<I, D>(
   input: I,
   ctx: EvaluateJudgmentContext,
   sourceKind: string | undefined,
+  onRecord?: (rec: JudgmentEvaluationRecord) => void,
 ): Promise<QuestionCheckResult<D>> {
   let rec: JudgmentEvaluationRecord | undefined;
   const outcome = await evaluateJudgment(definition, input, {
@@ -123,6 +155,7 @@ async function evaluateCapturing<I, D>(
     ...(sourceKind ? { sourceKind } : {}),
     sinks: [...(ctx.sinks ?? []), { record: (r) => void (rec = r) }],
   });
+  if (rec && onRecord) onRecord(rec);
   const result: QuestionCheckResult<D> = {
     judgmentId: definition.id,
     mode: rec?.mode ?? 'off',
@@ -208,5 +241,42 @@ export async function judgeOperatorQuestion(
       : duplicate;
   }
   if (reversibility) out.reversibility = reversibility;
+
+  // The auto-answer judgment runs only for a question the checks let through.
+  const denied =
+    (duplicate?.outcome === 'act' && duplicate.mode === 'enforce' && !!out.duplicate?.match) ||
+    (reversibility?.outcome === 'act' &&
+      reversibility.mode === 'enforce' &&
+      reversibility.decision !== 'unknown');
+  if (opts.autoAnswer && !denied) {
+    const { questionId, ...rest } = opts.autoAnswer;
+    const input: OperatorQuestionInput = {
+      ...rest,
+      decisions: shortlist.map((c) => ({ id: c.id, summary: c.summary })),
+    };
+    const captured: { key?: string | null } = {};
+    const auto = await evaluateCapturing(
+      operatorQuestionAutoAnswerDefinition,
+      input,
+      {
+        ...ctx,
+        subjectId: questionId,
+        ...(opts.enforceGuard ? { enforceGuard: opts.enforceGuard } : {}),
+      },
+      opts.sourceKind,
+      (r) => void (captured.key = r.providerModelKey),
+    );
+    out.autoAnswer = auto;
+    if (auto.outcome === 'act' && auto.decision) {
+      try {
+        if (!opts.recordAnswer || !captured.key) throw new Error('no decision recorder');
+        out.autoAnswer.decisionId = opts.recordAnswer(opts.autoAnswer, auto.decision, captured.key);
+      } catch {
+        // No record, no answer: the operator is asked.
+        out.autoAnswer = { ...auto, outcome: 'abstain', reason: 'record-failed' };
+        delete out.autoAnswer.decision;
+      }
+    }
+  }
   return out;
 }

@@ -62,6 +62,8 @@ export interface JudgmentEvaluationRecord {
   /** What the existing (pre-judgment) path decided, supplied by the caller. */
   incumbent?: unknown;
   sourceKind?: string;
+  /** Caller id of the thing judged (the question-gate `questionId`), so a label can be joined later. */
+  subjectId?: string;
   /** Set when a provider was configured but could not be used. */
   providerUnavailableReason?: string;
   taskId?: string;
@@ -91,6 +93,17 @@ export interface EvaluateJudgmentContext {
     outcome: CapabilityReport;
     reason?: string;
   }) => void;
+  /** Caller id of the thing judged; logged so a later label can be joined to the prediction. */
+  subjectId?: string;
+  /**
+   * Extra conditions an `enforce` evaluation must meet, for a definition that
+   * declares `requiresEnforceGuard`. Returns the downgrade reason, or undefined
+   * to allow `enforce`. Absent or throwing means `shadow`.
+   */
+  enforceGuard?: (info: {
+    providerModelKey: string;
+    promotion?: PromotionRecord;
+  }) => string | undefined;
   /** Clock for tests. */
   now?: () => Date;
 }
@@ -127,16 +140,25 @@ export function promotionCorpusBar(riskClass: JudgmentDefinition<unknown, unknow
   return { minN: CORPUS_MIN_N, minActBandPrecision: riskClass === 'relax' ? 0.95 : 0.9 };
 }
 
-/** Whether a promotion record satisfies the bar for a risk class (RFC section 8). */
+/**
+ * Whether a promotion record satisfies the bar for a risk class (RFC section 8),
+ * plus the definition's deviation bar when it declares one (OQ-8).
+ */
 export function promotionSatisfies(
   riskClass: JudgmentDefinition<unknown, unknown>['riskClass'],
   record: PromotionRecord | undefined,
+  deviationBar?: JudgmentDefinition<unknown, unknown>['deviationBar'],
 ): boolean {
   if (!record) return false;
   if (record.path === 'corpus') {
     const bar = promotionCorpusBar(riskClass);
     return (
       !(typeof record.cacheHits === 'number' && record.cacheHits > 0) &&
+      (!deviationBar ||
+        (typeof record.deviationN === 'number' &&
+          record.deviationN >= deviationBar.minN &&
+          typeof record.deviationAccuracy === 'number' &&
+          record.deviationAccuracy >= deviationBar.minAccuracy)) &&
       typeof record.n === 'number' &&
       record.n >= bar.minN &&
       typeof record.actBandPrecision === 'number' &&
@@ -144,7 +166,12 @@ export function promotionSatisfies(
     );
   }
   if (record.path === 'override') {
-    return riskClass !== 'relax' && !!record.evidence && record.evidence.trim().length > 0;
+    return (
+      riskClass !== 'relax' &&
+      !deviationBar &&
+      !!record.evidence &&
+      record.evidence.trim().length > 0
+    );
   }
   return false;
 }
@@ -163,7 +190,9 @@ function enforceDowngradeReason(
   const settings = config.judgments[definition.id];
   const thresholds = settings?.thresholds[key];
   if (!thresholds || Object.keys(thresholds).length === 0) return 'no-thresholds';
-  if (!promotionSatisfies(definition.riskClass, settings.promotion[key])) return 'no-promotion';
+  if (!promotionSatisfies(definition.riskClass, settings.promotion[key], definition.deviationBar)) {
+    return 'no-promotion';
+  }
   return undefined;
 }
 
@@ -301,6 +330,7 @@ export async function evaluateJudgment<I, D>(
     ...(ctx.incumbent !== undefined ? { incumbent: ctx.incumbent } : {}),
     ...(ctx.sourceKind ? { sourceKind: ctx.sourceKind } : {}),
     ...(ctx.taskId ? { taskId: ctx.taskId } : {}),
+    ...(ctx.subjectId ? { subjectId: ctx.subjectId } : {}),
   };
   let report: CapabilityReport = 'degraded';
 
@@ -340,6 +370,16 @@ export async function evaluateJudgment<I, D>(
     const configuredMode: JudgmentMode = settings?.mode ?? config.defaults.mode;
     rec.mode = configuredMode;
     if (!config.provider || configuredMode === 'off') return await abstain('disabled');
+    if (definition.precheck) {
+      // An excluded input never reaches the provider, in any mode.
+      let excluded: string | undefined;
+      try {
+        excluded = definition.precheck(input);
+      } catch {
+        return await abstain('definition-error');
+      }
+      if (excluded) return await abstain(excluded);
+    }
 
     const provider = ctx.getProvider
       ? ctx.getProvider(config.provider)
@@ -372,7 +412,16 @@ export async function evaluateJudgment<I, D>(
 
     let mode = configuredMode;
     if (configuredMode === 'enforce') {
-      const reason = enforceDowngradeReason(definition, config, provider, key, model);
+      let reason = enforceDowngradeReason(definition, config, provider, key, model);
+      if (!reason && definition.requiresEnforceGuard) {
+        try {
+          reason = ctx.enforceGuard
+            ? ctx.enforceGuard({ providerModelKey: key, promotion: settings?.promotion[key] })
+            : 'enforce-guard-missing';
+        } catch {
+          reason = 'enforce-guard-error';
+        }
+      }
       if (reason) {
         mode = 'shadow';
         rec.mode = 'shadow';
