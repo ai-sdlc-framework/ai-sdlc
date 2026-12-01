@@ -234,6 +234,7 @@ import {
   type ReconcilePr,
 } from '../hierarchy/reconcile.js';
 import { autoEnqueueFiled, readTaskOnMain } from '../hierarchy/filing-enqueue.js';
+import { readBlockedPaths } from '../hierarchy/auto-brief.js';
 import { commentLandedIssues } from '../hierarchy/landed-issue-comments.js';
 import { createPlannerNotifier } from '../hierarchy/planner-notify.js';
 import {
@@ -597,6 +598,8 @@ export async function runDispatchCli(
           enqueueFiled: (pr, headBranch) =>
             autoEnqueueFiled(boardDir, pr, headBranch, {
               readTaskOnMain: (id) => readTaskOnMain(systemRun(), cwd, id),
+              blockedPaths: readBlockedPaths(cwd),
+              log: (line) => process.stderr.write(`${line}\n`),
               enqueue: (entries) =>
                 enqueueTasks(boardDir, entries, {
                   baseSha: resolveBaseSha(cwd),

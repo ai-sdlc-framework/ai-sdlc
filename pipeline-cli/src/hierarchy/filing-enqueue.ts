@@ -4,12 +4,12 @@
  * board is enqueued from that brief on the tick, so it does not wait for a planner wake.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { isOnBoard } from '../dispatch/board.js';
 import type { EnqueueEntry } from '../dispatch/enqueue.js';
-import { readDispatchFacts } from './auto-brief.js';
+import { blockedOnlyLine, blockedOnlyPaths, readDispatchFacts } from './auto-brief.js';
 import { parseBrief } from './brief-format.js';
 import { briefToEnqueueEntries } from './dispatch-loop.js';
 import { FILE_BRANCH_PREFIX } from './filing-branches.js';
@@ -21,6 +21,22 @@ export interface FilingEnqueueDeps {
   readTaskOnMain: (taskId: string) => string | undefined;
   /** Enqueue the entries on the board (all-or-nothing). */
   enqueue: (entries: EnqueueEntry[]) => void;
+  /** AISDLC-1482: `blockedPaths` of the repository's agent-role.yaml; absent means none. */
+  blockedPaths?: readonly string[];
+  /** AISDLC-1482: where the one skip line for an all-blocked task goes. */
+  log?: (line: string) => void;
+}
+
+/** Marker directory recording that an all-blocked task's skip was already logged. */
+const BLOCKED_SKIP_DIR = 'blocked-only-skips';
+
+/** Log the all-blocked skip of `taskId` once per board; later calls are silent. */
+function logBlockedOnce(boardDir: string, taskId: string, line: string, deps: FilingEnqueueDeps) {
+  const marker = path.join(boardDir, BLOCKED_SKIP_DIR, taskId.toLowerCase());
+  if (existsSync(marker)) return;
+  mkdirSync(path.dirname(marker), { recursive: true });
+  writeFileSync(marker, `${line}\n`);
+  deps.log?.(line);
 }
 
 /** Task id named by a `ai-sdlc/file-<id>` branch, or undefined for any other branch. */
@@ -32,8 +48,8 @@ export function filedTaskIdFrom(headBranch: string | undefined): string | undefi
 
 /**
  * Enqueue the task a landed filing PR created. Returns the one planner line when it enqueued,
- * undefined when it left the task alone (no brief, not eligible, already on the board, or an
- * enqueue refusal).
+ * undefined when it left the task alone (no brief, not eligible, every referenced path blocked,
+ * already on the board, or an enqueue refusal).
  */
 export function autoEnqueueFiled(
   boardDir: string,
@@ -49,6 +65,11 @@ export function autoEnqueueFiled(
   try {
     const raw = deps.readTaskOnMain(taskId);
     if (raw === undefined || !readDispatchFacts(raw)?.eligible) return undefined;
+    const blocked = blockedOnlyPaths(raw, deps.blockedPaths ?? []);
+    if (blocked) {
+      logBlockedOnce(boardDir, taskId, blockedOnlyLine(taskId, blocked), deps);
+      return undefined;
+    }
     if (isOnBoard(boardDir, taskId)) return undefined;
     const entries = briefToEnqueueEntries(parseBrief(readFileSync(briefPath, 'utf8'))).filter(
       (e) => e.taskId === taskId,

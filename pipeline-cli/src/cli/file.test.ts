@@ -345,6 +345,43 @@ describe('cli-file', () => {
       expect(existsSync(briefPath())).toBe(false);
     });
 
+    it('writes none for a task whose every path is blocked, prints why, still opens the PR (AISDLC-1482)', () => {
+      mkdirSync(join(repo, '.ai-sdlc'), { recursive: true });
+      writeFileSync(
+        join(repo, '.ai-sdlc/agent-role.yaml'),
+        "spec:\n  constraints:\n    blockedPaths:\n      - '.ai-sdlc/reviews/**'\n      - 'scripts/verify-attestation.mjs'\n",
+      );
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const r = fileTask(
+          repo,
+          writeFm(
+            'references:\n  - .ai-sdlc/reviews/a/b.json\ncreates:\n  - scripts/verify-attestation.mjs\n',
+          ),
+          { pr: true },
+          deps,
+        );
+        expect(r.branch).toBe('ai-sdlc/file-aisdlc-900');
+        expect(existsSync(briefPath())).toBe(false);
+        const line = err.mock.calls
+          .map((c) => String(c[0]))
+          .find((l) => l.includes('blockedPaths'));
+        expect(line).toContain('AISDLC-900');
+        expect(line).toContain('.ai-sdlc/reviews/a/b.json, scripts/verify-attestation.mjs');
+        expect(line).toContain('dispatchable: false');
+        sh(remote, 'branch', '-D', 'ai-sdlc/file-aisdlc-900');
+        fileTask(
+          repo,
+          writeFm('references:\n  - .ai-sdlc/reviews/a/b.json\n  - docs/x.md\n'),
+          { pr: true },
+          deps,
+        );
+        expect(existsSync(briefPath())).toBe(true);
+      } finally {
+        err.mockRestore();
+      }
+    });
+
     it('writes none for dispatchable: false or blocked.reason', () => {
       fileTask(repo, writeFm('dispatchable: false\n'), { pr: true }, deps);
       expect(existsSync(briefPath())).toBe(false);

@@ -651,6 +651,18 @@ cli-hierarchy brief --rfc RFC-0051 --notify
 
 **Auto-enqueue of a landed filing (AISDLC-1242).** When a `cli-file` filing PR (`ai-sdlc/file-<id>`) merges, the next reconcile tick enqueues the task from its one-task brief `tasks-<id>.md` (wave and priority from the brief) and types one line into the planner session: `auto-enqueued <id> from tasks-<id>.md (filing #<pr> landed)`. A `dispatchable: false` or blocked task, an `--update` filing and a task already on the board are left alone with no line; `brief --notify` remains for multi-task briefs.
 
+**All-blocked tasks are never briefed or enqueued (AISDLC-1482).** When a task's `references`
+plus `creates` is non-empty and every entry matches a `constraints.blockedPaths` glob in
+`.ai-sdlc/agent-role.yaml` (matched like the `enforce-blocked-actions` hook: `**` crosses
+directories, `*` stays within a segment, case-insensitive), no executor may make any of its
+change. `cli-file task --pr` then writes no auto-brief and prints one line naming the task, the
+matched paths and the next step (add `dispatchable: false`, or route the change to the operator);
+the filing PR is still opened. Auto-enqueue leaves such a task off the board even when a
+hand-written one-task brief exists, and logs the same line once to stderr (a marker under
+`.ai-sdlc/dispatch/blocked-only-skips/` keeps it from repeating). A task with at least one path
+outside `blockedPaths`, or with no references, is briefed and enqueued as before: the executor does
+the allowed part and escalates the rest. There is no per-task blockedPaths exemption.
+
 **Local filing branch (AISDLC-1221).** After a successful push and `gh pr create`, `cli-file --pr`
 removes the `.worktrees/file-<id>` worktree and the local `ai-sdlc/file-<id>` branch it created, so
 a later filing for the same id (`cli-decisions add` then `answer`) is not refused. The remote

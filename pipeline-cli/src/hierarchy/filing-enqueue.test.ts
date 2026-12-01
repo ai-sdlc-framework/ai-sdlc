@@ -160,3 +160,40 @@ describe('reconcile auto-enqueue (AISDLC-1242)', () => {
     expect(report.acted.some((a) => a.action === 'auto-enqueue')).toBe(true);
   });
 });
+
+describe('autoEnqueueFiled and blockedPaths (AISDLC-1482)', () => {
+  const blockedTask = taskFile(
+    'references:\n  - .ai-sdlc/reviews/x/y.json\ncreates:\n  - scripts/verify-attestation.mjs\n',
+  );
+  const blockedPaths = ['.ai-sdlc/reviews/**', 'scripts/verify-attestation.mjs', 'gh pr merge*'];
+
+  it('does not enqueue an all-blocked task even with a brief, and logs the reason once', () => {
+    writeBrief();
+    const enqueue = vi.fn();
+    const log = vi.fn();
+    const deps = { readTaskOnMain: () => blockedTask, enqueue, blockedPaths, log };
+    expect(autoEnqueueFiled(board, 1, 'ai-sdlc/file-aisdlc-9', deps)).toBeUndefined();
+    expect(autoEnqueueFiled(board, 1, 'ai-sdlc/file-aisdlc-9', deps)).toBeUndefined();
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log.mock.calls[0]![0]).toContain('AISDLC-9');
+    expect(log.mock.calls[0]![0]).toContain(
+      '.ai-sdlc/reviews/x/y.json, scripts/verify-attestation.mjs',
+    );
+    expect(log.mock.calls[0]![0]).toContain('dispatchable: false');
+  });
+
+  it('still enqueues a task with one path outside blockedPaths', () => {
+    writeBrief();
+    const enqueue = vi.fn();
+    const raw = taskFile('references:\n  - .ai-sdlc/reviews/x.json\n  - docs/a.md\n');
+    expect(
+      autoEnqueueFiled(board, 1, 'ai-sdlc/file-aisdlc-9', {
+        readTaskOnMain: () => raw,
+        enqueue,
+        blockedPaths,
+      }),
+    ).toBeDefined();
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+});
