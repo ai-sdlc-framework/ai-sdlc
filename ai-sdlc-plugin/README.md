@@ -191,10 +191,14 @@ the next time a session actually starts. Two things can additionally mask this:
   pin bump applied while a session is already running won't take effect until you reload or
   start a new session.
 
-**Recovery — force a clean re-resolve on demand:**
+**Recovery — force a clean re-resolve on demand.** Run this from your project directory in
+any terminal. `CLAUDE_PLUGIN_ROOT` is not set in your own shell, so the first line looks up the
+install Claude Code uses for this project in `~/.claude/plugins/installed_plugins.json` (the
+same lookup as the command preamble above):
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/install-runtime-deps.sh" "$CLAUDE_PLUGIN_ROOT" --force
+PLUGIN_DIR="$(node -e 'const f=require("fs"),p=require("path"),r=(d)=>{try{return f.realpathSync(d)}catch(e){return d}};try{const g=JSON.parse(f.readFileSync(p.join(require("os").homedir(),".claude/plugins/installed_plugins.json"))).plugins,s=[];for(const k in g)if(k.startsWith("ai-sdlc@"))s.push(...g[k]);const o=[];for(let d=process.cwd(),u;u!==d;d=p.dirname(d)){u=d;for(const e of s)if(e.scope!="user"&&e.scope!="managed"&&e.projectPath&&r(e.projectPath)==d)o.push(e)}for(const e of s)if(e.scope=="user")o.push(e);console.log(o.find((e)=>f.existsSync(e.installPath)).installPath)}catch(e){}' 2>/dev/null)"
+bash "${PLUGIN_DIR:?ai-sdlc plugin not found in ~/.claude/plugins/installed_plugins.json}/scripts/install-runtime-deps.sh" "$PLUGIN_DIR" --force
 ```
 
 `--force` (alias `--reinstall`) unconditionally removes every managed `@ai-sdlc/*`

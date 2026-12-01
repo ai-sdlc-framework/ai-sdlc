@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1393
 title: "The plugin README recovery command works in the operator's own shell"
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23'
 labels:

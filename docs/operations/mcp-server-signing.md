@@ -151,10 +151,12 @@ node scripts/verify-mcp-tarball.mjs \
   Run: git -C "$CLAUDE_PLUGIN_ROOT" pull --ff-only  to refresh.
 ```
 
-The signed envelope was not committed. Recovery:
+The signed envelope was not committed. Recovery: `CLAUDE_PLUGIN_ROOT` is not set in your own
+shell, so set `PLUGIN_DIR` to the plugin install directory first (the `PLUGIN_DIR=` line of the
+recovery command in [`ai-sdlc-plugin/README.md`](../../ai-sdlc-plugin/README.md) finds it), then:
 
 ```bash
-git -C "$CLAUDE_PLUGIN_ROOT" pull --ff-only
+git -C "$PLUGIN_DIR" pull --ff-only
 ```
 
 If still missing, run the manual sign step above.
@@ -197,7 +199,7 @@ The envelope was signed by a key not in `trusted-reviewers.yaml`. Recovery:
    ```
 2. If the key was rotated, fetch the new envelope signed by the current key:
    ```bash
-   git -C "$CLAUDE_PLUGIN_ROOT" pull --ff-only
+   git -C "$PLUGIN_DIR" pull --ff-only  # PLUGIN_DIR as in "Envelope missing" above
    ```
 3. If you believe this is a false positive, open an issue at
    https://github.com/ai-sdlc-framework/ai-sdlc/issues.

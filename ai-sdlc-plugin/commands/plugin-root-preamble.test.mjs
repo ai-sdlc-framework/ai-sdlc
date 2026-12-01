@@ -189,3 +189,62 @@ describe('AISDLC-1367 plugin root through substituted text', () => {
     assert.doesNotMatch(sh, /always injected|always set by Claude Code/);
   });
 });
+
+describe('AISDLC-1393 operator-run commands never read CLAUDE_PLUGIN_ROOT', () => {
+  const ROOT = join(DIR, '..', '..');
+  const README = join(DIR, '..', 'README.md');
+  const SHELL_FENCE = /^ *```(?:bash|sh|shell|zsh|console)[^\n]*\n([\s\S]*?)^ *```/gm;
+  // Claude Code sets the variable only for hook and plugin processes; an operator's shell
+  // never has it. The plugin-root preamble is a command-body template, not operator-run.
+  const PREAMBLE_RE = /^# >>> plugin-root preamble[\s\S]*?^# <<< plugin-root preamble$/gm;
+  const USES_VAR = /\$\{?CLAUDE_PLUGIN_ROOT\b/;
+
+  function markdownUnder(dir) {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? markdownUnder(join(dir, e.name))
+        : e.name.endsWith('.md')
+          ? [join(dir, e.name)]
+          : [],
+    );
+  }
+
+  function offenders(body) {
+    return [...body.matchAll(SHELL_FENCE)]
+      .map((m) => m[1].replace(PREAMBLE_RE, ''))
+      .flatMap((block) => block.split('\n').filter((l) => USES_VAR.test(l)));
+  }
+
+  it('flags a fenced shell block that expands $CLAUDE_PLUGIN_ROOT', () => {
+    assert.equal(offenders('```bash\nbash "$CLAUDE_PLUGIN_ROOT/x.sh"\n```\n').length, 1);
+    assert.equal(offenders('```sh\necho ${CLAUDE_PLUGIN_ROOT}/x\n```\n').length, 1);
+    assert.equal(offenders('```json\n{"a": "${CLAUDE_PLUGIN_ROOT}/x"}\n```\n').length, 0);
+  });
+
+  it('no fenced shell block in the plugin README or docs/ uses it', () => {
+    for (const file of [README, ...markdownUnder(join(ROOT, 'docs'))]) {
+      assert.deepEqual(offenders(readFileSync(file, 'utf8')), [], file);
+    }
+  });
+
+  it('the README recovery command reaches install-runtime-deps.sh from a plain terminal', () => {
+    const readme = readFileSync(README, 'utf8');
+    const block = [...readme.matchAll(SHELL_FENCE)]
+      .map((m) => m[1])
+      .find((b) => b.includes('install-runtime-deps.sh') && b.includes('--force'));
+    assert.ok(block, 'recovery block present');
+    const plugin = join(tmp(), 'ai-sdlc-plugin');
+    mkdirSync(join(plugin, 'scripts'), { recursive: true });
+    writeFileSync(join(plugin, 'scripts/install-runtime-deps.sh'), 'echo "REACHED $*"\n');
+    const cwd = tmp();
+    const home = tmp();
+    registry(home, [{ scope: 'project', projectPath: cwd, installPath: plugin }]);
+    const r = spawnSync('bash', ['-c', block], {
+      cwd,
+      env: { PATH: process.env.PATH, HOME: home },
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), `REACHED ${plugin} --force`);
+  });
+});
