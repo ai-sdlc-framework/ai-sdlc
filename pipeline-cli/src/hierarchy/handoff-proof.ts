@@ -26,20 +26,21 @@ import {
 } from '../decisions/event-log.js';
 import { listDecisions } from '../decisions/projection.js';
 import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
-import { HANDOFF_BEGIN, HANDOFF_END, handoffPath, newestPlannerHandoff } from './handoff.js';
+import {
+  handoffMarkerProblems,
+  handoffPath,
+  newestPlannerHandoff,
+  stripHandoffMarkers,
+} from './handoff.js';
 import { readRotateRequest, writeRotateRequest } from './rotate-request.js';
 import type { HierarchyRole } from './types.js';
 
 const RESUME_HEADING_RE = /^## RESUME HERE\b/;
 
-/** Every `## RESUME HERE` section outside the generated block, each up to the next `## ` heading. */
+/** Every `## RESUME HERE` section outside the generated blocks, each up to the next `## ` heading. */
 export function resumeBlocks(content: string): string[] {
-  const start = content.indexOf(HANDOFF_BEGIN);
-  const end = content.indexOf(HANDOFF_END);
-  const outside =
-    start !== -1 && end !== -1 && end >= start
-      ? content.slice(0, start) + '\n' + content.slice(end + HANDOFF_END.length)
-      : content;
+  // AISDLC-1490: the same marker reader as `handoff write`; every generated block is excluded.
+  const outside = stripHandoffMarkers(content).text;
   const blocks: string[] = [];
   let current: string[] | undefined;
   for (const line of outside.split('\n')) {
@@ -142,6 +143,8 @@ export interface ProofResult {
   proven: boolean;
   reason: string;
   file: string;
+  /** AISDLC-1490: extra generated blocks and unpaired markers, each with its line; the next `handoff write` repairs them. */
+  markerProblems?: string[];
 }
 
 /** {@link handoffWrittenSince} with the reason a proof failed. */
@@ -165,21 +168,24 @@ export function checkHandoffProof(
   }
   if (!existsSync(file)) return { proven: false, reason: 'the handoff file does not exist', file };
   const content = readOrEmpty(file);
+  const problems = handoffMarkerProblems(content);
+  const result = (proven: boolean, reason: string): ProofResult => ({
+    proven,
+    reason,
+    file,
+    ...(problems.length ? { markerProblems: problems } : {}),
+  });
   const count = resumeBlocks(content).length;
   if (count !== 1) {
-    return {
-      proven: false,
-      reason: `the handoff holds ${count} RESUME HERE blocks, not one`,
-      file,
-    };
+    return result(false, `the handoff holds ${count} RESUME HERE blocks, not one`);
   }
   if (resumeHash(content) === request.resumeHash) {
-    return { proven: false, reason: 'the RESUME HERE block is unchanged since the request', file };
+    return result(false, 'the RESUME HERE block is unchanged since the request');
   }
   if (statSync(file).mtimeMs <= since) {
-    return { proven: false, reason: `the handoff was not modified after ${sinceIso}`, file };
+    return result(false, `the handoff was not modified after ${sinceIso}`);
   }
-  return { proven: true, reason: 'a new RESUME HERE block was written after the request', file };
+  return result(true, 'a new RESUME HERE block was written after the request');
 }
 
 /**

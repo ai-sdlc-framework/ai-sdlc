@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1490
 title: "handoff write keeps exactly one generated block and leaves RESUME HERE on its own line"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
