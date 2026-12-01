@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1465
 title: "Delete tmux pane /clear for rotation once module rotation is proven in real runs (DEC-0455 a)"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

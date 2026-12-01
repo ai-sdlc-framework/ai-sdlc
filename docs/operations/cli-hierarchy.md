@@ -771,12 +771,14 @@ consecutive ticks (the streak is kept in `operator-dispatch.state.json`):
 - any roster session, the planner included, whose measured context is over its clear threshold
   (graceful order below, AISDLC-1150).
 
-**Over-context order (AISDLC-1150, AISDLC-1448, AISDLC-1466).** A session past its threshold is
-rotated gracefully first and killed only as a last resort. The module's own rotation is gated by code,
-never by a model turn (DEC-0455 a): a session over its threshold is cleared, and its successor learns
-everything that happened before the clear. The RESUME-hash proof `handoffWrittenSince`
-(`pipeline-cli/src/hierarchy/handoff-proof.ts`, `cli-hierarchy handoff verify`) now gates only the
-dispatch tick's hard restart (steps 3 and 4); the module no longer calls `handoff mark` or `verify`.
+**Over-context order (AISDLC-1150, AISDLC-1448, AISDLC-1465, AISDLC-1466).** There is one rotation
+path: the session's own hooks module (DEC-0455 a). It is gated by code, never by a model turn: a session
+over its threshold is cleared, and its successor learns everything that happened before the clear.
+Nothing types into a pane for a rotation: no typed `/clear`, and no hard restart of an over-context
+session. When the module's rotation fails, its line in `rotations.jsonl` and the `status` alert report
+it. The RESUME-hash proof `handoffWrittenSince` (`pipeline-cli/src/hierarchy/handoff-proof.ts`,
+`cli-hierarchy handoff verify`) gates only the operator's `restart` of a session with a rotation
+request (step 4); the module no longer calls `handoff mark` or `verify`.
 
 1. **The code-run gate.** The session's own hooks module rotates at the turn boundary (also when the
    session is idle, past the 30-minute stale-turn bound or answering a `rotate` request):
@@ -802,7 +804,7 @@ dispatch tick's hard restart (steps 3 and 4); the module no longer calls `handof
    session, tokens, `handoffOk`, `clearOk`, `fallback`, `reason`) to
    `<board-dir>/log/rotations.jsonl` (AISDLC-1464, AISDLC-1466).
 2. If the session is still over threshold when the streak holds, the tick records a rotate
-   request in `rotate-requests/<session>.json` (the same record `cli-hierarchy clear <planner>`
+   request in `rotate-requests/<session>.json` (the same record `cli-hierarchy clear <name>`
    writes) and reports `requested-rotate`. A rotate request types nothing into a pane and writes nothing to a
    socket (AISDLC-1464): the tick result carries the pending requests as `rotateRequests`, and the
    dispatch hooks module sends `rotate` to each once through `$.session.send`. The target's module
@@ -810,12 +812,18 @@ dispatch tick's hard restart (steps 3 and 4); the module no longer calls `handof
    dropped (`hierarchy:unsent-control`) and never reaches the model. With no dispatch module the
    session's own threshold check rotates it. `status` shows
    `rotate requested of <name> <N> s ago` while it waits on a long turn.
-3. Only when the session is still over threshold after `ROTATE_GRACE_TICKS` (6) ticks, is not
-   `busy` (an unanswered `AskUserQuestion` counts as busy) and its handoff is proven for the current
-   request does the tick hard-restart it. Without the proof the tick files ONE
+3. When the session is still over threshold after `ROTATE_GRACE_TICKS` (6) ticks and is not
+   `busy` (an unanswered `AskUserQuestion` counts as busy), the tick files ONE
    `session-rotation:<name>` escalation in the decision catalog, appends it to `rotation.log`, raises
-   the desktop notification and reports `restart <name> (over-context): escalated` to the planner,
-   instead of restarting.
+   the desktop notification and reports `restart <name> (over-context): escalated` to the planner.
+   It never restarts an over-context session (AISDLC-1465): the restart types `/exit` into the pane,
+   and rotation types nothing.
+   **Alert.** The tick records when it first saw each session over its threshold (`overSince` in the
+   loop state). `cli-hierarchy status` prints
+   `ALERT: <name> has been over its context threshold since <iso> (<N> s) and no module rotation was
+   logged within one tick interval (300 s)` when no `rotations.jsonl` line for that session is dated at
+   or after the crossing one tick interval (`WAKE_ACTIVE_SEC`) later. A rotate request that a later
+   `rotations.jsonl` line answers is dropped by the next tick.
 4. `restart` never kills a planner, or an executor with a rotation request, whose handoff is
    unproven, nor a session waiting on an operator question; a refusal takes no restart lock. It then
    runs the equivalent of `handoff write --role <role>` for a planner or dispatch target and returns
@@ -874,37 +882,29 @@ binding is the session name, not the pid. Dispatch session only, executors only.
 
 ### `clear`
 
-Empty an executor's context from the dispatch side (AISDLC-1107). The clear is a dispatch-owned deterministic step:
-the executor's model and hooks module are not involved, there is no marker line to print, no `rotate` message, no
-request file and no acknowledgement. The verdict file under `done/` or `failed/` is the proof the task ended.
+Ask a planner's or executor's hooks module to rotate (AISDLC-1465). The module's rotation is the only one
+(RFC-0058 OQ-1, DEC-0455 a): `clear` records a rotate request in `rotate-requests/<name>.json` and types
+nothing into any pane.
 
 ```bash
-cli-hierarchy clear <name> [--settle-ms <n>]
+cli-hierarchy clear <name>
 ```
 
-| Option            | Meaning                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `--settle-ms <n>` | Ceiling for each wait for the pane prompt (default 30000, config `clear.handshakeCeilingMs`). |
+The tick result carries the pending requests as `rotateRequests`; the dispatch hooks module delivers
+`rotate` to each once through `$.session.send`. The target's module writes the handoff as code
+(`handoff write` through `$.process.run`), runs `clear` through `$.command.run` and resumes the role
+command in the fresh session (see the over-context order above). Every attempt is one line in
+`<board-dir>/log/rotations.jsonl`; the next tick drops the request once a line dated at or after it exists.
+The dispatch tick makes the same request of an executor on the tick that consumes its verdict, so each
+task starts in a fresh context. An executor that still holds a board claim defers the rotation to the end
+of its task.
 
-The sequence, the same pane driving `restart` relies on: wait until the executor's pane shows an idle prompt, type `/clear`
-and Enter, wait for the fresh prompt, type `/ai-sdlc:executor` and Enter. The dispatch tick runs it on the tick that
-consumes the verdict, so "idle after verdict" cannot persist past one tick and `status` no longer reports it.
+Refusal (exit `1`, nothing written): a name the roster cannot address. Exit `2` on a missing name.
+`clear <name>` is a dispatch-session command, checked by the same mistake guard as `tick` (not authentication).
 
-**Fallback.** When the pane shows no idle prompt, or no fresh prompt after `/clear`, within the ceiling, the command calls
-`restart <name>` (kill and relaunch), which also needs no cooperation. The result says `via: "clear"` or `via: "restart"`.
-Text sent to a roster pane by `send` or `brief --notify` is submitted with Enter after a 400 ms pause, so Claude Code does
-not read it as a paste.
-
-Refusals, each sending nothing and naming the cause (exit `1`; `2` on a malformed number or missing name):
-
-- the name is not a running roster session, or its entry is unsafe;
-- the session is not an executor;
-- an executor that holds an inflight task (its context is work in progress);
-- the tmux session was not started by `cli-hierarchy up`, or the recorded pane id is stale.
-
-`clear <name>` is a dispatch-session command, checked by the same mistake guard as `tick` (not authentication). An
-`ExecutorContextCleared` event records each clear. The over-threshold rotation (120k tokens mid-task) stays in the
-executor's hooks module and is a separate concern.
+AISDLC-1107's typed path (wait for the pane prompt, type `/clear`, type `/ai-sdlc:executor`, fall back to
+`restart`) is deleted, and so is `--settle-ms`; no `ExecutorContextCleared` event is emitted any more. The
+`clear.handshakeCeilingMs` key in `.ai-sdlc/pr-lifecycle.yaml` is still parsed and nothing acts on it.
 
 ### `escalation-file`
 
@@ -1441,7 +1441,7 @@ executor, run the unblocking playbook), and print the escalations and reports to
 JSON.
 
 ```bash
-cli-hierarchy tick [--worker <dispatch-name>] [--report-every-ms <n>] [--settle-ms <n>]
+cli-hierarchy tick [--worker <dispatch-name>] [--report-every-ms <n>]
                    [--retry-limit <n>] [--work-dir <path>]
 ```
 
@@ -1449,7 +1449,6 @@ cli-hierarchy tick [--worker <dispatch-name>] [--report-every-ms <n>] [--settle-
 | ----------------------- | --------------------------------------------------------------------------------------------- |
 | `--worker <name>`       | Optional; when given it must equal the calling session's own roster name.                     |
 | `--report-every-ms <n>` | Spacing of progress reports (default 900000).                                                 |
-| `--settle-ms <n>`       | Ceiling for each wait for the pane prompt (default 30000, config `clear.handshakeCeilingMs`). |
 | `--retry-limit <n>`     | Re-queues allowed per failed task (default 2; a larger value is refused).                     |
 | `--work-dir <path>`     | Repository root (default the current directory).                                              |
 
@@ -1686,8 +1685,8 @@ The cycle is **brief, tick, clear**:
 2. **tick.** The dispatch session runs `cli-hierarchy tick` on a schedule. Each tick ingests
    briefs into `queue/`, handles new verdicts, and returns the reports and escalations to
    send. Executors claim from `queue/` on their own.
-3. **clear.** When an executor's task reaches a verdict, the dispatch tick clears its pane from the
-   verdict file (AISDLC-1107); `clear <executor>` is the manual form of the same step.
+3. **clear.** When an executor's task reaches a verdict, the dispatch tick asks its hooks module to
+   rotate (AISDLC-1465); `clear <executor>` is the manual form of the same step.
 
 Self-clear rule: **one task per executor context**, and **the dispatch session does not clear
 itself between ticks** (the model-less host runs the tick on a timer, see [the dispatch role](#the-hierarchy-hooks-module-dispatch-role-model-less-host)).
@@ -3063,11 +3062,11 @@ saved manifest, is already queued, inflight or blocked, or has used its retries
 ### Clearing an executor
 
 ```bash
-cli-hierarchy clear <name> [--settle-ms <n>]
+cli-hierarchy clear <name>
 ```
 
-See [`clear`](#clear) for the flow, the restart fallback and the refusals. The `ExecutorContextCleared` event records each
-clear; a dispatch tick whose clear and fallback both fail reports the clear as `failed`, a blocker.
+See [`clear`](#clear) for the flow and the refusal. A dispatch tick reports the verdict's clear as `rotate-requested`,
+or `failed` when the request could not be recorded; the module's own result is its line in `rotations.jsonl`.
 
 ### Mods-driven hierarchy: tiers, floor and gaps
 
@@ -3111,8 +3110,7 @@ and dispatch keep the full set. Measured saving: not yet measured on a live laun
 
 ### Events
 
-`HierarchySessionStarted` (from `cli-hierarchy up`), `ExecutorContextCleared`,
-`DecisionRouted` (`cli-hierarchy route-decision`) and `OperatorPlaybookAction` are
+`HierarchySessionStarted` (from `cli-hierarchy up`), `DecisionRouted` (`cli-hierarchy route-decision`) and `OperatorPlaybookAction` are
 written to the orchestrator events stream.
 
 ## How `close-superseded` names the superseding PR (AISDLC-1055)

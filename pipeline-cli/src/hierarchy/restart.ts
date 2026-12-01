@@ -21,9 +21,8 @@
  * A per-session lock (AISDLC-1110) lets any roster session or the operator restart, refusing a second caller.
  */
 
-import { releaseInflight } from '../dispatch/board.js';
+import { readInflightManifest, releaseInflight } from '../dispatch/board.js';
 import { createSystemIdentity } from './caller-identity.js';
-import { holdsInflight } from './clear.js';
 import { writeHandoff } from './handoff.js';
 import { appendRotationLog, checkHandoffProof } from './handoff-proof.js';
 import { readRotateRequest } from './rotate-request.js';
@@ -209,6 +208,16 @@ function isSelfOrDescendant(
     cur = parentPid(cur);
   }
   return false;
+}
+
+/** The task the named session holds inflight, or undefined. */
+export function holdsInflight(boardDir: string, name: string): string | undefined {
+  for (const item of listInflight(boardDir)) {
+    if (item.workerId === name || readInflightManifest(boardDir, item.taskId)?.workerId === name) {
+      return item.taskId;
+    }
+  }
+  return undefined;
 }
 
 /** Block until the executor holds no claimed task; returns the task it was waiting for. */

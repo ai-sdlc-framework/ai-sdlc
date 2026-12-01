@@ -44,7 +44,7 @@ function deps(over: Partial<LoopDeps> = {}): LoopDeps {
     workerId: 'operator-dispatch',
     now: () => new Date(clock),
     enqueue: () => [],
-    clear: async (o) => ({ executor: o.executor, ok: true, settleMs: 0 }),
+    clear: async () => ({ ok: true }),
     playbook: (v) => ({ taskId: v.taskId, action: 'requeue', result: 'done', reason: 'ok' }),
     operational: new Set(['clear-executor-context', 'requeue']),
     ephemeral: {
@@ -192,7 +192,7 @@ describe('ephemeral executors in the tick', () => {
     });
     const r = await runDispatchTick(deps());
     expect(downs).toEqual([]);
-    expect(r.verdicts[0]?.clear.status).toBe('cleared');
+    expect(r.verdicts[0]?.clear.status).toBe('rotate-requested');
   });
 
   it('retries a failed down on the next tick, with no grace delay (AISDLC-1417)', async () => {

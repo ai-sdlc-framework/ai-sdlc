@@ -29,7 +29,6 @@ import type { DispatchVerdict } from '../dispatch/types.js';
 import { formatWaiting, scanUnbriefed, writeAutoBrief } from './auto-brief.js';
 import { writeEscalationFile } from './escalation-file.js';
 import { renderBriefBlock, type BriefEntry } from './brief-format.js';
-import type { ClearResult } from './clear.js';
 import {
   briefToEnqueueEntries,
   computeNextWake,
@@ -46,6 +45,8 @@ import {
 } from './dispatch-loop.js';
 import type { PlaybookOutcome } from './playbook.js';
 import { writeRestartRequest } from './restart-lock.js';
+import { readRotateRequests, writeRotateRequest } from './rotate-request.js';
+import { ROTATION_LOG } from './delivery.js';
 import { writeRoster } from './roster.js';
 import type { RosterEntry } from './types.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -56,7 +57,10 @@ let clock: number;
 let enqueued: EnqueueEntry[][];
 let cleared: { executor: string; taskId?: string }[];
 let playbooked: DispatchVerdict[];
-let clearImpl: (o: { executor: string; taskId?: string }) => Promise<ClearResult>;
+let clearImpl: (o: {
+  executor: string;
+  taskId?: string;
+}) => Promise<{ ok: boolean; reason?: string }>;
 let playbookImpl: (v: DispatchVerdict) => PlaybookOutcome;
 let enqueueImpl: (entries: EnqueueEntry[]) => string[];
 
@@ -129,11 +133,7 @@ beforeEach(() => {
   cleared = [];
   playbooked = [];
   enqueueImpl = (entries) => entries.map((e) => `queue/${e.taskId}.dispatch.json`);
-  clearImpl = async (o) => ({
-    executor: o.executor,
-    ok: true,
-    settleMs: 0,
-  });
+  clearImpl = async () => ({ ok: true });
   playbookImpl = (v) => ({
     taskId: v.taskId,
     action: 'requeue',
@@ -633,7 +633,7 @@ describe('verdict watch and clears', () => {
       taskId: 'AISDLC-1',
       state: 'done',
       workerId: 'executor-alpha',
-      clear: { status: 'cleared', executor: 'executor-alpha' },
+      clear: { status: 'rotate-requested', executor: 'executor-alpha' },
     });
     expect(playbooked).toEqual([]);
 
@@ -721,12 +721,7 @@ describe('verdict watch and clears', () => {
   });
 
   it('reports a clear the executor did not answer as failed', async () => {
-    clearImpl = async (o) => ({
-      executor: o.executor,
-      ok: false,
-      settleMs: 0,
-      reason: 'no fresh prompt',
-    });
+    clearImpl = async () => ({ ok: false, reason: 'not in roster' });
     verdict('AISDLC-7');
     const result = await runDispatchTick(deps());
     expect(result.verdicts[0]!.clear.status).toBe('failed');
@@ -1520,7 +1515,7 @@ describe('hierarchy loop canary in the tick (AISDLC-1102)', () => {
     verdict('CANARY-100', { outcome: 'failed' });
     const r = await runDispatchTick(deps());
     expect(playbooked).toEqual([]);
-    expect(r.verdicts[0]?.clear.status).toBe('cleared');
+    expect(r.verdicts[0]?.clear.status).toBe('rotate-requested');
     expect(existsSync(path.join(board, 'canary-runs', 'cleared', 'executor-alpha.json'))).toBe(
       true,
     );
@@ -1595,7 +1590,6 @@ describe('deterministic restarts (AISDLC-1110)', () => {
           rotated.push(name);
           return { ok: true };
         },
-        handoffProven: () => true,
       });
     health = [
       { name: 'planner', role: 'planner', state: 'busy', overThreshold: true },
@@ -1613,13 +1607,13 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     for (let i = 0; i < ROTATE_GRACE_TICKS + 2; i++) await runDispatchTick(d());
     expect(restarted).toEqual([]);
     expect(rotated).toEqual(['planner']);
-    // idle and still over after the grace: the last resort
+    // idle and still over after the grace: escalated, never restarted (AISDLC-1465)
     health = [{ name: 'planner', role: 'planner', state: 'idle', overThreshold: true }];
     await runDispatchTick(d());
-    expect(restarted).toEqual(['planner']);
+    expect(restarted).toEqual([]);
   });
 
-  it('hard-restarts an idle over-context session only after the grace lapses; recovery resets (AISDLC-1150)', async () => {
+  it('never hard-restarts an idle over-context session, however long the grace has lapsed (AISDLC-1465)', async () => {
     const d = () =>
       deps({
         sessions: () => health,
@@ -1628,7 +1622,6 @@ describe('deterministic restarts (AISDLC-1110)', () => {
           return { ok: true };
         },
         requestRotate: async () => ({ ok: true }),
-        handoffProven: () => true,
       });
     health = [{ name: 'planner', role: 'planner', state: 'idle', overThreshold: true }];
     await runDispatchTick(d());
@@ -1641,13 +1634,12 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     await runDispatchTick(d());
     await runDispatchTick(d());
     expect(restarted).toEqual([]);
-    for (let i = 0; i < ROTATE_GRACE_TICKS; i++) await runDispatchTick(d());
-    expect(restarted).toEqual(['planner']);
+    for (let i = 0; i < ROTATE_GRACE_TICKS * 3; i++) await runDispatchTick(d());
+    expect(restarted).toEqual([]);
   });
 
-  it('escalates once and never restarts when the grace lapses without handoff proof (AISDLC-1448)', async () => {
+  it('escalates once and never restarts when the grace lapses with no rotation (AISDLC-1448, AISDLC-1465)', async () => {
     const escalated: string[] = [];
-    let proven = false;
     const d = () =>
       deps({
         sessions: () => health,
@@ -1656,7 +1648,6 @@ describe('deterministic restarts (AISDLC-1110)', () => {
           return { ok: true };
         },
         requestRotate: async () => ({ ok: true }),
-        handoffProven: () => proven,
         escalateRotation: (name) => {
           escalated.push(name);
           return 'DEC-9001';
@@ -1670,10 +1661,9 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     const esc = reports.flatMap((r) => r.restarts ?? []).filter((r) => r.status === 'escalated');
     expect(esc).toHaveLength(1);
     expect(esc[0]?.reason).toContain('escalated DEC-9001');
-    // the proof arrives later: the last-resort restart may run
-    proven = true;
-    await runDispatchTick(d());
-    expect(restarted).toEqual(['planner']);
+    for (let i = 0; i < ROTATE_GRACE_TICKS; i++) await runDispatchTick(d());
+    expect(restarted).toEqual([]);
+    expect(escalated).toEqual(['planner']);
   });
 
   it('reports a failed escalation without restarting (AISDLC-1448)', async () => {
@@ -1707,7 +1697,6 @@ describe('deterministic restarts (AISDLC-1110)', () => {
           return { ok: true };
         },
         requestRotate: async () => ({ ok: true }),
-        handoffProven: () => false,
         escalateRotation: (name) => {
           escalated.push(name);
           return 'DEC-9002';
@@ -1733,11 +1722,73 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     expect(r.restarts?.[0]).toMatchObject({ status: 'failed', reason: 'not in roster' });
   });
 
-  it('restarts an over-context session directly when no rotate path is wired', async () => {
+  it('never restarts an over-context session when no rotate path is wired (AISDLC-1465)', async () => {
     health = [{ name: 'planner', role: 'planner', state: 'idle', overThreshold: true }];
-    await runDispatchTick(restartDeps());
-    await runDispatchTick(restartDeps());
-    expect(restarted).toEqual(['planner']);
+    for (let i = 0; i < ROTATE_GRACE_TICKS + 2; i++) await runDispatchTick(restartDeps());
+    expect(restarted).toEqual([]);
+  });
+
+  it('the over-threshold path sends zero tmux send-keys, at verdict time and past the grace (AISDLC-1465)', async () => {
+    // Every path that could reach a pane runs through this fake tmux; only rotate requests may happen.
+    const tmux: string[][] = [];
+    const typing = (args: string[]) => {
+      tmux.push(args);
+      return { ok: true };
+    };
+    const d = () =>
+      deps({
+        sessions: () => health,
+        restartSession: async (name) => typing(['send-keys', '-t', name, '/exit', 'Enter']),
+        requestRotate: async (name) => {
+          writeRotateRequest(board, name, new Date(clock));
+          return { ok: true };
+        },
+        clear: async (o) => {
+          writeRotateRequest(board, o.executor, new Date(clock));
+          return { ok: true };
+        },
+      });
+    health = [
+      { name: 'planner', role: 'planner', state: 'idle', overThreshold: true },
+      { name: 'executor-alpha', role: 'executor', state: 'idle', overThreshold: true },
+    ];
+    verdict('AISDLC-77');
+    for (let i = 0; i < ROTATE_GRACE_TICKS * 3; i++) {
+      clock += WAKE_ACTIVE_SEC * 1000;
+      await runDispatchTick(d());
+    }
+    expect(tmux.filter((a) => a[0] === 'send-keys')).toEqual([]);
+    expect(Object.keys(readRotateRequests(board)).sort()).toEqual(['executor-alpha', 'planner']);
+  });
+
+  it('records when a session first crossed its threshold and forgets it once under (AISDLC-1465)', async () => {
+    const d = () => deps({ sessions: () => health });
+    health = [{ name: 'planner', role: 'planner', state: 'busy', overThreshold: true }];
+    const first = new Date(clock).toISOString();
+    await runDispatchTick(d());
+    clock += 60_000;
+    await runDispatchTick(d());
+    expect(readLoopState(board).overSince).toEqual({ planner: first });
+    health = [{ name: 'planner', role: 'planner', state: 'busy' }];
+    await runDispatchTick(d());
+    expect(readLoopState(board).overSince).toBeUndefined();
+  });
+
+  it('drops a rotate request once the rotation log answers it, and keeps an unanswered one (AISDLC-1465)', async () => {
+    writeRotateRequest(board, 'executor-alpha', new Date(clock));
+    writeRotateRequest(board, 'executor-beta', new Date(clock));
+    mkdirSync(path.join(board, 'log'), { recursive: true });
+    writeFileSync(
+      path.join(board, ROTATION_LOG),
+      [
+        { at: new Date(clock + 1000).toISOString(), session: 'executor-alpha' },
+        { at: new Date(clock - 1000).toISOString(), session: 'executor-beta' },
+      ]
+        .map((l) => JSON.stringify({ role: 'executor', handoffOk: true, clearOk: true, ...l }))
+        .join('\n') + '\n',
+    );
+    await runDispatchTick(deps());
+    expect(Object.keys(readRotateRequests(board))).toEqual(['executor-beta']);
   });
 
   it('consumes a restart-request file as a restart on the next tick and removes it', async () => {

@@ -14,7 +14,6 @@ import { execFileSync } from 'node:child_process';
 
 import { load as yamlLoad } from 'js-yaml';
 
-import { DEFAULT_SETTLE_MS } from './clear.js';
 import { DEFAULT_MAX_CI_ROUNDS } from './reconcile.js';
 import {
   WORKTREE_SWEEP_DEFAULTS,
@@ -36,7 +35,10 @@ export interface PrLifecycleConfig {
     downAfterMinutes: number;
   };
   reconcile: { timerOpenMs: number; timerIdleMs: number };
-  /** Ceiling for each wait of the executor clear handshake (AISDLC-1000). */
+  /**
+   * Ceiling of the retired typed executor clear (AISDLC-1000). AISDLC-1465 deleted that path; the key is
+   * still parsed so the committed yaml keeps a reader, and nothing acts on it.
+   */
   clear: { handshakeCeilingMs: number };
   /** `up` refuses on low memory or high load only when `resourceGate` is true (default false). */
   hierarchy: { resourceGate: boolean; worktrees: WorktreeSweepConfig };
@@ -60,7 +62,7 @@ export const PR_LIFECYCLE_DEFAULTS: PrLifecycleConfig = {
     downAfterMinutes: DEFAULT_WEBHOOK_DOWN_AFTER_MINUTES,
   },
   reconcile: { timerOpenMs: BUSY_INTERVAL_MS, timerIdleMs: IDLE_INTERVAL_MS },
-  clear: { handshakeCeilingMs: DEFAULT_SETTLE_MS },
+  clear: { handshakeCeilingMs: 30_000 },
   hierarchy: { resourceGate: false, worktrees: { ...WORKTREE_SWEEP_DEFAULTS } },
 };
 

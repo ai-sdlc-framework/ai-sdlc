@@ -41,15 +41,6 @@ export {
   type BriefSender,
 } from './brief-notify.js';
 export {
-  clearExecutor,
-  holdsInflight,
-  DEFAULT_POLL_INTERVAL_MS,
-  DEFAULT_SETTLE_MS,
-  type ClearDeps,
-  type ClearOptions,
-  type ClearResult,
-} from './clear.js';
-export {
   briefToEnqueueEntries,
   findUnresolvedAfter,
   DEFAULT_REPORT_EVERY_MS,
@@ -168,6 +159,7 @@ export {
   hierarchyRegister,
   hierarchyRestart,
   hierarchyRestartAll,
+  holdsInflight,
   type RestartOptions,
   type RestartResult,
 } from './restart.js';
