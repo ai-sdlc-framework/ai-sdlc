@@ -5,6 +5,22 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.48.0...ai-sdlc-plugin-v0.49.0) (2026-12-01)
+
+
+### Features
+
+* **pipeline-cli:** deliver the digest of questions settled without the operator (AISDLC-1446) ([#3234](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3234)) ([9ae75b3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9ae75b3d7df4c6f1aa526b5f06db2ddaf3e5fc1c))
+* **pipeline-cli:** record the recommended option of a question (AISDLC-1447) ([#3233](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3233)) ([1adbad1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1adbad135dca67bcf98acab8d1655ee311757aa3))
+* **plugin:** run a planner reenter request from the dispatch host (AISDLC-1488) ([#3240](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3240)) ([99bf8b4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/99bf8b4be0888c08dc42100c00d8aac26a4d5385))
+* **reference:** run operator-question.auto-answer in shadow with labels (AISDLC-1445) ([#3248](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3248)) ([dcdcc03](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dcdcc03816ad28068537598c1b1706ea8e1cbf22))
+
+
+### Bug Fixes
+
+* **plugin:** make README recovery command work in the operator's shell (AISDLC-1393) ([#3257](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3257)) ([fb8b28b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fb8b28b0fb0c6d61375c57e895a650083d11c5eb))
+* **plugin:** name a rejected tick run instead of exit code 1 (AISDLC-1479) ([#3242](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3242)) ([a626cf8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a626cf85991319d0ac4147e31acca971cfc8fcd8))
+
 ## [0.48.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.47.0...ai-sdlc-plugin-v0.48.0) (2026-11-30)
 
 
