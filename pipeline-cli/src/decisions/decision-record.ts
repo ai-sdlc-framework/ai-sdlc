@@ -21,6 +21,8 @@ export const DECISION_SOURCES = [
   'framework-calibration',
   'subagent-escalation',
   'ad-hoc',
+  // AISDLC-1491 — a decision made before the catalog existed, recorded by the `import` subcommand.
+  'historical-import',
 ] as const;
 export type DecisionSource = (typeof DECISION_SOURCES)[number];
 
@@ -107,6 +109,19 @@ export const DECISION_PRIORITY_WEIGHTS: Record<DecisionPriority, number> = {
   medium: 2,
   low: 1,
 };
+
+/**
+ * AISDLC-1491 — where a historical decision was first written down, carried on a
+ * `historical-import` record so the old number (an ADR number, a `D30` row) can still be found.
+ */
+export interface DecisionImportedFrom {
+  /** Adopter-relative path of the document that held the decision. */
+  file: string;
+  /** The decision's old reference inside that document (ADR number, row id, `D30`). */
+  ref: string;
+  /** ISO-8601 UTC time the import ran (the event `ts` is the decision's original date). */
+  importedAt: string;
+}
 
 // ── Decision option (the choices the operator picks from) ────────────────────
 
@@ -198,6 +213,8 @@ export interface DecisionSpec {
    * and on main, `prompt-rules.js` renders it into the dispatch and executor prompts.
    */
   standingRule?: string;
+  /** AISDLC-1491 — origin of a `historical-import` record. */
+  importedFrom?: DecisionImportedFrom;
 }
 
 export interface DecisionRouting {
@@ -330,6 +347,8 @@ export interface DecisionOpenedEvent extends DecisionEventEnvelope {
    * and on main, `prompt-rules.js` renders it into the dispatch and executor prompts.
    */
   standingRule?: string;
+  /** AISDLC-1491 — origin of a `historical-import` record (required for that source). */
+  importedFrom?: DecisionImportedFrom;
 }
 
 /**
@@ -978,6 +997,21 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.scope !== 'string' || r.scope.length === 0) {
       return 'decision-opened: scope is required';
+    }
+    if (r.source === 'historical-import' || r.importedFrom !== undefined) {
+      const f = r.importedFrom as Record<string, unknown> | null | undefined;
+      if (
+        !f ||
+        typeof f !== 'object' ||
+        typeof f.file !== 'string' ||
+        f.file.length === 0 ||
+        typeof f.ref !== 'string' ||
+        f.ref.length === 0 ||
+        typeof f.importedAt !== 'string' ||
+        f.importedAt.length === 0
+      ) {
+        return 'decision-opened: importedFrom must be {file, ref, importedAt} on a historical-import record';
+      }
     }
     if (!Array.isArray(r.options) || r.options.length === 0) {
       return 'decision-opened: options must be a non-empty array';

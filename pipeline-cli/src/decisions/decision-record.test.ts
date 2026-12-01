@@ -14,7 +14,7 @@ import {
 } from './decision-record.js';
 
 describe('enums', () => {
-  it('exposes the six §4.1 generator sources', () => {
+  it('exposes the six §4.1 generator sources plus historical-import (AISDLC-1491)', () => {
     expect(DECISION_SOURCES).toEqual([
       'dor-clarification',
       'rfc-open-question',
@@ -22,6 +22,7 @@ describe('enums', () => {
       'framework-calibration',
       'subagent-escalation',
       'ad-hoc',
+      'historical-import',
     ]);
   });
 
