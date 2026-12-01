@@ -262,9 +262,16 @@ describe('resolveConstraints()', () => {
     const policy = makePolicy([{ level: 1, blockedPaths: ['.github/**'] }]);
     const level = resolveAutonomyLevel(policy);
     const resolved = resolveConstraints(undefined, level);
-    expect(resolved.maxFiles).toBe(15);
+    // AISDLC-1478: no file-count default.
+    expect(resolved.maxFiles).toBeUndefined();
     expect(resolved.requireTests).toBe(true);
     expect(resolved.blockedPaths).toContain('.github/**');
+  });
+
+  it('returns no file limit when maxFilesPerChange is omitted (AISDLC-1478)', () => {
+    const level = resolveAutonomyLevel(makePolicy([{ level: 1, blockedPaths: [] }]));
+    const resolved = resolveConstraints({ requireTests: true, blockedPaths: [] }, level);
+    expect(resolved.maxFiles).toBeUndefined();
   });
 
   it('uses agent constraints when provided', () => {
@@ -325,6 +332,24 @@ describe('validateAndAuditOutput()', () => {
     });
     expect(auditLog.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'check', decision: 'allowed' }),
+    );
+  });
+
+  it('records the max-files warning without blocking (AISDLC-1478)', async () => {
+    const auditLog = makeMockAuditLog();
+    const onViolation = vi.fn();
+    await validateAndAuditOutput({
+      filesChanged: ['src/a.ts', 'src/b.ts', 'src/a.test.ts'],
+      workDir: '/tmp/test',
+      constraints: { maxFilesPerChange: 2, requireTests: true, blockedPaths: [] },
+      guardrails: {},
+      auditLog,
+      log: makeSilentLogger(),
+      onViolation,
+    });
+    expect(onViolation).not.toHaveBeenCalled();
+    expect(auditLog.record).toHaveBeenCalledWith(
+      expect.objectContaining({ decision: 'allowed', details: { warnings: ['max-files'] } }),
     );
   });
 

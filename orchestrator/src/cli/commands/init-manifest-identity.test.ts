@@ -145,7 +145,7 @@ describe('setup and init write the same files (AISDLC-1354)', () => {
     ]) {
       expect(r.spec.tools).toContain(t);
     }
-    expect(r.spec.constraints.maxFilesPerChange).toBe(15);
+    expect(r.spec.constraints.maxFilesPerChange).toBeUndefined();
     expect(r.spec.constraints.requireTests).toBe(true);
     expect(r.spec.constraints.blockedPaths).toEqual(['.github/workflows/**', '.ai-sdlc/**']);
     expect(raw).toContain('# allowForcePush:');

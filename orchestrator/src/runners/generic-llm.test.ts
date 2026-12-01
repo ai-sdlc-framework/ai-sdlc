@@ -62,6 +62,30 @@ describe('GenericLLMRunner', () => {
     const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
     expect(body.model).toBe('gpt-4');
     expect(body.messages).toHaveLength(2); // system + user
+    // AISDLC-1478: a set limit is a warning-level guideline.
+    expect(body.messages[1].content).toContain(
+      'File-count guideline (warning only, not enforced): at most 10 files',
+    );
+  });
+
+  it('omits the file limit when maxFilesPerChange is unset (AISDLC-1478)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          id: 'test',
+          choices: [{ message: { role: 'assistant', content: 'Done' }, finish_reason: 'stop' }],
+          model: 'gpt-4',
+        }),
+    } as Response);
+    const runner = new GenericLLMRunner({
+      apiUrl: 'https://x.test/v1',
+      apiKey: 'k',
+      model: 'gpt-4',
+    });
+    await runner.run(makeContext({ constraints: { requireTests: true, blockedPaths: [] } }));
+    const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+    expect(body.messages[1].content).not.toMatch(/files|undefined/i);
   });
 
   it('parses token usage', async () => {

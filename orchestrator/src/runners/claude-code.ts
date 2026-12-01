@@ -70,6 +70,12 @@ export function buildPrompt(ctx: AgentContext): string {
   const lintCmd = ctx.lintCommand ?? DEFAULT_LINT_COMMAND;
   const fmtCmd = ctx.formatCommand ?? DEFAULT_FORMAT_COMMAND;
   const typecheckCmd = ctx.typecheckCommand;
+  // AISDLC-1478: maxFilesPerChange is a warning-level guideline; omitted means no limit.
+  const maxFiles = ctx.constraints.maxFilesPerChange;
+  const fileGuideline =
+    maxFiles === undefined
+      ? undefined
+      : `Aim to keep your changes to at most ${maxFiles} files (warning-level guideline, not enforced: exceeding it only records a warning).`;
 
   const lines = [
     `You are fixing issue ${/^\d+$/.test(ctx.issueId) ? '#' : ''}${ctx.issueId}: ${ctx.issueTitle}`,
@@ -104,8 +110,8 @@ export function buildPrompt(ctx: AgentContext): string {
     lines.push(
       `${++step}. Write or update tests if needed to cover your fix.`,
       `${++step}. NEVER modify files matching the blocked paths below — violations will be automatically detected and the change will be rejected.`,
-      `${step + 1}. Keep your changes to at most ${ctx.constraints.maxFilesPerChange} files.`,
     );
+    if (fileGuideline) lines.push(`${step + 1}. ${fileGuideline}`);
   } else if (ctx.reviewFindings) {
     let step = 0;
     lines.push(
@@ -124,8 +130,8 @@ export function buildPrompt(ctx: AgentContext): string {
     step = reviewVerify.nextStep;
     lines.push(
       `${++step}. NEVER modify files matching the blocked paths below — violations will be automatically detected and the change will be rejected.`,
-      `${step + 1}. Keep your changes to at most ${ctx.constraints.maxFilesPerChange} files.`,
     );
+    if (fileGuideline) lines.push(`${step + 1}. ${fileGuideline}`);
   } else {
     let step = 0;
     lines.push(
@@ -139,17 +145,19 @@ export function buildPrompt(ctx: AgentContext): string {
     step = defaultVerify.nextStep;
     lines.push(
       `${++step}. NEVER modify files matching the blocked paths below — violations will be automatically detected and the change will be rejected.`,
-      `${step + 1}. Keep your changes to at most ${ctx.constraints.maxFilesPerChange} files.`,
     );
+    if (fileGuideline) lines.push(`${step + 1}. ${fileGuideline}`);
   }
 
   lines.push(
     '',
     '## Constraints (enforced — violations will be automatically rejected)',
-    `- Maximum files to change: ${ctx.constraints.maxFilesPerChange}`,
     `- Tests required: ${ctx.constraints.requireTests}`,
     `- Blocked paths (NEVER modify — changes will be rejected): ${ctx.constraints.blockedPaths.join(', ') || 'none'}`,
   );
+  if (fileGuideline) {
+    lines.push('', '## Guidelines (warning-level, not enforced)', `- ${fileGuideline}`);
+  }
 
   // Append relevant episodic memory if available
   if (ctx.memory) {

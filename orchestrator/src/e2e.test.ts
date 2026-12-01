@@ -208,7 +208,8 @@ describe('E2E: executePipeline()', () => {
     expect(sc.createPR).not.toHaveBeenCalled();
   });
 
-  it('post-agent file count rejection — agent changes 20 files', async () => {
+  // AISDLC-1478: no file-count default; the repo config sets none, so a large change is not rejected.
+  it('post-agent file count — agent changes 20 files and no limit applies', async () => {
     const issue = makeIssue();
     const tracker = makeMockTracker(issue);
     const sc = makeMockSourceControl();
@@ -217,20 +218,18 @@ describe('E2E: executePipeline()', () => {
     const runner = makeMockRunner({ filesChanged: files });
     const auditLog = makeMockAuditLog();
 
-    await expect(
-      executePipeline('42', {
-        configDir: CONFIG_DIR,
-        workDir: '/tmp/test-repo',
-        tracker,
-        sourceControl: sc,
-        runner,
-        logger: makeSilentLogger(),
-        auditLog,
-      }),
-    ).rejects.toThrow('guardrail validation');
+    await executePipeline('42', {
+      configDir: CONFIG_DIR,
+      workDir: '/tmp/test-repo',
+      tracker,
+      sourceControl: sc,
+      runner,
+      logger: makeSilentLogger(),
+      auditLog,
+    });
 
     expect(runner.run).toHaveBeenCalled();
-    expect(sc.createPR).not.toHaveBeenCalled();
+    expect(sc.createPR).toHaveBeenCalled();
   });
 
   it('post-agent missing tests rejection — agent returns only .ts files', async () => {

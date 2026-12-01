@@ -85,8 +85,23 @@ describe('validateAgentOutput()', () => {
         },
       }),
     );
-    expect(result.passed).toBe(false);
-    expect(result.violations).toContainEqual(expect.objectContaining({ rule: 'max-files' }));
+    // AISDLC-1478: a warning-level guideline, recorded but not blocking.
+    expect(result.passed).toBe(true);
+    expect(result.violations).toContainEqual(
+      expect.objectContaining({ rule: 'max-files', severity: 'warning' }),
+    );
+  });
+
+  it('records no max-files violation when maxFilesPerChange is omitted (AISDLC-1478)', async () => {
+    const files = Array.from({ length: 500 }, (_, i) => `src/file${i}.ts`);
+    files.push('src/file.test.ts');
+    const result = await validateAgentOutput(
+      makeContext({
+        filesChanged: files,
+        constraints: { requireTests: true, blockedPaths: [] },
+      }),
+    );
+    expect(result.violations.filter((v) => v.rule === 'max-files')).toEqual([]);
   });
 
   it('passes when file count is under limit', async () => {

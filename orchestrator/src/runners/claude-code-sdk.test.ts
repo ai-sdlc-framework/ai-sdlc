@@ -96,9 +96,18 @@ describe('buildGovernancePrompt', () => {
     expect(prompt).toContain('Blocked actions');
   });
 
-  it('includes max files per change', () => {
+  it('states a set file limit as a warning-level guideline (AISDLC-1478)', () => {
     const prompt = buildGovernancePrompt(makeCtx());
-    expect(prompt).toContain('Max files per change: 15');
+    expect(prompt).toContain(
+      'File-count guideline (warning only, not enforced): aim for at most 15 files per change.',
+    );
+  });
+
+  it('omits the file limit when maxFilesPerChange is unset (AISDLC-1478)', () => {
+    const prompt = buildGovernancePrompt(
+      makeCtx({ constraints: { requireTests: true, blockedPaths: [] } }),
+    );
+    expect(prompt).not.toMatch(/files per change|File-count/);
   });
 
   it('includes test requirement when enabled', () => {

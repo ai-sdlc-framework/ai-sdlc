@@ -122,12 +122,43 @@ describe('ai-sdlc-plugin session-start hook', () => {
     assert.ok(ctx.includes('.github/workflows/**'), 'should list blocked paths');
   });
 
-  it('includes maxFilesPerChange and requireTests', () => {
+  it('includes maxFilesPerChange as a warning-level guideline and requireTests', () => {
     const result = runHook(tempDirWithConfig);
     const parsed = JSON.parse(result.output);
     const ctx = parsed.hookSpecificOutput?.additionalContext;
-    assert.ok(ctx.includes('15'), 'should include maxFilesPerChange value');
-    assert.ok(ctx.includes('true'), 'should include requireTests value');
+    // AISDLC-1478: a set limit is described as a guideline, never as enforced.
+    assert.ok(
+      ctx.includes('max 15 files per change (warning-level guideline, not enforced)'),
+      'should describe maxFilesPerChange as a warning-level guideline',
+    );
+    const limits = ctx.split('\n').find((l) => l.includes('Limits:'));
+    assert.ok(
+      limits && !/enforced —|rejected/.test(limits),
+      'file limit must not read as enforced',
+    );
+    assert.ok(ctx.includes('tests required: true'), 'should include requireTests value');
+  });
+
+  it('omits the files-per-change clause when maxFilesPerChange is absent (AISDLC-1478)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'session-start-nolimit-'));
+    try {
+      mkdirSync(join(dir, '.ai-sdlc'));
+      writeFileSync(
+        join(dir, '.ai-sdlc', 'agent-role.yaml'),
+        `role: coding-agent
+goal: Fix bugs
+requireTests: true
+blockedPaths:
+  - '.ai-sdlc/**'
+`,
+      );
+      const ctx = JSON.parse(runHook(dir).output).hookSpecificOutput?.additionalContext;
+      assert.ok(ctx.includes('Limits: tests required: true'), 'frame keeps the tests clause');
+      assert.ok(!ctx.includes('files per change'), 'no files-per-change clause');
+      assert.ok(!/max 15|max undefined/.test(ctx), 'no default file limit');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('exits silently when no agent-role.yaml exists', () => {

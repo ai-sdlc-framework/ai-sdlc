@@ -277,3 +277,24 @@ describe('agent-role merge settings from scaffold answers (AISDLC-1384)', () => 
     expect(agentRoleMergeFromAnswers({})).toBe(AGENT_ROLE_MERGE_DEFAULTS);
   });
 });
+
+describe('scaffolded agent role sets no file-count limit (AISDLC-1478)', () => {
+  it('no tier writes maxFilesPerChange', () => {
+    for (const tier of ['coding', 'research', 'meta'] as const) {
+      expect(renderAgentRole(tier)).not.toContain('maxFilesPerChange');
+    }
+  });
+
+  it('init writes an agent-role without the key and a re-run does not add it back', async () => {
+    await scaffoldConfig({ projectDir: dir, defaults: answers });
+    const path = join(dir, '.ai-sdlc/agent-role.yaml');
+    const first = readFileSync(path, 'utf8');
+    expect(first).not.toContain('maxFilesPerChange');
+    expect(first).toContain('requireTests: true');
+    const again = await scaffoldConfig({ projectDir: dir, defaults: answers });
+    expect(again.skipped).toContain('.ai-sdlc/agent-role.yaml');
+    expect(readFileSync(path, 'utf8')).toBe(first);
+    await scaffoldConfig({ projectDir: dir, defaults: answers, force: true });
+    expect(readFileSync(path, 'utf8')).not.toContain('maxFilesPerChange');
+  });
+});
