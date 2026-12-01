@@ -4,12 +4,14 @@
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { readLedger } from '../retrieval/ledger.js';
+import { outcomeCounts, readLedger, type QueryOutcome } from '../retrieval/ledger.js';
 
 export interface CitationRate {
   injected: number;
   cited: number;
   rate: number;
+  /** Query attempts per outcome (AISDLC-1494). */
+  queries: Record<QueryOutcome, number>;
 }
 
 export function sessionIds(projectRoot: string): string[] {
@@ -31,9 +33,18 @@ export function citationRate(projectRoot: string, sessions: string[], text: stri
   for (const key of injected) {
     if (haystack.includes(key.slice(key.indexOf(':') + 1).toLowerCase())) cited++;
   }
-  return { injected: injected.size, cited, rate: injected.size === 0 ? 0 : cited / injected.size };
+  return {
+    injected: injected.size,
+    cited,
+    rate: injected.size === 0 ? 0 : cited / injected.size,
+    queries: outcomeCounts(projectRoot, sessions),
+  };
 }
 
 export function renderCitationRate(r: CitationRate): string {
-  return `citation rate ${(r.rate * 100).toFixed(1)}% (${r.cited} cited of ${r.injected} injected; report only, not a gate)`;
+  const q = r.queries;
+  return (
+    `citation rate ${(r.rate * 100).toFixed(1)}% (${r.cited} cited of ${r.injected} injected; report only, not a gate)\n` +
+    `queries: ${q.hits} hits, ${q.empty} empty, ${q.timeout} timeout, ${q.error} error`
+  );
 }

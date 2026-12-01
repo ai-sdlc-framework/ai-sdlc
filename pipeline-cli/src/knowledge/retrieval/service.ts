@@ -65,7 +65,8 @@ export async function queryIndex(
     const exclude = req.sessionId ? loadedKeys(projectRoot, req.sessionId) : undefined;
     const excludeSources = req.sessionId ? loadedSources(projectRoot, req.sessionId) : undefined;
     const hits = await index.query(req.text, { ...req, exclude, excludeSources });
-    if (req.sessionId) recordLoaded(projectRoot, req.sessionId, hits, { moment: req.moment });
+    if (req.sessionId)
+      recordLoaded(projectRoot, req.sessionId, hits, { moment: req.moment, query: req.text });
     return hits;
   } finally {
     index.close();
@@ -87,7 +88,8 @@ export function recordHarnessRecall(
   const hits = harnessRecallHits(memoryDir, files).filter(
     (h) => !seen.has(loadKey(h.id, h.contentHash)),
   );
-  recordLoaded(projectRoot, sessionId, hits, { moment: 'harness-recall' });
+  // A recall that adds nothing is not a query attempt: no empty row.
+  if (hits.length > 0) recordLoaded(projectRoot, sessionId, hits, { moment: 'harness-recall' });
   return hits.length;
 }
 

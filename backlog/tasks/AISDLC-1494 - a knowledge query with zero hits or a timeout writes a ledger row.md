@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1494
 title: "A knowledge query with zero hits or a timeout writes a ledger row"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
