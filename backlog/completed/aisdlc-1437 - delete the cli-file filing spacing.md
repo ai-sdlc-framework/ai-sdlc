@@ -15,7 +15,7 @@ references:
   - docs/operations/incidents/README.md
   - docs/operations/incidents/2026-10-15-installation-api-quota-exhaustion.md
   - backlog/completed/aisdlc-1415 - cli-file queues paced filings by default and the host runs them.md
-  - backlog/tasks/aisdlc-1414 - command and gate timing telemetry with a slow-command report.md
+  - backlog/completed/aisdlc-1414 - command and gate timing telemetry with a slow-command report.md
 ---
 
 ## Description
