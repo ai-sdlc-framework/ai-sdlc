@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.49.0...pipeline-cli-v0.50.0) (2026-12-01)
+
+
+### Features
+
+* **pipeline-cli:** add decisions import for historical records (AISDLC-1491) ([#3265](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3265)) ([7a459da](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7a459daf08f3154f10bacd8b81e0d26c5dcbc83d))
+* **pipeline-cli:** ingest RFC and task bodies and ingest-sections directories (AISDLC-1496) ([#3278](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3278)) ([d8f9fc7](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d8f9fc7c50f4bcee332c259df69f4e93f5e48d7e))
+* **pipeline-cli:** merge git-ignored context.local.yaml over context.yaml (AISDLC-1497) ([#3274](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3274)) ([92e8810](https://github.com/ai-sdlc-framework/ai-sdlc/commit/92e8810366f4de8eb20b1a2fe0b4cebcd2648ffd))
+* **pipeline-cli:** record an outcome row for every knowledge query (AISDLC-1494) ([#3275](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3275)) ([a74bb61](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a74bb61c029b4bbd1d2778d6c48198bffde8ce60))
+* **pipeline-cli:** warn when a filing cites no knowledge entry (AISDLC-1495) ([#3277](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3277)) ([3a8b11d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a8b11d252dfcf211b02d6ab32d1770fe75a4bf2))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** delete the typed pane /clear for rotation (AISDLC-1465) ([#3260](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3260)) ([1b3bb0d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1b3bb0dad3610454248aa55c38d7027c0e266ea5))
+* **pipeline-cli:** keep one handoff block and RESUME HERE on its own line (AISDLC-1490) ([#3264](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3264)) ([7fa8fde](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7fa8fde3ec7e0b9b2fca99e4bb97576ed7347a35))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.50.0
+
 ## [0.49.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.48.0...pipeline-cli-v0.49.0) (2026-12-01)
 
 
