@@ -751,6 +751,16 @@ describe('buildBlockedComment', () => {
     expect(comment).not.toContain('`docs/my`');
   });
 
+  it('names the maintainer adopt path', () => {
+    const gateResult = runAstGate([
+      { path: 'conformance/parity/manifest.json', status: 'modified' },
+    ]);
+    const comment = buildBlockedComment(gateResult, 'user');
+
+    expect(comment).toContain('`cli-file adopt-pr <number>`');
+    expect(comment).toContain('authorship kept');
+  });
+
   it('renders the invalid-path section', () => {
     const gateResult = runAstGate([{ path: '../escape.ts', status: 'modified' }]);
     const comment = buildBlockedComment(gateResult, 'user');

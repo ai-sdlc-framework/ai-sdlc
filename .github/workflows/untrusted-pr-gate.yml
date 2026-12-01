@@ -1055,9 +1055,15 @@ jobs:
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           OUTCOME: ${{ steps.enforce.outcome }}
+          LIST_OUTCOME: ${{ steps.list.outcome }}
         run: |
           STATE=failure
           DESC='Governance boundary failed: a fork changes governance config or workflows'
+          # AISDLC-1486: a failed GitHub API call (e.g. compare HTTP 500) is an infrastructure
+          # error, not a fork change. Say so, and still fail closed.
+          if [ "$LIST_OUTCOME" != "success" ]; then
+            DESC='Governance boundary: GitHub API error listing changed files (infrastructure error, not a fork governance change); re-run'
+          fi
           if [ "$OUTCOME" = "success" ]; then STATE=success; DESC='Governance boundary: ok'; fi
           gh api "repos/${REPO}/statuses/${HEAD_SHA}" -f state="$STATE" \
             -f context='ai-sdlc/governance-boundary' -f description="$DESC"

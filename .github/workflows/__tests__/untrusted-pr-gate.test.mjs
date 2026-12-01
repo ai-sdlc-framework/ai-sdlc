@@ -28,8 +28,9 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1340,5 +1341,92 @@ describe('AISDLC-1266 — no model spend without a maintainer action', () => {
     for (const [jobId, job] of Object.entries(wf.jobs)) {
       assert.equal(typeof job['timeout-minutes'], 'number', `${jobId} needs timeout-minutes`);
     }
+  });
+});
+
+// ── AISDLC-1486: compare API error is named as an infrastructure error ───────
+
+describe('AISDLC-1486 — governance-boundary names an API error as infrastructure', () => {
+  const publishRun = () =>
+    String(
+      wf.jobs['governance-boundary'].steps.find((s) => /Publish unique commit-status/.test(s.name))
+        .run,
+    );
+
+  // Runs the publish step's shell with a fake `gh` that records its arguments.
+  function runPublish(env) {
+    const dir = mkdtempSync(join(tmpdir(), 'gov-boundary-'));
+    try {
+      const log = join(dir, 'gh.log');
+      const gh = join(dir, 'gh');
+      writeFileSync(gh, `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${log}"\n`);
+      chmodSync(gh, 0o755);
+      execFileSync('bash', ['-c', publishRun()], {
+        env: { PATH: `${dir}:${process.env.PATH}`, REPO: 'o/r', HEAD_SHA: 'abc', ...env },
+      });
+      return readFileSync(log, 'utf8');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('the publish step reads the list step outcome', () => {
+    const step = wf.jobs['governance-boundary'].steps.find((s) =>
+      /Publish unique commit-status/.test(s.name),
+    );
+    assert.equal(step.env.LIST_OUTCOME, '${{ steps.list.outcome }}');
+  });
+
+  it('a failed compare call posts failure with an infrastructure-error description', () => {
+    const args = runPublish({ LIST_OUTCOME: 'failure', OUTCOME: 'skipped' });
+    assert.match(args, /state=failure/);
+    assert.match(args, /description=.*infrastructure error, not a fork governance change/);
+    assert.doesNotMatch(args, /a fork changes governance config/);
+    const desc = args.split('\n').find((l) => l.startsWith('description='));
+    assert.ok(desc.length - 'description='.length <= 140, 'GitHub caps descriptions at 140');
+  });
+
+  it('a real violation still posts the fork-change description', () => {
+    const args = runPublish({ LIST_OUTCOME: 'success', OUTCOME: 'failure' });
+    assert.match(args, /state=failure/);
+    assert.match(args, /a fork changes governance config or workflows/);
+  });
+
+  it('a clean run posts success', () => {
+    const args = runPublish({ LIST_OUTCOME: 'success', OUTCOME: 'success' });
+    assert.match(args, /state=success/);
+    assert.match(args, /Governance boundary: ok/);
+  });
+});
+
+// ── AISDLC-1486: the adopt path does not loosen the untrusted-contributor gate ──
+
+describe('AISDLC-1486 — untrusted-pr-gate path lists are pinned', () => {
+  const cfg = loadYaml(resolve(__dirname, '..', '..', '..', '.ai-sdlc', 'untrusted-pr-gate.yaml'));
+
+  it('allowedMutationGlobs is unchanged', () => {
+    assert.deepEqual(cfg.allowedMutationGlobs, [
+      '**/*.ts',
+      '**/*.tsx',
+      '**/*.js',
+      '**/*.jsx',
+      '**/*.md',
+      'sdk-python/**/*.py',
+      'sdk-go/**/*.go',
+    ]);
+  });
+
+  it('protectedPaths is unchanged', () => {
+    assert.deepEqual(cfg.protectedPaths, [
+      '.github/**',
+      '**/.github/**',
+      '**/package.json',
+      '**/pnpm-lock.yaml',
+      '**/package-lock.json',
+      '**/yarn.lock',
+      '.ai-sdlc/**',
+      'ai-sdlc-plugin/agents/**',
+      '**/*.github/workflows/**',
+    ]);
   });
 });

@@ -12,6 +12,7 @@
  *   cli-file task <path> [--pr] [--no-brief] [--fixes-pr <n>]
  *   cli-file decision <DEC-NNNN> --task-id <ID> [--answer <option>] [--rationale <t>] [--pr]
  *   cli-file rebase <id> [--pr]
+ *   cli-file adopt-pr <number> --id <ID> [--pr] [--no-brief] [--out <dir>]   (AISDLC-1486)
  */
 
 import { spawnSync } from 'node:child_process';
@@ -54,6 +55,7 @@ import {
   readQueuedManifest,
 } from '../dispatch/board.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';
+import { writeAdoptDraft } from './file-adopt.js';
 
 export const EVENT_LOG_REL = '.ai-sdlc/_decisions/events.jsonl';
 export const EVENTS_DIR_REL = '.ai-sdlc/_decisions/events';
@@ -1350,6 +1352,42 @@ export async function runFileCli(
             deps,
           ),
         );
+        if (r) report(r);
+      },
+    )
+    .command(
+      'adopt-pr <number>',
+      'file a task that adopts an open fork PR into an in-repo task branch (maintainer only)',
+      (y) =>
+        y
+          .positional('number', { type: 'number', demandOption: true })
+          .option('id', { type: 'string', demandOption: true, describe: 'free task id to file' })
+          .option('out', {
+            type: 'string',
+            describe: 'directory for the task draft (default: a fresh temp directory)',
+          })
+          .option('pr', {
+            type: 'boolean',
+            default: false,
+            describe: 'open the filing PR (and write the dispatch brief)',
+          })
+          .option('brief', {
+            type: 'boolean',
+            default: true,
+            describe: 'write a one-task dispatch brief with --pr; --no-brief skips it',
+          }),
+      async (a) => {
+        const r = guard(() => {
+          const draft = writeAdoptDraft(
+            repo,
+            a.number as number,
+            String(a.id).toUpperCase(),
+            deps,
+            a.out as string | undefined,
+          );
+          process.stderr.write(`[cli-file] adopt-pr: task draft ${draft}\n`);
+          return fileTask(repo, draft, { pr: a.pr as boolean, brief: a.brief as boolean }, deps);
+        });
         if (r) report(r);
       },
     )

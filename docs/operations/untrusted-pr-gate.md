@@ -126,6 +126,11 @@ When Stage 1 aborts a PR:
 3. A comment naming the offending paths is posted to the PR.
 4. The pipeline stops — no sandbox spin-up, no LLM cost.
 
+The comment also points maintainers at the adopt path: when the change is
+correct but needs a file the gate does not let a contributor change, a
+maintainer adopts it into an in-repo task branch with `cli-file adopt-pr`.
+See [Adopting a fork contributor PR](adopt-fork-pr.md).
+
 ### Requesting a new content heuristic
 
 To request a new Stage 1 content heuristic, open a Decision via
