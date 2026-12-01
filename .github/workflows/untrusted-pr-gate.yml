@@ -231,10 +231,12 @@ jobs:
           # CRITICAL fix #1: feed changed paths to CLI via stdin (pipe), NOT via process
           # substitution (a /dev/fd process-substitution argument) which produces a /dev/fd/<N> arg that the CLI
           # ignores — the CLI reads changed paths from stdin, not from --changed-files flag.
-          # pr-content is a headless repo (no HEAD), so the only valid diff is
-          # base..head. Fail closed if it cannot be computed: an empty list would
-          # otherwise read as "no protected paths touched".
-          if ! CHANGED_FILES=$(git -C pr-content diff "$PR_BASE_SHA".."$PR_HEAD_SHA" --name-only); then
+          # AISDLC-1489: three-dot (merge-base) diff, the set the merge applies
+          # and the PR's Files tab shows. base.sha is the moving tip of main, so
+          # a two-dot diff would list every file main changed since the fork
+          # branched. Fail closed if it cannot be computed (e.g. no merge base):
+          # an empty list would otherwise read as "no protected paths touched".
+          if ! CHANGED_FILES=$(git -C pr-content diff "$PR_BASE_SHA"..."$PR_HEAD_SHA" --name-only); then
             echo "::error::could not compute the PR diff from fetched git objects"
             exit 1
           fi
