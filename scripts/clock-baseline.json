@@ -96,7 +96,6 @@
     "pipeline-cli/src/cli/embedding-gc.ts": 2,
     "pipeline-cli/src/cli/hierarchy.ts": 1,
     "pipeline-cli/src/cli/incremental-decide.ts": 1,
-    "pipeline-cli/src/cli/judgment.ts": 1,
     "pipeline-cli/src/cli/orchestrator.ts": 2,
     "pipeline-cli/src/cli/profile-aggregator.ts": 1,
     "pipeline-cli/src/cli/quality-corpus.ts": 1,

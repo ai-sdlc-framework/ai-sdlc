@@ -12,6 +12,7 @@
  *   cli-judgment replay --since <date> [--judgment <id>]
  *   cli-judgment shadow --since <date> [--judgment <id>]
  *   cli-judgment question-gate < question.json   (AISDLC-1443, called by the plugin hook)
+ *   cli-judgment question-corpus [--out <jsonl>]   (AISDLC-1445, operator-question.auto-answer corpus)
  */
 
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
@@ -46,8 +47,10 @@ import {
 } from '../classifier/substrate/index.js';
 import {
   JudgmentCliError,
+  ageFilter,
   buildPromotion,
   collectAnswers,
+  computeDeviationStats,
   composeOutcome,
   computeStats,
   evaluateOnce,
@@ -61,11 +64,21 @@ import {
   type AnyDefinition,
   type Band,
 } from '../judgment/eval.js';
+import { now as clockNow } from '../clock.js';
 import {
   judgeOperatorQuestion,
   readAnsweredDecisionsAtRef,
+  type AutoAnswerRequest,
   type OperatorQuestion,
 } from '../decisions/question-judgment.js';
+import {
+  autoAnswerCorpusJsonl,
+  autoAnswerEnforceGuard,
+  buildAutoAnswerCorpus,
+  recordAutoAnswer,
+} from '../decisions/question-auto-answer.js';
+import { lastDigestDelivery, readGateLog } from '../decisions/digest-delivery.js';
+import { readDecisionEvents } from '../decisions/event-log.js';
 
 class UsageError extends Error {}
 
@@ -88,6 +101,34 @@ export interface JudgmentCliDeps {
   readStdin?: () => string;
   /** Answered decisions on main (question-gate); defaults to `origin/main` via git. */
   readAnswered?: typeof readAnsweredDecisionsAtRef;
+  /** Writes an enforced auto-answer as a decision (question-gate); defaults to the event log. */
+  recordAutoAnswer?: typeof recordAutoAnswer;
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** The `autoAnswer` part of a question-gate request, or undefined when absent or malformed. */
+function parseAutoAnswerRequest(raw: unknown): AutoAnswerRequest | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.questionId !== 'string' || typeof r.question !== 'string') return undefined;
+  const options = Array.isArray(r.options)
+    ? r.options
+        .filter((o): o is Record<string, unknown> => !!o && typeof o === 'object')
+        .map((o) => ({ id: str(o.id), description: str(o.description) }))
+    : [];
+  return {
+    questionId: r.questionId,
+    question: r.question,
+    header: str(r.header),
+    options,
+    recommendedOptionId: typeof r.recommendedOptionId === 'string' ? r.recommendedOptionId : null,
+    context: str(r.context),
+    classCMarkers: Array.isArray(r.classCMarkers)
+      ? r.classCMarkers.filter((m): m is string => typeof m === 'string')
+      : [],
+    rfcOpenQuestion: r.rfcOpenQuestion === true,
+  };
 }
 
 interface Session {
@@ -406,7 +447,7 @@ async function runEval(
   const providerName = provider?.name ?? s.config.provider ?? 'none';
   const key = providerModelKey(providerName, model);
 
-  const items = await collectAnswers(def, corpus, {
+  const collected = await collectAnswers(def, corpus, {
     config: s.config,
     getProvider: () => provider,
     // A planted cache entry could inflate act-band precision, so reads are opt-in.
@@ -414,8 +455,13 @@ async function runEval(
     sourceKind,
     ...(deps.now ? { now: deps.now } : {}),
   });
+  const nowDate = (deps.now ?? clockNow)();
+  // Only labels old enough count (OQ-8); a definition without the setting keeps every item.
+  const { kept: items, tooYoung } = ageFilter(def, collected, nowDate);
   const thresholds = thresholdsFor(def, s.config, key, overrides);
   const stats = computeStats(def, items, thresholds, sourceKind);
+  const deviation = computeDeviationStats(def, items, thresholds, sourceKind);
+  const recorded = items.filter((i) => i.recorded).length;
   const cost = summarizeCost(items);
   const sweep = sweepSpec ? runSweep(def, items, thresholds, sweepSpec, sourceKind) : undefined;
 
@@ -429,10 +475,10 @@ async function runEval(
     notes.push('the judgment layer is disabled or the provider is unavailable; items abstained');
   }
 
-  const date = (deps.now ?? (() => new Date()))().toISOString().slice(0, 10);
+  const date = nowDate.toISOString().slice(0, 10);
   const fileName = reportFileName({ id: def.id, provider: providerName, model, date });
   const relPath = join('.ai-sdlc', 'judgment-evals', fileName);
-  const promotion = buildPromotion(def, key, stats, relPath, cost.cacheHits);
+  const promotion = buildPromotion(def, key, stats, relPath, cost.cacheHits, deviation, date);
   const report = {
     judgmentId: def.id,
     version: def.version,
@@ -443,6 +489,12 @@ async function runEval(
     corpus: basename(args.corpus),
     thresholds,
     ...stats,
+    coverage: stats.shares.act,
+    ...(typeof def.labelMinAgeDays === 'number'
+      ? { labelMinAgeDays: def.labelMinAgeDays, labelsTooYoung: tooYoung }
+      : {}),
+    ...(deviation ? { deviation } : {}),
+    recordedAnswers: recorded,
     latencyMs: cost.latencyMs,
     calls: cost.calls,
     cacheHits: cost.cacheHits,
@@ -463,6 +515,16 @@ async function runEval(
   out(
     `act-band precision: ${pct(stats.actBandPrecision)} (${stats.actAgreeing}/${stats.counts.act})\n`,
   );
+  out(`coverage (would have answered): ${pct(stats.shares.act)}\n`);
+  if (typeof def.labelMinAgeDays === 'number') {
+    out(`labels younger than ${def.labelMinAgeDays} days left out: ${tooYoung}\n`);
+  }
+  if (deviation) {
+    out(
+      `deviation set: n=${deviation.n}, accuracy ${pct(deviation.accuracy)} (${deviation.correct}/${deviation.n})\n`,
+    );
+  }
+  if (recorded > 0) out(`answers recorded in the corpus (no provider call): ${recorded}\n`);
   out(
     `latency p50 ${cost.latencyMs.p50 ?? 'n/a'}ms p95 ${cost.latencyMs.p95 ?? 'n/a'}ms; ` +
       `${cost.calls} calls, ${cost.cacheHits} cache hits; input tokens ${cost.totalInputTokens}; cost $${cost.totalCostUsd.toFixed(6)}\n`,
@@ -673,7 +735,7 @@ async function runShadow(
 async function runQuestionGate(args: CommonArgs, deps: JudgmentCliDeps) {
   const out = deps.out ?? ((t) => process.stdout.write(t));
   const raw = JSON.parse((deps.readStdin ?? (() => readFileSync(0, 'utf8')))()) as Partial<
-    OperatorQuestion & { skipReversibility: boolean }
+    OperatorQuestion & { skipReversibility: boolean; autoAnswer: unknown; sessionName: string }
   >;
   if (typeof raw.summary !== 'string' || raw.summary.trim() === '') {
     throw new UsageError('question-gate: stdin must carry a non-empty "summary"');
@@ -694,6 +756,9 @@ async function runQuestionGate(args: CommonArgs, deps: JudgmentCliDeps) {
   }
   const provider = s.provider;
   const answered = (deps.readAnswered ?? readAnsweredDecisionsAtRef)(s.workDir);
+  const autoAnswer = parseAutoAnswerRequest(raw.autoAnswer);
+  const now = deps.now ?? clockNow;
+  const record = deps.recordAutoAnswer ?? recordAutoAnswer;
   const result = await judgeOperatorQuestion(
     question,
     answered,
@@ -706,9 +771,73 @@ async function runQuestionGate(args: CommonArgs, deps: JudgmentCliDeps) {
     {
       ...(args['source-kind'] ? { sourceKind: args['source-kind'] } : {}),
       skipReversibility: raw.skipReversibility === true,
+      ...(autoAnswer
+        ? {
+            autoAnswer,
+            enforceGuard: autoAnswerEnforceGuard({
+              env: s.env,
+              lastDeliveryAt: () => lastDigestDelivery(s.workDir)?.deliveredAt ?? null,
+              readEvents: () => readDecisionEvents({ workDir: s.workDir }).events,
+              now,
+            }),
+            recordAnswer: (req, d, key) =>
+              record({
+                workDir: s.workDir,
+                questionId: req.questionId,
+                question: req.question,
+                options: req.options,
+                chosenIndex: Number(d.option.replace(/^option-/, '')) - 1,
+                probability: d.probability,
+                providerModelKey: key,
+                recommendedOptionId: req.recommendedOptionId ?? null,
+                ...(typeof raw.sessionName === 'string' ? { sessionName: raw.sessionName } : {}),
+                now: now(),
+              }),
+          }
+        : {}),
     },
   );
   out(`${JSON.stringify(result)}\n`);
+  return 0;
+}
+
+/**
+ * Export the `operator-question.auto-answer` corpus (AISDLC-1445): shadow
+ * predictions from the judgment log joined by `questionId` to the operator's
+ * answers the label hook wrote to the question-gate log. Labels younger than
+ * 28 days are left out (OQ-8).
+ */
+function runQuestionCorpus(
+  args: CommonArgs & { out?: string; 'min-age-days'?: number },
+  deps: JudgmentCliDeps,
+) {
+  const out = deps.out ?? ((t) => process.stdout.write(t));
+  const err = deps.err ?? ((t) => process.stderr.write(t));
+  const workDir = resolve(args.cwd ?? deps.cwd ?? process.cwd());
+  const env: Env = { ...(deps.env ?? process.env) };
+  const artifactsDir = resolve(
+    workDir,
+    args['artifacts-dir'] ?? env.ARTIFACTS_DIR ?? join('.ai-sdlc', 'artifacts'),
+  );
+  const corpus = buildAutoAnswerCorpus({
+    predictions: readJudgmentLog(artifactsDir, {
+      judgmentId: 'operator-question.auto-answer',
+    }).entries,
+    gate: readGateLog(workDir, '0000-00-00'),
+    now: (deps.now ?? clockNow)(),
+    ...(typeof args['min-age-days'] === 'number' ? { minAgeDays: args['min-age-days'] } : {}),
+  });
+  const jsonl = autoAnswerCorpusJsonl(corpus);
+  const summary =
+    `${corpus.rows.length} rows (${corpus.rows.filter((r) => r.deviation).length} deviations); ` +
+    `${corpus.predictions} predictions, ${corpus.tooYoung} labels too young, ${corpus.unlabelled} unlabelled\n`;
+  if (args.out) {
+    writeFileSync(resolve(workDir, args.out), jsonl, { mode: 0o600 });
+    out(`wrote ${summary}`);
+  } else {
+    out(jsonl);
+    err(summary);
+  }
   return 0;
 }
 
@@ -839,9 +968,21 @@ export function buildJudgmentCli(
         }),
       (a) => run(() => runQuestionGate(a as never, deps)),
     )
+    .command(
+      'question-corpus',
+      'Join operator-question.auto-answer shadow predictions to operator answers as eval JSONL.',
+      (y) =>
+        y
+          .option('out', { type: 'string', describe: 'Write the JSONL here instead of stdout.' })
+          .option('min-age-days', {
+            type: 'number',
+            describe: 'Minimum label age in days (default 28, RFC-0049 OQ-8).',
+          }),
+      (a) => run(() => runQuestionCorpus(a as never, deps)),
+    )
     .demandCommand(
       1,
-      'Choose a command: doctor, list, dor-corpus, ask, eval, export-corpus, replay, shadow or question-gate.',
+      'Choose a command: doctor, list, dor-corpus, ask, eval, export-corpus, replay, shadow, question-gate or question-corpus.',
     )
     .strict()
     .exitProcess(false)

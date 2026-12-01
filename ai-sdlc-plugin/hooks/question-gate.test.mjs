@@ -209,7 +209,117 @@ describe('check 2: already decided', () => {
         { id: 'Mounted store', description: 'Mount the package store read-only.' },
       ],
       skipReversibility: false,
+      autoAnswer: {
+        questionId: r.records[0].questionId,
+        question: 'How does the toolchain get into the untrusted gate sandbox?',
+        header: 'Choice',
+        options: [
+          { id: 'Prebuilt image', description: 'Bake the toolchain into an image.' },
+          { id: 'Mounted store', description: 'Mount the package store read-only.' },
+        ],
+        recommendedOptionId: null,
+        context: '',
+        classCMarkers: [],
+        rfcOpenQuestion: false,
+      },
     });
+  });
+});
+
+describe('operator-question.auto-answer (AISDLC-1445)', () => {
+  const auto = (a) => () => ({ autoAnswer: a });
+
+  it('builds a request only for one single-select question with 2 to 4 options', () => {
+    assert.equal(gate.autoAnswerRequest({ questions: [] }), null);
+    const one = PLAIN.questions[0];
+    assert.equal(gate.autoAnswerRequest({ questions: [one, one] }), null);
+    assert.equal(gate.autoAnswerRequest({ questions: [{ ...one, multiSelect: true }] }), null);
+    assert.equal(
+      gate.autoAnswerRequest({ questions: [{ ...one, options: one.options.slice(0, 1) }] }),
+      null,
+    );
+    const turn = [
+      userPrompt('go'),
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'x'.repeat(5000) }] } },
+    ];
+    const req = gate.autoAnswerRequest(
+      { questions: [{ ...one, options: [{ label: 'A (Recommended)' }, { label: 'B' }] }] },
+      { questionId: 'q1', turn, markers: ['money'] },
+    );
+    assert.equal(req.recommendedOptionId, 'A (Recommended)');
+    assert.equal(req.context.length, 4000);
+    assert.deepEqual(req.classCMarkers, ['money']);
+  });
+
+  it('sends the class-(c) markers so the judgment is excluded before any provider call', () => {
+    const r = run(ask('Should we raise the billing budget for the runners?'), {
+      judge: () => ({}),
+    });
+    assert.deepEqual(r.calls[0].autoAnswer.classCMarkers, ['money']);
+  });
+
+  it('never asks the judgment about an RFC Open Question (the gate detector)', () => {
+    const r = run(ask('How should OQ-3 be resolved?'), { judge: () => ({}) });
+    assert.equal(r.calls.length, 0);
+  });
+
+  it('in shadow asks as today and logs the would-be answer', () => {
+    const r = run(PLAIN, {
+      judge: auto({
+        judgmentId: 'operator-question.auto-answer',
+        mode: 'shadow',
+        outcome: 'abstain',
+        reason: 'shadow',
+        shadow: { outcome: 'act', decision: { option: 'option-1', optionId: 'Prebuilt image' } },
+      }),
+      turn: RUBRIC_TURN,
+    });
+    assert.equal(r.decision, 'allow');
+    const rec = r.records.find((x) => x.check === 'auto-answer');
+    assert.equal(rec.outcome, 'shadow-act');
+    assert.equal(rec.basis, 'Prebuilt image');
+    assert.equal(rec.mode, 'shadow');
+  });
+
+  it('logs an excluded or disabled evaluation by its reason', () => {
+    const r = run(PLAIN, {
+      judge: auto({ mode: 'off', outcome: 'abstain', reason: 'excluded:class-c' }),
+    });
+    assert.equal(r.records.find((x) => x.check === 'auto-answer').outcome, 'excluded:class-c');
+    const bare = run(PLAIN, { judge: auto({ outcome: 'abstain' }) });
+    const rec = bare.records.find((x) => x.check === 'auto-answer');
+    assert.equal(rec.outcome, 'abstain');
+    assert.equal(rec.mode, 'off');
+  });
+
+  it('an enforced answer recorded as a decision denies the question with the answer', () => {
+    const r = run(PLAIN, {
+      judge: auto({
+        mode: 'enforce',
+        outcome: 'act',
+        decision: { option: 'option-2', optionId: 'Mounted store', probability: 0.97 },
+        decisionId: 'DEC-0900',
+      }),
+    });
+    assert.equal(r.decision, 'deny');
+    assert.match(
+      r.reason,
+      /^answered in place: option `Mounted store` \(DEC-0900, probability 0\.97\)/,
+    );
+    assert.match(r.reason, /DEC-0900 <other option>/);
+    assert.deepEqual(r.checks.slice(-1), ['auto-answer:answered']);
+  });
+
+  it('an enforced act with no decision record is not an answer', () => {
+    const r = run(PLAIN, {
+      judge: auto({
+        mode: 'enforce',
+        outcome: 'act',
+        decision: { option: 'option-2', probability: 0.97 },
+      }),
+      turn: RUBRIC_TURN,
+    });
+    assert.equal(r.decision, 'allow');
   });
 });
 

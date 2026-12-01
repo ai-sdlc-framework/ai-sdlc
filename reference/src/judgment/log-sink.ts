@@ -71,6 +71,7 @@ export function judgmentLogLine(rec: JudgmentEvaluationRecord): string {
     cacheHit: rec.cacheHit,
     cacheMissReason: rec.cacheMissReason ?? null,
     taskId: rec.taskId ?? null,
+    subjectId: rec.subjectId ?? null,
     sourceKind: rec.sourceKind ?? null,
   });
 }

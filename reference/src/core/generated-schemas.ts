@@ -6002,6 +6002,23 @@ export const judgmentConfigV1Schema = {
         evalReport: { type: 'string' },
         cacheHits: { type: 'integer', minimum: 0 },
         evidence: { type: 'string' },
+        deviationN: {
+          type: 'integer',
+          minimum: 0,
+          description: 'Deviation-set size the eval scored (RFC-0049 OQ-8).',
+        },
+        deviationAccuracy: {
+          type: 'number',
+          minimum: 0,
+          maximum: 1,
+          description: 'Accuracy on the deviation set (RFC-0049 OQ-8).',
+        },
+        promotedAt: {
+          type: 'string',
+          format: 'date',
+          description:
+            'Date the record was written; a veto-rate demotion counts only enforced answers from this date on.',
+        },
       },
       additionalProperties: false,
     },

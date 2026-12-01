@@ -53,6 +53,10 @@ export function validateJudgmentDefinitionSafety(definition: AnyDefinition): str
   if ((reducesReview === true || hasReducing) && riskClass !== 'relax') {
     return "rule (c): a definition that reduces review must have riskClass 'relax'";
   }
+  // (e) a deviation bar needs the test that selects the deviation set.
+  if (definition.deviationBar !== undefined && typeof definition.isDeviation !== 'function') {
+    return 'rule (e): a definition with a deviationBar must declare isDeviation';
+  }
   // (d) a bidirectional definition can decide permissively; it must say whether it can
   // reduce review (undeclared means unknown, so reject).
   if (direction === 'bidirectional' && typeof reducesReview !== 'boolean') {
@@ -86,6 +90,11 @@ export function snapshotJudgmentDefinition(definition: AnyDefinition): Definitio
       reducesReview: d.reducesReview,
       reducingOutcomes: Array.isArray(reducing) ? Object.freeze([...reducing]) : reducing,
       capabilityId: d.capabilityId,
+      requiresEnforceGuard: d.requiresEnforceGuard,
+      deviationBar: d.deviationBar ? Object.freeze({ ...d.deviationBar }) : undefined,
+      labelMinAgeDays: d.labelMinAgeDays,
+      precheck: bindMember(d.precheck, d),
+      isDeviation: bindMember(d.isDeviation, d),
       buildState: bindMember(d.buildState, d),
       questions: bindMember(d.questions, d),
       compose: bindMember(d.compose, d),

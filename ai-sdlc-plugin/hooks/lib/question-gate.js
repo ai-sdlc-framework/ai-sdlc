@@ -15,6 +15,13 @@
  *   4. rubric framing: the current turn ran the decision-rubric skill, or the
  *      question is trivial; otherwise deny (or, in `warn`, log a would-deny).
  *
+ * After check 3, the `operator-question.auto-answer` judgment (AISDLC-1445)
+ * predicts the operator's answer to a single-question call. It runs in `shadow`:
+ * the prediction is logged and the question is asked as today; the PostToolUse
+ * label hook (`hooks/question-label.js`) records the operator's actual answer
+ * under the same `questionId`. The class-(c) markers and the RFC Open Question
+ * detector below are the ones it is excluded by (an OQ never reaches it).
+ *
  * Every outcome is one JSONL record in
  * `.ai-sdlc/artifacts/_question-gate/log-YYYY-MM-DD.jsonl`. The question is
  * stored as a hash plus its first 200 characters; the transcript never is.
@@ -288,6 +295,43 @@ function appendGateLog(projectDir, records, now = new Date()) {
   }
 }
 
+/** Most characters of recent session text sent with an auto-answer request (the newest kept). */
+const AUTO_ANSWER_CONTEXT_CHARS = 4000;
+
+/** Assistant text of the current turn, newest last, as one string. */
+function turnText(turn) {
+  const parts = [];
+  for (const e of turn || []) {
+    const c = e && e.message && e.message.content;
+    if (!e || e.type !== 'assistant' || !Array.isArray(c)) continue;
+    for (const b of c) if (b && b.type === 'text' && str(b.text).trim()) parts.push(str(b.text));
+  }
+  return parts.join('\n');
+}
+
+/**
+ * The `operator-question.auto-answer` request for a call, or null when the call is
+ * not one the judgment answers: more than one question, a multi-select question,
+ * or fewer than 2 or more than 4 options. The context is the newest
+ * {@link AUTO_ANSWER_CONTEXT_CHARS} characters of the turn's assistant text.
+ */
+function autoAnswerRequest(toolInput, { questionId: id, turn = [], markers = [] } = {}) {
+  const qs = questionsOf(toolInput);
+  if (qs.length !== 1 || qs[0].multiSelect === true) return null;
+  const opts = optionsOf(qs[0]);
+  if (opts.length < 2 || opts.length > 4) return null;
+  return {
+    questionId: id,
+    question: str(qs[0].question),
+    header: str(qs[0].header),
+    options: opts.map((o) => ({ id: str(o.label), description: str(o.description) })),
+    recommendedOptionId: recommendedOptionId(qs[0]),
+    context: turnText(turn).slice(-AUTO_ANSWER_CONTEXT_CHARS),
+    classCMarkers: markers,
+    rfcOpenQuestion: false,
+  };
+}
+
 /** The command line a session runs instead of asking, for the deny messages. */
 const ESCALATE_CMD =
   'node pipeline-cli/bin/cli-decisions.mjs escalate --task-id <task-id> --summary "<question>" --option "<id>:<description>" --option "<id>:<description>"';
@@ -304,6 +348,9 @@ const MESSAGES = {
   ownClass: (cls, questionId) =>
     `decide this yourself: the question is class ${cls} under docs/operations/decision-authority.md, which a session decides by rubric. ` +
     `Record it with \`${ADD_CMD}${questionId ? ` --context-ref question-gate:${questionId}` : ''}\`${cls === '(b)' ? ' plus `--timebox PT10H --autonomous-fallback <id>`' : ''}, then answer and proceed.`,
+  autoAnswered: (a) =>
+    `answered in place: option \`${a.optionId}\` (${a.decisionId}, probability ${a.probability}). ` +
+    `Proceed on it; the operator reverses it with \`node pipeline-cli/bin/cli-decisions.mjs answer ${a.decisionId} <other option>\`.`,
   rubric: () =>
     'run the ai-sdlc:decision-rubric skill first (problem, options, recommendation, counter-argument), then ask again with its framing. ' +
     'A short yes/no question (option labels of five words or fewer, no descriptions) needs no rubric.',
@@ -372,12 +419,19 @@ function runQuestionGate({
     let judged = null;
     if (typeof judge === 'function' && text) {
       try {
+        const auto = autoAnswerRequest(toolInput, {
+          questionId: base.questionId,
+          turn: thisTurn,
+          markers,
+        });
         judged = judge({
           summary: text,
           options: questionsOf(toolInput).flatMap((q) =>
             optionsOf(q).map((o) => ({ id: str(o.label), description: str(o.description) })),
           ),
           skipReversibility: markers.length > 0,
+          ...(auto ? { autoAnswer: auto } : {}),
+          ...(sessionName ? { sessionName } : {}),
         });
       } catch {
         judged = null;
@@ -421,6 +475,29 @@ function runQuestionGate({
         rev.outcome === 'act' ? 'allow' : 'abstain',
         rev.basis || null,
         rev.mode || 'off',
+      );
+    }
+
+    // Auto-answer (AISDLC-1445): an enforced answer was recorded as a decision first.
+    const auto = j.autoAnswer;
+    if (auto) {
+      const d = auto.decision;
+      if (auto.outcome === 'act' && auto.mode === 'enforce' && d && auto.decisionId) {
+        record('auto-answer', 'answered', auto.decisionId, 'enforce');
+        return deny(
+          MESSAGES.autoAnswered({
+            optionId: d.optionId || d.option,
+            decisionId: auto.decisionId,
+            probability: d.probability,
+          }),
+        );
+      }
+      const would = auto.shadow;
+      record(
+        'auto-answer',
+        would ? `shadow-${would.outcome}` : auto.reason || auto.outcome,
+        would && would.decision ? would.decision.optionId || would.decision.option : null,
+        auto.mode || 'off',
       );
     }
   }
@@ -475,6 +552,7 @@ module.exports = {
   questionText,
   recommendedOptionId,
   recommendedOptionIds,
+  autoAnswerRequest,
   isTurnStart,
   currentTurn,
   readCurrentTurn,

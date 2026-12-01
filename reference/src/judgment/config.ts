@@ -10,6 +10,12 @@ export interface PromotionRecord {
   /** Cache hits in the eval run; a corpus record citing any is rejected. */
   cacheHits?: number;
   evidence?: string;
+  /** Size of the deviation set the eval scored (OQ-8). */
+  deviationN?: number;
+  /** Share of the deviation set the judgment answered as the operator did (OQ-8). */
+  deviationAccuracy?: number;
+  /** When the record was written; a veto-rate demotion counts only answers after it. */
+  promotedAt?: string;
 }
 
 export interface JudgmentSettings {
