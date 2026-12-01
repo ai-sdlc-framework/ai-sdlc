@@ -9,8 +9,16 @@
 
 'use strict';
 
-const MOMENTS = ['sessionStart', 'taskClaim', 'userPrompt', 'toolTouch', 'compaction'];
-const VALID_MOMENTS = [...MOMENTS, 'decisionPoint'];
+// decisionPoint (AISDLC-1492) fires from the PreToolUse hook on filing a task, decision or RFC draft.
+const MOMENTS = [
+  'sessionStart',
+  'taskClaim',
+  'userPrompt',
+  'toolTouch',
+  'decisionPoint',
+  'compaction',
+];
+const VALID_MOMENTS = MOMENTS;
 const PROFILE_KEYS = [
   'moments',
   'budget',
@@ -24,6 +32,7 @@ const DEFAULT_BUDGET = {
   taskClaim: 1500,
   userPrompt: 1500,
   toolTouch: 500,
+  decisionPoint: 3000,
   compaction: 3000,
 };
 
@@ -43,6 +52,7 @@ const DEFAULT_PROFILES = {
       taskClaim: 3000,
       userPrompt: 1500,
       toolTouch: 800,
+      decisionPoint: 3000,
       compaction: 3000,
     },
     minScore: 0.4,
