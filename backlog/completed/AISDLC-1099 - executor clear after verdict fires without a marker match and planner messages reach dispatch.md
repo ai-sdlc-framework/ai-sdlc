@@ -1,6 +1,10 @@
 ---
 id: AISDLC-1099
-title: 'hierarchy: an executor is cleared after its verdict whatever its last line says, a rotate request is honoured by an idle executor, dispatch waits across ticks for the acknowledgement, and planner messages to dispatch are submitted rather than left as pasted text'
+title: >-
+  hierarchy: an executor is cleared after its verdict whatever its last line
+  says, a rotate request is honoured by an idle executor, dispatch waits across
+  ticks for the acknowledgement, and planner messages to dispatch are submitted
+  rather than left as pasted text
 status: Done
 assignee: []
 created_date: '2026-10-28'
@@ -14,10 +18,15 @@ references:
   - ai-sdlc-plugin/hooks/hierarchy/executor.ts
   - ai-sdlc-plugin/hooks/hierarchy/dispatch.ts
   - pipeline-cli/src/hierarchy/dispatch-loop.ts
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/brief-notify.ts
   - pipeline-cli/src/hierarchy/send.ts
   - docs/operations/cli-hierarchy.md
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

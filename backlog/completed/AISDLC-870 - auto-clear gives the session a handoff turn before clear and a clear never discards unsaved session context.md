@@ -12,7 +12,6 @@ labels:
   - planner
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/clear.ts
   - ai-sdlc-plugin/commands/planner.md
   - docs/operations/cli-hierarchy.md
 priority: critical
@@ -28,7 +27,11 @@ drift_log:
       Referenced file no longer exists:
       ai-sdlc-plugin/hooks/context-auto-clear.js
     resolution: flagged
-drift_checked: '2026-10-23'
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

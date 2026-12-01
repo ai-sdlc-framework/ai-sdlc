@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1000
-title: 'Executor clear handshake polls until the identity line appears instead of a fixed 8 s settle'
+title: >-
+  Executor clear handshake polls until the identity line appears instead of a
+  fixed 8 s settle
 status: Done
 assignee: []
 created_date: '2026-10-20'
@@ -8,12 +10,17 @@ labels:
   - hierarchy
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/dispatch-loop.ts
   - pipeline-cli/src/cli/hierarchy.ts
   - docs/operations/cli-hierarchy.md
 priority: low
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

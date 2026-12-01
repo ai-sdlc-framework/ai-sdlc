@@ -14,7 +14,6 @@ labels:
   - velocity
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/cli/hierarchy.ts
   - pipeline-cli/src/hierarchy/handoff.ts
 priority: high
@@ -32,7 +31,11 @@ drift_log:
       Referenced file no longer exists:
       ai-sdlc-plugin/hooks/context-auto-clear.js
     resolution: flagged
-drift_checked: '2026-10-23'
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Context

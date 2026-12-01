@@ -1,7 +1,8 @@
 ---
 id: AISDLC-766
 title: >-
-  Every hierarchy session keeps its handoff current continuously and clears itself automatically at a context threshold
+  Every hierarchy session keeps its handoff current continuously and clears
+  itself automatically at a context threshold
 status: Done
 assignee: []
 created_date: '2026-10-08'
@@ -14,13 +15,18 @@ references:
   - ai-sdlc-plugin/commands/planner.md
   - ai-sdlc-plugin/commands/operator-dispatch.md
   - ai-sdlc-plugin/commands/executor.md
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/cli/hierarchy.ts
   - docs/operations/cli-hierarchy.md
   - ai-sdlc-plugin/hooks/
 priority: critical
 dispatchable: true
 updated_date: '2026-10-09 18:28'
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

@@ -1,6 +1,9 @@
 ---
 id: AISDLC-1037
-title: 'Hierarchy mod phase 4: delete the keystroke layer (clear.ts pane script, caller-identity.ts pid walk, check-sender flags); cli-hierarchy clear becomes a rotate request; runbook update'
+title: >-
+  Hierarchy mod phase 4: delete the keystroke layer (clear.ts pane script,
+  caller-identity.ts pid walk, check-sender flags); cli-hierarchy clear becomes
+  a rotate request; runbook update
 status: Done
 assignee: []
 created_date: '2026-10-22'
@@ -14,11 +17,16 @@ dependencies:
   - AISDLC-1036
 references:
   - spec/rfcs/RFC-0058-session-hierarchy-on-mods.md
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/caller-identity.ts
   - docs/operations/cli-hierarchy.md
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

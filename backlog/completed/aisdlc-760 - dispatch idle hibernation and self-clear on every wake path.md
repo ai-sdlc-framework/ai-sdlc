@@ -1,7 +1,6 @@
 ---
 id: AISDLC-760
-title: >-
-  Dispatch idle hibernation and self-clear on every wake path
+title: Dispatch idle hibernation and self-clear on every wake path
 status: Done
 assignee: []
 created_date: '2026-10-08'
@@ -11,12 +10,17 @@ labels:
 dependencies: []
 references:
   - ai-sdlc-plugin/commands/operator-dispatch.md
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/cli/hierarchy.ts
   - docs/operations/cli-hierarchy.md
 priority: critical
 dispatchable: true
 updated_date: '2026-10-09 18:25'
+drift_log:
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description

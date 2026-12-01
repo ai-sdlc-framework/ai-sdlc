@@ -13,7 +13,6 @@ labels:
   - stability
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/clear.ts
   - pipeline-cli/src/hierarchy/dispatch-loop.ts
   - pipeline-cli/src/hierarchy/restart.ts
   - ai-sdlc-plugin/hooks/hierarchy/executor.ts
@@ -28,7 +27,11 @@ drift_log:
       Referenced file no longer exists:
       pipeline-cli/src/hierarchy/rotate-request.ts
     resolution: flagged
-drift_checked: '2026-10-29'
+  - date: '2026-12-01'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: pipeline-cli/src/hierarchy/clear.ts'
+    resolution: flagged
+drift_checked: '2026-12-01'
 ---
 
 ## Description
