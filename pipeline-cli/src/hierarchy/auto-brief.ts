@@ -7,7 +7,10 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { load as loadYaml } from 'js-yaml';
+
 import { boardStateOf, DEFAULT_BOARD_DIR } from '../dispatch/board.js';
+import { matchesAnyGlob } from '../pipeline/ast-gate.js';
 import { parseSimpleYaml } from '../steps/01-validate.js';
 import { parseBrief, renderBriefBlock } from './brief-format.js';
 import { PRIORITY_RANK } from './brief.js';
@@ -47,6 +50,60 @@ export function readDispatchFacts(raw: string): TaskDispatchFacts | undefined {
   };
 }
 
+/** Strings of a YAML list value; anything else is empty. */
+function strings(v: unknown): string[] {
+  return Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim())
+    : [];
+}
+
+/**
+ * `spec.constraints.blockedPaths` of `<repo>/.ai-sdlc/agent-role.yaml` (AISDLC-1482); empty
+ * when the file is absent or unreadable.
+ */
+export function readBlockedPaths(repo: string): string[] {
+  try {
+    const doc = loadYaml(readFileSync(path.join(repo, '.ai-sdlc', 'agent-role.yaml'), 'utf8')) as {
+      spec?: { constraints?: { blockedPaths?: unknown } };
+    };
+    return strings(doc?.spec?.constraints?.blockedPaths);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * AISDLC-1482: the task's `references` plus `creates` when the list is non-empty and every entry
+ * matches a blockedPaths glob, else undefined. Such a task has no part an executor may edit, so it
+ * is never briefed or enqueued. Globs match as the `enforce-blocked-actions` hook does: `**`
+ * crosses directories, `*` stays within a segment, case-insensitive. Command patterns such as
+ * `gh pr merge*` never match a file path.
+ */
+export function blockedOnlyPaths(
+  raw: string,
+  blockedPaths: readonly string[],
+): string[] | undefined {
+  if (blockedPaths.length === 0) return undefined;
+  const text = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1];
+  if (text === undefined) return undefined;
+  let fm: Record<string, unknown>;
+  try {
+    fm = parseSimpleYaml(text);
+  } catch {
+    return undefined;
+  }
+  const paths = [...strings(fm.references), ...strings(fm.creates)];
+  if (paths.length === 0) return undefined;
+  const globs = blockedPaths.map((g) => g.toLowerCase());
+  const norm = (p: string) => p.replace(/^\.\//, '').toLowerCase();
+  return paths.every((p) => matchesAnyGlob(norm(p), globs)) ? paths : undefined;
+}
+
+/** The one line naming an all-blocked task, its paths and the next step. */
+export function blockedOnlyLine(taskId: string, paths: readonly string[]): string {
+  return `${taskId} not briefed or enqueued: every referenced path is in blockedPaths (${paths.join(', ')}); add dispatchable: false, or route the change to the operator (AISDLC-1482)`;
+}
+
 /** Briefs directory of a board. */
 function briefsDir(boardDir: string): string {
   return path.join(boardDir, 'briefs');
@@ -54,7 +111,8 @@ function briefsDir(boardDir: string): string {
 
 /**
  * Write `briefs/tasks-<id>.md` for a task file. Returns the path written, or undefined
- * when the task is not dispatchable or a brief of that name already exists.
+ * when the task is not dispatchable, every path it references is blocked (AISDLC-1482), or a
+ * brief of that name already exists.
  */
 export function writeAutoBrief(
   repo: string,
@@ -62,8 +120,10 @@ export function writeAutoBrief(
   boardDir: string = path.join(repo, DEFAULT_BOARD_DIR),
   fixes?: { fixesPr: number; prHeadRef: string },
 ): string | undefined {
-  const facts = readDispatchFacts(readFileSync(taskFile, 'utf8'));
+  const raw = readFileSync(taskFile, 'utf8');
+  const facts = readDispatchFacts(raw);
   if (!facts?.eligible) return undefined;
+  if (blockedOnlyPaths(raw, readBlockedPaths(repo))) return undefined;
   const dest = path.join(briefsDir(boardDir), `tasks-${facts.id.toLowerCase()}.md`);
   if (existsSync(dest)) return undefined;
   mkdirSync(path.dirname(dest), { recursive: true });

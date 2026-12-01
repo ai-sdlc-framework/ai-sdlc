@@ -41,7 +41,12 @@ import {
   UPDATE_BRANCH_PREFIX,
 } from '../hierarchy/filing-branches.js';
 import { isProtectedBranch } from '../hierarchy/lease-policy.js';
-import { writeAutoBrief } from '../hierarchy/auto-brief.js';
+import {
+  blockedOnlyLine,
+  blockedOnlyPaths,
+  readBlockedPaths,
+  writeAutoBrief,
+} from '../hierarchy/auto-brief.js';
 import {
   DEFAULT_BOARD_DIR,
   TASK_ID_RE,
@@ -728,7 +733,10 @@ export function fileTask(
   // AISDLC-930: a one-task brief on the local board (gitignored), so dispatch ingests the task
   // without a hand-written brief. Only for a PR filing; `--no-brief` opts out.
   if (opts.pr && opts.brief !== false) {
-    writeAutoBrief(repo, abs, undefined, fixesOf(deps, repo, opts.fixesPr));
+    // AISDLC-1482: a task whose every referenced path is blocked gets no brief and one line.
+    const blocked = blockedOnlyPaths(readFileSync(abs, 'utf8'), readBlockedPaths(repo));
+    if (blocked) console.error(blockedOnlyLine(id, blocked));
+    else writeAutoBrief(repo, abs, undefined, fixesOf(deps, repo, opts.fixesPr));
   }
   // Only a source inside the parent's own backlog/tasks is a leftover (AISDLC-931 sources are elsewhere).
   if (abs === join(repo, rel)) removeSourceCopy(deps, repo, abs, rel, `origin/${res.branch}`);
