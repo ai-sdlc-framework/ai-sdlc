@@ -135,6 +135,23 @@ describe('cli-context ingest', () => {
     expect(values.some((v) => v.startsWith('Resolution (2026-10-01)'))).toBe(true);
   });
 
+  it('rfc and tasks store the body without frontmatter (AISDLC-1496)', async () => {
+    for (const kind of ['rfc', 'tasks'] as const) {
+      FIXTURES[kind]();
+      await ingest(kind);
+    }
+    const files = Object.values(snapshot());
+    const rfcDoc = files.find((t) => t.includes('RFC-0099: Example')) ?? '';
+    expect(rfcDoc).toContain('## Open Questions');
+    expect(rfcDoc).not.toContain('lifecycle: Signed Off');
+    const taskDoc = files.find((t) => t.includes('AISDLC-1: Do thing')) ?? '';
+    expect(taskDoc).toContain('body');
+    expect(taskDoc).not.toContain('status: To Do\n---\n\nbody');
+    const before = snapshot();
+    for (const kind of ['rfc', 'tasks'] as const) await ingest(kind);
+    expect(snapshot()).toEqual(before);
+  });
+
   it('reviews, events and tasks write entries', async () => {
     for (const kind of ['reviews', 'events', 'tasks'] as const) {
       FIXTURES[kind]();

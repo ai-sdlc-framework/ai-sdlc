@@ -136,7 +136,7 @@ function rfcCandidates(o: IngestOptions): Candidate[] {
       decay: 'durable',
       source,
       proof: rfc,
-      body: '',
+      body: fm.body.trim(),
     });
     const oq = /^## Open Questions\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(fm.body);
     if (!oq) continue;
@@ -226,7 +226,7 @@ function taskCandidates(o: IngestOptions): Candidate[] {
         decay: 'seasonal',
         source: `${dir}/${file.split('/').pop()}`,
         proof: id,
-        body: '',
+        body: fm.body.trim(),
       });
     }
   }

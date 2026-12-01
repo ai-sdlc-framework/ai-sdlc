@@ -8,21 +8,21 @@ checks (AISDLC-773).
 
 An entry is a markdown file with YAML frontmatter at `<root>/<trunk>/<topic>.md`.
 
-| Field | Meaning |
-|---|---|
-| `id` | Unique id across both roots |
-| `trunk` | One of the ontology trunks; must match the directory |
-| `type` | One of the ontology entry types |
-| `value` | The fact, as one statement |
-| `confidence` | Number from 0 to 1 |
-| `authority` | `inferred`, `specialist` or `canonical` |
-| `scope` | `internal`, `universal` or `protected` |
-| `source` | Where the fact came from (a path, URL or record id) |
-| `observed` | Date last observed |
-| `decay` | `volatile`, `seasonal`, `durable` or `evergreen` |
-| `relations` | List of `{type, target}`; `type` must be an ontology relation |
-| `supersedes` | Id of the entry this one replaces (optional) |
-| `contentHash` | sha256 hex of `value` |
+| Field         | Meaning                                                       |
+| ------------- | ------------------------------------------------------------- |
+| `id`          | Unique id across both roots                                   |
+| `trunk`       | One of the ontology trunks; must match the directory          |
+| `type`        | One of the ontology entry types                               |
+| `value`       | The fact, as one statement                                    |
+| `confidence`  | Number from 0 to 1                                            |
+| `authority`   | `inferred`, `specialist` or `canonical`                       |
+| `scope`       | `internal`, `universal` or `protected`                        |
+| `source`      | Where the fact came from (a path, URL or record id)           |
+| `observed`    | Date last observed                                            |
+| `decay`       | `volatile`, `seasonal`, `durable` or `evergreen`              |
+| `relations`   | List of `{type, target}`; `type` must be an ontology relation |
+| `supersedes`  | Id of the entry this one replaces (optional)                  |
+| `contentHash` | sha256 hex of `value`                                         |
 
 Agent-written entries add `writtenBy: agent`, and must have `authority: inferred`,
 `confidence` at most 0.85 and a `reverify` note. Promotion above `inferred` is done by a
@@ -59,11 +59,11 @@ Both roots feed one retrieval index. Configure the roots in `.ai-sdlc/context.ya
 
 ```yaml
 knowledge:
-  trackedRoot: .ai-sdlc/knowledge            # default
+  trackedRoot: .ai-sdlc/knowledge # default
   protectedRoot: .ai-sdlc/knowledge-protected # default
   classification:
-    dataRoomRoots: [client-data/]            # source paths that mark protected material
-    clientIdentifiers: [Acme]                # names that mark protected material
+    dataRoomRoots: [client-data/] # source paths that mark protected material
+    clientIdentifiers: [Acme] # names that mark protected material
 ```
 
 ### Store backend (DEC-0427)
@@ -166,16 +166,16 @@ instead of receiving an opaque edit function.
 
 `WriteKind` is a closed union (`WRITE_KINDS`); adding a kind is an interface change:
 
-| Kind | `fields` | Log event |
-|---|---|---|
-| `confirm` | patch (confidence, observed); may be empty | `confirmed` |
-| `correct` | patch (value, contentHash, observed) | `corrected` |
-| `supersede` | the full fields of the NEW entry | `superseded` |
-| `promote` | must carry `authority` (the target) and `proof` | `promoted` |
-| `reobserve` | patch (confidence, observed) | `reobserved` |
-| `refute` | patch (normally `authority: inferred`) | `refuted` |
-| `reingest` | the full fields that replace the entry | `reingested` |
-| `excise` | none; removes the entry | `excised` |
+| Kind        | `fields`                                        | Log event    |
+| ----------- | ----------------------------------------------- | ------------ |
+| `confirm`   | patch (confidence, observed); may be empty      | `confirmed`  |
+| `correct`   | patch (value, contentHash, observed)            | `corrected`  |
+| `supersede` | the full fields of the NEW entry                | `superseded` |
+| `promote`   | must carry `authority` (the target) and `proof` | `promoted`   |
+| `reobserve` | patch (confidence, observed)                    | `reobserved` |
+| `refute`    | patch (normally `authority: inferred`)          | `refuted`    |
+| `reingest`  | the full fields that replace the entry          | `reingested` |
+| `excise`    | none; removes the entry                         | `excised`    |
 
 `supersede` is one call: `write(oldId, { kind: 'supersede', fields: <new entry fields> })`
 creates the new entry (with `supersedes: oldId` and a `supersedes` relation) and marks the
@@ -232,7 +232,7 @@ every backend sees every write and serves every read. The three commands use onl
   prints the `WriteResult` as one JSON line (`id, path, created, status, reason?, version?`).
   Malformed JSON, an invalid entry, `rejected` and `conflict` exit 1.
 - `cli-context list [--json] [--scope tracked|protected|all] [--trunk <t>] [--type <t>]
-  [--status <s>] [--authority <a>]` lists `store.list(scope)` (default `tracked`) with every
+[--status <s>] [--authority <a>]` lists `store.list(scope)` (default `tracked`) with every
   given filter applied; an entry without `status` counts as `active`. `--json` prints an
   array of `{ id, scope, path, version?, fields, body }`; without it, one tab-separated line
   per entry (id, root, trunk, type, authority, status).
@@ -281,6 +281,14 @@ return no entries, and writes create the folders they need.
   `AI_SDLC_PR_BODY_FILE` points at the body. Step 11 (PR creation) should export
   `AI_SDLC_PR_BODY_FILE` to enable this check; until it does, the check runs only when a
   pusher sets the variable.
+
+## Body ingest and directory form
+
+`ingest --source rfc` and `--source tasks` store the markdown body of each RFC or task
+(frontmatter stripped) in the entry `body`, so retrieval can match and inject the substance
+and not only the title (AISDLC-1496). `ingest-sections <path>` takes a file or a directory;
+a directory ingests every `*.md` under it recursively in sorted order, for example
+`ingest-sections docs/operations`. Re-running on unchanged inputs adds no entries.
 
 ## Generated records ingest
 
