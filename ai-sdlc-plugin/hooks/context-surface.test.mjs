@@ -182,6 +182,61 @@ describe('fail-open', () => {
   });
 });
 
+describe('failed query ledger row (AISDLC-1494)', () => {
+  const env = { AI_SDLC_CONTEXT_ROLE: 'planner', AI_SDLC_CONTEXT_CLI: 'stub' };
+  const input = { session_id: 'q1', prompt: 'what governs trusted-policy.js?' };
+  const rows = (p) =>
+    readFileSync(join(p, '.ai-sdlc', 'context', 'sessions', 'q1.jsonl'), 'utf-8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+
+  for (const [name, res, outcome] of [
+    [
+      'timeout',
+      { error: Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' }) },
+      'timeout',
+    ],
+    [
+      'spawn error',
+      { error: Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }) },
+      'error',
+    ],
+    ['non-zero exit', { status: 1, stdout: '', stderr: '' }, 'error'],
+  ]) {
+    it(`${name}: no injection, one load row with outcome ${outcome}`, () => {
+      const p = project();
+      assert.equal(
+        surface('userPrompt', input, env, p, () => res),
+        null,
+      );
+      const r = rows(p);
+      assert.equal(r.length, 1);
+      assert.equal(r[0].kind, 'load');
+      assert.equal(r[0].outcome, outcome);
+      assert.equal(r[0].moment, 'userPrompt');
+      assert.equal(r[0].query, input.prompt);
+      assert.ok(!Number.isNaN(Date.parse(r[0].at)));
+    });
+  }
+
+  it('a successful call writes no row from the hook (the CLI owns it)', () => {
+    const p = project();
+    const ok = { status: 0, stdout: '{"results":[]}', stderr: '' };
+    assert.equal(
+      surface('userPrompt', input, env, p, () => ok),
+      null,
+    );
+    assert.equal(existsSync(join(p, '.ai-sdlc', 'context', 'sessions', 'q1.jsonl')), false);
+  });
+
+  it('an invalid session id writes nothing', () => {
+    const p = project();
+    surface('userPrompt', { ...input, session_id: '../x' }, env, p, () => ({ status: 1 }));
+    assert.equal(existsSync(join(p, '.ai-sdlc', 'context', 'sessions')), false);
+  });
+});
+
 describe('compaction', () => {
   it('re-runs retrieval against the summary read from the transcript on SessionStart(compact)', () => {
     rmSync(argsLog, { force: true });

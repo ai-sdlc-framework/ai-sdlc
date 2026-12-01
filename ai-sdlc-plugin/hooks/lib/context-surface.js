@@ -168,6 +168,32 @@ function resolveCli(projectDir, env) {
   return { cmd: 'cli-context', pre: [] };
 }
 
+/**
+ * AISDLC-1494: the CLI never returned (timeout, spawn error, non-zero exit), so it wrote no load
+ * row; append one here with `outcome` `timeout` or `error`. Same row shape and file as
+ * `pipeline-cli/src/knowledge/retrieval/ledger.ts`. A single small O_APPEND write; best effort.
+ */
+function recordFailedQuery(projectDir, session, moment, key, outcome, now = new Date()) {
+  try {
+    if (!SESSION_ID_RE.test(session) || session === '.' || session === '..') return;
+    const dir = join(projectDir, '.ai-sdlc', 'context', 'sessions');
+    mkdirSync(dir, { recursive: true });
+    const row = {
+      kind: 'load',
+      id: '',
+      contentHash: '',
+      tokens: 0,
+      at: now.toISOString(),
+      moment,
+      outcome,
+      query: key,
+    };
+    appendFileSync(join(dir, `${session}.jsonl`), `${JSON.stringify(row)}\n`);
+  } catch {
+    // fail open: a ledger write never blocks or breaks surfacing
+  }
+}
+
 /** Render hits as data: ids and citations only, no imperative framing. */
 function render(moment, hits) {
   const lines = hits.map((h) => {
@@ -210,12 +236,13 @@ function surface(moment, input, env, projectDir, spawn = spawnSync) {
       return null;
     }
     const cli = resolveCli(projectDir, env);
+    const queryKey = key.slice(0, 2000);
     const res = spawn(
       cli.cmd,
       [
         ...cli.pre,
         'query',
-        key.slice(0, 2000),
+        queryKey,
         '--session',
         String(session),
         '--budget',
@@ -229,8 +256,13 @@ function surface(moment, input, env, projectDir, spawn = spawnSync) {
       ],
       { encoding: 'utf-8', timeout: 4000, cwd: projectDir },
     );
-    if (!res || res.error) return null;
+    if (!res || res.error) {
+      const timedOut = !!(res && res.error && res.error.code === 'ETIMEDOUT');
+      recordFailedQuery(projectDir, session, moment, queryKey, timedOut ? 'timeout' : 'error');
+      return null;
+    }
     if (res.status !== 0) {
+      recordFailedQuery(projectDir, session, moment, queryKey, 'error');
       // Fail open (RFC-0053): surface nothing, block nothing, but report why (e.g. DEC-0427
       // KnowledgeBackendError for an unregistered knowledge.backend).
       if (res.stderr) process.stderr.write(String(res.stderr));

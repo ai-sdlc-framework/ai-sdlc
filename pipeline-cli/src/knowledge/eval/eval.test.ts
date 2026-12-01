@@ -253,9 +253,15 @@ describe('citation rate', () => {
     recordLoaded(root, 's2', [hit('gamma')]);
     expect(sessionIds(root).sort()).toEqual(['s1', 's2']);
     const r = citationRate(root, ['s1', 's2'], 'As Alpha says, and GAMMA too');
-    expect(r).toEqual({ injected: 3, cited: 2, rate: 2 / 3 });
+    expect(r).toEqual({
+      injected: 3,
+      cited: 2,
+      rate: 2 / 3,
+      queries: { hits: 2, empty: 0, timeout: 0, error: 0 },
+    });
     expect(renderCitationRate(r)).toContain('66.7%');
     expect(renderCitationRate(r)).toContain('not a gate');
+    expect(renderCitationRate(r)).toContain('queries: 2 hits, 0 empty, 0 timeout, 0 error');
     expect(citationRate(root, [], 'x').rate).toBe(0);
     const empty = mkdtempSync(join(tmpdir(), 'eval-none-'));
     expect(sessionIds(empty)).toEqual([]);
