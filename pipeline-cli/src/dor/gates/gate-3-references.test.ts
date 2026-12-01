@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluateGate3 } from './gate-3-references.js';
 import { fileExistenceResolver } from '../resolvers/file-existence.js';
+import { urlHeadResolver } from '../resolvers/url-head.js';
 import { cleanupTmpProject, makeTmpProject } from '../../__test-helpers/make-task.js';
 import type { IssueInput, Resolver } from '../types.js';
 
@@ -35,6 +36,56 @@ describe('evaluateGate3 pending refs (AISDLC-879)', () => {
       pendingRefs: { 'AISDLC-777': 'open filing PR #42' },
     });
     expect(v.verdict).toBe('fail');
+  });
+});
+
+function statusFetch(status: number, seen: string[] = []): typeof fetch {
+  return ((url: string) => {
+    seen.push(url);
+    return Promise.resolve(new Response(null, { status }));
+  }) as unknown as typeof fetch;
+}
+
+describe('evaluateGate3 URL statuses (AISDLC-1390)', () => {
+  it.each([401, 403, 429])('passes a %i URL and reports it as unverified', async (status) => {
+    const v = await evaluateGate3(input('See https://example.com/page for it.'), {
+      resolvers: [urlHeadResolver],
+      fetchImpl: statusFetch(status),
+    });
+    expect(v.verdict).toBe('pass');
+    expect(v.unverified).toEqual([{ ref: 'https://example.com/page', status: `HTTP ${status}` }]);
+    expect(v.finding).toBe(`unverified: https://example.com/page (HTTP ${status}).`);
+  });
+
+  it('still fails a 404 URL', async () => {
+    const v = await evaluateGate3(input('See https://example.com/gone for it.'), {
+      resolvers: [urlHeadResolver],
+      fetchImpl: statusFetch(404),
+    });
+    expect(v.verdict).toBe('fail');
+    expect(v.finding).toMatch(/https:\/\/example\.com\/gone \(HTTP 404\)/);
+  });
+
+  it('checks a frontmatter URL reference as a URL, not a file', async () => {
+    const seen: string[] = [];
+    const v = await evaluateGate3(input('plain', ['https://example.com/doc']), {
+      resolvers: [fileExistenceResolver, urlHeadResolver],
+      fetchImpl: statusFetch(200, seen),
+    });
+    expect(v.verdict).toBe('pass');
+    expect(seen).toEqual(['https://example.com/doc']);
+  });
+
+  it('reports pending and unverified references together', async () => {
+    const v = await evaluateGate3(input('plain', ['AISDLC-777', 'https://example.com/x']), {
+      resolvers: [fileExistenceResolver, urlHeadResolver],
+      fetchImpl: statusFetch(403),
+      pendingRefs: { 'AISDLC-777': 'open filing PR #42' },
+    });
+    expect(v.verdict).toBe('pass');
+    expect(v.finding).toBe(
+      'pending: AISDLC-777 (open filing PR #42). unverified: https://example.com/x (HTTP 403).',
+    );
   });
 });
 

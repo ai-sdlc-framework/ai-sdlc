@@ -5,7 +5,10 @@
  * Resolution: issues a HEAD request via `fetch`. Tests inject a fake
  * `fetchImpl`; production defaults to the global `fetch`. A 2xx OR 3xx
  * status counts as resolved (some servers reject HEAD with a 405 →
- * fallback to GET).
+ * fallback to GET). A 401, 403 or 429 means the host is there but refuses
+ * a non-browser client (bot protection, auth, rate limit): the reference
+ * counts as resolved but `unverified`, with the status in `reason`
+ * (AISDLC-1390). Any other status fails.
  *
  * RFC-0011 §13 Q2 — pluggable resolver registry. This is the URL HEAD
  * resolver; sister resolvers handle GitHub issues and file existence.
@@ -14,6 +17,8 @@
 import type { Reference, ResolveResult, Resolver, ResolverOpts } from '../types.js';
 
 const HTTP_RE = /^https?:\/\//i;
+/** Statuses that mean "exists but refused to confirm it to this client". */
+const UNVERIFIABLE_STATUSES = new Set([401, 403, 429]);
 
 export const urlHeadResolver: Resolver = {
   name: 'url',
@@ -53,6 +58,9 @@ export const urlHeadResolver: Resolver = {
       }
       if (res.status >= 200 && res.status < 400) {
         return { ref, resolved: true };
+      }
+      if (UNVERIFIABLE_STATUSES.has(res.status)) {
+        return { ref, resolved: true, unverified: true, reason: `HTTP ${res.status}` };
       }
       return { ref, resolved: false, reason: `HTTP ${res.status}` };
     } finally {

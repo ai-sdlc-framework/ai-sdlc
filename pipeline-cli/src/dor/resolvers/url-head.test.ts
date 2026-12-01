@@ -51,6 +51,17 @@ describe('urlHeadResolver.resolve', () => {
     expect(res.reason).toBe('HTTP 404');
   });
 
+  it.each([401, 403, 429])(
+    'returns resolved but unverified with the status on %i (AISDLC-1390)',
+    async (status) => {
+      const fetchImpl = fakeFetch(() => new Response(null, { status }));
+      const res = await urlHeadResolver.resolve(ref, { workDir: '/tmp', fetchImpl });
+      expect(res.resolved).toBe(true);
+      expect(res.unverified).toBe(true);
+      expect(res.reason).toBe(`HTTP ${status}`);
+    },
+  );
+
   it('falls back to GET on 405', async () => {
     let called = 0;
     const fetchImpl = fakeFetch((_url, init) => {

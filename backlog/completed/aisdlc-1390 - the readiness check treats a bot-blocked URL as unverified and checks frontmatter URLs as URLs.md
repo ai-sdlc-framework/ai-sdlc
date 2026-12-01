@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1390
 title: 'The readiness check treats a bot-blocked URL as unverified, and checks frontmatter URLs as URLs'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-22'
 labels:
