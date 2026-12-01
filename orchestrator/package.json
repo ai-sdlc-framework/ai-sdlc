@@ -56,7 +56,7 @@
   "dependencies": {
     "@ai-sdlc/pipeline-cli": "workspace:*",
     "@ai-sdlc/reference": "workspace:*",
-    "@inquirer/prompts": "^8.8.0",
+    "@inquirer/prompts": "^8.8.1",
     "ajv": "^8.20.0",
     "better-sqlite3": "^13.2.0",
     "commander": "^15.1.0",
