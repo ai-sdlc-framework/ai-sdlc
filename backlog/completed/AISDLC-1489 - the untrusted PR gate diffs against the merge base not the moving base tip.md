@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1489
 title: "The untrusted PR gate diffs against the merge base, not the moving base tip"
-status: In Progress
+status: Done
 priority: high
 labels:
   - ci
@@ -34,8 +34,37 @@ This narrows nothing the merge can apply. A file the contributor really changes 
 
 ## Acceptance Criteria
 
-- [ ] #1 Stage 1 of `untrusted-pr-gate.yml` computes changed files with the three-dot (merge-base) diff, and the "only valid diff is base..head" comment is removed.
-- [ ] #2 If the merge base cannot be computed, Stage 1 still fails closed (exit 1 with the existing error message).
-- [ ] #3 `cli-ucvg sandbox-run` is checked for the same two-dot pattern and fixed in the same PR if it has it; the PR body states the finding either way.
-- [ ] #4 `.github/workflows/__tests__/untrusted-pr-gate.test.mjs` has a test that fails when the Stage 1 diff uses a two-dot range between the base and head SHAs.
+- [x] #1 Stage 1 of `untrusted-pr-gate.yml` computes changed files with the three-dot (merge-base) diff, and the "only valid diff is base..head" comment is removed.
+- [x] #2 If the merge base cannot be computed, Stage 1 still fails closed (exit 1 with the existing error message).
+- [x] #3 `cli-ucvg sandbox-run` is checked for the same two-dot pattern and fixed in the same PR if it has it; the PR body states the finding either way.
+- [x] #4 `.github/workflows/__tests__/untrusted-pr-gate.test.mjs` has a test that fails when the Stage 1 diff uses a two-dot range between the base and head SHAs.
 - [ ] #5 After merge, a re-run of the gate on #2634 (or any fork PR whose base is behind `main`) no longer lists files that only `main` changed.
+
+## Final Summary
+
+## Summary
+
+The untrusted PR gate's Stage 1 now lists a PR's changed files with the three-dot (merge-base) diff instead of a two-dot diff against the moving tip of main. Files that only main changed are no longer reported as contributor changes. The step still fails closed. Four tests in the workflow test file guard the fix, including one that fails if a two-dot base..head range comes back. cli-ucvg sandbox-run already used the three-dot diff and was left unchanged.
+
+## Changes
+
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1489/.github/workflows/untrusted-pr-gate.yml
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1489/.github/workflows/__tests__/untrusted-pr-gate.test.mjs
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1489/backlog/tasks/AISDLC-1489 - the untrusted PR gate diffs against the merge base not the moving base tip.md
+
+## Design decisions
+
+AC3: computePrDiff in pipeline-cli/src/cli/ucvg.ts already diffs with the three-dot range ${baseSha}...${headSha}, so it was not changed. stageBaseTree archives baseSha (the tip of main) as the baseline for differential tests. It does not compute a diff set, so it was left as is; the PR body says this. AC5 can only be checked after merge: re-run the gate on #2634. The claim commit (status moved to In Progress) was committed separately as 'chore: claim AISDLC-1489' because commitlint rejected the 'backlog' scope. The fix commit is 06f4a7515.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (240 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
