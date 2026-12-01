@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1445
 title: "operator-question.auto-answer judgment runs in shadow, labelled by the operator's actual answer"
-status: To Do
+status: Done
 priority: medium
 labels:
   - judgment
