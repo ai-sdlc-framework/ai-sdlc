@@ -72,6 +72,19 @@ describe('resumeBlocks / resumeHash', () => {
     expect(resumeHash('nothing')).toBeNull();
     expect(resumeHash('## RESUME HERE a\n## RESUME HERE b')).toBeNull();
   });
+
+  it('ignores headings inside every generated block and counts one glued to a marker (AISDLC-1490)', () => {
+    const text = [
+      generated('a'),
+      '## Notes',
+      HANDOFF_BEGIN,
+      '## RESUME HERE inside the second block',
+      HANDOFF_END + '## RESUME HERE',
+      'next: AISDLC-9',
+    ].join('\n');
+    expect(resumeBlocks(text)).toEqual(['## RESUME HERE\nnext: AISDLC-9']);
+    expect(resumeBlocks(`${HANDOFF_END}\n## RESUME HERE\nx`)).toEqual(['## RESUME HERE\nx']);
+  });
 });
 
 describe('handoffWrittenSince (AISDLC-1448 AC-1)', () => {
@@ -102,6 +115,19 @@ describe('handoffWrittenSince (AISDLC-1448 AC-1)', () => {
     const { since } = markRotation('planner', 'planner', opts());
     write(`${generated('a')}\n## RESUME HERE\nnew: OQ-3 answered B\n`, after);
     expect(handoffWrittenSince('planner', 'planner', since, opts())).toBe(true);
+    expect(checkHandoffProof('planner', 'planner', since, opts())).not.toHaveProperty(
+      'markerProblems',
+    );
+  });
+
+  it('names extra generated blocks and unpaired markers (AISDLC-1490)', () => {
+    write(`${generated('a')}\n## RESUME HERE\nold\n`, before);
+    const { since } = markRotation('planner', 'planner', opts());
+    write(`${generated('a')}\n${generated('b')}\n${HANDOFF_END}\n## RESUME HERE\nnew\n`, after);
+    expect(checkHandoffProof('planner', 'planner', since, opts())).toMatchObject({
+      proven: true,
+      markerProblems: ['extra generated block at line 5', 'unpaired end marker at line 9'],
+    });
   });
 
   it('a new block whose file is not newer than since is not proven', () => {

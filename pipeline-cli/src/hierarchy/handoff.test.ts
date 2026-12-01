@@ -15,6 +15,8 @@ import {
   HANDOFF_BEGIN,
   HANDOFF_END,
   boundedHandoffView,
+  findHandoffMarkers,
+  handoffMarkerProblems,
   RESUME_COMMANDS,
   readHandoff,
   writeHandoff,
@@ -73,6 +75,71 @@ beforeEach(() => {
 });
 
 afterEach(() => removeFixtureDir(repo));
+
+describe('handoff write repairs malformed markers (AISDLC-1490)', () => {
+  const stale = (tag: string) => `${HANDOFF_BEGIN}\nold ${tag}\n${HANDOFF_END}`;
+  const out = () => path.join(repo, 'h.md');
+  const write = () =>
+    writeHandoff({ role: 'executor', name: 'p-exec', boardDir: board, now: NOW, file: out() });
+  const blocks = (text: string) => findHandoffMarkers(text);
+
+  it('collapses two generated blocks into one and keeps the notes byte for byte', () => {
+    const notes = '\n## Notes\nkeep me  \n\n## RESUME HERE\nnext: AISDLC-9\n';
+    writeFileSync(out(), `${stale('a')}\n${stale('b')}${notes}`);
+    expect(handoffMarkerProblems(readFileSync(out(), 'utf-8'))).toEqual([
+      'extra generated block at line 4',
+    ]);
+    const r = write();
+    expect(blocks(r.content)).toMatchObject({ unpaired: [] });
+    expect(blocks(r.content).pairs).toHaveLength(1);
+    expect(r.content).not.toContain('old a');
+    expect(r.content).not.toContain('old b');
+    expect(r.content.startsWith(HANDOFF_BEGIN)).toBe(true);
+    expect(r.content.endsWith(`${HANDOFF_END}${notes}`)).toBe(true);
+    expect(handoffMarkerProblems(r.content)).toEqual([]);
+  });
+
+  it('drops an end marker before the first begin marker instead of prepending a block', () => {
+    const before = '---\nname: h\n---\n# Title\nintro\n';
+    const notes = '\n## RESUME HERE\nnext: AISDLC-9\n';
+    writeFileSync(out(), `${before}${HANDOFF_END}\n${stale('a')}${notes}`);
+    expect(handoffMarkerProblems(readFileSync(out(), 'utf-8'))).toEqual([
+      'unpaired end marker at line 6',
+    ]);
+    const first = write();
+    const second = write();
+    for (const r of [first, second]) {
+      expect(blocks(r.content).pairs).toHaveLength(1);
+      expect(blocks(r.content).unpaired).toEqual([]);
+      expect(r.content.startsWith(`${before}${HANDOFF_BEGIN}`)).toBe(true);
+      expect(r.content.endsWith(`${HANDOFF_END}${notes}`)).toBe(true);
+    }
+  });
+
+  it('puts a RESUME HERE heading glued to the end marker on its own line', () => {
+    writeFileSync(out(), `${stale('a')}## RESUME HERE\nnext\n`);
+    const r = write();
+    expect(r.content).toContain(`${HANDOFF_END}\n## RESUME HERE\nnext\n`);
+    writeFileSync(out(), stale('a'));
+    expect(write().content.endsWith(`${HANDOFF_END}\n`)).toBe(true);
+  });
+
+  it('drops a stray begin marker and an extra block glued to prose', () => {
+    writeFileSync(
+      out(),
+      `${stale('a')}\nnote ${HANDOFF_BEGIN}\nmore${stale('b')}tail\n${HANDOFF_BEGIN}`,
+    );
+    expect(handoffMarkerProblems(readFileSync(out(), 'utf-8'))).toEqual([
+      'unpaired begin marker at line 4',
+      'extra generated block at line 5',
+      'unpaired begin marker at line 8',
+    ]);
+    const r = write();
+    expect(blocks(r.content).pairs).toHaveLength(1);
+    expect(blocks(r.content).unpaired).toEqual([]);
+    expect(r.content.endsWith(`${HANDOFF_END}\nnote \nmore\ntail\n`)).toBe(true);
+  });
+});
 
 describe('handoff write', () => {
   it('writes the dispatch handoff under the board from board state', () => {
