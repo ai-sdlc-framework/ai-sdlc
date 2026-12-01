@@ -26,7 +26,7 @@ import { writeHeartbeat, writeVerdict } from '../dispatch/board.js';
 import { clearHold, readHold, writeHold } from './hold.js';
 import { enqueueTasks, type EnqueueEntry } from '../dispatch/enqueue.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
-import { listUnbriefed, writeAutoBrief } from './auto-brief.js';
+import { formatWaiting, scanUnbriefed, writeAutoBrief } from './auto-brief.js';
 import { writeEscalationFile } from './escalation-file.js';
 import { renderBriefBlock, type BriefEntry } from './brief-format.js';
 import type { ClearResult } from './clear.js';
@@ -407,8 +407,43 @@ describe('auto-brief (AISDLC-930)', () => {
       dispatchedBy: 'operator-dispatch',
       resolveTaskFile: (id) => `backlog/tasks/${id.toLowerCase()}.md`,
     });
-    expect(listUnbriefed(tmp, board)).toEqual(['AISDLC-80']);
-    expect(listUnbriefed(path.join(tmp, 'nowhere'), board)).toEqual([]);
+    expect(scanUnbriefed(tmp, board).ready).toEqual(['AISDLC-80']);
+    expect(scanUnbriefed(path.join(tmp, 'nowhere'), board)).toEqual({ ready: [], waiting: [] });
+  });
+
+  it('moves a task with an unmet or missing dependency to waiting (AISDLC-1475)', () => {
+    const done = path.join(tmp, 'backlog', 'completed');
+    mkdirSync(done, { recursive: true });
+    writeFileSync(path.join(done, 'AISDLC-90 - t.md'), '---\nid: AISDLC-90\nstatus: Done\n---\n');
+    taskFile('AISDLC-91', 'dispatchable: false\n');
+    taskFile('AISDLC-92', 'dependencies: [AISDLC-90]\n');
+    taskFile('AISDLC-93', 'dependencies: [AISDLC-90, AISDLC-91]\n');
+    taskFile('AISDLC-94', 'dependencies:\n  - aisdlc-91\n  - AISDLC-99\n');
+    const scan = scanUnbriefed(tmp, board);
+    expect(scan.ready).toEqual(['AISDLC-92']);
+    expect(scan.waiting).toEqual([
+      { taskId: 'AISDLC-93', waitsOn: [{ id: 'AISDLC-91', missing: false }] },
+      {
+        taskId: 'AISDLC-94',
+        waitsOn: [
+          { id: 'AISDLC-91', missing: false },
+          { id: 'AISDLC-99', missing: true },
+        ],
+      },
+    ]);
+    expect(scan.waiting.map(formatWaiting)).toEqual([
+      'AISDLC-93 waits on AISDLC-91',
+      'AISDLC-94 waits on AISDLC-91, AISDLC-99 (no task file)',
+    ]);
+  });
+
+  it('treats a dependency with a landed board marker as met (AISDLC-1475)', () => {
+    taskFile('AISDLC-95', 'dependencies: [AISDLC-96]\n');
+    taskFile('AISDLC-96', 'dispatchable: false\n');
+    expect(scanUnbriefed(tmp, board).waiting).toHaveLength(1);
+    mkdirSync(path.join(board, 'done'), { recursive: true });
+    writeFileSync(path.join(board, 'done', 'AISDLC-96.completed.json'), '{}');
+    expect(scanUnbriefed(tmp, board).ready).toEqual(['AISDLC-95']);
   });
 });
 

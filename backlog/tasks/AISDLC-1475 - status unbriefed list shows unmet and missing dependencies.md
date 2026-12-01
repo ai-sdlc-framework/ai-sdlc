@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1475
 title: "cli-hierarchy status unbriefed list shows unmet and missing dependencies instead of offering the task for a brief"
-status: To Do
+status: In Progress
 priority: low
 labels:
   - pipeline-cli

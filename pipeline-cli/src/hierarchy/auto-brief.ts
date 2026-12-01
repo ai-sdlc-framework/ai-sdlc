@@ -9,7 +9,8 @@ import path from 'node:path';
 
 import { load as loadYaml } from 'js-yaml';
 
-import { boardStateOf, DEFAULT_BOARD_DIR } from '../dispatch/board.js';
+import { buildDependencyGraph } from '../deps/dependency-graph.js';
+import { boardStateOf, DEFAULT_BOARD_DIR, loadEligibilityContext } from '../dispatch/board.js';
 import { matchesAnyGlob } from '../pipeline/ast-gate.js';
 import { parseSimpleYaml } from '../steps/01-validate.js';
 import { parseBrief, renderBriefBlock } from './brief-format.js';
@@ -143,13 +144,29 @@ export function writeAutoBrief(
   return dest;
 }
 
+/** A dependency an unbriefed task waits on; `missing` when no task file has that id. */
+export interface WaitingDependency {
+  id: string;
+  missing: boolean;
+}
+
+/** Unbriefed tasks split by whether a brief would make them claimable now (AISDLC-1475). */
+export interface UnbriefedScan {
+  /** No unmet dependency: a brief queues them claimable. */
+  ready: string[];
+  /** At least one dependency not done: a brief would queue them held. */
+  waiting: { taskId: string; waitsOn: WaitingDependency[] }[];
+}
+
 /**
  * Dispatchable open tasks under `<workDir>/backlog/tasks` that are on no brief and not on
- * the board: nothing would ever queue them.
+ * the board: nothing would ever queue them. A task whose `dependencies` are not all done goes
+ * to `waiting` with the unmet ids, using the claim rule (AISDLC-1475): done when the board has a
+ * landed marker or the task file is completed on main; an id with no task file is unmet.
  */
-export function listUnbriefed(workDir: string, boardDir: string): string[] {
+export function scanUnbriefed(workDir: string, boardDir: string): UnbriefedScan {
   const tasksDir = path.join(workDir, 'backlog', 'tasks');
-  if (!existsSync(tasksDir)) return [];
+  if (!existsSync(tasksDir)) return { ready: [], waiting: [] };
   const briefed = new Set<string>();
   const bdir = briefsDir(boardDir);
   if (existsSync(bdir)) {
@@ -164,12 +181,38 @@ export function listUnbriefed(workDir: string, boardDir: string): string[] {
       }
     }
   }
-  const out: string[] = [];
+  let graph: ReturnType<typeof buildDependencyGraph> | undefined;
+  let landed: ReadonlySet<string> | undefined;
+  const unmetOf = (raw: string): WaitingDependency[] => {
+    const text = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
+    const deps = strings(parseSimpleYaml(text).dependencies).map((d) => d.toUpperCase());
+    if (deps.length === 0) return [];
+    graph ??= buildDependencyGraph({ workDir });
+    landed ??= loadEligibilityContext(boardDir, workDir).doneTaskIds;
+    const out: WaitingDependency[] = [];
+    for (const id of deps) {
+      if (landed.has(id)) continue;
+      const node = graph.nodes.get(id.toLowerCase());
+      if (node?.status === 'completed') continue;
+      out.push({ id, missing: node === undefined });
+    }
+    return out;
+  };
+  const scan: UnbriefedScan = { ready: [], waiting: [] };
   for (const f of readdirSync(tasksDir).sort()) {
     if (!f.endsWith('.md')) continue;
-    const facts = readDispatchFacts(readFileSync(path.join(tasksDir, f), 'utf8'));
+    const raw = readFileSync(path.join(tasksDir, f), 'utf8');
+    const facts = readDispatchFacts(raw);
     if (!facts?.eligible || briefed.has(facts.id) || boardStateOf(boardDir, facts.id)) continue;
-    out.push(facts.id);
+    const waitsOn = unmetOf(raw);
+    if (waitsOn.length > 0) scan.waiting.push({ taskId: facts.id, waitsOn });
+    else scan.ready.push(facts.id);
   }
-  return out;
+  return scan;
+}
+
+/** One `unbriefed, waiting` line entry: `<id> waits on <dep>[ (no task file)], ...`. */
+export function formatWaiting(w: { taskId: string; waitsOn: WaitingDependency[] }): string {
+  const deps = w.waitsOn.map((d) => (d.missing ? `${d.id} (no task file)` : d.id)).join(', ');
+  return `${w.taskId} waits on ${deps}`;
 }
