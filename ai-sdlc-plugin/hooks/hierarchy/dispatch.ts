@@ -49,6 +49,15 @@ const TASK_ID = /\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/;
 const PLANNER_ADDRESSED = /^(?:to\s+planner|planner)\s*[:,-]\s*/i;
 
 export const BOARD_KEY = 'hierarchy/dispatch-board';
+/** AISDLC-1498: reenter requests that arrived during a tick; kept in `$.store` so a reload keeps them. */
+export const REENTER_QUEUE_KEY = 'hierarchy/dispatch-reenter-queue';
+
+export interface QueuedReenter {
+  sender: string;
+  request: ReenterRequest;
+  /** ISO time the request was queued; the pane shows its age. */
+  at: string;
+}
 
 /** The host calls the dispatch role makes, each spelled `$.noun.verb(...)` in the handler that builds it. */
 export interface DispatchPorts extends Omit<Ports, 'compact' | 'submit'> {
@@ -104,8 +113,8 @@ export interface DispatchState {
   lastReconcileAt?: number;
   /** `.reconcile-wake` mtime the last reconcile accounted for (AISDLC-1379). */
   lastWakeSeen?: number;
-  /** AISDLC-1488: planner reenter requests received during a tick; run when the tick ends. */
-  reenterQueue?: Array<{ sender: string; request: ReenterRequest }>;
+  /** AISDLC-1498: mirror of the stored reenter queue, for the pane. */
+  reenters?: QueuedReenter[];
   /** Number of in-flight ticks: a slow tick must not overlap the next. */
   ticking: boolean;
 }
@@ -235,7 +244,13 @@ function parseJson(text: string): Any {
 }
 
 /** Build the pane from `cli-hierarchy status --json` (roster, queue, inflight, done, failed) and the blockers. */
-export function renderBoard(status: Any, blockers: string[], events: string[]): string[] {
+export function renderBoard(
+  status: Any,
+  blockers: string[],
+  events: string[],
+  reenters: QueuedReenter[] = [],
+  nowMs: number = Date.now(),
+): string[] {
   const out: string[] = ['== roster =='];
   const rows: Any[] = Array.isArray(status?.rows) ? status.rows : [];
   if (rows.length === 0) out.push('(no sessions)');
@@ -258,6 +273,13 @@ export function renderBoard(status: Any, blockers: string[], events: string[]): 
   ];
   if (all.length === 0) out.push('none');
   else out.push(...all);
+  if (reenters.length) {
+    out.push('== reenter queue ==');
+    for (const q of reenters) {
+      const age = Math.max(0, Math.round((nowMs - Date.parse(q.at)) / 1000));
+      out.push(`reenter ${q.request.target} from ${q.sender} queued ${age}s ago`);
+    }
+  }
   if (events.length) out.push('== events ==', ...events);
   return out;
 }
@@ -270,7 +292,7 @@ async function currentStatus(p: DispatchPorts, state: DispatchState): Promise<An
 /** Rebuild the pane from the board and persist it in `$.store` so a rotation keeps it. */
 export async function refreshPane(p: DispatchPorts, state: DispatchState): Promise<Any> {
   const status = await currentStatus(p, state);
-  state.pane = renderBoard(status, state.blockers, state.events);
+  state.pane = renderBoard(status, state.blockers, state.events, state.reenters);
   await safe(() => p.storeSet(BOARD_KEY, state.pane));
   return status;
 }
@@ -789,11 +811,36 @@ async function runReenter(
   }
 }
 
-/** Run the reenter requests that waited for a tick to end. */
+async function saveReenterQueue(
+  p: DispatchPorts,
+  state: DispatchState,
+  queue: QueuedReenter[],
+): Promise<void> {
+  state.reenters = queue;
+  await safe(() => p.storeSet(REENTER_QUEUE_KEY, queue));
+}
+
+/** The queued reenter requests, oldest first; an unreadable store value is an empty queue. */
+export async function loadReenterQueue(p: DispatchPorts): Promise<QueuedReenter[]> {
+  const v = (await safe(() => p.storeGet(REENTER_QUEUE_KEY))).value;
+  return Array.isArray(v) ? (v as QueuedReenter[]) : [];
+}
+
+/**
+ * Run the reenter requests that waited for a tick to end, or that a reload left in the store (AISDLC-1498).
+ * The request leaves the store before it runs, so a crash mid-run never repeats it.
+ */
 export async function drainReenterQueue(p: DispatchPorts, state: DispatchState): Promise<void> {
-  while (!state.ticking && state.reenterQueue?.length) {
-    const next = state.reenterQueue.shift()!;
-    await runReenter(p, state, next.sender, next.request);
+  for (;;) {
+    if (state.ticking) return;
+    const queue = await loadReenterQueue(p);
+    // A tick or another drain may have started while the store was read.
+    state.reenters = queue;
+    if (state.ticking || queue.length === 0) return;
+    state.ticking = true;
+    const [next, ...rest] = queue;
+    await saveReenterQueue(p, state, rest);
+    await runReenter(p, state, next!.sender, next!.request);
   }
 }
 
@@ -821,8 +868,10 @@ async function handleReenter(
     return refuse(`--note-file ${request.noteFile} is not a readable file`);
   }
   if (state.ticking) {
-    (state.reenterQueue ??= []).push({ sender, request });
+    const queue = await loadReenterQueue(p);
+    await saveReenterQueue(p, state, [...queue, { sender, request, at: new Date().toISOString() }]);
     note(state, `reenter ${request.target} for ${sender} waits for the tick`);
+    await replyTo(p, state, sender, `reenter ${request.target} queued behind the running tick`);
     return;
   }
   await runReenter(p, state, sender, request);
@@ -912,10 +961,47 @@ export async function dispatchSessionReceive(
   };
   if (!state.enabled) return next(e);
   // A failure here must never prompt the model: consume the message and let the next tick show the state.
-  return handleMessage(p, state, String(e?.text ?? '')).then(
+  const raw = String(e?.text ?? '');
+  return handleMessage(p, state, raw).then(
     (consumed) => ({ consumed }),
-    () => ({ consumed: 'hierarchy:error' }),
+    async (err: unknown) => {
+      await reportHandlerError(p, state, raw, err);
+      return { consumed: 'hierarchy:error' };
+    },
   );
+}
+
+/**
+ * AISDLC-1498: a handler that threw still owes the sender one reply and the planner an escalation file.
+ * Never throws: the message is consumed either way.
+ */
+export async function reportHandlerError(
+  p: DispatchPorts,
+  state: DispatchState,
+  raw: string,
+  err: unknown,
+): Promise<void> {
+  const reason = (err instanceof Error ? err.message : String(err)).split('\n')[0]!.slice(0, 300);
+  try {
+    const sender = senderOf(raw) || 'unknown';
+    const text = stripSenderPrefix(innerText(raw), sender);
+    const c = classify(text);
+    const label =
+      c.kind === 'reenter'
+        ? `reenter ${c.request.target}`
+        : c.kind === 'reenter-refused'
+          ? 'reenter'
+          : 'message';
+    await escalate(
+      p,
+      state,
+      TASK_ID.exec(text)?.[0] ?? 'UNKNOWN',
+      `${label} from ${sender} failed in the dispatch host: ${reason}`,
+    );
+    if (sender !== 'unknown') await replyTo(p, state, sender, `${label} failed: ${reason}`);
+  } catch {
+    // nothing left to report to
+  }
 }
 
 export async function dispatchUiRender(
