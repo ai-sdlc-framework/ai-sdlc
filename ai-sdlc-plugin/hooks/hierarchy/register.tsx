@@ -33,6 +33,7 @@ import {
   dispatchSessionReceive,
   dispatchUiRender,
   tick,
+  drainReenterQueue,
   recordReceivedSender,
   writeModuleHealth,
 } from './dispatch.ts';
@@ -78,14 +79,15 @@ async function onReceive(r: Router, $: Any, e: Any, next: Any): Promise<Any> {
   else if (r.current === 'executor') result = await executorSessionReceive(r.executor, $, e, next);
   else return next(e);
   // AISDLC-1464: the delivery receipt `cli-hierarchy status` sets beside the sender's last send.
-  // The dispatch session's own receipts are read by nothing, so it writes none.
-  if (r.sessionName && r.current !== 'operator-dispatch')
+  // AISDLC-1498: the dispatch session writes one too, for a message from any sender (the planner's reenter).
+  if (r.sessionName)
     await writeReceipt(
       (a) => $.process.run([a.command, ...a.args]),
       { boardDir: r.boardDir, projectDir: r.projectDir },
       r.sessionName,
       String(e?.text ?? ''),
       result,
+      r.current === 'operator-dispatch',
     );
   return result;
 }
@@ -275,6 +277,8 @@ export const register = (on: Any, options?: Any): void => {
       void refreshPaneBounded(dp, dispatch).then((r) =>
         log(p, r === 'ok' ? 'refreshPane ok' : `refreshPane failed ${r}`),
       );
+      // AISDLC-1498: a reenter request a reload left queued runs now, and its sender gets the result.
+      void attempt(() => drainReenterQueue(dp, dispatch));
       // The first tick runs at once so the board is read within seconds of `up`.
       if (timer === 'ok') void attempt(run);
       return next(e);

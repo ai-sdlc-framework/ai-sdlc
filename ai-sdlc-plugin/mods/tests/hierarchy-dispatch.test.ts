@@ -6,6 +6,7 @@ import {
   newDispatchState,
   recordSend,
   renderBoard,
+  reportHandlerError,
 } from '../../hooks/hierarchy/dispatch.ts';
 import { registerStrict } from './stubs/hierarchy-strict-host.ts';
 
@@ -986,5 +987,124 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
     s.$.session.send.mockClear();
     await s.receive('executor-alpha', 'what is AISDLC-3 doing');
     expect(sends(s)).toHaveLength(1);
+  });
+});
+
+describe('every reenter request gets one reply (AISDLC-1498)', () => {
+  const reenterRuns = (s: ReturnType<typeof setup>) =>
+    s.argvs.filter((a) => a[1]?.endsWith('cli-dispatch.mjs') && a[2] === 'reenter');
+  const QUEUE_KEY = 'hierarchy/dispatch-reenter-queue';
+  const gateReconcile = (s: ReturnType<typeof setup>) => {
+    const run = s.$.process.run;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    s.$.process.run = vi.fn(async (a: string[]) => {
+      if (a[2] === 'reconcile') await gate;
+      return run(a);
+    });
+    return release;
+  };
+
+  it('replies queued at once, stores the request, and runs it after the tick', async () => {
+    const s = setup(EMPTY_TICK, { reenter: { exitCode: 0, stdout: '{"ok":true}' } });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    const release = gateReconcile(s);
+    const ticking = s.timer();
+    await flush();
+    await s.receive('planner', 'reenter 3203');
+    expect(sends(s)).toEqual([
+      { to: 'planner', text: 'reenter 3203 queued behind the running tick' },
+    ]);
+    expect(s.kv.get(QUEUE_KEY)).toHaveLength(1);
+    release();
+    await ticking;
+    expect(reenterRuns(s)).toHaveLength(1);
+    expect(s.kv.get(QUEUE_KEY)).toEqual([]);
+    expect(sends(s)[1]).toEqual({ to: 'planner', text: 'reenter 3203 ran: {"ok":true}' });
+  });
+
+  it('lists a queued request with its age in the pane', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    const release = gateReconcile(s);
+    const ticking = s.timer();
+    await flush();
+    await s.receive('planner', 'reenter 3203');
+    const lines = renderBoard(
+      STATUS,
+      [],
+      [],
+      s.kv.get(QUEUE_KEY),
+      Date.parse(s.kv.get(QUEUE_KEY)[0].at) + 42_000,
+    );
+    expect(lines).toContain('== reenter queue ==');
+    expect(lines).toContain('reenter 3203 from planner queued 42s ago');
+    expect((await s.render()).text).toContain('reenter 3203 from planner queued');
+    release();
+    await ticking;
+  });
+
+  it('runs a request a reload left in the store when the module loads', async () => {
+    const s = setup(EMPTY_TICK, { reenter: { exitCode: 0, stdout: '{"ok":true}' } });
+    s.kv.set(QUEUE_KEY, [
+      {
+        sender: 'planner',
+        request: { target: '3203', args: ['3203'] },
+        at: new Date().toISOString(),
+      },
+    ]);
+    await s.start();
+    await flush();
+    expect(reenterRuns(s)).toHaveLength(1);
+    expect(sends(s)).toContainEqual({ to: 'planner', text: 'reenter 3203 ran: {"ok":true}' });
+    expect(s.kv.get(QUEUE_KEY)).toEqual([]);
+  });
+
+  it('reportHandlerError replies and escalates for reenter and other messages', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    const send = s.$.session.send;
+    const p: any = {
+      storeGet: async () => undefined,
+      storeSet: async () => undefined,
+      runCommand: async () => undefined,
+      runProcess: (a: any) => s.$.process.run([a.command, ...a.args]),
+      send: (a: any) => send(a),
+      uiOpen: async () => undefined,
+    };
+    const st = newDispatchState();
+    await reportHandlerError(p, st, env('planner', 'reenter 3203'), new Error('boom\nstack'));
+    expect(s.runs.some((a) => a[1] === 'escalation-file')).toBe(true);
+    expect(sends(s).filter((a: any) => a.text === 'reenter 3203 failed: boom')).toHaveLength(1);
+    await reportHandlerError(p, st, env('planner', 'reenter'), 'bad');
+    await reportHandlerError(p, st, env('executor-alpha', 'hello'), 'bad');
+    expect(sends(s).map((a: any) => a.text)).toEqual(
+      expect.arrayContaining(['reenter failed: bad', 'message failed: bad']),
+    );
+    send.mockRejectedValue(new Error('down'));
+    await expect(reportHandlerError(p, st, 'plain', 'x')).resolves.toBeUndefined();
+  });
+
+  it('the dispatch session writes a receipt for an inbound message from the planner', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    await s.receive('planner', 'status ping');
+    const writes = s.$.process.run.mock.calls
+      .map((c: any[]) => c[0])
+      .filter((a: any) => a[1] === '-e' && String(a[3]).includes('handoff/receipt-'));
+    expect(writes).toHaveLength(1);
+    expect(JSON.parse(String(writes[0][4]))).toEqual(
+      expect.objectContaining({
+        from: 'planner',
+        outcome: 'consumed',
+        consumed: 'hierarchy:status',
+      }),
+    );
   });
 });

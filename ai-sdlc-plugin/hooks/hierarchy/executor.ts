@@ -492,6 +492,7 @@ export async function recordRotation(
  * The delivery receipt a receiving module writes for a message from dispatch (AISDLC-1464), in
  * `<board>/handoff/receipt-<name>.json`: who sent it, its first words, and whether the module consumed
  * it or forwarded it to the model. `cli-hierarchy status` compares it with the sender's last send.
+ * `anySender` (the dispatch session, AISDLC-1498) records a message from any sender, not only dispatch.
  */
 export async function writeReceipt(
   run: Run | undefined,
@@ -499,11 +500,13 @@ export async function writeReceipt(
   name: string,
   raw: string,
   result: unknown,
+  anySender = false,
 ): Promise<void> {
   const from = senderOf(raw);
   // Only dispatch records its sends (`sent-<to>.json`), so only a dispatch message gets a receipt: a peer's
   // message never overwrites it, and an executor's frequent status pings spawn no write.
-  if (!DISPATCH_NAME.test(from) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) return;
+  if ((!anySender && !DISPATCH_NAME.test(from)) || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))
+    return;
   const consumed =
     result && typeof result === 'object' && typeof (result as Any).consumed === 'string'
       ? String((result as Any).consumed)

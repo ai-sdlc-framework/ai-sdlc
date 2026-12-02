@@ -1022,7 +1022,14 @@ loop and **never submits a prompt to the dispatch model**; its dispatch code has
   The host runs `cli-dispatch reenter` with exactly those arguments and `--board-dir`, under its own role. It runs between
   ticks: a request that arrives during a tick waits for the tick (and its reconcile pass) to end, and the tick does not
   start while a request runs. The host replies to the sender with the CLI's outcome (the result JSON line, or the
-  refusal or error text) and notes it in the pane. Refused, with the reason sent back to the sender: a sender that is
+  refusal or error text) and notes it in the pane. Every request the host receives gets exactly one reply, and the
+  sender never has to resend (AISDLC-1498): the result, a refusal, or an error. A request that arrives during a tick is
+  answered at once with `reenter <target> queued behind the running tick`, and is kept in the module store
+  (`hierarchy/dispatch-reenter-queue`), not in memory, so a queued request survives a restart or module reload: it is
+  run when the tick ends or, after a reload, when the module loads, and the sender then gets the result. A handler that
+  throws on a message replies `reenter <target> failed: <error>` (`message failed: <error>` for another shape) and writes an
+  escalation file. The dispatch session writes the same delivery receipt as other roles for each inbound message, and
+  the pane lists the queued requests under `== reenter queue ==` with their age. Refused, with the reason sent back to the sender: a sender that is
   neither `plannerName` nor a `planner` entry of the roster, any other flag (`--note` included: a note goes in a file),
   a second round flag or repeated flag, a malformed value, a second line, or a `--note-file` path that is not absolute
   or not a readable file. The CLI still applies its own checks (the `requeue` grant, a note file under the board
