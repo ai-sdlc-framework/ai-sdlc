@@ -743,7 +743,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
     events: DecisionEvent[],
     persist = false,
     files: Array<{ rel: string; content: string }> = [],
-  ): { path: string; filed: boolean } => {
+  ): { path: string; filed: boolean; noPrBranch?: string } => {
     if (argv.file) {
       const taskId =
         (typeof argv['task-id'] === 'string' && argv['task-id'].trim()) ||
@@ -756,7 +756,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           events: events as unknown as Array<Record<string, unknown>>,
           ...(files.length > 0 ? { files } : {}),
         });
-        return { path: r.prUrl ?? r.branch, filed: true };
+        return r.prUrl === null
+          ? { path: r.branch, filed: true, noPrBranch: r.branch }
+          : { path: r.prUrl, filed: true };
       } catch (e) {
         return fail((e as Error).message);
       }
@@ -2259,7 +2261,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           ...(typeof argv.rationale === 'string' ? { rationale: String(argv.rationale) } : {}),
           ...(typeof argv.by === 'string' ? { by: String(argv.by) } : {}),
         });
-        recordEvents(
+        const recorded = recordEvents(
           argv,
           workDir,
           id,
@@ -2275,10 +2277,16 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             ok: true,
             decisionId: id,
             chosenOptionId: optionId,
+            ...(recorded.noPrBranch ? { branchWithoutPr: recorded.noPrBranch } : {}),
             ...(after ? { unblocked: after.unblocked, notified: after.notify } : {}),
           });
         } else {
-          emitText(`decision answered: ${id} → ${optionId}`);
+          // AISDLC-1499: "answered" only when an open PR, main or the local store carries it.
+          emitText(
+            recorded.noPrBranch
+              ? `answer pushed without a PR: ${id} → ${optionId} on ${recorded.noPrBranch}; open a PR to land it`
+              : `decision answered: ${id} → ${optionId}`,
+          );
           if (after?.unblocked) emitText('  parked task returned to the queue');
           if (typeof argv.rationale === 'string' && argv.rationale) {
             emitText(`  rationale: ${argv.rationale}`);

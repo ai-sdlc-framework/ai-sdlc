@@ -41,6 +41,7 @@ let savedOut: typeof process.stdout.write;
 let savedErr: typeof process.stderr.write;
 let savedExit: typeof process.exit;
 let errs: string[];
+let outs: string[];
 
 // Fake gh: `pr create --head <b>` records an open PR and prints its URL; `pr list` prints them.
 const FAKE_GH = `#!/usr/bin/env node
@@ -55,6 +56,8 @@ if (a[0] === 'pr' && a[1] === 'create') {
   prs.push({ number: n, url, headRefName: a[a.indexOf('--head') + 1] });
   fs.writeFileSync(db, JSON.stringify(prs));
   console.log(url);
+} else if (a[0] === 'pr' && a[1] === 'view') {
+  console.log(JSON.stringify({ state: 'OPEN' }));
 } else if (a[0] === 'pr' && a[1] === 'list') {
   console.log(JSON.stringify(prs));
 }
@@ -112,11 +115,15 @@ beforeEach(() => {
   process.env.FAKE_GH_DB = ghDb;
   process.env.PATH = `${bin}:${process.env.PATH ?? ''}`;
   errs = [];
+  outs = [];
   savedArgv = process.argv;
   savedOut = process.stdout.write.bind(process.stdout);
   savedErr = process.stderr.write.bind(process.stderr);
   savedExit = process.exit;
-  process.stdout.write = (() => true) as typeof process.stdout.write;
+  process.stdout.write = ((c: string | Uint8Array) => {
+    outs.push(String(c));
+    return true;
+  }) as typeof process.stdout.write;
   process.stderr.write = ((c: string | Uint8Array) => {
     errs.push(String(c));
     return true;
@@ -223,7 +230,8 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
         ),
       ).toBe('');
       // one PR only: the answer rides the open add PR
-      expect(ghCalls()).toEqual(['pr create', 'pr list']);
+      expect(ghCalls()).toEqual(['pr create', 'pr list', 'pr view']);
+      expect(outs.join('')).toContain('decision answered: DEC-0001');
     },
     T,
   );
@@ -261,6 +269,9 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-answer-')).join('\n')).toContain(
         'operator-answered',
       );
+      // AISDLC-1499 AC-3: no PR and not on main, so no "answered"
+      expect(outs.join('')).not.toContain('decision answered');
+      expect(outs.join('')).toContain('answer pushed without a PR: DEC-0001');
       // AISDLC-1388 AC-3: a decision on main never looks for an open filing PR
       expect(ghCalls()).toEqual([]);
     },

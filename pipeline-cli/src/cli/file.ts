@@ -960,6 +960,69 @@ export function findRemoteLedger(
   return { found: null, searched };
 }
 
+/** AISDLC-1499: true when every event line is on a freshly fetched origin/main. */
+function mainCarries(deps: FileDeps, repo: string, lines: string[]): boolean {
+  git(deps, repo, 'fetch', 'origin', 'main');
+  const log = deps.exec('git', ['show', `origin/main:${EVENT_LOG_REL}`], repo);
+  const logged = new Set(
+    (log.status === 0 ? parseLogStrict(log.stdout, 'origin/main log').lines : []).map(
+      eventContentHash,
+    ),
+  );
+  return lines.every((line) => {
+    if (logged.has(eventContentHash(line))) return true;
+    const rel = `${EVENTS_DIR_REL}/${eventFileName(JSON.parse(line) as DecisionEvent, line)}`;
+    return deps.exec('git', ['cat-file', '-e', `origin/main:${rel}`], repo).status === 0;
+  });
+}
+
+/**
+ * AISDLC-1499: the add PR can merge between `openAddFiling` and the push onto its branch, and the
+ * push then recreates the deleted branch with nothing to land it. Reads the PR state again after
+ * the push. True when the open PR, or origin/main, carries the pushed lines. False when the PR
+ * merged without them: the stranded branch is deleted (leased on the pushed sha) and the caller
+ * files them again from origin/main. Throws when neither can be established.
+ */
+function appendLanded(deps: FileDeps, repo: string, filing: OpenFiling, lines: string[]): boolean {
+  const view = deps.exec('gh', ['pr', 'view', filing.prUrl, '--json', 'state'], repo);
+  let state: unknown;
+  try {
+    state = view.status === 0 ? (JSON.parse(view.stdout) as { state?: unknown }).state : undefined;
+  } catch {
+    state = undefined;
+  }
+  if (state === 'OPEN') return true;
+  if (state !== 'MERGED') {
+    const found =
+      typeof state === 'string'
+        ? `the add PR is ${state}`
+        : `its state could not be read: ${(view.stderr || view.stdout).trim()}`;
+    throw new Error(
+      `pushed to ${filing.branch}, but ${filing.prUrl} cannot be confirmed open (${found}); ` +
+        `the event(s) are not filed`,
+    );
+  }
+  if (mainCarries(deps, repo, lines)) return true;
+  const sha = git(deps, repo, 'rev-parse', `refs/remotes/origin/${filing.branch}`).trim();
+  const del = deps.exec(
+    'git',
+    [
+      'push',
+      `--force-with-lease=${filing.branch}:${sha}`,
+      'origin',
+      `:refs/heads/${filing.branch}`,
+    ],
+    repo,
+  );
+  if (del.status !== 0) {
+    console.error(`warning: could not delete ${filing.branch}: ${del.stderr.trim()}`);
+  }
+  console.error(
+    `[cli-file] ${filing.prUrl} merged before the push; filing again from origin/main in a new PR`,
+  );
+  return false;
+}
+
 export function fileDecision(
   repo: string,
   decisionId: string,
@@ -974,7 +1037,7 @@ export function fileDecision(
     files?: Array<{ rel: string; content: string }>;
   },
   deps: FileDeps = defaultDeps,
-) {
+): { branch: string; prUrl: string | null } {
   const logPath = join(repo, EVENT_LOG_REL);
   const hasLegacy = existsSync(logPath);
   const legacy = parseLogStrict(hasLegacy ? readFileSync(logPath, 'utf8') : '', 'local log');
@@ -1108,6 +1171,10 @@ export function fileDecision(
       return [...writeEventFiles(wt, fresh), ...extra];
     },
   });
+  // AISDLC-1499: always with a PR, since the caller was relying on the add PR to carry the event.
+  if (filing && !appendLanded(deps, repo, filing, fresh)) {
+    return fileDecision(repo, decisionId, { ...opts, pr: true }, deps);
+  }
   // AISDLC-950: per-event files only; the legacy log is tracked and appended to, so it is kept.
   if (!useLegacy) {
     for (const line of fresh) {

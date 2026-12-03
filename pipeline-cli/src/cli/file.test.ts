@@ -20,6 +20,7 @@ import {
 } from '../decisions/event-log.js';
 import {
   EVENT_LOG_REL,
+  EVENTS_DIR_REL,
   FileRefusal,
   assertAscii,
   assertNoDuplicatePairs,
@@ -84,6 +85,9 @@ describe('cli-file', () => {
         }
         if (cmd === 'gh') {
           ghCalls.push(args);
+          if (args[1] === 'view' && args.includes('state')) {
+            return { status: 0, stdout: '{"state":"OPEN"}', stderr: '' };
+          }
           if (args[1] === 'list') {
             return {
               status: 0,
@@ -736,6 +740,156 @@ describe('cli-file', () => {
             d,
           ),
         ).toThrow(/duplicate/);
+      });
+
+      describe('AISDLC-1499 add PR state is read again after the push', () => {
+        const addThenList = () => {
+          const add = fileDecision(
+            repo,
+            'DEC-0007',
+            { taskId: 'X-1', pr: true, events: [openedEv] },
+            deps,
+          );
+          const listed = withList(() => ({
+            status: 0,
+            stdout: JSON.stringify([{ number: 1, url, headRefName: add.branch }]),
+            stderr: '',
+          }));
+          ghCalls = [];
+          return { add, listed };
+        };
+        // Squash-merges the add branch into main and deletes it, like the merge on GitHub.
+        const mergeAdd = (branch: string) => {
+          sh(repo, 'fetch', 'origin');
+          sh(repo, 'merge', '--squash', `origin/${branch}`);
+          sh(repo, 'commit', '-m', 'squash add');
+          sh(repo, 'push', 'origin', 'HEAD:refs/heads/main');
+          sh(repo, 'push', 'origin', `:refs/heads/${branch}`);
+        };
+        const hooked = (
+          inner: FileDeps,
+          branch: string,
+          o: {
+            state: ReturnType<ExecList>;
+            before?: () => void;
+            after?: () => void;
+            failDelete?: boolean;
+          },
+        ): FileDeps => ({
+          ...inner,
+          exec(cmd, args, cwd) {
+            if (cmd === 'gh' && args[1] === 'view') {
+              ghCalls.push(args);
+              return o.state;
+            }
+            if (cmd === 'git' && args[0] === 'push') {
+              if (o.failDelete && args.includes(`:refs/heads/${branch}`)) {
+                return { status: 1, stdout: '', stderr: 'delete denied' };
+              }
+              if (args.includes(`HEAD:refs/heads/${branch}`)) {
+                o.before?.();
+                const r = inner.exec(cmd, args, cwd);
+                o.after?.();
+                return r;
+              }
+            }
+            return inner.exec(cmd, args, cwd);
+          },
+        });
+        const stateOf = (state: string) => ({
+          status: 0,
+          stdout: JSON.stringify({ state }),
+          stderr: '',
+        });
+        const answer = (d: FileDeps, pr = true) =>
+          fileDecision(
+            repo,
+            'DEC-0007',
+            { taskId: 'X-1', pr, events: [answered('DEC-0007', 'a')] },
+            d,
+          );
+        const heads = (pattern: string) => sh(remote, 'branch', '--list', pattern);
+
+        it.each([true, false])(
+          'merged before the push: deletes the recreated branch and opens an answer PR (pr=%s)',
+          (pr) => {
+            const { add, listed } = addThenList();
+            const d = hooked(listed, add.branch, {
+              state: stateOf('MERGED'),
+              before: () => mergeAdd(add.branch),
+            });
+            const withUrl: FileDeps = {
+              ...d,
+              exec(cmd, args, cwd) {
+                if (cmd === 'gh' && args[1] === 'create') {
+                  ghCalls.push(args);
+                  return { status: 0, stdout: 'https://github.com/o/r/pull/9\n', stderr: '' };
+                }
+                return d.exec(cmd, args, cwd);
+              },
+            };
+            const ans = answer(withUrl, pr);
+            expect(ans.prUrl).toBe('https://github.com/o/r/pull/9');
+            expect(ans.branch).toMatch(/^ai-sdlc\/file-dec-0007-answer-\d{4}$/);
+            expect(heads(add.branch)).toBe('');
+            expect(sh(remote, 'show', `${ans.branch}:${EVENT_LOG_REL}`)).toContain(
+              '"operator-answered"',
+            );
+            expect(sh(remote, 'rev-list', '--count', `main..${ans.branch}`)).toBe('1');
+            expect(ghCalls.filter((a) => a[1] === 'create')).toHaveLength(1);
+          },
+        );
+
+        it('a failed branch delete warns and still files the answer PR', () => {
+          const { add, listed } = addThenList();
+          const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+          const ans = answer(
+            hooked(listed, add.branch, {
+              state: stateOf('MERGED'),
+              before: () => mergeAdd(add.branch),
+              failDelete: true,
+            }),
+          );
+          expect(ans.branch).toMatch(/-answer-\d{4}$/);
+          expect(err.mock.calls.flat().join('\n')).toMatch(/could not delete .*delete denied/);
+          err.mockRestore();
+        });
+
+        it.each([EVENT_LOG_REL, 'per-event'])(
+          'merged after the push, answer on main (%s): reports the add PR, files nothing more',
+          (store) => {
+            if (store === 'per-event') commitMain(`${EVENTS_DIR_REL}/.gitkeep`, '');
+            const { add, listed } = addThenList();
+            const ans = answer(
+              hooked(listed, add.branch, {
+                state: stateOf('MERGED'),
+                after: () => mergeAdd(add.branch),
+              }),
+            );
+            expect(ans).toEqual({ branch: add.branch, prUrl: url });
+            expect(heads('ai-sdlc/file-dec-0007-answer-*')).toBe('');
+            expect(ghCalls.filter((a) => a[1] === 'create')).toHaveLength(0);
+          },
+        );
+
+        it('still open: reads the state once and appends as before', () => {
+          const { add, listed } = addThenList();
+          const ans = answer(hooked(listed, add.branch, { state: stateOf('OPEN') }));
+          expect(ans).toEqual({ branch: add.branch, prUrl: url });
+          expect(ghCalls.map((a) => a[1])).toEqual(['list', 'view']);
+          expect(heads('ai-sdlc/file-dec-0007-answer-*')).toBe('');
+        });
+
+        it.each([
+          [stateOf('CLOSED'), /the add PR is CLOSED/],
+          [{ status: 1, stdout: '', stderr: 'gh: boom' }, /state could not be read: gh: boom/],
+          [{ status: 0, stdout: 'not json', stderr: '' }, /state could not be read: not json/],
+        ])('fails and keeps the branch when the PR is not confirmed open: %o', (state, message) => {
+          const { add, listed } = addThenList();
+          expect(() => answer(hooked(listed, add.branch, { state }))).toThrow(message);
+          expect(heads(add.branch)).not.toBe('');
+          expect(heads('ai-sdlc/file-dec-0007-answer-*')).toBe('');
+        });
       });
 
       it('validates the option against the decision on the branch', () => {
