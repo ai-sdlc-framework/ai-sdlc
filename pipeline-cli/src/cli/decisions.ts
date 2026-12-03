@@ -21,7 +21,7 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
-import { fileDecision, fileDecisionBatch } from './file.js';
+import { fileDecision, fileDecisionBatch, findRemoteLedger } from './file.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
 import {
   ImportRefusal,
@@ -134,6 +134,9 @@ import {
   draftSha256,
   formatEvidenceRefusal,
   loadAndCheckLedger,
+  checkLedgerText,
+  EVIDENCE_CHECK_COMMAND,
+  formatEvidenceFailures,
 } from '../decisions/evidence-ledger.js';
 import {
   assertDecisionIdFree,
@@ -221,6 +224,40 @@ function requirePassingLedger(what: string, ledgerPath: string, repoRoot: string
     );
   }
   return r.text;
+}
+
+/**
+ * AISDLC-1500: the ledger `add` recorded for `decisionId`, wherever it put it, checked as in
+ * {@link requirePassingLedger}. The first local copy under `roots` wins; else origin/main,
+ * else the open add filing branch. Returns its text; refuses naming every place searched.
+ */
+function requireRecordedLedger(
+  what: string,
+  decisionId: string,
+  roots: string[],
+  repoRoot: string,
+): string {
+  const rel = decisionLedgerRel(decisionId);
+  const local = [...new Set(roots.map((d) => joinPath(d, rel)))];
+  const localPath = local.find((p) => existsSync(p));
+  if (localPath !== undefined) return requirePassingLedger(what, localPath, repoRoot);
+  const remote = findRemoteLedger(repoRoot, decisionId, rel);
+  if (remote.found === null) {
+    const searched = [...local, ...remote.searched].join('; ');
+    fail(
+      `${what}: refused, no passing evidence ledger. ${formatEvidenceRefusal(
+        local[local.length - 1]!,
+        [{ entry: 'ledger', reason: `not found; searched: ${searched}` }],
+      )}\nOr pass one with --evidence <ledger>.`,
+    );
+  }
+  const r = checkLedgerText(remote.found.text, { repoRoot });
+  if (!r.ok) {
+    fail(
+      `${what}: refused, no passing evidence ledger. evidence ledger ${remote.found.source} fails:\n${formatEvidenceFailures(r.failures)}\nPass a corrected ledger with --evidence <ledger>; check it first with: ${EVIDENCE_CHECK_COMMAND} <ledger>`,
+    );
+  }
+  return remote.found.text;
 }
 
 /** Store a ledger as the decision's local copy (not --file: the next answer reads it there). */
@@ -2169,7 +2206,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           .option('evidence', {
             type: 'string',
             describe:
-              'AISDLC-1452 — passing evidence ledger for this decision, when none is stored at .ai-sdlc/decisions/evidence/DEC-NNNN.json yet; it is stored there (in the filing PR with --file).',
+              'AISDLC-1452 — passing evidence ledger for this decision. Without it the recorded .ai-sdlc/decisions/evidence/DEC-NNNN.json is used: the local copy, else origin/main, else the open add filing branch (AISDLC-1500). A supplied ledger is stored there (in the filing PR with --file).',
           })
           .option('format', {
             type: 'string',
@@ -2213,11 +2250,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const supplied = typeof argv.evidence === 'string' && argv.evidence.trim() !== '';
         // `add` stores the ledger under the write root (the active task's worktree
         // from a Pattern C parent), so read it there first, then the catalog root.
-        const stored = [workDir, catalogRoot].map((d) => joinPath(d, decisionLedgerRel(id)));
-        const ledgerPath = supplied
-          ? String(argv.evidence)
-          : (stored.find((p) => existsSync(p)) ?? stored[stored.length - 1]!);
-        const ledgerText = requirePassingLedger(`answer ${id}`, ledgerPath, catalogRoot);
+        const ledgerText = supplied
+          ? requirePassingLedger(`answer ${id}`, String(argv.evidence), catalogRoot)
+          : requireRecordedLedger(`answer ${id}`, id, [workDir, catalogRoot], catalogRoot);
         const evt = makeOperatorAnsweredEvent({
           decisionId: id,
           chosenOptionId: optionId,

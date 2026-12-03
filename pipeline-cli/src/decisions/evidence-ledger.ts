@@ -68,6 +68,11 @@ export function loadAndCheckLedger(path: string, opts: EvidenceCheckOptions): Lo
       failures: [{ entry: 'ledger', reason: `cannot read: ${(e as Error).message}` }],
     };
   }
+  return checkLedgerText(text, opts);
+}
+
+/** Check ledger text read from anywhere (a file or a git ref). */
+export function checkLedgerText(text: string, opts: EvidenceCheckOptions): LoadedLedger {
   const parsed = parseEvidenceLedger(text);
   if (parsed.failures) return { ok: false, text, failures: parsed.failures };
   return { ...checkEvidenceLedger(parsed.ledger, opts), text };
