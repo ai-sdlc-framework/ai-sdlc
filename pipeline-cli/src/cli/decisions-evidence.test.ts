@@ -175,6 +175,13 @@ describe('decision gate (AISDLC-1452)', () => {
     expect(err.join('')).toMatch(/evidence check .*DEC-0001\.json/);
   });
 
+  it('answer lists every place searched when there is no origin remote (AISDLC-1500)', async () => {
+    await run(...ADD, '--source', 'subagent-escalation');
+    await expect(answer()).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toContain(`searched: ${stored('DEC-0001')}; origin/main and`);
+    expect(err.join('')).toMatch(/not checked: no origin remote/);
+  });
+
   it('answer passes on the stored ledger', async () => {
     await run(...ADD, '--evidence', writeLedger('A = 1'));
     await answer();

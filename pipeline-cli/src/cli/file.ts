@@ -907,6 +907,59 @@ function openAddFiling(
   return null;
 }
 
+/**
+ * AISDLC-1500: a decision's evidence ledger when the checkout lacks it: origin/main (the add
+ * PR merged), else the open add filing branch (AISDLC-1388). Read-only. `searched` names each
+ * remote place that did not yield it; a place that could not be checked says why.
+ */
+export function findRemoteLedger(
+  repo: string,
+  decisionId: string,
+  rel: string,
+  deps: FileDeps = defaultDeps,
+): { found: { text: string; source: string } | null; searched: string[] } {
+  if (deps.exec('git', ['remote', 'get-url', 'origin'], repo).status !== 0) {
+    return {
+      found: null,
+      searched: ['origin/main and the open add filing branch (not checked: no origin remote)'],
+    };
+  }
+  const show = (ref: string) => {
+    const r = deps.exec('git', ['show', `${ref}:${rel}`], repo);
+    return r.status === 0 ? { text: r.stdout, source: `${ref}:${rel}` } : null;
+  };
+  const fetched = deps.exec('git', ['fetch', 'origin', 'main'], repo);
+  const onMain = show('origin/main');
+  if (onMain) return { found: onMain, searched: [] };
+  const stale = fetched.status === 0 ? '' : ` (fetch failed: ${fetched.stderr.trim()})`;
+  const searched = [`origin/main:${rel}${stale}`];
+  const label = `open add filing branch of ${decisionId}`;
+  try {
+    const tree = deps.exec(
+      'git',
+      ['ls-tree', '--name-only', 'origin/main', `${EVENTS_DIR_REL}/`],
+      repo,
+    );
+    const log = deps.exec('git', ['show', `origin/main:${EVENT_LOG_REL}`], repo);
+    const filing = openAddFiling(
+      deps,
+      repo,
+      decisionId,
+      label,
+      new Set(tree.status === 0 ? tree.stdout.split('\n').filter(Boolean) : []),
+      new Set(log.status === 0 ? parseLogStrict(log.stdout, 'origin/main log').lines : []),
+    );
+    if (!filing) return { found: null, searched: [...searched, `${label} (no open add PR found)`] };
+    const onBranch = show(`origin/${filing.branch}`);
+    if (onBranch) return { found: onBranch, searched: [] };
+    searched.push(`origin/${filing.branch}:${rel}`);
+  } catch (e) {
+    const reason = (e as Error).message;
+    searched.push(reason.startsWith(label) ? reason : `${label} (not checked: ${reason})`);
+  }
+  return { found: null, searched };
+}
+
 export function fileDecision(
   repo: string,
   decisionId: string,

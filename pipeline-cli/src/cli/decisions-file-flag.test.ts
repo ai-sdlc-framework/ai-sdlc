@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildDecisionsCli } from './decisions.js';
 import { makeDecisionOpenedEvent, appendDecisionEvent } from '../decisions/event-log.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { withEvidence } from '../__test-helpers/evidence-ledger-fixture.js';
+import { withEvidence, writePassingLedger } from '../__test-helpers/evidence-ledger-fixture.js';
 
 const T = 60_000;
 const git = (cwd: string, ...args: string[]): string =>
@@ -295,6 +295,131 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-superseded-')).join('\n')).toContain(
         'superseded',
       );
+    },
+    T,
+  );
+
+  const LEDGER = '.ai-sdlc/decisions/evidence/DEC-0001.json';
+  const ANSWER = ['answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file'];
+  /** Run without the fixture's automatic `--evidence`. */
+  async function runBare(...args: string[]): Promise<void> {
+    process.argv = ['node', 'cli-decisions', '--work-dir', parent, ...args];
+    await buildDecisionsCli().parseAsync();
+  }
+  /** `add --file --pr`; returns the filing branch. The parent gets no local ledger. */
+  async function fileAdd(): Promise<string> {
+    await run(...ADD, '--file', '--pr');
+    git(parent, 'fetch', 'origin');
+    expect(existsSync(join(parent, LEDGER))).toBe(false);
+    return remoteBranch('ai-sdlc/file-dec-0001-add-');
+  }
+  function storeBadLocalLedger(): void {
+    mkdirSync(join(parent, '.ai-sdlc/decisions/evidence'), { recursive: true });
+    writeFileSync(join(parent, LEDGER), '{not json');
+  }
+  /** Replace the ledger on the filing branch, from a second clone. */
+  function pushBranchLedger(branch: string, content: string | null): void {
+    const other = join(root, 'other');
+    git(root, 'clone', '-b', branch, origin, other);
+    git(other, 'config', 'user.email', 't@t.invalid');
+    git(other, 'config', 'user.name', 't');
+    if (content === null) git(other, 'rm', '-q', LEDGER);
+    else writeFileSync(join(other, LEDGER), content);
+    git(other, 'commit', '-am', 'ledger');
+    git(other, 'push', 'origin', `HEAD:refs/heads/${branch}`);
+  }
+
+  it(
+    'AISDLC-1500 AC-1: answer reads the ledger from the open add filing branch',
+    async () => {
+      const branch = await fileAdd();
+      await runBare(...ANSWER);
+      git(parent, 'fetch', 'origin');
+      expect(remoteFiles(branch).join('\n')).toContain('operator-answered');
+      expect(existsSync(join(parent, LEDGER))).toBe(false);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1500 AC-1: answer reads the ledger from origin/main once the add PR merged',
+    async () => {
+      const branch = await fileAdd();
+      git(parent, 'push', 'origin', `refs/remotes/origin/${branch}:refs/heads/main`);
+      // drop the tracking ref update so answer has to fetch main itself
+      git(parent, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+      await runBare(...ANSWER);
+      git(parent, 'fetch', 'origin');
+      expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-answer-')).join('\n')).toContain(
+        'operator-answered',
+      );
+      // a decision on main never looks for an open filing PR
+      expect(ghCalls()).toEqual(['pr create']);
+      expect(existsSync(join(parent, LEDGER))).toBe(false);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1500 AC-2: an explicit --evidence wins over a local and a remote ledger',
+    async () => {
+      await fileAdd();
+      storeBadLocalLedger();
+      await runBare(...ANSWER, '--evidence', writePassingLedger());
+      expect(errs.join('')).not.toMatch(/refused/);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1500 AC-2: a local ledger wins over the remote ones',
+    async () => {
+      await fileAdd();
+      storeBadLocalLedger();
+      await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain(`evidence ledger ${join(parent, LEDGER)} fails`);
+      expect(ghCalls()).toEqual(['pr create']);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1500: a remote ledger is checked like any other and its source is named',
+    async () => {
+      const branch = await fileAdd();
+      pushBranchLedger(branch, '{not json');
+      await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain(`evidence ledger origin/${branch}:${LEDGER} fails`);
+      expect(errs.join('')).toMatch(/ledger: not valid JSON/);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1500 AC-3: the refusal lists every place searched',
+    async () => {
+      const branch = await fileAdd();
+      pushBranchLedger(branch, null);
+      await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
+      const msg = errs.join('');
+      expect(msg).toContain(join(parent, LEDGER));
+      expect(msg).toContain(`origin/main:${LEDGER}`);
+      expect(msg).toContain(`origin/${branch}:${LEDGER}`);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1500 AC-3: with no add PR, or a failing gh or fetch, the refusal says so',
+    async () => {
+      await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('open add filing branch of DEC-0001 (no open add PR found)');
+      errs.length = 0;
+      writeFileSync(join(root, 'bin', 'gh'), '#!/bin/sh\necho boom >&2\nexit 1\n');
+      git(parent, 'remote', 'set-url', 'origin', join(root, 'gone.git'));
+      await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toMatch(/origin\/main:\S+ \(fetch failed: /);
+      expect(errs.join('')).toContain('gh pr list failed: boom');
     },
     T,
   );
