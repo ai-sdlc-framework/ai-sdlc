@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1501
 title: "cli-decisions withdraw closes a moot decision without inventing an option or a superseder"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli

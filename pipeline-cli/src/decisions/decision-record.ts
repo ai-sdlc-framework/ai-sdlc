@@ -33,6 +33,8 @@ export const DECISION_LIFECYCLES = [
   'answered',
   'superseded',
   'archived',
+  // AISDLC-1501 — closed as moot: the question no longer needs an answer.
+  'withdrawn',
 ] as const;
 export type DecisionLifecycle = (typeof DECISION_LIFECYCLES)[number];
 
@@ -57,6 +59,8 @@ export const DECISION_EVENT_TYPES = [
   'routing-changed',
   // AISDLC-463 — operator-driven resolve + autonomous timebox-expiry fallback.
   'auto-expired',
+  // AISDLC-1501 — a moot decision closed without an option or a superseder.
+  'decision-withdrawn',
 ] as const;
 export type DecisionEventType = (typeof DECISION_EVENT_TYPES)[number];
 
@@ -449,6 +453,7 @@ export type DecisionEvent =
   | AutoExpiredEvent
   | RoutingChangedEvent
   | SupersededEvent
+  | DecisionWithdrawnEvent
   | (DecisionEventEnvelope & {
       type: Exclude<
         DecisionEventType,
@@ -461,6 +466,7 @@ export type DecisionEvent =
         | 'auto-expired'
         | 'routing-changed'
         | 'superseded'
+        | 'decision-withdrawn'
       >;
     } & Record<string, unknown>);
 
@@ -828,6 +834,17 @@ export interface SupersededEvent extends DecisionEventEnvelope {
   reason: string;
 }
 
+/**
+ * AISDLC-1501 — `decision-withdrawn` event. Closes a decision that no longer
+ * needs answering: nothing chose an option and nothing overruled it. The actor
+ * is the envelope `by` field.
+ */
+export interface DecisionWithdrawnEvent extends DecisionEventEnvelope {
+  type: 'decision-withdrawn';
+  reason: string;
+  by: string;
+}
+
 // ── recommendation-issued event (Phase 2+3) ──────────────────────────────────
 
 /**
@@ -904,6 +921,15 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.reason !== 'string' || r.reason.trim().length === 0) {
       return 'superseded: reason is required';
+    }
+  }
+
+  if (r.type === 'decision-withdrawn') {
+    if (typeof r.reason !== 'string' || r.reason.trim().length === 0) {
+      return 'decision-withdrawn: reason is required';
+    }
+    if (typeof r.by !== 'string' || r.by.trim().length === 0) {
+      return 'decision-withdrawn: by is required';
     }
   }
 

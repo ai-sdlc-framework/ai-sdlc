@@ -2500,7 +2500,7 @@ export const decisionV1Schema = {
       properties: {
         lifecycle: {
           type: 'string',
-          enum: ['proposed', 'open', 'deferred', 'answered', 'superseded', 'archived'],
+          enum: ['proposed', 'open', 'deferred', 'answered', 'superseded', 'archived', 'withdrawn'],
           description: 'RFC-0035 §4.2 lifecycle state.',
         },
         answeredOptionId: {
@@ -2598,6 +2598,7 @@ export const decisionV1Schema = {
               'archived',
               'dedup-merged',
               'routing-changed',
+              'decision-withdrawn',
             ],
             description: 'OQ-1 event-type set. Schema evolution = additive only.',
           },

@@ -35,6 +35,7 @@ import {
   readDecisionEvents,
   resolveEventsDir,
 } from '../decisions/event-log.js';
+import { foldDecisionEvents, isClosedLifecycle } from '../decisions/projection.js';
 import {
   CLOSE_BRANCH_PREFIX,
   FILE_BRANCH_PREFIX,
@@ -960,6 +961,34 @@ export function findRemoteLedger(
   return { found: null, searched };
 }
 
+/** Branch-name segment of the event types that are not named by their own type. */
+const BRANCH_KINDS: Readonly<Record<string, string>> = {
+  'decision-opened': 'add',
+  'operator-answered': 'answer',
+  'decision-withdrawn': 'withdrawn',
+};
+
+/**
+ * AISDLC-1501: state check over every known event of the decision (origin/main, its open add
+ * filing branch, the local store), which the local projection alone may not hold. A withdrawn
+ * decision takes no further event; only an open decision can be withdrawn.
+ */
+function assertStateAllows(
+  decisionId: string,
+  known: Array<Record<string, unknown>>,
+  added: Array<Record<string, unknown>>,
+): void {
+  if (added.length === 0) return;
+  const prior = known.filter((e) => e.decisionId === decisionId && !added.includes(e));
+  const lc = foldDecisionEvents(prior as unknown as DecisionEvent[]).get(decisionId)?.status
+    .lifecycle;
+  if (lc === undefined) return;
+  const withdrawing = added.some((e) => e.type === 'decision-withdrawn');
+  if (lc === 'withdrawn' || (withdrawing && isClosedLifecycle(lc))) {
+    throw new FileRefusal(`${decisionId} is already ${lc}; nothing filed`);
+  }
+}
+
 export function fileDecision(
   repo: string,
   decisionId: string,
@@ -1023,6 +1052,7 @@ export function fileDecision(
       treeShown.push(...filing.raw);
     }
   }
+  assertStateAllows(decisionId, [...mainEvents, ...local.events], inMemory);
   const onMainPairs = pairCounts(mainEvents);
   assertNoDuplicatePairs(local.events, 'local log', onMainPairs, decisionId);
   const own = local.events.filter((e) => e.decisionId === decisionId);
@@ -1080,8 +1110,7 @@ export function fileDecision(
   // AISDLC-1249: one branch per event type and minute, so an answer never collides with the
   // merged add branch GitHub leaves on origin.
   const lastType = String(JSON.parse(fresh[fresh.length - 1]).type);
-  const kind =
-    lastType === 'decision-opened' ? 'add' : lastType === 'operator-answered' ? 'answer' : lastType;
+  const kind = BRANCH_KINDS[lastType] ?? lastType;
   const now = clockNow();
   const hhmm = `${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}`;
   const branchName = `file-${slug}-${kind}-${hhmm}`;

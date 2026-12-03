@@ -23,6 +23,7 @@ import {
   type AutoExpiredEvent,
   type Decision,
   type DecisionEvent,
+  type DecisionLifecycle,
   type DecisionOpenedEvent,
   type DecisionPriority,
   type RecommendationIssuedEvent,
@@ -34,6 +35,16 @@ import {
   type TimeboxExtendedEvent,
 } from './decision-record.js';
 
+/** True when a decision no longer awaits an answer. */
+export function isClosedLifecycle(lifecycle: DecisionLifecycle): boolean {
+  return (
+    lifecycle === 'answered' ||
+    lifecycle === 'superseded' ||
+    lifecycle === 'archived' ||
+    lifecycle === 'withdrawn'
+  );
+}
+
 /**
  * Apply one event to the projected Decision state. `null` for `current`
  * means "no decision exists yet" — the only event that can transition
@@ -42,6 +53,11 @@ import {
  * mutate.
  */
 function applyEvent(current: Decision | null, event: DecisionEvent): Decision | null {
+  // AISDLC-1501 — a withdrawn decision is immutable: later events are logged only.
+  if (current?.status.lifecycle === 'withdrawn' && event.type !== 'decision-opened') {
+    return { ...current, decisionLog: [...current.decisionLog, event] };
+  }
+
   if (event.type === 'decision-opened') {
     const opened = event as DecisionOpenedEvent;
     // If the same decisionId is opened twice, the later open replaces the
@@ -204,6 +220,20 @@ function applyEvent(current: Decision | null, event: DecisionEvent): Decision | 
     };
   }
 
+  if (event.type === 'decision-withdrawn') {
+    // AISDLC-1501 — terminal. A decision already closed stays closed as it was.
+    if (current === null) return null;
+    if (isClosedLifecycle(current.status.lifecycle)) {
+      return { ...current, decisionLog: [...current.decisionLog, event] };
+    }
+    return {
+      ...current,
+      metadata: { ...current.metadata, updated: event.ts },
+      status: { ...current.status, lifecycle: 'withdrawn' },
+      decisionLog: [...current.decisionLog, event],
+    };
+  }
+
   if (event.type === 'superseded') {
     // AISDLC-1162 — terminal: closed without choosing one of its own options.
     if (current === null) return null;
@@ -311,7 +341,12 @@ export function projectAll(opts: ReadEventsOpts = {}): {
   decisions: Map<string, Decision>;
   skipped: number;
 } {
-  const { events: read, skipped } = readDecisionEvents(opts);
+  const { events, skipped } = readDecisionEvents(opts);
+  return { decisions: foldDecisionEvents(events), skipped };
+}
+
+/** Fold events, from any source, into a map of `decisionId → Decision`. */
+export function foldDecisionEvents(read: DecisionEvent[]): Map<string, Decision> {
   // The reader returns the legacy log first, then per-event files. An answer held in one
   // layout for a decision opened in the other would fold before its opening and be dropped,
   // leaving an answered decision open (AISDLC-1109). Fold in time order; ties keep read order.
@@ -327,7 +362,7 @@ export function projectAll(opts: ReadEventsOpts = {}): {
     const next = applyEvent(current, event);
     if (next !== null) decisions.set(event.decisionId, next);
   }
-  return { decisions, skipped };
+  return decisions;
 }
 
 /**
@@ -397,14 +432,13 @@ export function isDecisionTimeboxExpired(decision: Decision, now: Date = new Dat
 
 /**
  * Filter to only decisions whose timebox has expired AND that are still
- * unresolved (lifecycle ≠ 'answered' / 'archived' / 'superseded'). Resolved
+ * unresolved (see {@link isClosedLifecycle}). Resolved
  * decisions are excluded — once the operator answered, the timebox is moot.
  */
 export function filterExpiredDecisions(decisions: Decision[], now: Date = new Date()): Decision[] {
   return decisions.filter((d) => {
     if (!isDecisionTimeboxExpired(d, now)) return false;
-    const lc = d.status.lifecycle;
-    return lc !== 'answered' && lc !== 'archived' && lc !== 'superseded';
+    return !isClosedLifecycle(d.status.lifecycle);
   });
 }
 
