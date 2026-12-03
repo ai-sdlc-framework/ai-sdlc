@@ -26,7 +26,7 @@ describe('enums', () => {
     ]);
   });
 
-  it('exposes the six §4.2 lifecycle states', () => {
+  it('exposes the six §4.2 lifecycle states plus withdrawn (AISDLC-1501)', () => {
     expect(DECISION_LIFECYCLES).toEqual([
       'proposed',
       'open',
@@ -34,6 +34,7 @@ describe('enums', () => {
       'answered',
       'superseded',
       'archived',
+      'withdrawn',
     ]);
   });
 

@@ -32,6 +32,7 @@ describe('decision writers use the write root (AISDLC-1161)', () => {
         'score-a',
         'score-c',
         'supersede',
+        'withdraw',
       ].sort(),
     );
   });

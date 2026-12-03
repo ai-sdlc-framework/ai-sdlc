@@ -16,7 +16,7 @@ import {
   makeOperatorAnsweredEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
-import { listDecisions } from '../decisions/projection.js';
+import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
 import { desktopNotice } from './stall-notice.js';
 import type { CommandRunner } from './types.js';
@@ -228,7 +228,7 @@ function openWebhookDecisionIds(workDir: string): string[] {
   for (const d of listDecisions({ workDir }).decisions) {
     const scope = d.metadata.scope ?? '';
     if (scope !== WEBHOOK_HEALTH_SCOPE && !scope.startsWith(`${WEBHOOK_HEALTH_SCOPE}:`)) continue;
-    if (['answered', 'superseded', 'archived'].includes(d.status.lifecycle)) continue;
+    if (isClosedLifecycle(d.status.lifecycle)) continue;
     out.push(d.metadata.id);
   }
   return out;

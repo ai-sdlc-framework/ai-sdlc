@@ -16,8 +16,8 @@
  * per-RFC counts:
  *
  *   - **decisionsResolved** — decisions whose lifecycle is `answered`
- *     (operator picked an option) or `superseded`/`archived`. These
- *     are no longer in the operator's queue.
+ *     (operator picked an option) or `superseded`/`archived`/`withdrawn`.
+ *     These are no longer in the operator's queue.
  *   - **decisionsPending** — everything else: `proposed`, `open`,
  *     `deferred`. The operator still owes a call on these.
  *
@@ -142,7 +142,7 @@ export interface RfcIndexEntry {
   lifecycle: string;
   /** Absolute path to the RFC file. */
   filePath: string;
-  /** Number of Decisions scoped to this RFC that are resolved/superseded/archived. */
+  /** Number of Decisions scoped to this RFC that are resolved/superseded/archived/withdrawn. */
   decisionsResolved: number;
   /** Number of Decisions scoped to this RFC that are proposed/open/deferred. */
   decisionsPending: number;
@@ -185,7 +185,12 @@ export function extractRfcTitle(content: string): string | null {
  * Per RFC-0035 §4.2, these are the terminal states for the operator's
  * point of view — no further decision is required.
  */
-const RESOLVED_LIFECYCLES = new Set<DecisionLifecycle>(['answered', 'superseded', 'archived']);
+const RESOLVED_LIFECYCLES = new Set<DecisionLifecycle>([
+  'answered',
+  'superseded',
+  'archived',
+  'withdrawn',
+]);
 
 /**
  * Pull an RFC id (`RFC-NNNN`) out of a Decision's `metadata.scope`.

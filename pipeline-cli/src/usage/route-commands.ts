@@ -21,6 +21,7 @@ import { readPriceHistory } from '@ai-sdlc/reference';
 import type { Argv } from 'yargs';
 import { loadAllReviewLedgers } from '../attestation/reviews-ledger.js';
 import {
+  isClosedLifecycle,
   isDecisionCatalogEnabled,
   makeDecisionOpenedEvent,
   nextDecisionId,
@@ -64,9 +65,6 @@ import type { UsageIo } from './commands.js';
 
 /** Scope every proposal Decision carries; how an open proposal is found. */
 export const ROUTING_PROPOSAL_SCOPE = 'routing:model-proposal';
-
-/** Lifecycles in which a Decision no longer awaits an answer. */
-const CLOSED_LIFECYCLES = new Set(['answered', 'superseded', 'archived']);
 
 export interface RouteDeps extends ScorecardDeps {
   /** Replaces the table loader (tests). */
@@ -337,7 +335,7 @@ function rowsFor(
 export function findOpenProposal(workDir: string): string | undefined {
   const { decisions } = projectAll({ workDir });
   for (const d of decisions.values()) {
-    if (d.metadata.scope === ROUTING_PROPOSAL_SCOPE && !CLOSED_LIFECYCLES.has(d.status.lifecycle)) {
+    if (d.metadata.scope === ROUTING_PROPOSAL_SCOPE && !isClosedLifecycle(d.status.lifecycle)) {
       return d.metadata.id;
     }
   }
