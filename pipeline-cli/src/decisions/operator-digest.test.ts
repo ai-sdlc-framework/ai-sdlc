@@ -547,3 +547,59 @@ describe('superseded group (AISDLC-1162)', () => {
     expect(old.superseded).toHaveLength(0);
   });
 });
+
+describe('withdrawn group (AISDLC-1501)', () => {
+  const withdrawn = (id: string, ts: string): DecisionEvent =>
+    ({
+      eventVersion: 'v1',
+      type: 'decision-withdrawn',
+      ts,
+      decisionId: id,
+      reason: 'executor is gone',
+      by: 'planner',
+    }) as unknown as DecisionEvent;
+  const boxed = { timebox: 'P7D', timeboxExpiresAt: '2026-10-09T00:00:00.000Z' };
+
+  it('lists actor and reason and drops the decision from pending', () => {
+    const d = buildOperatorDigest(
+      [opened('DEC-0001', boxed), withdrawn('DEC-0001', '2026-10-04T12:00:00.000Z')],
+      '2026-10-04T06:00:00.000Z',
+      NOW,
+    );
+    expect(d.pending).toEqual([]);
+    expect(d.withdrawn).toMatchObject([
+      { decisionId: 'DEC-0001', actor: 'planner', reason: 'executor is gone' },
+    ]);
+    const md = renderOperatorDigestMarkdown(d);
+    expect(md).toContain('## Withdrawn (1)');
+    expect(md).toContain('withdrawn by planner: executor is gone');
+  });
+
+  it('omits a withdrawal before the cutoff and still keeps it out of pending', () => {
+    const d = buildOperatorDigest(
+      [opened('DEC-0001', boxed), withdrawn('DEC-0001', '2026-10-04T01:00:00.000Z')],
+      '2026-10-04T06:00:00.000Z',
+      NOW,
+    );
+    expect(d.withdrawn).toEqual([]);
+    expect(d.pending).toEqual([]);
+    expect(renderOperatorDigestMarkdown(d)).not.toContain('## Withdrawn');
+  });
+
+  it('keeps whichever event closed the decision first', () => {
+    const d = buildOperatorDigest(
+      [
+        opened('DEC-0001'),
+        answered('DEC-0001', '2026-10-04T10:00:00.000Z'),
+        withdrawn('DEC-0001', '2026-10-04T11:00:00.000Z'),
+        opened('DEC-0002'),
+        withdrawn('DEC-0002', '2026-10-04T10:00:00.000Z'),
+        answered('DEC-0002', '2026-10-04T11:00:00.000Z'),
+      ],
+      '2026-10-04T06:00:00.000Z',
+      NOW,
+    );
+    expect(d.answered.map((a) => a.decisionId)).toEqual(['DEC-0001']);
+    expect(d.withdrawn?.map((w) => w.decisionId)).toEqual(['DEC-0002']);
+  });
+});

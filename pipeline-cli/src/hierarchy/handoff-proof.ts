@@ -24,7 +24,7 @@ import {
   makeDecisionOpenedEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
-import { listDecisions } from '../decisions/projection.js';
+import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
 import {
   handoffMarkerProblems,
@@ -232,9 +232,7 @@ export function escalateUnprovenRotation(
   const scope = rotationScope(name);
   const id = withEventLogLock({ workDir }, () => {
     const open = listDecisions({ workDir }).decisions.find(
-      (d) =>
-        d.metadata.scope === scope &&
-        !['answered', 'superseded', 'archived'].includes(d.status.lifecycle),
+      (d) => d.metadata.scope === scope && !isClosedLifecycle(d.status.lifecycle),
     );
     if (open) return open.metadata.id;
     const decisionId = nextDecisionIdDurable({ workDir });

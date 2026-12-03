@@ -30,6 +30,7 @@ import type {
   AutoExpiredEvent,
   DecisionEvent,
   DecisionOpenedEvent,
+  DecisionWithdrawnEvent,
   OperatorAnsweredEvent,
 } from './decision-record.js';
 
@@ -181,12 +182,22 @@ export interface DigestSuperseded {
   supersededAt: string;
 }
 
+export interface DigestWithdrawn {
+  decisionId: string;
+  summary: string;
+  actor: string;
+  reason: string;
+  withdrawnAt: string;
+}
+
 export interface OperatorDigest {
   since: string;
   generatedAt: string;
   answered: DigestAnswered[];
   /** AISDLC-1162 — decisions closed by a later one since the cutoff. */
   superseded?: DigestSuperseded[];
+  /** AISDLC-1501 — decisions closed as moot since the cutoff. */
+  withdrawn?: DigestWithdrawn[];
   pending: DigestPending[];
   /** Every merged change to governance config in the window, with its PR (visibility only). */
   governanceChanges?: GovernanceChange[];
@@ -258,6 +269,8 @@ export function buildOperatorDigest(
   const expiry = new Map<string, string>();
   const supers = new Map<string, { supersededBy: string; reason: string; ts: string }>();
 
+  const withdrawals = new Map<string, DecisionWithdrawnEvent>();
+
   // AISDLC-1491: imported historical records are counted once by import time, never listed; with
   // no entry in `opened`, their answer and superseded events are skipped below.
   let imported = 0;
@@ -275,8 +288,20 @@ export function buildOperatorDigest(
     } else if (ev.type === 'superseded') {
       const sv = ev as { supersededBy: string; reason: string };
       supers.set(ev.decisionId, { supersededBy: sv.supersededBy, reason: sv.reason, ts: ev.ts });
+    } else if (ev.type === 'decision-withdrawn') {
+      withdrawals.set(ev.decisionId, ev as DecisionWithdrawnEvent);
     } else if (ev.type === 'operator-answered' || ev.type === 'auto-expired') {
       answers.set(ev.decisionId, ev as Answer);
+    }
+  }
+  // AISDLC-1501: as in the projection, whichever closed the decision first stands.
+  for (const [id, wv] of withdrawals) {
+    const closedAt = [answers.get(id)?.ts, supers.get(id)?.ts];
+    if (closedAt.some((ts) => ts !== undefined && Date.parse(ts) <= Date.parse(wv.ts))) {
+      withdrawals.delete(id);
+    } else {
+      answers.delete(id);
+      supers.delete(id);
     }
   }
 
@@ -315,7 +340,7 @@ export function buildOperatorDigest(
   const pending: DigestPending[] = [];
   for (const [id, o] of opened) {
     const exp = expiry.get(id);
-    if (answers.has(id) || supers.has(id) || !exp) continue;
+    if (answers.has(id) || supers.has(id) || withdrawals.has(id) || !exp) continue;
     const ms = Date.parse(exp) - now.getTime();
     if (!(ms > 0)) continue;
     const pendingProvenance = resolveProvenance ? resolveProvenance(id) : undefined;
@@ -350,11 +375,26 @@ export function buildOperatorDigest(
   }
   superseded.sort((a, b) => a.supersededAt.localeCompare(b.supersededAt));
 
+  const withdrawn: DigestWithdrawn[] = [];
+  for (const [id, wv] of withdrawals) {
+    const o = opened.get(id);
+    if (!o || !(Date.parse(wv.ts) > since)) continue;
+    withdrawn.push({
+      decisionId: id,
+      summary: oneLine(o.summary),
+      actor: wv.by,
+      reason: oneLine(wv.reason),
+      withdrawnAt: wv.ts,
+    });
+  }
+  withdrawn.sort((a, b) => a.withdrawnAt.localeCompare(b.withdrawnAt));
+
   return {
     since: sinceIso,
     generatedAt: now.toISOString(),
     answered,
     superseded,
+    withdrawn,
     pending,
     ...(imported > 0 ? { imported } : {}),
   };
@@ -401,6 +441,16 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
       lines.push(
         `- **${sv.decisionId}** ${sv.summary}`,
         `  - superseded by ${sv.supersededBy}: ${sv.reason}`,
+      );
+    }
+  }
+  if (d.withdrawn !== undefined && d.withdrawn.length > 0) {
+    lines.push('', `## Withdrawn (${d.withdrawn.length})`, '');
+    for (const wv of d.withdrawn) {
+      lines.push(
+        `- **${wv.decisionId}** ${wv.summary}`,
+        `  - withdrawn by ${wv.actor}: ${wv.reason}`,
+        `  - reverse: re-add the question with cli-decisions add`,
       );
     }
   }

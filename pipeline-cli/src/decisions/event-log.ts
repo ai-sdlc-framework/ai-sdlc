@@ -45,6 +45,7 @@ import {
   type EscalationTier,
   type OperatorAnsweredEvent,
   type SupersededEvent,
+  type DecisionWithdrawnEvent,
   type RoutingChangedEvent,
   type TimeboxExtendedEvent,
 } from './decision-record.js';
@@ -705,6 +706,27 @@ export function makeSupersededEvent(input: SupersedeDecisionInput): SupersededEv
   };
   if (input.by !== undefined) event.by = input.by;
   return event;
+}
+
+// ── Withdrawn event factory (AISDLC-1501) ────────────────────────────────────
+
+export interface WithdrawDecisionInput {
+  decisionId: string;
+  reason: string;
+  by: string;
+  now?: Date;
+}
+
+/** Build a well-formed `decision-withdrawn` event without writing it. */
+export function makeDecisionWithdrawnEvent(input: WithdrawDecisionInput): DecisionWithdrawnEvent {
+  return {
+    eventVersion: 'v1',
+    type: 'decision-withdrawn',
+    ts: (input.now ?? clockNow()).toISOString(),
+    decisionId: input.decisionId,
+    reason: input.reason,
+    by: input.by,
+  };
 }
 
 // ── Auto-expired event factory (AISDLC-463) ──────────────────────────────────

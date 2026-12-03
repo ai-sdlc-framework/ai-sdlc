@@ -2930,3 +2930,103 @@ describe('supersede subcommand (AISDLC-1162)', () => {
     expect(stderrText()).toMatch(/cannot supersede itself/);
   });
 });
+
+describe('withdraw subcommand (AISDLC-1501)', () => {
+  const WITHDRAW = ['withdraw', 'DEC-0001', '--reason', 'moot', '--actor', 'planner'];
+  const OPTIONS = [
+    { id: 'opt-a', description: 'A' },
+    { id: 'opt-b', description: 'B' },
+  ];
+
+  async function run(...args: string[]): Promise<void> {
+    stdoutChunks = [];
+    stderrChunks = [];
+    setArgv(...args);
+    await buildDecisionsCli().parseAsync();
+  }
+  async function refused(args: string[], message: RegExp): Promise<void> {
+    await expect(run(...args)).rejects.toThrow(/process\.exit\(1\)/);
+    expect(stderrText()).toMatch(message);
+  }
+  /** One decision whose one-day timebox lapsed a day ago. */
+  async function seed(options: Array<{ id: string; description: string }>): Promise<void> {
+    const ev = await import('../decisions/event-log.js');
+    ev.appendDecisionEvent(
+      ev.makeDecisionOpenedEvent({
+        decisionId: 'DEC-0001',
+        source: 'ad-hoc',
+        scope: 'workspace',
+        summary: 'moot question',
+        options,
+        timebox: 'P1D',
+        now: new Date(Date.now() - 2 * 86_400_000),
+      }),
+      { workDir: tmp },
+    );
+  }
+
+  it('closes a decision with options and drops it from the expired list', async () => {
+    await seed(OPTIONS);
+    await run(...WITHDRAW, '--format', 'json');
+    expect(stdoutJson()).toMatchObject({ ok: true, decisionId: 'DEC-0001', actor: 'planner' });
+    await run('show', 'DEC-0001', '--format', 'json');
+    expect(stdoutJson<{ decision: Decision }>().decision.status.lifecycle).toBe('withdrawn');
+    expect(readEventLogText(tmp)).toContain('decision-withdrawn');
+    await run('list', '--format', 'table');
+    expect(stdoutText()).toContain('withdrawn');
+    await run('list', '--expired', '--format', 'json');
+    expect(stdoutJson<{ decisions: unknown[] }>().decisions).toEqual([]);
+    await run('auto-expire', '--format', 'json');
+    expect(stdoutJson()).toMatchObject({ expired: [], skipped: [] });
+  });
+
+  it('prints a text confirmation by default', async () => {
+    await seed(OPTIONS);
+    await run(...WITHDRAW);
+    expect(stdoutText()).toContain('decision withdrawn: DEC-0001');
+    expect(stdoutText()).toContain('reason: moot');
+  });
+
+  it('is terminal: every later write on a withdrawn decision is refused', async () => {
+    await seed(OPTIONS);
+    await run(...WITHDRAW);
+    for (const args of [
+      WITHDRAW,
+      ['answer', 'DEC-0001', 'opt-a', '--by', 'op@test', '--rationale', 'r'],
+      ['resolve', 'DEC-0001', '--option', 'opt-a', '--by', 'op@test', '--rationale', 'r'],
+      ['override', 'DEC-0001', 'opt-a'],
+      ['extend', 'DEC-0001', '--timebox', 'P1D'],
+      ['supersede', 'DEC-0001', '--by', 'DEC-0002', '--reason', 'x'],
+    ]) {
+      await refused(args, /already withdrawn/);
+    }
+  });
+
+  it('refuses an answered decision', async () => {
+    await seed(OPTIONS);
+    await run('resolve', 'DEC-0001', '--option', 'opt-a', '--by', 'op@test', '--rationale', 'r');
+    await refused(WITHDRAW, /already answered/);
+  });
+
+  it('refuses a superseded decision', async () => {
+    await seed(OPTIONS);
+    const ev = await import('../decisions/event-log.js');
+    ev.appendDecisionEvent(
+      ev.makeSupersededEvent({ decisionId: 'DEC-0001', supersededBy: 'DEC-0002', reason: 'x' }),
+      { workDir: tmp },
+    );
+    await refused(WITHDRAW, /already superseded/);
+  });
+
+  it('refuses an unknown id, a malformed id and a blank reason or actor', async () => {
+    await refused(WITHDRAW, /decision not found/);
+    await refused(['withdraw', 'nope', '--reason', 'r', '--actor', 'a'], /invalid decision id/);
+    await refused(['withdraw', 'DEC-0001', '--reason', ' ', '--actor', 'a'], /--reason/);
+    await refused(['withdraw', 'DEC-0001', '--reason', 'r', '--actor', ' '], /--actor/);
+  });
+
+  it('refuses while the catalog flag is off', async () => {
+    process.env.AI_SDLC_DECISION_CATALOG = 'off';
+    await refused(WITHDRAW, /refusing to mutate/);
+  });
+});
