@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0469",
+  "draftSha256": "c62776dd7a5d626227e720ab119555075f16305b191e95e2286c907da217ceda",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-04T16:24:41Z",
+  "entries": [
+    {
+      "id": "cmd",
+      "kind": "fact",
+      "claim": "operator-dispatch is defined as a model-less host",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/operator-dispatch.md",
+        "line": 24,
+        "quote": "## The role is a model-less host"
+      }
+    },
+    {
+      "id": "oq6",
+      "kind": "fact",
+      "claim": "RFC-0058 OQ-6 records the relation to RFC-0057",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0058-session-hierarchy-on-mods.md",
+        "line": 493,
+        "quote": "### OQ-6: Relation to RFC-0057 (retire the operator-dispatch role)"
+      }
+    },
+    {
+      "id": "t1035",
+      "kind": "fact",
+      "claim": "AISDLC-1035 shipped the model-less host",
+      "status": "checked",
+      "source": { "record": "AISDLC-1035" }
+    }
+  ]
+}
