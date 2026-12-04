@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0467",
+  "draftSha256": "e24e4199a8200785e09c8905c8d23ac36fe186fdecb9947a645d9d335135d2d1",
+  "researchedBy": "ai-sdlc-planner (Sonnet audit subagents)",
+  "researchedAt": "2026-12-04T16:04:37Z",
+  "entries": [
+    {
+      "id": "limit-code",
+      "kind": "fact",
+      "claim": "The open-PR limit is resolved in open-pr-limit.ts",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/open-pr-limit.ts",
+        "line": 23,
+        "quote": "export function resolveOpenPrLimit("
+      }
+    },
+    {
+      "id": "limit-count",
+      "kind": "fact",
+      "claim": "countedTaskPrs counts open task PRs from the local board",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/open-pr-limit.ts",
+        "line": 71,
+        "quote": "export function countedTaskPrs(boardDir: string)"
+      }
+    },
+    {
+      "id": "park-authority",
+      "kind": "fact",
+      "claim": "park.ts refuses non-operator callers",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/park.ts",
+        "line": 23,
+        "quote": "export function parkCallerRefusal("
+      }
+    },
+    {
+      "id": "park-local",
+      "kind": "fact",
+      "claim": "The dispatch board holding park marks is gitignored, so parks are local to one checkout",
+      "status": "checked",
+      "source": { "file": ".gitignore", "line": 142, "quote": ".ai-sdlc/dispatch/" }
+    },
+    {
+      "id": "park-field",
+      "kind": "fact",
+      "claim": "park is a field on the landing record",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 193,
+        "quote": "parked?: ParkMark;"
+      }
+    },
+    {
+      "id": "dec-0373",
+      "kind": "fact",
+      "claim": "DEC-0373 set the open-PR limit",
+      "status": "checked",
+      "source": { "record": "DEC-0373" }
+    },
+    {
+      "id": "dec-0396",
+      "kind": "fact",
+      "claim": "DEC-0396 tuned the count and added the ceiling",
+      "status": "checked",
+      "source": { "record": "DEC-0396" }
+    },
+    {
+      "id": "t-1189",
+      "kind": "fact",
+      "claim": "AISDLC-1189 introduced land-before-claim and the limit",
+      "status": "checked",
+      "source": { "record": "AISDLC-1189" }
+    },
+    {
+      "id": "t-1234",
+      "kind": "fact",
+      "claim": "AISDLC-1234 added the ceiling",
+      "status": "checked",
+      "source": { "record": "AISDLC-1234" }
+    },
+    {
+      "id": "t-1480",
+      "kind": "fact",
+      "claim": "AISDLC-1480 added park-pr",
+      "status": "checked",
+      "source": { "record": "AISDLC-1480" }
+    },
+    {
+      "id": "d-park",
+      "kind": "dependency",
+      "claim": "park.ts exists to delete",
+      "status": "checked",
+      "what": "park module",
+      "exists": { "path": "pipeline-cli/src/hierarchy/park.ts" }
+    },
+    {
+      "id": "a-churn",
+      "kind": "assumption",
+      "claim": "executors.max alone bounds PR creation enough that removing the PR count does not produce unmanageable rebase churn",
+      "status": "checked",
+      "restsOn": ["limit-count", "dec-0373"],
+      "falsifiedBy": "open task PRs grow past ~2x executors.max with repeated DIRTY rebase rounds after the deletion lands"
+    }
+  ]
+}
