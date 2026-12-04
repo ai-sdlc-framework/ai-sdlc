@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0466",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-04T16:34:40Z",
+  "entries": [
+    {
+      "id": "run-failed",
+      "claim": "Gate run 47185288929 ended in failure",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh run view 47185288929 --json conclusion,status --jq '.status+\" \"+.conclusion'",
+        "output": "completed failure",
+        "ranAt": "2026-12-04T16:34:40Z"
+      }
+    },
+    {
+      "id": "no-runner",
+      "claim": "The macOS job got no runner and was cancelled after 15 minutes",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/jobs/144535571555",
+        "output": "pipeline-cli tests (macOS) cancelled 2026-12-03T19:28:10Z-2026-12-03T19:43:11Z runner=",
+        "ranAt": "2026-12-04T16:34:40Z"
+      }
+    },
+    {
+      "id": "pr-landed",
+      "claim": "PR #3286 has since merged, so no rerun is needed for it",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3286 --json state --jq .state",
+        "output": "MERGED",
+        "ranAt": "2026-12-04T16:34:40Z"
+      }
+    },
+    {
+      "id": "label",
+      "claim": "The job runs on macos-latest",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 391,
+        "quote": "runs-on: macos-latest"
+      }
+    },
+    {
+      "id": "task",
+      "claim": "AISDLC-1499 is the escalating task",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1499"
+      }
+    }
+  ],
+  "draftSha256": "04ebe027b80370f16dc98c6abbdef357ec3abec1b0f742012f96ce440794be0f"
+}

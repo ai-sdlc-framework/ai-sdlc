@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-12-04T16:34:57.252Z","decisionId":"DEC-0466","chosenOptionId":"rerun","rationale":"Operator ruling 2026-12-04: rerun the macOS job when hosted capacity returns, as in DEC-0464; no runner label or required-check change. PR #3286 has since merged.","by":"deefactorial"}
