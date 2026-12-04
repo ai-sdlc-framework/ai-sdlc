@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.50.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.50.0...pipeline-cli-v0.50.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **pipeline-cli:** answer finds the evidence ledger on origin (AISDLC-1500) ([#3287](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3287)) ([dfe4a2d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dfe4a2d6353bcf14e868c89a7e21ca59859d95ee))
+* **pipeline-cli:** never report an answer filed when its add PR merged before the push (AISDLC-1499) ([#3286](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3286)) ([9b0e789](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9b0e7895cf7e4608f18be14d33b9dab8be229887))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.50.1
+
 ## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.49.0...pipeline-cli-v0.50.0) (2026-12-01)
 
 
