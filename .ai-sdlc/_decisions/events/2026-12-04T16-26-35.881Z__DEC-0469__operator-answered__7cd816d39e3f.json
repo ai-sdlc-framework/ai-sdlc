@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-12-04T16:26:35.881Z","decisionId":"DEC-0469","chosenOptionId":"model","rationale":"Operator ruling 2026-12-04 in the planner session: dispatch was never designed to be model-less; its work is not all deterministic yet.","by":"operator"}
