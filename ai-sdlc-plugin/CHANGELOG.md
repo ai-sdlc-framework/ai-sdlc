@@ -5,6 +5,13 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.50.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.50.0...ai-sdlc-plugin-v0.50.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **plugin:** reply exactly once to every reenter request the dispatch host receives (AISDLC-1498) ([#3281](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3281)) ([5425d5c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5425d5c003ddd6213ce8c4ad1253fe8a46a65af2))
+
 ## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.49.0...ai-sdlc-plugin-v0.50.0) (2026-12-01)
 
 

@@ -1,5 +1,12 @@
 # @ai-sdlc/reference
 
+## [0.50.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.50.0...reference-v0.50.1) (2026-12-04)
+
+
+### Miscellaneous
+
+* **reference:** Synchronize node-packages versions
+
 ## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.49.0...reference-v0.50.0) (2026-12-01)
 
 
