@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0468",
+  "draftSha256": "8093df2772a9d815fd6fdcb425515e28cc34d9232281a73afa6866ea1eea3ca9",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-04T16:24:41Z",
+  "entries": [
+    {
+      "id": "claude-md",
+      "kind": "fact",
+      "claim": "CLAUDE.md makes OQ resolution operator-only",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 48,
+        "quote": "Resolution is exclusively the operator's role."
+      }
+    },
+    {
+      "id": "planner-cmd",
+      "kind": "fact",
+      "claim": "The planner command hard rule makes OQ resolution operator-only",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/planner.md",
+        "line": 27,
+        "quote": "**Open Questions in an RFC are resolved only with the operator, through the"
+      }
+    },
+    {
+      "id": "gate",
+      "kind": "fact",
+      "claim": "question-gate never offers an OQ question to a judgment",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/question-gate.js",
+        "line": 10,
+        "quote": "only the operator resolves an OQ"
+      }
+    },
+    {
+      "id": "authority-doc",
+      "kind": "fact",
+      "claim": "decision-authority doc says only the operator resolves an Open Question",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 48,
+        "quote": "only the operator resolves an Open Question."
+      }
+    },
+    {
+      "id": "digest",
+      "kind": "fact",
+      "claim": "DEC-0437 defines the delivered digest for questions settled without the operator",
+      "status": "checked",
+      "source": { "record": "DEC-0437" }
+    },
+    {
+      "id": "planner-only",
+      "kind": "fact",
+      "claim": "DEC-0438 limits auto-answers to planner-role sessions",
+      "status": "checked",
+      "source": { "record": "DEC-0438" }
+    },
+    {
+      "id": "a-classes",
+      "kind": "assumption",
+      "claim": "The class (a)/(b)/(c) split is what the operator means by the judgment layer's autonomy policy",
+      "status": "checked",
+      "restsOn": ["digest", "planner-only"],
+      "falsifiedBy": "the operator says Open Questions should wait for the auto-answer judgment's promotion to enforce"
+    }
+  ]
+}
