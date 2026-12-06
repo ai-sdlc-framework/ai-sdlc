@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1518
 title: "A task whose verdict is already in done/ releases its inflight claim, and a deferred reenter waits for the reconcile lock instead of being refused"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

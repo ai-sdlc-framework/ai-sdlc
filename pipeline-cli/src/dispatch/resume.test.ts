@@ -960,14 +960,13 @@ describe('cli-dispatch reenter, requeue and release (AISDLC-807)', () => {
     expect(r.stderr).toContain("unknown subcommand 'resume'");
   });
 
-  it('release refuses a task with a done verdict, naming reenter and remove-verdict', async () => {
+  it('release of a task with a done verdict drops the claim and never requeues it (AISDLC-1518)', async () => {
     finish('AISDLC-845');
     writeManifest(board, mkManifest('AISDLC-845'));
     claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' });
     const r = await cli(['release', '--board-dir', board, '--task-id', 'AISDLC-845']);
-    expect(r.exit).toBe(1);
-    expect(r.stderr).toMatch(/reenter/);
-    expect(r.stderr).toMatch(/remove-verdict/);
+    expect(r.exit).toBe(0);
+    expect(existsSync(path.join(board, 'inflight', 'AISDLC-845.dispatch.json'))).toBe(false);
     expect(existsSync(path.join(board, 'queue', 'AISDLC-845.dispatch.json'))).toBe(false);
   });
 

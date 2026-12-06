@@ -11,6 +11,7 @@ import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import {
   acquireReconcileLock,
+  acquireReconcileLockWithin,
   describeReconcileLockHolder,
   RECONCILE_LOCK_STALE_MS,
   releaseReconcileLock,
@@ -190,5 +191,37 @@ describe('reconcile lock (AC-6)', () => {
     expect(describeReconcileLockHolder(board)).toBe('unknown pid');
     writeFileSync(file, 'junk');
     expect(describeReconcileLockHolder(board)).toBe('unknown holder');
+  });
+});
+
+describe('acquireReconcileLockWithin (AISDLC-1518)', () => {
+  it('waits for a held lock that frees within the bound, then takes it', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'rl-'));
+    try {
+      expect(acquireReconcileLock(dir, new Date())).toBe(true);
+      let slept = 0;
+      expect(
+        acquireReconcileLockWithin(dir, 60_000, {
+          sleep: () => {
+            slept++;
+            releaseReconcileLock(dir);
+          },
+        }),
+      ).toBe(true);
+      expect(slept).toBe(1);
+    } finally {
+      removeFixtureDir(dir);
+    }
+  });
+
+  it('gives up when the holder outlasts the bound', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'rl-'));
+    try {
+      acquireReconcileLock(dir, new Date());
+      expect(acquireReconcileLockWithin(dir, 5, { sleep: () => {}, pollMs: 1 })).toBe(false);
+      expect(describeReconcileLockHolder(dir)).toContain('pid');
+    } finally {
+      removeFixtureDir(dir);
+    }
   });
 });

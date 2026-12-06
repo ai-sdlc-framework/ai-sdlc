@@ -833,13 +833,20 @@ async function readable(p: DispatchPorts, file: string): Promise<boolean> {
   return r.ok && (v.exitCode ?? v.status ?? v.code ?? 0) === 0;
 }
 
-/** Run one accepted reenter request now, holding the tick off, and reply to the sender with the outcome. */
+/** AISDLC-1518: the CLI's refusal when a reconcile pass still held the lock after its bounded wait. */
+const LOCK_HELD_RE = /reconcile pass still holds/;
+
+/**
+ * Run one accepted reenter request now, holding the tick off, and reply to the sender with the outcome.
+ * Returns true, replying nothing, when a reconcile pass still held the lock after the CLI's bounded wait:
+ * the caller keeps the request queued for the next tick, so the sender gets one final result line.
+ */
 async function runReenter(
   p: DispatchPorts,
   state: DispatchState,
   sender: string,
   request: ReenterRequest,
-): Promise<void> {
+): Promise<boolean> {
   state.ticking = true;
   try {
     p.binDir = await readBinDir(p.runProcess, state.boardDir, state.projectDir);
@@ -848,6 +855,10 @@ async function runReenter(
       ...request.args,
       ...(await boardArgs(p, state)),
     ]);
+    if (!r.ok && LOCK_HELD_RE.test(r.stderr)) {
+      note(state, `reenter ${request.target} for ${sender} waits for the reconcile lock`);
+      return true;
+    }
     const last = r.stdout.trim().split('\n').filter(Boolean).pop() ?? '';
     const err = r.stderr.trim();
     const outcome = r.ok
@@ -860,6 +871,7 @@ async function runReenter(
       `reenter ${request.target} ${r.ok ? 'ran' : 'failed'}: ${outcome}`.slice(0, 800),
     );
     note(state, `reenter ${request.target} for ${sender}: ${r.ok ? 'ran' : 'failed'}`);
+    return false;
   } finally {
     state.ticking = false;
   }
@@ -906,7 +918,11 @@ export async function drainReenterQueue(p: DispatchPorts, state: DispatchState):
       );
       continue;
     }
-    await runReenter(p, state, next!.sender, next!.request);
+    if (await runReenter(p, state, next!.sender, next!.request)) {
+      // AISDLC-1518: the lock is still held; keep the request first in line for the next tick, never drop it.
+      await saveReenterQueue(p, state, [next!, ...(await loadReenterQueue(p))]);
+      return;
+    }
   }
 }
 
@@ -963,7 +979,16 @@ async function handleReenter(
     await replyTo(p, state, sender, `reenter ${request.target} queued behind the running tick`);
     return;
   }
-  await runReenter(p, state, sender, request);
+  if (await runReenter(p, state, sender, request)) {
+    const queue = await loadReenterQueue(p);
+    await saveReenterQueue(p, state, [...queue, { sender, request, at: new Date().toISOString() }]);
+    await replyTo(
+      p,
+      state,
+      sender,
+      `reenter ${request.target} queued: a reconcile pass holds the lock; it runs on the next tick`,
+    );
+  }
 }
 
 /** Consume one message. Returns the label the hook reports as consumed; never prompts the model. */

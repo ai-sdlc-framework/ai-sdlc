@@ -9,6 +9,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { now as clockNow } from '../clock.js';
+
 /** A lock older than this is taken over (its holder crashed). */
 export const RECONCILE_LOCK_STALE_MS = 10 * 60 * 1000;
 
@@ -52,6 +54,34 @@ export function describeReconcileLockHolder(boardDir: string): string {
     return typeof held.at === 'string' ? `${pid} since ${held.at}` : pid;
   } catch {
     return 'unknown holder';
+  }
+}
+
+/** AISDLC-1518: how long a reenter waits for a reconcile pass to end (one pass length). */
+export const RECONCILE_LOCK_WAIT_MS = 120_000;
+const RECONCILE_LOCK_POLL_MS = 500;
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * Take the reconcile lock, polling until `waitMs` has passed (AISDLC-1518). False when a live
+ * holder still has it at the end. `sleep` and `now` are injectable for tests.
+ */
+export function acquireReconcileLockWithin(
+  boardDir: string,
+  waitMs: number,
+  opts: { now?: () => Date; sleep?: (ms: number) => void; pollMs?: number } = {},
+): boolean {
+  const now = opts.now ?? clockNow;
+  const sleep = opts.sleep ?? sleepSync;
+  const pollMs = opts.pollMs ?? RECONCILE_LOCK_POLL_MS;
+  const deadline = now().getTime() + waitMs;
+  for (;;) {
+    if (acquireReconcileLock(boardDir, now())) return true;
+    if (now().getTime() >= deadline) return false;
+    sleep(pollMs);
   }
 }
 

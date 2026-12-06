@@ -1064,6 +1064,29 @@ describe('every reenter request gets one reply (AISDLC-1498)', () => {
     expect(sends(s)[1]).toEqual({ to: 'planner', text: 'reenter 3203 ran: {"ok":true}' });
   });
 
+  it('AISDLC-1518: a reenter refused on the held reconcile lock stays queued and answers once, on the next tick', async () => {
+    const s = setup(EMPTY_TICK, {
+      reenter: {
+        exitCode: 1,
+        stderr: 'cli-dispatch reenter: refused; a reconcile pass still holds x/reconcile.lock',
+      },
+    });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('planner', 'reenter 3290');
+    // Not dropped, and no final result line yet.
+    expect(s.kv.get(QUEUE_KEY)).toHaveLength(1);
+    expect(sends(s).map((m) => m.text)).toEqual([
+      'reenter 3290 queued: a reconcile pass holds the lock; it runs on the next tick',
+    ]);
+    const stillHeld = reenterRuns(s).length;
+    await s.timer();
+    expect(reenterRuns(s).length).toBe(stillHeld + 1);
+    expect(s.kv.get(QUEUE_KEY)).toHaveLength(1);
+    expect(sends(s)).toHaveLength(1);
+  });
+
   it('lists a queued request with its age in the pane', async () => {
     const s = setup();
     await s.start();

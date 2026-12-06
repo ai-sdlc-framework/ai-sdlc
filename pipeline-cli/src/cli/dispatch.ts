@@ -39,9 +39,9 @@
  *   - `retire-landed` — move the failed verdict and manifest of every task whose PR landed to
  *     `done/` (AISDLC-1158); idempotent, prints what moved.
  *   - `release --task-id <id> [--force --reason <text>]` — move inflight back
- *     to queue/ (surrender the claim without writing a verdict). Refused when
- *     `done/` already holds a verdict for the task (use `reenter` or
- *     `remove-verdict`). Also refuses, exit 1, while the task's worktree holds
+ *     to queue/ (surrender the claim without writing a verdict). When
+ *     `done/` already holds a verdict for the task the claim files are removed
+ *     and nothing is requeued (AISDLC-1518; use `reenter` to send it back). Also refuses, exit 1, while the task's worktree holds
  *     commits that are not on its pushed branch or uncommitted changes to
  *     tracked files; `--force` with a reason releases anyway and writes the
  *     reason to the manifest's `releaseHistory` (AISDLC-800).
@@ -193,6 +193,7 @@ import {
   peekQueueOrder,
   reprioritizeQueued,
   probeIterationBudget,
+  dropFinishedClaim,
   readInflightManifest,
   readQueuedManifest,
   readResumeSignal,
@@ -239,7 +240,9 @@ import { commentLandedIssues } from '../hierarchy/landed-issue-comments.js';
 import { createPlannerNotifier } from '../hierarchy/planner-notify.js';
 import {
   acquireReconcileLock,
+  acquireReconcileLockWithin,
   describeReconcileLockHolder,
+  RECONCILE_LOCK_WAIT_MS,
   releaseReconcileLock,
 } from '../hierarchy/reconcile-lock.js';
 import { gatherPrFacts } from '../hierarchy/pr-facts.js';
@@ -425,6 +428,8 @@ function out(value: unknown): void {
 
 /** Collaborators a test can replace so the CLI never reaches the network. */
 export interface DispatchCliDeps {
+  /** Replaces the blocking sleep of the `reenter` reconcile-lock wait (tests; AISDLC-1518). */
+  sleepSync?: (ms: number) => void;
   /** Replaces the `gh pr view` head-branch lookup of `write-manifest --from-pr`. */
   prHeadBranch?: (pr: string) => string | undefined;
   /** File paths touched by open pull requests. Throws when they cannot be listed. */
@@ -1286,12 +1291,9 @@ export async function runDispatchCli(
         TASK_ID_RE.test(taskId) &&
         existsSync(path.join(boardDir, 'done', `${taskId}.verdict.json`))
       ) {
-        process.stderr.write(
-          `cli-dispatch release: ${taskId} already has a verdict in done/, so releasing it would queue a finished task. ` +
-            `To send it back for another round run \`cli-dispatch reenter ${taskId} --note <text>\`; ` +
-            `to discard the verdict first run \`cli-dispatch remove-verdict --task-id ${taskId}\`\n`,
-        );
-        return 1;
+        // AISDLC-1518: a finished task is never requeued, and its claim must not outlive the verdict.
+        out({ released: dropFinishedClaim(boardDir, taskId), requeued: false });
+        return 0;
       }
       const reasonFlag = flags['reason'];
       try {
@@ -1951,12 +1953,17 @@ function runReenter(
   const workDir = path.resolve(flags['work-dir'] ?? cwd);
   const developerRound = flags['developer-round'] !== undefined;
   // The session's executor round never runs inside a reconcile pass: it holds the lock.
-  if (executorRoundOnPr && !acquireReconcileLock(boardDir, clockNow())) {
-    return fail(
-      1,
-      `cli-dispatch reenter: refused; a reconcile pass holds ${path.join(boardDir, 'reconcile.lock')} ` +
-        `(${describeReconcileLockHolder(boardDir)}); run it again once the pass ends`,
-    );
+  // AISDLC-1518: it waits for the pass to end, up to a bound, instead of being refused at once.
+  if (executorRoundOnPr) {
+    const waitFlag = Number(flags['lock-wait-ms'] ?? process.env['AI_SDLC_REENTER_LOCK_WAIT_MS']);
+    const waitMs = Number.isFinite(waitFlag) && waitFlag >= 0 ? waitFlag : RECONCILE_LOCK_WAIT_MS;
+    if (!acquireReconcileLockWithin(boardDir, waitMs, { sleep: deps.sleepSync })) {
+      return fail(
+        1,
+        `cli-dispatch reenter: refused; a reconcile pass still holds ${path.join(boardDir, 'reconcile.lock')} ` +
+          `(${describeReconcileLockHolder(boardDir)}) after waiting ${waitMs} ms; the host retries it on the next tick`,
+      );
+    }
   }
   try {
     const result = reenter(

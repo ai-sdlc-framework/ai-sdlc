@@ -15,7 +15,7 @@ import { listHeld } from './held-triage.js';
 import { formatWaiting, scanUnbriefed, type UnbriefedScan } from './auto-brief.js';
 import type { QueueCounts } from '../dispatch/types.js';
 import { listInflight } from './inflight.js';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SWEEP_STATUS_FILE, type SweepStatusRecord } from '../steps/00-sweep.js';
 import { loadPrLifecycleConfig } from './pr-lifecycle-config.js';
@@ -166,6 +166,8 @@ export interface StatusResult {
   unbriefedWaiting?: UnbriefedScan['waiting'];
   /** Tasks parked in `blocked/` with the reason (AISDLC-1043); absent when none. */
   blocked?: { taskId: string; reason: string }[];
+  /** AISDLC-1518: inflight claims whose task already has a verdict in `done/`, with the claim age; absent when none. */
+  stuckClaims?: { taskId: string; ageMs: number }[];
   /** Queued tasks waiting out a usage-limit stop, with the time they resume (AISDLC-1515); absent when none. */
   waiting?: { taskId: string; resumeAfter: string }[];
   /** Queued tasks held on a dependency, with the hold class (AISDLC-1244); absent when none. */
@@ -436,6 +438,15 @@ export function hierarchyStatus(
   } catch {
     /* an unreadable board must not break status */
   }
+  const stuckClaims: { taskId: string; ageMs: number }[] = [];
+  for (const i of inflight) {
+    try {
+      const at = statSync(join(deps.boardDir, 'done', `${i.taskId}.verdict.json`)).mtimeMs;
+      stuckClaims.push({ taskId: i.taskId, ageMs: Math.max(0, deps.now().getTime() - at) });
+    } catch {
+      /* no verdict in done/: a live claim */
+    }
+  }
   let held: { taskId: string; dependency: string; class: string }[] = [];
   try {
     held = listHeld(deps.boardDir, deps.cwd).map((r) => ({
@@ -545,6 +556,7 @@ export function hierarchyStatus(
     ...(unbriefedWaiting.length > 0 ? { unbriefedWaiting } : {}),
     ...(blocked.length > 0 ? { blocked } : {}),
     ...(waiting.length > 0 ? { waiting } : {}),
+    ...(stuckClaims.length > 0 ? { stuckClaims } : {}),
     ...(held.length > 0 ? { held } : {}),
   };
 }
@@ -652,6 +664,10 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
   const waitingLines = (result.waiting ?? []).map(
     (w) => `waiting: ${w.taskId}: usage limit, resumes after ${w.resumeAfter}`,
   );
+  const stuckClaimLines = (result.stuckClaims ?? []).map(
+    (c) =>
+      `stuck claim: ${c.taskId} has a verdict in done/ ${formatAge(new Date(0).toISOString(), c.ageMs)} ago; release it with \`cli-dispatch release --task-id ${c.taskId}\``,
+  );
   const blockedLines = (result.blocked ?? []).map((b) => `blocked: ${b.taskId}: ${b.reason}`);
   if (result.rows.length === 0)
     return [
@@ -667,6 +683,8 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
       ...unbriefed,
       ...blockedLines,
       ...waitingLines,
+      ...stuckClaimLines,
+      ...stuckClaimLines,
       ...heldLines,
       ...stallLines,
       ...stuckLines,
@@ -766,6 +784,7 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
     ...unbriefed,
     ...blockedLines,
     ...waitingLines,
+    ...stuckClaimLines,
     ...heldLines,
     ...stallLines,
     ...docsPinLine,

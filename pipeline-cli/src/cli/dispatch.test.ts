@@ -470,6 +470,20 @@ describe('runDispatchCli', () => {
     expect(existsSync(path.join(boardDir, 'queue', 'AISDLC-2040.dispatch.json'))).toBe(true);
   });
 
+  it('AISDLC-1518: release of a task with a verdict in done/ drops the claim and queues nothing', async () => {
+    dispatchWriteManifest(boardDir, mkManifest('AISDLC-2041'));
+    await runDispatchCli(['claim', '--board-dir', boardDir, '--worker-kind', 'in-session-agent']);
+    writeFileSync(path.join(boardDir, 'inflight', 'AISDLC-2041.state.json'), '{}');
+    mkdirSync(path.join(boardDir, 'done'), { recursive: true });
+    writeFileSync(path.join(boardDir, 'done', 'AISDLC-2041.verdict.json'), '{}');
+    const { captured } = await captureStdout(() =>
+      runDispatchCli(['release', '--board-dir', boardDir, '--task-id', 'AISDLC-2041']),
+    );
+    expect(readLastJson(captured)).toEqual({ released: true, requeued: false });
+    expect(readdirSync(path.join(boardDir, 'inflight'))).toEqual([]);
+    expect(existsSync(path.join(boardDir, 'queue', 'AISDLC-2041.dispatch.json'))).toBe(false);
+  });
+
   it('write-manifest reads a JSON file and queues it', async () => {
     const tmpFile = path.join(boardDir, '..', 'manifest.json');
     writeFileSync(tmpFile, JSON.stringify(mkManifest('AISDLC-2050')), 'utf-8');
@@ -2361,10 +2375,16 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
     comm: (pid: number) => (pid === 400 ? 'claude' : 'zsh'),
     startPid: 500,
   });
-  const cli = (argv: string[], role = 'operator-dispatch', granted = ['requeue']) =>
+  const cli = (
+    argv: string[],
+    role = 'operator-dispatch',
+    granted = ['requeue'],
+    sleepSync?: (ms: number) => void,
+  ) =>
     captureStdout(() =>
       runDispatchCli([...argv, '--board-dir', board, '--work-dir', root], {
         ghRun: gh,
+        ...(sleepSync ? { sleepSync } : {}),
         operational: new Set(granted),
         identity: identity(role),
       }),
@@ -2479,11 +2499,11 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
     const at = new Date().toISOString();
     writeFileSync(lock(), JSON.stringify({ pid: 4242, at }));
     const held = await cliErr(
-      ['reenter', '7', '--executor-round', '--base-sha', 'abc1234'],
+      ['reenter', '7', '--executor-round', '--base-sha', 'abc1234', '--lock-wait-ms', '50'],
       'planner',
     );
     expect(held.exit).toBe(1);
-    expect(held.err).toContain(`a reconcile pass holds ${lock()} (pid 4242 since ${at})`);
+    expect(held.err).toContain(`a reconcile pass still holds ${lock()} (pid 4242 since ${at})`);
     // The holder's lock is left alone and nothing was queued.
     expect(existsSync(lock())).toBe(true);
     expect(readdirSync(path.join(board, 'queue'))).toEqual([]);
@@ -2495,6 +2515,23 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
       'planner',
     );
     expect(after.exit).toBe(0);
+    expect(existsSync(lock())).toBe(false);
+  });
+
+  it('AISDLC-1518: a reenter waits for a held reconcile lock that frees within the bound, then runs', async () => {
+    writeFileSync(lock(), JSON.stringify({ pid: 4242, at: new Date().toISOString() }));
+    let slept = 0;
+    const r = await cli(
+      ['reenter', '7', '--executor-round', '--base-sha', 'abc1234', '--lock-wait-ms', '60000'],
+      'planner',
+      ['requeue'],
+      () => {
+        slept++;
+        rmSync(lock(), { force: true });
+      },
+    );
+    expect(r.exit).toBe(0);
+    expect(slept).toBe(1);
     expect(existsSync(lock())).toBe(false);
   });
 
