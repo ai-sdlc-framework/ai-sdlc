@@ -9,7 +9,7 @@ labels:
   - feature
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/open-pr-limit.ts
+  - pipeline-cli/src/hierarchy/reconcile-lock.ts
   - pipeline-cli/src/hierarchy/reconcile.ts
   - pipeline-cli/src/hierarchy/status.ts
   - pipeline-cli/src/cli/hierarchy.ts

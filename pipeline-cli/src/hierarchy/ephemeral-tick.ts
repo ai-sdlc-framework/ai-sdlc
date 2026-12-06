@@ -14,7 +14,6 @@
 import { collectVerdicts, peekQueueOrder } from '../dispatch/board.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
 import { listInflight } from './inflight.js';
-import { openPrHoldReason, type OpenPrState } from './open-pr-limit.js';
 import { readRosterChecked } from './roster.js';
 import type { RosterEntry } from './types.js';
 import { isSpawnedExecutorNameOf } from './validate.js';
@@ -31,8 +30,6 @@ export interface EphemeralDeps {
   sessionGone?: (entry: RosterEntry) => boolean;
   /** Maximum number of live dynamic executors, given how many are live now (the load headroom counts them). */
   cap: (live?: number) => number;
-  /** Open task PRs and their limit (AISDLC-1189); absent means no limit. */
-  openPrs?: () => OpenPrState;
 }
 
 /** Why the tick downed an executor: its verdict, surplus above the cap, or its session is gone. */
@@ -53,8 +50,6 @@ export interface EphemeralReport {
   orphansReaped?: string[];
   /** Queued tasks no roster executor may claim; each is reported once, never spawned (AISDLC-1121). */
   unclaimable?: { taskId: string; reason: string }[];
-  /** New-task entries held because open PRs are at the limit (AISDLC-1189); the reason names the PRs. */
-  heldForOpenPrs?: { taskIds: string[]; reason: string };
 }
 
 /** Dynamic (spawned) executors in the roster: a task id and a name derived from it. */
@@ -195,27 +190,15 @@ export async function spawnForEligibleClaims(
       reason: 'its workerKind is not claimable by an in-session executor; not spawning',
     });
   }
-  let atLimit: ReturnType<NonNullable<EphemeralDeps['openPrs']>> | undefined;
-  try {
-    const st = deps.openPrs?.();
-    if (st?.atLimit) atLimit = st;
-  } catch {
-    /* an unreadable landing record must not stop the spawn step */
-  }
-  const heldIds: string[] = [];
   // AISDLC-1330: the claim allows one holder per sequence group, so start only the first queued
   // member of a group, and none when an executor already started for that group is unclaimed.
   const startedGroups = new Set<string>();
   for (const { taskId, sequenceGroup } of claimable) {
     if (sequenceGroup && liveTasks.has(taskId.toUpperCase())) startedGroups.add(sequenceGroup);
   }
-  for (const { taskId, repair, sequenceGroup } of claimable) {
+  for (const { taskId, sequenceGroup } of claimable) {
     if (slots <= 0) break;
     if (sequenceGroup && !liveTasks.has(taskId.toUpperCase()) && startedGroups.has(sequenceGroup)) {
-      continue;
-    }
-    if (atLimit && !repair) {
-      if (!liveTasks.has(taskId.toUpperCase())) heldIds.push(taskId);
       continue;
     }
     if (liveTasks.has(taskId.toUpperCase())) continue;
@@ -227,9 +210,6 @@ export async function spawnForEligibleClaims(
     } catch (err) {
       out.spawnErrors.push({ taskId, error: err instanceof Error ? err.message : String(err) });
     }
-  }
-  if (atLimit && heldIds.length > 0) {
-    out.heldForOpenPrs = { taskIds: heldIds, reason: openPrHoldReason(atLimit, heldIds) };
   }
 }
 

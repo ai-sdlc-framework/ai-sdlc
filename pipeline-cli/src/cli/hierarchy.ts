@@ -74,10 +74,8 @@ import {
 } from '../telemetry/timings.js';
 import { fetchClosedUnmergedPrs } from '../kpi/closed-unmerged.js';
 import { executorCap, resolveExecutorsMax } from '../hierarchy/executor-cap.js';
-import { parkCallerRefusal, setParked } from '../hierarchy/park.js';
 import { prHold } from '../hierarchy/pr-hold.js';
 import { PR_HOLD_LABEL } from '../governance/merge-if-eligible.js';
-import { openPrState } from '../hierarchy/open-pr-limit.js';
 import { clearScaleCeiling, writeScaleCeiling } from '../hierarchy/scale.js';
 import {
   ghCallsPath,
@@ -305,8 +303,6 @@ Commands:
   webhook    Local GitHub webhook receiver: webhook up|down|status (needs AI_SDLC_WEBHOOK_SECRET)
   hold       Pause claims and relaunches, never reporting (--reason <text>); planner or operator only
   pr-hold    Keep one PR from being armed or merged (pr-hold <pr> --reason <text> | <pr> --clear); planner or operator only
-  park-pr    Take an open task PR out of the open-PR count and reconcile (park-pr <pr> --reason <text>); operator only
-  unpark-pr  Return a parked task PR to the count and reconcile (unpark-pr <pr>); operator only
   scale      Set or clear the runtime executor ceiling (scale --max <n> --reason <text> | --clear); tightens only
   resume     Lift the hold set by hold (resume --budget: override the budget pacer for the window)
   canary     Drive a synthetic task through claim, verdict, clear and re-claim: canary run --no-pr
@@ -431,12 +427,6 @@ Options for pr-hold:
   <pr>                     PR number; adds the ai-sdlc/hold label and comments the reason
   --reason <text>          Why the PR is held (required unless --clear)
   --clear                  Remove the label so the pipeline may arm and merge the PR again
-
-Options for park-pr:
-  <pr>                     Task PR number; sets parked { at, reason } on its landing record
-  --reason <text>          Why the PR is parked (required)
-  park-pr and unpark-pr refuse a hierarchy agent session (a mistake guard, not authentication).
-  A parked PR still counts toward the ceiling (openPrLimit + executors.max).
 
 Options for scale:
   --max <n>                Ceiling on spawned executors; refused above executors.max (env AI_SDLC_EXECUTORS_MAX or <board>/config.json)
@@ -1328,31 +1318,6 @@ export async function runHierarchyCli(
         );
         return 0;
       }
-      case 'park-pr':
-      case 'unpark-pr': {
-        // AISDLC-1480: operator only. The env check is a mistake guard, not authentication.
-        const refusal = parkCallerRefusal(subcommand.replace('-pr', ''), deps.env);
-        if (refusal) {
-          process.stderr.write(`cli-hierarchy ${subcommand}: ${refusal}\n`);
-          return 1;
-        }
-        const pr = Number(firstPositional(argv));
-        const park = subcommand === 'park-pr';
-        const reason = flags.reason && flags.reason !== 'true' ? flags.reason : '';
-        if (!Number.isInteger(pr) || pr < 1 || (park && reason.trim() === '')) {
-          process.stderr.write(
-            `cli-hierarchy ${subcommand}: usage: ${park ? 'park-pr <pr> --reason <text>' : 'unpark-pr <pr>'}\n`,
-          );
-          return 2;
-        }
-        const r = setParked(deps.boardDir, pr, park ? { reason } : null, deps.now());
-        if (!r.ok) {
-          process.stderr.write(`cli-hierarchy ${subcommand}: ${r.error}\n`);
-          return 1;
-        }
-        deps.log(JSON.stringify({ ok: true, pr, parked: r.parked }));
-        return 0;
-      }
       case 'scale': {
         const who = resolveCaller(
           extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),
@@ -1680,8 +1645,6 @@ export async function runHierarchyCli(
                   reapOrphans: () => reapOrphanExecutorSessions(deps),
                   // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
                   sessionGone: (entry) => executorSessionGone(deps, entry),
-                  // AISDLC-1189: new tasks wait while open task PRs are at the limit.
-                  openPrs: () => openPrState(deps.boardDir, deps.env),
                   // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.
                   cap: (live) =>
                     executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {

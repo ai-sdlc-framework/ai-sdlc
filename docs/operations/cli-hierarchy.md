@@ -2071,7 +2071,7 @@ session; `unknown` means it is open but absent from the registry. `inflightTask`
 task the session's heartbeat holds; an executor with `idle` and no `inflightTask` is ready
 to claim. `board.queued` of 0 with all executors idle means the queue is drained.
 
-## Land and repair before new tasks (AISDLC-1189, DEC-0373)
+## Land and repair before new tasks (AISDLC-1189)
 
 Each dispatch tick, on a fresh GitHub read, runs in this order before any executor is spawned:
 landing (`landEligible`), then one in-tick `cli-dispatch reconcile` pass that queues repairs, then
@@ -2079,51 +2079,8 @@ the spawn step. A repair queued by that pass is spawned in the same tick, ahead 
 The in-tick pass and `reconcile --watch` never run a pass at once: both take
 `<board>/reconcile.lock` (stale after 10 minutes), and the watch skips a pass while the tick holds it.
 
-New tasks wait while open task PRs are at the limit; repair entries are still claimed. The limit
-resolves `AI_SDLC_OPEN_PR_LIMIT`, then `<board>/config.json` `{ "executors": { "openPrLimit": N } }`,
-then `executors.max`; an invalid value falls through to the next source. Landing records with
-`landed` or `closedUnlanded`, and non-task kinds (docs, decisions-sync, deps), do not count. When
-entries are held the tick logs a reason line naming the open PRs.
-
-Two bounds apply to new-task claims (AISDLC-1234, DEC-0396). The **count** excludes a task PR whose
-task has an inflight claim or a queued repair manifest (it is re-entering the pipeline, not waiting
-on review); a plain queued manifest still counts. The **ceiling** is `openPrLimit + executors.max`:
-total open task PRs of any state may not reach it, even when the count is below the limit.
-Repairs are exempt from both. `status` prints
-`OPEN PRS <counted> counted of limit <m>, <total> total of ceiling <c>; excluded (re-entering): #<pr>, ...`.
-
-### `park-pr`
-
-Park an open task PR nobody is working on (AISDLC-1480). `cli-hierarchy park-pr <n> --reason <text>`
-sets `parked: { at, reason }` on `landing/<n>.json`; `cli-hierarchy unpark-pr <n>` clears it. Both
-take the reconcile lock and refuse a non-task record, a landed or closed record, and (park) an
-empty reason. Prints `{"ok": true, "pr", "parked"}`.
-
-```bash
-cli-hierarchy park-pr <n> --reason <text>
-cli-hierarchy unpark-pr <n>
-```
-
-A parked PR:
-
-- leaves the count: `countedTaskPrs` puts it in `excluded`, so it frees an `openPrLimit` slot;
-- still counts toward the **ceiling** (`openPrLimit + executors.max`), so parking cannot open
-  unbounded PRs (DEC-0396);
-- is skipped by the reconciler: no repair, no arm or landing, no `route-to-planner`, no
-  `stalledRoutes` increment, no stuck-PR stall, and no `held for planner` line in `status`. A merge
-  seen while parked is still recorded (the record is rebuilt without the park). `unpark-pr` resumes
-  normal reconciliation on the next pass;
-- shows in `status` as `; excluded (parked): #<n>` on the `OPEN PRS` line and as
-  `parked <age>: <reason>` on its row of the open-PR list.
-
-Parking loosens `openPrLimit`, so it is operator-only (operator ruling 2026-11-29). Both commands
-refuse when `AI_SDLC_HIERARCHY_ROLE` or `AI_SDLC_HIERARCHY_SESSION` is set, naming the operator.
-That check is a mistake guard on the caller's environment, like the dispatch-only reenter guard;
-the CLI cannot authenticate the operator.
-
-### `unpark-pr`
-
-See [`park-pr`](#park-pr): `cli-hierarchy unpark-pr <n>` clears the park.
+No open-PR limit applies (DEC-0467): a tick claims a queued task whatever the number of open task
+PRs. `executors.max`, the budget pacer, load headroom and the scale ceiling bound the executors.
 
 ## Claim order and reprioritize (AISDLC-904)
 
