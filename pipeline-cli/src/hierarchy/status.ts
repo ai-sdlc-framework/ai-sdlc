@@ -194,39 +194,63 @@ export interface StatusResult {
   /** Spawn errors of the last tick (AISDLC-1117). */
   spawnErrors?: { taskId: string; error: string }[];
   /** Worktree directories, how many the last sweep could not remove, and the alarm ceiling (AISDLC-1108). */
-  worktrees?: { count: number; removable: number; ceiling: number };
+  worktrees?: {
+    count: number;
+    /** Registered worktrees the last sweep still classed removable (AISDLC-1519). */
+    eligible: number;
+    /** Removals that failed in the last sweep. */
+    failed: number;
+    /** Task ids of worktrees kept because they hold unsaved work. */
+    keptUnsaved: string[];
+    ceiling: number;
+  };
   /** AISDLC-1351: why this board will never merge, one line per cause; absent when merging is configured. */
   mergeOff?: string[];
   /** AISDLC-1442: whether the judgment layer is calling its provider, from the judgment log. */
   judgment?: JudgmentLiveness;
 }
 
-/** Count `.worktrees/*` directories and read the last sweep's unremoved-removable count. */
+/**
+ * The last sweep's record (AISDLC-1519): the count covers the registered worktrees the
+ * sweep sees. Before any sweep, falls back to counting `.worktrees/*` directories.
+ */
 export function worktreeStatus(deps: HierarchyDeps): NonNullable<StatusResult['worktrees']> {
   const ceiling = loadPrLifecycleConfig(deps.cwd).hierarchy.worktrees.ceiling;
-  const dir = join(deps.cwd, '.worktrees');
-  let count = 0;
-  try {
-    count = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).length;
-  } catch {
-    // no .worktrees directory
-  }
-  let removable = 0;
   try {
     const p = join(deps.cwd, SWEEP_STATUS_FILE);
     if (existsSync(p)) {
-      removable = (JSON.parse(readFileSync(p, 'utf8')) as SweepStatusRecord).removable || 0;
+      const r = JSON.parse(readFileSync(p, 'utf8')) as Partial<SweepStatusRecord>;
+      return {
+        count: r.count ?? 0,
+        eligible: r.eligible ?? 0,
+        failed: r.failed ?? 0,
+        keptUnsaved: Array.isArray(r.keptUnsaved) ? r.keptUnsaved : [],
+        ceiling,
+      };
     }
   } catch {
-    // unreadable record: report none
+    // unreadable record: fall back to the directory count
   }
-  return { count, removable, ceiling };
+  let count = 0;
+  try {
+    count = readdirSync(join(deps.cwd, '.worktrees'), { withFileTypes: true }).filter((e) =>
+      e.isDirectory(),
+    ).length;
+  } catch {
+    // no .worktrees directory
+  }
+  return { count, eligible: 0, failed: 0, keptUnsaved: [], ceiling };
 }
 
-/** `worktrees: <count> (<n> removable)` plus an alarm line above the ceiling. */
+/** Labelled worktree counts, the kept-unsaved list, and an alarm line above the ceiling. */
 export function formatWorktrees(w: StatusResult['worktrees']): string[] {
   if (!w) return [];
-  const lines = [`worktrees: ${w.count} (${w.removable} removable)`];
+  const lines = [
+    `worktrees: ${w.count} (${w.eligible} still eligible for removal, ${w.failed} last removal failed, ${w.keptUnsaved.length} kept with unsaved work)`,
+  ];
+  if (w.keptUnsaved.length > 0) {
+    lines.push(`worktrees kept (unsaved work, a person decides): ${w.keptUnsaved.join(', ')}`);
+  }
   if (w.count > w.ceiling) {
     lines.push(
       `ALARM: ${w.count} worktrees exceed the ceiling of ${w.ceiling}; run \`/ai-sdlc:cleanup\` or check that the dispatch tick sweep is running`,

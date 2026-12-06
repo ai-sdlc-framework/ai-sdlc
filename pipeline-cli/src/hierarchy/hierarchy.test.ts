@@ -1376,7 +1376,9 @@ describe('hierarchy status', () => {
       'no sessions in the roster',
       'webhook: off (no secret)',
       'scheduler: off',
-      expect.stringMatching(/^worktrees: \d+ \(\d+ removable\)$/),
+      expect.stringMatching(
+        /^worktrees: \d+ \(\d+ still eligible for removal, \d+ last removal failed, \d+ kept with unsaved work\)$/,
+      ),
       'last tick: never',
       'context clear thresholds (tokens): planner 150000, operator-dispatch 120000, executor 120000',
       'judgment: DOWN since unknown (no judgment records)',

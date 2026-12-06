@@ -49,4 +49,26 @@ describe('worktreeDisposition (AISDLC-1108)', () => {
     expect(isRemoval('remove-stale')).toBe(true);
     expect(isRemoval('keep-open-pr')).toBe(false);
   });
+
+  it.each([
+    ['remove-no-pr', { dirAgeMs: 7 * H }],
+    ['remove-closed', { prState: 'CLOSED' as const }],
+    ['remove-stale', { prState: 'OPEN' as const, headAgeMs: 15 * 24 * H }],
+  ])('%s with unsaved work is keep-unsaved (AISDLC-1519)', (want, facts) => {
+    expect(worktreeDisposition({ ...base, ...facts }, C)).toBe(want);
+    expect(worktreeDisposition({ ...base, ...facts, unsaved: true }, C)).toBe('keep-unsaved');
+  });
+
+  it('merged is removed even with unsaved work; keeps stay keeps; keep-unsaved is not a removal', () => {
+    expect(worktreeDisposition({ ...base, prState: 'MERGED', unsaved: true }, C)).toBe(
+      'remove-merged',
+    );
+    expect(worktreeDisposition({ ...base, prState: 'OPEN', unsaved: true }, C)).toBe(
+      'keep-open-pr',
+    );
+    expect(worktreeDisposition({ ...base, onBoardInflight: true, unsaved: true }, C)).toBe(
+      'keep-inflight',
+    );
+    expect(isRemoval('keep-unsaved')).toBe(false);
+  });
 });
