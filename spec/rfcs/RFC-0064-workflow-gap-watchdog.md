@@ -31,8 +31,8 @@ requiresDocs:
 > that fallback." The operator also proposed a periodic restart of the hierarchy as a
 > stopgap while root causes are fixed. The facts below come from five read-only
 > investigations of `main` and of the board state on 2026-12-06; inferences are marked.
-> The six Open Questions are unresolved and are walked with the operator one at a time
-> through the decision rubric.
+> The six Open Questions were walked with the operator one at a time through the decision
+> rubric and are resolved (2026-12-06); each resolution is recorded under its question.
 
 ## Summary
 
@@ -190,9 +190,10 @@ Where it runs is OQ-1. Whether one instance serves one repository or the machine
 Each gap kind maps to exactly one of:
 
 1. **Repair**: a named, idempotent action from a closed catalogue (run a fallback tick;
-   requeue a claim whose executor is gone; rebuild the webhook forwarder; restart a session
-   whose module reports `failing`; retry a control line that lost a lock). Every repair is
-   logged and reported after the fact.
+   requeue a claim whose executor is gone; rebuild the webhook forwarder; retry a control
+   line that lost a lock), or a restart of a component whose liveness row is bad (stale,
+   dead, old build, failing), as resolved in OQ-2. Every repair is logged and reported after
+   the fact.
 2. **Report**: one pushed message to the planner per distinct gap, repeated on a declared
    interval while the gap stays open. Pane text and `status` lines are not reports.
 3. **Escalation**: a decision-catalog entry or escalation file that is re-raised until it
@@ -204,7 +205,7 @@ Which gap kinds may be repaired without a person is OQ-2.
 ### The channel above the planner
 
 A delivery path that does not depend on any hierarchy session or on the subscription
-quota. Candidates and the choice are OQ-3. The installed-but-unused `stall-notice` code
+quota. Candidates and the choice are OQ-3. The `stall-notice` code, which has no installed job,
 and the launchd installer of the webhook forwarder are the existing pieces.
 
 ### The planner loop
@@ -478,7 +479,8 @@ session artifact, not committed).
 **Resolution of the row limits (2026-12-06, full rubric, operator):** **A limit per row,
 set by a rule and not by new numbers.** A row that already has a limit keeps that value
 and the place it is read from today: drain stall 30 minutes and a PR held for the planner
-60 minutes (`stallAfterMinutes`, `stuckAfterMinutes` in the board's `config.json`), PR
+60 minutes (`stallAfterMinutes`, `stuckAfterMinutes`, read from the board's `config.json` when set;
+neither is set in this repository, so the code defaults apply), PR
 aging 6 hours and host tick 90 seconds (code constants with no override), worktree removal
 6 hours (a code default that a `hierarchy.worktrees` block in `.ai-sdlc/pr-lifecycle.yaml`
 can override). A row owned by a machine with no limit today (brief to queue, a claim that
