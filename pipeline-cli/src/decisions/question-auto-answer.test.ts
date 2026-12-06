@@ -270,6 +270,7 @@ describe('recordAutoAnswer (#4c)', () => {
     const workDir = tmp();
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0007',
         source: 'ad-hoc',
         scope: 'x',
