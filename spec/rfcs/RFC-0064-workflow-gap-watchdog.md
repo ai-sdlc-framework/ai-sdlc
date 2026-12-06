@@ -474,8 +474,38 @@ next run, with no repair. **Substantive gaps surfaced:** the watchdog, its table
 limits block are not built; they are implementation tasks of this RFC. The watchdog
 report lists each row's limit in force so an override set too high is visible.
 **Evidence:** planner session ledger `rfc0064-OQ-4b/ledger.json` (checker passed; a
-session artifact, not committed). Still open in this question: marking a held PR as
-expected to wait.
+session artifact, not committed).
+
+**Resolution of the held-PR mark (2026-12-06, full rubric, operator):** **(a) The existing
+per-PR hold gains an expiry.** A PR expected to wait is marked with
+`cli-hierarchy pr-hold <pr> --reason <text> --until <date>`. The hold turns a PR routed to
+the planner into a held PR (the reconciler's `held` action, an armed PR disarmed first),
+which stops the hourly repeat. The watchdog does not report a held PR until its date
+passes; a hold with no date counts as expired, so a hold set without a date, silent today,
+is reported. After the date, the PR is reported every 60 minutes like any other gap until
+the hold is cleared or given a new date. The date does not lift the label: a held PR that
+becomes ready stays unmerged until someone runs `pr-hold --clear`. Rejected: (b) a second,
+non-blocking mark on the landing record (two ways to excuse a PR, with their own command
+and field), (c) no mark (a PR meant to wait is reported every 60 minutes; #3299 has been
+re-notified 50 times since 2026-12-04), and (d) the hold as it is with no expiry (a
+forgotten hold stays silent until its PR is merged or closed). A separate lane for RFC
+draft PRs is ruled out because such a PR would land without the planner's go.
+**Counter-argument:** the label does more than excuse: it blocks arming and merging and
+turns GitHub auto-merge off, so a wait that ends early costs a manual clear, which (b)
+avoids. The pick survives because it is one mechanism and not two, the date bounds a
+forgotten hold, and the only PR routed to the planner today, #3299, is refused by the merge
+gate's task-id trust check with or without a hold. A planner ruling does not fit #3299: a
+ruling does not convert a trust-refusal route, its `until` is a task id and not a date, and
+no board manifest exists for the PR to carry one. **Check:** the assumption that a PR
+expected to wait is also one that should not merge meanwhile; it is falsified when, twice
+in 30 days, a PR held with a date was ready to merge and waited on the label.
+**Substantive gaps surfaced:** the `--until` flag, where its date is stored (no expiry,
+acknowledgement or snooze field exists on a hold or a landing record) and the watchdog
+reading it are implementation tasks of this RFC. A date set far in the future hides a PR,
+so the watchdog report lists every held PR with its date; the report at expiry goes to the
+planner and, unanswered within the row's limit, to the channel above it (OQ-3).
+**Evidence:** planner session ledger `rfc0064-OQ-4c/ledger.json` (checker passed; a session
+artifact, not committed).
 
 ### OQ-5: The planner loop and DEC-0401
 
