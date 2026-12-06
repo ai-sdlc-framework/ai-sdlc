@@ -60,7 +60,9 @@ function runScript(cwd, env = {}) {
   try {
     const out = execFileSync('bash', [SCRIPT], {
       cwd,
-      env: { ...process.env, ...env },
+      // The fixture's origin is a bare local repo, not GitHub: id allocation refuses when the
+      // open-PR scan cannot run (AISDLC-1512), so keep the escalation local.
+      env: { ...process.env, AI_SDLC_DECISIONS_NO_REMOTE_PERSIST: '1', ...env },
       encoding: 'utf8',
     });
     return { status: 0, stdout: out, stderr: '' };
