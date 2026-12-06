@@ -209,6 +209,46 @@ describe('preSignRebase (AISDLC-102)', () => {
     expect(cmds().filter((c) => /git (checkout|restore|reset)/.test(c))).toEqual([]);
   });
 
+  it('resolves a mechanical test-addition conflict and continues the rebase (AISDLC-1511)', async () => {
+    hashes('A');
+    const conflicted = `import { describe, it } from 'vitest';
+describe('x', () => {
+<<<<<<< HEAD
+  it('from main', () => {});
+=======
+  it('from branch', () => {});
+>>>>>>> branch
+});
+`;
+    writeFileSync(join(state.worktreePath, 'a.test.ts'), conflicted);
+    h.runner.on(/merge-base --is-ancestor/, fail('', 1));
+    h.runner.on(/git rebase origin\/main/, fail('CONFLICT', 1));
+    h.runner.on(/diff --name-only --diff-filter=U/, ok('a.test.ts\n'));
+    h.runner.on(/rebase --continue/, ok(''));
+    const r = await preSignRebase(h.ctx, state);
+    expect(r.kind).not.toBe('failed');
+    expect(readFileSync(join(state.worktreePath, 'a.test.ts'), 'utf8')).not.toContain('<<<<<<<');
+    expect(indexOfCall(/git add -- a.test.ts/)).toBeGreaterThan(-1);
+    expect(indexOfCall(/rebase --continue/)).toBeGreaterThan(-1);
+    expect(indexOfCall(/git rebase --abort/)).toBe(-1);
+    expect(cmds().filter((c) => c === 'git rebase origin/main')).toHaveLength(1);
+  });
+
+  it('aborts and names a semantic conflict the resolvers cannot handle (AISDLC-1511)', async () => {
+    hashes('A');
+    writeFileSync(
+      join(state.worktreePath, 'src.ts'),
+      'a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n',
+    );
+    h.runner.on(/merge-base --is-ancestor/, fail('', 1));
+    h.runner.on(/git rebase origin\/main/, fail('CONFLICT', 1));
+    h.runner.on(/diff --name-only --diff-filter=U/, ok('src.ts\n'));
+    const r = await preSignRebase(h.ctx, state);
+    expect(r).toMatchObject({ kind: 'failed', conflictingFiles: ['src.ts'] });
+    expect(indexOfCall(/rebase --continue/)).toBe(-1);
+    expect(indexOfCall(/git rebase --abort/)).toBeGreaterThan(-1);
+  });
+
   it('names a rebase refusal without conflict markers by cause and stderr', async () => {
     hashes('A');
     h.runner.on(/merge-base --is-ancestor/, fail('', 1));
