@@ -101,7 +101,10 @@ Two further findings are not failures of one hand-off but of the system over tim
 
 Fallbacks that exist on paper are not running: the desktop stall notice
 (`stall-notice.ts`) has no installed job, and the 30-minute planner wake kept by DEC-0401
-is not scheduled (the planner session is launched with the scheduling tools disallowed).
+was a session cron job deleted on 2026-11-11 on the operator's instruction "stop the
+scheduled task", with no decision event recording it. An hourly `/loop` the planner started
+on 2026-11-30 was later stopped. The planner launch list disallows CronCreate, CronDelete
+and CronList (AISDLC-1151); ScheduleWakeup is not on it.
 
 ### Decisions this RFC must respect
 
@@ -110,8 +113,9 @@ is not scheduled (the planner session is launched with the scheduling tools disa
   reap a claim by age. The scheduler's host-watch is already a timer of this kind
   (AISDLC-1096).
 - **DEC-0401** (planner wake): "The wake stays; every gap it catches by hand is filed as an
-  automation task; the job is deleted only once consecutive wakes find nothing." Its
-  timebox expires 2026-12-08T17:37Z. See OQ-5.
+  automation task; the job is deleted only once consecutive wakes find nothing to do."
+  The decision is answered, so its timebox (2026-12-08T17:37Z) has no effect: the timebox
+  code skips an answered decision. See OQ-5.
 - **DEC-0455**: session rotation is done only by each session's hooks module.
 - **DEC-0211, DEC-0263**: dispatch may restart executors whose state is unknown or idle.
 - Operator ruling of 2026-10-28: a full `down` is an operator action from outside the
@@ -205,10 +209,12 @@ and the launchd installer of the webhook forwarder are the existing pieces.
 
 ### The planner loop
 
-A recurring wake of the planner that reads `watchdog-report.json`, handles the gaps
-marked as needing judgment, and files one automation task for each gap kind the watchdog
-does not yet know. It is the DEC-0401 wake with a defined input, so a wake with an empty
-report costs almost nothing. Its relation to DEC-0401 and its cadence are OQ-5.
+A wake of the planner sent by the watchdog only when `watchdog-report.json` has an item
+marked for the planner. The planner handles the gaps marked as needing judgment and files
+one automation task for each gap kind the watchdog does not yet know, which keeps
+DEC-0401's filing rule. No clock wakes the planner. The delivery from the watchdog to the
+planner confirms receipt; an unconfirmed delivery goes to the channel above the planner.
+Decided in OQ-5.
 
 ### Scheduled restart (stopgap)
 
@@ -287,7 +293,8 @@ Proposed as a stopgap, not as the fallback.
 2. Operating-system job, own log, mutual staleness check with the tick.
 3. Fallback tick on any pending hand-off; pushed reports for the four pull-only signals.
 4. Repair catalogue (per OQ-2); re-raised escalations; upper channel (per OQ-3).
-5. Planner loop on the report (per OQ-5).
+5. Planner loop on the report (per OQ-5), with a watchdog-to-planner delivery that
+   confirms receipt; a decision superseding DEC-0401 when this RFC is accepted.
 6. Scheduled restart, if decided; disk-growth limits; deletion of redundant detectors.
 7. Operator runbook and `doctor` check.
 
@@ -419,13 +426,40 @@ expected to wait.
 
 ### OQ-5: The planner loop and DEC-0401
 
-DEC-0401 keeps a 30-minute planner wake until consecutive wakes find nothing; its timebox
-expires 2026-12-08T17:37Z, the wake is not scheduled today, and the planner is launched
-without scheduling tools. Open: (a) the wake becomes this RFC's planner loop, driven by
+DEC-0401 keeps a 30-minute planner wake until consecutive wakes find nothing to do. The
+wake job was deleted on 2026-11-11 on the operator's instruction; DEC-0401 is answered, so
+its timebox has no effect; the planner launch list disallows the Cron tools but not
+ScheduleWakeup. Open: (a) the wake becomes this RFC's planner loop, driven by
 the watchdog report and woken only when the report has an item for the planner; (b) the
 wake stays on a fixed cadence beside the watchdog until the watchdog has run clean for a
 set period; (c) the wake is retired when the watchdog ships. Also open: who starts the
 loop, since a session-scheduled job dies with its session.
+
+**Resolution (2026-12-06, full rubric, operator):** **(a) The wake becomes this RFC's
+planner loop, driven by the report.** The watchdog, an operating-system job with no model,
+sends the planner a prompt when its report has an item marked for the planner; the
+watchdog, not the planner session, starts each wake. The planner handles the item and files
+one automation task for each gap kind the watchdog does not know, which keeps DEC-0401's
+filing rule. No wake runs on a clock before the watchdog ships. DEC-0401 is superseded by
+a new decision when this RFC is accepted. Rejected: (b) an hourly `/loop` now beside the
+watchdog until 14 days pass with no gap found by hand (every wake is a model turn on the
+quota the executors share, and a wake started inside the session is the kind that was
+lost before), and (c) retiring the wake now with no filing rule. **Counter-argument:** the
+free wake worked: eight completed tasks cite the 2026-11-08 ruling (AISDLC-1242 to 1244 by
+its date, AISDLC-1247 to 1251 by DEC-0401), and the 2026-12-03 stall began after the wake
+was deleted, while `status`, which the wake read in its first step, showed the heartbeat
+`failing`. The pick survives because a wake inside the planner is a single point of
+failure that shares the subscription quota with the executors, the daily restart chosen
+in OQ-2 and OQ-4 bounds a stall at 24 hours once AISDLC-1522 lands, and the filing rule
+turns an unlisted gap found by hand into a row. **Check:** the assumption that a loop
+driven by the report catches what the free wake caught; it is falsified when, after the
+watchdog ships, a gap that no row covers is found by hand twice in 30 days.
+**Substantive gaps surfaced:** `cli-hierarchy send` delivers nothing by design and the
+socket notifier can report success when nothing arrived (AISDLC-1464), so a
+watchdog-to-planner delivery that confirms receipt is an implementation task of this RFC;
+an unconfirmed delivery goes to the channel above the planner (OQ-3). Until the watchdog
+ships, no clock wakes the planner. **Evidence:** planner session ledger
+`rfc0064-OQ-5/ledger.json` (checker passed; a session artifact, not committed).
 
 ### OQ-6: One watchdog per repository or per machine
 
