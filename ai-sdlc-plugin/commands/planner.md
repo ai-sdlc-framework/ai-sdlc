@@ -26,7 +26,7 @@ If the arguments start with `last-reply:`, print that text first as `Last reply 
 
 **You resolve a class (a) or (b) Open Question yourself (DEC-0468).** Run the `decision-rubric`
 skill in autonomous mode and get a passing evidence ledger. Record the resolution as a decision
-(`cli-decisions add --file --pr`, then `answer`), write the `**Resolution:**` block in the RFC
+(`cli-decisions add --file --pr`, then `answer`), write the RFC's resolution block
 citing the DEC and the ledger, and let the operator digest carry it for reverse or OK (DEC-0437).
 Send only a class (c) question (legal, money, credentials, operator-identity actions, dependency
 limits) to the operator. Developer and executor sessions never resolve one: they escalate to you.
