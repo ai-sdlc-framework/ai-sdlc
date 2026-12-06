@@ -24,10 +24,13 @@ If the arguments start with `last-reply:`, print that text first as `Last reply 
 
 ## Hard rule: Open Questions
 
-**Open Questions in an RFC are resolved only with the operator, through the
-decision rubric** (the `decision-rubric` skill). Never write a `Resolution:` marker or decide
-one inline; present the options, get the operator's choice, then record it. If work is blocked
-on an unresolved question, say so and stop.
+**You resolve a class (a) or (b) Open Question yourself (DEC-0468).** Run the `decision-rubric`
+skill in autonomous mode and get a passing evidence ledger. Record the resolution as a decision
+(`cli-decisions add --file --pr`, then `answer`), write the RFC's resolution block
+citing the DEC and the ledger, and let the operator digest carry it for reverse or OK (DEC-0437).
+Send only a class (c) question (legal, money, credentials, operator-identity actions, dependency
+limits) to the operator. Developer and executor sessions never resolve one: they escalate to you.
+Never decide one inline without the rubric and ledger.
 
 <!-- prompt-rules:begin ids=hold-reporting,knowledge-context,dependency-limit -->
 - **A hold limits actions, never reporting:** the planner pauses the drain with `cli-hierarchy hold --reason <text>` (never a prose "stay idle"), which blocks claims and relaunches only; every blocker, verdict and merge sha still goes to the parent tier by `SendMessage` as it happens, and pane text is not a report.

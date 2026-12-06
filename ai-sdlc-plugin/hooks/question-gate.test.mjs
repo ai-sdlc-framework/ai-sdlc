@@ -258,9 +258,10 @@ describe('operator-question.auto-answer (AISDLC-1445)', () => {
     assert.deepEqual(r.calls[0].autoAnswer.classCMarkers, ['money']);
   });
 
-  it('never asks the judgment about an RFC Open Question (the gate detector)', () => {
+  it('asks the judgment about an RFC Open Question but never the auto-answer', () => {
     const r = run(ask('How should OQ-3 be resolved?'), { judge: () => ({}) });
-    assert.equal(r.calls.length, 0);
+    assert.equal(r.calls.length, 1);
+    assert.equal(r.calls[0].autoAnswer, undefined);
   });
 
   it('in shadow asks as today and logs the would-be answer', () => {
@@ -394,36 +395,65 @@ describe('check 3: the session decides its own class', () => {
   }
 });
 
-describe('RFC Open Question exemption', () => {
-  it('(i) header OQ-3: no judgment, checks 2 and 3 skipped, check 4 still applies', () => {
-    const q = ask('Which storage backend does RFC-0049 use?', { header: 'OQ-3' });
-    const judge = () =>
-      judged({ dup: 'enforce', rev: { mode: 'enforce', decision: 'reversible' } });
-    const framed = run(q, { judge, turn: RUBRIC_TURN });
-    assert.equal(framed.decision, 'allow');
-    assert.equal(framed.calls.length, 0);
-    assert.deepEqual(framed.checks, ['unattended:allow', 'open-question:exempt', 'rubric:allow']);
-    const unframed = run(q, { judge, rubricMode: 'deny' });
-    assert.equal(unframed.decision, 'deny');
-    assert.match(unframed.reason, /^run the ai-sdlc:decision-rubric skill first/);
+describe('RFC Open Questions (DEC-0468)', () => {
+  const OQ = ask('Which storage backend does RFC-0049 use?', { header: 'OQ-3' });
+  const reversible = () => judged({ rev: { mode: 'enforce', decision: 'reversible' } });
+
+  it('(i) a class (a) OQ in a planner session is denied with the rubric message', () => {
+    const r = run(OQ, { role: 'planner', judge: reversible, turn: RUBRIC_TURN });
+    assert.equal(r.decision, 'deny');
+    assert.match(r.reason, /^resolve this yourself with the decision rubric \(DEC-0468\)/);
+    assert.deepEqual(r.checks, ['unattended:allow', 'already-decided:abstain', 'own-class:deny']);
   });
 
-  it('(ii) a plain question asked in a turn that invoked rfc-oq-walkthrough', () => {
+  it('(ii) a class (b) OQ is denied the same way', () => {
+    const r = run(OQ, {
+      role: 'planner',
+      judge: () => judged({ rev: { mode: 'enforce', decision: 'one-way' } }),
+    });
+    assert.equal(r.decision, 'deny');
+    assert.match(r.reason, /DEC-0468/);
+    assert.match(r.reason, /--timebox/);
+  });
+
+  it('(iii) in shadow the OQ is allowed and the would-deny is logged', () => {
+    const r = run(OQ, {
+      role: 'planner',
+      judge: () => judged({ rev: { mode: 'shadow', decision: 'reversible' } }),
+      turn: RUBRIC_TURN,
+    });
+    assert.equal(r.decision, 'allow');
+    assert.ok(r.checks.includes('own-class:shadow-would-deny'));
+  });
+
+  it('(iv) a class (c) OQ is never denied by check 3', () => {
+    const q = ask('OQ-4: which license does the package ship under?');
+    const r = run(q, { role: 'planner', judge: reversible, turn: RUBRIC_TURN });
+    assert.equal(r.decision, 'allow');
+    assert.ok(r.checks.includes('own-class:class-c'));
+  });
+
+  it('(v) an executor session is still denied by check 1', () => {
+    const r = run(OQ, { role: 'executor', judge: reversible, turn: RUBRIC_TURN });
+    assert.equal(r.decision, 'deny');
+    assert.match(r.reason, /^no operator here: /);
+    assert.equal(r.calls.length, 0);
+  });
+
+  it('(vi) a plain question asked in a rfc-oq-walkthrough turn is treated as an OQ', () => {
     const turn = [
       userPrompt('walk the OQs'),
       skillCall('ai-sdlc:rfc-oq-walkthrough'),
       toolResult(),
     ];
-    const r = run(PLAIN, { judge: () => judged({ dup: 'enforce' }), turn });
-    assert.equal(r.calls.length, 0);
-    assert.equal(r.checks[1], 'open-question:exempt');
-    assert.equal(r.decision, 'allow');
+    const r = run(PLAIN, { judge: reversible, turn });
+    assert.equal(r.decision, 'deny');
+    assert.match(r.reason, /DEC-0468/);
   });
 
-  it('(iii) a plain question mentioning neither still runs checks 2 and 3', () => {
-    const r = run(PLAIN, { judge: () => judged({ dup: 'enforce' }) });
-    assert.equal(r.calls.length, 1);
-    assert.equal(r.decision, 'deny');
+  it('(vii) a plain non-OQ question keeps the original message', () => {
+    const r = run(PLAIN, { judge: reversible });
+    assert.match(r.reason, /^decide this yourself/);
   });
 
   it('detects the markers and the phrase', () => {

@@ -38,8 +38,9 @@ describe('planner command', () => {
 
   it('states the Open Questions hard rule', () => {
     assert.match(match[2], /Open Questions/);
-    assert.match(match[2], /only with the operator/);
-    assert.match(match[2], /decision rubric/);
+    assert.match(match[2], /DEC-0468/);
+    assert.match(match[2], /class \(c\)/);
+    assert.match(match[2], /`decision-rubric`/);
   });
 
   it('is an orientation, not a loop, and never writes under .ai-sdlc', () => {

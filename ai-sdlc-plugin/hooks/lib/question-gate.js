@@ -6,12 +6,12 @@
  * Four checks, in order; each falls through when it abstains:
  *   1. unattended: an executor or operator-dispatch session has no operator,
  *      so it may not ask one (deny);
- *   -  RFC Open Question exemption: an OQ question skips checks 2 and 3 and
- *      is never offered to a judgment (only the operator resolves an OQ);
  *   2. already decided: `decision.duplicate` against answered decisions on
  *      `origin/main` (deny in `enforce`, log a would-deny in `shadow`);
  *   3. own class: `decision.reversibility`, class (a)/(b) means the session
- *      decides it (same modes); never for a question carrying a class-(c) marker;
+ *      decides it (same modes); never for a question carrying a class-(c) marker.
+ *      An RFC Open Question goes through checks 2 and 3 like any other (DEC-0468):
+ *      the planner resolves a class (a)/(b) one with the decision rubric;
  *   4. rubric framing: the current turn ran the decision-rubric skill, or the
  *      question is trivial; otherwise deny (or, in `warn`, log a would-deny).
  *
@@ -345,8 +345,8 @@ const MESSAGES = {
   duplicate: (m) =>
     `${m.id} already answered this (option \`${m.option || '?'}\`${m.optionDescription ? ` (${m.optionDescription})` : ''}: ${m.summary}). Proceed on it.`,
   // AISDLC-1446: the context ref links the record to this deny, so the operator digest lists it.
-  ownClass: (cls, questionId) =>
-    `decide this yourself: the question is class ${cls} under docs/operations/decision-authority.md, which a session decides by rubric. ` +
+  ownClass: (cls, questionId, openQuestion = false) =>
+    `${openQuestion ? 'resolve this yourself with the decision rubric (DEC-0468): ' : 'decide this yourself: '}the question is class ${cls} under docs/operations/decision-authority.md, which a session decides by rubric. ` +
     `Record it with \`${ADD_CMD}${questionId ? ` --context-ref question-gate:${questionId}` : ''}\`${cls === '(b)' ? ' plus `--timebox PT10H --autonomous-fallback <id>`' : ''}, then answer and proceed.`,
   autoAnswered: (a) =>
     `answered in place: option \`${a.optionId}\` (${a.decisionId}, probability ${a.probability}). ` +
@@ -411,95 +411,96 @@ function runQuestionGate({
 
   const thisTurn = Array.isArray(turn) ? turn : readCurrentTurn(input && input.transcript_path);
 
-  // RFC Open Question exemption: no judgment request, straight to check 4.
-  if (isRfcOpenQuestion(toolInput, thisTurn)) {
-    record('open-question', 'exempt');
+  // An RFC Open Question goes through checks 2 and 3 like any other question (DEC-0468):
+  // the planner resolves a class (a)/(b) one with the decision rubric; a class-(c) marker
+  // falls through. It never reaches the auto-answer judgment.
+  const isOq = isRfcOpenQuestion(toolInput, thisTurn);
+  const markers = classCMarkers(toolInput);
+  let judged = null;
+  if (typeof judge === 'function' && text) {
+    try {
+      const auto = isOq
+        ? null
+        : autoAnswerRequest(toolInput, {
+            questionId: base.questionId,
+            turn: thisTurn,
+            markers,
+          });
+      judged = judge({
+        summary: text,
+        options: questionsOf(toolInput).flatMap((q) =>
+          optionsOf(q).map((o) => ({ id: str(o.label), description: str(o.description) })),
+        ),
+        skipReversibility: markers.length > 0,
+        ...(auto ? { autoAnswer: auto } : {}),
+        ...(sessionName ? { sessionName } : {}),
+      });
+    } catch {
+      judged = null;
+    }
+  }
+  const j = judged && typeof judged === 'object' ? judged : {};
+
+  // 2. Already decided.
+  const dup = j.duplicate;
+  if (!dup) {
+    record('already-decided', 'abstain', null, 'off');
+  } else if (dup.outcome === 'act' && dup.mode === 'enforce' && dup.match) {
+    record('already-decided', 'deny', dup.match.id, dup.mode);
+    return deny(MESSAGES.duplicate(dup.match));
+  } else if (dup.shadow && dup.shadow.outcome === 'act' && dup.match) {
+    record('already-decided', 'shadow-would-deny', dup.match.id, dup.mode);
   } else {
-    const markers = classCMarkers(toolInput);
-    let judged = null;
-    if (typeof judge === 'function' && text) {
-      try {
-        const auto = autoAnswerRequest(toolInput, {
-          questionId: base.questionId,
-          turn: thisTurn,
-          markers,
-        });
-        judged = judge({
-          summary: text,
-          options: questionsOf(toolInput).flatMap((q) =>
-            optionsOf(q).map((o) => ({ id: str(o.label), description: str(o.description) })),
-          ),
-          skipReversibility: markers.length > 0,
-          ...(auto ? { autoAnswer: auto } : {}),
-          ...(sessionName ? { sessionName } : {}),
-        });
-      } catch {
-        judged = null;
-      }
-    }
-    const j = judged && typeof judged === 'object' ? judged : {};
+    record(
+      'already-decided',
+      dup.outcome === 'act' ? 'allow' : 'abstain',
+      dup.basis || null,
+      dup.mode || 'off',
+    );
+  }
 
-    // 2. Already decided.
-    const dup = j.duplicate;
-    if (!dup) {
-      record('already-decided', 'abstain', null, 'off');
-    } else if (dup.outcome === 'act' && dup.mode === 'enforce' && dup.match) {
-      record('already-decided', 'deny', dup.match.id, dup.mode);
-      return deny(MESSAGES.duplicate(dup.match));
-    } else if (dup.shadow && dup.shadow.outcome === 'act' && dup.match) {
-      record('already-decided', 'shadow-would-deny', dup.match.id, dup.mode);
-    } else {
-      record(
-        'already-decided',
-        dup.outcome === 'act' ? 'allow' : 'abstain',
-        dup.basis || null,
-        dup.mode || 'off',
+  // 3. The session's own class. A class-(c) marker always falls through.
+  const rev = j.reversibility;
+  const classOf = (d) => (d === 'reversible' ? '(a)' : d === 'one-way' ? '(b)' : null);
+  if (markers.length > 0) {
+    record('own-class', 'class-c', markers.join(','));
+  } else if (!rev) {
+    record('own-class', 'abstain', null, 'off');
+  } else if (rev.outcome === 'act' && rev.mode === 'enforce' && classOf(rev.decision)) {
+    record('own-class', 'deny', rev.basis || null, rev.mode);
+    return deny(MESSAGES.ownClass(classOf(rev.decision), base.questionId, isOq));
+  } else if (rev.shadow && rev.shadow.outcome === 'act' && classOf(rev.shadow.decision)) {
+    record('own-class', 'shadow-would-deny', rev.basis || null, rev.mode);
+  } else {
+    record(
+      'own-class',
+      rev.outcome === 'act' ? 'allow' : 'abstain',
+      rev.basis || null,
+      rev.mode || 'off',
+    );
+  }
+
+  // Auto-answer (AISDLC-1445): an enforced answer was recorded as a decision first.
+  const auto = j.autoAnswer;
+  if (auto) {
+    const d = auto.decision;
+    if (auto.outcome === 'act' && auto.mode === 'enforce' && d && auto.decisionId) {
+      record('auto-answer', 'answered', auto.decisionId, 'enforce');
+      return deny(
+        MESSAGES.autoAnswered({
+          optionId: d.optionId || d.option,
+          decisionId: auto.decisionId,
+          probability: d.probability,
+        }),
       );
     }
-
-    // 3. The session's own class. A class-(c) marker always falls through.
-    const rev = j.reversibility;
-    const classOf = (d) => (d === 'reversible' ? '(a)' : d === 'one-way' ? '(b)' : null);
-    if (markers.length > 0) {
-      record('own-class', 'class-c', markers.join(','));
-    } else if (!rev) {
-      record('own-class', 'abstain', null, 'off');
-    } else if (rev.outcome === 'act' && rev.mode === 'enforce' && classOf(rev.decision)) {
-      record('own-class', 'deny', rev.basis || null, rev.mode);
-      return deny(MESSAGES.ownClass(classOf(rev.decision), base.questionId));
-    } else if (rev.shadow && rev.shadow.outcome === 'act' && classOf(rev.shadow.decision)) {
-      record('own-class', 'shadow-would-deny', rev.basis || null, rev.mode);
-    } else {
-      record(
-        'own-class',
-        rev.outcome === 'act' ? 'allow' : 'abstain',
-        rev.basis || null,
-        rev.mode || 'off',
-      );
-    }
-
-    // Auto-answer (AISDLC-1445): an enforced answer was recorded as a decision first.
-    const auto = j.autoAnswer;
-    if (auto) {
-      const d = auto.decision;
-      if (auto.outcome === 'act' && auto.mode === 'enforce' && d && auto.decisionId) {
-        record('auto-answer', 'answered', auto.decisionId, 'enforce');
-        return deny(
-          MESSAGES.autoAnswered({
-            optionId: d.optionId || d.option,
-            decisionId: auto.decisionId,
-            probability: d.probability,
-          }),
-        );
-      }
-      const would = auto.shadow;
-      record(
-        'auto-answer',
-        would ? `shadow-${would.outcome}` : auto.reason || auto.outcome,
-        would && would.decision ? would.decision.optionId || would.decision.option : null,
-        auto.mode || 'off',
-      );
-    }
+    const would = auto.shadow;
+    record(
+      'auto-answer',
+      would ? `shadow-${would.outcome}` : auto.reason || auto.outcome,
+      would && would.decision ? would.decision.optionId || would.decision.option : null,
+      auto.mode || 'off',
+    );
   }
 
   // 4. Rubric framing.

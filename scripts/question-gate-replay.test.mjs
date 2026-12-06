@@ -98,7 +98,7 @@ describe('question-gate replay', () => {
       'own-class': 0,
       rubric: 2,
     });
-    assert.equal(summary.openQuestionExempt, 1);
+    assert.equal(summary.openQuestionExempt, 0);
     assert.equal(summary.rubricAllowedBy['decision-rubric'], 1);
     assert.deepEqual(
       rubricDenied.map((d) => d.id),
