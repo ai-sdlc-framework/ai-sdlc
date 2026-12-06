@@ -138,6 +138,7 @@ describe('buildCorpusEntryToDecisionIdMap', () => {
   it('builds the corpus-entry-id → decision-id map from the event log', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -165,6 +166,7 @@ describe('buildCorpusEntryToDecisionIdMap', () => {
   it('sweep back-fills decisionId on the mirrored pending exemplar', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0007',
         source: 'ad-hoc',
         scope: 'workspace',

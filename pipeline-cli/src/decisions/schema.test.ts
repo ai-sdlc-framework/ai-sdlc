@@ -126,6 +126,7 @@ describe('decision.v1.schema.json (AC#1)', () => {
   it('accepts the projection of a freshly-added decision (round-trip)', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',

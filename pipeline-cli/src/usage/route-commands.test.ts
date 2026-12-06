@@ -318,7 +318,11 @@ describe('cli-usage route propose', () => {
     expect(catalog()).toHaveLength(1);
 
     appendDecisionEvent(
-      makeOperatorAnsweredEvent({ decisionId: 'DEC-0001', chosenOptionId: 'decline' }),
+      makeOperatorAnsweredEvent({
+        by: 'test-author',
+        decisionId: 'DEC-0001',
+        chosenOptionId: 'decline',
+      }),
       { workDir: decisions },
     );
     expect(findOpenProposal(decisions)).toBeUndefined();
@@ -333,6 +337,7 @@ describe('cli-usage route propose', () => {
       {
         eventVersion: 'v1',
         type: 'decision-opened',
+        by: 'test-author',
         ts: '2026-09-10T00:00:00.000Z',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
@@ -537,6 +542,7 @@ describe('cli-usage route propose', () => {
       afterPrecheck: () =>
         appendDecisionEvent(
           makeDecisionOpenedEvent({
+            by: 'test-author',
             decisionId: 'DEC-0001',
             source: 'framework-calibration',
             scope: ROUTING_PROPOSAL_SCOPE,

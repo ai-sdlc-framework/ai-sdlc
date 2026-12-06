@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1406
 title: 'Decision catalog events always carry an author, and add refuses open duplicates'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-24'
 labels:

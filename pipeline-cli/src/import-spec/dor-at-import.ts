@@ -334,6 +334,7 @@ function emitAutoResolvedDecision(args: EmitAutoResolvedDecisionArgs): string | 
       source: 'subagent-escalation',
       scope: `import-spec:dor:${args.upstreamTaskId}`,
       summary,
+      by: 'framework:import-spec-dor',
       body,
       options: [
         {
@@ -416,6 +417,7 @@ function emitImportBlocked(args: EmitImportBlockedArgs): EmitImportBlockedResult
         source: 'subagent-escalation',
         scope: `import-spec:dor:${args.upstreamTaskId}`,
         summary,
+        by: 'framework:import-spec-dor',
         body,
         options: [
           {

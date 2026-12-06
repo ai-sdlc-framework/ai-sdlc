@@ -1129,6 +1129,7 @@ describe('show subcommand — RFC-0035 Phase 6 support surface (AISDLC-290)', ()
     const opened = {
       eventVersion: 'v1',
       type: 'decision-opened',
+      by: 'test-author',
       ts: '2026-05-15T10:00:00.000Z',
       decisionId: 'DEC-0001',
       source: 'rfc-open-question',
@@ -1501,6 +1502,7 @@ describe('AISDLC-447 — list timebox-aware sort + --expired filter', () => {
     const future = new Date(Date.now() + 60 * 60 * 1000);
     append(
       make({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -1514,6 +1516,7 @@ describe('AISDLC-447 — list timebox-aware sort + --expired filter', () => {
     );
     append(
       make({
+        by: 'test-author',
         decisionId: 'DEC-0002',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -1599,6 +1602,40 @@ describe('AISDLC-447 — list timebox-aware sort + --expired filter', () => {
     await buildDecisionsCli().parseAsync();
     const scopes = stdoutJson<{ decisions: Decision[] }>().decisions.map((d) => d.metadata.scope);
     expect(scopes).toEqual(['dependency-limit:github', 'dependency-limit:npm']);
+  });
+
+  it('AISDLC-1406: add stamps an author and refuses an exact-summary duplicate of an open decision', async () => {
+    await seedDecision('same words');
+    setArgv('list', '--format', 'json', '--sort', 'created');
+    await buildDecisionsCli().parseAsync();
+    const first = stdoutJson<{ decisions: Decision[] }>().decisions[0]!;
+    expect(first.decisionLog[0]).toMatchObject({ by: expect.any(String) });
+    stdoutChunks = [];
+    await expect(seedDecision('same words')).rejects.toThrow(/process\.exit\(1\)/);
+    expect(stderrText()).toMatch(/DEC-0001 is already open with this exact summary/);
+  });
+
+  it('AISDLC-1406: --allow-duplicate opens the second decision', async () => {
+    await seedDecision('same words');
+    setArgv(
+      'add',
+      '--summary',
+      'same words',
+      '--scope',
+      'workspace',
+      '--option',
+      'a:A',
+      '--allow-duplicate',
+      '--by',
+      'tester',
+      '--format',
+      'json',
+    );
+    await buildDecisionsCli().parseAsync();
+    stdoutChunks = [];
+    setArgv('list', '--format', 'json', '--sort', 'created');
+    await buildDecisionsCli().parseAsync();
+    expect(stdoutJson<{ decisions: Decision[] }>().decisions).toHaveLength(2);
   });
 
   it('table format adds a timebox column when at least one decision is timeboxed', async () => {
@@ -2281,6 +2318,7 @@ describe('AISDLC-463 — auto-expire subcommand', () => {
     const evt: Record<string, unknown> = {
       eventVersion: 'v1',
       type: 'decision-opened',
+      by: 'test-author',
       ts: past,
       decisionId: opts.id,
       source: 'ad-hoc',
@@ -2668,6 +2706,7 @@ describe('AISDLC-703 — weakening-fallback rule', () => {
       JSON.stringify({
         eventVersion: 'v1',
         type: 'decision-opened',
+        by: 'test-author',
         ts: past,
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
@@ -2876,6 +2915,7 @@ describe('supersede subcommand (AISDLC-1162)', () => {
     const ev = await import('../decisions/event-log.js');
     ev.appendDecisionEvent(
       ev.makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0003',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -2888,11 +2928,15 @@ describe('supersede subcommand (AISDLC-1162)', () => {
       }),
       { workDir: tmp },
     );
-    ev.appendDecisionEvent(
-      ev.makeOperatorAnsweredEvent({ decisionId: 'DEC-0003', chosenOptionId }),
-      {
-        workDir: tmp,
-      },
+    // A legacy event has no `by`; the writer refuses that now, so seed the file directly.
+    const legacy = ev.makeOperatorAnsweredEvent({ decisionId: 'DEC-0003', chosenOptionId });
+    const legacyLine = JSON.stringify(legacy);
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    mkdirSync(ev.resolveEventsDir(tmp), { recursive: true });
+    writeFileSync(
+      join(ev.resolveEventsDir(tmp), ev.eventFileName(legacy, legacyLine)),
+      legacyLine + '\n',
     );
   }
 

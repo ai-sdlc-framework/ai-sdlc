@@ -192,6 +192,16 @@ export interface AppendEventOpts {
 export function appendDecisionEvent(event: DecisionEvent, opts: AppendEventOpts = {}): string {
   const err = validateDecisionEvent(event);
   if (err) throw new Error(`[decisions] refusing to append invalid event: ${err}`);
+  // AISDLC-1406: the digest and amendments need to know who decided; legacy events without `by`
+  // stay readable, but no new one is written.
+  if (
+    (event.type === 'decision-opened' || event.type === 'operator-answered') &&
+    (typeof event.by !== 'string' || event.by.trim() === '')
+  ) {
+    throw new Error(
+      `[decisions] refusing to append ${event.type} for ${event.decisionId}: the 'by' author is required`,
+    );
+  }
 
   // An explicit filePath (tests / tools) keeps the legacy single-file append.
   if (opts.filePath) {

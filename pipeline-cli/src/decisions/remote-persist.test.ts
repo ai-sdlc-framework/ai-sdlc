@@ -73,6 +73,7 @@ function syncLedger(): string {
 /** `duplicate` writes the event file directly, past the write-time refusal (AISDLC-1167). */
 function addDec(workDir: string, id: string, summary = `s ${id}`, duplicate = false): void {
   const ev = makeDecisionOpenedEvent({
+    by: 'test-author',
     decisionId: id,
     source: 'ad-hoc',
     scope: 't',
@@ -359,6 +360,7 @@ describe('persistDecisionLog (AISDLC-546)', () => {
     const dir = resolveEventsDir(parent);
     mkdirSync(dir, { recursive: true });
     const e = makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: 'DEC-0001',
       source: 'ad-hoc',
       scope: 't',

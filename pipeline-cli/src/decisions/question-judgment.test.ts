@@ -193,6 +193,7 @@ describe('readAnsweredDecisionsAtRef', () => {
     git(repo, 'config', 'user.email', 't@example.com');
     git(repo, 'config', 'user.name', 't');
     const opts = (id: string) => ({
+      by: 'test-author',
       decisionId: id,
       source: 'ad-hoc' as const,
       scope: 'workspace',

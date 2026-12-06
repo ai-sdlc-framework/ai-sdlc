@@ -178,6 +178,7 @@ function emitImportDecision(args: EmitImportDecisionArgs): DecisionEmitOutcome {
         summary: args.decisionSummary,
         body: args.decisionBody,
         options: args.options,
+        by: 'framework:import-spec',
       });
       appendDecisionEvent(event, { workDir: args.workDir });
       decisionId = id;

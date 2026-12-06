@@ -51,6 +51,7 @@ const gitStatus = (cwd: string, ...args: string[]): number => {
 
 const ev = (id: string, iso: string, summary = `s ${id}`) =>
   makeDecisionOpenedEvent({
+    by: 'test-author',
     decisionId: id,
     source: 'ad-hoc',
     scope: 't',
@@ -244,6 +245,7 @@ describe('migrateLegacyEventLog', () => {
       ev('DEC-0001', '2026-03-01T00:00:00.000Z'),
       ev('DEC-0002', '2026-02-01T00:00:00.000Z'), // non-monotonic ts on purpose
       makeOperatorAnsweredEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         chosenOptionId: 'a',
         now: new Date('2026-01-15T00:00:00.000Z'),

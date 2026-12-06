@@ -3,12 +3,14 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
   appendDecisionEvent,
+  eventFileName,
+  resolveEventsDir,
   makeAutoExpiredEvent,
   makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
@@ -43,6 +45,7 @@ afterEach(() => {
 function openDecision(id: string, summary: string, ts: string, fallback?: string): void {
   appendDecisionEvent(
     makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: id,
       source: 'ad-hoc',
       scope: 'workspace',
@@ -131,6 +134,7 @@ function openTimeboxedDecision(
   const parsed = parseTimebox(timeboxRaw);
   appendDecisionEvent(
     makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: id,
       source: 'ad-hoc',
       scope: 'workspace',
@@ -279,6 +283,7 @@ describe('AISDLC-447 — isDecisionTimeboxExpired + filterExpiredDecisions', () 
       {
         eventVersion: 'v1',
         type: 'operator-answered',
+        by: 'test-author',
         ts: '2026-05-27T13:00:00.000Z',
         decisionId: 'DEC-0002',
         chosenOptionId: 'opt-a',
@@ -312,6 +317,7 @@ describe('AISDLC-463 — computeRankScore + rankDecisions', () => {
     }
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: id,
         source: 'ad-hoc',
         scope: 'workspace',
@@ -446,6 +452,7 @@ describe('superseded event (AISDLC-1162)', () => {
     );
     appendDecisionEvent(
       makeOperatorAnsweredEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         chosenOptionId: 'opt-a',
         now: new Date('2026-10-04T00:00:00.000Z'),
@@ -488,13 +495,17 @@ describe('superseded event (AISDLC-1162)', () => {
     answer: { chosenOptionId: string; by?: string; rationale?: string },
   ): string | undefined {
     openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z', fallback);
-    appendDecisionEvent(
-      makeOperatorAnsweredEvent({
-        decisionId: 'DEC-0001',
-        ...answer,
-        now: new Date('2026-10-03T00:00:00.000Z'),
-      }),
-      { workDir },
+    // Legacy events carry no `by`; the writer now refuses that, so seed the file directly.
+    const legacy = makeOperatorAnsweredEvent({
+      decisionId: 'DEC-0001',
+      ...answer,
+      now: new Date('2026-10-03T00:00:00.000Z'),
+    });
+    const legacyLine = JSON.stringify(legacy);
+    mkdirSync(resolveEventsDir(workDir), { recursive: true });
+    writeFileSync(
+      join(resolveEventsDir(workDir), eventFileName(legacy, legacyLine)),
+      legacyLine + '\n',
     );
     appendDecisionEvent(
       makeSupersededEvent({

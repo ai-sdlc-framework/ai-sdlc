@@ -220,6 +220,7 @@ export function emitDorDecisions(
           `Resolve this question to unblock the issue from DoR admission.`,
         reversible: true,
         options,
+        by: 'framework:dor-bridge',
         now: opts.now,
       });
       appendDecisionEvent(event, logOpts);

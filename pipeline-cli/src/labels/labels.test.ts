@@ -98,7 +98,12 @@ describe('extractLabels', () => {
     mkdirSync(join(d, '.ai-sdlc', '_decisions', 'events'), { recursive: true });
     writeFileSync(
       join(d, '.ai-sdlc', '_decisions', 'events', 'a.json'),
-      JSON.stringify({ type: 'decision-opened', decisionId: 'DEC-9', summary: 'park T-2 for now' }),
+      JSON.stringify({
+        type: 'decision-opened',
+        by: 'test-author',
+        decisionId: 'DEC-9',
+        summary: 'park T-2 for now',
+      }),
     );
     writeFileSync(join(d, '.ai-sdlc', '_decisions', 'events', 'bad.json'), '{');
     writeFileSync(join(d, '.ai-sdlc', '_decisions', 'events', 'note.txt'), 'x');

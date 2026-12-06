@@ -113,9 +113,12 @@ describe('the decision catalog', () => {
     expect(decision.metadata.scope).toBe(TURN_BUDGET_DECISION_SCOPE);
     expect(decision.spec.options.map((o) => o.id)).toEqual(['move-step', 'accept']);
 
-    appendDecisionEvent(makeOperatorAnsweredEvent({ decisionId: id, chosenOptionId: 'accept' }), {
-      workDir: work,
-    });
+    appendDecisionEvent(
+      makeOperatorAnsweredEvent({ by: 'test-author', decisionId: id, chosenOptionId: 'accept' }),
+      {
+        workDir: work,
+      },
+    );
     expect(hasOpenTurnBudgetDecision(work)).toBe(false);
     expect(fileTurnBudgetDecision(work, input)).toBe('DEC-0002');
   });

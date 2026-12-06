@@ -174,6 +174,7 @@ export async function routeDecisionPoint(input: DecisionPointInput): Promise<Dec
             reversible: true,
             options: decisionPointOptions(),
             contextRef,
+            by: `dispatched-session:${input.taskId}`,
             now: input.now,
           }),
           logOpts,
