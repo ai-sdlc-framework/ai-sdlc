@@ -70,7 +70,6 @@ import { plannerFallbackLine } from './model-fallback.js';
 import { budgetStatus, formatBudget, type BudgetStatus } from './budget.js';
 import { dynamicExecutors, finishedAt } from './ephemeral-tick.js';
 import { executorCap, formatExecutorCap, type ExecutorCap } from './executor-cap.js';
-import { formatOpenPrs, openPrState, type OpenPrState } from './open-pr-limit.js';
 import { readRotateRequests } from './rotate-request.js';
 import { SESSION_SOCKET_DIR } from './send-resolve.js';
 import {
@@ -161,8 +160,6 @@ export interface StatusResult {
   hold?: Hold;
   /** Spawn cap: min of executors.max and the pacer allowance (AISDLC-1076). */
   executorCap?: ExecutorCap;
-  /** Open task PRs against the limit that holds new tasks (AISDLC-1189). */
-  openPrs?: OpenPrState;
   /** Dispatchable tasks on no brief and not on the board (AISDLC-930); absent when none. */
   unbriefed?: string[];
   /** Unbriefed tasks with a dependency not done (AISDLC-1475); absent when none. */
@@ -469,14 +466,13 @@ export function hierarchyStatus(
     .flatMap((l) => {
       const at = Date.parse(recordLastActionAt(l) ?? '');
       const ageMs = nowMs - at;
-      return Number.isFinite(at) && !l.closedUnlanded && !l.parked && ageMs >= AGING_WINDOW_MS
+      return Number.isFinite(at) && !l.closedUnlanded && ageMs >= AGING_WINDOW_MS
         ? [{ pr: l.pr, ageMs, lane: l.owner, lastAction: l.action }]
         : [];
     })
     .sort((a, b) => b.ageMs - a.ageMs);
   const routedToPlanner = landings
-    // AISDLC-1480: a parked PR is not waiting on the planner.
-    .filter((l) => l.action === 'route-to-planner' && !l.landed && !l.closedUnlanded && !l.parked)
+    .filter((l) => l.action === 'route-to-planner' && !l.landed && !l.closedUnlanded)
     .map((l) => {
       let since = recordLastActionAt(l);
       for (let i = l.history.length - 1; i >= 0 && l.history[i]!.action === 'route-to-planner'; i--)
@@ -532,7 +528,6 @@ export function hierarchyStatus(
       ? { docsSitePin: { ...docsPin, state: docsPin.state } }
       : {}),
     executorCap: capNow,
-    openPrs: openPrState(deps.boardDir, deps.env),
     ...(unbriefed.length > 0 ? { unbriefed } : {}),
     ...(unbriefedWaiting.length > 0 ? { unbriefedWaiting } : {}),
     ...(blocked.length > 0 ? { blocked } : {}),
@@ -596,7 +591,6 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
     ...(result.budget ? [formatBudget(result.budget)] : []),
     ...(result.modelFallback ? [result.modelFallback] : []),
     ...(result.executorCap ? [formatExecutorCap(result.executorCap)] : []),
-    ...(result.openPrs ? [formatOpenPrs(result.openPrs)] : []),
   ];
   const unbriefed = result.unbriefed?.length
     ? [

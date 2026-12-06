@@ -124,11 +124,7 @@ export function formatPrTable(
       const ci = rounds > 0 ? ` ci-round ${Math.min(rounds, maxCiRounds)}/${maxCiRounds}` : '';
       const refused = readRefusalReason(boardDir, row.pr);
       const refusal = refused ? `, merge refused: ${refused.replace(/\s+/g, ' ').trim()}` : '';
-      // AISDLC-1480: a parked PR shows how long it has been parked and why.
-      const parked = r.parked
-        ? `, parked ${age(r.parked.at, nowMs)}: ${r.parked.reason.replace(/\s+/g, ' ').trim()}`
-        : '';
-      return `  #${row.pr} lane ${row.lane}, action ${row.action}, reason ${row.reason}, owner ${row.owner}${ci}${refusal}${parked}, age ${age(row.lastActionAt, nowMs)}`;
+      return `  #${row.pr} lane ${row.lane}, action ${row.action}, reason ${row.reason}, owner ${row.owner}${ci}${refusal}, age ${age(row.lastActionAt, nowMs)}`;
     }),
   ];
 }

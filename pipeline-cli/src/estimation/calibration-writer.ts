@@ -597,7 +597,7 @@ function computeParkedMs(events: AnyEvent[]): number {
   let parkStartMs: number | null = null;
 
   for (const e of events) {
-    const isParked =
+    const wasParked =
       (e.type === 'WorkerStateTransition' && (e['to'] === 'parked' || e['toState'] === 'parked')) ||
       e.type === 'WorkerParked';
 
@@ -606,7 +606,7 @@ function computeParkedMs(events: AnyEvent[]): number {
         (e['to'] === 'running' || e['toState'] === 'running')) ||
       e.type === 'WorkerResumed';
 
-    if (isParked) {
+    if (wasParked) {
       parkStartMs = new Date(e.ts).getTime();
     } else if (isResumed && parkStartMs !== null) {
       const resumeMs = new Date(e.ts).getTime();

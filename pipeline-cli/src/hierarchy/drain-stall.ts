@@ -11,7 +11,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import path from 'node:path';
 
 import { collectVerdicts, listBoard, peekQueue } from '../dispatch/board.js';
-import { isParked, listLanding } from './reconcile.js';
+import { listLanding } from './reconcile.js';
 import { configPath } from './thresholds.js';
 import { listInflight } from './inflight.js';
 import type { Hold } from './hold.js';
@@ -279,13 +279,7 @@ export function findStuckCandidates(boardDir: string, now: () => Date): StuckPrC
     if (!v.signedAt && !v.reviewerCompletedAt) continue;
     if (onBoard.has(id)) continue;
     const rec = landing.find((r) => r.pr === v.prNumber);
-    if (
-      rec &&
-      (rec.delivered !== undefined ||
-        rec.landed !== undefined ||
-        rec.closedUnlanded ||
-        isParked(rec))
-    ) {
+    if (rec && (rec.delivered !== undefined || rec.landed !== undefined || rec.closedUnlanded)) {
       continue;
     }
     const headSha = rec?.headSha ?? v.commitSha ?? undefined;

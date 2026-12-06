@@ -101,7 +101,7 @@ import {
   type ClosedUnmergedReport,
   type ListedClosedPr,
 } from '../kpi/closed-unmerged.js';
-import { withReconcileLock } from './open-pr-limit.js';
+import { withReconcileLock } from './reconcile-lock.js';
 import { summariseLanding, takeSuppressedNote } from './reconcile.js';
 import { triageHeld } from './held-triage.js';
 import { takeRestartRequests } from './restart-lock.js';
@@ -920,7 +920,6 @@ async function runEphemeralSteps(
       for (const u of report.unclaimable ?? []) {
         console.error(`[hierarchy] not spawning an executor for ${u.taskId}: ${u.reason}`);
       }
-      if (report.heldForOpenPrs) console.error(`[hierarchy] ${report.heldForOpenPrs.reason}`);
     } catch {
       /* an unreadable queue must not stop the dispatch loop */
     }

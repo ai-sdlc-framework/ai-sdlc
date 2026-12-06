@@ -241,7 +241,7 @@ import {
   acquireReconcileLock,
   describeReconcileLockHolder,
   releaseReconcileLock,
-} from '../hierarchy/open-pr-limit.js';
+} from '../hierarchy/reconcile-lock.js';
 import { gatherPrFacts } from '../hierarchy/pr-facts.js';
 import { annotateSnapshot, appendReconcileLog, rowsForOpen } from '../hierarchy/pr-rows.js';
 import { createSnapshotRunner } from '../hierarchy/pr-snapshot.js';
