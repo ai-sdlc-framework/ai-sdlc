@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1515
 title: "A usage-limit stop (HTTP 429 with a reset time) is a timed wait that resumes itself, not a failed task"
-status: In Progress
+status: Done
 priority: high
 labels:
   - pipeline-cli
@@ -32,9 +32,37 @@ AISDLC-1406's developer subagent hit the weekly subscription limit (HTTP 429, re
 No knowledge entries matched (`cli-context query "quota exhausted requeue usage limit"`). Evidence: `.ai-sdlc/dispatch/failed/AISDLC-1406.verdict.json`. Related: DEC-0445 (GitHub REST quota episode; a different dependency, untouched here).
 
 ## Acceptance Criteria
-- [ ] #1 Before changing anything, a test reproduces the AISDLC-1406 verdict shape and shows whether the playbook requeues it; the finding is stated in the PR body.
-- [ ] #2 A usage-limit stop with a reset time is recorded as a wait with `resumeAfter`, not in `failed/`, and its partial work is committed to the task branch.
-- [ ] #3 The tick requeues a waiting task once `resumeAfter` has passed, and the next run reuses its branch and worktree.
-- [ ] #4 A `quota-exhausted` verdict without a reset time gets `cause: quota-exhausted` and is requeued by the existing playbook rule.
-- [ ] #5 `cli-hierarchy status` lists waiting tasks with their resume time.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Before changing anything, a test reproduces the AISDLC-1406 verdict shape and shows whether the playbook requeues it; the finding is stated in the PR body.
+- [x] #2 A usage-limit stop with a reset time is recorded as a wait with `resumeAfter`, not in `failed/`, and its partial work is committed to the task branch.
+- [x] #3 The tick requeues a waiting task once `resumeAfter` has passed, and the next run reuses its branch and worktree.
+- [x] #4 A `quota-exhausted` verdict without a reset time gets `cause: quota-exhausted` and is requeued by the existing playbook rule.
+- [x] #5 `cli-hierarchy status` lists waiting tasks with their resume time.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+Removed the duplicate `...waitingLines` spread in the idle-board branch of `formatStatus`, so each `waiting:` line now prints once. Added two tests, one for an idle board and one for a non-idle board, that check each waiting line appears exactly once.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/status.ts
+- pipeline-cli/src/hierarchy/held-triage.test.ts
+
+## Design decisions
+
+Resumed round, so I committed only and did not rebase or push. The PR already exists. I ran build, test, lint and format:check in sequence and all passed.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
