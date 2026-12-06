@@ -1400,6 +1400,20 @@ cli-hierarchy pr-hold <pr> --reason <text>
 cli-hierarchy pr-hold <pr> --clear
 ```
 
+The label is added and removed through the REST issues-labels API (`gh api -X POST|DELETE
+repos/{owner}/{repo}/issues/<n>/labels`), not `gh pr edit`, which reads the PR through GraphQL and
+fails where Projects (classic) is deprecated (AISDLC-1503). Holding refuses a merged or closed PR,
+naming its state. `status` prints one `HELD PR #<n> ... age <age>` line per PR carrying the label and
+flags one that is merged or closed as `STALE` (clear it with `pr-hold <n> --clear`).
+
+Stopping controls left after DEC-0467:
+
+| Control                                                | Stops                                                  | Seen by                      | Who may set and clear                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------------- |
+| `ai-sdlc/hold` label (`cli-hierarchy pr-hold`)         | Landing of one PR (arm, flip, merge)                   | Every checkout, the merge gate | Planner or operator via `pr-hold`; anyone with label rights on GitHub   |
+| `cli-hierarchy hold`                                   | Claims and relaunches on the board; never landing      | The board's checkout         | Planner or operator (`hold` / `release`)                                |
+| Draft PR                                               | Landing, only when converted to draft by a person      | Every checkout, the merge gate | A person converts to draft and marks ready; the pipeline never drafts it |
+
 Adding or removing the label by hand on GitHub has the same effect. While the label is on the PR:
 
 - `cli-merge-if-eligible` refuses both merge and `--arm` with `PR is held (label ai-sdlc/hold)`, and

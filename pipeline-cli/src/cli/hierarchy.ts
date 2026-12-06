@@ -61,6 +61,7 @@
  * not authentication; a session running as the same user can defeat it.
  */
 
+import { formatHeldPrs, listHeldPrs } from '../hierarchy/held-prs.js';
 import { describeHolder, inspectVerifySlots } from '../runtime/verify-slots.js';
 import {
   formatSlowSpans,
@@ -1009,6 +1010,8 @@ export async function runHierarchyCli(
       }
       case 'status': {
         const result = hierarchyStatus(deps);
+        // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale
+        const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd);
         // AISDLC-1413: every slot and the exclusive marker, flagging stale and reused pids
         const slots = inspectVerifySlots(deps.boardDir, { now: () => deps.now().getTime() });
         // AISDLC-1414: commands, gates and waits over the slow threshold in the last hour
@@ -1018,12 +1021,14 @@ export async function runHierarchyCli(
           deps.log(
             JSON.stringify({
               ...result,
+              ...(heldPrs.length > 0 ? { heldPrs } : {}),
               ...(slots.length > 0 ? { verifySlots: slots } : {}),
               ...(slow.length > 0 ? { slowSpans: slow } : {}),
             }),
           );
         } else {
           for (const line of formatStatus(result, deps.now().getTime())) deps.log(line);
+          for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
           const at = deps.now().getTime();
           for (const s of slots) deps.log(`verify ${describeHolder(s, at)}`);
           for (const line of formatSlowSpans(slow, threshold)) deps.log(line);

@@ -72,19 +72,32 @@ describe('cli-hierarchy pr-hold', () => {
       by: 'proj-planner',
       disarmed: true,
     });
-    expect(gh.calls[0]!.slice(0, 3)).toEqual(['label', 'create', 'ai-sdlc/hold']);
-    expect(gh.calls[1]).toEqual(['pr', 'edit', '184', '--add-label', 'ai-sdlc/hold']);
+    expect(gh.calls[0]![0]).toBe('api');
+    expect(gh.calls[1]!.slice(0, 3)).toEqual(['label', 'create', 'ai-sdlc/hold']);
+    expect(gh.calls[2]).toEqual([
+      'api',
+      '-X',
+      'POST',
+      'repos/{owner}/{repo}/issues/184/labels',
+      '-f',
+      'labels[]=ai-sdlc/hold',
+    ]);
     // An armed PR would merge on green regardless of the label: the hold turns auto-merge off.
-    expect(gh.calls[2]).toEqual(['pr', 'merge', '184', '--disable-auto']);
-    expect(gh.calls[3]!.slice(0, 4)).toEqual(['pr', 'comment', '184', '--body']);
-    expect(gh.calls[3]![4]).toMatch(/Held by proj-planner: workflow needs review/);
+    expect(gh.calls[3]).toEqual(['pr', 'merge', '184', '--disable-auto']);
+    expect(gh.calls[4]!.slice(0, 4)).toEqual(['pr', 'comment', '184', '--body']);
+    expect(gh.calls[4]![4]).toMatch(/Held by proj-planner: workflow needs review/);
 
     const cleared = ghFake();
     const r = await cli(['pr-hold', '184', '--clear'], identityFor(null), cleared.run);
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out[0]!)).toMatchObject({ held: false, by: 'the operator' });
     expect(JSON.parse(r.out[0]!).disarmed).toBeUndefined();
-    expect(cleared.calls[0]).toEqual(['pr', 'edit', '184', '--remove-label', 'ai-sdlc/hold']);
+    expect(cleared.calls[0]).toEqual([
+      'api',
+      '-X',
+      'DELETE',
+      'repos/{owner}/{repo}/issues/184/labels/ai-sdlc%2Fhold',
+    ]);
     expect(cleared.calls[1]![4]).toMatch(/Hold lifted by the operator\./);
     expect(cleared.calls.some((a) => a[1] === 'merge')).toBe(false);
   });
@@ -96,8 +109,9 @@ describe('cli-hierarchy pr-hold', () => {
       disarmed: false,
     });
     expect(gh.calls.map((a) => a.slice(0, 2).join(' '))).toEqual([
+      'api repos/{owner}/{repo}/pulls/7',
       'label create',
-      'pr edit',
+      'api -X',
       'pr merge',
       'pr comment',
     ]);
@@ -119,9 +133,9 @@ describe('cli-hierarchy pr-hold', () => {
     expect((await cli(['pr-hold', '--reason', 'x'], planner, gh.run)).code).toBe(2);
     expect((await cli(['pr-hold', '184'], planner, gh.run)).code).toBe(2);
     expect(gh.calls).toEqual([]);
-    const failing = await cli(['pr-hold', '184', '--clear'], planner, ghFake('pr edit').run);
+    const failing = await cli(['pr-hold', '184', '--clear'], planner, ghFake('api -X').run);
     expect(failing.code).toBe(1);
-    expect(failing.err).toMatch(/gh pr edit failed: boom/);
+    expect(failing.err).toMatch(/gh api \(label\) failed: boom/);
   });
 
   it('prHold stops at the first failed gh step', () => {
@@ -136,7 +150,26 @@ describe('cli-hierarchy pr-hold', () => {
     expect(comment.calls[1]![4]).toMatch(/Hold lifted by b: done\./);
     const silent: CommandRunner = () => ({ status: 2, stdout: '', stderr: '' });
     expect(prHold(silent, '/', 1, { clear: true, by: 'b' }).error).toBe(
-      'gh pr edit failed: exit 2',
+      'gh api (label) failed: exit 2',
+    );
+  });
+
+  it('refuses a merged or closed PR naming its state, and reads the state through REST', () => {
+    for (const state of ['MERGED', 'CLOSED']) {
+      const calls: string[][] = [];
+      const run: CommandRunner = (_f, args) => {
+        calls.push([...args]);
+        return { status: 0, stdout: `${state}\n`, stderr: '' };
+      };
+      const r = prHold(run, '/', 9, { clear: false, reason: 'r', by: 'b' });
+      expect(r.ok).toBe(false);
+      expect(r.error).toMatch(new RegExp(`PR #9 is ${state.toLowerCase()}`));
+      expect(calls).toHaveLength(1);
+      expect(calls[0]!.slice(0, 2)).toEqual(['api', 'repos/{owner}/{repo}/pulls/9']);
+    }
+    const failing: CommandRunner = () => ({ status: 1, stdout: '', stderr: 'nope' });
+    expect(prHold(failing, '/', 9, { clear: false, reason: 'r', by: 'b' }).error).toBe(
+      'gh api (PR state) failed: nope',
     );
   });
 });
