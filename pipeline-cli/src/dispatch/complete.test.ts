@@ -325,8 +325,8 @@ describe('usage-limit stop (AISDLC-1515)', () => {
     const again = claimNext(board, 'in-session-agent', () => new Date('2026-12-01T20:00:01Z'), {
       workerId: 'executor-a',
     });
-    expect(again?.manifest.branch).toBe(m.branch);
-    expect(again?.manifest.worktree).toBe(m.worktree);
+    expect(again?.manifest?.branch).toBe(m.branch);
+    expect(again?.manifest?.worktree).toBe(m.worktree);
   });
 
   it('gives a quota-exhausted verdict without a reset time cause quota-exhausted', () => {
