@@ -97,6 +97,8 @@ export interface DispatchState {
   lastBlockers: string;
   /** Text of the last tick failure escalated; the same failure is escalated once, not on every timer fire. */
   lastTickFailure: string;
+  /** AISDLC-1514: the refusal line of the last tick, how many ticks in a row repeated it, and whether the planner was told. */
+  refusal?: { line: string; count: number; told: boolean };
   /** Tick counter; with `lastWoke` it gives a woken executor a one-tick back-off (AISDLC-1089). */
   tickNo?: number;
   /** Executor name -> tick number it was last sent `enqueue`. */
@@ -203,8 +205,19 @@ function note(state: DispatchState, line: string): void {
   state.events = [...state.events, line].slice(-EVENT_LIMIT);
 }
 
-function boardArgs(state: DispatchState): string[] {
-  return state.boardDir ? ['--board-dir', state.boardDir] : [];
+/**
+ * AISDLC-1514: an absolute `--board-dir` resolved from the project directory, so a call never follows the
+ * session's working directory (a `cd` into a linked worktree would otherwise select that worktree's board).
+ */
+async function boardArgs(p: DispatchPorts, state: DispatchState): Promise<string[]> {
+  const board = await resolveBoardDir(p.runProcess, state.boardDir, state.projectDir);
+  return board ? ['--board-dir', board] : [];
+}
+
+/** `--work-dir <project>` for the calls whose caller check compares the working directory. */
+function workDirArgs(state: DispatchState): string[] {
+  const dir = state.projectDir;
+  return dir && (dir.startsWith('/') || /^[A-Za-z]:[\\/]/.test(dir)) ? ['--work-dir', dir] : [];
 }
 
 /** Run a pipeline-cli bin through `$.process.run`; never throws. stdout is returned verbatim. */
@@ -285,7 +298,7 @@ export function renderBoard(
 }
 
 async function currentStatus(p: DispatchPorts, state: DispatchState): Promise<Any> {
-  const r = await runCli(p, HIERARCHY_BIN, ['status', '--json', ...boardArgs(state)]);
+  const r = await runCli(p, HIERARCHY_BIN, ['status', '--json', ...(await boardArgs(p, state))]);
   return r.ok ? parseJson(r.stdout) : null;
 }
 
@@ -446,7 +459,7 @@ export async function escalate(
     taskId,
     '--message',
     message,
-    ...boardArgs(state),
+    ...(await boardArgs(p, state)),
   ]);
   const file = (parseJson(r.stdout) as Any)?.file ?? '(not written)';
   note(state, `escalated ${taskId} to ${state.plannerName}`);
@@ -504,6 +517,28 @@ export function reconcileDue(
   return due;
 }
 
+export const REFUSAL_TELL_AFTER = 3;
+
+/** AISDLC-1514: the same refusal on {@link REFUSAL_TELL_AFTER} consecutive ticks is told to the planner once per episode. */
+async function trackRefusal(p: DispatchPorts, state: DispatchState, line: string): Promise<void> {
+  if (!/refused;/.test(line)) {
+    state.refusal = undefined;
+    return;
+  }
+  const prev = state.refusal;
+  const cur = prev && prev.line === line ? prev : { line, count: 0, told: false };
+  cur.count += 1;
+  state.refusal = cur;
+  if (cur.count >= REFUSAL_TELL_AFTER && !cur.told) {
+    cur.told = true;
+    await tellPlanner(
+      p,
+      state,
+      `dispatch tick refused ${cur.count} times in a row: ${line.slice(0, 300)}`,
+    );
+  }
+}
+
 /** One tick: run `cli-hierarchy tick`, wake executors for ingested work, escalate, refresh the pane. */
 export async function tick(p: DispatchPorts, state: DispatchState): Promise<void> {
   if (state.ticking) return;
@@ -511,7 +546,11 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
   try {
     p.binDir = await readBinDir(p.runProcess, state.boardDir, state.projectDir);
     const startedMs = Date.now();
-    const r = await runCli(p, HIERARCHY_BIN, ['tick', ...boardArgs(state)]);
+    const r = await runCli(p, HIERARCHY_BIN, [
+      'tick',
+      ...(await boardArgs(p, state)),
+      ...workDirArgs(state),
+    ]);
     const result = parseJson(r.stdout) as Any;
     if (!r.ok || !result || typeof result !== 'object') {
       const took = ((Date.now() - startedMs) / 1000).toFixed(1);
@@ -520,6 +559,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
         r.rejected !== undefined ? `process run rejected: ${r.rejected || 'no message'}` : '';
       const firstLine = rejected || (r.stderr || r.stdout).split('\n')[0] || 'no output';
       note(state, `tick failed: ${firstLine}`);
+      await trackRefusal(p, state, firstLine);
       await recordHealth(p, state, { state: 'failing', reason: firstLine.slice(0, 200) });
       // AISDLC-1382: name how it ended and how long it ran, so an empty-output failure under load says something.
       const ended = r.signal ? `signal ${r.signal}` : `exit code ${String(r.code)}`;
@@ -540,6 +580,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
       return;
     }
     state.lastTickFailure = '';
+    state.refusal = undefined;
     await recordHealth(p, state, { state: 'loaded' });
     state.blockers = Array.isArray(result.blockers) ? result.blockers.map(String) : [];
     const ingested: string[] = ((result.ingested ?? []) as Any[]).flatMap((x) => x.tasks ?? []);
@@ -567,7 +608,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     // The old loop ran the PR reconciler and the CI sweep after every tick; `cli-ci sweep` throttles itself to 15 minutes.
     const failures: string[] = [];
     if (reconcileDue(state, result.webhookGate)) {
-      const rec = await runCli(p, DISPATCH_BIN, ['reconcile', ...boardArgs(state)]);
+      const rec = await runCli(p, DISPATCH_BIN, ['reconcile', ...(await boardArgs(p, state))]);
       if (!rec.ok) {
         note(state, 'reconcile failed');
         failures.push(`reconcile failed: ${firstLineOf(rec)}`);
@@ -577,7 +618,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
           await tellPlanner(p, state, `reconciler routed a PR to you: ${line}`);
         }
       }
-      const sweep = await runCli(p, CI_BIN, ['sweep', ...boardArgs(state)]);
+      const sweep = await runCli(p, CI_BIN, ['sweep', ...(await boardArgs(p, state))]);
       if (!sweep.ok) {
         note(state, 'cli-ci sweep failed');
         failures.push(`cli-ci sweep failed: ${firstLineOf(sweep)}`);
@@ -793,7 +834,11 @@ async function runReenter(
   state.ticking = true;
   try {
     p.binDir = await readBinDir(p.runProcess, state.boardDir, state.projectDir);
-    const r = await runCli(p, DISPATCH_BIN, ['reenter', ...request.args, ...boardArgs(state)]);
+    const r = await runCli(p, DISPATCH_BIN, [
+      'reenter',
+      ...request.args,
+      ...(await boardArgs(p, state)),
+    ]);
     const last = r.stdout.trim().split('\n').filter(Boolean).pop() ?? '';
     const err = r.stderr.trim();
     const outcome = r.ok
@@ -896,7 +941,7 @@ export async function handleMessage(
         'collect-verdicts',
         '--include-failed',
         'true',
-        ...boardArgs(state),
+        ...(await boardArgs(p, state)),
       ]);
       note(state, `verdict ${c.taskId} from ${sender}${r.ok ? '' : ' (collect failed)'}`);
       // The tick is the policy applier for verdicts (clear, unblocking playbook); run it now, not at the next timer.
@@ -904,7 +949,12 @@ export async function handleMessage(
       return 'hierarchy:verdict';
     }
     case 'landed': {
-      const r = await runCli(p, DISPATCH_BIN, ['reconcile', '--pr', c.pr, ...boardArgs(state)]);
+      const r = await runCli(p, DISPATCH_BIN, [
+        'reconcile',
+        '--pr',
+        c.pr,
+        ...(await boardArgs(p, state)),
+      ]);
       note(state, `PR #${c.pr} landed${r.ok ? '' : ' (reconcile failed)'}`);
       break;
     }

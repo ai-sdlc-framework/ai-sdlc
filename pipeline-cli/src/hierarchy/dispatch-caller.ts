@@ -67,6 +67,8 @@ export interface DispatchCallerInputs {
   cwd: string;
   /** The `--board-dir` value in effect. */
   boardDir: string;
+  /** True when `--board-dir` was not passed, so `boardDir` came from the working directory. */
+  boardDirDefaulted?: boolean;
   /** The `--work-dir` flag, when given. */
   workDir?: string;
   /** The `--worker` flag, when given. */
@@ -144,6 +146,12 @@ export function checkDispatchCaller(i: DispatchCallerInputs): CallerCheck {
       };
     }
     if (realpathLoose(i.boardDir) !== realpathLoose(trusted.boardDir)) {
+      if (i.boardDirDefaulted) {
+        return {
+          ok: false,
+          reason: `${i.label}: refused; --board-dir was not passed, so the board was taken from the working directory ${i.cwd} (${i.boardDir}); the trusted board is ${trusted.boardDir}; pass --board-dir ${trusted.boardDir} or run from ${trusted.root}; ${CALLER_NEXT_STEP}`,
+        };
+      }
       return {
         ok: false,
         reason: `${i.label}: refused; --board-dir is not the main checkout's dispatch board; omit --board-dir, or ${CALLER_NEXT_STEP}`,

@@ -846,6 +846,7 @@ export async function runHierarchyCli(
       label: `cli-hierarchy ${command}`,
       cwd: deps.cwd,
       boardDir: deps.boardDir,
+      boardDirDefaulted: flags['board-dir'] === undefined,
       workDir: flags['work-dir'],
       worker: flags.worker,
       identity: extras.identity,

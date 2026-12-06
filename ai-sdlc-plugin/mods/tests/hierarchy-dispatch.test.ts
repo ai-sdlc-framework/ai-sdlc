@@ -268,6 +268,39 @@ describe('dispatch host (AISDLC-1035)', () => {
     expect(submits(s)).toHaveLength(0);
   });
 
+  it('pins an absolute --board-dir and --work-dir to the project on every call (AISDLC-1514)', async () => {
+    const s = setup();
+    await s.start();
+    await s.timer();
+    const cli = s.argvs.filter((a) => /cli-[a-z-]+\.mjs$/.test(String(a[1])));
+    expect(cli.length).toBeGreaterThan(0);
+    for (const a of cli) {
+      expect(a[a.indexOf('--board-dir') + 1], a.join(' ')).toBe('/proj/.ai-sdlc/dispatch');
+    }
+    const tick = s.argvs.find((a) => a[2] === 'tick')!;
+    expect(tick[tick.indexOf('--work-dir') + 1]).toBe('/proj');
+  });
+
+  it('tells the planner once after 3 identical consecutive refusals (AISDLC-1514)', async () => {
+    const s = setup();
+    await s.start();
+    const real = s.$.process.run.getMockImplementation()!;
+    s.$.process.run.mockImplementation(async (a: any) =>
+      a[2] === 'tick'
+        ? { exitCode: 1, stdout: '', stderr: 'cli-hierarchy tick: refused; wrong board\n' }
+        : real(a),
+    );
+    const refusals = () => sends(s).filter((x: any) => /refused 3 times/.test(x.text));
+    await s.timer();
+    await s.timer();
+    expect(refusals()).toHaveLength(0);
+    await s.timer();
+    expect(refusals()).toHaveLength(1);
+    expect(refusals()[0].text).toContain('refused; wrong board');
+    await s.timer();
+    expect(refusals()).toHaveLength(1);
+  });
+
   it('escalates a tick that returns no result and a message of an unknown shape', async () => {
     const s = setup();
     await s.start();
@@ -451,6 +484,7 @@ describe('dispatch host (AISDLC-1035)', () => {
   it('renders roster, queue, inflight, done, failed and blockers, refreshed on tick and event', async () => {
     const s = setup({ ...EMPTY_TICK, blockers: ['gh quota low'] });
     await s.start();
+    await flush(); // AISDLC-1514: the board is resolved before each call
     expect((await s.render()).lines).toMatchInlineSnapshot(`
       [
         "== roster ==",
@@ -467,7 +501,10 @@ describe('dispatch host (AISDLC-1035)', () => {
         "== failed ==",
         "failed 1",
         "== blockers ==",
+        "gh quota low",
         "AISDLC-9: waits for 8",
+        "== events ==",
+        "tick: 0 ingested, 0 verdicts,",
       ]
     `);
     await s.timer();
