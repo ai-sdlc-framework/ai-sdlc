@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1519
 title: "The worktree sweep never removes unsaved work, logs every removal, and status reports what is still eligible"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

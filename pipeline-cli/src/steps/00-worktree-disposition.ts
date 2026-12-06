@@ -3,8 +3,12 @@
  * tick sweep (`00-sweep.ts`), `cli-hierarchy status` and `/ai-sdlc:cleanup`, so
  * the automatic and the manual path agree.
  *
- * A removed worktree loses nothing: the branch survives locally and on origin and
- * a resume recreates the directory from it. Branches are never deleted here.
+ * Rule (AISDLC-1519): a worktree is removed only when nothing is lost. A merged PR's
+ * work is on `main`, so `remove-merged` removes even a dirty tree. Any other removal
+ * (`remove-no-pr`, `remove-closed`, `remove-stale`, `remove-cap`) of a worktree with
+ * unsaved work (uncommitted or untracked files, or commits not on origin) is
+ * `keep-unsaved` instead: the sweep never deletes it by age or cap, `cli-hierarchy
+ * status` lists it and a person decides. Branches are never deleted here.
  *
  * @module steps/00-worktree-disposition
  */
@@ -12,6 +16,7 @@
 export type WorktreeDisposition =
   | 'keep-inflight'
   | 'keep-open-pr'
+  | 'keep-unsaved'
   | 'remove-merged'
   | 'remove-closed'
   | 'remove-no-pr'
@@ -52,6 +57,12 @@ export interface WorktreeFacts {
   dirAgeMs: number;
   /** Age of the branch head commit; null when unknown (an unknown age is never stale). */
   headAgeMs: number | null;
+  /**
+   * The tree has uncommitted or untracked changes, or the branch has commits not on
+   * origin (AISDLC-1519). Optional: an unread fact is read as false by this pure
+   * function, so the caller reads it for every non-merged removal.
+   */
+  unsaved?: boolean;
 }
 
 /** Classify one worktree. Pure: every input is a fact the caller already read. */
@@ -59,6 +70,11 @@ export function worktreeDisposition(
   f: WorktreeFacts,
   config: WorktreeSweepConfig = WORKTREE_SWEEP_DEFAULTS,
 ): WorktreeDisposition {
+  const d = classify(f, config);
+  return f.unsaved && isRemoval(d) && d !== 'remove-merged' ? 'keep-unsaved' : d;
+}
+
+function classify(f: WorktreeFacts, config: WorktreeSweepConfig): WorktreeDisposition {
   if (f.onBoardInflight) return 'keep-inflight';
   if (f.sentinelAgeMs !== null && f.sentinelAgeMs < config.sentinelMs) return 'keep-inflight';
   if (f.prState === 'MERGED') return 'remove-merged';

@@ -19,6 +19,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { SWEEP_LOG_FILE } from './00-sweep.js';
 import {
   sweepMergedWorktrees,
   lookupPrForBranch,
@@ -64,6 +65,7 @@ function wtRunner(prs: Pr[], ghCalls?: string[][], pre?: (f: FakeRunner) => void
     )
     .on(/^git -C .+ rev-parse HEAD/, (args) => ok(`sha-${(args[1] ?? '').split('/').pop()}\n`))
     .on(/^git -C .+ status --porcelain/, ok(''))
+    .on(/^git -C .+ rev-list --count/, ok('0\n'))
     .on(/^git -C .+ log -1/, ok(`${Math.floor(Date.now() / 1000)}\n`))
     .on(/^git worktree remove/, ok())
     .on(/^gh pr list/, (args) => {
@@ -352,7 +354,7 @@ describe('Step 0 — sweepMergedWorktrees', () => {
     expect(result.swept).toEqual([]);
     expect(result.failed).toHaveLength(1);
     const rec = JSON.parse(readFileSync(join(tmp, SWEEP_STATUS_FILE), 'utf8'));
-    expect(rec).toMatchObject({ count: 1, removable: 1 });
+    expect(rec).toMatchObject({ count: 1, eligible: 1, failed: 1, keptUnsaved: [] });
   });
 
   it('dry run classifies without removing or writing a status file', async () => {
@@ -567,5 +569,114 @@ describe('Step 0 — only registered worktrees are swept (AISDLC-1412)', () => {
     expect(ghCalls).toEqual([]);
     expect(existsSync(join(tmp, '.worktrees', 'plain', 'f.txt'))).toBe(true);
     expect(warns.join('\n')).toContain('git worktree list --porcelain failed');
+  });
+});
+
+describe('unsaved work is never swept (AISDLC-1519)', () => {
+  const dirty = (f: FakeRunner) => f.on(/^git -C .+ status --porcelain/, ok(' M a.ts\n'));
+  const unpushed = (f: FakeRunner) => f.on(/^git -C .+ rev-list --count/, ok('3\n'));
+  const run = (prs: Pr[], pre: (f: FakeRunner) => void, boardDir = join(tmp, 'board')) => {
+    const removes: string[][] = [];
+    const fake = wtRunner(prs, undefined, (f) => {
+      pre(f);
+      f.on(/^git worktree remove/, (a) => {
+        removes.push(a);
+        return ok();
+      });
+    });
+    const p = sweepMergedWorktrees({
+      workDir: tmp,
+      boardDir,
+      runner: fake.toRunner(),
+      logger: { info: () => undefined, warn: () => undefined },
+    });
+    return { p, removes };
+  };
+
+  const cases: Array<[string, Pr[], number]> = [
+    ['remove-no-pr', [], 7],
+    ['remove-closed', [pr(1, 'CLOSED', 'ai-sdlc/w')], 0],
+    ['remove-stale', [pr(1, 'OPEN', 'ai-sdlc/w')], 0],
+  ];
+  for (const [name, prs, hours] of cases) {
+    for (const [why, pre] of [
+      ['uncommitted or untracked files', dirty],
+      ['commits not on origin', unpushed],
+    ] as const) {
+      it(`${name} with ${why} is keep-unsaved and nothing is removed`, async () => {
+        mkdirSync(join(tmp, '.git'));
+        mk('w');
+        age('w', hours);
+        const { p, removes } = run(prs, (f) => {
+          pre(f);
+          if (name === 'remove-stale') {
+            f.on(/^git -C .+ log -1/, ok(`${Math.floor(Date.now() / 1000) - 20 * 86400}\n`));
+          }
+        });
+        const result = await p;
+        expect(result.swept).toEqual([]);
+        expect(result.keptUnsaved).toEqual(['w']);
+        expect(removes).toEqual([]);
+        const rec = JSON.parse(readFileSync(join(tmp, SWEEP_STATUS_FILE), 'utf8'));
+        expect(rec.keptUnsaved).toEqual(['w']);
+      });
+    }
+  }
+
+  it('git failing to say counts as unsaved', async () => {
+    mk('w');
+    age('w', 7);
+    const { p, removes } = run([], (f) =>
+      f.on(/^git -C .+ rev-list --count/, fakeRunnerFail('x', 1)),
+    );
+    expect((await p).keptUnsaved).toEqual(['w']);
+    expect(removes).toEqual([]);
+  });
+
+  it('remove-cap never evicts an unsaved worktree', async () => {
+    for (const n of ['a', 'b']) mk(n);
+    const fake = wtRunner(
+      [pr(1, 'OPEN', 'ai-sdlc/a'), pr(2, 'OPEN', 'ai-sdlc/b')],
+      undefined,
+      (f) => dirty(f),
+    );
+    const result = await sweepMergedWorktrees({
+      workDir: tmp,
+      boardDir: join(tmp, 'board'),
+      runner: fake.toRunner(),
+      config: { ...WORKTREE_SWEEP_DEFAULTS, ceiling: 1 },
+      logger: { info: () => undefined, warn: () => undefined },
+    });
+    expect(result.swept).toEqual([]);
+    expect(result.keptUnsaved).toHaveLength(2);
+  });
+
+  it('a merged PR with a dirty tree is still removed and logged', async () => {
+    mkdirSync(join(tmp, '.git'));
+    mk('w');
+    const { p, removes } = run([pr(1, 'MERGED', 'ai-sdlc/w', 't')], dirty);
+    expect((await p).swept).toHaveLength(1);
+    expect(removes).toHaveLength(1);
+  });
+
+  it('every removal attempt appends a log line that survives the next sweep', async () => {
+    mkdirSync(join(tmp, '.git'));
+    const board = join(tmp, 'board');
+    mk('w');
+    await run([pr(1, 'MERGED', 'ai-sdlc/w', 't')], () => undefined, board).p;
+    mk('w2');
+    age('w2', 0);
+    await run([pr(2, 'CLOSED', 'ai-sdlc/w2')], () => undefined, board).p;
+    const lines = readFileSync(join(board, SWEEP_LOG_FILE), 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+    expect(lines.map((l) => [l.taskId, l.disposition, l.unsaved, l.result])).toEqual([
+      ['w', 'remove-merged', false, 'removed'],
+      ['w2', 'remove-closed', false, 'removed'],
+    ]);
+    expect(lines[0]).toMatchObject({ branch: 'ai-sdlc/w' });
+    expect(typeof lines[0].at).toBe('string');
+    expect(lines[0].path).toContain('.worktrees');
   });
 });

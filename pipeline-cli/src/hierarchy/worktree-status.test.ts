@@ -22,26 +22,47 @@ describe('worktree status (AISDLC-1108)', () => {
     mkdirSync(join(dir, '.git'), { recursive: true });
     writeFileSync(
       join(dir, SWEEP_STATUS_FILE),
-      JSON.stringify({ at: 'now', count: 3, removable: 2 }),
+      JSON.stringify({ at: 'now', count: 3, eligible: 2, failed: 1, keptUnsaved: ['a'] }),
     );
-    expect(worktreeStatus(deps)).toEqual({ count: 3, removable: 2, ceiling: 40 });
+    expect(worktreeStatus(deps)).toEqual({
+      count: 3,
+      eligible: 2,
+      failed: 1,
+      keptUnsaved: ['a'],
+      ceiling: 40,
+    });
   });
 
   it('reports zero without a .worktrees directory or with a corrupt record', () => {
     const deps = mk();
-    expect(worktreeStatus(deps)).toEqual({ count: 0, removable: 0, ceiling: 40 });
+    expect(worktreeStatus(deps)).toEqual({
+      count: 0,
+      eligible: 0,
+      failed: 0,
+      keptUnsaved: [],
+      ceiling: 40,
+    });
     mkdirSync(join(dir, '.git'), { recursive: true });
     writeFileSync(join(dir, SWEEP_STATUS_FILE), '{nope');
-    expect(worktreeStatus(deps).removable).toBe(0);
+    expect(worktreeStatus(deps).eligible).toBe(0);
   });
 
   it('prints the count line, and an alarm only above the ceiling', () => {
-    expect(formatWorktrees({ count: 40, removable: 1, ceiling: 40 })).toEqual([
-      'worktrees: 40 (1 removable)',
+    expect(
+      formatWorktrees({ count: 40, eligible: 1, failed: 1, keptUnsaved: [], ceiling: 40 }),
+    ).toEqual([
+      'worktrees: 40 (1 still eligible for removal, 1 last removal failed, 0 kept with unsaved work)',
     ]);
-    const over = formatWorktrees({ count: 41, removable: 5, ceiling: 40 });
-    expect(over[0]).toBe('worktrees: 41 (5 removable)');
-    expect(over[1]).toContain('ALARM');
+    const over = formatWorktrees({
+      count: 41,
+      eligible: 5,
+      failed: 2,
+      keptUnsaved: ['aisdlc-1', 'aisdlc-2'],
+      ceiling: 40,
+    });
+    expect(over[0]).toContain('5 still eligible for removal, 2 last removal failed, 2 kept');
+    expect(over[1]).toContain('aisdlc-1, aisdlc-2');
+    expect(over[2]).toContain('ALARM');
     expect(formatWorktrees(undefined)).toEqual([]);
   });
 
@@ -51,9 +72,9 @@ describe('worktree status (AISDLC-1108)', () => {
       board: { queued: 0, inflight: 0, done: 0, failed: 0 },
       webhook: { state: 'off', reason: 'no secret' },
       scheduler: { state: 'off' },
-      worktrees: { count: 264, removable: 260, ceiling: 40 },
+      worktrees: { count: 264, eligible: 260, failed: 0, keptUnsaved: [], ceiling: 40 },
     } as StatusResult);
-    expect(lines).toContain('worktrees: 264 (260 removable)');
+    expect(lines.some((l) => l.startsWith('worktrees: 264 (260 still eligible'))).toBe(true);
     expect(lines.some((l) => l.startsWith('ALARM'))).toBe(true);
   });
 

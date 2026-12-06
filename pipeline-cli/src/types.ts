@@ -284,6 +284,8 @@ export interface SweepResult {
   }>;
   /** AISDLC-1108 — worktrees classed removable whose removal failed (never counted in `swept`). */
   failed?: Array<{ worktreePath: string; branch: string; reason: string }>;
+  /** AISDLC-1519 — worktrees kept because they hold unsaved work, by task id (directory name). */
+  keptUnsaved?: string[];
 }
 
 // ── Step 1 — Validate task ───────────────────────────────────────────

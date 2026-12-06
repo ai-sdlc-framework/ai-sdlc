@@ -283,8 +283,11 @@ class `healthy`, `degraded` or `down` (see `webhook`; a live pid alone is no lon
 The line after it is the reconcile scheduler (the poller of `<board>/.reconcile-wake`): `scheduler: up (pid N)`, `scheduler: STALLED (last tick <age>s ago, pid N)` when the scheduler pid is alive but the last tick is older than the stall limit (below), or `scheduler: off`. Below it, `open PRs:` lists every open PR with lane, action, reason, owner and age. The scheduler writes stdout and stderr to `<board>/log/reconcile.log`, which also receives one row per open PR per run; the same lane, action, reason, owner and `lastActionAt` fields are copied onto each row of `pr-snapshot.json`. The tick forwards to the planner only the routings new in that run. A failed action is retried once on an unchanged head; the second failure routes the PR to the planner once and the row reads `reenter (failed x2)` (AISDLC-1125).
 A `docs site pin: skipped` or `docs site pin: failed` line (AISDLC-1316) appears when the latest completed `docs-source-bump.yml` run did not update the website: `skipped` means the run was green but the site repository was not visible to `AI_SDLC_PAT`, so no bump PR was opened (the run's step summary says so); `failed` means the run failed. Each reconcile pass records the state in `<board>/docs-site-pin.json` and sends the planner one line only when the state changes to `skipped` or `failed`. No line is printed for `ok` or when no state was recorded.
 
-A `worktrees: <count> (<n> removable)` line (AISDLC-1108) gives the number of `.worktrees/*` directories and how many
-the last sweep classed removable but could not remove (written to `.git/ai-sdlc-sweep-status.json`); above the ceiling
+A `worktrees: <count> (<e> still eligible for removal, <f> last removal failed, <k> kept with unsaved work)` line (AISDLC-1108, AISDLC-1519)
+gives the registered worktrees the last sweep saw (unregistered directories are ignored by the sweep and not counted), how many it
+still classed removable, how many removals failed, and how many were kept as `keep-unsaved`; a following
+`worktrees kept (unsaved work, a person decides):` line lists those by task id. The numbers come from the last sweep's
+record in `.git/ai-sdlc-sweep-status.json`; above the ceiling
 (`hierarchy.worktrees.ceiling`, default 40) an `ALARM:` line follows. `--json` carries the same under `worktrees`.
 A `gh calls last hour` line (AISDLC-963) gives each `HIERARCHY_SESSION`'s `gh` calls in the last hour and the live remaining
 quota for the core and graphql buckets (`gh api rate_limit`, not metered). The source is `<board-dir>/gh-calls.jsonl`, one
@@ -1930,13 +1933,24 @@ directory ages supply the grace and stale rules.
 | `remove-closed` | PR CLOSED, not merged                                                                                                                           | removed |
 | `remove-no-pr`  | No PR and the directory mtime is older than the grace window                                                                                    | removed |
 | `remove-stale`  | OPEN PR whose branch head commit is older than the stale window                                                                                 | removed |
+| `keep-unsaved`  | Any removal above except `remove-merged`, when the tree has uncommitted or untracked files or the branch has commits not on origin (AISDLC-1519) | kept    |
 
-A dirty tree no longer blocks removal: the untracked paths are logged at info level, then
-`git worktree remove --force` runs and its exit code is checked. When git refuses, the sweep
-falls back to `rm -rf` plus `git worktree prune` and reports it; a removal that fails both ways
-is reported and never counted as swept. A failed PR lookup keeps the worktree. Branches (local
-and on origin) are never deleted, so a resume recreates the directory from the branch. Review
-ledgers stranded in a worktree are made recoverable before any sweep (AISDLC-966).
+A worktree is removed only when nothing is lost (AISDLC-1519). `remove-merged` removes even a
+dirty tree, because the work is on `main`. Every other removal (`remove-no-pr`, `remove-closed`,
+`remove-stale` and the cap's `remove-cap`) of a worktree with unsaved work, meaning uncommitted
+or untracked files or commits not reachable from `origin`, is `keep-unsaved` instead; when git
+cannot say, the tree counts as unsaved. The sweep never deletes a `keep-unsaved` worktree by age
+or cap; `cli-hierarchy status` lists them by task id and a person decides, and
+`/ai-sdlc:cleanup <task-id>` still removes one on request. Removal runs
+`git worktree remove --force` and checks its exit code; when git refuses, the sweep falls back
+to `rm -rf` plus `git worktree prune` and reports it; a removal that fails both ways is reported
+and never counted as swept. A failed PR lookup keeps the worktree. Branches (local and on
+origin) are never deleted, so a resume recreates the directory from the branch. Review ledgers
+stranded in a worktree are made recoverable before any sweep (AISDLC-966).
+
+**Removal log.** Every removal attempt appends one JSON line to `<board-dir>/worktree-sweep.jsonl`
+(`at`, `path`, `taskId`, `branch`, `disposition`, `unsaved`, `result`). The file is append-only
+and later sweeps never rewrite it.
 
 Windows, under `spec.hierarchy.worktrees` in `.ai-sdlc/pr-lifecycle.yaml` (base branch):
 

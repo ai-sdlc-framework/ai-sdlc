@@ -20,9 +20,18 @@
  * which left those worktrees "no PR" forever. A failed lookup leaves the
  * worktree alone; it is never treated as "no PR".
  *
- * Removal uses `git worktree remove --force` (a dirty tree no longer blocks it;
- * the untracked paths are logged), checks the exit code and falls back to
- * `rm -rf` plus `git worktree prune`. A failed removal is reported, never counted
+ * ## Unsaved work is never removed (AISDLC-1519)
+ *
+ * A removed worktree must lose nothing. Only `remove-merged` (the work is on
+ * `main`) removes a tree with uncommitted or untracked files or with commits not
+ * on origin. For every other removal such a worktree is `keep-unsaved`: the sweep
+ * never deletes it by age or cap, and `cli-hierarchy status` lists it. When git
+ * cannot say, the tree counts as unsaved. Every removal attempt appends one line
+ * to `<boardDir>/worktree-sweep.jsonl` (append-only; time, path, task id, branch,
+ * disposition, unsaved, result).
+ *
+ * Removal uses `git worktree remove --force`, checks the exit code and falls back
+ * to `rm -rf` plus `git worktree prune`. A failed removal is reported, never counted
  * as swept.
  *
  * ## Only registered worktrees are touched (AISDLC-1412)
@@ -38,6 +47,7 @@
  */
 
 import {
+  appendFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -57,6 +67,7 @@ import {
   isRemoval,
   worktreeDisposition,
   type WorktreeDisposition,
+  type WorktreeFacts,
   type WorktreeSweepConfig,
 } from './00-worktree-disposition.js';
 
@@ -90,8 +101,34 @@ export interface SweepStatusRecord {
   at: string;
   /** Worktree directories left after the sweep. */
   count: number;
-  /** Of those, how many are classed `remove-*` but could not be removed. */
-  removable: number;
+  /** Registered worktrees still classed `remove-*` after the sweep (their removal failed). */
+  eligible: number;
+  /** Removals that failed in this sweep. */
+  failed: number;
+  /** Task ids (directory names) of worktrees kept because they hold unsaved work. */
+  keptUnsaved: string[];
+}
+
+/** Append-only removal log, relative to the board directory (AISDLC-1519). */
+export const SWEEP_LOG_FILE = 'worktree-sweep.jsonl';
+
+export interface SweepLogLine {
+  at: string;
+  path: string;
+  taskId: string;
+  branch: string;
+  disposition: string;
+  unsaved: boolean;
+  result: string;
+}
+
+function appendSweepLog(boardDir: string, line: SweepLogLine): void {
+  try {
+    mkdirSync(boardDir, { recursive: true });
+    appendFileSync(join(boardDir, SWEEP_LOG_FILE), JSON.stringify(line) + '\n');
+  } catch {
+    // best-effort: a log failure never blocks the sweep
+  }
 }
 
 // ── AISDLC-493 profiling helpers ──────────────────────────────────────────
@@ -282,6 +319,31 @@ async function dirtyPaths(wt: string, runner: Runner): Promise<string[]> {
   }
 }
 
+/**
+ * The worktree holds work that exists nowhere else: uncommitted or untracked paths,
+ * or commits not reachable from any origin ref. Any git failure reads as unsaved.
+ */
+async function hasUnsaved(wt: string, runner: Runner): Promise<boolean> {
+  try {
+    const st = await runner('git', ['-C', wt, 'status', '--porcelain', '--untracked-files=all'], {
+      allowFailure: true,
+    });
+    if (st.code !== 0 || st.stdout.trim().length > 0) return true;
+    const r = await runner(
+      'git',
+      ['-C', wt, 'rev-list', '--count', 'HEAD', '--not', '--remotes=origin'],
+      {
+        allowFailure: true,
+      },
+    );
+    if (r.code !== 0) return true;
+    const n = Number(r.stdout.trim());
+    return !Number.isFinite(n) || n > 0;
+  } catch {
+    return true;
+  }
+}
+
 /** Age in ms of the branch head commit; null when git cannot say. */
 async function headAgeMs(wt: string, runner: Runner, nowMs: number): Promise<number | null> {
   try {
@@ -369,6 +431,7 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
 
   const swept: SweepResult['swept'] = [];
   const failed: NonNullable<SweepResult['failed']> = [];
+  const keptUnsaved: string[] = [];
 
   let entries: string[];
   try {
@@ -483,12 +546,55 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
   // Open-PR worktrees kept this pass, with branch-head age: the cap evicts oldest first.
   const keptOpen: Array<{ f: (typeof found)[number]; headAge: number }> = [];
 
+  /** Log the untracked paths, remove, append one removal-log line; warns on failure or fallback. */
+  const attempt = async (
+    f: (typeof found)[number],
+    disposition: WorktreeDisposition,
+    unsaved: boolean,
+  ): Promise<Removal> => {
+    const { entry, wt, branch } = f;
+    const dirty = await dirtyPaths(wt, runner);
+    if (dirty.length > 0) {
+      log.info(
+        `[step-0-sweep] ${branch}: removing ${disposition} worktree with ${dirty.length} untracked or modified path(s) at ${wt}: ${dirty.slice(0, 20).join(', ')}${dirty.length > 20 ? ', ...' : ''}`,
+      );
+    }
+    const removal = await removeWorktree(wt, opts.workDir, runner);
+    appendSweepLog(boardDir, {
+      at: new Date(nowMs).toISOString(),
+      path: wt,
+      taskId: entry,
+      branch,
+      disposition,
+      unsaved,
+      result: removal.ok
+        ? removal.fallback
+          ? 'removed (rm -rf fallback)'
+          : 'removed'
+        : `failed: ${removal.reason}`,
+    });
+    if (!removal.ok) {
+      log.warn(`[step-0-sweep] ${branch}: removal FAILED at ${wt}: ${removal.reason}`);
+    } else if (removal.fallback) {
+      log.warn(
+        `[step-0-sweep] ${branch}: git refused the removal; fell back to rm -rf + git worktree prune at ${wt}`,
+      );
+    }
+    return removal;
+  };
+
   const sweepOne = async (
     f: (typeof found)[number],
     disposition: WorktreeDisposition,
     mergedAt: string | null,
   ): Promise<void> => {
     const { entry, wt, branch } = f;
+    // Cap eviction never takes unsaved work (AISDLC-1519).
+    if (await hasUnsaved(wt, runner)) {
+      log.info(`[step-0-sweep] ${branch}: keep-unsaved at ${wt}; not evicted by the cap`);
+      keptUnsaved.push(entry);
+      return;
+    }
     if (opts.dryRun) {
       swept.push({
         worktreePath: wt,
@@ -499,24 +605,12 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
       });
       return;
     }
-    const dirty = await dirtyPaths(wt, runner);
-    if (dirty.length > 0) {
-      log.info(
-        `[step-0-sweep] ${branch}: removing ${disposition} worktree with ${dirty.length} untracked or modified path(s) at ${wt}: ${dirty.slice(0, 20).join(', ')}${dirty.length > 20 ? ', ...' : ''}`,
-      );
-    }
-    const removal = await removeWorktree(wt, opts.workDir, runner);
+    const removal = await attempt(f, disposition, false);
     if (!removal.ok) {
-      log.warn(`[step-0-sweep] ${branch}: removal FAILED at ${wt}: ${removal.reason}`);
       failed.push({ worktreePath: wt, branch, reason: removal.reason });
       return;
     }
     count--;
-    if (removal.fallback) {
-      log.warn(
-        `[step-0-sweep] ${branch}: git refused the removal; fell back to rm -rf + git worktree prune at ${wt}`,
-      );
-    }
     swept.push({
       worktreePath: wt,
       branch,
@@ -538,16 +632,24 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
         : null;
     const mergedAt = info.mergedAt;
     const headAge = prState === 'OPEN' ? await headAgeMs(wt, runner, nowMs) : null;
-    const disposition: WorktreeDisposition = worktreeDisposition(
-      {
-        onBoardInflight: f.inflight,
-        sentinelAgeMs: f.sentinelAgeMs,
-        dirAgeMs: f.dirAgeMs,
-        prState,
-        headAgeMs: headAge,
-      },
-      config,
-    );
+    const facts: WorktreeFacts = {
+      onBoardInflight: f.inflight,
+      sentinelAgeMs: f.sentinelAgeMs,
+      dirAgeMs: f.dirAgeMs,
+      prState,
+      headAgeMs: headAge,
+    };
+    let disposition: WorktreeDisposition = worktreeDisposition(facts, config);
+    // Only a non-merged removal can lose work, so only it reads the unsaved fact.
+    let unsaved = false;
+    if (isRemoval(disposition) && disposition !== 'remove-merged') {
+      unsaved = await hasUnsaved(wt, runner);
+      if (unsaved) {
+        disposition = worktreeDisposition({ ...facts, unsaved }, config);
+        log.info(`[step-0-sweep] ${branch}: ${disposition} at ${wt}; not removed`);
+        keptUnsaved.push(entry);
+      }
+    }
     if (disposition === 'keep-open-pr') keptOpen.push({ f, headAge: headAge ?? 0 });
     if (!isRemoval(disposition)) continue;
     if (opts.dryRun) {
@@ -561,24 +663,12 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
       continue;
     }
 
-    const dirty = await dirtyPaths(wt, runner);
-    if (dirty.length > 0) {
-      log.info(
-        `[step-0-sweep] ${branch}: removing ${disposition} worktree with ${dirty.length} untracked or modified path(s) at ${wt}: ${dirty.slice(0, 20).join(', ')}${dirty.length > 20 ? ', ...' : ''}`,
-      );
-    }
-    const removal = await removeWorktree(wt, opts.workDir, runner);
+    const removal = await attempt(f, disposition, unsaved);
     if (!removal.ok) {
-      log.warn(`[step-0-sweep] ${branch}: removal FAILED at ${wt}: ${removal.reason}`);
       failed.push({ worktreePath: wt, branch, reason: removal.reason });
       continue;
     }
     count--;
-    if (removal.fallback) {
-      log.warn(
-        `[step-0-sweep] ${branch}: git refused the removal; fell back to rm -rf + git worktree prune at ${wt}`,
-      );
-    }
 
     // AISDLC-493 — populate dispatch→merge profiling fields (merged only, best-effort).
     const taskIdLower = entry.toLowerCase();
@@ -630,7 +720,9 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
       const record: SweepStatusRecord = {
         at: new Date(nowMs).toISOString(),
         count,
-        removable: failed.length,
+        eligible: failed.length,
+        failed: failed.length,
+        keptUnsaved,
       };
       // Under .git so it is never an untracked file in the parent (Step 0.5 would stop on it).
       const p = join(opts.workDir, SWEEP_STATUS_FILE);
@@ -640,7 +732,11 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
     }
   }
 
-  return failed.length > 0 ? { swept, failed } : { swept };
+  return {
+    swept,
+    ...(failed.length > 0 ? { failed } : {}),
+    ...(keptUnsaved.length > 0 ? { keptUnsaved } : {}),
+  };
 }
 
 /** Tick counter for `hierarchy.worktrees.sweepEveryTicks`; each tick is its own process. */
