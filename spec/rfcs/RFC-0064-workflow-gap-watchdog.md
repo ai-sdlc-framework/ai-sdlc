@@ -1,0 +1,379 @@
+---
+id: RFC-0064
+title: Workflow gap watchdog, a fallback that does not run inside what it watches
+status: Draft
+lifecycle: Draft
+author: 'Dominique Legault'
+created: 2026-12-06
+updated: 2026-12-06
+targetSpecVersion: v1alpha1
+requires: []
+assumes: [RFC-0051, RFC-0054, RFC-0058, RFC-0059]
+runtimeEvidence: []
+requiresDocs:
+  - operator-runbook
+---
+
+# RFC-0064: Workflow gap watchdog, a fallback that does not run inside what it watches
+
+**Status:** Draft
+**Lifecycle:** Draft
+**Author:** Dominique Legault
+**Created:** 2026-12-06
+**Updated:** 2026-12-06
+**Target Spec Version:** v1alpha1
+
+> Draft from the operator's direction of 2026-12-06, given in the planner session after a
+> dispatch stall of about 68 hours: "develop a loop and possibly a dynamic workflow that
+> will mirror the existing workflow, notice the gaps in our workflow and patch them so
+> nothing gets dropped between the chairs ... one single gap can stop the workflow from
+> running smoothly and there isn't anything there to fall back on when it does. This is
+> that fallback." The operator also proposed a periodic restart of the hierarchy as a
+> stopgap while root causes are fixed. The facts below come from five read-only
+> investigations of `main` and of the board state on 2026-12-06; inferences are marked.
+> The six Open Questions are unresolved and are walked with the operator one at a time
+> through the decision rubric.
+
+## Summary
+
+The session hierarchy (planner, dispatch host, executors, reconcile scheduler, webhook
+forwarder) already has about fifteen detectors and repairers. Between 2026-12-03 and
+2026-12-06 ten failures got past them. The investigations found one pattern behind most
+of them: **each safety net runs inside the component it is meant to catch, or reports
+through it.** Checks run inside the tick; reports are delivered by the dispatch host; the
+only watcher of the host waits for a condition that only a tick can create; every notice
+ends at the planner session, including notices about items the planner itself holds.
+
+The specific defects are filed as tasks (AISDLC-1507, AISDLC-1514 to AISDLC-1519). This
+RFC proposes what no single task can provide:
+
+1. a **hand-off table**: one declared list of every hand-off in the workflow, with its
+   marker, its owner, how long it may sit and its fallback;
+2. a **gap watchdog** that runs outside the tick, the host and the scheduler, checks every
+   row of the table and the liveness of every component, and keeps its own record;
+3. **three outcomes** for each gap: a known safe repair, a pushed report, or an escalation
+   that is re-raised until closed;
+4. a **channel above the planner** for gaps the planner cannot receive or is itself holding;
+5. a **planner loop** that reads the watchdog's report, handles gaps that need judgment and
+   files an automation task for each new kind of gap;
+6. a **scheduled restart** of the hierarchy as a stopgap, in the one form the evidence
+   shows to be safe.
+
+## Motivation
+
+### The failures of 2026-12-03 to 2026-12-06
+
+| # | Failure | Why nothing caught it |
+|---|---------|-----------------------|
+| a | The dispatch host session changed directory into `.worktrees/aisdlc-1499`; every host tick was refused for about 68 hours | The tick resolves the board from the working directory; the tick-failure escalation makes the same call and failed the same way. The heartbeat recorded `failing`, shown only by `status` (AISDLC-1514) |
+| b | The scheduler fallback ran no ticks for the same period although the scheduler process was alive | The fallback fires only when the queue is non-empty (`host-liveness.ts:115-117`); briefs enter the queue only inside a tick (`dispatch-loop.ts:1184`). The last queued task was claimed at 20:52Z on 12-03 and the fallback then did nothing. Twelve briefs written on 12-04 waited until the host was restarted |
+| c | The webhook forwarder was broken by an orphaned hook (6,892 failed deliveries) | The health check and its repair run only inside the tick (AISDLC-1516) |
+| d | A done verdict left a claim holding the only executor slot for 69 hours | The reaper skips a claim that has a verdict; drain-stall needs an idle executor (AISDLC-1518) |
+| e | A reenter was lost without a report | It lost the reconcile lock race and is never retried (AISDLC-1518) |
+| f | Reenter lines ran on another project's dispatch host | One plugin store per machine; the reenter queue has a fixed key that any host drains without checking the sender (AISDLC-1517) |
+| g | A usage-limit stop moved AISDLC-1406 to `failed/`; it never resumed, and its worktree with about 20 uncommitted files was removed | The verdict named no cause, so it was escalated once and never re-raised (AISDLC-1515); the sweep force-removes a failed task's worktree after 6 hours (AISDLC-1519). The removal time is inferred; no log survives |
+| h | `judgment: DOWN` since 12-03 | Computed only inside `status`; nothing else reads it |
+| i | PR #3299 held for the planner for 49 hours | Repeat notices go only to the planner, the session holding it; nothing escalates above the planner |
+| j | Executor cap 0 from load headroom, no report | The cap is shown only by `status`; spawn returns silently |
+
+Two further findings are not failures of one hand-off but of the system over time:
+
+- **State goes stale and only a restart clears it.** The host's working directory, the
+  scheduler process (started 2026-11-30, older than the build on disk; a stale scheduler
+  killed executors in AISDLC-1272) and the webhook receiver are reset only by
+  `cli-hierarchy restart --all` or a full `down`. `up` and a single-session restart leave
+  the scheduler and the receiver running.
+- **Disk state grows without bound.** `reconcile.log` is 377 MB; the board holds 6,652
+  escalation files, 1,110 handoff files and 412 session files; 430 local `ai-sdlc/*`
+  branches exist, 428 with no worktree.
+
+### Single points of failure
+
+1. **The dispatch host session**: the only delivery path for wakes, tick reports and
+   escalations.
+2. **The reconcile scheduler**: the only watcher of the host. Nothing restarts it; its tick
+   output is discarded (`cli/dispatch.ts:655`).
+3. **The planner session**: every notifier ends there (`planner-notify.ts:89-95` throws
+   with no running planner), and it shares the subscription quota with the executors.
+4. **A person running `status`**: judgment liveness, the executor cap, held-for-planner and
+   scheduler stall are pull-only.
+5. **The tick**: it hosts the webhook, drain-stall, stuck-PR, canary and sweep checks.
+
+Fallbacks that exist on paper are not running: the desktop stall notice
+(`stall-notice.ts`) has no installed job, and the 30-minute planner wake kept by DEC-0401
+is not scheduled (the planner session is launched with the scheduling tools disallowed).
+
+### Decisions this RFC must respect
+
+- **DEC-0392** (event-driven liveness): no claim is restarted from zero on elapsed time.
+  This RFC watches whether components are alive and reports items by age; it does not
+  reap a claim by age. The scheduler's host-watch is already a timer of this kind
+  (AISDLC-1096).
+- **DEC-0401** (planner wake): "The wake stays; every gap it catches by hand is filed as an
+  automation task; the job is deleted only once consecutive wakes find nothing." Its
+  timebox expires 2026-12-08T17:37Z. See OQ-5.
+- **DEC-0455**: session rotation is done only by each session's hooks module.
+- **DEC-0211, DEC-0263**: dispatch may restart executors whose state is unknown or idle.
+- Operator ruling of 2026-10-28: a full `down` is an operator action from outside the
+  roster. Operator requirement in AISDLC-1448: no unrecorded state is lost to a clear or
+  restart.
+
+## Goals
+
+1. Every hand-off in the workflow is declared once, with an owner and a fallback; adding a
+   workflow step without a row fails a check.
+2. No single component's failure stops detection: the watcher of each component does not
+   depend on that component, and the watchdog itself is watched.
+3. Every detected gap ends in a repair, a pushed report or a standing escalation; none
+   ends in a line that only a manual `status` shows.
+4. A gap the planner cannot receive, or holds itself, reaches the operator.
+5. Every repair and every removal is recorded in an append-only log.
+6. The stopgap restart, if adopted, never loses running work or unrecorded state.
+
+## Non-Goals
+
+- Replacing the fixes in AISDLC-1507 and AISDLC-1514 to AISDLC-1519; a gap that can be
+  deleted at its source is deleted there, not watched (five-step algorithm, DEC-0090).
+- Restarting a claim from zero by age (DEC-0392).
+- Flow KPIs and accountability for throughput, which the Draft flow-KPI RFC (PR #3299)
+  covers. That draft gives operator-dispatch a model as KPI owner; how its mitigations and
+  this RFC's repairs share one catalogue is noted under OQ-2.
+- Multi-machine scheduling (RFC-0060).
+
+## Proposal
+
+### The hand-off table
+
+A single declared table (code, not prose) lists each hand-off. The watchdog, `status` and
+the docs are generated from or checked against it.
+
+| Hand-off | Marker | Owner | Pending when | Fallback today |
+|----------|--------|-------|--------------|----------------|
+| Brief to queue | `briefs/*.md` not summarised | tick | a brief exists with tasks not on the board | none (failure b) |
+| Queue to claim | `queue/<id>.dispatch.json` | tick, executor | queued work, free cap | scheduler host-watch; drain-stall |
+| Claim to verdict | `inflight/<id>.state.json` | executor | claim with no live executor, or with a verdict already written | idle-with-claim reap; pane-exited; none for a claim with a verdict (failure d) |
+| Verdict to dispatch | `done/` or `failed/` verdict | host | verdict not consumed | verdict watch |
+| Failed verdict to retry or escalation | `failed/<id>` | host, planner | failed with a requeueable cause, or escalated and unanswered | one escalation, never re-raised (failure g) |
+| PR to merge | `landing/<pr>.json` | reconcile | open PR with no progress | reconcile route, aging |
+| PR held for planner | landing record `route-to-planner` | planner | held beyond its limit | repeat notice to the same planner (failure i) |
+| Merge to landed | `landed` message or reconcile pass | reconcile | merged PR, task not completed on `main` | reconcile pass |
+| Control line (reenter) | sent record, reply | host | sent with no result reply | none (failure e) |
+| Escalation to answer | `escalations/*.json` | planner, operator | unanswered beyond its limit | none |
+| Worktree to removal | sweep disposition | tick | eligible and not removed; kept for unsaved work | tick sweep |
+| Component liveness | host tick time, scheduler pid and build, webhook deliveries, judgment records, executor cap | each component | stale, dead, old build, failing, cap 0 with queued work | host-watch for the host only |
+| Disk growth | log and board directory sizes | none | above a declared size | none |
+
+Per-row time limits are OQ-4.
+
+### The gap watchdog
+
+A small deterministic process, with no model, started by the operating system's job
+scheduler and not by the host, the tick or the scheduler. It:
+
+- takes the board directory as an explicit argument and never resolves it from a working
+  directory;
+- on each run evaluates every row of the table and writes one report file
+  (`watchdog-report.json`) and an append-only `watchdog.jsonl`;
+- treats "any row pending" as the trigger for a fallback tick, replacing the
+  queue-only condition in `host-liveness.ts`;
+- records its own run time; the tick and `status` read that time and report a stale
+  watchdog, so each of the two watches the other.
+
+Where it runs is OQ-1. Whether one instance serves one repository or the machine is OQ-6.
+
+### Outcomes
+
+Each gap kind maps to exactly one of:
+
+1. **Repair**: a named, idempotent action from a closed catalogue (run a fallback tick;
+   requeue a claim whose executor is gone; rebuild the webhook forwarder; restart a session
+   whose module reports `failing`; retry a control line that lost a lock). Every repair is
+   logged and reported after the fact.
+2. **Report**: one pushed message to the planner per distinct gap, repeated on a declared
+   interval while the gap stays open. Pane text and `status` lines are not reports.
+3. **Escalation**: a decision-catalog entry or escalation file that is re-raised until it
+   is answered, and that moves to the channel above the planner when the planner is the
+   holder, is not running, or has not acted within the row's limit.
+
+Which gap kinds may be repaired without a person is OQ-2.
+
+### The channel above the planner
+
+A delivery path that does not depend on any hierarchy session or on the subscription
+quota. Candidates and the choice are OQ-3. The installed-but-unused `stall-notice` code
+and the launchd installer of the webhook forwarder are the existing pieces.
+
+### The planner loop
+
+A recurring wake of the planner that reads `watchdog-report.json`, handles the gaps
+marked as needing judgment, and files one automation task for each gap kind the watchdog
+does not yet know. It is the DEC-0401 wake with a defined input, so a wake with an empty
+report costs almost nothing. Its relation to DEC-0401 and its cadence are OQ-5.
+
+### Scheduled restart (stopgap)
+
+Evidence for: the stall of 12-03 ended when the dispatch session was restarted; a daily
+restart would have bounded it at 24 hours, cleared the orphaned hook and replaced the
+stale scheduler build. Evidence against an unqualified restart: five past incidents were
+caused by restarts (AISDLC-1106, AISDLC-1150, AISDLC-1448, AISDLC-1258, AISDLC-1340, all
+since guarded), and `down` followed by `up` kills running work and appears to requeue a
+task that already has a verdict (inferred from `down.ts:171-173`).
+
+The proposed form: `cli-hierarchy restart --all`, launched from the repository root by
+the operating system's job scheduler, which keeps inflight claims, waits for busy
+executors at a task boundary, and writes handoffs. Two gaps in that form need closing
+first: it can fail when dispatch is busy, and it leaves the planner alone. It would not
+have fixed the stuck claim (d) or the judgment signal (h). No decision on `main` rules
+for or against a scheduled restart; it is OQ-2's concern as a repair that acts without a
+person, and its cadence is OQ-4's.
+
+## Design Details
+
+### Schema Changes
+
+- A hand-off table module in `pipeline-cli` (row id, marker reader, owner, limit,
+  outcome, repair id).
+- Board files: `watchdog-report.json` (latest), `watchdog.jsonl` (append-only),
+  `worktree-sweep.jsonl` (from AISDLC-1519).
+- Configuration for limits and the upper channel under `.ai-sdlc/`, shape decided with
+  OQ-3 and OQ-4.
+
+### Behavioral Changes
+
+- The fallback tick fires on any pending hand-off, not only on a non-empty queue.
+- `judgment`, executor cap, held-for-planner and scheduler stall become pushed reports.
+- Escalations are re-raised until answered.
+- `cli-hierarchy status --check` exits non-zero on any open gap.
+
+### Migration Path
+
+Phase 1 ships the table and the watchdog in report-only mode beside the existing
+detectors. Existing detectors that the table makes redundant are deleted in a later
+phase, each with the evidence that its row covers it.
+
+## Backward Compatibility
+
+Adopters without the watchdog job installed keep today's behaviour; `doctor` reports the
+missing job. No existing board file changes shape.
+
+## Alternatives Considered
+
+### Alternative 1: Fix each defect and add no watchdog
+
+The filed tasks close this week's defects. The pattern remains: the next defect in the
+host or the tick again disables the checks that would report it.
+
+### Alternative 2: Extend the reconcile scheduler
+
+The scheduler already watches the host. It is itself unwatched, runs for days on the
+build it started with, and discards its tick output. Extending it keeps a single watcher.
+Kept as an option under OQ-1.
+
+### Alternative 3: A model session as the watchdog
+
+A recurring model loop can notice anything, but it spends the subscription budget, stops
+at a usage limit (the cause of failure g) and depends on a session staying alive. The
+proposal uses a model only for judgment, on the output of deterministic code.
+
+### Alternative 4: Periodic restart only
+
+Bounds some failures at the restart interval and fixes none; it does not touch a stuck
+claim, a lost control line, a held PR or lost work, and restarts have caused incidents.
+Proposed as a stopgap, not as the fallback.
+
+## Implementation Plan
+
+1. Hand-off table and checker, report-only; `status` reads the report.
+2. Operating-system job, own log, mutual staleness check with the tick.
+3. Fallback tick on any pending hand-off; pushed reports for the four pull-only signals.
+4. Repair catalogue (per OQ-2); re-raised escalations; upper channel (per OQ-3).
+5. Planner loop on the report (per OQ-5).
+6. Scheduled restart, if decided; disk-growth limits; deletion of redundant detectors.
+7. Operator runbook and `doctor` check.
+
+Phase tasks are filed after the Open Questions are resolved and this RFC is signed off.
+
+## Assumptions
+
+- The harness re-reads the plugin store from disk across processes (inferred from failure
+  f; the test required by AISDLC-1517 settles it).
+- The ticks between 20:03Z and 20:52Z on 2026-12-03 were the scheduler's fallback
+  (inferred from their 2-minute rhythm; the record was overwritten).
+- AISDLC-1406's worktree was removed by the tick sweep between 2026-11-30 and 2026-12-03
+  (inferred; no removal log exists).
+
+## Context
+
+No knowledge entries matched (`cli-context query "workflow gap watchdog fallback tick
+host liveness"`, `"plugin store shared key cross project hierarchy reenter queue"`,
+`"worktree sweep removes failed task uncommitted work"`). Sources: the planner session
+of 2026-12-06 and its five read-only investigations; decision records DEC-0392, DEC-0401,
+DEC-0455, DEC-0211, DEC-0263; tasks AISDLC-1096, AISDLC-1272, AISDLC-1507, AISDLC-1514 to
+AISDLC-1519.
+
+## Open Questions
+
+### OQ-1: Where the watchdog runs
+
+Open: (a) a job of the operating system's scheduler (launchd on macOS, cron or a systemd
+timer elsewhere), installed by `cli-hierarchy up` and checked by `doctor`; (b) inside the
+reconcile scheduler, with a separate small job that only checks the scheduler is alive and
+current; (c) a recurring loop in a model session. Also open: how adopters on other
+platforms and in CI-only setups get it.
+
+### OQ-2: Which gaps the watchdog may repair without a person
+
+Open: (a) report-only, every repair is a person's or the planner's; (b) a closed catalogue
+of idempotent repairs that never discard work (fallback tick, requeue of a claim with no
+executor, forwarder rebuild, retry of a lock-refused control line), everything else
+reported; (c) the catalogue plus session restarts and the scheduled `restart --all`.
+Also open: whether the repair catalogue and the mitigation catalogue of the Draft
+flow-KPI RFC (PR #3299) are one list with one owner.
+
+### OQ-3: The channel above the planner
+
+Open: (a) a desktop notification on the operator's machine; (b) a message to a chat or
+mail destination the operator configures; (c) a GitHub issue or a comment on a standing
+issue; (d) a combination by severity. Also open: what is sent there (only gaps the
+planner cannot receive or holds itself, or every escalation past its limit), and how an
+adopter with several operators routes it.
+
+### OQ-4: Time limits per hand-off
+
+Each row needs a limit after which it is a gap, and a repeat interval for its report.
+Open: (a) one default for all rows; (b) a limit per row with shipped defaults and
+per-repository overrides; (c) limits derived from observed durations. Also open: the
+hour and frequency of the scheduled restart if OQ-2 allows it, and whether a held PR that
+is expected to wait (an RFC draft with no task id) can be marked as such with an expiry.
+
+### OQ-5: The planner loop and DEC-0401
+
+DEC-0401 keeps a 30-minute planner wake until consecutive wakes find nothing; its timebox
+expires 2026-12-08T17:37Z, the wake is not scheduled today, and the planner is launched
+without scheduling tools. Open: (a) the wake becomes this RFC's planner loop, driven by
+the watchdog report and woken only when the report has an item for the planner; (b) the
+wake stays on a fixed cadence beside the watchdog until the watchdog has run clean for a
+set period; (c) the wake is retired when the watchdog ships. Also open: who starts the
+loop, since a session-scheduled job dies with its session.
+
+### OQ-6: One watchdog per repository or per machine
+
+Several projects run hierarchies on one machine and share its load, its plugin store and
+its subscription quota (failures f and j crossed project lines). Open: (a) one watchdog
+per repository, each blind to the others; (b) one per machine that reads every board it
+is told about and can see cross-project causes (load, shared store, quota); (c) one per
+repository plus a small machine-level check for the shared resources.
+
+## Sign-Off
+
+Not started. Engineering and Operator sign after the Open Questions are resolved.
+
+## Revision History
+
+- 2026-12-06: Draft v0.1 from the operator's direction and five read-only investigations.
+
+## References
+
+- `docs/operations/cli-hierarchy.md`
+- `pipeline-cli/src/hierarchy/host-liveness.ts`, `pipeline-cli/src/steps/00-worktree-disposition.ts`, `ai-sdlc-plugin/hooks/hierarchy/dispatch.ts`
+- RFC-0051, RFC-0054, RFC-0058, RFC-0059
