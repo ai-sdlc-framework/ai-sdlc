@@ -399,6 +399,32 @@ issue; (d) a combination by severity. Also open: what is sent there (only gaps t
 planner cannot receive or holds itself, or every escalation past its limit), and how an
 adopter with several operators routes it.
 
+**Resolution (2026-12-06, full rubric, operator):** **A desktop notification always, plus
+a chat webhook when one is configured.** Both paths carry the same message, with no
+severity levels; nothing is posted to GitHub. The webhook URL is a secret read from the
+environment, not from a committed file. What is sent: only an escalation where the
+planner is the holder, is not running, or has not acted within the row's limit, repeated
+every 60 minutes while it stays open; not every report. Several operators share one
+destination per repository; routing per person is not built. Rejected: (a) a desktop
+notification only (it reaches only a person at the machine), a webhook only (no channel
+at all until one is configured), and (c) a GitHub issue or comment (it spends the GitHub
+REST quota, which ran out on 2026-11-27, DEC-0445). Letting the dispatch session's model
+decide what reaches the operator is ruled out because the channel must not depend on a
+hierarchy session or on the subscription quota. **Counter-argument:** a second path is
+more to configure and keep secret for a channel that should almost never fire, and the
+desktop notification alone works with no setup. The pick survives because the cases this
+channel exists for are the ones where nobody is at the machine, and with no webhook set
+it is the desktop notification alone, so it costs nothing until one is configured.
+**Check:** the assumption that a desktop notification alone does not reach the operator
+soon enough when away from the machine; it is falsified if the operator reports seeing
+those notifications within the hour. **Substantive gaps surfaced:** a failed webhook post
+(bad URL, no network) would be silent, so the watchdog logs each send result in
+`watchdog.jsonl`, the desktop notification still fires, and `status` shows the last
+failed send; the sender and the destination setting are implementation tasks of this
+RFC, and the security reviewer reads the task that adds the webhook secret.
+**Evidence:** planner session ledger `rfc0064-OQ-3/ledger.json` (checker passed; a session
+artifact, not committed).
+
 ### OQ-4: Time limits per hand-off
 
 Each row needs a limit after which it is a gap, and a repeat interval for its report.
