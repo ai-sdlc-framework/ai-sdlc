@@ -1,8 +1,8 @@
 ---
 id: RFC-0064
 title: Workflow gap watchdog, a fallback that does not run inside what it watches
-status: Draft
-lifecycle: Draft
+status: Signed Off
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-06
 updated: 2026-12-06
@@ -16,8 +16,8 @@ requiresDocs:
 
 # RFC-0064: Workflow gap watchdog, a fallback that does not run inside what it watches
 
-**Status:** Draft
-**Lifecycle:** Draft
+**Status:** Signed Off, Engineering + Operator (v0.2, 2026-12-06): all six Open Questions resolved by operator walkthrough through the decision rubric. OQ-1: the watchdog is its own launchd job per repository, every 30 seconds. OQ-2: a closed catalogue of four repairs, restarts on a bad liveness signal and a daily `restart --all` as a stopgap; the repair catalogue and the RFC-0063 mitigation list stay two lists, and the requeue repair pauses under a board hold. OQ-3: a desktop notification always, plus a chat webhook when configured. OQ-4: a limit per row set by rule, the restart at 05:00 local, and `pr-hold --until` for a PR expected to wait. OQ-5: the planner loop is driven by the watchdog report. OQ-6: one watchdog per repository.
+**Lifecycle:** Signed Off (Engineering + Operator, 2026-12-06; Product and Design pending)
 **Author:** Dominique Legault
 **Created:** 2026-12-06
 **Updated:** 2026-12-06
@@ -296,10 +296,12 @@ Proposed as a stopgap, not as the fallback.
 4. Repair catalogue (per OQ-2); re-raised escalations; upper channel (per OQ-3).
 5. Planner loop on the report (per OQ-5), with a watchdog-to-planner delivery that
    confirms receipt; a decision superseding DEC-0401 when this RFC is accepted.
-6. Scheduled restart, if decided; disk-growth limits; deletion of redundant detectors.
+6. Scheduled restart (AISDLC-1520 to AISDLC-1522); disk-growth limits; deletion of redundant
+   detectors.
 7. Operator runbook and `doctor` check.
 
-Phase tasks are filed after the Open Questions are resolved and this RFC is signed off.
+Phase tasks are filed from AISDLC-1523 onward (2026-12-06), after the Open Questions were
+resolved and this RFC was signed off.
 
 ## Assumptions
 
@@ -608,11 +610,30 @@ implementation task of this RFC. **Evidence:** planner session ledger
 
 ## Sign-Off
 
-Not started. Engineering and Operator sign after the Open Questions are resolved.
+| Role | Owner | Status | Date |
+|---|---|---|---|
+| Engineering | Dominique Legault | ✅ Signed (six OQs resolved through the full rubric; the watchdog is deterministic code started by the operating system, outside every component it watches) | 2026-12-06 |
+| Operator | Dominique Legault | ✅ Signed (every resolution answered by the operator and recorded under its question with its Check; repairs are a closed catalogue and a full teardown stays an operator action) | 2026-12-06 |
+| Product | | pending | |
+| Design | | pending | |
 
 ## Revision History
 
 - 2026-12-06: Draft v0.1 from the operator's direction and five read-only investigations.
+- 2026-12-06: v0.2, Signed Off (Engineering + Operator). All six Open Questions resolved by
+  operator walkthrough through the decision rubric; each resolution is under its question.
+  - OQ-1: own launchd job per repository, every 30 seconds.
+  - OQ-2: closed catalogue of four repairs, restarts on a bad liveness signal, daily
+    `restart --all` as a stopgap; two catalogues with two owners, and the requeue repair
+    pauses under a board hold.
+  - OQ-3: desktop notification always, chat webhook when configured, nothing to GitHub.
+  - OQ-4: restart once a day at 05:00 local in this repository; a limit per row set by rule;
+    `pr-hold --until` marks a PR expected to wait.
+  - OQ-5: the planner loop is driven by the watchdog report; DEC-0401 is superseded on
+    acceptance.
+  - OQ-6: one watchdog per repository.
+  - Wording aligned with the resolutions: the Outcomes repair list, `stall-notice`, and the
+    limit keys.
 
 ## References
 
