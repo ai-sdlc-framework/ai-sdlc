@@ -328,6 +328,33 @@ reconcile scheduler, with a separate small job that only checks the scheduler is
 current; (c) a recurring loop in a model session. Also open: how adopters on other
 platforms and in CI-only setups get it.
 
+**Resolution (2026-12-06, full rubric, operator):** **(a) An operating-system job of its
+own.** A launchd job on macOS, one per repository, built the way the webhook forwarder's
+installer is, with the board directory as an absolute path; `cli-hierarchy up` installs
+it, `cli-hierarchy down` removes it and `doctor` reports a missing job. It runs every 30
+seconds, the host tick interval, so the 90-second limit of OQ-4 is seen within one run.
+On a platform without launchd the command prints the line to schedule and exits 0, as
+AISDLC-1522 does for the restart job. A setup with no hierarchy sessions (CI only) has
+nothing to watch and gets nothing; an install path for systemd or cron is filed when an
+adopter on such a platform asks. Rejected: (b) inside the reconcile scheduler with a
+small liveness job (the checks would run in a process that nothing restarts, and it
+needs an operating-system job too, so the platform gap is the same), and (c) a loop in a
+model session (every run is a model turn on the subscription the executors share, and it
+stops at a usage limit). A watchdog off the machine, such as a scheduled workflow, is
+ruled out because the board directory is local to the checkout. **Counter-argument:**
+launchd exists only on macOS, so an adopter on Linux gets a printed command and no
+watchdog until they schedule it, while the reconcile scheduler runs wherever the
+hierarchy runs. The pick survives because (b) needs an operating-system job as well, the
+scheduler is started only by `up` and `restart`, nothing restarts it, and its fallback
+tick output is discarded. **Check:** the assumption that a run every 30 seconds is cheap
+enough to leave on; it is falsified when the watchdog log shows runs that take over 5
+seconds, or a run still going when the next one starts. **Substantive gaps surfaced:** a
+job that is never installed or is unloaded is silent, so the tick and `status` read the
+watchdog's last run time and report a stale watchdog, and `doctor` reports a missing
+job; the watchdog, its installer and the `doctor` check are implementation tasks of this
+RFC. Per repository or per machine is OQ-6. **Evidence:** planner session ledger
+`rfc0064-OQ-1/ledger.json` (checker passed; a session artifact, not committed).
+
 ### OQ-2: Which gaps the watchdog may repair without a person
 
 Open: (a) report-only, every repair is a person's or the planner's; (b) a closed catalogue
