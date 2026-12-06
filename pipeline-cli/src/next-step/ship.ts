@@ -29,6 +29,7 @@ import { writeVerdictFile } from '../cli/execute.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { decidePrDraft } from '../hierarchy/mark-ready.js';
 import { detectDraftPrForBranch } from '../steps/03-setup-worktree.js';
+import { tryResolveFile } from '../steps/11-late-rebase.js';
 import { findTaskFile } from '../steps/01-validate.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 import { buildFinalSummary } from '../steps/10-finalize.js';
@@ -206,11 +207,32 @@ export async function preSignRebase(
       };
     }
   }
-  const rb = await ctx.runner('git', ['rebase', `origin/${target}`], {
+  let rb = await ctx.runner('git', ['rebase', `origin/${target}`], {
     cwd: wt,
     allowFailure: true,
     timeout: 120_000,
   });
+  // AISDLC-1511: reuse the late-rebase mechanical resolvers per conflicted file, then
+  // continue the same rebase (still one rebase per run). Bounded by one pass per commit.
+  for (let pass = 0; rb.code !== 0 && pass < 50; pass++) {
+    const pendingConflicts = await ctx.runner('git', ['diff', '--name-only', '--diff-filter=U'], {
+      cwd: wt,
+      allowFailure: true,
+    });
+    const pendingFiles = pendingConflicts.stdout
+      .split('\n')
+      .map((f) => f.trim())
+      .filter((f) => f !== '');
+    if (pendingFiles.length === 0 || !pendingFiles.every((f) => tryResolveFile(f, wt))) break;
+    for (const f of pendingFiles) {
+      await ctx.runner('git', ['add', '--', f], { cwd: wt, allowFailure: true });
+    }
+    rb = await ctx.runner('git', ['-c', 'core.editor=true', 'rebase', '--continue'], {
+      cwd: wt,
+      allowFailure: true,
+      timeout: 120_000,
+    });
+  }
   if (rb.code !== 0) {
     const conflicted = await ctx.runner('git', ['diff', '--name-only', '--diff-filter=U'], {
       cwd: wt,
