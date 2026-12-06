@@ -11,7 +11,7 @@ dependencies: []
 references:
   - pipeline-cli/src/cli/dispatch.ts
   - pipeline-cli/src/hierarchy/dispatch-caller.ts
-  - pipeline-cli/src/hierarchy/open-pr-limit.ts
+  - pipeline-cli/src/hierarchy/reconcile-lock.ts
   - docs/operations/cli-hierarchy.md
 ---
 

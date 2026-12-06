@@ -9,8 +9,7 @@ labels:
   - deletion
 dependencies: []
 references:
-  - pipeline-cli/src/hierarchy/open-pr-limit.ts
-  - pipeline-cli/src/hierarchy/park.ts
+  - pipeline-cli/src/hierarchy/reconcile-lock.ts
   - pipeline-cli/src/hierarchy/ephemeral-tick.ts
   - pipeline-cli/src/hierarchy/reconcile.ts
   - pipeline-cli/src/hierarchy/land-eligible.ts
