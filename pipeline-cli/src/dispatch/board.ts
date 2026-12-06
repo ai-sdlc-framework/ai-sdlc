@@ -920,6 +920,8 @@ export interface BoardEntry {
   eligible?: boolean;
   /** Set when a `queue/` entry is not eligible: which rule holds it. */
   reason?: string;
+  /** Set on a `queue/` entry waiting out a `noClaimBefore` time (a usage-limit stop, AISDLC-1515). */
+  resumeAfter?: string;
   wave?: number;
   priority?: number;
   sequenceGroup?: string;
@@ -971,11 +973,13 @@ export function listBoard(boardDir: string, now: () => Date = () => new Date()):
     const manifest = readManifest(candidate.fullPath);
     if (!manifest) continue;
     let verdict = checkEligibility(manifest, ctx);
-    if (verdict.eligible && manifest.noClaimBefore) {
+    let resumeAfter: string | undefined;
+    if (manifest.noClaimBefore) {
       const claimAfter = Date.parse(manifest.noClaimBefore);
-      if (!Number.isNaN(claimAfter) && claimAfter > wallNow) {
-        verdict = { eligible: false, reason: `cool-down until ${manifest.noClaimBefore}` };
-      }
+      if (!Number.isNaN(claimAfter) && claimAfter > wallNow) resumeAfter = manifest.noClaimBefore;
+    }
+    if (verdict.eligible && resumeAfter) {
+      verdict = { eligible: false, reason: `cool-down until ${resumeAfter}` };
     }
     const entry: BoardEntry = {
       taskId: manifest.taskId,
@@ -983,6 +987,7 @@ export function listBoard(boardDir: string, now: () => Date = () => new Date()):
       eligible: verdict.eligible,
     };
     if (!verdict.eligible) entry.reason = verdict.reason;
+    if (resumeAfter) entry.resumeAfter = resumeAfter;
     if (manifest.wave !== undefined) entry.wave = manifest.wave;
     if (manifest.priority !== undefined) entry.priority = manifest.priority;
     if (manifest.sequenceGroup) entry.sequenceGroup = manifest.sequenceGroup;
@@ -1158,7 +1163,7 @@ export function updateQueuedManifest(
   boardDir: string,
   taskId: string,
   patch: Pick<DispatchManifest, 'priority' | 'resume' | 'reorderNote'> &
-    Partial<Pick<DispatchManifest, 'after'>>,
+    Partial<Pick<DispatchManifest, 'after' | 'noClaimBefore'>>,
 ): string {
   ensureBoardDirs(boardDir);
   if (existsSync(manifestPathIn(boardDir, 'inflight', taskId))) {
@@ -1184,6 +1189,7 @@ export function updateQueuedManifest(
   if (patch.resume !== undefined) next.resume = patch.resume;
   if (patch.reorderNote !== undefined) next.reorderNote = patch.reorderNote;
   if (patch.after !== undefined) next.after = [...patch.after];
+  if (patch.noClaimBefore !== undefined) next.noClaimBefore = patch.noClaimBefore;
   const mtime = statSync(target).mtime;
   const tmp = `${target}.tmp-${process.pid}`;
   writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', 'utf-8');

@@ -166,6 +166,8 @@ export interface StatusResult {
   unbriefedWaiting?: UnbriefedScan['waiting'];
   /** Tasks parked in `blocked/` with the reason (AISDLC-1043); absent when none. */
   blocked?: { taskId: string; reason: string }[];
+  /** Queued tasks waiting out a usage-limit stop, with the time they resume (AISDLC-1515); absent when none. */
+  waiting?: { taskId: string; resumeAfter: string }[];
   /** Queued tasks held on a dependency, with the hold class (AISDLC-1244); absent when none. */
   held?: { taskId: string; dependency: string; class: string }[];
   /** Open PRs no lane owns (AISDLC-1091); `unowned PRs: N` in the text view. */
@@ -423,6 +425,16 @@ export function hierarchyStatus(
   } catch {
     /* an unreadable board must not break status */
   }
+  let waiting: { taskId: string; resumeAfter: string }[] = [];
+  try {
+    waiting = listBoard(deps.boardDir, deps.now).flatMap((e) =>
+      e.state === 'queue' && e.resumeAfter
+        ? [{ taskId: e.taskId, resumeAfter: e.resumeAfter }]
+        : [],
+    );
+  } catch {
+    /* an unreadable board must not break status */
+  }
   let held: { taskId: string; dependency: string; class: string }[] = [];
   try {
     held = listHeld(deps.boardDir, deps.cwd).map((r) => ({
@@ -531,6 +543,7 @@ export function hierarchyStatus(
     ...(unbriefed.length > 0 ? { unbriefed } : {}),
     ...(unbriefedWaiting.length > 0 ? { unbriefedWaiting } : {}),
     ...(blocked.length > 0 ? { blocked } : {}),
+    ...(waiting.length > 0 ? { waiting } : {}),
     ...(held.length > 0 ? { held } : {}),
   };
 }
@@ -635,6 +648,9 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
   const heldLines = (result.held ?? []).map(
     (h) => `held: ${h.taskId} (waits on ${h.dependency}) [${h.class}]`,
   );
+  const waitingLines = (result.waiting ?? []).map(
+    (w) => `waiting: ${w.taskId}: usage limit, resumes after ${w.resumeAfter}`,
+  );
   const blockedLines = (result.blocked ?? []).map((b) => `blocked: ${b.taskId}: ${b.reason}`);
   if (result.rows.length === 0)
     return [
@@ -649,6 +665,8 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
       ...budgetLine,
       ...unbriefed,
       ...blockedLines,
+      ...waitingLines,
+      ...waitingLines,
       ...heldLines,
       ...stallLines,
       ...stuckLines,
@@ -747,6 +765,7 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
     ...(result.mergeOff ?? []),
     ...unbriefed,
     ...blockedLines,
+    ...waitingLines,
     ...heldLines,
     ...stallLines,
     ...docsPinLine,
