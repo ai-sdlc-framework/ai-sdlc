@@ -522,6 +522,31 @@ per repository, each blind to the others; (b) one per machine that reads every b
 is told about and can see cross-project causes (load, shared store, quota); (c) one per
 repository plus a small machine-level check for the shared resources.
 
+**Resolution (2026-12-06, full rubric, operator):** **(a) One watchdog per repository.**
+Each reads only its own board, plus the machine's load and the account's usage, as the
+executor cap and the budget pacer of each board do today; this confirms the
+per-repository job of OQ-1. No machine-level list of boards is added. Rejected: (b) one
+per machine (it needs a machine-level list of boards, which does not exist, and a rule
+for which repository's build runs, and one failed job stops detection for every
+project), and (c) one per repository plus a machine-level check (two things to install
+and watch, and it still needs the list of boards to name a project). One watchdog for
+the account across machines is ruled out because multi-machine scheduling is a non-goal
+(RFC-0060). **Counter-argument:** a failure that crosses projects is what a
+per-repository watchdog cannot explain: failure f ran one project's control lines on
+another project's host, and failure j was a cap of 0 from load headroom, which another
+project on the same machine may cause (an inference; no record says one did). The pick
+survives because failure f is to be deleted at its source by AISDLC-1517, failure j will
+be reported by each board's own liveness row whatever its cause, and the forwarder's
+machine-wide launchd label was replaced by per-project labels to stop collisions
+(AISDLC-1256). **Check:** the assumption that a cause in another project is rare enough
+to find by hand; it is falsified when, twice in 30 days, a report from one board could
+only be explained by reading another project's board. **Substantive gaps surfaced:** two
+boards can each report cap 0 with nobody connecting them, so the report carries the
+limiting input the cap line of `status` already names ("limited by load headroom"),
+together with the load and usage state; the report format is not specified yet and is an
+implementation task of this RFC. **Evidence:** planner session ledger
+`rfc0064-OQ-6/ledger.json` (checker passed; a session artifact, not committed).
+
 ## Sign-Off
 
 Not started. Engineering and Operator sign after the Open Questions are resolved.
