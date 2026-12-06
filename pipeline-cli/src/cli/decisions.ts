@@ -987,7 +987,14 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           })
           .option('by', {
             type: 'string',
-            describe: "Optional author 'by' field on the decision-opened event.",
+            describe:
+              "Author 'by' field on the decision-opened event (default: the dispatched session, else $USER).",
+          })
+          .option('allow-duplicate', {
+            type: 'boolean',
+            default: false,
+            describe:
+              'AISDLC-1406 — open a decision even when an open one has the exact same summary.',
           })
           .option('id', {
             type: 'string',
@@ -1100,6 +1107,27 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           }
         } catch (err) {
           fail((err as Error).message);
+        }
+
+        // AISDLC-1406: every decision-opened event carries an author.
+        if (inputs.by === undefined || inputs.by.trim() === '') {
+          const taskId = process.env.AI_SDLC_ACTIVE_TASK_ID;
+          inputs.by = taskId ? `dispatched-session:${taskId}` : (process.env.USER ?? 'unknown-cli');
+        }
+
+        // AISDLC-1406: refuse a second open decision with the same summary.
+        if (argv['allow-duplicate'] !== true) {
+          const twin = listDecisions({ workDir }).decisions.find(
+            (d) =>
+              d.status.lifecycle === 'open' &&
+              d.spec.summary.trim() === inputs.summary.trim() &&
+              d.metadata.id !== argv.id,
+          );
+          if (twin) {
+            fail(
+              `add: refused, ${twin.metadata.id} is already open with this exact summary; answer or supersede it, or pass --allow-duplicate`,
+            );
+          }
         }
 
         // AISDLC-1452 decision gate: a decision rests on a passing evidence ledger. An

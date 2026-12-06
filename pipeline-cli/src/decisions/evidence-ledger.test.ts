@@ -236,6 +236,7 @@ describe('checkEvidenceLedger', () => {
   it('finds a DEC record in the catalog', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',

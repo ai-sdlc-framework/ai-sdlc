@@ -1079,6 +1079,7 @@ describe('cli-file', () => {
   describe('per-event store (AISDLC-852)', () => {
     const open = () =>
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'test',

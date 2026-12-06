@@ -70,6 +70,7 @@ function seedDecision(
   } = {},
 ): Decision {
   const evt = makeDecisionOpenedEvent({
+    by: 'test-author',
     decisionId: id,
     source: 'ad-hoc',
     scope: 'workspace',

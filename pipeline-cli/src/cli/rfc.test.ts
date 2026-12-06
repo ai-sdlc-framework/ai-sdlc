@@ -273,6 +273,7 @@ describe('buildRfcIndex (composes with RFC-0035 Phase 1 — AC #5)', () => {
     // Three decisions scoped to RFC-0099: one answered, two open.
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0099',
@@ -285,11 +286,12 @@ describe('buildRfcIndex (composes with RFC-0035 Phase 1 — AC #5)', () => {
       { workDir: tmp },
     );
     appendDecisionEvent(
-      makeOperatorAnsweredEvent({ decisionId: 'DEC-0001', chosenOptionId: 'a' }),
+      makeOperatorAnsweredEvent({ by: 'test-author', decisionId: 'DEC-0001', chosenOptionId: 'a' }),
       { workDir: tmp },
     );
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0002',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0099',
@@ -300,6 +302,7 @@ describe('buildRfcIndex (composes with RFC-0035 Phase 1 — AC #5)', () => {
     );
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0003',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0099',
@@ -424,6 +427,7 @@ describe('cli-rfc index — yargs router (AC #1, #2, #3, #4, #5)', () => {
 
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-1001',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0099',
@@ -436,11 +440,12 @@ describe('cli-rfc index — yargs router (AC #1, #2, #3, #4, #5)', () => {
       { workDir: tmp },
     );
     appendDecisionEvent(
-      makeOperatorAnsweredEvent({ decisionId: 'DEC-1001', chosenOptionId: 'a' }),
+      makeOperatorAnsweredEvent({ by: 'test-author', decisionId: 'DEC-1001', chosenOptionId: 'a' }),
       { workDir: tmp },
     );
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-1002',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0099',

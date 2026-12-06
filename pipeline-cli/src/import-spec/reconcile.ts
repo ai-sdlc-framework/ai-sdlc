@@ -603,6 +603,7 @@ function emitAutoSyncDecision(args: ApplyDriftDecisionArgs): string | null {
       source: 'subagent-escalation',
       scope: `import-spec:reconcile:${args.record.id}`,
       summary,
+      by: 'framework:import-spec-reconcile',
       body,
       options: [
         {
@@ -655,6 +656,7 @@ function emitDeferDecision(args: ApplyDriftDecisionArgs): string | null {
       source: 'subagent-escalation',
       scope: `import-spec:reconcile:${args.record.id}`,
       summary,
+      by: 'framework:import-spec-reconcile',
       body,
       options: [
         {
@@ -697,6 +699,7 @@ function emitRemovedUpstreamDecision(args: ApplyDriftDecisionArgs): string | nul
       source: 'subagent-escalation',
       scope: `import-spec:reconcile:${args.record.id}`,
       summary,
+      by: 'framework:import-spec-reconcile',
       body,
       options: [
         {

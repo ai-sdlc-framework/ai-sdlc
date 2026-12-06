@@ -245,6 +245,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       git(other, 'config', 'user.name', 't');
       appendDecisionEvent(
         makeDecisionOpenedEvent({
+          by: 'test-author',
           decisionId: 'DEC-0001',
           source: 'ad-hoc',
           scope: 'workspace',
@@ -284,6 +285,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       for (const decisionId of ['DEC-0001', 'DEC-0002']) {
         appendDecisionEvent(
           makeDecisionOpenedEvent({
+            by: 'test-author',
             decisionId,
             source: 'ad-hoc',
             scope: 'workspace',
@@ -318,6 +320,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       appendDecisionEvent(
         makeDecisionOpenedEvent({
           decisionId: 'DEC-0001',
+          by: 'test',
           source: 'ad-hoc',
           scope: 'workspace',
           summary: 's',

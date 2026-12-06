@@ -63,6 +63,7 @@ const decisionEvent = (summary: string): string =>
   JSON.stringify({
     eventVersion: 'v1',
     type: 'decision-opened',
+    by: 'test-author',
     ts: '2026-10-10T00:00:00.000Z',
     decisionId: 'DEC-0001',
     source: 'ad-hoc',

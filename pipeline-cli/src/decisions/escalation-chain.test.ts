@@ -290,6 +290,7 @@ describe('routing-changed validation', () => {
     const base = {
       eventVersion: 'v1',
       type: 'decision-opened',
+      by: 'test-author',
       ts: 'now',
       decisionId: 'DEC-0001',
       source: 'subagent-escalation',

@@ -60,6 +60,7 @@ function seedDecision(
 ): void {
   appendDecisionEvent(
     makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: id,
       source: 'ad-hoc',
       scope: 'workspace',
@@ -221,6 +222,7 @@ describe('scoreLlmConfidence', () => {
   it('detects RFC-stated-position when body references RFC resolution', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0035',
@@ -238,6 +240,7 @@ describe('scoreLlmConfidence', () => {
   it('scores zero rfcStatedPositionPresence when body lacks RFC references', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -255,6 +258,7 @@ describe('scoreLlmConfidence', () => {
   it('scores higher evidenceCompleteness for body + options with consequences', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -625,6 +629,7 @@ describe('routeDecisionActor', () => {
   it('preserves explicit assignedActor from Stage A routing', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -657,6 +662,7 @@ describe('routeDecisionActor', () => {
   it('resolves pillar-tag actor from Stage A to configured owner email', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -742,6 +748,7 @@ describe('runStageB (AC#5 — no LLM calls)', () => {
     const past = new Date(Date.now() - 86400000).toISOString();
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -859,6 +866,7 @@ describe('AC#6 — routing rationale stored on Decision record via event + proje
   it('makeStageBRecommendationIssuedEvent builds a valid recommendation-issued event', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -902,6 +910,7 @@ describe('AC#6 — routing rationale stored on Decision record via event + proje
   it('projection folds stageB into status.evaluation.stageB (AC#6)', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -942,6 +951,7 @@ describe('AC#6 — routing rationale stored on Decision record via event + proje
   it('projection folds routing.actorRationale into status.routing (AC#6)', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -978,6 +988,7 @@ describe('AC#6 — routing rationale stored on Decision record via event + proje
   it('projection stores subActors on status.routing for multi-pillar decisions (AC#3)', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -1014,6 +1025,7 @@ describe('AC#6 — routing rationale stored on Decision record via event + proje
   it('decisionLog contains recommendation-issued event after Stage B', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',

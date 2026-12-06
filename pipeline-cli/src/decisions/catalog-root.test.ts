@@ -39,6 +39,7 @@ describe('resolveCatalogRoot (AISDLC-825)', () => {
     const root = resolveCatalogRoot(wt);
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',

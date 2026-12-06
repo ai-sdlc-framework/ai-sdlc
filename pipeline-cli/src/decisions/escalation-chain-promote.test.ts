@@ -36,6 +36,7 @@ function chain(sent: string[]): () => ChainDeps {
 function open(route: 'operational' | 'design'): void {
   appendDecisionEvent(
     makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: 'DEC-0003',
       source: 'subagent-escalation',
       scope: 'task:T-1',
@@ -53,6 +54,7 @@ describe('promoteExpiredDecisions notices', () => {
     open('operational');
     appendDecisionEvent(
       makeOperatorAnsweredEvent({
+        by: 'test-author',
         decisionId: 'DEC-0003',
         chosenOptionId: 'exempt',
         now: new Date('2026-10-07T01:00:00.000Z'),
@@ -74,6 +76,7 @@ describe('promoteExpiredDecisions notices', () => {
       join(dir, '.ai-sdlc', '_decisions', 'events.jsonl'),
       JSON.stringify(
         makeOperatorAnsweredEvent({
+          by: 'test-author',
           decisionId: 'DEC-0003',
           chosenOptionId: 'exempt',
           now: new Date('2026-10-07T01:00:00.000Z'),

@@ -60,6 +60,7 @@ function seedDecision(
 ): void {
   appendDecisionEvent(
     makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: id,
       source: 'ad-hoc',
       scope: 'workspace',
@@ -324,6 +325,7 @@ describe('measureDecisionTreeDepth', () => {
   it('returns the max subDecisions count across options', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -354,6 +356,7 @@ describe('checkCapacityArithmetic', () => {
   it('returns withinBudget=true when usage is below limit', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -372,6 +375,7 @@ describe('checkCapacityArithmetic', () => {
   it('returns withinBudget=false when usage meets limit', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -395,6 +399,7 @@ describe('assessReversibility', () => {
   it('returns reversible when spec.reversible is true', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -411,6 +416,7 @@ describe('assessReversibility', () => {
   it('returns one-way when spec.reversible is false', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -559,6 +565,7 @@ describe('determineRoutingActor', () => {
   it('preserves existing assignedActor from routing', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -586,6 +593,7 @@ describe('runStageA', () => {
   it('returns a complete StageAOutput for a valid reversible decision', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -636,6 +644,7 @@ describe('runStageA', () => {
 
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'issue:AISDLC-100',
@@ -659,6 +668,7 @@ describe('AC#4 — recommendation-issued stored on Decision record', () => {
   it('stores stageA output in status.evaluation.stageA via recommendation-issued event', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -688,6 +698,7 @@ describe('AC#4 — recommendation-issued stored on Decision record', () => {
   it('updates routing.assignedActor when Stage A determines one', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -740,6 +751,7 @@ describe('computeStageACoverage (AC#6)', () => {
     for (let i = 0; i < 5; i++) {
       appendDecisionEvent(
         makeDecisionOpenedEvent({
+          by: 'test-author',
           decisionId: `DEC-${String(i + 1).padStart(4, '0')}`,
           source: 'ad-hoc',
           scope: 'workspace',
@@ -756,6 +768,7 @@ describe('computeStageACoverage (AC#6)', () => {
     for (let i = 0; i < 5; i++) {
       appendDecisionEvent(
         makeDecisionOpenedEvent({
+          by: 'test-author',
           decisionId: `DEC-${String(i + 6).padStart(4, '0')}`,
           source: 'ad-hoc',
           scope: 'workspace',
@@ -781,6 +794,7 @@ describe('computeStageACoverage (AC#6)', () => {
   it('uses stored stageA result when already scored', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -832,6 +846,7 @@ describe('AC#5 — composes with RFC-0014 substrate', () => {
 
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'issue:AISDLC-200',

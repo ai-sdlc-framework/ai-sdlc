@@ -11,6 +11,7 @@ import {
   acquireEventLogLock,
   appendDecisionEvent,
   makeDecisionOpenedEvent,
+  makeOperatorAnsweredEvent,
   makeRoutingChangedEvent,
   nextDecisionId,
   readDecisionEvents,
@@ -45,8 +46,32 @@ describe('path resolution', () => {
 });
 
 describe('appendDecisionEvent', () => {
+  it.each([
+    ['decision-opened', undefined],
+    ['decision-opened', '  '],
+    ['operator-answered', undefined],
+  ] as const)('AISDLC-1406: refuses a %s event whose by is %j', (type, by) => {
+    const evt =
+      type === 'decision-opened'
+        ? makeDecisionOpenedEvent({
+            decisionId: 'DEC-0001',
+            source: 'ad-hoc',
+            scope: 'workspace',
+            summary: 's',
+            options: [{ id: 'opt-a', description: 'A' }],
+            ...(by !== undefined ? { by } : {}),
+          })
+        : makeOperatorAnsweredEvent({
+            decisionId: 'DEC-0001',
+            chosenOptionId: 'opt-a',
+            ...(by !== undefined ? { by } : {}),
+          });
+    expect(() => appendDecisionEvent(evt, { workDir })).toThrow(/'by' author is required/);
+  });
+
   it('creates parent directories on first write', () => {
     const evt = makeDecisionOpenedEvent({
+      by: 'test-author',
       decisionId: 'DEC-0001',
       source: 'ad-hoc',
       scope: 'workspace',
@@ -61,6 +86,7 @@ describe('appendDecisionEvent', () => {
   it('appends without rewriting earlier lines (append-only)', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -71,6 +97,7 @@ describe('appendDecisionEvent', () => {
     );
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0002',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -89,6 +116,7 @@ describe('appendDecisionEvent', () => {
     const bad = {
       eventVersion: 'v1',
       type: 'decision-opened',
+      by: 'test-author',
       ts: '2026-05-15T12:00:00Z',
       decisionId: 'DEC-0001',
       source: 'ad-hoc',
@@ -111,6 +139,7 @@ describe('readDecisionEvents', () => {
   it('returns events in append order', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -122,6 +151,7 @@ describe('readDecisionEvents', () => {
     );
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0002',
         source: 'rfc-open-question',
         scope: 'rfc:RFC-0035',
@@ -140,6 +170,7 @@ describe('readDecisionEvents', () => {
     // Seed the log with one valid + two bad lines.
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0001',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -169,6 +200,7 @@ describe('nextDecisionId', () => {
   it('returns the next sequential id after the highest seen', () => {
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0007',
         source: 'ad-hoc',
         scope: 'workspace',
@@ -189,6 +221,7 @@ describe('nextDecisionId', () => {
         const id = nextDecisionId({ workDir });
         appendDecisionEvent(
           makeDecisionOpenedEvent({
+            by: 'test-author',
             decisionId: id,
             source: 'ad-hoc',
             scope: 'workspace',
@@ -222,6 +255,7 @@ describe('nextDecisionId', () => {
     const path = resolveEventLogPath(workDir);
     appendDecisionEvent(
       makeDecisionOpenedEvent({
+        by: 'test-author',
         decisionId: 'DEC-0003',
         source: 'ad-hoc',
         scope: 'workspace',

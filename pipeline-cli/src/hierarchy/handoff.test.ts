@@ -198,6 +198,7 @@ describe('handoff write', () => {
     for (const id of ['DEC-0001', 'DEC-0002']) {
       appendDecisionEvent(
         makeDecisionOpenedEvent({
+          by: 'test-author',
           decisionId: id,
           source: 'ad-hoc',
           scope: 'workspace',
