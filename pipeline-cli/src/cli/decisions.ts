@@ -6,6 +6,7 @@
  *   show <id>            — render one decision with full event history
  *   add                  — author a new Decision (interactive or via flags)
  *   import <path>        — record historical decisions from a JSON batch (AISDLC-1491)
+ *   withdraw <id>        — close a moot decision with a reason and an actor (AISDLC-1501)
  *   evidence check|hash  — validate a decision evidence ledger / hash its draft (AISDLC-1451)
  *
  * Storage: `.ai-sdlc/_decisions/events/` (one file per event; legacy events.jsonl still read).
@@ -65,6 +66,8 @@ import {
   makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   makeSupersededEvent,
+  makeDecisionWithdrawnEvent,
+  isClosedLifecycle,
   makeOverriddenEvent,
   makeRecommendationIssuedEvent,
   makeStageCAutoApplyAnsweredEvent,
@@ -820,7 +823,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             type: 'boolean',
             default: false,
             describe:
-              'AISDLC-447 — filter to decisions whose timebox has expired AND are still unresolved (lifecycle ≠ answered / archived / superseded).',
+              'AISDLC-447 — filter to decisions whose timebox has expired AND are still unresolved (lifecycle ≠ answered / archived / superseded / withdrawn).',
           })
           .option('route', {
             type: 'string',
@@ -2233,6 +2236,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         // AISDLC-1161 (AC-2): under --file the decision may exist only on origin/main;
         // fileDecision then validates option and duplicate pair against origin/main.
         if (decision === null && !argv.file) fail(`decision not found: ${id}`);
+        if (decision?.status.lifecycle === 'withdrawn') {
+          fail(`${id} is already withdrawn — refusing to answer.`);
+        }
         if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
           fail(
             `optionId "${optionId}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
@@ -2392,7 +2398,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         if (decision === null) fail(`decision not found: ${id}`);
         // Refuse to re-resolve a terminal-state decision (AC#3).
         const lc = decision!.status.lifecycle;
-        if (lc === 'answered' || lc === 'archived' || lc === 'superseded') {
+        if (isClosedLifecycle(lc)) {
           fail(
             `${id} is already ${lc} — refusing to resolve. (answered option: ${decision!.status.answeredOptionId ?? '(none)'})`,
           );
@@ -2499,7 +2505,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         if (
           (lc === 'answered' && !isUnattributedFallbackAnswer(decision!)) ||
           lc === 'archived' ||
-          lc === 'superseded'
+          lc === 'superseded' ||
+          lc === 'withdrawn'
         ) {
           fail(`${id} is already ${lc} — refusing to supersede.`);
         }
@@ -2515,6 +2522,63 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           emit({ ok: true, decisionId: id, supersededBy: by, reason });
         } else {
           emitText(`decision superseded: ${id} -> ${by}`);
+        }
+      },
+    )
+    .command(
+      'withdraw <id>',
+      'AISDLC-1501 — close a moot decision: one that no longer needs answering and that no later decision overruled. Appends a `decision-withdrawn` event. Refuses an answered/archived/superseded/withdrawn target and an unknown id. A task parked on the decision is not returned to the queue.',
+      (y) =>
+        y
+          .positional('id', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Decision id to close (DEC-NNNN).',
+          })
+          .option('reason', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Why the decision no longer needs answering (audited).',
+          })
+          .option('actor', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Who withdrew it: operator identifier or session name (audited).',
+          })
+          .option('format', {
+            type: 'string',
+            choices: ['json', 'text'] as const,
+            default: 'text' as const,
+          }),
+      async (argv) => {
+        const workDir = writeRoot(Boolean(argv.file));
+        const id = String(argv.id);
+        const reason = String(argv.reason).trim();
+        const actor = String(argv.actor).trim();
+        if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
+        if (reason === '') fail('--reason must be non-empty');
+        if (actor === '') fail('--actor must be non-empty');
+        if (!isDecisionCatalogEnabled()) {
+          fail(
+            decisionCatalogDisabledMessage() +
+              '\n[cli-decisions] withdraw: refusing to mutate the event log while the flag is off.',
+          );
+        }
+        const decision = projectDecision(id, { workDir });
+        // Under --file the decision may exist only on origin/main or on its open add
+        // filing branch; fileDecision then checks its existence and state there.
+        if (decision === null && !argv.file) fail(`decision not found: ${id}`);
+        const lc = decision?.status.lifecycle;
+        if (lc !== undefined && isClosedLifecycle(lc)) {
+          fail(`${id} is already ${lc} — refusing to withdraw.`);
+        }
+        const evt = makeDecisionWithdrawnEvent({ decisionId: id, reason, by: actor });
+        recordEvents(argv, workDir, id, [evt]);
+        if (String(argv.format) === 'json') {
+          emit({ ok: true, decisionId: id, reason, actor });
+        } else {
+          emitText(`decision withdrawn: ${id}`);
+          emitText(`  reason: ${reason}`);
         }
       },
     )
@@ -2552,7 +2616,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         for (const d of decisions) {
           const lc = d.status.lifecycle;
           // Idempotent: a resolved / terminal-state decision is never re-expired.
-          if (lc === 'answered' || lc === 'archived' || lc === 'superseded') {
+          if (isClosedLifecycle(lc)) {
             continue;
           }
           if (!isDecisionTimeboxExpired(d, now)) {
@@ -2650,6 +2714,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         }
         const decision = projectDecision(id, { workDir });
         if (decision === null) fail(`decision not found: ${id}`);
+        if (decision!.status.lifecycle === 'withdrawn') {
+          fail(`${id} is already withdrawn — refusing to override.`);
+        }
         if (!decision!.spec.options.some((o) => o.id === optionId)) {
           fail(
             `optionId "${optionId}" is not declared on ${id} — valid options: ${decision!.spec.options.map((o) => o.id).join(', ')}`,
@@ -2780,6 +2847,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         }
         const decision = projectDecision(id, { workDir });
         if (decision === null) fail(`decision not found: ${id}`);
+        if (decision!.status.lifecycle === 'withdrawn') {
+          fail(`${id} is already withdrawn — refusing to extend.`);
+        }
 
         let parsed: ReturnType<typeof parseTimebox>;
         try {

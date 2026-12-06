@@ -217,6 +217,24 @@ node pipeline-cli/bin/cli-decisions.mjs extend DEC-NNNN --timebox P3D           
 
 Overriding a class (a) decision that was already applied means undoing what it applied; the digest's reverse line says what that is.
 
+## Closing a decision without an answer: `withdraw` and `supersede` (AISDLC-1501)
+
+Two verbs close a decision without recording any of its options as chosen. They mean different things, so pick the true one.
+
+| Verb | Use when | Requires | Lifecycle |
+| --- | --- | --- | --- |
+| `supersede` | a later decision overruled this one | `--by DEC-NNNN`, `--reason` | `superseded` |
+| `withdraw` | the question is moot (what it asked about is gone or fixed) and nothing overruled it | `--reason`, `--actor` | `withdrawn` |
+
+```bash
+node pipeline-cli/bin/cli-decisions.mjs withdraw DEC-NNNN --reason "<why it is moot>" --actor <who>
+node pipeline-cli/bin/cli-decisions.mjs withdraw DEC-NNNN --reason "<why>" --actor <who> --file --pr
+```
+
+Never cite an unrelated decision in `supersede --by` to get rid of a moot one. `withdraw` works on a decision with no options. It refuses an answered, archived, superseded or already-withdrawn decision, and an unknown id. With `--file --pr` it files the `decision-withdrawn` event on `ai-sdlc/file-<dec>-withdrawn-<hhmm>`, or appends it to the add branch while the add PR is still open.
+
+A withdrawn decision is terminal and no longer counts as open; `list` shows it as `withdrawn`. `operator-digest` lists every withdrawal since the last mark with its actor and reason. To reverse one, add the question again with `cli-decisions add` (it gets a new id). `withdraw` does not return a task parked on the decision to the queue.
+
 ## Tasks that ship in halves
 
 The executor's stale-dispatch check keys on a merged commit carrying the task id, so a task cannot be re-dispatched for a remaining half once any commit for it has merged. A task that will ship in halves is split into sub-tasks (`<id>.1`, `<id>.2`) when it is filed, each with its own acceptance criteria. A remaining half discovered after a merge gets a new sub-task, not a "remaining scope" note on the original (example: AISDLC-720 and AISDLC-720.1 on 2026-10-05).

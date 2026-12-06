@@ -310,6 +310,70 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
+  const WITHDRAW = ['withdraw', 'DEC-0001', '--reason', 'moot', '--actor', 'planner', '--file'];
+
+  it(
+    'AISDLC-1501 AC-3: withdraw --file --pr files the event on a -withdrawn- branch',
+    async () => {
+      appendDecisionEvent(
+        makeDecisionOpenedEvent({
+          decisionId: 'DEC-0001',
+          source: 'ad-hoc',
+          scope: 'workspace',
+          summary: 's',
+          options: [{ id: 'opt-a', description: 'a' }],
+        } as Parameters<typeof makeDecisionOpenedEvent>[0]),
+        { workDir: parent },
+      );
+      git(parent, 'add', '.');
+      git(parent, 'commit', '-m', 'open');
+      git(parent, 'push', 'origin', 'HEAD:main');
+      const before = ids(join(parent, EVENTS)).length;
+      await run(...WITHDRAW, '--pr');
+      expect(ids(join(parent, EVENTS)).length).toBe(before);
+      git(parent, 'fetch', 'origin');
+      const branch = remoteBranch('ai-sdlc/file-dec-0001-withdrawn-');
+      expect(branch).toMatch(/^ai-sdlc\/file-dec-0001-withdrawn-\d{4}$/);
+      expect(remoteFiles(branch).join('\n')).toContain('decision-withdrawn');
+      expect(ghCalls()).toEqual(['pr create']);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1501 AC-3: withdraw --file appends to the open add PR branch, once',
+    async () => {
+      await run(...ADD, '--file', '--pr');
+      git(parent, 'fetch', 'origin');
+      const addBranch = remoteBranch('ai-sdlc/file-dec-0001-add-');
+      await run(...WITHDRAW, '--pr');
+      git(parent, 'fetch', 'origin');
+      expect(remoteFiles(addBranch).join('\n')).toContain('decision-withdrawn');
+      expect(ghCalls()).toEqual(['pr create', 'pr list', 'pr view']);
+      await expect(run(...WITHDRAW, '--pr')).rejects.toThrow('process.exit(1)');
+      await expect(
+        run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file'),
+      ).rejects.toThrow('process.exit(1)');
+      expect(errs.join('').match(/DEC-0001 is already withdrawn/g)).toHaveLength(2);
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1501 AC-2: withdraw --file refuses a decision answered on the add branch, and an unknown id',
+    async () => {
+      await run(...ADD, '--file', '--pr');
+      await run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file');
+      await expect(run(...WITHDRAW, '--pr')).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('DEC-0001 is already answered');
+      await expect(
+        run('withdraw', 'DEC-0099', '--reason', 'r', '--actor', 'a', '--file', '--pr'),
+      ).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('no decision-opened event for DEC-0099');
+    },
+    T,
+  );
+
   const LEDGER = '.ai-sdlc/decisions/evidence/DEC-0001.json';
   const ANSWER = ['answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file'];
   /** Run without the fixture's automatic `--evidence`. */
