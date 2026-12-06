@@ -213,11 +213,11 @@ describe('preSignRebase (AISDLC-102)', () => {
     hashes('A');
     const conflicted = `import { describe, it } from 'vitest';
 describe('x', () => {
-<<<<<<< HEAD
+${'<'.repeat(7)} HEAD
   it('from main', () => {});
-=======
+${'='.repeat(7)}
   it('from branch', () => {});
->>>>>>> branch
+${'>'.repeat(7)} branch
 });
 `;
     writeFileSync(join(state.worktreePath, 'a.test.ts'), conflicted);
@@ -238,7 +238,7 @@ describe('x', () => {
     hashes('A');
     writeFileSync(
       join(state.worktreePath, 'src.ts'),
-      'a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n',
+      `a\n${'<'.repeat(7)} HEAD\nx\n${'='.repeat(7)}\ny\n${'>'.repeat(7)} b\n`,
     );
     h.runner.on(/merge-base --is-ancestor/, fail('', 1));
     h.runner.on(/git rebase origin\/main/, fail('CONFLICT', 1));
