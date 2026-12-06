@@ -16,6 +16,38 @@ export interface PrHoldResult {
   disarmed?: boolean;
 }
 
+/**
+ * AISDLC-1503: label edits go through the REST issues-labels API. `gh pr edit` reads the PR through
+ * GraphQL and fails on repositories where "Projects (classic)" is deprecated.
+ */
+export function holdLabelArgs(pr: number, clear: boolean): string[] {
+  return clear
+    ? [
+        'api',
+        '-X',
+        'DELETE',
+        `repos/{owner}/{repo}/issues/${pr}/labels/${encodeURIComponent(PR_HOLD_LABEL)}`,
+      ]
+    : [
+        'api',
+        '-X',
+        'POST',
+        `repos/{owner}/{repo}/issues/${pr}/labels`,
+        '-f',
+        `labels[]=${PR_HOLD_LABEL}`,
+      ];
+}
+
+/** REST read of a PR's state: prints `OPEN`, `CLOSED` or `MERGED`. */
+export function prStateArgs(pr: number): string[] {
+  return [
+    'api',
+    `repos/{owner}/{repo}/pulls/${pr}`,
+    '--jq',
+    'if .merged then "MERGED" else (.state | ascii_upcase) end',
+  ];
+}
+
 function failed(step: string, r: { status: number | null; stderr: string }): PrHoldResult {
   return { ok: false, error: `${step} failed: ${r.stderr.trim() || `exit ${String(r.status)}`}` };
 }
@@ -29,6 +61,16 @@ export function prHold(
 ): PrHoldResult {
   const n = String(pr);
   if (!opts.clear) {
+    // A held PR that already merged or closed is a stale label nobody will read again.
+    const state = run('gh', prStateArgs(pr), { cwd });
+    if (state.status !== 0) return failed('gh api (PR state)', state);
+    const current = state.stdout.trim();
+    if (current !== '' && current !== 'OPEN') {
+      return {
+        ok: false,
+        error: `PR #${n} is ${current.toLowerCase()}; a merged or closed PR cannot be held`,
+      };
+    }
     // The label may not exist in an adopter repository yet; `--force` makes this idempotent.
     const created = run(
       'gh',
@@ -46,12 +88,8 @@ export function prHold(
     );
     if (created.status !== 0) return failed('gh label create', created);
   }
-  const edit = run(
-    'gh',
-    ['pr', 'edit', n, opts.clear ? '--remove-label' : '--add-label', PR_HOLD_LABEL],
-    { cwd },
-  );
-  if (edit.status !== 0) return failed('gh pr edit', edit);
+  const edit = run('gh', holdLabelArgs(pr, opts.clear), { cwd });
+  if (edit.status !== 0) return failed('gh api (label)', edit);
   // `gh` exits non-zero when auto-merge is not enabled; that PR is already held by the label.
   const disarmed = !opts.clear && run('gh', disableAutoMergeArgs(pr), { cwd }).status === 0;
   const body = opts.clear

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1503
 title: "pr-hold adds and removes the ai-sdlc/hold label through the REST API; status flags a hold on a merged or closed PR"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

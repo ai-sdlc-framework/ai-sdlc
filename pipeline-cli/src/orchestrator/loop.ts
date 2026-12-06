@@ -222,7 +222,7 @@ export interface OrchestratorAdapters {
    * `failure` undefined. Production uses `buildDefaultUmbrellaDispatch()`.
    */
   umbrellaDispatch?: UmbrellaDispatchFn;
-  /** Escalation hook — defaults to a `gh pr edit --add-label needs-human-attention` shell-out. */
+  /** Escalation hook — defaults to a REST `needs-human-attention` label shell-out. */
   escalate?: EscalateFn;
   /** Sleeper — defaults to `setTimeout`. Tests inject a synchronous resolve. */
   sleep?: (ms: number) => Promise<void>;
@@ -1549,7 +1549,7 @@ export async function runOrchestratorTick(
     // Phase 1 also escalates the executePipeline native `needs-human-attention`
     // outcome — that flag means the task is parked for a human anyway and
     // benefits from the durable PR label per RFC §13 Q1 layer A. The label
-    // is idempotent (gh pr edit no-ops if the label is already attached).
+    // is idempotent (adding an attached label is a no-op).
     if (result.outcome === 'needs-human-attention') {
       escalations.push(
         await pushEscalation(escalateFn, {
@@ -3192,13 +3192,24 @@ function buildDefaultEscalate(
       `[orchestrator] escalation: task=${taskId} reason=${reason}` + (prUrl ? ` pr=${prUrl}` : ''),
     );
     if (!prUrl) return;
-    // gh pr edit --add-label is idempotent: if the label is already attached
+    // Adding a label is idempotent: if the label is already attached
     // GitHub returns 200 + no-op. We `allowFailure: true` so an escalation
     // never throws back into the loop and crashes a tick.
-    await runner('gh', ['pr', 'edit', prUrl, '--add-label', 'needs-human-attention'], {
-      cwd: config.workDir,
-      allowFailure: true,
-    });
+    const prNumber = /\/pull\/(\d+)/.exec(prUrl)?.[1];
+    if (!prNumber) return;
+    // AISDLC-1503: REST issues-labels API; `gh pr edit` goes through GraphQL and can fail.
+    await runner(
+      'gh',
+      [
+        'api',
+        '-X',
+        'POST',
+        `repos/{owner}/{repo}/issues/${prNumber}/labels`,
+        '-f',
+        'labels[]=needs-human-attention',
+      ],
+      { cwd: config.workDir, allowFailure: true },
+    );
   };
 }
 

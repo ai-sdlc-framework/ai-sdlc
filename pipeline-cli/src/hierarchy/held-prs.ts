@@ -1,0 +1,60 @@
+/**
+ * AISDLC-1503: the PRs carrying `ai-sdlc/hold`, for `cli-hierarchy status`. One REST read
+ * (`gh api .../issues?labels=...&state=all`); a PR that merged or closed with the label still on
+ * it is flagged stale, since nothing reads the label again.
+ */
+
+import { PR_HOLD_LABEL } from '../governance/merge-if-eligible.js';
+import { formatAge } from './status.js';
+import type { CommandRunner } from './types.js';
+
+export interface HeldPr {
+  pr: number;
+  state: 'open' | 'closed' | 'merged';
+  /** Last update of the PR (the label add is the usual last event on a held PR). */
+  updatedAt: string;
+}
+
+interface IssueRow {
+  number?: number;
+  state?: string;
+  updated_at?: string;
+  pull_request?: { merged_at?: string | null };
+}
+
+export function heldPrsArgs(): string[] {
+  return [
+    'api',
+    `repos/{owner}/{repo}/issues?labels=${encodeURIComponent(PR_HOLD_LABEL)}&state=all&per_page=100`,
+  ];
+}
+
+/** PRs carrying the hold label; `[]` when gh fails (status stays read-only and never throws). */
+export function listHeldPrs(run: CommandRunner, cwd: string): HeldPr[] {
+  try {
+    const r = run('gh', heldPrsArgs(), { cwd });
+    if (r.status !== 0) return [];
+    const rows = JSON.parse(r.stdout) as IssueRow[];
+    return rows.flatMap((row) => {
+      if (typeof row.number !== 'number' || !row.pull_request) return [];
+      const state = row.pull_request.merged_at
+        ? 'merged'
+        : row.state === 'closed'
+          ? 'closed'
+          : 'open';
+      return [{ pr: row.number, state, updatedAt: row.updated_at ?? '' } as HeldPr];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** One line per held PR with its age; a merged or closed one is flagged stale. */
+export function formatHeldPrs(held: readonly HeldPr[], nowMs: number): string[] {
+  return held.map((h) => {
+    const base = `HELD PR #${h.pr} (${PR_HOLD_LABEL}) age ${formatAge(h.updatedAt, nowMs)}`;
+    return h.state === 'open'
+      ? base
+      : `${base}: STALE, PR is ${h.state}; clear it with \`cli-hierarchy pr-hold ${h.pr} --clear\``;
+  });
+}

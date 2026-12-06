@@ -184,7 +184,7 @@ function buildAdapters(
  * The optional `adapters` argument lets tests inject a fake dispatcher /
  * frontier / escalator. Production invocations leave it undefined and pick
  * up the real-world defaults (cli-deps frontier query, executePipeline,
- * `gh pr edit --add-label`).
+ * the REST issues-labels API).
  *
  * The optional `distStaleness` argument lets tests inject staleness-check
  * overrides (packageRoot, pnpmBin, spawnFn, stderrWrite). Production
