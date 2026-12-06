@@ -406,7 +406,7 @@ Usage for clear:
 
 Usage for restart and register (dispatch or planner session for restart; dispatch only for register):
   cli-hierarchy restart <name> [--after-task] [--wait <seconds>] [--force]
-  cli-hierarchy restart --all [--wait <seconds>]
+  cli-hierarchy restart --all [--include-planner] [--wait <seconds>]
   cli-hierarchy register <executor>
   restart stops the named session (an executor, operator-dispatch or planner) and starts it
   again with its recorded model, mode and env, then replaces only its roster entry (pid, pane,
@@ -417,7 +417,9 @@ Usage for restart and register (dispatch or planner session for restart; dispatc
   An executor that holds a claimed task is refused unless --after-task is given, which waits
   (up to --wait seconds, default 1500) for the task boundary first.
   --all restarts dispatch and every idle executor now, and each busy executor at its task
-  boundary, as --after-task does; the planner is left alone.
+  boundary, as --after-task does; the planner is left alone unless --include-planner is given,
+  which restarts it last when it is idle, has no pending operator question and its handoff is
+  proven (never forced); otherwise it stays running and is named in skipped.
   register re-records an executor that is already running under a new pid, after checking
   its tmux pane, the ownership marker, the pane's launch environment and a live harness session.
   A mistake guard refuses any other caller (executors never); it is not authentication.
@@ -1282,6 +1284,7 @@ export async function runHierarchyCli(
             {
               ...(waitSec === undefined ? {} : { waitSec }),
               ...(callerName ? { callerName } : {}),
+              ...(flags['include-planner'] === 'true' ? { includePlanner: true } : {}),
             },
             deps,
           );

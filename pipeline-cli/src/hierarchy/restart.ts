@@ -521,17 +521,23 @@ export interface RestartAllResult {
   /** Busy executors restarted at their task boundary (waited for, as `--after-task` does). */
   deferred: string[];
   failed: { name: string; error: string }[];
-  /** Sessions left alone because the caller is that session. */
+  /**
+   * Sessions left alone: the calling session (bare name), or the planner under
+   * `--include-planner` when a restart rule is not met (`<name>: <reason>`; AISDLC-1521).
+   */
   skipped: string[];
 }
 
 /**
  * Restart dispatch and every executor: dispatch first (waiting for a busy dispatch session to
  * go idle, up to `waitSec`; never `force`), idle executors next, then each busy
- * executor at its task boundary. The planner is left alone. One failure does not stop the rest.
+ * executor at its task boundary. The planner is left alone unless `includePlanner` is set (AISDLC-1521):
+ * it is then restarted last, under the rules of a plain `restart <planner>` (not busy, no pending operator
+ * question, handoff proven; never `--force`), and a refused planner is named in `skipped` with the reason.
+ * One failure does not stop the rest.
  */
 export async function hierarchyRestartAll(
-  opts: { waitSec?: number; callerName?: string },
+  opts: { waitSec?: number; callerName?: string; includePlanner?: boolean },
   deps: HierarchyDeps,
 ): Promise<RestartAllResult> {
   const { roster } = readRosterChecked(deps.boardDir);
@@ -550,10 +556,22 @@ export async function hierarchyRestartAll(
   const executors = roster.sessions.filter((e) => e.role === 'executor');
   const busy = executors.filter((e) => holdsInflight(deps.boardDir, e.name));
   const idle = executors.filter((e) => !busy.includes(e));
+  const planners = opts.includePlanner
+    ? roster.sessions.filter((e) => {
+        if (e.role !== 'planner') return false;
+        if (opts.callerName !== e.name) return true;
+        out.skipped.push(e.name);
+        deps.log(
+          `skipped '${e.name}': it is the calling session; ask dispatch to run cli-hierarchy restart ${e.name}`,
+        );
+        return false;
+      })
+    : [];
   const plan: [RosterEntry, boolean][] = [
     ...dispatch.map((e): [RosterEntry, boolean] => [e, false]),
     ...idle.map((e): [RosterEntry, boolean] => [e, false]),
     ...busy.map((e): [RosterEntry, boolean] => [e, true]),
+    ...planners.map((e): [RosterEntry, boolean] => [e, false]),
   ];
   for (const [entry, defer] of plan) {
     try {
@@ -572,7 +590,14 @@ export async function hierarchyRestartAll(
       out.restarted.push(r);
       if (defer) out.deferred.push(entry.name);
     } catch (err) {
-      out.failed.push({ name: entry.name, error: (err as Error).message });
+      const message = (err as Error).message;
+      // A planner refused by a restart rule (busy, pending question, unproven handoff) stays running.
+      if (entry.role === 'planner' && message.startsWith('refusing to restart')) {
+        out.skipped.push(`${entry.name}: ${message}`);
+        deps.log(`skipped '${entry.name}': ${message}`);
+        continue;
+      }
+      out.failed.push({ name: entry.name, error: message });
     }
   }
   return out;
