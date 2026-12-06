@@ -352,8 +352,8 @@ only when a secret is set; none of the five past restart incidents involved
 `restart --all`, so it has no unattended history. **Substantive gaps surfaced:** three
 tasks must land before the restart is scheduled: `restart --all` exits 1 when dispatch is
 busy; it leaves the planner alone; and the job that runs it, which must push a report when
-a run fails. **Evidence:** `.ai-sdlc/artifacts/_evidence/rfc-RFC-0064-OQ-2/ledger.json`
-(40 entries, checker passed). Still open: the restart's hour and frequency (OQ-4), and
+a run fails. **Evidence:** planner session ledger `rfc0064-OQ-2/ledger.json` (40 entries, checker
+passed; a session artifact, not committed). Still open: the restart's hour and frequency (OQ-4), and
 whether this catalogue and the mitigation catalogue of the Draft flow-KPI RFC are one list
 (asked separately as OQ-2b).
 
@@ -372,6 +372,22 @@ Open: (a) one default for all rows; (b) a limit per row with shipped defaults an
 per-repository overrides; (c) limits derived from observed durations. Also open: the
 hour and frequency of the scheduled restart if OQ-2 allows it, and whether a held PR that
 is expected to wait (an RFC draft with no task id) can be marked as such with an expiry.
+
+**Resolution of the restart schedule (2026-12-06, full rubric, operator):** **Once a day
+at 05:00 local time (MST) in this repository.** This is this repository's value; no
+default ships (AISDLC-1522). Of 128 tasks finished in the 14 days to 2026-12-06, none
+finished between 04:00 and 06:59 local, so the run should meet no running work. A stall is
+bounded at 24 hours. **Counter-argument:** the machine may be asleep at 05:00 and a failure
+then is read late, where 08:00 is watched. The pick survives because launchd starts a
+calendar job missed during sleep when the machine wakes, a failed run is pushed to the
+planner and written as an escalation file (AISDLC-1522), and a run whose wait times out
+stops nothing. **Check:** the assumption that 04:00 to 07:00 local stays quiet; it is
+falsified when the run log shows busy executors waited for, or a wait that timed out, on
+three or more days in a week. **Substantive gaps surfaced:** the value is written to the
+configuration only after AISDLC-1522 lands, which depends on AISDLC-1520 and AISDLC-1521.
+**Evidence:** planner session ledger `rfc0064-OQ-4a/ledger.json` (checker passed; a
+session artifact, not committed). Still open in this question: the limit and repeat
+interval of each hand-off row, and marking a held PR as expected to wait.
 
 ### OQ-5: The planner loop and DEC-0401
 
