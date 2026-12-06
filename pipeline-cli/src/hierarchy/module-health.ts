@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { defaultProjectForBoard } from './roster.js';
 import type { HierarchyDeps, RosterEntry } from './types.js';
 
 export type ModuleState = 'loaded' | 'refused' | 'failing' | 'absent' | 'stale';
@@ -47,27 +48,44 @@ export function defaultStoreDirs(): string[] {
 }
 
 /**
- * AISDLC-1082 fallback: the module mirrors its heartbeat to the plugin store key `hierarchy/health/<name>`.
+ * AISDLC-1517: a hierarchy key of the plugin store. The store is one file per plugin for the whole machine, so
+ * every key carries the session's project; this mirrors `hierarchyKey` in `ai-sdlc-plugin/hooks/hierarchy/executor.ts`.
+ */
+export function hierarchyStoreKey(project: string, name: string): string {
+  return `hierarchy/${project || 'unscoped'}/${name}`;
+}
+
+/**
+ * AISDLC-1082 fallback: the module mirrors its heartbeat to the plugin store key `hierarchy/<project>/health/<name>`.
  * Scan `*.json` files in the store directories for that key (top level or under `store`/`data`).
  */
-export function readStoreHealth(storeDirs: readonly string[], name: string): unknown {
-  return readStoreKey(storeDirs, `hierarchy/health/${name}`);
+export function readStoreHealth(
+  storeDirs: readonly string[],
+  project: string,
+  name: string,
+): unknown {
+  return readStoreKey(storeDirs, hierarchyStoreKey(project, `health/${name}`));
 }
 
 /** AISDLC-1100: the module's last `session.measure` token count, from the plugin store (undefined when none). */
 export function readModuleMeasure(
   storeDirs: readonly string[],
+  project: string,
   name: string,
 ): { tokens: number; at?: string } | undefined {
-  const hit = readStoreKey(storeDirs, `hierarchy/measure/${name}`) as
+  const hit = readStoreKey(storeDirs, hierarchyStoreKey(project, `measure/${name}`)) as
     Record<string, unknown> | undefined;
   if (!hit || typeof hit.tokens !== 'number') return undefined;
   return { tokens: hit.tokens, ...(typeof hit.at === 'string' ? { at: hit.at } : {}) };
 }
 
 /** AISDLC-1159: true while the module holds a deferred rotation for this session (`rotate pending`). */
-export function readModuleRotatePending(storeDirs: readonly string[], name: string): boolean {
-  const hit = readStoreKey(storeDirs, `hierarchy/rotate-pending/${name}`) as
+export function readModuleRotatePending(
+  storeDirs: readonly string[],
+  project: string,
+  name: string,
+): boolean {
+  const hit = readStoreKey(storeDirs, hierarchyStoreKey(project, `rotate-pending/${name}`)) as
     Record<string, unknown> | undefined;
   return hit?.pending === true;
 }
@@ -102,7 +120,7 @@ function readStoreKey(storeDirs: readonly string[], key: string): unknown {
  */
 export function readModuleHealth(
   boardDir: string,
-  entry: Pick<RosterEntry, 'name' | 'role'>,
+  entry: Pick<RosterEntry, 'name' | 'role' | 'project'>,
   now: Date,
   storeDirs: readonly string[] = defaultStoreDirs(),
 ): ModuleHealth {
@@ -110,7 +128,7 @@ export function readModuleHealth(
   try {
     raw = JSON.parse(readFileSync(moduleHealthPath(boardDir, entry.name), 'utf8'));
   } catch {
-    raw = readStoreHealth(storeDirs, entry.name);
+    raw = readStoreHealth(storeDirs, entry.project ?? defaultProjectForBoard(boardDir), entry.name);
     if (raw === undefined) return { state: 'absent' };
   }
   const r = (raw ?? {}) as Record<string, unknown>;

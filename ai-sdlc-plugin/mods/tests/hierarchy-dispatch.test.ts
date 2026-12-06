@@ -155,13 +155,13 @@ describe('dispatch registration order (AISDLC-1064)', () => {
     await flush();
     expect(s.$.clock.every).toHaveBeenCalledWith(30000, expect.any(Function));
     expect(s.runs.some((a) => a[1] === 'tick')).toBe(true);
-    const log = (s.kv.get('hierarchy/log') as string[]).join('\n');
+    const log = (s.kv.get('hierarchy/proj/log') as string[]).join('\n');
     const at = (t: string) => log.indexOf(t);
     expect(at('tick registered every 30000')).toBeGreaterThan(at('identity'));
     expect(at('first tick ran at')).toBeGreaterThan(at('tick registered'));
     expect(at('refreshPane ok')).toBeGreaterThan(-1);
     expect(log).not.toContain('ui.open ok');
-    expect(s.kv.get('hierarchy/dispatch-board')).toBeTruthy();
+    expect(s.kv.get('hierarchy/proj/dispatch-board')).toBeTruthy();
   }, 15000);
 
   it('logs a rejecting store.set and still completes registration', async () => {
@@ -184,7 +184,9 @@ describe('dispatch registration order (AISDLC-1064)', () => {
     });
     await s.start();
     await flush();
-    expect((s.kv.get('hierarchy/log') as string[]).join('\n')).toContain('ui.open failed no pane');
+    expect((s.kv.get('hierarchy/proj/log') as string[]).join('\n')).toContain(
+      'ui.open failed no pane',
+    );
   });
 });
 
@@ -355,7 +357,7 @@ describe('dispatch host (AISDLC-1035)', () => {
     );
     expect(msg(esc)).not.toContain('exit code 1');
     expect(msg(esc)).not.toContain('no output');
-    const health = s.stores.filter(([k]) => k.startsWith('hierarchy/health/')).at(-1)?.[1];
+    const health = s.stores.filter(([k]) => k.startsWith('hierarchy/proj/health/')).at(-1)?.[1];
     expect(health).toMatchObject({
       state: 'failing',
       reason: 'process run rejected: timed out after 30000ms',
@@ -390,7 +392,7 @@ describe('dispatch host (AISDLC-1035)', () => {
       return run(a);
     });
     await s.timer();
-    const health = s.stores.filter(([k]) => k.startsWith('hierarchy/health/')).at(-1)?.[1];
+    const health = s.stores.filter(([k]) => k.startsWith('hierarchy/proj/health/')).at(-1)?.[1];
     expect(health).toMatchObject({
       state: 'failing',
       reason:
@@ -596,7 +598,7 @@ describe('dispatch host (AISDLC-1035)', () => {
     const t = setup();
     delete t.$.clock.every;
     await t.start();
-    expect((t.kv.get('hierarchy/log') as string[]).join()).toContain('clock.every');
+    expect((t.kv.get('hierarchy/proj/log') as string[]).join()).toContain('clock.every');
     const u = setup();
     await u.start();
     u.handlers.get('session.receive'); // registered once enabled
@@ -729,7 +731,7 @@ describe('dispatch host (AISDLC-1035)', () => {
 
 describe('reconcile and sweep failures reach the heartbeat (AISDLC-1357)', () => {
   const lastHealth = (s: ReturnType<typeof setup>): any =>
-    s.stores.filter(([k]) => k.startsWith('hierarchy/health/')).at(-1)?.[1];
+    s.stores.filter(([k]) => k.startsWith('hierarchy/proj/health/')).at(-1)?.[1];
 
   it('records each failure with its first error line and a later success clears it', async () => {
     const s = setup();
@@ -755,7 +757,7 @@ describe('reconcile and sweep failures reach the heartbeat (AISDLC-1357)', () =>
 
 describe('heartbeat reports the last tick result (AISDLC-1358)', () => {
   const healths = (s: ReturnType<typeof setup>) =>
-    s.stores.filter(([k]) => k.startsWith('hierarchy/health/')).map(([, v]) => v);
+    s.stores.filter(([k]) => k.startsWith('hierarchy/proj/health/')).map(([, v]) => v);
   const lastHealth = (s: ReturnType<typeof setup>) => healths(s).at(-1);
 
   it('a failing tick writes no loaded record before it and writes failing with the first error line', async () => {
@@ -1030,7 +1032,7 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
 describe('every reenter request gets one reply (AISDLC-1498)', () => {
   const reenterRuns = (s: ReturnType<typeof setup>) =>
     s.argvs.filter((a) => a[1]?.endsWith('cli-dispatch.mjs') && a[2] === 'reenter');
-  const QUEUE_KEY = 'hierarchy/dispatch-reenter-queue';
+  const QUEUE_KEY = 'hierarchy/proj/dispatch-reenter-queue';
   const gateReconcile = (s: ReturnType<typeof setup>) => {
     const run = s.$.process.run;
     let release: () => void = () => {};

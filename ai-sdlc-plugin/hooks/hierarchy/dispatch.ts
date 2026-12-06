@@ -5,6 +5,7 @@
 // executor.ts: `$` is only spelled `$.noun.verb(...)` in the handler that builds the ports.
 import {
   WRITE_SCRIPT,
+  hierarchyKey,
   innerText,
   log,
   ran,
@@ -48,9 +49,9 @@ const DISPATCH_BIN = 'pipeline-cli/bin/cli-dispatch.mjs';
 const TASK_ID = /\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/;
 const PLANNER_ADDRESSED = /^(?:to\s+planner|planner)\s*[:,-]\s*/i;
 
-export const BOARD_KEY = 'hierarchy/dispatch-board';
+export const BOARD_KEY = 'dispatch-board';
 /** AISDLC-1498: reenter requests that arrived during a tick; kept in `$.store` so a reload keeps them. */
-export const REENTER_QUEUE_KEY = 'hierarchy/dispatch-reenter-queue';
+export const REENTER_QUEUE_KEY = 'dispatch-reenter-queue';
 
 export interface QueuedReenter {
   sender: string;
@@ -66,6 +67,12 @@ export interface DispatchPorts extends Omit<Ports, 'compact' | 'submit'> {
   uiOpen: (a: { id: string; title: string }) => Promise<Any>;
   /** AISDLC-1358: directory `up` records in `cli-bin.json`; the bins run from it. Unset: the repository-relative path. */
   binDir?: string;
+  /**
+   * AISDLC-1517: read and clear the one key the module wrote before keys carried a project
+   * (`LEGACY_REENTER_QUEUE_KEY`), only to drop what it holds. Every other key goes through `storeGet`/`storeSet`.
+   */
+  legacyReenterGet?: () => Promise<Any>;
+  legacyReenterClear?: () => Promise<Any>;
 }
 
 export interface DispatchOptions {
@@ -90,6 +97,8 @@ export interface DispatchState {
   rotateAt?: number;
   /** Roster name of this session; keys the module heartbeat file. */
   sessionName?: string;
+  /** AISDLC-1517: the roster's project of this session; scopes every plugin-store key. */
+  project?: string;
   /** Host version recorded in the heartbeat. */
   hostVersion?: string;
   uiOpened?: boolean;
@@ -187,7 +196,7 @@ export async function writeModuleHealth(
   const body = JSON.stringify(record);
   // AISDLC-1082: the plugin store copy survives a host whose `process.run` cannot write the board file.
   // `readModuleHealth` falls back to this store key when the board file is absent.
-  if (storeSet) await safe(() => storeSet(`hierarchy/health/${name}`, record));
+  if (storeSet) await safe(() => storeSet(`health/${name}`, record));
   if (!board) return;
   const file = `${board}/handoff/module-${name}.json`;
   const r = await safe(() => run({ command: NODE, args: ['-e', WRITE_SCRIPT, file, body] }));
@@ -885,8 +894,43 @@ export async function drainReenterQueue(p: DispatchPorts, state: DispatchState):
     state.ticking = true;
     const [next, ...rest] = queue;
     await saveReenterQueue(p, state, rest);
+    // AISDLC-1517: the sender is checked again against this host's own roster before anything runs; an entry
+    // whose sender is not its planner is dropped and reported once to the host's own planner, never to the sender.
+    if (!(await isPlannerSender(p, state, next!.sender))) {
+      state.ticking = false;
+      note(state, `queued reenter ${next!.request.target} from ${next!.sender} dropped`);
+      await tellPlanner(
+        p,
+        state,
+        `dropped a queued reenter ${next!.request.target} from ${next!.sender}: that sender is not this roster's planner (${state.plannerName}); nothing ran`,
+      );
+      continue;
+    }
     await runReenter(p, state, next!.sender, next!.request);
   }
+}
+
+/**
+ * AISDLC-1517: reenter requests stored under the old shared key (one key for every project on the machine) are
+ * not run: the host cannot tell whose they are. They are removed, and its own planner is told once.
+ */
+export async function dropLegacyReenterQueue(
+  p: DispatchPorts,
+  state: DispatchState,
+): Promise<void> {
+  if (!p.legacyReenterGet || !p.legacyReenterClear) return;
+  const v = (await safe(() => p.legacyReenterGet!())).value;
+  if (!Array.isArray(v) || v.length === 0) return;
+  await safe(() => p.legacyReenterClear!());
+  const what = (v as QueuedReenter[])
+    .map((q) => `reenter ${q?.request?.target ?? '?'} from ${q?.sender ?? '?'}`)
+    .join(', ');
+  note(state, `dropped ${v.length} reenter(s) from the old shared queue`);
+  await tellPlanner(
+    p,
+    state,
+    `dropped ${v.length} queued reenter(s) found under the old shared store key (${what}); nothing ran. Send them again if they are still wanted`,
+  );
 }
 
 /**
@@ -1002,8 +1046,8 @@ export async function dispatchSessionReceive(
   next: Any,
 ): Promise<Any> {
   const p: DispatchPorts = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     runProcess: (a) => $.process.run([a.command, ...a.args]),
     send: (a) => $.session.send(a),
@@ -1072,8 +1116,8 @@ export async function dispatchSessionMeasure(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: DispatchPorts = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     runProcess: (a) => $.process.run([a.command, ...a.args]),
     send: (a) => $.session.send(a),

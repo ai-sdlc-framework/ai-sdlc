@@ -1025,11 +1025,17 @@ loop and **never submits a prompt to the dispatch model**; its dispatch code has
   refusal or error text) and notes it in the pane. Every request the host receives gets exactly one reply, and the
   sender never has to resend (AISDLC-1498): the result, a refusal, or an error. A request that arrives during a tick is
   answered at once with `reenter <target> queued behind the running tick`, and is kept in the module store
-  (`hierarchy/dispatch-reenter-queue`), not in memory, so a queued request survives a restart or module reload: it is
+  (`hierarchy/<project>/dispatch-reenter-queue`), not in memory, so a queued request survives a restart or module reload: it is
   run when the tick ends or, after a reload, when the module loads, and the sender then gets the result. A handler that
   throws on a message replies `reenter <target> failed: <error>` (`message failed: <error>` for another shape) and writes an
   escalation file. The dispatch session writes the same delivery receipt as other roles for each inbound message, and
-  the pane lists the queued requests under `== reenter queue ==` with their age. Refused, with the reason sent back to the sender: a sender that is
+  the pane lists the queued requests under `== reenter queue ==` with their age. Project scoping (AISDLC-1517): Claude Code
+  keeps one plugin store file per plugin for the whole machine, so every module key is `hierarchy/<project>/<name>`, built
+  from the roster's project by one helper (`hierarchyKey`), and a host never reads or clears another project's keys. When
+  the queue drains, the host checks the sender against its own roster again; an entry whose sender is not its planner is
+  dropped and reported once to its own planner (nothing goes to the sender). A queue found under the old shared key
+  `hierarchy/dispatch-reenter-queue` is dropped the same way. Executors accept `enqueue`, and the planner `rotate`, only from
+  a dispatch session on their own roster, whatever its name looks like. Refused, with the reason sent back to the sender: a sender that is
   neither `plannerName` nor a `planner` entry of the roster, any other flag (`--note` included: a note goes in a file),
   a second round flag or repeated flag, a malformed value, a second line, or a `--note-file` path that is not absolute
   or not a readable file. The CLI still applies its own checks (the `requeue` grant, a note file under the board
@@ -1064,7 +1070,7 @@ Interim assumptions (a hooks module has no process or file API and the host cont
   (2.1.307) and probes `prompt.submit`, `command.run`, `session.compact`, `session.measure` and `session.send`. The validator
   refuses `typeof $.noun.verb`, so each probe is one call with a bare-string argument (never an object with fields) that
   a typed host rejects before acting; only an absent primitive counts as missing. On a miss it
-  registers nothing and logs one line naming the missing primitive and the floor (the `hierarchy/log` list in `$.store`).
+  registers nothing and logs one line naming the missing primitive and the floor (the `hierarchy/<project>/log` list in `$.store`).
 - **Start line (OQ-4).** The line names the role and the detected tier; when `$.session.identity()` answers, the identity
   is recorded as an informational field, never as authority.
 - **Spawned executor (AISDLC-1075).** With `AI_SDLC_EXECUTOR_TASK` set at launch (`spawn`), the executor branch runs
@@ -1083,7 +1089,7 @@ Interim assumptions (a hooks module has no process or file API and the host cont
   role. `session.measure` at 150k tokens runs `handoff write --role planner` first, then `clear` (compact, then session
   end as fallbacks); a measure that lands during a turn waits for the main thread's `turn.complete`, so the planner
   never rotates mid-turn. The last reply of each main-thread turn is stored in `$.store` under the roster name
-  (`hierarchy/last-reply/<name>`, the launcher's `AI_SDLC_HIERARCHY_SESSION`), and the resume runs
+  (`hierarchy/<project>/last-reply/<name>`, the launcher's `AI_SDLC_HIERARCHY_SESSION`), and the resume runs
   `/ai-sdlc:planner` with `last-reply: <text>` as its arguments, which the planner command prints for the operator.
   This replaces `LAST_MESSAGE.md`. `session.receive` passes rulings and escalations (including the escalation-file
   notices dispatch announces) to the model unchanged and consumes only status noise from the dispatch session.
@@ -1999,12 +2005,12 @@ restart loses no queued work, but finish or accept the loss of any task in fligh
 
 ## Troubleshooting
 
-**Module absent (AISDLC-1061).** Look in `hierarchy/log` for `tick registration failed <reason>` and `refreshPane failed <reason>`; since AISDLC-1082 every failure `safe()` swallows is also logged there as `swallowed <primitive>: <error text>`. `status` shows `MODULE absent`, `refused: <reason>` or `stale` for the
+**Module absent (AISDLC-1061).** Look in `hierarchy/<project>/log` for `tick registration failed <reason>` and `refreshPane failed <reason>`; since AISDLC-1082 every failure `safe()` swallows is also logged there as `swallowed <primitive>: <error text>`. `status` shows `MODULE absent`, `refused: <reason>` or `stale` for the
 dispatch host, or `up` exits 1 with `the hierarchy hooks module is not loaded on the dispatch host`. With
 no module the hierarchy is inert: no ticks, no executor wakes, no rotations, while `STATE` still reads
 `busy`/`idle`. A refusal from the host validator or a hook that threw (for example `on() ... a hook may not
 register hooks`) is visible only in two places, not the pane: the Claude Code debug log and the plugin store log
-(`hierarchy/log`, which ending at the `role=... identity=...` line means the gate threw after it). Probe with
+(`hierarchy/<project>/log`, which ending at the `role=... identity=...` line means the gate threw after it). Probe with
 `AI_SDLC_HIERARCHY_ROLE=executor AI_SDLC_HIERARCHY_SESSION=probe claude -p "ok" --max-turns 1 --debug`: it must
 write `.ai-sdlc/dispatch/handoff/module-probe.json` with `state: loaded` and print no
 `session.start hook skipped` line for `ai-sdlc`. All `on()` calls live in `register()`; the host refuses one
@@ -2043,7 +2049,7 @@ started without the launch env, so its lease push is refused. Run `cli-hierarchy
 there first when `resolve-pipeline-cli.sh` refuses as stale). `clear` does not fix it.
 
 **A dispatch-side problem, not a `clear` one:** `clear` no longer needs any hooks module. If the dispatch session's hooks module is not loaded or has refused to register, ticks and wakes stop. Open its pane; the module logs one line naming
-the missing primitive and the version floor (`hierarchy/log` in `$.store`, and the plugin store log). The line
+the missing primitive and the version floor (`hierarchy/<project>/log` in `$.store`, and the plugin store log). The line
 `[hierarchy] not registering: Claude Code <version> is below the floor 2.1.307 (session.version)` means the host's
 `$.session.version()` was read as older than the floor; since AISDLC-1062 the guard reads both the string form and the
 2.1.309 object form `{ version: { VERSION } }`, and prints the object's keys when it finds no version, so a line showing
@@ -2052,7 +2058,7 @@ the plugin installed with its `modules` entry), then run `clear` again; the stal
 runs. The old entries about an unsubmitted resume command and an `unknown` state after a degraded clear no longer exist:
 no command is typed, so none can be left unsubmitted in an input line.
 
-Since AISDLC-1064 the dispatch registration logs one line per step to the plugin store log (and `hierarchy/log`), in
+Since AISDLC-1064 the dispatch registration logs one line per step to the plugin store log (and `hierarchy/<project>/log`), in
 this order after the `role=... identity=...` line: `tick registered every <ms>`, `ui.open ok|failed <reason>`,
 `first tick ran at <iso>`, `refreshPane ok|failed <reason>`. The planner and executor branches end with
 `registered role=<role>`. Reading what is missing: no `tick registered` means `$.clock.every` rejected or never
@@ -3159,7 +3165,7 @@ Every tick records `lastTickAt` and `lastTickBy` (`host` or `scheduler`) in `ope
 
 ## Module measure (AISDLC-1100)
 
-The hooks module reads the host `session.measure` payload at `context.tokens` and mirrors the last count to the plugin store key `hierarchy/measure/<name>`. `cli-hierarchy status` shows it in the MODULE column (`measured N`) and warns `measure mismatch` when it and CONTEXT fall on opposite sides of the clear threshold. An unrecognised payload shape is logged once (`session.measure payload not recognised`). The host `turn.complete` carries no reply text, so a pending threshold rotation fires at the turn boundary; a verdict-marker rotation still needs reply text.
+The hooks module reads the host `session.measure` payload at `context.tokens` and mirrors the last count to the plugin store key `hierarchy/<project>/measure/<name>`. `cli-hierarchy status` shows it in the MODULE column (`measured N`) and warns `measure mismatch` when it and CONTEXT fall on opposite sides of the clear threshold. An unrecognised payload shape is logged once (`session.measure payload not recognised`). The host `turn.complete` carries no reply text, so a pending threshold rotation fires at the turn boundary; a verdict-marker rotation still needs reply text.
 
 ## Wakes never reach the executor model (AISDLC-1121)
 

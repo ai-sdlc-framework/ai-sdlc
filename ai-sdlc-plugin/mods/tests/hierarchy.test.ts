@@ -19,7 +19,9 @@ import {
   LAST_REPLY_MAX_CHARS,
   RESUME_COMMAND,
   ROTATION_TTL_MS,
+  ROSTER_SCRIPT,
   ROTATION_KEY,
+  hierarchyKey,
   VERSION_FLOOR,
   WRITE_SCRIPT,
   atLeast,
@@ -54,6 +56,15 @@ import { registerStrict } from './stubs/hierarchy-strict-host.ts';
 const env = (from: string, text: string) =>
   `<cross-session-message from="${from}" id="1"><agent-message kind="text">${text}</agent-message></cross-session-message>`;
 
+/** The reply to the roster read (AISDLC-1517), `node -e <ROSTER_SCRIPT> <roster> project|role <name>`; undefined for any other call. */
+function rosterAnswer(a: any, roster?: Record<string, string>) {
+  if (!Array.isArray(a) || a[1] !== '-e' || a[2] !== ROSTER_SCRIPT) return undefined;
+  if (a[4] === 'project') return { exitCode: 0, stdout: 'proj' };
+  const role =
+    roster?.[a[5]] ?? (/(^|-)operator-dispatch(-\d+)?$/.test(a[5]) ? 'operator-dispatch' : '');
+  return { exitCode: 0, stdout: role };
+}
+
 function setup(
   over: {
     role?: string | null;
@@ -64,6 +75,10 @@ function setup(
     name?: string;
     task?: string;
     board?: string;
+    /** Roster roles by session name, as the roster file would give them (default: names shaped like a dispatch session). */
+    roster?: Record<string, string>;
+    /** CLAUDE_PROJECT_DIR; null leaves it unset. */
+    projectDir?: string | null;
   } = {},
 ) {
   const handlers = registerStrict(over.board ? { boardDir: over.board } : {});
@@ -81,7 +96,11 @@ function setup(
             ? over.name
             : k === 'AI_SDLC_EXECUTOR_TASK'
               ? over.task
-              : undefined,
+              : k === 'CLAUDE_PROJECT_DIR'
+                ? over.projectDir === null
+                  ? undefined
+                  : (over.projectDir ?? '/proj')
+                : undefined,
     },
     session: {
       version: async () => over.version ?? '2.1.309',
@@ -108,6 +127,8 @@ function setup(
       run: vi.fn(async (a: any) => {
         if (!Array.isArray(a) || a.length === 0)
           throw new Error('process.run: takes argv, a non-empty list of strings');
+        const roster = rosterAnswer(a, over.roster);
+        if (roster) return roster;
         return { exitCode: 0, stdout: '' };
       }),
     },
@@ -127,7 +148,10 @@ function setup(
   return { handlers, $, kv, next, start };
 }
 
-const logOf = (kv: Map<string, any>) => (kv.get('hierarchy/log') as string[]) ?? [];
+/** Keys of a session of the test session: project `proj`. */
+const K = (name: string): string => hierarchyKey('proj', name);
+const logOf = (kv: Map<string, any>) =>
+  ([...kv.entries()].find(([k]) => /^hierarchy\/[^/]+\/log$/.test(k))?.[1] as string[]) ?? [];
 // The gate probes each primitive with a bare string (rejected by the host); assertions look only at real calls.
 const ran = (s: ReturnType<typeof setup>) =>
   s.$.command.run.mock.calls.map((c: any[]) => c[0]?.command).filter(Boolean);
@@ -215,7 +239,7 @@ describe('hierarchy module: gate', () => {
     await handlers.get('session.start')(a.$, {}, a.next);
     expect(handlers.has('turn.complete')).toBe(true);
     const b = setup({ role: null });
-    b.kv.set(ROTATION_KEY, {
+    b.kv.set(K(ROTATION_KEY), {
       role: 'executor',
       resume: RESUME_COMMAND,
       lastReply: 'r',
@@ -223,7 +247,8 @@ describe('hierarchy module: gate', () => {
     });
     await b.start();
     expect(await b.handlers.get('turn.start')(b.$, 'e', (x: any) => x)).toBe('e'); // not armed
-    expect(b.kv.get(ROTATION_KEY)).toBeNull();
+    // a session with no role has no roster, so no project and no key of its own to clear (AISDLC-1517)
+    expect(b.kv.get(K(ROTATION_KEY))).toMatchObject({ role: 'executor' });
     expect(ran(b)).toEqual([]);
   });
 
@@ -341,7 +366,7 @@ describe('hierarchy module: board busy predicate (AISDLC-1124)', () => {
   const held = (s: ReturnType<typeof setup>, task: string | null) =>
     s.$.process.run.mockImplementation(async (a: any) => {
       if (!Array.isArray(a) || a.length === 0) throw new Error('process.run: argv required');
-      return { exitCode: 0, stdout: JSON.stringify({ held: task }) + '\n' };
+      return rosterAnswer(a) ?? { exitCode: 0, stdout: JSON.stringify({ held: task }) + '\n' };
     });
   const wakeLines = (s: ReturnType<typeof setup>) => logOf(s.kv).filter((l) => l.includes('wake '));
 
@@ -437,6 +462,14 @@ describe('hierarchy module: board busy predicate (AISDLC-1124)', () => {
         workerId: 'w1',
         phase: 'awaiting-developer',
         lastHeartbeat: new Date(Date.now() - 45 * 60_000).toISOString(),
+      }),
+    );
+    writeFileSync(
+      path.join(dir, 'hierarchy.json'),
+      JSON.stringify({
+        sessions: [
+          { name: 'ai-sdlc-operator-dispatch', role: 'operator-dispatch', project: 'proj' },
+        ],
       }),
     );
     const s = setup({ name: 'w1', board: dir });
@@ -620,6 +653,8 @@ function cliFake(s: ReturnType<typeof setup>, over: Partial<CliFake> = {}): CliF
   s.$.process.run.mockImplementation(async (a: any) => {
     if (!Array.isArray(a) || a.length === 0) throw new Error('process.run: takes argv');
     f.calls.push(a);
+    const roster = rosterAnswer(a);
+    if (roster) return roster;
     if (a[1] === '-e' && String(a[2]).includes("'.git'")) return { exitCode: 0, stdout: f.root };
     if (a[1] === '-e' && String(a[3] ?? '').endsWith('/handoff/cli-bin.json'))
       return { exitCode: 0, stdout: f.binDir };
@@ -681,7 +716,7 @@ describe('hierarchy module: rotation', () => {
       ],
     ]);
     expect(ran(s)).toEqual(['clear']);
-    expect(s.kv.get(ROTATION_KEY)).toMatchObject({
+    expect(s.kv.get(K(ROTATION_KEY))).toMatchObject({
       role: 'executor',
       resume: RESUME_COMMAND,
       lastReply: 'done',
@@ -698,7 +733,7 @@ describe('hierarchy module: rotation', () => {
     await handoffEnds(s);
     await s.handlers.get('session.measure')(s.$, { tokens: 10 }, s.next);
     expect(ran(s)).toEqual(['clear', RESUME_COMMAND]);
-    expect(s.kv.get(ROTATION_KEY)).toBeNull();
+    expect(s.kv.get(K(ROTATION_KEY))).toBeNull();
     // run once only
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     expect(ran(s)).toHaveLength(2);
@@ -714,9 +749,9 @@ describe('hierarchy module: rotation', () => {
     await s.handlers.get('turn.start')(s.$, {}, s.next);
     expect(ran(s)).toEqual(['clear']);
     const t = setup();
-    t.kv.set(ROTATION_KEY, { role: 'executor', resume: RESUME_COMMAND, at: Date.now() });
+    t.kv.set(K(ROTATION_KEY), { role: 'executor', resume: RESUME_COMMAND, at: Date.now() });
     await t.start();
-    expect(t.kv.get(ROTATION_KEY)).toBeNull();
+    expect(t.kv.get(K(ROTATION_KEY))).toBeNull();
     expect(ran(t)).toEqual([]);
   });
 
@@ -737,7 +772,7 @@ describe('hierarchy module: rotation', () => {
     expect(compacts(s)).toHaveLength(1);
     expect(compacts(s)[0][0].instructions).toContain('hierarchy executor');
     expect(ran(s)).not.toContain('exit');
-    expect(s.kv.get(ROTATION_KEY)).toBeNull();
+    expect(s.kv.get(K(ROTATION_KEY))).toBeNull();
   });
 
   it('ends the session on a second failure, also when the calls throw', async () => {
@@ -793,7 +828,7 @@ describe('hierarchy module: rotation', () => {
       s.next,
     );
     expect(submits(s)).toHaveLength(1);
-    expect(s.kv.get('hierarchy/measure/executor')).toMatchObject({ tokens: 125_000 });
+    expect(s.kv.get(K('measure/executor'))).toMatchObject({ tokens: 125_000 });
   });
 
   it('logs an unrecognised measure payload once instead of reading it silently as 0', async () => {
@@ -952,14 +987,14 @@ describe('hierarchy module: absolute handoff bin and board (AISDLC-1466 AC-2)', 
   });
 
   it('nothing resolves: no handoff call runs, nothing is cleared, and the reason is logged', async () => {
-    const s = setup();
+    const s = setup({ projectDir: null });
     const f = cliFake(s, { root: '' });
     await rotateOnce(s);
     expect(f.calls.filter((a) => a[2] === 'handoff')).toEqual([]);
     expect(ran(s)).toEqual([]);
     expect(logOf(s.kv).some((l) => l.includes('no absolute board directory resolved'))).toBe(true);
     // a custom absolute board with no project root and no cli-bin.json has no bin
-    const t = setup({ board: '/custom/board' });
+    const t = setup({ board: '/custom/board', projectDir: null });
     const g = cliFake(t, { binDir: '' });
     await rotateOnce(t);
     expect(g.calls.filter((a) => a[2] === 'handoff')).toEqual([]);
@@ -1021,7 +1056,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     const f = cliFake(s, { reply: 'ruling recorded' });
     await s.start();
     await turn(s);
-    expect(s.kv.get(lastReplyKey('proj-planner'))).toBe('ruling recorded');
+    expect(s.kv.get(K(lastReplyKey('proj-planner')))).toBe('ruling recorded');
     await s.handlers.get('session.measure')(s.$, { tokens: PLANNER_ROTATE_AT_TOKENS }, s.next);
     expect(submits(s).map((c: any[]) => c[0].text)).toEqual([HANDOFF_PROMPT]);
     expect(ran(s)).toEqual([]);
@@ -1031,7 +1066,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
       expect.arrayContaining(['--role', 'planner', '--name', 'proj-planner', '--board-dir', BOARD]),
     );
     expect(ran(s)).toEqual(['clear']);
-    expect(s.kv.get(ROTATION_KEY)).toMatchObject({
+    expect(s.kv.get(K(ROTATION_KEY))).toMatchObject({
       role: 'planner',
       resume: PLANNER_RESUME_COMMAND,
     });
@@ -1041,7 +1076,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
       command: PLANNER_RESUME_COMMAND,
       args: 'last-reply: ruling recorded',
     });
-    expect(s.kv.get(lastReplyKey('proj-planner'))).toBe('ruling recorded');
+    expect(s.kv.get(K(lastReplyKey('proj-planner')))).toBe('ruling recorded');
   });
 
   it('never rotates mid-turn: a measure during a turn waits for turn.complete', async () => {
@@ -1087,11 +1122,11 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     expect(lines).toEqual([
       '[hierarchy] planner: context 162k, rotating at end of this turn; handoff routine runs first',
     ]);
-    expect(s.kv.get(rotatePendingKey('proj-planner'))).toMatchObject({ pending: true });
+    expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toMatchObject({ pending: true });
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
     await turn(s);
     err.mockRestore();
-    expect(s.kv.get(rotatePendingKey('proj-planner'))).toBeNull();
+    expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toBeNull();
   });
 
   it('the handoff prompt names what the RESUME block must hold', () => {
@@ -1129,7 +1164,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
     expect(handoffCalls(f, 'write')).toHaveLength(1);
     expect(ran(s)).toEqual(['clear']);
-    expect(s.kv.get(rotatePendingKey('proj-planner'))).toBeNull();
+    expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toBeNull();
   });
 
   it('an interrupted planner handoff turn still writes the handoff and clears (AISDLC-1466 AC-1)', async () => {
@@ -1155,19 +1190,19 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     await s.handlers.get('session.measure')(s.$, { tokens: 201_000 }, s.next);
     expect(handoffCalls(f, 'write')).toHaveLength(1);
     expect(ran(s)).toEqual(['clear']);
-    expect(s.kv.get(rotatePendingKey('proj-planner'))).toBeNull();
+    expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toBeNull();
   });
 
   it('reads no reply when the transcript is unreadable', async () => {
     const s = planner();
     await s.start();
     await turn(s);
-    expect(s.kv.get(lastReplyKey('proj-planner'))).toBeUndefined();
+    expect(s.kv.get(K(lastReplyKey('proj-planner')))).toBeUndefined();
     s.$.process.run.mockImplementation(async () => {
       throw new Error('boom');
     });
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
-    expect(s.kv.get(lastReplyKey('proj-planner'))).toBeUndefined();
+    expect(s.kv.get(K(lastReplyKey('proj-planner')))).toBeUndefined();
   });
 
   it('the transcript script returns the newest assistant text', async () => {
@@ -1204,7 +1239,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     await s.start();
     await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
     await turn(s);
-    expect(s.kv.get(ROTATION_KEY)).toMatchObject({ role: 'planner' });
+    expect(s.kv.get(K(ROTATION_KEY))).toMatchObject({ role: 'planner' });
     await s.start();
     const resumes = () => ran(s).filter((c: string) => c === PLANNER_RESUME_COMMAND);
     expect(resumes()).toHaveLength(1);
@@ -1223,7 +1258,7 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
       s.next,
     );
     expect(out).toEqual({ consumed: 'hierarchy:rotate' });
-    expect(s.kv.get(rotatePendingKey('proj-planner'))).toMatchObject({ pending: true });
+    expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toMatchObject({ pending: true });
     await s.handlers.get('turn.complete')(s.$, {}, s.next);
     expect(submits(s)).toHaveLength(1);
   });

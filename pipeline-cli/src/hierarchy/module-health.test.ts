@@ -9,6 +9,7 @@ import {
   formatModuleHealth,
   moduleHealthPath,
   readModuleHealth,
+  hierarchyStoreKey,
   readModuleMeasure,
   readModuleRotatePending,
 } from './module-health.js';
@@ -27,8 +28,8 @@ afterEach(() => {
 });
 
 const NOW = new Date('2026-10-23T12:00:00Z');
-const dispatch = { name: 'p-dispatch', role: 'operator-dispatch' } as RosterEntry;
-const executor = { name: 'p-exec', role: 'executor' } as RosterEntry;
+const dispatch = { name: 'p-dispatch', role: 'operator-dispatch', project: 'pp' } as RosterEntry;
+const executor = { name: 'p-exec', role: 'executor', project: 'pp' } as RosterEntry;
 
 function write(dir: string, name: string, body: unknown): void {
   writeFileSync(moduleHealthPath(dir, name), JSON.stringify(body));
@@ -137,10 +138,13 @@ describe('plugin store fallback (AISDLC-1082)', () => {
     const store = board();
     const rec = { state: 'loaded', at: NOW.toISOString() };
     writeFileSync(path.join(store, 'a.json'), 'not json');
-    writeFileSync(path.join(store, 'b.json'), JSON.stringify({ 'hierarchy/health/p-exec': rec }));
+    writeFileSync(
+      path.join(store, 'b.json'),
+      JSON.stringify({ 'hierarchy/pp/health/p-exec': rec }),
+    );
     writeFileSync(
       path.join(store, 'c.json'),
-      JSON.stringify({ store: { 'hierarchy/health/p-dispatch': rec } }),
+      JSON.stringify({ store: { 'hierarchy/pp/health/p-dispatch': rec } }),
     );
     expect(readModuleHealth(b, executor, NOW, [store]).state).toBe('loaded');
     expect(readModuleHealth(b, dispatch, NOW, [store]).state).toBe('loaded');
@@ -153,37 +157,59 @@ describe('plugin store fallback (AISDLC-1082)', () => {
   });
 });
 
+describe('store keys carry the project (AISDLC-1517)', () => {
+  it("does not read another project's record of the same session name", () => {
+    const b = board();
+    const store = board();
+    writeFileSync(
+      path.join(store, 'a.json'),
+      JSON.stringify({
+        'hierarchy/other/health/p-exec': { state: 'loaded', at: NOW.toISOString() },
+      }),
+    );
+    expect(readModuleHealth(b, executor, NOW, [store]).state).toBe('absent');
+    expect(readModuleHealth(b, { ...executor, project: 'other' }, NOW, [store]).state).toBe(
+      'loaded',
+    );
+    // a roster entry with no project reads as the repository basename of the board
+    expect(readModuleHealth(b, { name: 'p-exec', role: 'executor' }, NOW, [store]).state).toBe(
+      'absent',
+    );
+    expect(hierarchyStoreKey('', 'log')).toBe('hierarchy/unscoped/log');
+  });
+});
+
 describe('readModuleMeasure (AISDLC-1100)', () => {
   it('reads the module last measure from the store and ignores a missing or malformed one', () => {
     const dir = board();
-    expect(readModuleMeasure([dir], 'p-exec')).toBeUndefined();
+    expect(readModuleMeasure([dir], 'pp', 'p-exec')).toBeUndefined();
     writeFileSync(
       path.join(dir, 'a.json'),
-      JSON.stringify({ 'hierarchy/measure/p-exec': { tokens: 154000, at: 'x' } }),
+      JSON.stringify({ 'hierarchy/pp/measure/p-exec': { tokens: 154000, at: 'x' } }),
     );
     writeFileSync(
       path.join(dir, 'b.json'),
-      JSON.stringify({ 'hierarchy/measure/p-bad': { tokens: 'n' } }),
+      JSON.stringify({ 'hierarchy/pp/measure/p-bad': { tokens: 'n' } }),
     );
-    expect(readModuleMeasure([dir], 'p-exec')).toEqual({ tokens: 154000, at: 'x' });
-    expect(readModuleMeasure([dir], 'p-bad')).toBeUndefined();
+    expect(readModuleMeasure([dir], 'pp', 'p-exec')).toEqual({ tokens: 154000, at: 'x' });
+    expect(readModuleMeasure([dir], 'pp', 'p-bad')).toBeUndefined();
   });
 });
 
 describe('readModuleRotatePending (AISDLC-1159)', () => {
   it('is true only while the module holds a deferred rotation', () => {
     const dir = board();
-    expect(readModuleRotatePending([dir], 'p-plan')).toBe(false);
+    expect(readModuleRotatePending([dir], 'pp', 'p-plan')).toBe(false);
     writeFileSync(
       path.join(dir, 'a.json'),
-      JSON.stringify({ 'hierarchy/rotate-pending/p-plan': { pending: true, at: 'x' } }),
+      JSON.stringify({ 'hierarchy/pp/rotate-pending/p-plan': { pending: true, at: 'x' } }),
     );
-    expect(readModuleRotatePending([dir], 'p-plan')).toBe(true);
+    expect(readModuleRotatePending([dir], 'pp', 'p-plan')).toBe(true);
     writeFileSync(
       path.join(dir, 'a.json'),
-      JSON.stringify({ 'hierarchy/rotate-pending/p-plan': null }),
+      JSON.stringify({ 'hierarchy/pp/rotate-pending/p-plan': null }),
     );
-    expect(readModuleRotatePending([dir], 'p-plan')).toBe(false);
+    expect(readModuleRotatePending([dir], 'pp', 'p-plan')).toBe(false);
   });
 });
 

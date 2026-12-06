@@ -60,10 +60,23 @@ export const ROTATION_TTL_MS = 10 * 60 * 1000;
 /** Longest last reply carried into the planner's resume command arguments. */
 export const LAST_REPLY_MAX_CHARS = 4000;
 
-export const LOG_KEY = 'hierarchy/log';
+/**
+ * AISDLC-1517: Claude Code keeps one plugin store file per plugin for the whole machine, so every project's
+ * hierarchy sessions share it. Every hierarchy key is therefore built here from the session's own project
+ * (`hierarchy/<project>/<name>`) and no key is read or written any other way. The names below are the
+ * `<name>` part only; the ports scope them.
+ */
+export const UNSCOPED_PROJECT = 'unscoped';
+export function hierarchyKey(project: string | undefined, name: string): string {
+  return `hierarchy/${project || UNSCOPED_PROJECT}/${name}`;
+}
+/** Keys the module wrote before AISDLC-1517, shared by every project. Read only to drop what they hold. */
+export const LEGACY_REENTER_QUEUE_KEY = 'hierarchy/dispatch-reenter-queue';
+
+export const LOG_KEY = 'log';
 /** AISDLC-1464: the rotation log, one JSON line per module rotation attempt, under `<board>/log/`. */
 export const ROTATION_LOG_FILE = 'rotations.jsonl';
-export const ROTATION_KEY = 'hierarchy/rotation';
+export const ROTATION_KEY = 'rotation';
 
 /** What differs between the roles' rotations; the function that rotates is shared (RFC-0058 OQ-1). */
 export interface RotationPlan {
@@ -304,7 +317,7 @@ export function measuredTokens(e: Any): number {
 let shapeLogged = false;
 
 /**
- * Read a measure and record it: the last count goes to `hierarchy/measure/<name>` for `cli-hierarchy status`,
+ * Read a measure and record it: the last count goes to `measure/<name>` (scoped by project) for `cli-hierarchy status`,
  * and an unrecognised payload is logged once with its keys instead of being read silently as 0.
  */
 export async function readMeasure(
@@ -325,9 +338,7 @@ export async function readMeasure(
     return 0;
   }
   if (name) {
-    await safe(() =>
-      p.storeSet(`hierarchy/measure/${name}`, { tokens: t, at: new Date().toISOString() }),
-    );
+    await safe(() => p.storeSet(`measure/${name}`, { tokens: t, at: new Date().toISOString() }));
   }
   return t;
 }
@@ -358,6 +369,68 @@ export async function resolveBoardDir(
   const r = await safe(() => run({ command: 'node', args: ['-e', ROOT_SCRIPT] }));
   const root = String(((r.value ?? {}) as Any).stdout ?? '').trim();
   return root ? `${root}/.ai-sdlc/dispatch` : undefined;
+}
+
+/**
+ * Prints, for the roster file in argv[1] and the session name in argv[2]: `project` mode, the project of that
+ * entry, else the one project every entry shares; `role` mode, the role of that entry. Empty when unknown.
+ */
+export const ROSTER_SCRIPT =
+  "try{const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));const s=Array.isArray(r.sessions)?r.sessions:[];const e=s.find(x=>x&&x.name===process.argv[3]);if(process.argv[2]==='role'){process.stdout.write(e&&typeof e.role==='string'?e.role:'')}else{const ps=[...new Set(s.map(x=>x&&x.project).filter(x=>typeof x==='string'&&x))];process.stdout.write(e&&typeof e.project==='string'&&e.project?e.project:ps.length===1?ps[0]:'')}}catch(e){}";
+
+const sanitizeProject = (t: string): string =>
+  t
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+/**
+ * AISDLC-1517: the project this session belongs to, as the roster records it (the entry of `sessionName`,
+ * else the one project the roster holds). A roster without one reads as the repository basename, the same
+ * default `cli-hierarchy` applies; never empty.
+ */
+export async function resolveProject(
+  run: Run,
+  boardDir: string | undefined,
+  projectDir: string | undefined,
+  sessionName: string,
+): Promise<string> {
+  const board = await resolveBoardDir(run, boardDir, projectDir);
+  if (board) {
+    const r = await safe(() =>
+      run({
+        command: 'node',
+        args: ['-e', ROSTER_SCRIPT, `${board}/hierarchy.json`, 'project', sessionName],
+      }),
+    );
+    const fromRoster = sanitizeProject(String(((r.value ?? {}) as Any).stdout ?? '').trim());
+    if (fromRoster) return fromRoster;
+    const root = board.replace(/[\\/]+\.ai-sdlc[\\/]dispatch[\\/]?$/, '');
+    const base = sanitizeProject(root.split(/[\\/]/).filter(Boolean).pop() ?? '');
+    if (base) return base;
+  }
+  return UNSCOPED_PROJECT;
+}
+
+/**
+ * AISDLC-1517: true when `sender` is a dispatch session of THIS roster. A name that merely looks like one
+ * (`<other-project>-operator-dispatch`) is not: the roster of the session's own board decides.
+ */
+export async function isRosterDispatch(
+  run: Run | undefined,
+  where: { boardDir?: string; projectDir?: string },
+  sender: string,
+): Promise<boolean> {
+  if (!run || !sender || sender === 'unknown') return false;
+  const board = await resolveBoardDir(run, where.boardDir, where.projectDir);
+  if (!board) return false;
+  const r = await safe(() =>
+    run({
+      command: 'node',
+      args: ['-e', ROSTER_SCRIPT, `${board}/hierarchy.json`, 'role', sender],
+    }),
+  );
+  return String(((r.value ?? {}) as Any).stdout ?? '').trim() === 'operator-dispatch';
 }
 
 /** Prints the `binDir` of the JSON record in argv[1] (empty when unreadable). */
@@ -553,6 +626,8 @@ export interface ExecutorState {
   ceilingArmed?: boolean;
   /** `CLAUDE_PROJECT_DIR`, read at session.start; resolves the board for the rotation log. */
   projectDir?: string;
+  /** AISDLC-1517: the roster's project of this session; scopes every plugin-store key (see {@link hierarchyKey}). */
+  project?: string;
   /** Last context size a `session.measure` reported; recorded in the rotation log. */
   lastTokens?: number;
 }
@@ -945,15 +1020,25 @@ function taskRunning(state: ExecutorState): boolean {
   return state.turnInFlight === true;
 }
 
-function portsOf($: Any): Ports {
-  return {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
-    runCommand: (a) => $.command.run(a),
-    compact: (a) => $.session.compact(a),
-    submit: (a) => $.prompt.submit(a),
-    runProcess: (a) => $.process.run([a.command, ...a.args]),
-  };
+/**
+ * AISDLC-1517: true (after one log line) when `text` is an `enqueue` or `rotate` control line from a sender that
+ * is not a dispatch session of this session's own roster, whatever its name looks like. The line is dropped.
+ */
+export async function refusedControl(
+  p: Ports,
+  state: ExecutorState,
+  role: string,
+  sender: string,
+  text: string,
+): Promise<boolean> {
+  const word = /^(enqueue|rotate)\b/i.exec(text)?.[1]?.toLowerCase();
+  if (!word) return false;
+  if (await isRosterDispatch(p.runProcess, state, sender)) return false;
+  await log(
+    p,
+    `${role}: ${word} from ${sender} refused: it is not a dispatch session of this roster`,
+  );
+  return true;
 }
 
 /** Event handlers, called by the module's single registration point (register.tsx) for the armed role. */
@@ -964,8 +1049,8 @@ export async function executorSessionReceive(
   next: Any,
 ): Promise<Any> {
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),
@@ -987,6 +1072,9 @@ export async function executorSessionReceive(
       return { consumed: 'hierarchy:unsent-control' };
     }
     if (!DISPATCH_NAME.test(sender)) return next(e);
+    if (await refusedControl(p, state, 'executor', sender, text)) {
+      return { consumed: 'hierarchy:refused-control' };
+    }
     if (/^enqueue\b/i.test(text)) {
       const held = await heldTask(p, state);
       if (held) {
@@ -1029,8 +1117,8 @@ export async function executorTurnStart(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),
@@ -1051,8 +1139,8 @@ export async function executorTurnComplete(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),
@@ -1079,8 +1167,8 @@ export async function executorSessionMeasure(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),

@@ -41,7 +41,7 @@ import {
   type ModuleHealth,
 } from './module-health.js';
 import { readSessionRegistry, reconcileStartingEntries } from './registry.js';
-import { readRosterChecked, writeRoster } from './roster.js';
+import { defaultProjectForBoard, readRosterChecked, writeRoster } from './roster.js';
 import {
   formatSchedulerStatus,
   schedulerStatus,
@@ -323,6 +323,7 @@ export function hierarchyStatus(
       registry.find((r) => r.pid === entry.pid && entry.pid > 0);
     let state: LiveState;
     const alive = windows.has(`${entry.tmuxSession}:${entry.tmuxWindow}`);
+    const project = entry.project ?? defaultProjectForBoard(deps.boardDir);
     if (!alive) state = 'gone';
     else if (live) {
       state = live.status === 'busy' ? 'busy' : live.status === 'idle' ? 'idle' : 'unknown';
@@ -351,9 +352,9 @@ export function hierarchyStatus(
       !versionMatches(wantedNode, nodeVersion);
     const contextTokens = alive ? sessionContextTokens(deps, live) : undefined;
     const moduleTokens = alive
-      ? readModuleMeasure(defaultStoreDirs(), entry.name)?.tokens
+      ? readModuleMeasure(defaultStoreDirs(), project, entry.name)?.tokens
       : undefined;
-    const rotatePending = alive && readModuleRotatePending(defaultStoreDirs(), entry.name);
+    const rotatePending = alive && readModuleRotatePending(defaultStoreDirs(), project, entry.name);
     const socketPath = live
       ? (live.messagingSocketPath ?? `${SESSION_SOCKET_DIR}/${live.pid}.sock`)
       : undefined;
