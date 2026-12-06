@@ -386,8 +386,36 @@ falsified when the run log shows busy executors waited for, or a wait that timed
 three or more days in a week. **Substantive gaps surfaced:** the value is written to the
 configuration only after AISDLC-1522 lands, which depends on AISDLC-1520 and AISDLC-1521.
 **Evidence:** planner session ledger `rfc0064-OQ-4a/ledger.json` (checker passed; a
-session artifact, not committed). Still open in this question: the limit and repeat
-interval of each hand-off row, and marking a held PR as expected to wait.
+session artifact, not committed).
+
+**Resolution of the row limits (2026-12-06, full rubric, operator):** **A limit per row,
+set by a rule and not by new numbers.** A row that already has a limit keeps that value
+and the place it is read from today: drain stall 30 minutes and a PR held for the planner
+60 minutes (`stallAfterMinutes`, `stuckAfterMinutes` in the board's `config.json`), PR
+aging 6 hours and host tick 90 seconds (code constants with no override), worktree removal
+6 hours (a code default that a `hierarchy.worktrees` block in `.ai-sdlc/pr-lifecycle.yaml`
+can override). A row owned by a machine with no limit today (brief to queue, a claim that
+already has a verdict, verdict to dispatch, control line) gets three missed ticks, 90
+seconds, the rule the scheduler already uses for the host. A row that waits on a person
+(escalation to answer, failed verdict escalated) gets 60 minutes. Every report repeats
+every 60 minutes while the gap stays open. Overrides for the rows with no limit today go
+in a new block of the committed `.ai-sdlc/pr-lifecycle.yaml`. Rejected: one 60-minute
+limit for all rows (40 times slower than the host limit, 6 times faster than the worktree
+limit), limits derived from recorded durations (four transitions record no end time
+today, and a slow week raises its own limits), and no limit (rows pending in normal work
+are reported on every run). **Counter-argument:** it keeps numbers nobody chose for this
+purpose; 60 minutes was set for a stuck PR, not for an unanswered escalation. The pick
+survives because DEC-0392 removed a limit that restarted work from zero, while these
+limits only report or trigger a repair from the closed list of OQ-2, and every value has
+a named source. **Check:** the assumption that three missed ticks is long enough that a
+busy machine raises no false gaps on the machine-owned rows; it is falsified when the
+watchdog log shows more than five gaps in a week that closed by themselves before the
+next run, with no repair. **Substantive gaps surfaced:** the watchdog, its table and the
+limits block are not built; they are implementation tasks of this RFC. The watchdog
+report lists each row's limit in force so an override set too high is visible.
+**Evidence:** planner session ledger `rfc0064-OQ-4b/ledger.json` (checker passed; a
+session artifact, not committed). Still open in this question: marking a held PR as
+expected to wait.
 
 ### OQ-5: The planner loop and DEC-0401
 
