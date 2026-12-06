@@ -4,7 +4,13 @@
  * the policy-from-git and verified-root tests use real git in temp dirs.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localDiffChangedFiles } from './local-pr-diff.js';
+
+vi.mock('./local-pr-diff.js', async (orig) => ({
+  ...(await orig<typeof import('./local-pr-diff.js')>()),
+  localDiffChangedFiles: vi.fn(() => ({ refusal: 'local diff: could not fetch head (test)' })),
+}));
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -2232,7 +2238,9 @@ describe('governance-sensitive changes are audited, not refused, for trusted PRs
       const files = (n: number): Changed[] =>
         Array.from({ length: n }, (_, i): Changed => [`docs/f${i}.md`]);
       const capped = await gate(changedFiles([TASK, ...files(299)]), mode);
-      expect(capped.r.eligibility.reason).toMatch(/300-file cap/);
+      expect(capped.r.eligibility.reason).toMatch(
+        /could not list every file.*could not fetch head/,
+      );
       const under = await gate(changedFiles([TASK, ...files(298)]), mode);
       expect(under.r.eligibility.eligible).toBe(true);
       // The compare endpoint repeats the file list on every commit page.
@@ -2241,6 +2249,29 @@ describe('governance-sensitive changes are audited, not refused, for trusted PRs
       expect(repeated.r.eligibility.eligible).toBe(true);
     });
   }
+
+  describe('more than 300 changed files (AISDLC-1505)', () => {
+    const many = (n: number, extra: Changed[] = []): Changed[] => [
+      TASK,
+      ...Array.from({ length: n - 1 }, (_, i): Changed => [`docs/f${i}.md`]),
+      ...extra,
+    ];
+    const local = (files: Changed[]) =>
+      vi.mocked(localDiffChangedFiles).mockReturnValueOnce({
+        files: files.map(([path, status, previousPath]) => ({
+          path,
+          status: status ?? 'added',
+          ...(previousPath ? { previousPath } : {}),
+        })),
+      });
+
+    it('a 317-file PR of allowed files takes its list from the local diff and passes', async () => {
+      local(many(317));
+      const { r } = await gate(changedFiles(many(300)), 'merge');
+      expect(r.eligibility.reason ?? '').not.toMatch(/could not list/);
+      expect(localDiffChangedFiles).toHaveBeenCalledWith(MAIN_SHA, HEAD_A, undefined);
+    });
+  });
 
   it('resolves main once and reuses it for the compare base', async () => {
     const fake = makeFakeRunner({

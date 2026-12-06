@@ -52,6 +52,7 @@ import {
 } from '../hierarchy/filing-branches.js';
 import { DOCS_ONLY_PATTERN } from '../../attestation-core/docs-only-paths.mjs';
 import { now } from '../clock.js';
+import { localDiffChangedFiles } from './local-pr-diff.js';
 import type { Runner } from '../runtime/exec.js';
 
 // ── Governance policy types (mirrors ai-sdlc-plugin/hooks/lib/governance-resolver.js) ──
@@ -502,7 +503,7 @@ export interface ChangedFile {
   status: string;
 }
 
-/** GitHub's compare endpoint reports at most 300 files; reaching it means "cannot be sure". */
+/** GitHub's compare endpoint reports at most 300 files; reaching it means the list may be incomplete. */
 const COMPARE_FILES_CAP = 300;
 
 /**
@@ -510,16 +511,17 @@ const COMPARE_FILES_CAP = 300;
  * automatically), read from the compare endpoint so the list is tied to the
  * PINNED head commit, not to whatever the PR head is at the moment of the call.
  * Previous names of renamed files are kept. All pages are read and deduplicated
- * (the endpoint repeats the file list on every commit page). `null` on any
- * failure, malformed output, or when the list reaches the 300-file cap.
+ * (the endpoint repeats the file list on every commit page). At the 300-file cap
+ * the list is incomplete, so a local `git diff` pinned to `headSha` is used
+ * instead (AISDLC-1505). `refusal` names what failed; fail-closed on any error.
  */
-export async function fetchChangedFiles(
+export async function fetchChangedFilesDetailed(
   baseSha: string,
   headSha: string,
   repoSlug: string,
   runner: Runner,
   cwd?: string,
-): Promise<ChangedFile[] | null> {
+): Promise<{ files: ChangedFile[] } | { refusal: string }> {
   const out = await runner(
     'gh',
     [
@@ -531,7 +533,7 @@ export async function fetchChangedFiles(
     ],
     { cwd, allowFailure: true },
   );
-  if (out.code !== 0) return null;
+  if (out.code !== 0) return { refusal: 'the GitHub compare API failed' };
   try {
     const seen = new Map<string, ChangedFile>();
     for (const f of parseNdjson<{
@@ -548,10 +550,24 @@ export async function fetchChangedFiles(
         status: typeof f.status === 'string' ? f.status : '',
       });
     }
-    return seen.size >= COMPARE_FILES_CAP ? null : [...seen.values()];
+    if (seen.size < COMPARE_FILES_CAP) return { files: [...seen.values()] };
   } catch {
-    return null;
+    return { refusal: 'the GitHub compare API returned malformed output' };
   }
+  const local = localDiffChangedFiles(baseSha, headSha, cwd);
+  return 'files' in local ? { files: local.files } : local;
+}
+
+/** As {@link fetchChangedFilesDetailed}, but `null` on any refusal. */
+export async function fetchChangedFiles(
+  baseSha: string,
+  headSha: string,
+  repoSlug: string,
+  runner: Runner,
+  cwd?: string,
+): Promise<ChangedFile[] | null> {
+  const r = await fetchChangedFilesDetailed(baseSha, headSha, repoSlug, runner, cwd);
+  return 'files' in r ? r.files : null;
 }
 
 /** Generated attestation evidence that every attested code PR commits under `.ai-sdlc/`. */
@@ -1763,15 +1779,22 @@ export async function runMergeIfEligible(
 
   // Governance-sensitive changes are audited, not refused (DEC-0072); the file list must still be complete.
   const baseSha = await mainSha();
-  const changed = baseSha
-    ? await fetchChangedFiles(baseSha, snapshot.headRefOid, opts.repoSlug, opts.runner, opts.cwd)
-    : null;
-  if (!changed) {
+  const listed = baseSha
+    ? await fetchChangedFilesDetailed(
+        baseSha,
+        snapshot.headRefOid,
+        opts.repoSlug,
+        opts.runner,
+        opts.cwd,
+      )
+    : { refusal: 'could not resolve the main SHA' };
+  if (!('files' in listed)) {
     return refuse(
-      'could not list every file this PR changes (GitHub error, or the list hit its 300-file cap) — ' +
+      `could not list every file this PR changes (${listed.refusal}) — ` +
         'refusing (fail-closed); a human merges what cannot be inspected',
     );
   }
+  const changed = listed.files;
   if (changed.length === 0) {
     return refuse('the PR has no changed files relative to main — nothing to merge');
   }

@@ -46,6 +46,7 @@ import {
   PR_HOLD_LABEL,
 } from '../governance/merge-if-eligible.js';
 import { isReviewAuthorityHold } from '../governance/rfc-review-authorities.js';
+import { localDiffChangedFiles } from '../governance/local-pr-diff.js';
 import type { CommandRunner } from './types.js';
 
 /** Task set: one action per classifier state (RFC-0054 ownership table). */
@@ -416,9 +417,15 @@ function choreOnlySinceOf(
   );
   if (r.status !== 0) return undefined;
   const files = r.stdout.split('\n').filter((l) => l.trim() !== '');
-  // The compare API truncates at 300 files; a list that long is treated as a content change.
-  if (files.length === 0 || files.length >= 300) return undefined;
-  return files.every((x) => CHORE_PATH_RE.test(x)) ? last.headSha : undefined;
+  if (files.length === 0) return undefined;
+  let all = files;
+  // The compare API truncates at 300 files; take the complete list from a local diff (AISDLC-1505).
+  if (files.length >= 300) {
+    const local = localDiffChangedFiles(last.headSha, head, cwd);
+    if (!('files' in local)) return undefined;
+    all = local.files.flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path]));
+  }
+  return all.every((x) => CHORE_PATH_RE.test(x)) ? last.headSha : undefined;
 }
 
 /** AISDLC-1231: default rounds of automatic CI repair on one PR before the planner is told. */

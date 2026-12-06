@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1505
 title: "List a PR's changed files with a local git diff pinned to the PR head, so PRs over 300 files are not refused fail-closed"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
