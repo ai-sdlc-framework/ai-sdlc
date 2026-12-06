@@ -666,7 +666,6 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
       ...unbriefed,
       ...blockedLines,
       ...waitingLines,
-      ...waitingLines,
       ...heldLines,
       ...stallLines,
       ...stuckLines,
