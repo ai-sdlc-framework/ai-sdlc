@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1521
 title: "restart --all can include the planner when it is idle and its handoff is proven"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
