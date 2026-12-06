@@ -190,3 +190,28 @@ describe('install location', () => {
     }
   });
 });
+
+describe('board refusal wording (AISDLC-1514)', () => {
+  const trustedBoard = { root: '/main', boardDir: '/main/.ai-sdlc/dispatch' };
+  const base = {
+    label: 'cli-test',
+    cwd: '/main/.worktrees/t',
+    boardDir: '/main/.worktrees/t/.ai-sdlc/dispatch',
+    identity: dispatch,
+    trustedBoard,
+  };
+
+  it('names the cwd and the trusted board when the board was defaulted', () => {
+    const r = checkDispatchCaller({ ...base, boardDirDefaulted: true });
+    expect(r.ok).toBe(false);
+    const reason = r.ok ? '' : r.reason;
+    expect(reason).toContain('--board-dir was not passed');
+    expect(reason).toContain('working directory /main/.worktrees/t');
+    expect(reason).toContain('the trusted board is /main/.ai-sdlc/dispatch');
+  });
+
+  it('keeps the original wording for an explicit board', () => {
+    const r = checkDispatchCaller({ ...base, boardDirDefaulted: false });
+    expect(r.ok ? '' : r.reason).toContain("--board-dir is not the main checkout's dispatch board");
+  });
+});

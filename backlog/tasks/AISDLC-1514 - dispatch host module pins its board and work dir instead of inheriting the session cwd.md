@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1514
 title: "Dispatch host module pins --board-dir and --work-dir to the project instead of inheriting the session's working directory"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - ai-sdlc-plugin

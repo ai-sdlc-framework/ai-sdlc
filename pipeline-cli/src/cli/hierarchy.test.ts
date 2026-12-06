@@ -1074,7 +1074,7 @@ describe('clear, tick and route-decision', () => {
             'board',
             argv,
             located(path.join(tmp, 'elsewhere', 'dispatch'), tmp),
-            "--board-dir is not the main checkout's dispatch board",
+            '--board-dir was not passed, so the board was taken from the working directory',
           ],
           [
             'work dir',
