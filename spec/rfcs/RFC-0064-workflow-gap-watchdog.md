@@ -330,6 +330,33 @@ reported; (c) the catalogue plus session restarts and the scheduled `restart --a
 Also open: whether the repair catalogue and the mitigation catalogue of the Draft
 flow-KPI RFC (PR #3299) are one list with one owner.
 
+**Resolution (2026-12-06, full rubric, operator):** **Option (c): closed catalogue, restarts
+on a bad liveness signal, and a daily `restart --all` as a stopgap.** The watchdog may
+repair without a person from a closed catalogue of four actions: run a fallback tick,
+requeue a claim whose executor is gone, rebuild the webhook forwarder, and retry a control
+line refused by the reconcile lock. An entry must be idempotent, stop no running work and
+discard no unrecorded state; adding an entry needs a decision record. It may also restart a
+component whose liveness row is bad (stale, dead, old build, failing). Until those
+liveness restarts have shipped, a daily `cli-hierarchy restart --all` runs from the
+operating system's job scheduler; a decision removes it afterwards. Only `restart --all` is
+used, never `down`, so DEC-0455 and the operator direction of 2026-10-28 (a full teardown
+is an operator action) are untouched. **Counter-argument:** a clock-driven restart acts
+with no evidence of a fault, the pattern DEC-0392 removed for claims, and restarts on
+evidence alone would give the same recovery. The pick survives because evidence needs the
+watchdog, which has no code yet, while the restart command exists today, keeps inflight
+claims and refuses a busy dispatch session. **Check:** the assumption that
+`restart --all`, run with nobody watching, stops no running task and loses no unrecorded
+state; it is falsified by the first scheduled restart that does either. Known limits: a
+claim taken during the restart returns to the queue; the webhook receiver is restarted
+only when a secret is set; none of the five past restart incidents involved
+`restart --all`, so it has no unattended history. **Substantive gaps surfaced:** three
+tasks must land before the restart is scheduled: `restart --all` exits 1 when dispatch is
+busy; it leaves the planner alone; and the job that runs it, which must push a report when
+a run fails. **Evidence:** `.ai-sdlc/artifacts/_evidence/rfc-RFC-0064-OQ-2/ledger.json`
+(40 entries, checker passed). Still open: the restart's hour and frequency (OQ-4), and
+whether this catalogue and the mitigation catalogue of the Draft flow-KPI RFC are one list
+(asked separately as OQ-2b).
+
 ### OQ-3: The channel above the planner
 
 Open: (a) a desktop notification on the operator's machine; (b) a message to a chat or
