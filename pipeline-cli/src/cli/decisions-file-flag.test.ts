@@ -349,7 +349,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       await run(...WITHDRAW, '--pr');
       git(parent, 'fetch', 'origin');
       expect(remoteFiles(addBranch).join('\n')).toContain('decision-withdrawn');
-      expect(ghCalls()).toEqual(['pr create', 'pr list']);
+      expect(ghCalls()).toEqual(['pr create', 'pr list', 'pr view']);
       await expect(run(...WITHDRAW, '--pr')).rejects.toThrow('process.exit(1)');
       await expect(
         run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file'),

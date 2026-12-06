@@ -1022,7 +1022,8 @@ function appendLanded(deps: FileDeps, repo: string, filing: OpenFiling, lines: s
     `[cli-file] ${filing.prUrl} merged before the push; filing again from origin/main in a new PR`,
   );
   return false;
-=======
+}
+
 /** Branch-name segment of the event types that are not named by their own type. */
 const BRANCH_KINDS: Readonly<Record<string, string>> = {
   'decision-opened': 'add',
@@ -1049,7 +1050,6 @@ function assertStateAllows(
   if (lc === 'withdrawn' || (withdrawing && isClosedLifecycle(lc))) {
     throw new FileRefusal(`${decisionId} is already ${lc}; nothing filed`);
   }
->>>>>>> da587ac33 (feat(pipeline-cli): withdraw closes a moot decision (AISDLC-1501))
 }
 
 export function fileDecision(
