@@ -3,8 +3,10 @@
 // the session.start gate arms a role, and without one the forwarders pass events through.
 // `$` is only ever spelled `$.noun.verb(...)` here (the validator refuses anything else).
 import {
+  LEGACY_REENTER_QUEUE_KEY,
   ROTATION_KEY,
   exists,
+  hierarchyKey,
   guard,
   log,
   pickRole,
@@ -13,6 +15,7 @@ import {
   executorTurnComplete,
   executorTurnStart,
   resumeAfterClear,
+  resolveProject,
   resolveRotateAt,
   ROTATE_AT_TOKENS,
   safe,
@@ -34,6 +37,7 @@ import {
   dispatchUiRender,
   tick,
   drainReenterQueue,
+  dropLegacyReenterQueue,
   recordReceivedSender,
   writeModuleHealth,
 } from './dispatch.ts';
@@ -57,6 +61,8 @@ interface Router {
   sessionName: string;
   boardDir: string | undefined;
   projectDir: string | undefined;
+  /** AISDLC-1517: the roster's project; scopes every plugin-store key of the three roles. */
+  project: string;
 }
 
 // The validator follows `$` only into functions declared at the top of the file or imported from the
@@ -126,6 +132,7 @@ export const register = (on: Any, options?: Any): void => {
     sessionName: '',
     boardDir: options?.boardDir,
     projectDir: undefined,
+    project: '',
   };
   const state = router.executor;
   const dispatch = router.dispatch;
@@ -140,15 +147,40 @@ export const register = (on: Any, options?: Any): void => {
   on('session.start', async ($: Any, e: Any, next: Any) => {
     // AISDLC-1124: a subagent's session.start is never an executor start.
     if (e?.agentId) return next(e);
+    const role = pickRole([
+      (await safe(() => $.env.get('HIERARCHY_ROLE'))).value,
+      (await safe(() => $.env.get('AI_SDLC_HIERARCHY_ROLE'))).value,
+      options?.role,
+    ]);
+    // A session with no role has no roster and so no project: it owns no hierarchy key to clear or write.
+    if (!role) return next(e);
+    // AISDLC-1061: the name keys the heartbeat file `cli-hierarchy status`, `up` and `doctor` read.
+    const named = (await safe(() => $.env.get('AI_SDLC_HIERARCHY_SESSION'))).value;
+    const sessionName = typeof named === 'string' && named ? named : role;
+    router.sessionName = sessionName;
+    const projectEnv = (await safe(() => $.env.get('CLAUDE_PROJECT_DIR'))).value;
+    router.projectDir = typeof projectEnv === 'string' && projectEnv ? projectEnv : undefined;
+    dispatch.projectDir = router.projectDir;
+    // AISDLC-1517: the plugin store is one file per plugin for the whole machine; every key carries the
+    // roster's project so a session of another project never reads, runs or clears this one's state.
+    router.project = await resolveProject(
+      (a) => $.process.run([a.command, ...a.args]),
+      options?.boardDir,
+      router.projectDir,
+      sessionName,
+    );
+    state.project = router.project;
+    dispatch.project = router.project;
+    planner.project = router.project;
     const p: Ports = {
-      storeGet: (k) => $.store.get(k),
-      storeSet: (k, v) => $.store.set(k, v),
+      storeGet: (k) => $.store.get(hierarchyKey(router.project, k)),
+      storeSet: (k, v) => $.store.set(hierarchyKey(router.project, k), v),
       runCommand: (a) => $.command.run(a),
       compact: (a) => $.session.compact(a),
       submit: (a) => $.prompt.submit(a),
       runProcess: (a) => $.process.run([a.command, ...a.args]),
     };
-    // AISDLC-1082: every failure `safe()` swallows lands in `hierarchy/log` with the primitive and the text.
+    // AISDLC-1082: every failure `safe()` swallows lands in the project's `log` key with the primitive and the text.
     setSwallowSink((line) => log(p, line));
     // A record carried by a rotation whose new session never reached a hook is stale: clear it here so it
     // cannot start an executor in an unrelated session. A live post-clear resume runs from the turn hooks.
@@ -157,21 +189,8 @@ export const register = (on: Any, options?: Any): void => {
     const record = (await safe(() => p.storeGet(ROTATION_KEY))).value as Any;
     const awaiting = record?.role === 'planner' ? planner.resumePending : state.resumePending;
     if (!awaiting) await safe(() => p.storeSet(ROTATION_KEY, null));
-    const role = pickRole([
-      (await safe(() => $.env.get('HIERARCHY_ROLE'))).value,
-      (await safe(() => $.env.get('AI_SDLC_HIERARCHY_ROLE'))).value,
-      options?.role,
-    ]);
-    if (!role) return next(e);
 
     const version = (await safe(() => $.session.version())).value;
-    // AISDLC-1061: the name keys the heartbeat file `cli-hierarchy status`, `up` and `doctor` read.
-    const named = (await safe(() => $.env.get('AI_SDLC_HIERARCHY_SESSION'))).value;
-    const sessionName = typeof named === 'string' && named ? named : role;
-    router.sessionName = sessionName;
-    const projectEnv = (await safe(() => $.env.get('CLAUDE_PROJECT_DIR'))).value;
-    router.projectDir = typeof projectEnv === 'string' && projectEnv ? projectEnv : undefined;
-    dispatch.projectDir = router.projectDir;
     const versionText = typeof version === 'string' ? version : '';
     const health = (h: { state: 'loaded' | 'refused'; reason?: string }): Promise<void> =>
       writeModuleHealth(
@@ -179,7 +198,7 @@ export const register = (on: Any, options?: Any): void => {
         options?.boardDir,
         sessionName,
         { ...h, ...(versionText ? { version: versionText } : {}) },
-        (k, v) => $.store.set(k, v),
+        (k, v) => $.store.set(hierarchyKey(router.project, k), v),
         router.projectDir,
       );
     // OQ-5: the validator refuses `typeof $.noun.verb`, so each primitive is probed by one call whose
@@ -243,12 +262,14 @@ export const register = (on: Any, options?: Any): void => {
       await health({ state: 'loaded' });
       const tickMs = Number(options?.tickMs) > 0 ? Number(options.tickMs) : DEFAULT_TICK_MS;
       const dp: DispatchPorts = {
-        storeGet: (k) => $.store.get(k),
-        storeSet: (k, v) => $.store.set(k, v),
+        storeGet: (k) => $.store.get(hierarchyKey(router.project, k)),
+        storeSet: (k, v) => $.store.set(hierarchyKey(router.project, k), v),
         runCommand: (a) => $.command.run(a),
         runProcess: (a) => $.process.run([a.command, ...a.args]),
         send: (a) => $.session.send(a),
         uiOpen: (a) => $.ui.open(a),
+        legacyReenterGet: () => $.store.get(LEGACY_REENTER_QUEUE_KEY),
+        legacyReenterClear: () => $.store.set(LEGACY_REENTER_QUEUE_KEY, null),
       };
       // AISDLC-1064: the tick is the function, the pane is a view. Register the timer before any UI or
       // status call, log every step, and never await a primitive that can hang on the registration path.
@@ -278,7 +299,9 @@ export const register = (on: Any, options?: Any): void => {
         log(p, r === 'ok' ? 'refreshPane ok' : `refreshPane failed ${r}`),
       );
       // AISDLC-1498: a reenter request a reload left queued runs now, and its sender gets the result.
-      void attempt(() => drainReenterQueue(dp, dispatch));
+      void attempt(() =>
+        dropLegacyReenterQueue(dp, dispatch).then(() => drainReenterQueue(dp, dispatch)),
+      );
       // The first tick runs at once so the board is read within seconds of `up`.
       if (timer === 'ok') void attempt(run);
       return next(e);

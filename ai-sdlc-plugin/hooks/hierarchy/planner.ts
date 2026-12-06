@@ -6,11 +6,13 @@ import {
   DISPATCH_NAME,
   STATUS_NOISE,
   beginRotation,
+  hierarchyKey,
   innerText,
   log,
   operatorQuestionPending,
   readMeasure,
   recognisedTokens,
+  refusedControl,
   rotationOnMeasure,
   rotationTurnEnd,
   resumeAfterClear,
@@ -51,10 +53,10 @@ export const PLANNER_PLAN: RotationPlan = {
 };
 
 /** `$.store` key of a session's last reply, under its roster name; replaces LAST_MESSAGE.md (AISDLC-914). */
-export const lastReplyKey = (name: string): string => `hierarchy/last-reply/${name}`;
+export const lastReplyKey = (name: string): string => `last-reply/${name}`;
 
 /** `$.store` key of a session's rotate-pending flag, read by `cli-hierarchy status`. */
-export const rotatePendingKey = (name: string): string => `hierarchy/rotate-pending/${name}`;
+export const rotatePendingKey = (name: string): string => `rotate-pending/${name}`;
 
 /**
  * Prints `{"reply":"<text>"}`: the text blocks of the newest assistant record in the session transcript
@@ -148,8 +150,8 @@ export async function plannerSessionReceive(
   next: Any,
 ): Promise<Any> {
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),
@@ -168,6 +170,9 @@ export async function plannerSessionReceive(
     }
     if (DISPATCH_NAME.test(sender)) {
       const text = innerText(raw);
+      if (await refusedControl(p, state, 'planner', sender, text)) {
+        return { consumed: 'hierarchy:refused-control' };
+      }
       // `cli-hierarchy clear planner` (RFC-0058 phase 4): rotate now, or at the end of the turn.
       if (/^rotate\b/i.test(text)) {
         // AISDLC-1466: a new request retries a handoff write that failed (the ceiling is disarmed).
@@ -199,8 +204,8 @@ export async function plannerTurnStart(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),
@@ -222,8 +227,8 @@ export async function plannerTurnComplete(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),
@@ -259,8 +264,8 @@ export async function plannerSessionMeasure(
 ): Promise<Any> {
   if (!state.enabled) return next(e);
   const p: Ports = {
-    storeGet: (k) => $.store.get(k),
-    storeSet: (k, v) => $.store.set(k, v),
+    storeGet: (k) => $.store.get(hierarchyKey(state.project, k)),
+    storeSet: (k, v) => $.store.set(hierarchyKey(state.project, k), v),
     runCommand: (a) => $.command.run(a),
     compact: (a) => $.session.compact(a),
     submit: (a) => $.prompt.submit(a),

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1517
 title: "Hierarchy plugin-store keys are scoped per project, and a queued control line is re-checked before it runs"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - ai-sdlc-plugin
