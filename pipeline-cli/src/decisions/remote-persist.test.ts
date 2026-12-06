@@ -54,6 +54,9 @@ const restore = (k: string, v: string | undefined): void => {
 const runner: GitRunner = (cmd, args, opts) => {
   if (cmd === 'gh') {
     ghCalls.push(args);
+    if (args[1] === 'list' && args.some((a) => a.includes('isCrossRepository'))) {
+      return { status: 0, stdout: '[]', stderr: '' };
+    }
     return args[1] === 'list'
       ? { status: 0, stdout: openPrUrl, stderr: '' }
       : { status: 0, stdout: 'https://example.invalid/pull/1\n', stderr: '' };

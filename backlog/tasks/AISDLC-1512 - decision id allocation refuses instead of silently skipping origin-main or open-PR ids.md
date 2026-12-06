@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1512
 title: "Decision id allocation refuses when it cannot read origin/main or every open PR's files, instead of silently allocating an id already taken"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

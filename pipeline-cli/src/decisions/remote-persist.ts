@@ -197,7 +197,14 @@ function legacyEntryName(line: string): string {
 
 function fetchRefs(ctx: Ctx): boolean {
   // Best-effort; the sync branch may not exist yet (that fetch failing is normal).
-  const main = ctx.run('git', ['fetch', '--quiet', 'origin', 'main']);
+  // Explicit refspec: a bare `git fetch origin main` only moves FETCH_HEAD when the remote's
+  // fetch refspec does not map main (single-branch clone, custom refspec) (AISDLC-1512).
+  const main = ctx.run('git', [
+    'fetch',
+    '--quiet',
+    'origin',
+    '+refs/heads/main:refs/remotes/origin/main',
+  ]);
   const syncRef = `refs/remotes/origin/${DECISIONS_SYNC_BRANCH}`;
   const sync = ctx.run('git', [
     'fetch',
@@ -274,59 +281,133 @@ function localEntries(workDir: string): EventEntry[] {
   return out;
 }
 
+/** GitHub's `files` list per PR in `gh pr list --json` is capped at this many entries. */
+const PR_FILES_CAP = 100;
+/** Open PRs read per scan; a result this long may be truncated, so allocation refuses. */
+const PR_SCAN_LIMIT = 1000;
+
+function collectEventIds(paths: unknown[], eventsRel: string, out: Set<string>): void {
+  for (const p of paths) {
+    if (typeof p !== 'string' || !p.startsWith(`${eventsRel}/`)) continue;
+    const m = p.match(/__(DEC-\d{4,5})__/);
+    if (m) out.add(m[1]);
+  }
+}
+
 /**
- * Best-effort: decision ids carried by OPEN pull requests (per-event file names
+ * Decision ids carried by OPEN pull requests (per-event file names
  * `<ts>__DEC-NNNN__...` under the events dir). Two open PRs therefore cannot pick the
- * same number. Silent no-op without `gh`, auth, or network.
+ * same number. Lenient (default): silent empty on any failure, for read-only callers.
+ * `strict` (allocation): throws naming the cause when the scan cannot be trusted complete.
  */
-export function openPrDecisionIds(ctx: { run: Ctx['run']; eventsRel: string }): Set<string> {
+export function openPrDecisionIds(
+  ctx: { run: Ctx['run']; eventsRel: string },
+  strict = false,
+): Set<string> {
   const out = new Set<string>();
+  const fail = (cause: string): Set<string> => {
+    if (strict) {
+      throw new Error(
+        `[decisions] refusing to allocate a decision id: open-PR scan ${cause}. Retry when \`gh\` is authenticated and reachable.`,
+      );
+    }
+    return out;
+  };
+  const env = { ...process.env, GH_PROMPT_DISABLED: '1' };
+  const timeoutMs = strict ? 60_000 : 10_000;
   let r: RunResult;
   try {
     r = ctx.run(
       'gh',
-      ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'files,isCrossRepository'],
-      { env: { ...process.env, GH_PROMPT_DISABLED: '1' }, timeoutMs: 10_000 },
+      [
+        'pr',
+        'list',
+        '--state',
+        'open',
+        '--limit',
+        String(PR_SCAN_LIMIT),
+        '--json',
+        'number,files,isCrossRepository',
+      ],
+      { env, timeoutMs },
     );
-  } catch {
-    return out;
+  } catch (e) {
+    return fail(`could not run gh (${e instanceof Error ? e.message : String(e)})`);
   }
-  if (r.status !== 0) return out;
+  if (r.status !== 0) {
+    return fail(
+      `failed or timed out (gh exit ${String(r.status)}: ${r.stderr.trim().slice(0, 200)})`,
+    );
+  }
   let prs: unknown;
   try {
     prs = JSON.parse(r.stdout);
   } catch {
-    return out;
+    return fail('returned unparsable output');
   }
-  if (!Array.isArray(prs)) return out;
+  if (!Array.isArray(prs)) return fail('returned unexpected output');
+  if (prs.length >= PR_SCAN_LIMIT) {
+    return fail(`read ${prs.length} open PRs, which may be fewer than exist`);
+  }
   for (const pr of prs as Array<{
+    number?: unknown;
     files?: Array<{ path?: unknown }>;
     isCrossRepository?: unknown;
   }>) {
     // Fork / outside-author PRs are untrusted input: never let them reserve ids.
     if (!pr || pr.isCrossRepository !== false || !Array.isArray(pr.files)) continue;
-    for (const f of pr.files) {
-      if (typeof f?.path !== 'string' || !f.path.startsWith(`${ctx.eventsRel}/`)) continue;
-      const m = f.path.match(/__(DEC-\d{4,5})__/);
-      if (m) out.add(m[1]);
+    collectEventIds(
+      pr.files.map((f) => f?.path),
+      ctx.eventsRel,
+      out,
+    );
+    if (!strict || pr.files.length < PR_FILES_CAP) continue;
+    // The file list hit the cap: read every file of this PR via the paginated API.
+    if (typeof pr.number !== 'number') return fail('returned a capped PR without a number');
+    let f: RunResult;
+    try {
+      f = ctx.run(
+        'gh',
+        [
+          'api',
+          `repos/{owner}/{repo}/pulls/${pr.number}/files`,
+          '--paginate',
+          '--jq',
+          '.[].filename',
+        ],
+        { env, timeoutMs },
+      );
+    } catch {
+      return fail(`could not list the files of capped PR #${pr.number}`);
     }
+    if (f.status !== 0) return fail(`could not list the files of capped PR #${pr.number}`);
+    collectEventIds(lines(f.stdout), ctx.eventsRel, out);
   }
   return out;
 }
 
-/** Every decision id known to origin/main or the sync branch (empty when no remote). */
-export function remoteDecisionIds(opts: DurableOpts): Set<string> {
+/**
+ * Every decision id known to origin/main or the sync branch (empty when no remote).
+ * `strict` (allocation) throws when the open-PR scan or the main fetch fails; the scan runs
+ * BEFORE the fetch so a PR merging in between is seen by the fetch (AISDLC-1512).
+ */
+export function remoteDecisionIds(opts: DurableOpts, strict = false): Set<string> {
   if (isRemotePersistDisabled(opts.env)) return new Set();
   const ctx = makeCtx(opts);
   if (!ctx) return new Set();
-  fetchRefs(ctx);
+  const prIds = openPrDecisionIds(ctx, strict);
+  if (!fetchRefs(ctx) && strict) {
+    throw new Error(
+      '[decisions] refusing to allocate a decision id: `git fetch origin main` failed, so origin/main may be stale. Retry when the remote is reachable.',
+    );
+  }
   const ids = idsOf(
     [
       ...entriesAtRef(ctx, 'refs/remotes/origin/main'),
       ...entriesAtRef(ctx, `refs/remotes/origin/${DECISIONS_SYNC_BRANCH}`),
     ].map((e) => e.line),
   );
-  for (const id of openPrDecisionIds(ctx)) ids.add(id);
+  for (const id of prIds) ids.add(id);
   return ids;
 }
 
@@ -337,7 +418,7 @@ export function remoteDecisionIds(opts: DurableOpts): Set<string> {
 export function nextDecisionIdDurable(opts: DurableOpts): string {
   const ids = new Set<string>([
     ...idsOf(localEntries(opts.workDir).map((e) => e.line)),
-    ...remoteDecisionIds(opts),
+    ...remoteDecisionIds(opts, true),
   ]);
   let max = 0;
   for (const id of ids) {
@@ -355,7 +436,7 @@ export function nextDecisionIdDurable(opts: DurableOpts): string {
 
 /** Throw when an explicit id is already consumed on the remote ledger (collision refusal). */
 export function assertDecisionIdFree(id: string, opts: DurableOpts): void {
-  if (remoteDecisionIds(opts).has(id)) {
+  if (remoteDecisionIds(opts, true).has(id)) {
     throw new Error(
       `${id} already exists on the committed decision ledger (origin/main or ${DECISIONS_SYNC_BRANCH}); refusing to reuse a consumed decision number`,
     );
