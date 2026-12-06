@@ -2998,6 +2998,7 @@ describe('withdraw subcommand (AISDLC-1501)', () => {
     ev.appendDecisionEvent(
       ev.makeDecisionOpenedEvent({
         decisionId: 'DEC-0001',
+        by: 'test',
         source: 'ad-hoc',
         scope: 'workspace',
         summary: 'moot question',

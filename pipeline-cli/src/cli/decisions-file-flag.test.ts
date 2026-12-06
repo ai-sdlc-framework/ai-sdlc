@@ -320,6 +320,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       appendDecisionEvent(
         makeDecisionOpenedEvent({
           decisionId: 'DEC-0001',
+          by: 'test',
           source: 'ad-hoc',
           scope: 'workspace',
           summary: 's',
