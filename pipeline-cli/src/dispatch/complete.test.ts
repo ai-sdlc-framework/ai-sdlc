@@ -3,7 +3,15 @@
  * nothing written. The well-formed path is covered in executor-loop.test.ts.
  */
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -12,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   claimNext,
   collectVerdicts,
+  listBoard,
   readInflightManifest,
   updateQueuedManifest,
   writeManifest,
@@ -19,10 +28,13 @@ import {
 import {
   completeLandedIterateNeeded,
   completeTask,
+  commitWipInWorktree,
   DEPENDENCY_BLOCKED_CAUSE,
+  QUOTA_EXHAUSTED_CAUSE,
   refusalBlockerIds,
 } from './complete.js';
 import type { DispatchManifest } from './types.js';
+import { classifyFailure } from '../hierarchy/playbook.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let board: string;
@@ -251,5 +263,121 @@ describe('completeTask with a dependency-blocked stop (AISDLC-1450)', () => {
     ).toEqual(['ENT-1', 'AISDLC-2.1']);
     expect(refusalBlockerIds(undefined)).toEqual([]);
     expect(refusalBlockerIds('not yet Done: not an id')).toEqual([]);
+  });
+});
+
+describe('usage-limit stop (AISDLC-1515)', () => {
+  const m = {
+    schemaVersion: 'v1',
+    taskId: 'AISDLC-1406',
+    branch: 'ai-sdlc/aisdlc-1406',
+    worktree: '/nonexistent/.worktrees/aisdlc-1406',
+    baseSha: 'abc',
+    workerKind: 'in-session-agent',
+    dispatchedAt: '2026-11-30T00:00:00.000Z',
+    dispatchedBy: 'test',
+    spec: { taskFile: 'x.md', verifyCommands: [] },
+  } as DispatchManifest;
+  const stop = {
+    taskId: 'AISDLC-1406',
+    outcome: 'quota-exhausted',
+    workerId: 'executor-a',
+    now: () => new Date('2026-11-30T02:36:00.000Z'),
+  };
+
+  function claim(): void {
+    writeManifest(board, m);
+    claimNext(board, 'in-session-agent', undefined, { workerId: 'executor-a' });
+  }
+
+  it('records a limit stop with a reset time as a wait: WIP commit, queue, not failed/', () => {
+    claim();
+    const commits: string[][] = [];
+    const r = completeTask(board, {
+      ...stop,
+      resumeAfter: '2026-12-01T20:00:00Z',
+      commitWip: (wt, msg) => {
+        commits.push([wt, msg]);
+        return 'committed WIP at abc1234';
+      },
+    });
+    expect(r.state).toBe('queue');
+    expect(commits).toHaveLength(1);
+    expect(commits[0][0]).toBe(m.worktree);
+    expect(readdirSync(path.join(board, 'failed'))).toEqual([]);
+    const queued = JSON.parse(
+      readFileSync(path.join(board, 'queue', 'AISDLC-1406.dispatch.json'), 'utf-8'),
+    ) as DispatchManifest;
+    expect(queued.noClaimBefore).toBe('2026-12-01T20:00:00.000Z');
+    expect(queued.branch).toBe(m.branch);
+    expect(queued.worktree).toBe(m.worktree);
+  });
+
+  it('is not claimable before the reset and is claimed again, same branch, after it', () => {
+    claim();
+    completeTask(board, { ...stop, resumeAfter: '2026-12-01T20:00:00Z', commitWip: () => 'x' });
+    const before = () => new Date('2026-12-01T19:59:00Z');
+    expect(claimNext(board, 'in-session-agent', before, { workerId: 'executor-a' })).toEqual({
+      claimed: false,
+    });
+    const listed = listBoard(board, before).find((e) => e.taskId === 'AISDLC-1406');
+    expect(listed?.resumeAfter).toBe('2026-12-01T20:00:00.000Z');
+    const again = claimNext(board, 'in-session-agent', () => new Date('2026-12-01T20:00:01Z'), {
+      workerId: 'executor-a',
+    });
+    expect(again?.manifest?.branch).toBe(m.branch);
+    expect(again?.manifest?.worktree).toBe(m.worktree);
+  });
+
+  it('gives a quota-exhausted verdict without a reset time cause quota-exhausted', () => {
+    claim();
+    const r = completeTask(board, stop);
+    expect(r.state).toBe('failed');
+    expect(r.verdict.cause).toBe(QUOTA_EXHAUSTED_CAUSE);
+    expect(classifyFailure(r.verdict)).toEqual({ kind: 'requeue', cause: 'quota-exhausted' });
+  });
+
+  it('reproduces the old verdict shape: no cause means the playbook escalates', () => {
+    expect(
+      classifyFailure({
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-1406',
+        outcome: 'quota-exhausted',
+        completedAt: '2026-11-30T02:36:00.000Z',
+        workerId: 'executor-a',
+        workerKind: 'in-session-agent',
+      }).kind,
+    ).toBe('escalate');
+  });
+
+  it('refuses a malformed resumeAfter or one on another outcome', () => {
+    expect(() => completeTask(board, { ...stop, resumeAfter: 'soon' })).toThrow(/resumeAfter/);
+    expect(() =>
+      completeTask(board, { ...stop, outcome: 'failed', resumeAfter: '2026-12-01T20:00:00Z' }),
+    ).toThrow(/resumeAfter/);
+  });
+});
+
+describe('commitWipInWorktree', () => {
+  it('reports a missing worktree, a clean tree and commits dirty work', () => {
+    expect(commitWipInWorktree(path.join(board, 'nope'), 'wip')).toMatch(/not found/);
+    const wt = path.join(board, 'wt');
+    mkdirSync(wt);
+    const git = (...a: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: wt });
+    git('init', '-q');
+    git('commit', '--allow-empty', '-qm', 'init');
+    expect(commitWipInWorktree(wt, 'wip')).toMatch(/no uncommitted/);
+    writeFileSync(path.join(wt, 'a.txt'), 'x');
+    process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 't';
+    process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 't@t';
+    expect(commitWipInWorktree(wt, 'wip')).toMatch(/committed WIP at/);
+    expect(commitWipInWorktree(wt, 'wip')).toMatch(/no uncommitted/);
+  });
+
+  it('reports a failed commit instead of throwing', () => {
+    const wt = path.join(board, 'notgit');
+    mkdirSync(wt);
+    expect(commitWipInWorktree(wt, 'wip')).toMatch(/WIP commit failed/);
   });
 });

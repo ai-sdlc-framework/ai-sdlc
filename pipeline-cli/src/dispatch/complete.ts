@@ -10,6 +10,8 @@
  * manifest stays so the worker keeps the slot across the iteration.
  */
 
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -52,6 +54,14 @@ export interface CompleteOptions {
   decisionIds?: readonly string[];
   notes?: string;
   cause?: string;
+  /**
+   * ISO-8601 reset time of a usage-limit stop (AISDLC-1515). With outcome `quota-exhausted` the
+   * task is not failed: its partial work is committed to the task branch and the manifest returns
+   * to `queue/` with `noClaimBefore` set to this time, so the next claim after the reset resumes it.
+   */
+  resumeAfter?: string;
+  /** Commits uncommitted work in a worktree; returns a one-line result. Test seam (default: git). */
+  commitWip?: (worktree: string, message: string) => string;
   /** Executor name; must equal the name recorded at claim time. */
   workerId: string;
   now?: () => Date;
@@ -74,6 +84,28 @@ export function refusalBlockerIds(notes: string | undefined): string[] {
     .split(',')
     .map((id) => id.trim().toUpperCase())
     .filter((id) => TASK_ID_RE.test(id));
+}
+
+/** Cause recorded on a `quota-exhausted` verdict that names no reset time (AISDLC-1515). */
+export const QUOTA_EXHAUSTED_CAUSE = 'quota-exhausted';
+
+/**
+ * Commit everything uncommitted in `worktree` to its branch as a WIP commit (never pushed).
+ * Best effort: a missing worktree or nothing to commit is reported, not thrown.
+ */
+export function commitWipInWorktree(worktree: string, message: string): string {
+  if (!existsSync(worktree)) return `worktree ${worktree} not found; nothing committed`;
+  try {
+    const run = (args: string[]) =>
+      execFileSync('git', args, { cwd: worktree, encoding: 'utf-8', stdio: 'pipe' });
+    if (run(['status', '--porcelain']).trim() === '') return 'no uncommitted work to commit';
+    run(['add', '-A']);
+    // A WIP commit on a task branch that is never pushed as it is; hooks guard pushes.
+    run(['commit', '--no-verify', '-m', message]);
+    return `committed WIP at ${run(['rev-parse', '--short', 'HEAD']).trim()}`;
+  } catch (err) {
+    return `WIP commit failed: ${oneLine(err instanceof Error ? err.message : String(err), 200)}`;
+  }
 }
 
 /** Result of a completion: where the verdict landed. */
@@ -160,6 +192,15 @@ export function completeTask(boardDir: string, opts: CompleteOptions): CompleteR
       `'${oneLine(String(opts.cause), 40)}' is not a valid cause (lower-case words joined by hyphens, at most 64 characters)`,
     );
   }
+  let resumeAfterMs: number | undefined;
+  if (opts.resumeAfter !== undefined) {
+    resumeAfterMs = Date.parse(opts.resumeAfter);
+    if (Number.isNaN(resumeAfterMs) || opts.outcome !== 'quota-exhausted') {
+      throw new Error(
+        'resumeAfter must be an ISO-8601 time and is only valid with outcome quota-exhausted',
+      );
+    }
+  }
   const inflight = readInflightManifest(boardDir, opts.taskId);
   if (!inflight) {
     // A verdict already on the board (written by the host at phase done, AISDLC-1230) makes
@@ -201,6 +242,27 @@ export function completeTask(boardDir: string, opts: CompleteOptions): CompleteR
   if (decisionIds.length > 0) verdict.decisionIds = decisionIds;
   if (opts.notes) verdict.notes = opts.notes;
   if (opts.cause) verdict.cause = opts.cause;
+  // AISDLC-1515: a quota stop with no reset time is requeueable by the playbook, which keys on cause.
+  else if (opts.outcome === 'quota-exhausted') verdict.cause = QUOTA_EXHAUSTED_CAUSE;
+  if (resumeAfterMs !== undefined) {
+    // A limit stop that names its reset is a timed wait, not a failure: keep the work on the
+    // branch, hold the manifest in the queue until the reset, and tell the planner once.
+    const resumeAfter = new Date(resumeAfterMs).toISOString();
+    const commit = (opts.commitWip ?? commitWipInWorktree)(
+      inflight.worktree,
+      `wip: usage limit reached, resumes after ${resumeAfter} (${opts.taskId})`,
+    );
+    const { file } = writeEscalationFile({
+      boardDir,
+      taskId: opts.taskId,
+      message: `${opts.taskId}: usage limit reached; waiting until ${resumeAfter}, then resumes from branch ${inflight.branch}. ${commit}`,
+      now: now(),
+      run: () => ({ status: 0, stdout: '', stderr: '' }),
+    });
+    releaseInflight(boardDir, opts.taskId);
+    updateQueuedManifest(boardDir, opts.taskId, { noClaimBefore: resumeAfter });
+    return { verdictPath: file, state: 'queue', verdict };
+  }
   const state = opts.outcome === 'success' || opts.outcome === 'iterate-needed' ? 'done' : 'failed';
   const blockerIds =
     state === 'failed' && opts.cause === DEPENDENCY_BLOCKED_CAUSE

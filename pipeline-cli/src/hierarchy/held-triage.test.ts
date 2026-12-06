@@ -177,3 +177,39 @@ describe('formatStatus held line', () => {
     expect(lines).toContain('held: AISDLC-506 (waits on AISDLC-496) [absent]');
   });
 });
+
+describe('formatStatus waiting lines', () => {
+  const line = 'waiting: AISDLC-9: usage limit, resumes after 2026-01-01T00:00:00.000Z';
+  it('prints each waiting line once on an idle board', () => {
+    const lines = formatStatus({
+      rows: [],
+      webhook: { state: 'up' },
+      scheduler: { state: 'off' },
+      waiting: [{ taskId: 'AISDLC-9', resumeAfter: '2026-01-01T00:00:00.000Z' }],
+    } as unknown as StatusResult);
+    expect(lines.filter((l) => l === line)).toHaveLength(1);
+  });
+  it('prints each waiting line once on a non-idle board', () => {
+    const lines = formatStatus({
+      rows: [
+        {
+          entry: {
+            role: 'dev',
+            name: 's1',
+            tmuxSession: 't',
+            model: 'm',
+            permissionMode: 'p',
+          },
+          attached: true,
+          state: 'idle',
+          module: { state: 'loaded' },
+        },
+      ],
+      board: { queued: 0, inflight: 0, done: 0, failed: 0 },
+      webhook: { state: 'up' },
+      scheduler: { state: 'off' },
+      waiting: [{ taskId: 'AISDLC-9', resumeAfter: '2026-01-01T00:00:00.000Z' }],
+    } as unknown as StatusResult);
+    expect(lines.filter((l) => l === line)).toHaveLength(1);
+  });
+});

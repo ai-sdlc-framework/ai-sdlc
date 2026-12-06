@@ -1014,6 +1014,7 @@ export async function runDispatchCli(
           decisionIds: splitIdList(flags['decisions']),
           ...(flags['notes'] ? { notes: flags['notes'] } : {}),
           ...(flags['cause'] ? { cause: flags['cause'] } : {}),
+          ...(flags['resume-after'] ? { resumeAfter: flags['resume-after'] } : {}),
           workerId,
         });
         out({ ok: true, path: result.verdictPath, state: result.state });
@@ -2143,6 +2144,7 @@ Subcommands:
   reentry-note <task-id> --note <text> | --note-file <path>   (hand the planner's conflict resolution to a queued re-entry; the executor applies it and pushes from the task worktree)
   complete --task-id <id> --outcome <enum> --worker <name> [--pr <number>] [--pr-url <url>]
            [--follow-ups <ids>] [--decisions <ids>] [--notes <s>] [--cause <s>]
+           [--resume-after <iso>]   (usage-limit stop with a reset time: WIP-commit, wait in the queue until then)
   next-subid <task-id> [--work-dir <path>]
   record-agent --task-id <id> --agent-id <id> --worktree <path> [--transcript <path>]
   sessions [--json]   (agent recovery records: which agent owned which task and worktree)
