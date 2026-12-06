@@ -437,6 +437,27 @@ function isBusy(deps: HierarchyDeps, entry: RosterEntry): boolean {
   return live?.status === 'busy';
 }
 
+/**
+ * Block until the harness registry no longer reports the session busy (AISDLC-1520), so
+ * `restart --all` never needs `force` for dispatch. Nothing is stopped when the wait runs out.
+ * @throws when the session is still busy after `waitSec`.
+ */
+async function waitForIdle(
+  entry: RosterEntry,
+  waitSec: number,
+  deps: HierarchyDeps,
+): Promise<void> {
+  if (!isBusy(deps, entry)) return;
+  deps.log(`'${entry.name}' is busy; waiting for it to become idle (up to ${waitSec} s)`);
+  for (let i = 0; i < Math.ceil((waitSec * 1000) / AFTER_TASK_POLL_MS); i++) {
+    await deps.sleep(AFTER_TASK_POLL_MS);
+    if (!isBusy(deps, entry)) return;
+  }
+  throw new Error(
+    `'${entry.name}' was still busy after ${waitSec} s; nothing was stopped. Run again with a larger --wait, or check it with cli-hierarchy status`,
+  );
+}
+
 /** After a dispatch restart: make sure the reconcile scheduler and, when a secret is set, the webhook receiver run. */
 function reRegisterDispatchServices(deps: HierarchyDeps): void {
   try {
@@ -505,7 +526,8 @@ export interface RestartAllResult {
 }
 
 /**
- * Restart dispatch and every executor: dispatch first, idle executors next, then each busy
+ * Restart dispatch and every executor: dispatch first (waiting for a busy dispatch session to
+ * go idle, up to `waitSec`; never `force`), idle executors next, then each busy
  * executor at its task boundary. The planner is left alone. One failure does not stop the rest.
  */
 export async function hierarchyRestartAll(
@@ -535,6 +557,9 @@ export async function hierarchyRestartAll(
   ];
   for (const [entry, defer] of plan) {
     try {
+      if (entry.role === 'operator-dispatch') {
+        await waitForIdle(entry, opts.waitSec ?? DEFAULT_AFTER_TASK_WAIT_SEC, deps);
+      }
       const r = await hierarchyRestart(
         {
           session: entry.name,

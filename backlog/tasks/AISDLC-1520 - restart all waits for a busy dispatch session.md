@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1520
 title: "restart --all waits for a busy dispatch session instead of failing at once"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
