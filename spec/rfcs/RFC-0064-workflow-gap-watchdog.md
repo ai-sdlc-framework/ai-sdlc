@@ -387,9 +387,36 @@ only when a secret is set; none of the five past restart incidents involved
 tasks must land before the restart is scheduled: `restart --all` exits 1 when dispatch is
 busy; it leaves the planner alone; and the job that runs it, which must push a report when
 a run fails. **Evidence:** planner session ledger `rfc0064-OQ-2/ledger.json` (40 entries, checker
-passed; a session artifact, not committed). Still open: the restart's hour and frequency (OQ-4), and
-whether this catalogue and the mitigation catalogue of the Draft flow-KPI RFC are one list
-(asked separately as OQ-2b).
+passed; a session artifact, not committed). The restart's hour and frequency are resolved
+under OQ-4.
+
+**Resolution of the two catalogues (2026-12-06, full rubric, operator):** **(a) Two lists,
+two owners.** The repair catalogue stays the watchdog's: closed, run by code with no model,
+and an entry is added only by a decision record. The mitigation list stays with the Draft
+flow-KPI RFC (RFC-0063, PR #3299) and is decided in that RFC's own walkthrough. One rule
+ties them: the watchdog's requeue repair does not run while the board is held, whoever set
+the hold (`cli-hierarchy hold`, the canary or the budget pacer). The fallback tick still
+runs, because a held tick already skips claims, relaunches, re-queues, stall reaping and
+session restarts by itself and keeps ingesting and reporting. The forwarder rebuild, the
+control-line retry and the liveness restarts of components also keep running, and the
+watchdog still detects and reports. Rejected: (b) one list in code owned by this RFC (it
+would decide part of RFC-0063, whose OQ-1 on which mitigations dispatch may take alone is
+open), and (c) one list owned by the dispatch model (repairs would depend on a session and
+the subscription quota, which this RFC's definition of the watchdog and its Alternative 3
+rule out). No catalogue at all is ruled out by the resolution above. **Counter-argument:**
+two lists drift with no single owner to compare them: RFC-0063 lists "slow or pause new
+claims" as a mitigation, while this watchdog runs a fallback tick and requeues a claim. The
+pick survives because the two lists share no action today (the repairs act on components
+and hand-offs, the mitigations on the order and pace of PR work), their runners differ on
+purpose, and the hold rule keeps the watchdog from working against a pause set as a board
+hold. **Check:** the assumption that the two lists stay separate in what they act on; it is
+falsified when a resolution of RFC-0063, or a later decision, adds an action that is
+already a repair or that undoes one. **Substantive gaps surfaced:** RFC-0063 never ties its
+pause to the board hold, so the rule covers that pause only if RFC-0063 builds it as the
+board hold. Note for the RFC-0063 walkthrough: check each mitigation against the repair
+catalogue, and whether its pause is built as the board hold. The repair catalogue and its
+check of the hold are implementation tasks of this RFC. **Evidence:** planner session
+ledger `rfc0064-OQ-2b/ledger.json` (checker passed; a session artifact, not committed).
 
 ### OQ-3: The channel above the planner
 
