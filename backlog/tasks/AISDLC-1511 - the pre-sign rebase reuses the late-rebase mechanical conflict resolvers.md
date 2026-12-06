@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1511
 title: "The pre-sign rebase (Step 10.5) reuses the late-rebase mechanical conflict resolvers instead of failing on any conflict"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
