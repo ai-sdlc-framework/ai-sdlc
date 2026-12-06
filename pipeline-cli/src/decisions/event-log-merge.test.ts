@@ -29,7 +29,14 @@ import {
   resolveEventLogPath,
   resolveEventsDir,
 } from './event-log.js';
-import { defaultRunner, nextDecisionIdDurable, type GitRunner } from './remote-persist.js';
+import {
+  assertDecisionIdFree,
+  defaultRunner,
+  nextDecisionIdDurable,
+  openPrDecisionIds,
+  remoteDecisionIds,
+  type GitRunner,
+} from './remote-persist.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const git = (cwd: string, ...args: string[]): string =>
@@ -338,10 +345,10 @@ describe('open-PR id reservation', () => {
     prPaths = '.ai-sdlc/_decisions/events/x__DEC-999999__y.json\n';
     expect(nextDecisionIdDurable({ workDir: parent, runner })).toBe('DEC-0002');
 
-    // A failing gh falls back to the empty set.
+    // A failing gh refuses allocation (AISDLC-1512) rather than allocating blind.
     prPaths = '.ai-sdlc/_decisions/events/x__DEC-0007__y.json\n';
     ghStatus = 1;
-    expect(nextDecisionIdDurable({ workDir: parent, runner })).toBe('DEC-0002');
+    expect(() => nextDecisionIdDurable({ workDir: parent, runner })).toThrow(/open-PR scan/);
 
     // A consumed id at the top of the space is refused, never re-issued.
     ghStatus = 0;
@@ -358,5 +365,126 @@ describe('eventFileName ts hardening', () => {
     for (const bad of ['../x', 'a/b', 'a\\b']) {
       expect(() => eventFileName({ ...good, ts: bad })).toThrow(/path characters/);
     }
+  });
+});
+
+describe('allocation refuses when it cannot see every durable id (AISDLC-1512)', () => {
+  const eventPath = (id: string): string =>
+    `.ai-sdlc/_decisions/events/2026-01-05T00-00-00.000Z__${id}__decision-opened__abcdef012345.json`;
+  let parent: string;
+  let origin: string;
+  beforeEach(() => {
+    origin = join(root, 'origin.git');
+    git(root, 'init', '--bare', '-b', 'main', origin);
+    git(root, 'clone', origin, join(root, 'parent'));
+    parent = join(root, 'parent');
+    git(parent, 'config', 'user.email', 't@t.invalid');
+    git(parent, 'config', 'user.name', 't');
+    writeFileSync(join(parent, 'README.md'), 'x');
+    git(parent, 'add', '.');
+    git(parent, 'commit', '-m', 'init');
+    git(parent, 'push', '-u', 'origin', 'HEAD:main');
+  });
+  const mk =
+    (
+      gh: (args: string[]) => { status: number | null; stdout: string; stderr?: string },
+    ): GitRunner =>
+    (cmd, args, opts) => {
+      if (cmd === 'gh') {
+        const r = gh(args);
+        return { status: r.status, stdout: r.stdout, stderr: r.stderr ?? '' };
+      }
+      return defaultRunner(cmd, args, opts);
+    };
+  const okList = (prs: unknown[]) => () => ({ status: 0, stdout: JSON.stringify(prs) });
+
+  it('refuses on gh failure, timeout, bad output and more PRs than read', () => {
+    const next = (gh: Parameters<typeof mk>[0]): string =>
+      nextDecisionIdDurable({ workDir: parent, runner: mk(gh) });
+    expect(() => next(() => ({ status: 1, stdout: '', stderr: 'boom' }))).toThrow(/open-PR scan/);
+    expect(() => next(() => ({ status: null, stdout: '' }))).toThrow(/timed out/);
+    expect(() => next(() => ({ status: 0, stdout: 'not json' }))).toThrow(/unparsable/);
+    expect(() => next(() => ({ status: 0, stdout: '{}' }))).toThrow(/unexpected/);
+    const many = Array.from({ length: 1000 }, (_, i) => ({
+      number: i,
+      isCrossRepository: false,
+      files: [],
+    }));
+    expect(() => next(okList(many))).toThrow(/fewer than exist/);
+    const throwing: GitRunner = (cmd, args, opts) => {
+      if (cmd === 'gh') throw new Error('ENOENT');
+      return defaultRunner(cmd, args, opts);
+    };
+    expect(() => nextDecisionIdDurable({ workDir: parent, runner: throwing })).toThrow(/ENOENT/);
+  });
+
+  it('reads a capped PR through the paginated files API, and refuses when that fails', () => {
+    const files = Array.from({ length: 100 }, (_, i) => ({ path: `src/f${i}.ts` }));
+    const pr = [{ number: 733, isCrossRepository: false, files }];
+    let apiStatus = 0;
+    const gh = (args: string[]) =>
+      args[0] === 'api'
+        ? { status: apiStatus, stdout: `src/a.ts\n${eventPath('DEC-0210')}\n` }
+        : { status: 0, stdout: JSON.stringify(pr) };
+    expect(nextDecisionIdDurable({ workDir: parent, runner: mk(gh) })).toBe('DEC-0211');
+    apiStatus = 1;
+    expect(() => nextDecisionIdDurable({ workDir: parent, runner: mk(gh) })).toThrow(
+      /capped PR #733/,
+    );
+    const noNumber = okList([{ isCrossRepository: false, files }]);
+    expect(() => nextDecisionIdDurable({ workDir: parent, runner: mk(noNumber) })).toThrow(
+      /without a number/,
+    );
+    const throwingApi: GitRunner = (cmd, args, opts) => {
+      if (cmd === 'gh') {
+        if (args[0] === 'api') throw new Error('x');
+        return { status: 0, stdout: JSON.stringify(pr), stderr: '' };
+      }
+      return defaultRunner(cmd, args, opts);
+    };
+    expect(() => nextDecisionIdDurable({ workDir: parent, runner: throwingApi })).toThrow(
+      /capped PR #733/,
+    );
+  });
+
+  it('refuses when the fetch of main fails; read-only callers keep working', () => {
+    appendDecisionEvent(ev('DEC-0001', '2026-01-01T00:00:00.000Z'), { workDir: parent });
+    git(parent, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
+    const runner = mk(okList([]));
+    expect(() => nextDecisionIdDurable({ workDir: parent, runner })).toThrow(
+      /git fetch origin main/,
+    );
+    expect(() => assertDecisionIdFree('DEC-0005', { workDir: parent, runner })).toThrow(
+      /git fetch origin main/,
+    );
+    expect(remoteDecisionIds({ workDir: parent, runner }).size).toBe(0);
+    const failingGh = mk(() => ({ status: 1, stdout: '' }));
+    expect(
+      openPrDecisionIds({
+        run: (c, a, o) => failingGh(c, a, { cwd: parent, ...o }),
+        eventsRel: 'x',
+      }).size,
+    ).toBe(0);
+  });
+
+  it('sees a PR that merges between the scan and the fetch, and a remote not mapping main', () => {
+    // Single-branch clone with a refspec that does not map main into origin/main.
+    git(parent, 'config', 'remote.origin.fetch', '+refs/heads/other:refs/remotes/origin/other');
+    const other = join(root, 'other');
+    git(root, 'clone', origin, other);
+    git(other, 'config', 'user.email', 't@t.invalid');
+    git(other, 'config', 'user.name', 't');
+    const merge = (): void => {
+      appendDecisionEvent(ev('DEC-0210', '2026-01-02T00:00:00.000Z'), { workDir: other });
+      git(other, 'add', '-f', '.ai-sdlc/_decisions/events');
+      git(other, 'commit', '-m', 'merge pr');
+      git(other, 'push', 'origin', 'HEAD:main');
+    };
+    // The PR is still open at scan time (listing no events), then merges before the fetch.
+    const runner = mk(() => {
+      merge();
+      return { status: 0, stdout: '[]' };
+    });
+    expect(nextDecisionIdDurable({ workDir: parent, runner })).toBe('DEC-0211');
   });
 });

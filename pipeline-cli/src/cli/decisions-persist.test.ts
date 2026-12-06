@@ -4,7 +4,7 @@
  * `gh` is absent/unauthenticated in this path, so only the branch push is exercised.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -28,6 +28,7 @@ const git = (cwd: string, ...args: string[]): string =>
 let root: string;
 let parent: string;
 let savedArgv: string[];
+let savedPath: string | undefined;
 let savedWrite: typeof process.stdout.write;
 let savedErrWrite: typeof process.stderr.write;
 let savedExit: typeof process.exit;
@@ -66,6 +67,17 @@ beforeEach(() => {
   git(parent, 'commit', '-m', 'init');
   git(parent, 'push', '-u', 'origin', 'HEAD:main');
 
+  // Stub `gh`: the allocation scan sees no open PRs; every other gh call fails (as unauthenticated).
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, 'gh'),
+    '#!/bin/sh\ncase "$*" in *isCrossRepository*) echo "[]";; *) exit 1;; esac\n',
+  );
+  chmodSync(join(bin, 'gh'), 0o755);
+  savedPath = process.env.PATH;
+  process.env.PATH = `${bin}:${process.env.PATH ?? ''}`;
+
   savedArgv = process.argv;
   savedWrite = process.stdout.write.bind(process.stdout);
   savedErrWrite = process.stderr.write.bind(process.stderr);
@@ -78,6 +90,7 @@ beforeEach(() => {
 }, LOAD_TIMEOUT_MS);
 
 afterEach(() => {
+  process.env.PATH = savedPath;
   process.argv = savedArgv;
   process.stdout.write = savedWrite;
   process.stderr.write = savedErrWrite;
