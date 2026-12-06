@@ -2,8 +2,12 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { localDiffChangedFiles } from '../governance/local-pr-diff.js';
 
+vi.mock('../governance/local-pr-diff.js', () => ({
+  localDiffChangedFiles: vi.fn(() => ({ refusal: 'local diff: unavailable (test)' })),
+}));
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { MAX_NOTE_CHARS } from '../dispatch/resume.js';
 import {
@@ -461,6 +465,19 @@ describe('no-content round (AISDLC-1238)', () => {
     expect(content?.choreOnlySince).toBeUndefined();
     expect(facts('')?.choreOnlySince).toBeUndefined();
     const many = Array.from({ length: 300 }, (_, i) => `backlog/t${i}.md`).join('\n');
+    expect(facts(many)?.choreOnlySince).toBeUndefined();
+    // AISDLC-1505: at the cap the complete list comes from a local diff pinned to the head.
+    const local = (paths: string[]) =>
+      vi.mocked(localDiffChangedFiles).mockReturnValueOnce({
+        files: paths.map((path) => ({ path, status: 'added' })),
+      });
+    local(Array.from({ length: 317 }, (_, i) => `backlog/t${i}.md`));
+    expect(facts(many)?.choreOnlySince).toBe('H0');
+    local([...Array.from({ length: 316 }, (_, i) => `backlog/t${i}.md`), 'src/x.ts']);
+    expect(facts(many)?.choreOnlySince).toBeUndefined();
+    vi.mocked(localDiffChangedFiles).mockReturnValueOnce({
+      files: [{ path: 'backlog/new.md', previousPath: 'src/old.ts', status: 'renamed' }],
+    });
     expect(facts(many)?.choreOnlySince).toBeUndefined();
   });
 });

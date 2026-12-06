@@ -62,7 +62,7 @@ import type { Runner } from '../runtime/exec.js';
 import {
   armPr,
   evaluateMergeEligibility,
-  fetchChangedFiles,
+  fetchChangedFilesDetailed,
   fetchPrSnapshot,
   fetchRequiredChecks,
   fetchShaChecks,
@@ -564,10 +564,11 @@ export async function releaseContentRefusal(
   runner: Runner,
   cwd?: string,
 ): Promise<string | null> {
-  const changed = await fetchChangedFiles(baseSha, headSha, repoSlug, runner, cwd);
-  if (!changed) {
-    return 'could not list every changed file (error or 300-file cap); failing closed';
+  const listed = await fetchChangedFilesDetailed(baseSha, headSha, repoSlug, runner, cwd);
+  if (!('files' in listed)) {
+    return `could not list every changed file (${listed.refusal}); failing closed`;
   }
+  const changed = listed.files;
   if (changed.length === 0) return 'the release PR changes no files';
   const extra = nonReleaseFiles(changed);
   if (extra.length > 0) {
@@ -832,14 +833,19 @@ export async function runReleaseMerge(
   }
 
   const baseSha = await resolveMainSha(opts.repoSlug, opts.runner, opts.cwd);
-  const changed = baseSha
-    ? await fetchChangedFiles(baseSha, snap.headRefOid, opts.repoSlug, opts.runner, opts.cwd)
-    : null;
-  if (!changed) {
-    return refuse(
-      'check "changed files": could not list every changed file (error or 300-file cap)',
-    );
+  const listed = baseSha
+    ? await fetchChangedFilesDetailed(
+        baseSha,
+        snap.headRefOid,
+        opts.repoSlug,
+        opts.runner,
+        opts.cwd,
+      )
+    : { refusal: 'could not resolve the main SHA' };
+  if (!('files' in listed)) {
+    return refuse(`check "changed files": could not list every changed file (${listed.refusal})`);
   }
+  const changed = listed.files;
   if (changed.length === 0) return refuse('check "changed files": the PR changes no files');
   const extra = nonReleaseFiles(changed);
   if (extra.length > 0) {
