@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1506
 title: "The planner resolves class (a)/(b) RFC Open Questions with the decision rubric; only class (c) goes to the operator (DEC-0468)"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - governance

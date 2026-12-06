@@ -9,7 +9,11 @@ The decision-rubric skill covers the per-OQ AskUserQuestion mechanics. This skil
 
 The end-to-end shape is **eight phases**, in order. Skipping any of them ships an incomplete RFC resolution.
 
-**Boundary (AISDLC-298):** this skill never writes a `Resolution:` marker on its own. A `**Resolution (...):**` block is written only in Phase 4, only from an answer the operator gave in Phase 3, and never by a developer subagent or an unattended session. The Open Questions hard rule lives in the planner command (`ai-sdlc-plugin/commands/planner.md`, section "Hard rule: Open Questions"); it is referenced here, not restated.
+**Boundary (AISDLC-298):** this skill never writes a `Resolution:` marker on its own. A `**Resolution (...):**` block is written only in Phase 4, only from an answer given in Phase 3 (the operator's, or the planner's own rubric resolution of a class (a)/(b) question in autonomous mode, DEC-0468), and never by a developer subagent or an unattended session. The Open Questions hard rule lives in the planner command (`ai-sdlc-plugin/commands/planner.md`, section "Hard rule: Open Questions"); it is referenced here, not restated.
+
+## Autonomous mode (DEC-0468)
+
+A planner session may run the phases without `AskUserQuestion` for class (a) and (b) questions under `docs/operations/decision-authority.md`: Phase 3 applies the decision-rubric in autonomous mode and needs a passing evidence ledger, records the answer with `cli-decisions add --file --pr` then `answer`, and Phase 4 writes the `**Resolution:**` block citing the DEC and the ledger (`Evidence:`). Every such resolution appears in the operator digest for reverse or OK. A class (c) question (legal, money, credentials, operator-identity actions, dependency limits) is still asked of the operator.
 
 ## Phase 1 — Set up a clean worktree
 

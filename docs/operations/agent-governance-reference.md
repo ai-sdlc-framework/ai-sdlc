@@ -110,7 +110,7 @@ When a dev subagent encounters an open question that blocks or constrains implem
 
 1. **Stop and escalate** — do not pick an approach and resolve the OQ inline
 2. **Return `prUrl: null` with a `notes` field** explaining which OQ in which RFC is blocking and what options exist
-3. **Do not write Resolution markers** into RFC bodies — that is exclusively the operator's role after a walkthrough
+3. **Do not write Resolution markers** into RFC bodies — resolution is the planner's (class a/b, rubric plus passing evidence ledger, DEC-0468) or the operator's (class c)
 
 If an OQ is genuinely non-blocking (implementation can proceed without resolving it), proceed with a documented assumption in the PR body — not a Resolution marker in the RFC.
 
