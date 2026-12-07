@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1507
 title: "The dispatch host's reenter reply reports a rejected or signalled run truthfully instead of 'failed: exit code undefined'"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - ai-sdlc-plugin

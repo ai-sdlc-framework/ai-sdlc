@@ -62,3 +62,26 @@ test('tick sends the planner exactly one line per new routing', async () => {
   assert.equal(sent.length, 1);
   assert.match(sent[0].text, /#5 x/);
 });
+
+// AISDLC-1507: one wording for rejected, signalled, non-zero and successful runs.
+import { describeRunEnd } from './hierarchy/dispatch.ts';
+
+test('describeRunEnd names a rejected run as unknown, never exit code undefined', () => {
+  const e = describeRunEnd({ ok: false, code: undefined, rejected: 'timed out' });
+  assert.equal(e.rejected, 'process run rejected: timed out');
+  assert.match(e.ended, /host stopped waiting.*timed out.*outcome is unknown/);
+  assert.doesNotMatch(e.ended, /undefined/);
+  assert.equal(
+    describeRunEnd({ ok: false, rejected: '' }).rejected,
+    'process run rejected: no message',
+  );
+});
+
+test('describeRunEnd names the signal and the exit code, and nothing for success', () => {
+  assert.equal(
+    describeRunEnd({ ok: false, code: null, signal: 'SIGKILL' }).ended,
+    'signal SIGKILL',
+  );
+  assert.equal(describeRunEnd({ ok: false, code: 2 }).ended, 'exit code 2');
+  assert.equal(describeRunEnd({ ok: true, code: 0 }).rejected, '');
+});
