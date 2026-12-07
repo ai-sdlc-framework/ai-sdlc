@@ -43,8 +43,33 @@ describe('held PRs in status', () => {
   it('prints one line per PR with its age and flags merged or closed as stale', () => {
     const held = listHeldPrs(ok(JSON.stringify(rows)), '/');
     const lines = formatHeldPrs(held, Date.parse('2026-12-06T11:00:00Z'));
-    expect(lines[0]).toBe('HELD PR #1 (ai-sdlc/hold) age 1h0m');
-    expect(lines[1]).toMatch(/#2 .* age 2h0m: STALE, PR is merged/);
+    expect(lines[0]).toBe('HELD PR #1 (ai-sdlc/hold) age 1h0m, no date');
+    expect(lines[1]).toMatch(/#2 .* age 2h0m, no date: STALE, PR is merged/);
     expect(lines[2]).toMatch(/STALE, PR is closed.*pr-hold 3 --clear/);
+  });
+
+  it('prints the hold date, or no date, and marks an expired one', () => {
+    const now = Date.parse('2026-12-06T11:00:00Z');
+    const lines = formatHeldPrs(
+      [
+        {
+          pr: 1,
+          state: 'open',
+          updatedAt: '2026-12-06T10:00:00Z',
+          holdUntil: '2026-12-09T00:00:00.000Z',
+        },
+        {
+          pr: 2,
+          state: 'open',
+          updatedAt: '2026-12-06T10:00:00Z',
+          holdUntil: '2026-12-05T00:00:00.000Z',
+        },
+        { pr: 3, state: 'open', updatedAt: '2026-12-06T10:00:00Z' },
+      ],
+      now,
+    );
+    expect(lines[0]).toBe('HELD PR #1 (ai-sdlc/hold) age 1h0m, until 2026-12-09T00:00:00.000Z');
+    expect(lines[1]).toMatch(/until 2026-12-05T00:00:00.000Z EXPIRED$/);
+    expect(lines[2]).toMatch(/no date$/);
   });
 });

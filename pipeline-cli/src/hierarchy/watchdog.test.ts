@@ -360,6 +360,52 @@ describe('a run', () => {
     expect(typeof report.durationMs).toBe('number');
   });
 
+  describe('held PR dates (AISDLC-1529)', () => {
+    const held = (pr: number, extra: Record<string, unknown>): void =>
+      write(`landing/${pr}.json`, {
+        pr,
+        kind: 'task',
+        owner: 'planner',
+        state: 'no-match',
+        action: 'held',
+        lastActionAt: OLD,
+        history: [],
+        ...extra,
+      });
+
+    it('does not report a hold with a future date, and lists it with its date', () => {
+      held(50, { holdUntil: '2026-12-09T00:00:00.000Z' });
+      const report = runWatchdog(board, deps);
+      expect(report.heldPrs).toEqual([
+        expect.objectContaining({ pr: 50, holdDate: '2026-12-09T00:00:00.000Z' }),
+      ]);
+      expect(report.rows.find((r) => r.id === 'pr-held-for-planner')!.pending).toEqual([]);
+      expect(report.rows.find((r) => r.id === 'pr-to-merge')!.pending).toEqual([]);
+      expect(report.openGaps).toBe(0);
+    });
+
+    it('reports a hold with no date or a past date on every run until cleared', () => {
+      held(51, {});
+      held(52, { holdUntil: '2026-12-06T09:00:00.000Z' });
+      for (let i = 0; i < 2; i++) {
+        const report = runWatchdog(board, deps);
+        expect(report.rows.find((r) => r.id === 'pr-held-for-planner')!.pending).toMatchObject([
+          { id: 'pr-51', gap: true },
+          { id: 'pr-52', since: '2026-12-06T09:00:00.000Z', gap: true },
+        ]);
+        expect(report.openGaps).toBe(2);
+      }
+    });
+
+    it('records in watchdog.jsonl a dated hold that is green and clean', () => {
+      held(53, { holdUntil: '2026-12-09T00:00:00.000Z', heldReady: true });
+      held(54, { heldReady: true });
+      runWatchdog(board, deps);
+      const line = JSON.parse(readFileSync(path.join(board, WATCHDOG_LOG_FILE), 'utf8').trim());
+      expect(line.heldReady).toEqual([{ pr: 53, holdUntil: '2026-12-09T00:00:00.000Z' }]);
+    });
+  });
+
   it('reads a dead executor, an unanswered escalation and a stale host tick', () => {
     write('inflight/AISDLC-9005.dispatch.json', { taskId: 'AISDLC-9005' });
     write('inflight/AISDLC-9005.state.json', { pid: 4242, lastHeartbeat: OLD });
