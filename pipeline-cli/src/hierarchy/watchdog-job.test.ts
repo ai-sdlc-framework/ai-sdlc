@@ -1,0 +1,186 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { hierarchyDown } from './down.js';
+import type { HierarchyDeps } from './types.js';
+import {
+  installWatchdogJob,
+  removeWatchdogJob,
+  renderWatchdogPlist,
+  watchdogJobInstalled,
+  watchdogLabel,
+  watchdogPlistPath,
+  watchdogStaleLine,
+} from './watchdog-job.js';
+import {
+  runWatchdogLocked,
+  WATCHDOG_LOCK_FILE,
+  WATCHDOG_LOG_FILE,
+  WATCHDOG_REPORT_FILE,
+} from './watchdog.js';
+
+let root: string;
+let board: string;
+let home: string;
+let calls: string[][];
+let loaded: boolean;
+const logs: string[] = [];
+
+const mkDeps = (over: Partial<HierarchyDeps> = {}): HierarchyDeps =>
+  ({
+    boardDir: board,
+    cwd: root,
+    env: { HOME: home, PATH: '/usr/bin' },
+    log: (l: string) => logs.push(l),
+    binPath: '/x/bin/cli-hierarchy.mjs',
+    now: () => new Date('2026-12-06T12:00:00Z'),
+    run: (cmd: string, args: string[]) => {
+      calls.push([cmd, ...args]);
+      if (args[0] === 'print') return { status: loaded ? 0 : 113, stdout: '', stderr: '' };
+      if (args[0] === 'bootstrap') loaded = true;
+      if (args[0] === 'bootout') loaded = false;
+      return { status: 0, stdout: '', stderr: '' };
+    },
+    ...over,
+  }) as unknown as HierarchyDeps;
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'wd-job-'));
+  board = path.join(root, '.ai-sdlc', 'dispatch');
+  home = path.join(root, 'home');
+  mkdirSync(board, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  calls = [];
+  loaded = false;
+  logs.length = 0;
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+const plistFile = (): string => watchdogPlistPath(home, watchdogLabel(board));
+
+describe('watchdog launchd job', () => {
+  it('labels per project', () => {
+    const a = watchdogLabel('/r1/.ai-sdlc/dispatch');
+    expect(a).toMatch(/^com\.ai-sdlc\.watchdog\.dispatch-[0-9a-f]{8}$/);
+    expect(a).not.toBe(watchdogLabel('/r2/.ai-sdlc/dispatch'));
+  });
+
+  it('installs and loads, runs every 30s with an absolute board dir, and a second install changes nothing', () => {
+    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
+    const body = readFileSync(plistFile(), 'utf8');
+    expect(body).toContain('<key>StartInterval</key><integer>30</integer>');
+    expect(body).toContain(`<string>${board}</string>`);
+    expect(body).toContain('<string>--board-dir</string>');
+    expect(calls.some((c) => c[1] === 'bootstrap')).toBe(true);
+    calls = [];
+    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('unchanged');
+    expect(calls.every((c) => c[1] === 'print')).toBe(true);
+  });
+
+  it('rewrites the plist when the CLI path changes', () => {
+    installWatchdogJob(mkDeps(), 'darwin');
+    expect(installWatchdogJob(mkDeps({ binPath: '/y/cli.mjs' }), 'darwin')).toBe('installed');
+    expect(readFileSync(plistFile(), 'utf8')).toContain('/y/cli.mjs');
+  });
+
+  it('reloads an unloaded job with an unchanged plist', () => {
+    installWatchdogJob(mkDeps(), 'darwin');
+    loaded = false;
+    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
+  });
+
+  it('throws when launchd refuses', () => {
+    const deps = mkDeps({
+      run: ((_c: string, a: string[]) =>
+        a[0] === 'bootstrap'
+          ? { status: 5, stdout: '', stderr: 'denied' }
+          : { status: 1, stdout: '', stderr: '' }) as HierarchyDeps['run'],
+    });
+    expect(() => installWatchdogJob(deps, 'darwin')).toThrow(/NOT installed/);
+  });
+
+  it('prints the line to schedule without launchd and touches nothing', () => {
+    expect(installWatchdogJob(mkDeps(), 'linux')).toBe('printed');
+    expect(logs.join('\n')).toContain('watchdog run --board-dir ' + board);
+    expect(calls).toEqual([]);
+    expect(existsSync(plistFile())).toBe(false);
+  });
+
+  it('carries no git environment in the plist', () => {
+    const body = renderWatchdogPlist('l', ['n'], '/log', '/usr/bin');
+    for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']) {
+      expect(body).not.toContain(k);
+    }
+    installWatchdogJob(
+      mkDeps({ env: { HOME: home, PATH: '/usr/bin', GIT_DIR: '/x', GIT_INDEX_FILE: '/y' } }),
+      'darwin',
+    );
+    expect(readFileSync(plistFile(), 'utf8')).not.toMatch(/GIT_/);
+  });
+
+  it('down removes it; a single-session down and a restart-style stop leave it', async () => {
+    installWatchdogJob(mkDeps(), 'darwin');
+    writeFileSync(
+      path.join(board, 'hierarchy.json'),
+      JSON.stringify({ schemaVersion: 'v1', sessions: [] }),
+    );
+    await expect(hierarchyDown({ role: 'nobody' }, mkDeps())).rejects.toThrow();
+    expect(existsSync(plistFile())).toBe(true);
+    expect(loaded).toBe(true);
+    await hierarchyDown({}, mkDeps());
+    expect(existsSync(plistFile())).toBe(false);
+    expect(loaded).toBe(false);
+    expect(removeWatchdogJob(mkDeps())).toBe(false);
+  });
+
+  it('reports a stale watchdog only when the job is expected', () => {
+    const now = new Date('2026-12-06T12:00:00Z');
+    expect(watchdogStaleLine(board, now, false)).toBeUndefined();
+    expect(watchdogStaleLine(board, now, true)).toContain('no watchdog-report.json');
+    const report = (at: string): void =>
+      writeFileSync(path.join(board, WATCHDOG_REPORT_FILE), JSON.stringify({ startedAt: at }));
+    report('2026-12-06T11:59:00Z');
+    expect(watchdogStaleLine(board, now, true)).toBeUndefined();
+    report('2026-12-06T11:58:00Z');
+    expect(watchdogStaleLine(board, now, true)).toContain('last run 120s ago');
+    report('2026-12-06T11:59:20Z');
+    expect(watchdogStaleLine(board, now, true)).toBeUndefined();
+  });
+
+  it('knows whether the job is installed', () => {
+    const deps = mkDeps();
+    expect(watchdogJobInstalled(deps)).toBe(false);
+    installWatchdogJob(deps, 'darwin');
+    expect(watchdogJobInstalled(deps)).toBe(true);
+  });
+});
+
+describe('watchdog run lock', () => {
+  const rows: never[] = [];
+  const base = {
+    now: () => new Date('2026-12-06T12:00:00Z'),
+    resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 1 }),
+    env: {},
+    rows,
+  };
+
+  it('exits without evaluating when a live run holds the lock, and logs the overlap', () => {
+    writeFileSync(path.join(board, WATCHDOG_LOCK_FILE), '4242');
+    const r = runWatchdogLocked(board, { ...base, isAlive: () => true });
+    expect(r).toEqual({ overlap: 4242 });
+    expect(existsSync(path.join(board, WATCHDOG_REPORT_FILE))).toBe(false);
+    expect(readFileSync(path.join(board, WATCHDOG_LOG_FILE), 'utf8')).toContain('"overlap":true');
+    expect(existsSync(path.join(board, WATCHDOG_LOCK_FILE))).toBe(true);
+  });
+
+  it('takes over a lock left by a dead process and releases it', () => {
+    writeFileSync(path.join(board, WATCHDOG_LOCK_FILE), '4242');
+    const r = runWatchdogLocked(board, { ...base, isAlive: () => false });
+    expect('overlap' in r).toBe(false);
+    expect(existsSync(path.join(board, WATCHDOG_REPORT_FILE))).toBe(true);
+    expect(existsSync(path.join(board, WATCHDOG_LOCK_FILE))).toBe(false);
+  });
+});

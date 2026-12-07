@@ -21,6 +21,7 @@ import {
   schedulerStatus,
   schedulerUp,
 } from './reconcile-scheduler.js';
+import { installWatchdogJob } from './watchdog-job.js';
 import { logNoFeed, webhookUp } from './webhook.js';
 import { attachEntry } from './attach.js';
 import { findStartedSession, readSessionRegistry, reconcileStartingEntries } from './registry.js';
@@ -711,6 +712,15 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
     }
   } catch (err) {
     deps.log(`warning: reconcile scheduler not started: ${(err as Error).message}`);
+  }
+
+  // AISDLC-1524: the gap watchdog is a job of its own; nothing it watches starts it.
+  if (deps.env.HOME) {
+    try {
+      installWatchdogJob(deps);
+    } catch (err) {
+      deps.log(`warning: watchdog job not installed: ${(err as Error).message}`);
+    }
   }
 
   // Poll-only mode when no secret is set is valid (AISDLC-880), but say so (AISDLC-1357).

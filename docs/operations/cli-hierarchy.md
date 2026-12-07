@@ -1789,7 +1789,7 @@ render step, or a video over 4 MB.
 
 ### `watchdog`
 
-The gap watchdog, phase 1, report only (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It repairs nothing, sends no message and starts no process; the operating-system job and the stale-watchdog check come later (AISDLC-1524).
+The gap watchdog, phase 1, report only (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It repairs nothing, sends no message and starts no process. The operating-system job that runs it is described under 'The watchdog job' below.
 
 ```bash
 cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
@@ -1813,6 +1813,18 @@ spec:
 The block is optional; the committed file does not carry it yet. Overrides are read from the working-tree copy, since the watchdog runs outside any pull request.
 
 `status` prints `watchdog: report <age>s old, <n> open gap(s)` and one line per open gap when a report exists, and `status --check` exits non-zero while the report has an open gap.
+
+#### The watchdog job (AISDLC-1524)
+
+The watchdog runs as a launchd job of its own, one per repository, every 30 seconds (the host tick interval). The host, the tick and the reconcile scheduler never start it, because each of them is something it watches.
+
+- **Label:** `com.ai-sdlc.watchdog.<board dir name>-<hash of its absolute path>`, so two repositories on one machine never collide. The plist is `~/Library/LaunchAgents/<label>.plist` and runs `cli-hierarchy watchdog run --board-dir <absolute path>` with `StartInterval` 30.
+- **Log:** `<board>/watchdog-job.log` (the job's output); each run also appends to `<board>/watchdog.jsonl`.
+- **Lifecycle:** `up` installs and loads it (a second `up` changes nothing; a changed board directory or CLI path rewrites the plist and reloads it). A bare `down` unloads and removes it. `down <name>`, `restart <name>` and `restart --all` leave it loaded. No machine-level list of boards is kept.
+- **Git environment:** launchd spawns the job, never a git hook. The installer may run from a hook-spawned process, so the plist environment carries `PATH` only: none of `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or `GIT_PREFIX` reaches it (AISDLC-1129).
+- **Run lock:** a run takes `<board>/watchdog.lock`. A run that finds it held by a live process exits at once, evaluates nothing and logs `overlap` to `watchdog.jsonl`; a lock left by a dead process is taken over. A run over 5 seconds, or any overlap, falsifies the assumption that a 30-second run is cheap enough to leave on.
+- **Each watches the other:** a job that is never installed is silent. When the plist is installed, `status` and the dispatch tick report `watchdog stale` if `watchdog-report.json` is missing or its last run is older than 90 seconds (three intervals). `doctor` (check `watchdog-job`) warns when a repository with a hierarchy has no installed or no loaded job.
+- **Without launchd:** `up` prints the line to schedule and exits 0, for example `<node> <cli-hierarchy.mjs> watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch`; run it every 30 seconds from systemd, cron or a loop.
 
 ### `check-repo`
 

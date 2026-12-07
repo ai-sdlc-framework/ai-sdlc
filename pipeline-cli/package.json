@@ -148,6 +148,10 @@
       "types": "./dist/knowledge/index.d.ts",
       "import": "./dist/knowledge/index.js"
     },
+    "./watchdog-job": {
+      "types": "./dist/hierarchy/watchdog-job.d.ts",
+      "import": "./dist/hierarchy/watchdog-job.js"
+    },
     "./memory-dir": {
       "types": "./dist/memory-dream/resolve-dir.d.ts",
       "import": "./dist/memory-dream/resolve-dir.js"

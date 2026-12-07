@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1524
 title: "watchdog launchd job per repository, installed by up, removed by down, checked by doctor (gap watchdog RFC, phase 2)"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli
