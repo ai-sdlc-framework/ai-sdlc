@@ -1976,6 +1976,30 @@ describe('handoff and send subcommands (AISDLC-766, AISDLC-1036)', () => {
     );
   });
 
+  it('handoff note --kind dropped closes an ask; read leaves history to --full (AISDLC-1535)', async () => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    const out = path.join(tmp, 'h.md');
+    const base = ['--role', 'planner', '--out', out];
+    const note = (...args: string[]) =>
+      runHierarchyCli(['handoff', 'note', ...base, ...args], overrides());
+    const read = async (...args: string[]) => {
+      expect(await runHierarchyCli(['handoff', 'read', ...base, ...args], overrides())).toBe(0);
+      return logs.at(-1) as string;
+    };
+    expect(await note('--kind', 'asked', '--ref', 'DEC-9', '--summary', 'q')).toBe(0);
+    expect(await note('--kind', 'filed', '--url', 'https://x/1')).toBe(0);
+    const brief = await read();
+    expect(brief).toContain('DEC-9 (q)');
+    expect(brief).not.toContain('## Outward actions');
+    expect(brief).not.toContain('## Transcript');
+    const full = await read('--full');
+    expect(full).toContain('## Outward actions');
+    expect(full).toContain('## Transcript');
+    expect(await note('--kind', 'dropped')).toBe(2);
+    expect(await note('--kind', 'dropped', '--ref', 'DEC-9')).toBe(0);
+    expect(await read()).toContain('## Pending asks\n- (none)');
+  });
+
   it('handoff rejects a missing action or an unknown role', async () => {
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(await runHierarchyCli(['handoff', '--role', 'executor'], overrides())).toBe(2);
@@ -2768,6 +2792,7 @@ describe('stale handoff after a clear without a handoff (AISDLC-1466 AC-4)', () 
     const text = await read(at(21));
     expect(text).toContain('## STALE HANDOFF');
     expect(text).toContain('cleared at 2026-11-28T18:20:00Z');
+    expect(text).not.toContain('## Transcript');
     expect(text).toContain(`Previous transcript: \`${transcriptOf('A')}\``);
     expect(text).toContain(
       'cli-hierarchy transcript recall --role executor --name ex-1 --previous',

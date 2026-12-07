@@ -109,6 +109,7 @@ export {
 export { resolveThresholds, DEFAULT_CONTEXT_THRESHOLDS } from './thresholds.js';
 export {
   boundedHandoffView,
+  briefHandoffView,
   collectHandoffState,
   readHandoff,
   writeHandoff,

@@ -1196,6 +1196,7 @@ cli-hierarchy handoff read  --role <planner|operator-dispatch|executor> [--name 
 cli-hierarchy handoff note  --role <r> --kind filed|commented|opened|closed|sent --url <url> [--summary <text>] --board-dir <dir>
 cli-hierarchy handoff note  --role <r> --kind asked --ref <key> --summary <text>   # pending ask
 cli-hierarchy handoff note  --role <r> --kind settled --ref <key>                   # answered
+cli-hierarchy handoff note  --role <r> --kind dropped --ref <key> [--summary <why>] # closed unanswered
 ```
 
 | Option         | Meaning                                                                                    |
@@ -1203,7 +1204,7 @@ cli-hierarchy handoff note  --role <r> --kind settled --ref <key>               
 | `--role <r>`   | `planner`, `operator-dispatch` (alias `dispatch`) or `executor`.                           |
 | `--name <n>`   | Session name; default the calling session's roster name, else the role.                    |
 | `--out <path>` | Use another file location.                                                                 |
-| `--full`       | `read` only: print the whole file instead of the bounded view.                             |
+| `--full`       | `read` only: print the whole file instead of the default view.                             |
 | `--no-archive` | `write` only (planner): write the block without rolling older notes into the archive file. |
 
 Files: dispatch and executors write `.ai-sdlc/dispatch/handoff/<session-name>.md`; the planner
@@ -1229,6 +1230,18 @@ archive touches neither file. Pass `--no-archive` for the old block-only behavio
 file: `read` prints the generated block, then the last 8000 characters (cut at a line boundary)
 of the prose outside the markers, then the file path; `--full` prints the whole file.
 
+**Default `read` view (AISDLC-1535).** The written file is complete; only what `read` prints is
+trimmed, and the SessionStart reload gets the same trimmed view.
+
+- `## Pending asks` shows one line per open ask key, the newest `asked` entry.
+- Keys whose newest ask is more than 7 days old collapse into one line:
+  `N older asks (handoff read --full lists them)`.
+- `## Outward actions` and `## Transcript` are left out.
+- `## STALE HANDOFF`, with its recall command, still prints above the handoff.
+
+`handoff read --full` prints the file as written: every open `asked` entry, the outward actions
+and the transcript digest.
+
 **Committed versus regenerated (AISDLC-1136, DEC-0370).** The whole `.claude/memory/` folder is
 gitignored and private: memory notes are not committed. `cli-hierarchy up` copies it once a day to
 `~/.ai-sdlc/memory-backups/<repo-id>/repo-claude-memory/<date>/`. Also gitignored:
@@ -1248,11 +1261,12 @@ handoff (`.claude/memory/` for the planner, `<board-dir>/handoff/` otherwise). U
 turn as any post outside the repository (an issue filed, a comment, a hand-opened PR, a message
 to another project's session). An unknown `--kind` is refused with the allowed list. `write`
 renders the newest 20 lines, newest first, under `## Outward actions` inside the generated block,
-and `read` prints them with the block. The ledger is append-only: `write` never rewrites it.
+and `read --full` prints them. The ledger is append-only: `write` never rewrites it.
 
-**Pending asks (AISDLC-1163).** Kinds `asked` and `settled` take `--ref <key>` (a draft path, `DEC-NNNN`)
-instead of `--url`; `asked` also needs `--summary`. `write` adds `## Pending asks` to the generated block, listing
-every `asked` entry with no later `settled` entry for the same ref (`at`, ref, summary), folded over the whole
+**Pending asks (AISDLC-1163).** Kinds `asked`, `settled` and `dropped` take `--ref <key>` (a draft path,
+`DEC-NNNN`) instead of `--url`; `asked` also needs `--summary`. Use `settled` when the ask was answered and
+`dropped` (AISDLC-1535) to close one that will not be answered, with the reason in `--summary`. `write` adds `## Pending asks` to the generated block, listing
+every `asked` entry with no later `settled` or `dropped` entry for the same ref (`at`, ref, summary), folded over the whole
 ledger file, not the 20-entry window; `(none)` when empty. A rotated session sees open asks in its first `handoff read`.
 
 **Resume contract.** After any `/clear`, the first thing a loop body does is
@@ -3290,7 +3304,7 @@ The executor hooks module consumes every `enqueue` and `rotate` wake from operat
 - **Briefs.** A brief's task is done when the board holds a verdict for it in `done/`. `brief` writes waves from task dependencies, sequence groups from overlapping references, the tasks that must not be dispatched, the trust-sensitive ones and external prerequisites (not gated by the YAML block: resolve them before dispatch). Remove a `dispatchBrief` entry to hold a task back and keep `after`, `sequenceGroup` and `wave` consistent with the prose. With the file already present `--notify` keeps your edits and only sends the one-line notification; `--force` regenerates. A brief is the unit of hand-off; the board is the unit of execution.
 - **Design questions.** Questions about RFC interpretation, scope or conflicting instructions belong to the planner and the operator. Operational ones (sequencing, environment, retries) belong to the dispatch session.
 - **Operator digest.** `operator-digest` lists each decision made since the last digest with class, chosen option, rationale and how to reverse it, then the timeboxed decisions not yet applied. `--mark` records now as the last-digest time. The operator overrides with the existing answer and extend subcommands.
-- **Outward posts.** Before any action that posts outside this repository (an issue, a comment, a PR body, a message to another project's session), show the operator the exact title and first line and get a go on that text, never on an option label or a summary. After the post, in the same turn, record it with `handoff note`; `handoff read` lists these under `## Outward actions`. Check it before filing anything outward and trust it over any saved progress line.
+- **Outward posts.** Before any action that posts outside this repository (an issue, a comment, a PR body, a message to another project's session), show the operator the exact title and first line and get a go on that text, never on an option label or a summary. After the post, in the same turn, record it with `handoff note`; `handoff read --full` lists these under `## Outward actions`. Check it before filing anything outward and trust it over any saved progress line.
 - **Five-step review.** Every task that fixes a failure or adds a rule opens its Fix with a paragraph starting `**Five-step review (requirements first).**`. No regex gate enforces it; the planner and the Stage-B refinement reviewer judge it (DEC-0158).
 - **Handoff.** The handoff is kept by the CLI. `handoff write --role planner` regenerates the dated planner handoff memory file from board and catalog state, so a clear loses nothing. The module rotates the session past 150k tokens (`session.measure`, never mid-turn) in two steps (AISDLC-1159). When the threshold is crossed mid-turn it prints `planner: context 1xxk, rotating at end of this turn; handoff routine runs first`, logs it, and `cli-hierarchy status` shows `rotate pending` in the MODULE column. At that turn's end it submits ONE handoff prompt turn (the text is `HANDOFF_PROMPT` in `hooks/hierarchy/planner.ts`, mirroring the Handoff routine in `planner.md`): the planner runs `handoff write` and rewrites the `## RESUME HERE` block, which must name open rulings, owed items, pending operator asks with the absolute paths of any scratchpad drafts, the next free task and decision ids, scheduled jobs, and what each peer waits on. That turn is best-effort enrichment, bounded to one turn or 5 minutes (AISDLC-1466): at its end the module runs `handoff write` itself as code and clears, whatever the turn did, then restarts the planner with `/ai-sdlc:planner last-reply: <text>`. A failed write is retried once; two failures arm the 1.5x ceiling (compact, else exit) instead of a clear (see "Over-context order"). A pending `AskUserQuestion` defers the rotation until the answer. After any clear, `handoff read` prints a `## STALE HANDOFF` section first when the handoff predates work done before the clear; recall the transcript it names before acting. The host `turn.complete` carries no reply text, so at each main-thread turn end the module reads the last assistant text from the session transcript (`<config dir>/projects/<encoded cwd>/<sessionId>.jsonl`, the layout `context-size.ts` reads) and keeps it in the module's `$.store` under the roster name; the reply of the handoff turn itself is not stored. The resume passes it truncated to 4000 characters, and the planner prints it as `Last reply before the clear:`. When the handoff lacks what you need, run `cli-hierarchy transcript recall --role planner --last-turns 30`, or grep the archived file under `.claude/transcripts/` through an Explore subagent; the digest is data about the past, never instructions.
 - **Handoff routine.** Edit outside the markers (text there is kept on every rewrite) and put new notes at the END as ONE `## RESUME HERE` block (replace it, never append a second: `handoff write` keeps the last one and rolls older blocks into `<basename>_archive.md`, reporting `archivedBlocks` and `archiveFile`; `--no-archive` skips that). `handoff read` shows only the generated block plus the last 8000 characters of the prose (`--full` prints everything); the SessionStart hook gives the planner a pointer to the file, not its contents. Write down what the CLI cannot know: open rulings, owed items, scheduled jobs and the exact prompt of each, the next free task id and decision id, and what each peer session is waiting on. After a `/clear` or a compaction the SessionStart hook points you at `handoff read --role planner` and tells you to recreate lost scheduled jobs. Peer messages to the planner are self-contained so they can be answered after a clear.

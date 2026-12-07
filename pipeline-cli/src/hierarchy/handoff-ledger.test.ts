@@ -7,6 +7,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  briefHandoffView,
+  HANDOFF_BEGIN,
+  HANDOFF_END,
   type HandoffOptions,
   LEDGER_RENDER_LIMIT,
   ledgerPath,
@@ -111,6 +114,97 @@ describe('pending asks (AISDLC-1163)', () => {
     const { content } = writeHandoff(opts);
     expect(section(content)).toContain('old (still open)');
     expect(content.split('## Outward actions')[1]).not.toContain('asked');
+  });
+});
+
+describe('default read view (AISDLC-1535)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const T0 = Date.UTC(2026, 11, 7, 12);
+  const daysAgo = (d: number): HandoffOptions => ({ ...opts, now: () => new Date(T0 - d * DAY) });
+  const today = () => daysAgo(0);
+  const ask = (d: number, ref: string, summary: string) =>
+    noteLedger(daysAgo(d), { kind: 'asked', ref, summary });
+  const brief = () => briefHandoffView(today(), readHandoff(today()));
+  const block = (view: string) =>
+    view.slice(view.indexOf(HANDOFF_BEGIN), view.indexOf(HANDOFF_END) + HANDOFF_END.length);
+  const asks = (view: string) =>
+    block(view).split('## Pending asks\n')[1]!.split('\n<!--')[0]!.split('\n');
+
+  it('prints one line per ref, the newest, and leaves the file complete', () => {
+    ask(2, 'DEC-1', 'first wording');
+    ask(1, 'DEC-1', 'second wording');
+    const view = brief();
+    expect(asks(view)).toEqual(['- 2026-12-06T12:00:00.000Z DEC-1 (second wording)']);
+    const written = readHandoff(today()).content;
+    expect(written).toContain('first wording');
+    expect(written).toContain('## Outward actions');
+  });
+
+  it('counts asks older than 7 days on one line; the file lists them all', () => {
+    ask(20, 'old-a', 'a');
+    ask(8, 'old-b', 'b');
+    ask(20, 'again', 'stale wording');
+    ask(7, 'edge', 'exactly seven days');
+    ask(1, 'again', 'asked again');
+    const view = brief();
+    expect(asks(view)).toEqual([
+      '- 2026-11-30T12:00:00.000Z edge (exactly seven days)',
+      '- 2026-12-06T12:00:00.000Z again (asked again)',
+      '- 2 older asks (handoff read --full lists them)',
+    ]);
+    const full = readHandoff(today()).content;
+    for (const ref of ['old-a', 'old-b', 'edge', 'again']) expect(full).toContain(ref);
+  });
+
+  it('shows only the count when every open ask is old, and (none) when there are none', () => {
+    expect(asks(brief())).toEqual(['- (none)']);
+    ask(30, 'old', 'a');
+    expect(asks(brief())).toEqual(['- 1 older asks (handoff read --full lists them)']);
+  });
+
+  it('dropped needs --ref, closes every ask of the key, and a later ask reopens it', () => {
+    expect(() => noteLedger(today(), { kind: 'dropped' })).toThrow(/--ref/);
+    ask(3, 'k', 'one');
+    ask(2, 'k', 'two');
+    const { entry } = noteLedger(daysAgo(1), { kind: 'dropped', ref: 'k', summary: 'moot' });
+    expect(entry).toMatchObject({ kind: 'dropped', ref: 'k', url: '', summary: 'moot' });
+    expect(asks(brief())).toEqual(['- (none)']);
+    ask(0, 'k', 'three');
+    expect(asks(brief())).toEqual(['- 2026-12-07T12:00:00.000Z k (three)']);
+  });
+
+  it('keeps the prose and the file path, and falls back when there is no block', () => {
+    const written = writeHandoff(today());
+    appendFileSync(written.file, '\n## RESUME HERE\nmy notes\n');
+    const result = readHandoff(today());
+    const view = briefHandoffView(today(), result);
+    expect(view).toContain('## RESUME HERE\nmy notes');
+    expect(view.endsWith(written.file)).toBe(true);
+    expect(briefHandoffView(today(), { ...result, content: 'just notes' })).toBe(
+      `just notes\n\n${written.file}`,
+    );
+  });
+
+  it('keeps the block within 4,000 bytes on a long history', () => {
+    // 50 asks over 30 days on 40 keys, so 10 keys are asked twice.
+    for (let i = 0; i < 50; i++) {
+      ask(30 - (i * 30) / 49, `DEC-${1000 + (i % 40)}`, `May the planner proceed with item ${i}?`);
+    }
+    for (let i = 0; i < 40; i++) {
+      noteLedger(daysAgo(1), { kind: 'commented', url: `https://example.test/issues/${i}` });
+    }
+    const withTranscript: HandoffOptions = {
+      ...today(),
+      transcript: { archiveDir: path.join(repo, '.claude', 'transcripts') },
+    };
+    const result = readHandoff(withTranscript);
+    result.state.transcript = `digest ${'x'.repeat(12000)}`;
+    const out = block(briefHandoffView(withTranscript, result));
+    expect(result.content).toContain('## Transcript');
+    expect(out).not.toContain('## Outward actions');
+    expect(out).not.toContain('## Transcript');
+    expect(out).toMatch(/- \d+ older asks \(handoff read --full lists them\)/);
+    expect(Buffer.byteLength(out, 'utf-8')).toBeLessThanOrEqual(4000);
   });
 });
 
