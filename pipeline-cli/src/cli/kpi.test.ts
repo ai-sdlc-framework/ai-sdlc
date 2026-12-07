@@ -103,7 +103,7 @@ describe('runKpiCli status', () => {
   it('prints every KPI as text', async () => {
     execFileSync.mockReturnValue(JSON.stringify(LIST));
     await runKpiCli(['status', '--dir', dir]);
-    const text = out.mock.calls.map((c) => String(c[0])).join('');
+    const text = out.mock.calls.map((c: unknown[]) => String(c[0])).join('');
     for (const id of [
       'time-to-land',
       'open-task-prs',
@@ -120,7 +120,7 @@ describe('runKpiCli status', () => {
   it('prints JSON with the registry', async () => {
     execFileSync.mockReturnValue(JSON.stringify(LIST));
     await runKpiCli(['status', '--dir', dir, '--format', 'json']);
-    const json = JSON.parse(out.mock.calls.map((c) => String(c[0])).join(''));
+    const json = JSON.parse(out.mock.calls.map((c: unknown[]) => String(c[0])).join(''));
     expect(json.kpis).toHaveLength(6);
     expect(json.openTaskPrs.count).toBe(1);
     expect(json.reworkRounds.perCheckout).toBe(true);
