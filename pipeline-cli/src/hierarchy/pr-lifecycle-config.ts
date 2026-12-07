@@ -42,7 +42,22 @@ export interface PrLifecycleConfig {
   clear: { handshakeCeilingMs: number };
   /** `up` refuses on low memory or high load only when `resourceGate` is true (default false). */
   hierarchy: { resourceGate: boolean; worktrees: WorktreeSweepConfig };
+  /**
+   * AISDLC-1523: per-row limit overrides of the gap watchdog, in seconds, keyed by hand-off row id. Only a
+   * row with no limit today reads one (see {@link WATCHDOG_OVERRIDABLE_ROWS}); the file is never edited here.
+   */
+  watchdog: { limitSeconds: Record<string, number> };
 }
+
+/** The hand-off rows with no limit today, whose limit `watchdog.limitSeconds` may override (AISDLC-1523). */
+export const WATCHDOG_OVERRIDABLE_ROWS = [
+  'brief-to-queue',
+  'claim-to-verdict',
+  'verdict-to-dispatch',
+  'failed-verdict',
+  'control-line',
+  'escalation-to-answer',
+] as const;
 
 /** Default webhook receiver port (webhook.ts re-exports it). */
 export const DEFAULT_WEBHOOK_PORT = 8765;
@@ -64,6 +79,7 @@ export const PR_LIFECYCLE_DEFAULTS: PrLifecycleConfig = {
   reconcile: { timerOpenMs: BUSY_INTERVAL_MS, timerIdleMs: IDLE_INTERVAL_MS },
   clear: { handshakeCeilingMs: 30_000 },
   hierarchy: { resourceGate: false, worktrees: { ...WORKTREE_SWEEP_DEFAULTS } },
+  watchdog: { limitSeconds: {} },
 };
 
 /** Each `spec` key in the yaml, mapped to the function that reads it from the loaded config. */
@@ -75,6 +91,7 @@ export const PR_LIFECYCLE_KEY_READERS: Readonly<Record<string, (c: PrLifecycleCo
     reconcile: (c) => c.reconcile,
     clear: (c) => c.clear,
     hierarchy: (c) => c.hierarchy,
+    watchdog: (c) => c.watchdog,
   };
 
 const pick = (v: unknown, d: number, int = false): number =>
@@ -105,6 +122,22 @@ export function loadPrLifecycleConfig(
   projectDir: string,
   baseRef = 'origin/main',
 ): PrLifecycleConfig {
+  return parsePrLifecycleConfig(readPrLifecycleFromBaseRef(projectDir, baseRef));
+}
+
+/** The overrides the watchdog block holds: a positive number of seconds for a row that may be overridden. */
+function readWatchdogLimits(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  const limits = obj(obj(raw)?.limitSeconds);
+  for (const id of WATCHDOG_OVERRIDABLE_ROWS) {
+    const v = limits?.[id];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[id] = v;
+  }
+  return out;
+}
+
+/** Parse the file text (null: absent) into a config; a bad key or bad yaml falls back to the defaults. */
+export function parsePrLifecycleConfig(text: string | null): PrLifecycleConfig {
   const d = PR_LIFECYCLE_DEFAULTS;
   const defaults = (): PrLifecycleConfig => ({
     maxSameHeadActions: d.maxSameHeadActions,
@@ -113,8 +146,8 @@ export function loadPrLifecycleConfig(
     reconcile: { ...d.reconcile },
     clear: { ...d.clear },
     hierarchy: { ...d.hierarchy, worktrees: { ...d.hierarchy.worktrees } },
+    watchdog: { limitSeconds: {} },
   });
-  const text = readPrLifecycleFromBaseRef(projectDir, baseRef);
   if (text === null) return defaults();
   try {
     const spec = obj(obj(yamlLoad(text))?.spec);
@@ -153,6 +186,7 @@ export function loadPrLifecycleConfig(
           sentinelMs: pick(wt?.sentinelMs, w.sentinelMs),
         },
       },
+      watchdog: { limitSeconds: readWatchdogLimits(spec?.watchdog) },
     };
   } catch {
     return defaults();

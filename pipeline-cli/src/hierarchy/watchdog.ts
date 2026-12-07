@@ -1,0 +1,259 @@
+/**
+ * `cli-hierarchy watchdog run --board-dir <absolute path>` (RFC-0064, AISDLC-1523): a deterministic
+ * checker with no model. It evaluates every row of the hand-off table, writes `watchdog-report.json`
+ * (latest, replaced atomically) and appends one line to `watchdog.jsonl`. Report-only: it sends nothing,
+ * repairs nothing and starts no process, and writes nothing else to the board.
+ */
+
+import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+
+import { HANDOFF_ROWS, resolveLimit, type HandoffRow } from './handoff-table.js';
+import { capAndUsage, heldPrs, type WatchdogContext } from './handoff-readers.js';
+import { PR_LIFECYCLE_PATH, parsePrLifecycleConfig } from './pr-lifecycle-config.js';
+import type { ResourceSnapshot } from './types.js';
+import { now as clockNow } from '../clock.js';
+import { repoRootOfBoard } from '../dispatch/board.js';
+
+export const WATCHDOG_REPORT_FILE = 'watchdog-report.json';
+export const WATCHDOG_LOG_FILE = 'watchdog.jsonl';
+
+export interface ReportItem {
+  id: string;
+  since: string;
+  ageSeconds: number;
+  detail?: string;
+  /** Past the row's limit. */
+  gap: boolean;
+}
+
+export interface ReportRow {
+  id: string;
+  name: string;
+  owner: string;
+  outcome: HandoffRow['outcome'];
+  repairId: string | null;
+  limitSeconds: number;
+  limitSource: string;
+  /** Set when the reader threw; the row then has no items. */
+  unreadable?: string;
+  pending: ReportItem[];
+  gaps: number;
+}
+
+export interface WatchdogReport {
+  schemaVersion: 'v1';
+  startedAt: string;
+  durationMs: number;
+  boardDir: string;
+  rows: ReportRow[];
+  cap: { cap: number; limitedBy: string; queued: number; inflight: number };
+  load: ResourceSnapshot;
+  usage: string;
+  heldPrs: { pr: number; taskId: string | null; reason: string; holdDate: string | null }[];
+  openGaps: number;
+}
+
+export interface WatchdogDeps {
+  now?: () => Date;
+  resources?: () => ResourceSnapshot;
+  isAlive?: (pid: number) => boolean;
+  env?: Record<string, string | undefined>;
+  /** Replaces the table (tests). */
+  rows?: readonly HandoffRow[];
+}
+
+/** Why a board directory is refused, or undefined when it is an absolute path. */
+export function boardDirProblem(boardDir: string | undefined): string | undefined {
+  if (boardDir === undefined || boardDir === '' || boardDir === 'true') {
+    return '--board-dir <absolute path> is required; the watchdog never resolves one from the working directory';
+  }
+  if (!path.isAbsolute(boardDir)) {
+    return `--board-dir must be an absolute path (got '${boardDir}')`;
+  }
+  return undefined;
+}
+
+/** Load without starting a process: the one-minute load average and core count. */
+const systemLoad = (): ResourceSnapshot => ({
+  availableBytes: null,
+  loadAvg1: os.loadavg()[0] ?? 0,
+  cpus: os.cpus().length || 1,
+});
+
+const processAlive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The working-tree copy of the config (the file is read, never edited, and no `git` process is started). */
+function readConfig(repoRoot: string | undefined): ReturnType<typeof parsePrLifecycleConfig> {
+  if (repoRoot) {
+    try {
+      return parsePrLifecycleConfig(readFileSync(path.join(repoRoot, PR_LIFECYCLE_PATH), 'utf8'));
+    } catch {
+      /* no file: the code defaults */
+    }
+  }
+  return parsePrLifecycleConfig(null);
+}
+
+export function readWatchdogReport(boardDir: string): WatchdogReport | undefined {
+  try {
+    return JSON.parse(
+      readFileSync(path.join(boardDir, WATCHDOG_REPORT_FILE), 'utf8'),
+    ) as WatchdogReport;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Evaluate every row and write the two files. */
+export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): WatchdogReport {
+  const now = deps.now ?? clockNow;
+  const startedAt = now();
+  const repoRoot = repoRootOfBoard(boardDir);
+  const ctx: WatchdogContext = {
+    boardDir,
+    now: startedAt,
+    ...(repoRoot ? { repoRoot } : {}),
+    config: readConfig(repoRoot),
+    resources: deps.resources ?? systemLoad,
+    isAlive: deps.isAlive ?? processAlive,
+    env: deps.env ?? process.env,
+  };
+  const previous = readWatchdogReport(boardDir);
+  const firstSeen = (rowId: string, itemId: string): string | undefined =>
+    previous?.rows.find((r) => r.id === rowId)?.pending.find((i) => i.id === itemId)?.since;
+
+  const rows: ReportRow[] = (deps.rows ?? HANDOFF_ROWS).map((row) => {
+    const limit = resolveLimit(row, ctx);
+    const base = {
+      id: row.id,
+      name: row.name,
+      owner: row.owner,
+      outcome: row.outcome,
+      repairId: row.repairId,
+      limitSeconds: limit.seconds,
+      limitSource: limit.source,
+    };
+    try {
+      const pending = row.read(ctx).map((item): ReportItem => {
+        const since = item.since ?? firstSeen(row.id, item.id) ?? startedAt.toISOString();
+        const at = Date.parse(since);
+        const ageSeconds = Number.isFinite(at)
+          ? Math.max(0, Math.round((startedAt.getTime() - at) / 1000))
+          : 0;
+        return {
+          id: item.id,
+          since,
+          ageSeconds,
+          ...(item.detail ? { detail: item.detail } : {}),
+          gap: ageSeconds > limit.seconds,
+        };
+      });
+      return { ...base, pending, gaps: pending.filter((i) => i.gap).length };
+    } catch (err) {
+      return {
+        ...base,
+        unreadable: err instanceof Error ? err.message : String(err),
+        pending: [],
+        gaps: 0,
+      };
+    }
+  });
+
+  let cap: WatchdogReport['cap'] = { cap: 0, limitedBy: 'unknown', queued: 0, inflight: 0 };
+  let load: ResourceSnapshot = { availableBytes: null, loadAvg1: 0, cpus: 0 };
+  let usage = 'unknown';
+  let held: WatchdogReport['heldPrs'] = [];
+  try {
+    const c = capAndUsage(ctx);
+    cap = { cap: c.cap.cap, limitedBy: c.cap.winner, queued: c.queued, inflight: c.inflight };
+    load = c.load;
+    usage = c.usage;
+  } catch {
+    /* the cap fields stay unknown */
+  }
+  try {
+    held = heldPrs(ctx);
+  } catch {
+    /* no held list */
+  }
+
+  const report: WatchdogReport = {
+    schemaVersion: 'v1',
+    startedAt: startedAt.toISOString(),
+    durationMs: Math.max(0, now().getTime() - startedAt.getTime()),
+    boardDir,
+    rows,
+    cap,
+    load,
+    usage,
+    heldPrs: held,
+    openGaps: rows.reduce((n, r) => n + r.gaps, 0),
+  };
+
+  mkdirSync(boardDir, { recursive: true });
+  const target = path.join(boardDir, WATCHDOG_REPORT_FILE);
+  const tmp = `${target}.tmp-${process.pid}`;
+  writeFileSync(tmp, JSON.stringify(report, null, 2) + '\n', 'utf8');
+  renameSync(tmp, target);
+  appendFileSync(
+    path.join(boardDir, WATCHDOG_LOG_FILE),
+    JSON.stringify({
+      at: report.startedAt,
+      durationMs: report.durationMs,
+      openGaps: report.openGaps,
+      rows: Object.fromEntries(
+        rows.map((r) => [
+          r.id,
+          r.unreadable !== undefined
+            ? { unreadable: true }
+            : { pending: r.pending.length, gaps: r.gaps },
+        ]),
+      ),
+    }) + '\n',
+    'utf8',
+  );
+  return report;
+}
+
+/** Open gaps in a report, as one line each. */
+export function openGapLines(report: WatchdogReport): string[] {
+  const lines: string[] = [];
+  for (const row of report.rows) {
+    if (row.unreadable !== undefined) {
+      lines.push(`watchdog: ${row.name}: unreadable (${row.unreadable})`);
+    }
+    for (const item of row.pending.filter((i) => i.gap)) {
+      lines.push(
+        `watchdog gap: ${row.name}: ${item.id} pending ${item.ageSeconds}s, limit ${row.limitSeconds}s (${row.limitSource})` +
+          (item.detail ? `: ${item.detail}` : ''),
+      );
+    }
+  }
+  return lines;
+}
+
+/** The `status` lines of the latest report: its age, then the open gaps. Empty when there is no report. */
+export function formatWatchdogStatus(boardDir: string, now: Date): string[] {
+  const report = readWatchdogReport(boardDir);
+  if (!report) return [];
+  const ageSec = Math.max(0, Math.round((now.getTime() - Date.parse(report.startedAt)) / 1000));
+  return [
+    `watchdog: report ${ageSec}s old, ${report.openGaps} open gap(s)`,
+    ...openGapLines(report),
+  ];
+}
+
+/** True when the latest report has an open gap. */
+export function hasOpenWatchdogGap(boardDir: string): boolean {
+  return (readWatchdogReport(boardDir)?.openGaps ?? 0) > 0;
+}

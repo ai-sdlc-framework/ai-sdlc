@@ -1707,6 +1707,33 @@ failed preflight, a failed command, a run that times out (the cast is kept for i
 nothing is rendered), a beat missing from the beats file, a cut outside 30 to 60 seconds, a failed
 render step, or a video over 4 MB.
 
+### `watchdog`
+
+The gap watchdog, phase 1, report only (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It repairs nothing, sends no message and starts no process; the operating-system job and the stale-watchdog check come later (AISDLC-1524).
+
+```bash
+cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
+```
+
+`--board-dir` is required and must be absolute: a missing or relative value exits 2 and the command never resolves a board from the working directory. A run writes `<board>/watchdog-report.json` (the latest report, replaced atomically) and appends one line to `<board>/watchdog.jsonl`; it changes nothing else on the board.
+
+**The hand-off table** is `pipeline-cli/src/hierarchy/handoff-table.ts`, in code. Each row has an id, a marker reader, an owner, a limit, an outcome (`repair`, `report` or `escalation`) and a repair id (unused until the repair tasks of the RFC land). The rows: `brief-to-queue`, `queue-to-claim`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `pr-to-merge`, `pr-held-for-planner`, `merge-to-landed`, `control-line`, `escalation-to-answer`, `worktree-to-removal` and `component-liveness`. The disk-growth row of the RFC is left out until its size limit is decided.
+
+**The report** carries, per row, the limit in force and its source, the pending items with their age, and whether each is past its limit (a gap). A reader that throws marks its row `unreadable` and the run goes on. The report also carries the run's start time and duration, the executor cap with the input that limits it (`limitedBy`, as `status` names it), the machine load, the account usage state, and every held PR with a `holdDate` (null until AISDLC-1529). An item whose marker records no time takes its first-seen time from the previous report.
+
+**Limits** follow one rule. A row with a limit today keeps it and the place it is read from: queue to claim 30 minutes (`stallAfterMinutes`) and PR held for planner 60 minutes (`stuckAfterMinutes`), both from the board's `config.json` when set, else the code default; PR to merge and merge to landed 6 hours (`AGING_WINDOW_MS`); component liveness 90 seconds (three host ticks); worktree to removal 6 hours (`hierarchy.worktrees.noPrGraceMs` in `.ai-sdlc/pr-lifecycle.yaml`, code default). A machine-owned row with no limit today (brief to queue, claim to verdict, verdict to dispatch, control line) gets three missed ticks, 90 seconds. A row that waits on a person (escalation to answer, failed verdict) gets 60 minutes. A row with no limit today reads an optional override from the `watchdog` block of `.ai-sdlc/pr-lifecycle.yaml`:
+
+```yaml
+spec:
+  watchdog:
+    limitSeconds:
+      escalation-to-answer: 7200
+```
+
+The block is optional; the committed file does not carry it yet. Overrides are read from the working-tree copy, since the watchdog runs outside any pull request.
+
+`status` prints `watchdog: report <age>s old, <n> open gap(s)` and one line per open gap when a report exists, and `status --check` exits non-zero while the report has an open gap.
+
 ### `check-repo`
 
 Exit 0 only when the working directory is in the repository that owns this roster's board.
