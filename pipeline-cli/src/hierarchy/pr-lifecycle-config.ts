@@ -41,12 +41,40 @@ export interface PrLifecycleConfig {
    */
   clear: { handshakeCeilingMs: number };
   /** `up` refuses on low memory or high load only when `resourceGate` is true (default false). */
-  hierarchy: { resourceGate: boolean; worktrees: WorktreeSweepConfig };
+  hierarchy: {
+    resourceGate: boolean;
+    worktrees: WorktreeSweepConfig;
+    /** AISDLC-1522: when the operating-system job runs `restart --all`; absent means no job is installed. */
+    scheduledRestart?: ScheduledRestartSchedule;
+  };
   /**
    * AISDLC-1523: per-row limit overrides of the gap watchdog, in seconds, keyed by hand-off row id. Only a
    * row with no limit today reads one (see {@link WATCHDOG_OVERRIDABLE_ROWS}); the file is never edited here.
    */
   watchdog: { limitSeconds: Record<string, number> };
+}
+
+/**
+ * AISDLC-1522: the schedule of the restart job. `hour` (and `minute`, default 0) runs it daily at that
+ * local time; `everyHours` runs it at that interval. There is no default: no key, no job.
+ */
+export interface ScheduledRestartSchedule {
+  hour?: number;
+  minute?: number;
+  everyHours?: number;
+}
+
+/** Read `hierarchy.scheduledRestart`; undefined when absent or not valid. */
+function readScheduledRestart(raw: unknown): ScheduledRestartSchedule | undefined {
+  const o = obj(raw);
+  if (!o) return undefined;
+  const int = (v: unknown, lo: number, hi: number): number | undefined =>
+    typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined;
+  const every = int(o.everyHours, 1, 24 * 31);
+  if (every !== undefined) return { everyHours: every };
+  const hour = int(o.hour, 0, 23);
+  if (hour === undefined) return undefined;
+  return { hour, minute: int(o.minute, 0, 59) ?? 0 };
 }
 
 /** The hand-off rows with no limit today, whose limit `watchdog.limitSeconds` may override (AISDLC-1523). */
@@ -155,6 +183,7 @@ export function parsePrLifecycleConfig(text: string | null): PrLifecycleConfig {
     const reconcile = obj(spec?.reconcile);
     const clear = obj(spec?.clear);
     const wt = obj(obj(spec?.hierarchy)?.worktrees);
+    const scheduledRestart = readScheduledRestart(obj(spec?.hierarchy)?.scheduledRestart);
     const w = d.hierarchy.worktrees;
     return {
       maxSameHeadActions: pick(
@@ -185,6 +214,7 @@ export function parsePrLifecycleConfig(text: string | null): PrLifecycleConfig {
           staleMs: pick(wt?.staleMs, w.staleMs),
           sentinelMs: pick(wt?.sentinelMs, w.sentinelMs),
         },
+        ...(scheduledRestart ? { scheduledRestart } : {}),
       },
       watchdog: { limitSeconds: readWatchdogLimits(spec?.watchdog) },
     };
