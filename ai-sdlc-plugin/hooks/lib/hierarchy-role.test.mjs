@@ -172,19 +172,104 @@ describe('handoff reload after clear or compact (AISDLC-728)', () => {
   };
   const claude = () => 'claude';
 
-  it('injects handoff text and the scheduled-jobs line for the planner on compact', () => {
-    const boardDir = roster('planner');
+  const block = (role, source, readHandoff, extra = {}) => {
+    const boardDir = roster(role);
     const out = lib.buildHierarchyRoleBlock({
-      source: 'compact',
+      source,
       boardDir,
       pids: [4242],
       commOf: claude,
-      readHandoff: () => 'HANDOFF BODY',
+      readHandoff,
+      ...extra,
     });
     rmSync(boardDir, { recursive: true, force: true });
-    assert.match(out, /Handoff \(reloaded after compact\)/);
-    assert.match(out, /HANDOFF BODY/);
-    assert.match(out, /Scheduled jobs: list them now and recreate/);
+    return out;
+  };
+
+  it('gives the planner a pointer and the scheduled-jobs line, never the handoff', () => {
+    for (const source of ['clear', 'compact']) {
+      let reads = 0;
+      const out = block('planner', source, () => {
+        reads += 1;
+        return 'HANDOFF BODY';
+      });
+      assert.equal(reads, 0);
+      assert.doesNotMatch(out, /Handoff \(reloaded|HANDOFF BODY/);
+      const pointers = out.split('\n').filter((l) => l.includes('handoff read --role planner'));
+      assert.equal(pointers.length, 1);
+      assert.match(pointers[0], /handoff file: \S+project_planner_handoff_[0-9_]+\.md\)/);
+      assert.match(out, /Scheduled jobs: list them now and recreate/);
+    }
+  });
+
+  it('keeps the reload block for executor and operator-dispatch', () => {
+    for (const role of ['executor', 'operator-dispatch']) {
+      const skill = lib.ROLE_SKILL[role];
+      assert.equal(
+        block(role, 'clear', () => 'HANDOFF BODY'),
+        [
+          '### Session role',
+          `- Role: ${role}`,
+          `- Name: ${role}-x`,
+          `- Dispatch session: ${role === 'operator-dispatch' ? `${role}-x` : '(not in the roster)'}`,
+          `- Run now: ${skill}`,
+          `- First, run \`handoff read --role ${role}\` (cli-hierarchy), then the resume command ${skill}`,
+          '',
+          '### Handoff (reloaded after clear)',
+          'HANDOFF BODY',
+        ].join('\n'),
+      );
+    }
+  });
+
+  it('passes the handoff reader what is left of the block budget', () => {
+    let left;
+    const out = block(
+      'executor',
+      'clear',
+      (_self, maxBytes) => {
+        left = maxBytes;
+        return 'z'.repeat(maxBytes);
+      },
+      { maxBytes: 1000 },
+    );
+    assert.ok(left > 0 && left < 1000);
+    assert.equal(Buffer.byteLength(out), 1000);
+  });
+
+  it('readHandoffText cuts to a byte budget and gives up when nothing fits', () => {
+    const run = () => ({ status: 0, stdout: '## RESUME HERE\n' + '\u00e9'.repeat(20000) });
+    const read = (maxBytes) =>
+      lib.readHandoffText(
+        { role: 'executor', name: 'executor-a' },
+        { bin: '/b', boardDir: '/b', run, maxBytes },
+      );
+    const out = read(2000);
+    assert.ok(Buffer.byteLength(out) <= 2000);
+    assert.match(out, /RESUME HERE/);
+    assert.match(out, /handoff condensed/);
+    assert.equal(read(10), null);
+    assert.equal(read(-5), null);
+  });
+
+  it('plannerHandoffPath names the newest dated file, else today', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'hr-planner-path-'));
+    dirs.push(repo);
+    const boardDir = join(repo, '.ai-sdlc', 'dispatch');
+    const memory = join(repo, '.claude', 'memory');
+    const now = new Date('2026-03-04T00:00:00Z');
+    assert.equal(
+      lib.plannerHandoffPath(boardDir, now),
+      join(memory, 'project_planner_handoff_2026_03_04.md'),
+    );
+    mkdirSync(memory, { recursive: true });
+    for (const f of ['2026_01_01', '2026_02_02', '2026_02_02_archive']) {
+      writeFileSync(join(memory, `project_planner_handoff_${f}.md`), 'x');
+    }
+    assert.equal(
+      lib.plannerHandoffPath(boardDir, now),
+      join(memory, 'project_planner_handoff_2026_02_02.md'),
+    );
   });
 
   it('omits the scheduled-jobs line for an executor and works with no handoff', () => {

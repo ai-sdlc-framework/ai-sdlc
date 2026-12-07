@@ -18,9 +18,9 @@
 
 'use strict';
 
-const { existsSync, readFileSync } = require('fs');
+const { existsSync, readdirSync, readFileSync } = require('fs');
 const { spawnSync } = require('child_process');
-const { join } = require('path');
+const { join, resolve } = require('path');
 
 /** Skill each roster role runs for its whole life. */
 const ROLE_SKILL = {
@@ -196,40 +196,79 @@ function resolveSessionRole(args) {
   };
 }
 
+const PLANNER_HANDOFF_RE = /^project_planner_handoff_[0-9_]+\.md$/;
+
 /**
- * The role block (and handoff, when `readHandoff` is given) for a cleared or compacted session, or null.
+ * Path of the planner's handoff file: the newest dated one under the repository
+ * of `boardDir`, else the one `handoff read` would create today. Mirrors
+ * `handoffPath` in `pipeline-cli/src/hierarchy/handoff.ts`.
+ * @param {string} boardDir `<repo>/.ai-sdlc/dispatch`.
+ * @param {Date} [now]
+ * @returns {string}
+ */
+function plannerHandoffPath(boardDir, now = new Date()) {
+  const dir = resolve(boardDir, '..', '..', '.claude', 'memory');
+  let newest;
+  try {
+    newest = readdirSync(dir)
+      .filter((f) => PLANNER_HANDOFF_RE.test(f))
+      .sort()
+      .pop();
+  } catch {
+    newest = undefined;
+  }
+  const stamp = now.toISOString().slice(0, 10).replace(/-/g, '_');
+  return join(dir, newest || `project_planner_handoff_${stamp}.md`);
+}
+
+/**
+ * The role block for a cleared or compacted session, or null. Executors and
+ * dispatch also get the handoff when `readHandoff` is given. The planner gets a
+ * pointer to it only: its command runs `handoff read` itself (AISDLC-1536).
  *
  * @param {object} args
  * @param {string | undefined} args.source SessionStart source (`startup`, `resume`, `clear`, `compact`).
  * @param {string} args.boardDir directory holding `hierarchy.json`.
  * @param {number[]} args.pids this process and its ancestors, nearest first; see {@link resolveSessionSelf}.
  * @param {(pid: number) => string} [args.commOf] process command lookup; defaults to `ps`.
- * @param {(self: object) => string | null} [args.readHandoff] handoff text for the session.
+ * @param {(self: object, maxBytes: number) => string | null} [args.readHandoff] handoff text for
+ *   the session, at most `maxBytes` long.
+ * @param {number} [args.maxBytes] byte budget of the whole block; only the handoff is cut to fit it.
  * @returns {string | null}
  */
-function buildHierarchyRoleBlock({ source, boardDir, pids, commOf = commOfPid, readHandoff }) {
+function buildHierarchyRoleBlock({
+  source,
+  boardDir,
+  pids,
+  commOf = commOfPid,
+  readHandoff,
+  maxBytes = Infinity,
+}) {
   if (!RESET_SOURCES.includes(source)) return null;
   const found = resolveSessionSelf({ boardDir, pids, commOf });
   if (!found) return null;
   const { self, sessions } = found;
   const dispatch = sessions.find((s) => s.role === 'operator-dispatch');
+  const isPlanner = self.role === 'planner';
+  const pointer = isPlanner ? `; handoff file: ${plannerHandoffPath(boardDir)}` : '';
   const lines = [
     '### Session role',
     `- Role: ${self.role}`,
     `- Name: ${self.name}`,
     `- Dispatch session: ${dispatch ? dispatch.name : '(not in the roster)'}`,
     `- Run now: ${ROLE_SKILL[self.role]}`,
-    `- First, run \`handoff read --role ${self.role}\` (cli-hierarchy), then the resume command ${ROLE_SKILL[self.role]}`,
+    `- First, run \`handoff read --role ${self.role}\` (cli-hierarchy${pointer}), then the resume command ${ROLE_SKILL[self.role]}`,
   ];
-  const handoff = typeof readHandoff === 'function' ? readHandoff(self) : null;
-  if (handoff) {
-    lines.push('', '### Handoff (reloaded after ' + source + ')', handoff);
-  }
-  if (self.role === 'planner') {
+  if (isPlanner) {
     lines.push(
       '',
       'Scheduled jobs: list them now and recreate any that this session lost, using the prompts in the handoff notes.',
     );
+  } else if (typeof readHandoff === 'function') {
+    const heading = '### Handoff (reloaded after ' + source + ')';
+    const used = Buffer.byteLength([...lines, '', heading, ''].join('\n'));
+    const handoff = readHandoff(self, maxBytes - used);
+    if (handoff) lines.push('', heading, handoff);
   }
   return lines.join('\n');
 }
@@ -274,15 +313,17 @@ function condenseHandoff(text, max = HANDOFF_MAX_CHARS) {
 
 /**
  * Handoff text for a roster session via `cli-hierarchy handoff read`, condensed,
- * or null when the CLI is missing or fails. `run` is injectable for tests.
+ * or null when the CLI is missing or fails, or nothing fits `maxBytes`.
+ * `run` is injectable for tests.
  * @param {{ role: string, name: string }} self
  * @param {object} args
  * @param {string} args.bin path of cli-hierarchy.mjs, or ''.
  * @param {string} args.boardDir
  * @param {Function} [args.run] spawnSync-compatible.
+ * @param {number} [args.maxBytes] longest result, in UTF-8 bytes.
  * @returns {string | null}
  */
-function readHandoffText(self, { bin, boardDir, run = spawnSync }) {
+function readHandoffText(self, { bin, boardDir, run = spawnSync, maxBytes = Infinity }) {
   if (!bin || !SAFE_NAME.test(self.name)) return null;
   try {
     const res = run(
@@ -292,7 +333,14 @@ function readHandoffText(self, { bin, boardDir, run = spawnSync }) {
     );
     const text = res && res.status === 0 ? String(res.stdout || '').trim() : '';
     if (!text) return null;
-    return condenseHandoff(text);
+    let max = HANDOFF_MAX_CHARS;
+    let out = condenseHandoff(text, max);
+    while (Buffer.byteLength(out) > maxBytes && max > 0) {
+      // A UTF-16 unit is at most 3 bytes, so a third of the excess never cuts too much.
+      max = Math.max(0, max - Math.ceil((Buffer.byteLength(out) - maxBytes) / 3));
+      out = condenseHandoff(text, max);
+    }
+    return Buffer.byteLength(out) <= maxBytes ? out : null;
   } catch {
     return null;
   }
@@ -316,6 +364,7 @@ module.exports = {
   resolveBin,
   readHandoffText,
   condenseHandoff,
+  plannerHandoffPath,
   HANDOFF_MAX_CHARS,
   RESET_SOURCES,
   buildHierarchyRoleBlock,
