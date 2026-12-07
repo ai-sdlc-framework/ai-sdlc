@@ -760,6 +760,24 @@ describe('hierarchy up', () => {
     expect(ok.status).toEqual([]);
   });
 
+  it('status flags an inflight claim whose task has a verdict in done/ as a stuck claim with its age (AISDLC-1518)', async () => {
+    await hierarchyUp(baseOpts, deps);
+    mkdirSync(path.join(deps.boardDir, 'inflight'), { recursive: true });
+    mkdirSync(path.join(deps.boardDir, 'done'), { recursive: true });
+    writeFileSync(path.join(deps.boardDir, 'inflight', 'AISDLC-1501.dispatch.json'), '{}');
+    const verdict = path.join(deps.boardDir, 'done', 'AISDLC-1501.verdict.json');
+    writeFileSync(verdict, '{}');
+    const at = new Date(deps.now().getTime() - 3 * 3_600_000);
+    utimesSync(verdict, at, at);
+    const result = hierarchyStatus(deps);
+    expect(result.stuckClaims?.map((c) => c.taskId)).toEqual(['AISDLC-1501']);
+    expect(
+      formatStatus(result).some(
+        (l) => l.startsWith('stuck claim: AISDLC-1501 ') && l.includes('3h0m'),
+      ),
+    ).toBe(true);
+  });
+
   it('status makes no rate_limit call; the quota comes from the ledger (AISDLC-1440)', async () => {
     await hierarchyUp(baseOpts, deps);
     const rateLimit = () => fake.calls.filter((c) => c.args.includes('rate_limit')).length;

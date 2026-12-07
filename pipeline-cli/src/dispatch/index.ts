@@ -43,6 +43,7 @@ export {
   readQueuedManifest,
   readResumeSignal,
   parkInflight,
+  dropFinishedClaim,
   releaseInflight,
   removeResumeSignal,
   removeVerdict,

@@ -710,6 +710,24 @@ export function releaseInflight(boardDir: string, taskId: string): boolean {
 }
 
 /**
+ * AISDLC-1518: drop the inflight claim of a task whose verdict is already in `done/`.
+ * The manifest, heartbeat state and resume signal are removed and nothing is queued: a
+ * finished task is never requeued. Returns false when no inflight manifest exists.
+ */
+export function dropFinishedClaim(boardDir: string, taskId: string): boolean {
+  const manifest = manifestPathIn(boardDir, 'inflight', taskId);
+  if (!existsSync(manifest)) return false;
+  for (const f of [
+    path.join(boardDir, 'inflight', `${taskId}${STATE_SUFFIX}`),
+    path.join(boardDir, 'inflight', `${taskId}${RESUME_SIGNAL_SUFFIX}`),
+    manifest,
+  ]) {
+    rmSync(f, { force: true });
+  }
+  return true;
+}
+
+/**
  * Park an inflight manifest in `blocked/` with `blockedBy` set to the decision
  * it waits on. The claim is surrendered: the heartbeat and any resume signal
  * go with it, and the claim logic never reads `blocked/`. The manifest keeps
