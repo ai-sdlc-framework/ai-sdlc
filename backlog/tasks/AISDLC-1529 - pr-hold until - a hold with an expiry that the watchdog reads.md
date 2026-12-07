@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1529
 title: "pr-hold --until: a hold with an expiry that the watchdog reads (gap watchdog RFC, OQ-4)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
