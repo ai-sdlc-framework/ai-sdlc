@@ -29,6 +29,7 @@ import {
   listLanding,
   normaliseCheck,
   readLanding,
+  writeLanding,
   reconcile,
   heldPlannerRouteCount,
   summariseLanding,
@@ -1964,6 +1965,26 @@ describe('hold label (AISDLC-1386)', () => {
     reconcile([{ ...armed, autoMergeArmed: false }], { boardDir: board, execute, now: fixedNow });
     expect(execute).toHaveBeenCalledTimes(1);
     expect(readLanding(board, 10)).toMatchObject({ action: 'held' });
+  });
+
+  it('keeps the hold date across a rebuilt record and notes a green, clean held PR (AISDLC-1529)', () => {
+    const execute = vi.fn(() => ({ ran: true }));
+    const pending = taskPr({ autoMergeArmed: false, ...held });
+    reconcile([pending], { boardDir: board, execute, now: fixedNow });
+    writeLanding(board, { ...readLanding(board, 10)!, holdUntil: '2999-01-01T00:00:00.000Z' });
+    const ready = {
+      ...pending,
+      headSha: 'newhead',
+      draft: false,
+      mergeStateStatus: 'CLEAN',
+      checks: [{ name: 'build', conclusion: 'success' as const }],
+    };
+    reconcile([ready], { boardDir: board, execute, now: fixedNow });
+    expect(readLanding(board, 10)).toMatchObject({
+      action: 'held',
+      holdUntil: '2999-01-01T00:00:00.000Z',
+      heldReady: true,
+    });
   });
 
   it('gatherFacts requests labels and marks a PR carrying the hold label', () => {

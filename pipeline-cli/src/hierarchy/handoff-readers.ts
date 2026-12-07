@@ -15,6 +15,7 @@ import { readLoopState } from './dispatch-loop.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
+import { holdIsFuture } from './hold-until.js';
 import { listLanding, type LandingRecord } from './reconcile.js';
 import type { ResourceSnapshot } from './types.js';
 import { isValidTaskId } from './validate.js';
@@ -309,18 +310,35 @@ function landingSince(r: LandingRecord): string | null {
   return r.lastActionAt ?? last ?? null;
 }
 
+/** AISDLC-1529: a PR held by label, which waits for a person rather than for the merge path. */
+const isLabelHeld = (r: LandingRecord): boolean => r.action === 'held';
+
 /** PR to merge: an open PR (not held for the planner) with no progress. */
 export function readPrToMerge(ctx: WatchdogContext): PendingItem[] {
   return listLanding(ctx.boardDir)
-    .filter((r) => hasPr(r) && r.action !== 'route-to-planner' && r.action !== 'none')
+    .filter(
+      (r) => hasPr(r) && r.action !== 'route-to-planner' && r.action !== 'none' && !isLabelHeld(r),
+    )
     .map((r) => ({ id: `pr-${r.pr}`, since: landingSince(r), detail: `${r.state}: ${r.action}` }));
 }
 
-/** PR held for planner: a landing record routed to the planner. */
+/**
+ * PR held for planner: a landing record routed to the planner, or a PR held by label. A hold with
+ * a date ahead is expected to wait and is not pending; a hold with no date counts as expired, and
+ * one past its date is pending from that date (AISDLC-1529).
+ */
 export function readPrHeld(ctx: WatchdogContext): PendingItem[] {
   return listLanding(ctx.boardDir)
-    .filter((r) => hasPr(r) && r.action === 'route-to-planner')
-    .map((r) => ({ id: `pr-${r.pr}`, since: landingSince(r), detail: r.note ?? r.state }));
+    .filter((r) => hasPr(r) && (r.action === 'route-to-planner' || isLabelHeld(r)))
+    .filter((r) => !holdIsFuture(r.holdUntil, ctx.now.getTime()))
+    .map((r) => {
+      const expired = isLabelHeld(r) && r.holdUntil !== undefined;
+      return {
+        id: `pr-${r.pr}`,
+        since: expired ? r.holdUntil! : landingSince(r),
+        detail: expired ? `hold expired ${r.holdUntil}` : (r.note ?? r.ruling ?? r.state),
+      };
+    });
 }
 
 /** Every held PR for the report: held by a ruling, an authority hold or a planner route. */
@@ -336,8 +354,7 @@ export function heldPrs(
       pr: r.pr,
       taskId: r.taskId ?? null,
       reason: r.authorityHold?.reason ?? r.ruling ?? r.note ?? r.action,
-      // AISDLC-1529 records the hold date; until then there is none.
-      holdDate: null,
+      holdDate: r.holdUntil ?? null,
     }));
 }
 

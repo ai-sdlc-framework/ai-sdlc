@@ -9,6 +9,7 @@ import { runHierarchyCli } from '../cli/hierarchy.js';
 import type { IdentityDeps } from './caller-identity.js';
 import { withIsolatedBoard, type IsolatedBoard } from './__test-helpers/isolated-board.js';
 import { prHold } from './pr-hold.js';
+import { readLanding } from './reconcile.js';
 import type { CommandRunner } from './types.js';
 
 let iso: IsolatedBoard;
@@ -171,5 +172,60 @@ describe('cli-hierarchy pr-hold', () => {
     expect(prHold(failing, '/', 9, { clear: false, reason: 'r', by: 'b' }).error).toBe(
       'gh api (PR state) failed: nope',
     );
+  });
+
+  describe('--until (AISDLC-1529)', () => {
+    const planner = identityFor('planner', 'proj-planner');
+
+    it('stores the date in a new landing record and replaces it on a second run', async () => {
+      const gh = ghFake();
+      const r = await cli(
+        ['pr-hold', '184', '--reason', 'waits', '--until', '2999-01-02'],
+        planner,
+        gh.run,
+      );
+      expect(r.code).toBe(0);
+      expect(JSON.parse(r.out[0]!)).toMatchObject({ until: '2999-01-02T23:59:59.999Z' });
+      expect(readLanding(iso.board, 184)).toMatchObject({
+        pr: 184,
+        action: 'held',
+        holdUntil: '2999-01-02T23:59:59.999Z',
+      });
+      const again = await cli(
+        ['pr-hold', '184', '--until', '2999-02-01T10:00:00Z'],
+        planner,
+        ghFake().run,
+      );
+      expect(again.code).toBe(0);
+      expect(readLanding(iso.board, 184)!.holdUntil).toBe('2999-02-01T10:00:00.000Z');
+    });
+
+    it('refuses an unparseable, past or valueless date with exit 2 and changes nothing', async () => {
+      for (const until of ['next week', '2020-01-01', '2999-13-45T99:00']) {
+        const gh = ghFake();
+        const r = await cli(['pr-hold', '9', '--reason', 'x', '--until', until], planner, gh.run);
+        expect(r.code).toBe(2);
+        expect(gh.calls).toEqual([]);
+        expect(readLanding(iso.board, 9)).toBeUndefined();
+      }
+      const bare = await cli(['pr-hold', '9', '--reason', 'x', '--until'], planner, ghFake().run);
+      expect(bare.code).toBe(2);
+      const both = await cli(
+        ['pr-hold', '9', '--clear', '--until', '2999-01-01'],
+        planner,
+        ghFake().run,
+      );
+      expect(both.code).toBe(2);
+    });
+
+    it('--clear removes the date with the label', async () => {
+      await cli(['pr-hold', '5', '--reason', 'x', '--until', '2999-01-02'], planner, ghFake().run);
+      const r = await cli(['pr-hold', '5', '--clear'], planner, ghFake().run);
+      expect(r.code).toBe(0);
+      expect(readLanding(iso.board, 5)!.holdUntil).toBeUndefined();
+      const none = await cli(['pr-hold', '6', '--clear'], planner, ghFake().run);
+      expect(none.code).toBe(0);
+      expect(readLanding(iso.board, 6)).toBeUndefined();
+    });
   });
 });

@@ -74,6 +74,7 @@ import {
 } from '../telemetry/timings.js';
 import { fetchClosedUnmergedPrs } from '../kpi/closed-unmerged.js';
 import { executorCap, resolveExecutorsMax } from '../hierarchy/executor-cap.js';
+import { parseHoldUntil, setHoldUntil } from '../hierarchy/hold-until.js';
 import { prHold } from '../hierarchy/pr-hold.js';
 import { PR_HOLD_LABEL } from '../governance/merge-if-eligible.js';
 import { clearScaleCeiling, writeScaleCeiling } from '../hierarchy/scale.js';
@@ -319,7 +320,7 @@ Commands:
   stall-notice  Alert once when queued work has not moved for N minutes (no relaunch, no model)
   webhook    Local GitHub webhook receiver: webhook up|down|status (needs AI_SDLC_WEBHOOK_SECRET)
   hold       Pause claims and relaunches, never reporting (--reason <text>); planner or operator only
-  pr-hold    Keep one PR from being armed or merged (pr-hold <pr> --reason <text> | <pr> --clear); planner or operator only
+  pr-hold    Keep one PR from being armed or merged (pr-hold <pr> --reason <text> [--until <date>] | <pr> --clear); planner or operator only
   scale      Set or clear the runtime executor ceiling (scale --max <n> --reason <text> | --clear); tightens only
   resume     Lift the hold set by hold (resume --budget: override the budget pacer for the window)
   canary     Drive a synthetic task through claim, verdict, clear and re-claim: canary run --no-pr
@@ -446,7 +447,8 @@ Options for hold:
 Options for pr-hold:
   <pr>                     PR number; adds the ai-sdlc/hold label and comments the reason
   --reason <text>          Why the PR is held (required unless --clear)
-  --clear                  Remove the label so the pipeline may arm and merge the PR again
+  --until <date>           ISO date or date-time the hold is expected to end; stored in the landing record, read by the watchdog; never lifts the label
+  --clear                  Remove the label (and the date) so the pipeline may arm and merge the PR again
 
 Options for scale:
   --max <n>                Ceiling on spawned executors; refused above executors.max (env AI_SDLC_EXECUTORS_MAX or <board>/config.json)
@@ -1040,7 +1042,7 @@ export async function runHierarchyCli(
         // AISDLC-1523: the latest gap-watchdog report, when one was written
         const watchdogReport = readWatchdogReport(deps.boardDir);
         // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale
-        const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd);
+        const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd, deps.boardDir);
         // AISDLC-1413: every slot and the exclusive marker, flagging stale and reused pids
         const slots = inspectVerifySlots(deps.boardDir, { now: () => deps.now().getTime() });
         // AISDLC-1414: commands, gates and waits over the slow threshold in the last hour
@@ -1398,10 +1400,26 @@ export async function runHierarchyCli(
         }
         const pr = Number(firstPositional(argv));
         const clear = flags.clear === 'true';
-        const reason = flags.reason && flags.reason !== 'true' ? flags.reason : undefined;
+        let reason = flags.reason && flags.reason !== 'true' ? flags.reason : undefined;
+        // AISDLC-1529: `--until` is validated before anything is changed.
+        const untilRaw = flags.until;
+        let until: string | undefined;
+        if (untilRaw !== undefined) {
+          const parsed = clear
+            ? ({ ok: false, error: '--until cannot be combined with --clear' } as const)
+            : untilRaw === 'true'
+              ? ({ ok: false, error: '--until needs a value' } as const)
+              : parseHoldUntil(untilRaw, deps.now());
+          if (!parsed.ok) {
+            process.stderr.write(`cli-hierarchy pr-hold: ${parsed.error}\n`);
+            return 2;
+          }
+          until = parsed.iso;
+          reason ??= `hold date set to ${until}`;
+        }
         if (!Number.isInteger(pr) || pr < 1 || (!clear && !reason)) {
           process.stderr.write(
-            'cli-hierarchy pr-hold: usage: pr-hold <pr> --reason <text> | pr-hold <pr> --clear\n',
+            'cli-hierarchy pr-hold: usage: pr-hold <pr> --reason <text> [--until <date>] | pr-hold <pr> --until <date> | pr-hold <pr> --clear\n',
           );
           return 2;
         }
@@ -1411,6 +1429,9 @@ export async function runHierarchyCli(
           by,
           ...(reason ? { reason } : {}),
         });
+        if (r.ok && (clear || until !== undefined)) {
+          setHoldUntil(deps.boardDir, pr, clear ? null : until!, deps.now().toISOString());
+        }
         if (!r.ok) {
           process.stderr.write(`cli-hierarchy pr-hold: ${r.error ?? 'failed'}\n`);
           return 1;
@@ -1422,6 +1443,7 @@ export async function runHierarchyCli(
             held: !clear,
             label: PR_HOLD_LABEL,
             by,
+            ...(until === undefined ? {} : { until }),
             ...(r.disarmed === undefined ? {} : { disarmed: r.disarmed }),
           }),
         );

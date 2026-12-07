@@ -10,6 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
+import { holdIsFuture } from './hold-until.js';
+import { listLanding } from './reconcile.js';
 import { HANDOFF_ROWS, resolveLimit, type HandoffRow } from './handoff-table.js';
 import { capAndUsage, heldPrs, type WatchdogContext } from './handoff-readers.js';
 import { PR_LIFECYCLE_PATH, parsePrLifecycleConfig } from './pr-lifecycle-config.js';
@@ -205,10 +207,15 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
   const tmp = `${target}.tmp-${process.pid}`;
   writeFileSync(tmp, JSON.stringify(report, null, 2) + '\n', 'utf8');
   renameSync(tmp, target);
+  // AISDLC-1529: held PRs with a future date that are green and clean; only the label keeps them unmerged.
+  const heldReady = listLanding(boardDir)
+    .filter((r) => r.heldReady === true && holdIsFuture(r.holdUntil, startedAt.getTime()))
+    .map((r) => ({ pr: r.pr, holdUntil: r.holdUntil! }));
   appendFileSync(
     path.join(boardDir, WATCHDOG_LOG_FILE),
     JSON.stringify({
       at: report.startedAt,
+      ...(heldReady.length > 0 ? { heldReady } : {}),
       durationMs: report.durationMs,
       openGaps: report.openGaps,
       rows: Object.fromEntries(

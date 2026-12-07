@@ -1449,15 +1449,31 @@ planner or the operator at a shell may run it; dispatch and executors are refuse
 `{"ok": true, "pr", "held", "label", "by", "disarmed"}` (`disarmed` only when holding).
 
 ```bash
-cli-hierarchy pr-hold <pr> --reason <text>
+cli-hierarchy pr-hold <pr> --reason <text> [--until <date>]
+cli-hierarchy pr-hold <pr> --until <date>
 cli-hierarchy pr-hold <pr> --clear
 ```
+
+**`--until <date>` (AISDLC-1529).** A PR that is expected to wait is held with an expiry. `--until`
+takes an ISO date (the end of that day, UTC) or date-time; a value that does not parse or is in the
+past is refused with exit 2 and nothing is changed. On an already held PR, `pr-hold <pr> --until
+<date>` sets a new date. The date is stored as `holdUntil` in the PR's landing record
+(`.ai-sdlc/dispatch/landing/<pr>.json`; a PR with no record gets one), never in the label or the
+comment, and `--clear` removes it with the label. **The date does not lift the hold:** a held PR that
+becomes ready stays unmerged until someone runs `pr-hold <pr> --clear`; the merge gate is unchanged.
+The gap watchdog lists each held PR with its date (`heldPrs[].holdDate`). It does not report a held PR
+until the date passes; a hold with no date counts as expired and is reported, and after the date the PR
+is reported like any other gap (limit `stuckAfterMinutes`, 60 minutes by default) until the hold is
+cleared or given a new date. When a held PR with a future date is green and clean, the watchdog adds
+`heldReady: [{pr, holdUntil}]` to that run's line in `watchdog.jsonl`, so that a PR which waited on the
+label while ready can be counted.
 
 The label is added and removed through the REST issues-labels API (`gh api -X POST|DELETE
 repos/{owner}/{repo}/issues/<n>/labels`), not `gh pr edit`, which reads the PR through GraphQL and
 fails where Projects (classic) is deprecated (AISDLC-1503). Holding refuses a merged or closed PR,
-naming its state. `status` prints one `HELD PR #<n> ... age <age>` line per PR carrying the label and
-flags one that is merged or closed as `STALE` (clear it with `pr-hold <n> --clear`).
+naming its state. `status` prints one `HELD PR #<n> ... age <age>, until <date>|no date` line per PR
+carrying the label, marks a date that has passed `EXPIRED`, and flags one that is merged or closed as
+`STALE` (clear it with `pr-hold <n> --clear`).
 
 Stopping controls left after DEC-0467:
 

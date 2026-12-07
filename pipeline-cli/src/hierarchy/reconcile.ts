@@ -186,6 +186,10 @@ export interface LandingRecord {
    * that hold lifts when the head or the title changes.
    */
   authorityHold?: { headSha: string; reason: string; note?: string; title?: string };
+  /** AISDLC-1529: when the `ai-sdlc/hold` label's expiry passes (ISO); the date never lifts the label. */
+  holdUntil?: string;
+  /** AISDLC-1529: the held PR is green and clean on its last pass, so only the label keeps it unmerged. */
+  heldReady?: boolean;
   history: LandingEntry[];
 }
 
@@ -220,6 +224,13 @@ export const DEPS_BRANCH_PREFIX = 'dependabot/';
 export { DOCS_BRANCH_PREFIXES };
 const TASK_ID_IN_TEXT = /\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/;
 const RELEASE_RE = /^chore: release\b|^release-please--/i;
+
+/** AISDLC-1529: every check passed (and there is at least one). */
+function greenChecks(checks: readonly { conclusion?: string }[] | undefined): boolean {
+  return (
+    checks !== undefined && checks.length > 0 && checks.every((c) => c.conclusion === 'success')
+  );
+}
 
 /** Decide what kind of PR this is. Pure. A PR with no task id is a docs PR. */
 export function detectKind(f: { title?: string; headBranch?: string; taskId?: string }): PrKind {
@@ -1611,6 +1622,11 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       ...(landedSha === undefined ? {} : { landedSha }),
       // AISDLC-1397: a rebuilt record keeps its issue comments, so a landing never comments twice.
       ...(existing?.issueComments === undefined ? {} : { issueComments: existing.issueComments }),
+      // AISDLC-1529: a rebuilt record keeps the hold date set by `pr-hold --until`.
+      ...(existing?.holdUntil === undefined ? {} : { holdUntil: existing.holdUntil }),
+      ...(f.held === true && !f.draft && f.mergeStateStatus === 'CLEAN' && greenChecks(f.checks)
+        ? { heldReady: true }
+        : {}),
       history: [...(existing?.history ?? []), entry],
     };
     let result: ActionResult = { ran: false };
