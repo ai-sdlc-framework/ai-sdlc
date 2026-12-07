@@ -840,5 +840,4 @@ const EXPECTED_OPEN_COUNTS: Record<string, number> = {
   'RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md': 4,
   'RFC-0044-worktree-head-parent-serialization.md': 4,
   'RFC-0060-distributed-llm-worker-scheduler.md': 10,
-  'RFC-0063-flow-kpis-and-agent-accountability.md': 6,
 };
