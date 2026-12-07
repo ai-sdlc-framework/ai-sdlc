@@ -84,6 +84,7 @@ A breach that lasts `breachAfter` opens one decision record (`pipeline-cli/src/k
 - When two records are open for one KPI, the newer is closed (`superseded`) as a duplicate of the older.
 - Within target for `window`, the record is answered with option `recovered`; the rationale holds the recovery time and the hours since the episode opened.
 - A later breach opens a new record whose `contextRef` and body name the closed one as a reopen.
+- Closing a record by hand (any answer, including `mitigate`, a supersede or a withdrawal) does not end the breach. No new record opens until the checkout has read the KPI within target after that closure and the KPI then stays past target for `breachAfter` again.
 - No KPI blocks work: an episode never refuses a claim, a merge or a push, and sets no hold.
 
 With the Decision Catalog turned off (`AI_SDLC_DECISION_CATALOG=off`) no episode is evaluated.

@@ -4,6 +4,8 @@
  * opens one decision record with scope `kpi:<name>`; within target for `window` closes it. The
  * record is shared: the tick reads origin/main and the decisions-sync branch before it opens or
  * closes one. An episode only records: nothing reads it to refuse a claim, a merge or a push.
+ * A record closed by anything but the tick's recovery (an answer, a supersede, a withdrawal) is
+ * followed by a new one only after the KPI has read within target since that closure.
  *
  * Timers are per checkout, in `<board-dir>/kpi-breach.json`.
  */
@@ -63,6 +65,8 @@ export interface KpiEpisodeTickResult {
 interface KpiState {
   pastSince?: string;
   withinSince?: string;
+  /** Newest within-target reading; kept when the KPI goes past target again. */
+  lastWithinAt?: string;
   /** One reading per UTC hour, newest last. */
   series: { at: string; value: string }[];
 }
@@ -195,6 +199,35 @@ function openEpisodes(all: readonly Decision[], kpi: KpiTargetName): Decision[] 
     .sort(byAge);
 }
 
+const CLOSING_EVENTS: readonly DecisionEvent['type'][] = [
+  'operator-answered',
+  'overridden',
+  'auto-expired',
+  'superseded',
+  'decision-withdrawn',
+];
+
+const closedAt = (d: Decision): number =>
+  Date.parse(d.decisionLog.find((e) => CLOSING_EVENTS.includes(e.type))?.ts ?? d.metadata.updated);
+
+/** The most recently closed episode of one KPI. Duplicates of another episode do not count. */
+function lastClosedEpisode(all: readonly Decision[], kpi: KpiTargetName): Decision | undefined {
+  const episodes = all.filter((d) => d.metadata.scope === `${KPI_SCOPE_PREFIX}${kpi}`);
+  const ids = new Set(episodes.map((d) => d.metadata.id));
+  return episodes
+    .filter((d) => isClosedLifecycle(d.status.lifecycle) && !ids.has(d.status.supersededBy ?? ''))
+    .sort((a, b) => closedAt(a) - closedAt(b) || byAge(a, b))
+    .at(-1);
+}
+
+/** Whether a breach after `previous` is a new one, not the breach that record was opened for. */
+function recoveredSince(previous: Decision, state: KpiState): boolean {
+  const { answeredOptionId, answeredBy } = previous.status;
+  // The tick closes with `recovered` only after a full window within target, on any checkout.
+  if (answeredOptionId === 'recovered' && answeredBy === BY) return true;
+  return state.lastWithinAt !== undefined && Date.parse(state.lastWithinAt) >= closedAt(previous);
+}
+
 function openRecord(
   deps: KpiEpisodeTickDeps,
   kpi: BreachableKpi,
@@ -279,6 +312,7 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
     } else {
       delete s.pastSince;
       s.withinSince ??= nowIso;
+      s.lastWithinAt = nowIso;
       if (elapsed(s.withinSince) >= durationMs(targets[kpi]!.window)) {
         due.push({ kpi, kpiState: s, past: false });
       }
@@ -318,13 +352,8 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
     const oldest = openEpisodes(all, kpi).at(0);
     if (past) {
       if (oldest) continue;
-      const previous = all
-        .filter(
-          (d) =>
-            d.metadata.scope === `${KPI_SCOPE_PREFIX}${kpi}` && d.status.lifecycle === 'answered',
-        )
-        .sort(byAge)
-        .at(-1);
+      const previous = lastClosedEpisode(all, kpi);
+      if (previous && !recoveredSince(previous, kpiState)) continue;
       const decisionId = openRecord(deps, kpi, targets, kpiState, previous, remote.events);
       if (decisionId) {
         result.opened.push({

@@ -12,7 +12,9 @@ import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
+  makeDecisionWithdrawnEvent,
   makeOperatorAnsweredEvent,
+  makeSupersededEvent,
   resolveDecisionsDir,
 } from '../decisions/event-log.js';
 import { listDecisions } from '../decisions/projection.js';
@@ -234,6 +236,72 @@ describe('runKpiEpisodeTick', () => {
     expect(second?.spec.body).toContain(`Reopen of ${first}`);
   });
 
+  const closeByHand = {
+    'answered mitigate': (decisionId: string) =>
+      makeOperatorAnsweredEvent({
+        decisionId,
+        chosenOptionId: 'mitigate',
+        by: 'owner',
+        now: at(3),
+      }),
+    'answered recovered by a person': (decisionId: string) =>
+      makeOperatorAnsweredEvent({
+        decisionId,
+        chosenOptionId: 'recovered',
+        by: 'owner',
+        now: at(3),
+      }),
+    superseded: (decisionId: string) =>
+      makeSupersededEvent({
+        decisionId,
+        supersededBy: 'DEC-0999',
+        reason: 'r',
+        by: 'owner',
+        now: at(3),
+      }),
+    withdrawn: (decisionId: string) =>
+      makeDecisionWithdrawnEvent({ decisionId, reason: 'r', by: 'owner', now: at(3) }),
+  };
+
+  it.each(Object.entries(closeByHand))(
+    'a record %s while still past target is not replaced until the KPI has been within target',
+    (_name, close) => {
+      tick(0, PAST);
+      const first = tick(2, PAST).opened[0].decisionId;
+      appendDecisionEvent(close(first), { workDir: work });
+      expect(tick(4, PAST).opened).toEqual([]);
+      expect(tick(20, PAST).opened).toEqual([]);
+      expect(episodes()).toHaveLength(1);
+
+      // One reading within target, then a later breach: a new record, linked as a reopen.
+      tick(21, WITHIN);
+      expect(tick(22, PAST).opened).toEqual([]);
+      expect(tick(24, PAST).opened[0]?.reopenOf).toBe(first);
+      expect(episodes()).toHaveLength(2);
+    },
+  );
+
+  it('a within-target reading from before the closure does not allow a new record', () => {
+    tick(0, PAST);
+    const first = tick(2, PAST).opened[0].decisionId;
+    tick(2.5, WITHIN);
+    appendDecisionEvent(closeByHand['answered mitigate'](first), { workDir: work });
+    tick(4, PAST);
+    expect(tick(8, PAST).opened).toEqual([]);
+    expect(episodes()).toHaveLength(1);
+  });
+
+  it('links a reopen to the surviving record, not to its closed duplicate', () => {
+    remoteEpisode('main', 'DEC-0010', -1);
+    remoteEpisode(DECISIONS_SYNC_BRANCH, 'DEC-0011', -2);
+    tick(0, PAST);
+    tick(2, PAST);
+    tick(3, WITHIN);
+    expect(tick(7, WITHIN).closed.map((c) => c.decisionId)).toEqual(['DEC-0011']);
+    tick(8, PAST);
+    expect(tick(10, PAST).opened[0]?.reopenOf).toBe('DEC-0011');
+  });
+
   it.each(['main', DECISIONS_SYNC_BRANCH])('reuses an open record found on %s', (branch) => {
     remoteEpisode(branch, 'DEC-0009', -1);
     tick(0, PAST);
@@ -272,7 +340,7 @@ describe('runKpiEpisodeTick', () => {
       makeOperatorAnsweredEvent({
         decisionId: id,
         chosenOptionId: 'recovered',
-        by: 'other',
+        by: 'operator-dispatch',
         now: at(3),
       }),
       { workDir: other },
