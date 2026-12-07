@@ -1,11 +1,11 @@
 ---
 id: RFC-0063
 title: Flow KPIs with accountable owners instead of hard workflow limits
-status: Draft
-lifecycle: Draft
+status: Ready for Review
+lifecycle: Ready for Review
 author: 'Dominique Legault'
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-07
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0033, RFC-0049, RFC-0050, RFC-0051, RFC-0054, RFC-0058]
@@ -15,11 +15,11 @@ requiresDocs: []
 
 # RFC-0063: Flow KPIs with accountable owners instead of hard workflow limits
 
-**Status:** Draft
-**Lifecycle:** Draft
+**Status:** Ready for Review
+**Lifecycle:** Ready for Review
 **Author:** Dominique Legault
 **Created:** 2026-12-04
-**Updated:** 2026-12-04
+**Updated:** 2026-12-07
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-04, given in the planner session after
@@ -28,9 +28,10 @@ requiresDocs: []
 > held accountable for, so if the KPI ... increases the responsible agent operator dispatch
 > is held accountable for why that KPI is increasing and takes steps to mitigate it and
 > decrease time it takes for a PR to land." The facts below come from a read-only survey of
-> `main` at 94295e771 on 2026-12-04. The six Open Questions are not resolved here; under
-> DEC-0468 the planner resolves the class (a)/(b) ones with the decision rubric and sends
-> class (c) ones to the operator. DEC-0469 records the operator-dispatch model reversal.
+> `main` at 94295e771 on 2026-12-04. The operator resolved all six Open Questions on
+> 2026-12-07 with the full decision rubric (evidence ledgers checked against each question
+> as asked); each resolution is under its OQ. DEC-0469 records the operator-dispatch model
+> reversal.
 
 ## Summary
 
@@ -199,11 +200,49 @@ planner sees them. Also open under this OQ: which mitigations dispatch may take 
 planner (the catalogue below, OQ-3) and the model it runs (today's frontmatter pins
 `model: sonnet`).
 
+**Resolution (2026-12-07, full rubric, operator):** **(a) A breach episode wakes the
+model.** The dispatch model is woken only when a breach episode opens or reopens, and once
+more if the episode is still unacknowledged when its acknowledgement window ends. Code opens
+the episode and attaches the numbers and the PRs driving them; the model writes the cause
+and the mitigations. Without the planner, dispatch may only move the oldest stuck PRs to the
+front of the repair queue and re-run a failed required check once; splitting or
+re-prioritising tasks goes to the planner, and a pause follows OQ-3. The model stays
+`sonnet`. An unacknowledged episode reaches the operator through the RFC-0064 channel
+(AISDLC-1528), not through the model. Rejected: (b) a fixed-cadence review with no breach,
+(c) dispatch handling every PR now routed to the planner, (d) no model (the causes "task
+too large" and "other" need judgment). **Counter-argument:** (c) would cut time to land
+most, because routed PRs are where PRs wait longest. The pick survives because there is no
+data yet on how well dispatch diagnoses; the owner-performance numbers of phase 3 decide
+whether to add (c) later. **Check:** breaches are rare enough that a model turn per episode
+costs little and frequent enough to catch slow flow early; falsified if phase 1 shows time
+to land worsening for days without an episode, or episodes opening many times a day.
+**Substantive gaps surfaced:** nothing lets the hooks module prompt the dispatch model (the
+module has no `prompt.submit` port), and `commands/operator-dispatch.md` still says
+"model-less host"; both are implementation tasks. **Evidence:** planner session ledger `rfc0063/OQ-1/ledger.json` (checker passed against the asked draft; a session artifact, not committed).
+
 ### OQ-2: How targets are set
 
 (a) Fixed defaults in code (e.g. time-to-land p90 under 24 h, landing ratio at least 1.0);
 (b) derived from the repository's own baseline (e.g. the last 30 days' p90) and tightened
 over time; (c) no default: an adopter must set targets before episodes open.
+
+**Resolution (2026-12-07, full rubric, operator):** **Seeded once from the
+repository's own history (new option d).** When phase 2 is switched on, a command writes the
+last 30 days into `.ai-sdlc/kpi.yaml` as fixed numbers: time-to-land p90 at twice the
+measured p90, `open-task-prs` and oldest age at twice their measured peaks; landing ratio is
+fixed at 1.0 and closed-unmerged at 0. With fewer than 20 landed task PRs in the 30 days it
+writes fixed defaults (time-to-land p90 under 24 h, landing ratio at least 1.0). Nothing
+re-derives a target afterwards; changing one is a committed edit by the planner. Rejected:
+(a) one fixed default everywhere (here 24 h never fires against a measured p90 of 2.8 h;
+somewhere slower it fires daily and is ignored), (b) automatic re-derivation (the target
+drifts up as flow worsens), (c) no default (no episode ever opens). **Counter-argument:**
+seeding accepts today's speed as good enough when the aim is for time to land to go down.
+The pick survives because the seed only decides when an episode opens; tightening is a
+one-line committed change made from episode data. **Check:** twice the 30-day figure
+separates a real problem from normal variation; falsified if phase 1 shows ordinary weeks
+crossing it or a bad week staying under it. **Substantive gaps surfaced:** nothing records
+`open-task-prs` or oldest age over time, so phase 1 must, before the seed command can run.
+**Evidence:** planner session ledger `rfc0063/OQ-2/ledger.json` (checker passed against the asked draft; a session artifact, not committed).
 
 ### OQ-3: May a breach slow or pause new claims
 
@@ -211,22 +250,84 @@ A pause on breach is a soft limit. Options: (a) never; mitigations only accelera
 (b) the owner may choose a pause as a recorded mitigation, never automatic; (c) automatic
 pause while `open-task-prs` or `time-to-land` is breached.
 
+**Resolution (2026-12-07, full rubric, operator):** **Dispatch never pauses; the
+planner may (a refinement of b).** When dispatch judges a pause would help, it asks the
+planner in the episode record, and the planner may set the existing board hold
+(`cli-hierarchy hold`) with the episode id in the reason. The episode's closing notice tells
+the planner the hold is still set. A pause is never chosen when the recorded cause is an
+external dependency (DEC-0433). The hold's role guard is unchanged. Rejected: dispatch
+setting the hold itself with code lifting it on close (the canary and pacer pattern), never
+pausing, and an automatic pause while a KPI is breached (the deleted limit again, DEC-0467).
+**Counter-argument:** a dispatch-set hold that code lifts is faster and cannot be
+forgotten. The pick survives because the board hold also stops relaunches and re-queues, so
+it can lengthen time to land for the PRs already open; that trade-off is a judgment the
+planner already owns, and this answer changes no control. Any pause is the board hold, as
+RFC-0064 asks. **Check:** the planner answers a pause request quickly enough to matter;
+falsified if episodes close or escalate before the planner acts on the request.
+**Evidence:** planner session ledger `rfc0063/OQ-3/ledger.json` (checker passed against the asked draft; a session artifact, not committed).
+
 ### OQ-4: Where KPI snapshots live for several people on one repository
 
 (a) Each checkout computes from GitHub, nothing shared but the numbers agree; (b) a
 committed snapshot file updated by a bot PR; (c) a GitHub surface (pinned issue or check run)
 that every checkout reads.
 
+**Resolution (2026-12-07, full rubric, operator):** **(a) Each checkout computes from
+GitHub; episodes are shared decision records.** Nothing else is stored shared; the numbers
+agree because the source is the same. An episode is a decision record with scope
+`kpi:<name>`, one open record per KPI. Before opening one, a checkout fetches and looks for
+an open record with that scope on `origin/main` and on the `ai-sdlc/decisions-sync` branch,
+and reuses it. When a fetch shows two open episodes for one KPI, the newer is closed as a
+duplicate of the older. Rejected: (b) a committed snapshot updated by a bot PR (a PR every
+few minutes), (c) a GitHub surface such as a pinned issue or check run (a write outside the
+repository on every refresh), (d) one designated checkout (measurement stops when that
+machine is off). **Counter-argument:** reads multiply by the number of checkouts, and two
+checkouts can still open two episodes between fetch and push. The pick survives because
+reads are counted in the `gh calls last hour` line and a quota hit goes to the operator
+under DEC-0433, and the duplicate rule closes the race. **Check:** every v1 KPI can be
+computed from GitHub alone; falsified if `rework-rounds` or `time-blocked` cannot be read
+from the PR timeline, in which case that KPI is reported per checkout and marked so.
+**Substantive gaps surfaced:** the duplicate-close rule and a read of landed PRs on the
+tick (today only `cli-kpi` reads them) are implementation tasks. **Evidence:** planner session ledger `rfc0063/OQ-4/ledger.json` (checker passed against the asked draft; a session artifact, not committed).
+
 ### OQ-5: The operator-facing surface
 
 (a) `status` line plus operator digest only; (b) also a GitHub issue per episode;
 (c) also the RFC-0033 periodic report.
+
+**Resolution (2026-12-07, full rubric, operator):** **(a) `status` and the operator
+digest.** One `KPI` line per breached KPI in `cli-hierarchy status`, and a new "KPI
+episodes" section in the operator digest listing open and closed episodes with cause,
+mitigations, time to acknowledge and time to recover, plus the per-owner totals. An episode
+that escalates to the operator uses the RFC-0064 notification (AISDLC-1528). Rejected: (b)
+a GitHub issue per episode (a stream of outward posts, and RFC-0064 ruled against posting to
+GitHub), (c) the RFC-0033 report (Draft, nothing built), status only (hides owner
+performance). **Counter-argument:** an issue gives several people a shared thread to link
+and comment on. The pick survives because the episode is already a committed, shared
+decision record. **Check:** the operator reads the digest often enough for it to carry
+accountability; falsified if `digest-status` shows delivered entries unreviewed for days.
+**Substantive gaps surfaced:** the digest has no section where an open episode appears; it
+is an implementation task. **Evidence:** planner session ledger `rfc0063/OQ-5/ledger.json` (checker passed against the asked draft; a session artifact, not committed).
 
 ### OQ-6: Which direction of "throughput" is the breach
 
 The operator's direction said "if the KPI PR throughput increases". Throughput (PRs landed
 per day) rising is good; the draft assumes the intended signal is the open-PR backlog or
 time to land rising, or landing ratio falling below 1.0. Confirm.
+
+**Resolution (2026-12-07, full rubric, operator):** **The aim is time to land; the
+literal "throughput increases" is not the breach.** A breach is time to land rising past
+its target, `open-task-prs` or the age of the oldest open task PR rising past target, or
+the landing ratio falling below 1.0. PRs landed per day is reported and never breaches.
+Rejected: the literal reading (landings per day rising), any KPI leaving a band in either
+direction, and time to land alone. **Counter-argument:** time to land alone is simpler, one
+number and one owner question. The pick survives because the time-to-land figure counts
+only merged PRs, so a PR that never merges never enters it, and time to land alone would
+stay quiet during exactly the stall behind DEC-0467. **Check:** "throughput" was shorthand
+for PRs piling up or landing slowly; falsified if the operator meant landings per day.
+**Substantive gaps surfaced:** the "two consecutive days below 1.0" rule in
+`docs/operations/kpi.md` is prose only; the breach detector implements the ratio rule.
+**Evidence:** planner session ledger `rfc0063/OQ-6/ledger.json` (checker passed against the asked draft; a session artifact, not committed).
 
 ## References
 
