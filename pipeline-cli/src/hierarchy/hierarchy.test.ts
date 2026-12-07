@@ -1157,16 +1157,21 @@ describe('hierarchy status', () => {
     expect(text).toContain(
       'context clear thresholds (tokens): planner 150000, operator-dispatch 120000, executor 120000',
     );
-    const withGap = formatStatus({ ...result, unbriefed: ['AISDLC-5'] }).join('\n');
+    const lists = { ids: true };
+    const withGap = formatStatus({ ...result, unbriefed: ['AISDLC-5'] }, 0, lists).join('\n');
     expect(withGap).toContain('unbriefed');
     expect(withGap).toContain('AISDLC-5');
-    expect(formatStatus({ ...result, rows: [], unbriefed: ['AISDLC-5'] }).join('\n')).toContain(
-      'AISDLC-5',
-    );
-    const waiting = formatStatus({
-      ...result,
-      unbriefedWaiting: [{ taskId: 'AISDLC-6', waitsOn: [{ id: 'AISDLC-7', missing: true }] }],
-    }).join('\n');
+    expect(
+      formatStatus({ ...result, rows: [], unbriefed: ['AISDLC-5'] }, 0, lists).join('\n'),
+    ).toContain('AISDLC-5');
+    const waiting = formatStatus(
+      {
+        ...result,
+        unbriefedWaiting: [{ taskId: 'AISDLC-6', waitsOn: [{ id: 'AISDLC-7', missing: true }] }],
+      },
+      0,
+      lists,
+    ).join('\n');
     expect(waiting).toContain(
       'unbriefed, waiting (a brief would queue them held): AISDLC-6 waits on AISDLC-7 (no task file)',
     );
@@ -3746,7 +3751,9 @@ describe('hierarchy status gh calls (AISDLC-963)', () => {
       ghCallsPerHour: { a: 2, b: 9 },
       quota: { core: 4000, graphql: 12 },
     } as Parameters<typeof formatStatus>[0]);
-    expect(lines).toContain('gh calls last hour: b 9, a 2; remaining core 4000, graphql 12');
+    expect(lines).toContain(
+      'gh calls last hour: 11 total: b 9, a 2; remaining core 4000, graphql 12',
+    );
   });
 });
 

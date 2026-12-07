@@ -101,6 +101,8 @@ node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" status --board-dir "$BOARD_DIR"
 routed to this session. Act on or answer each before filing new work; none is listed when nothing waits.
 The same line is also typed into this session when a PR is first routed, when main goes red and on a new escalation file.
 
+Unbriefed and held tasks and `gh` callers are counted; `status --ids` lists them.
+
 ## Step 3 — Open briefs and pending decisions
 
 ```bash
@@ -110,6 +112,8 @@ node "$PIPELINE_CLI_BIN/cli-decisions.mjs" list --route design --format table
 node "$PIPELINE_CLI_BIN/cli-decisions.mjs" operator-digest [--mark]
 node "$PIPELINE_CLI_BIN/cli-decisions.mjs" digest-status
 ```
+
+`brief-status` prints only briefs with work not done and a count of the finished ones; `--all` lists every brief.
 
 `digest-status` prints `N delivered, none reviewed` while delivered digest entries (questions settled
 without the operator) wait for a reverse or OK; it prints nothing otherwise.

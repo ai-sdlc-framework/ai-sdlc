@@ -168,12 +168,16 @@ describe('triageHeld with two held dependencies', () => {
 
 describe('formatStatus held line', () => {
   it('prints the class next to the held line', () => {
-    const lines = formatStatus({
-      rows: [],
-      webhook: { state: 'up' },
-      scheduler: { state: 'off' },
-      held: [{ taskId: 'AISDLC-506', dependency: 'AISDLC-496', class: 'absent' }],
-    } as unknown as StatusResult);
+    const lines = formatStatus(
+      {
+        rows: [],
+        webhook: { state: 'up' },
+        scheduler: { state: 'off' },
+        held: [{ taskId: 'AISDLC-506', dependency: 'AISDLC-496', class: 'absent' }],
+      } as unknown as StatusResult,
+      0,
+      { ids: true },
+    );
     expect(lines).toContain('held: AISDLC-506 (waits on AISDLC-496) [absent]');
   });
 });

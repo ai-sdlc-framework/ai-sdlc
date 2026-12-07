@@ -262,7 +262,7 @@ When the board directory holds no manifest or verdict but `backlog/completed/` d
 
 Judgment liveness (AISDLC-1442): one line `judgment: live (last provider call <age>)` or `judgment: DOWN since <timestamp> (<reason>)`, read from the judgment log of the last 14 days (`pipeline-cli/src/hierarchy/judgment-liveness.ts`). A provider call is a record with `latencyMs > 0`, `cacheHit` false and an outcome reason other than `disabled` or `provider-error`; a config-decided record (`decidedBy: config:*`) never counts. See [judgment-promotion.md](judgment-promotion.md#provider-key-and-liveness).
 
-Held-task triage (AISDLC-1244): a queued task held on a dependency is printed as `held: <task> (waits on <dep>) [<class>]`. The class is `waiting` (the dependency is on the board and will run), `operator-gated`, `absent` (the dependency is not on the board), `circular` (the dependency's own dependencies lead back to the held task) or `failed-dependency` (`pipeline-cli/src/hierarchy/held-triage.ts`). A hold that cannot clear on its own (any class but `waiting`) is recorded once in `held/<id>--<dependency>.json` and routed to the planner once.
+Held-task triage (AISDLC-1244): queued tasks held on a dependency are counted on one line, `held: N tasks waiting on dependencies (--ids lists them)` (AISDLC-1537); `--ids` prints `held: <task> (waits on <dep>) [<class>]` per task and dependency instead. The class is `waiting` (the dependency is on the board and will run), `operator-gated`, `absent` (the dependency is not on the board), `circular` (the dependency's own dependencies lead back to the held task) or `failed-dependency` (`pipeline-cli/src/hierarchy/held-triage.ts`). A hold that cannot clear on its own (any class but `waiting`) is recorded once in `held/<id>--<dependency>.json` and routed to the planner once.
 
 Verify slots (AISDLC-1087): the machine verify run takes one of two slots under `<board>/verify-slots/` (a dead holder's slot is reclaimed), so at most two executors run a suite at once; the second concurrent run gets `AI_SDLC_VITEST_MAX_WORKERS=2`, a lone run 4. `status` prints one `verify <slot>` line for the exclusive marker and each slot directory (pid, process start time, command, task id, held-for), flagging `STALE`, `PID REUSED` and `DEAD` holders, and nothing when there are none. Pre-push runs share these slots (AISDLC-1186): the hook's `test:coverage` run holds a slot and gets the slot's worker cap, waits up to 30 minutes and never runs unslotted when a board directory exists (a missing `pipeline-cli` build refuses the push with a message); with no board directory it runs unslotted and prints one line saying so. A full-scope machine verify (AISDLC-1378) takes an exclusive marker `<board>/verify-slots/exclusive/`: it waits until no other verify holds a slot and blocks new ones while it runs, so at most one full suite runs per machine; affected-scope runs still share the two slots.
 
@@ -289,7 +289,8 @@ still classed removable, how many removals failed, and how many were kept as `ke
 `worktrees kept (unsaved work, a person decides):` line lists those by task id. The numbers come from the last sweep's
 record in `.git/ai-sdlc-sweep-status.json`; above the ceiling
 (`hierarchy.worktrees.ceiling`, default 40) an `ALARM:` line follows. `--json` carries the same under `worktrees`.
-A `gh calls last hour` line (AISDLC-963) gives each `HIERARCHY_SESSION`'s `gh` calls in the last hour and the live remaining
+A `gh calls last hour` line (AISDLC-963) gives the total `gh` calls in the last hour, the three largest callers by
+`HIERARCHY_SESSION` and `N more` (AISDLC-1537; `--ids` lists every session, without the total), and the live remaining
 quota for the core and graphql buckets (`gh api rate_limit`, not metered). The source is `<board-dir>/gh-calls.jsonl`, one
 JSON line per call (`at`, `session`, `argv`, `exit`, `remaining` when `gh api -i` printed it; `error`, `rateLimited` and the hourly `quota` snapshot, see `gh-usage`), written by the runner in
 `runtime/exec.ts` and by a `gh` shim that `up` puts first on each session PATH (`<board-dir>/bin/gh`, which execs the real
@@ -324,11 +325,14 @@ and `up` print one `warning:` line per session that is over. This catches the de
 module is not loaded nothing rotates the session, so an executor sits at 450k to 966k context showing `busy`
 and `ENV ok`; the column makes that visible within an hour. The CLI only reports; rotation stays with the
 module and the dispatch session.
-A final `unbriefed` line lists dispatchable open tasks under `backlog/tasks/` that are on no
-brief and not on the board (nothing would ever queue them); write a brief for them.
+The line `N unbriefed, M waiting (--ids lists them)` (AISDLC-1537) counts dispatchable open tasks under
+`backlog/tasks/` that are on no brief and not on the board (nothing would ever queue them); write a brief
+for them. `waiting` ones have a dependency not done. `--ids` lists the ids and their dependencies instead.
+`held for planner:` and `blocked:` lines print one per item with or without `--ids`, and `--json` is the same
+with or without it.
 
 ```bash
-cli-hierarchy status [--json] [--check]
+cli-hierarchy status [--json] [--check] [--ids]
 ```
 
 `--json` prints one JSON object: `{ "rows": [ { "entry": <roster entry>, "state": "...",
@@ -617,15 +621,18 @@ disposition and a total. Branches are never deleted. Exit `0`, or `1` when a rem
 
 ### `brief-status`
 
-Print each brief under `<board-dir>/briefs/` with how many of its tasks hold a verdict in
+Print each unfinished brief under `<board-dir>/briefs/` with how many of its tasks hold a verdict in
 `done/`. The planner command uses it for the open-briefs step.
 
 ```bash
-cli-hierarchy brief-status
+cli-hierarchy brief-status [--all]
 ```
 
-Prints `<brief>.md: <done> of <total> task(s) done` per brief, `<brief>.md: unreadable (...)`
-for a brief that does not parse, or `No briefs yet.`. Exit `0`.
+Prints `<brief>.md: <done> of <total> task(s) done` per brief with work not done and
+`<brief>.md: unreadable (...)` for a brief that does not parse, then
+`N finished briefs hidden (--all lists them)` (AISDLC-1537). `--all` prints every brief and no hidden
+count; `--json` has no JSON form here and prints the same as `--all`. `No briefs yet.` when there are
+none. Exit `0`.
 
 ### `brief`
 
