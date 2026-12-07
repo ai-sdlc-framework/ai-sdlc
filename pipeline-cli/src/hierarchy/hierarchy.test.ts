@@ -3369,6 +3369,64 @@ describe('hierarchy restart and register (AISDLC-713)', () => {
     expect(res.restarted.map((r) => r.name)).toEqual([alpha, Q('executor-beta')]);
   });
 
+  describe('restart --all with a busy dispatch session (AISDLC-1520)', () => {
+    const disp = Q('operator-dispatch');
+    const setStatus = (status: string) => {
+      for (const f of readdirSync(registryDir)) {
+        const file = path.join(registryDir, f);
+        const rec = JSON.parse(readFileSync(file, 'utf8')) as { name: string };
+        if (rec.name === disp) writeFileSync(file, JSON.stringify({ ...rec, status }));
+      }
+    };
+    beforeEach(() => {
+      fake.startedAtMs = later;
+      deps.now = () => new Date(later);
+    });
+
+    it('waits for a busy dispatch to become idle, then restarts it', async () => {
+      setStatus('busy');
+      let sleeps = 0;
+      deps.sleep = async () => {
+        if (++sleeps === 2) setStatus('idle');
+      };
+      const res = await hierarchyRestartAll({}, deps);
+      expect(res.failed).toEqual([]);
+      expect(res.restarted.map((r) => r.name)).toEqual([disp, alpha, Q('executor-beta')]);
+      expect(sleeps).toBe(2);
+    });
+
+    it('restarts an idle dispatch without waiting', async () => {
+      let sleeps = 0;
+      deps.sleep = async () => {
+        sleeps++;
+      };
+      const res = await hierarchyRestartAll({}, deps);
+      expect(res.failed).toEqual([]);
+      expect(sleeps).toBe(0);
+    });
+
+    it('stops nothing for dispatch when busy for the whole wait, and still restarts executors', async () => {
+      setStatus('busy');
+      deps.sleep = async () => undefined;
+      const res = await hierarchyRestartAll({ waitSec: 10 }, deps);
+      expect(res.failed).toHaveLength(1);
+      expect(res.failed[0]?.name).toBe(disp);
+      expect(res.failed[0]?.error).toMatch(/still busy after 10 s; nothing was stopped/);
+      expect(res.restarted.map((r) => r.name)).toEqual([alpha, Q('executor-beta')]);
+      expect(fake.windows).toContain(disp);
+    });
+
+    it('a single-session restart keeps the immediate busy refusal', async () => {
+      setStatus('busy');
+      let sleeps = 0;
+      deps.sleep = async () => {
+        sleeps++;
+      };
+      await expect(hierarchyRestart({ session: disp }, deps)).rejects.toThrow(/it is busy/);
+      expect(sleeps).toBe(0);
+    });
+  });
+
   it('refuses an unknown session', async () => {
     await expect(hierarchyRestart({ session: 'executor-zeta' }, deps)).rejects.toThrow(
       /no session named 'executor-zeta'.*cli-hierarchy status/,

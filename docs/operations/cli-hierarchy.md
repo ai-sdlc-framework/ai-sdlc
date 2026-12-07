@@ -734,7 +734,12 @@ After the write, `restart` reads the roster back and compares the entry's `paneI
 `startedAt` with the new tmux window; any mismatch fails the command loudly (naming each field)
 instead of leaving a stale pane that `send` would later refuse (AISDLC-1258).
 
-`--all` restarts dispatch, then every idle executor, now; each busy executor is restarted at
+`--all` restarts dispatch, then every idle executor, now. A busy dispatch session is waited
+for the same way a busy executor is: up to `--wait` seconds (default 1500) for it to become
+idle, then restarted; on timeout nothing is stopped, the session is listed in `failed` with the
+reason, the executors are still restarted and the exit is `1`. `--all` never passes `--force`, and
+`restart operator-dispatch` for the single session keeps the immediate busy refusal (AISDLC-1520).
+`--all` restarts the idle executors now; each busy executor is restarted at
 its task boundary, as `--after-task` does. The planner is left alone. `--all` also stops and
 starts the reconcile scheduler and, when `AI_SDLC_WEBHOOK_SECRET` is set, the webhook receiver
 (left alone when it is unset), so every process of the hierarchy runs the installed code; a
@@ -801,11 +806,11 @@ request (step 4); the module no longer calls `handoff mark` or `verify`.
      arms the ceiling and the session compacts at 1.5 times its threshold (with the role's summary
      prompt); if the compaction is refused it exits so `cli-hierarchy up` starts a fresh one. A new
      `rotate` request retries the write.
-   While an `AskUserQuestion` has no tool_result (`handoff asking`), the session counts as busy: the
-   rotation is deferred and the handoff prompt goes in at the first `turn.complete` after the answer.
-   Every step (a retry, the clear and its fallbacks, the ceiling) appends one JSON line (role,
-   session, tokens, `handoffOk`, `clearOk`, `fallback`, `reason`) to
-   `<board-dir>/log/rotations.jsonl` (AISDLC-1464, AISDLC-1466).
+     While an `AskUserQuestion` has no tool_result (`handoff asking`), the session counts as busy: the
+     rotation is deferred and the handoff prompt goes in at the first `turn.complete` after the answer.
+     Every step (a retry, the clear and its fallbacks, the ceiling) appends one JSON line (role,
+     session, tokens, `handoffOk`, `clearOk`, `fallback`, `reason`) to
+     `<board-dir>/log/rotations.jsonl` (AISDLC-1464, AISDLC-1466).
 2. If the session is still over threshold when the streak holds, the tick records a rotate
    request in `rotate-requests/<session>.json` (the same record `cli-hierarchy clear <name>`
    writes) and reports `requested-rotate`. A rotate request types nothing into a pane and writes nothing to a
@@ -824,7 +829,7 @@ request (step 4); the module no longer calls `handoff mark` or `verify`.
    **Alert.** The tick records when it first saw each session over its threshold (`overSince` in the
    loop state). `cli-hierarchy status` prints
    `ALERT: <name> has been over its context threshold since <iso> (<N> s) and no module rotation was
-   logged within one tick interval (300 s)` when no `rotations.jsonl` line for that session is dated at
+logged within one tick interval (300 s)` when no `rotations.jsonl` line for that session is dated at
    or after the crossing one tick interval (`WAKE_ACTIVE_SEC`) later. A rotate request that a later
    `rotations.jsonl` line answers is dropped by the next tick.
 4. `restart` never kills a planner, or an executor with a rotation request, whose handoff is
@@ -1417,11 +1422,11 @@ flags one that is merged or closed as `STALE` (clear it with `pr-hold <n> --clea
 
 Stopping controls left after DEC-0467:
 
-| Control                                                | Stops                                                  | Seen by                      | Who may set and clear                                                   |
-| ------------------------------------------------------ | ------------------------------------------------------ | ---------------------------- | ----------------------------------------------------------------------- |
-| `ai-sdlc/hold` label (`cli-hierarchy pr-hold`)         | Landing of one PR (arm, flip, merge)                   | Every checkout, the merge gate | Planner or operator via `pr-hold`; anyone with label rights on GitHub   |
-| `cli-hierarchy hold`                                   | Claims and relaunches on the board; never landing      | The board's checkout         | Planner or operator (`hold` / `release`)                                |
-| Draft PR                                               | Landing, only when converted to draft by a person      | Every checkout, the merge gate | A person converts to draft and marks ready; the pipeline never drafts it |
+| Control                                        | Stops                                             | Seen by                        | Who may set and clear                                                    |
+| ---------------------------------------------- | ------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `ai-sdlc/hold` label (`cli-hierarchy pr-hold`) | Landing of one PR (arm, flip, merge)              | Every checkout, the merge gate | Planner or operator via `pr-hold`; anyone with label rights on GitHub    |
+| `cli-hierarchy hold`                           | Claims and relaunches on the board; never landing | The board's checkout           | Planner or operator (`hold` / `release`)                                 |
+| Draft PR                                       | Landing, only when converted to draft by a person | Every checkout, the merge gate | A person converts to draft and marks ready; the pipeline never drafts it |
 
 Adding or removing the label by hand on GitHub has the same effect. While the label is on the PR:
 
@@ -1483,12 +1488,12 @@ cli-hierarchy tick [--worker <dispatch-name>] [--report-every-ms <n>]
                    [--retry-limit <n>] [--work-dir <path>]
 ```
 
-| Option                  | Meaning                                                                                       |
-| ----------------------- | --------------------------------------------------------------------------------------------- |
-| `--worker <name>`       | Optional; when given it must equal the calling session's own roster name.                     |
-| `--report-every-ms <n>` | Spacing of progress reports (default 900000).                                                 |
-| `--retry-limit <n>`     | Re-queues allowed per failed task (default 2; a larger value is refused).                     |
-| `--work-dir <path>`     | Repository root (default the current directory).                                              |
+| Option                  | Meaning                                                                   |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `--worker <name>`       | Optional; when given it must equal the calling session's own roster name. |
+| `--report-every-ms <n>` | Spacing of progress reports (default 900000).                             |
+| `--retry-limit <n>`     | Re-queues allowed per failed task (default 2; a larger value is refused). |
+| `--work-dir <path>`     | Repository root (default the current directory).                          |
 
 Dispatch-session command, guarded like `clear`. Effects: moves manifests into `queue/`,
 requeues failed tasks within the retry limit, clears executors whose tasks reached a
@@ -1851,11 +1856,11 @@ Design note (AISDLC-953): `cli-hierarchy` has no dequeue for a wrong `reenter` m
 
 **A conflicted PR routed to the planner (AISDLC-1454).** When `land-prep` fails twice on a `behind-or-dirty` task PR and no live executor holds the task's claim, the reconciler queues ONE executor re-entry (`cli-dispatch reenter <pr> --executor-round`, a resume manifest that sorts at resume priority) besides routing the PR to the planner. The landing record carries `reentry: { headSha, status }` and the routed line says how the PR will be pushed: `re-entry queued for an executor`, or, when the manifest could not be written, `re-entry could not be queued (<reason>); planner decision needed, then re-entry`. A queued manifest that already exists is named, not duplicated; a live claim is left with its executor. What the planner does with the routed PR depends on `allowForcePush` in `.ai-sdlc/agent-role.yaml`:
 
-| `allowForcePush`                       | Planner action on a routed conflicted PR                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `leaseOnOwnBranch` (adopter default)   | Never push the task branch: the hook refuses a planner lease push (`not-task-worktree`, hierarchy-env expects `executor`). A mechanical conflict needs nothing: the queued executor rebases in its own worktree and pushes. For a semantic conflict, decide it and hand the resolution over with `cli-dispatch reentry-note <task> --note <text>` (or `--note-file`); the note rides on the queued manifest, orders a developer round, and the executor applies it before it pushes. If the re-entry could not be queued, fix the cause, then run `cli-dispatch reenter <pr> --executor-round`. |
-| `lease` (this repository)              | Same as `leaseOnOwnBranch`: hand the resolution to the queued re-entry. The planner may lease-push a branch here, but the executor's push keeps one writer per task branch.                                                                                                                                                                       |
-| `never`                                | No session lease-pushes. The re-entry still rebases in the executor worktree; when the rebased branch cannot be pushed, the executor reports the hook message and the PR needs an operator push. Escalate with `cli-decisions escalate`.                                                                                                                       |
+| `allowForcePush`                     | Planner action on a routed conflicted PR                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `leaseOnOwnBranch` (adopter default) | Never push the task branch: the hook refuses a planner lease push (`not-task-worktree`, hierarchy-env expects `executor`). A mechanical conflict needs nothing: the queued executor rebases in its own worktree and pushes. For a semantic conflict, decide it and hand the resolution over with `cli-dispatch reentry-note <task> --note <text>` (or `--note-file`); the note rides on the queued manifest, orders a developer round, and the executor applies it before it pushes. If the re-entry could not be queued, fix the cause, then run `cli-dispatch reenter <pr> --executor-round`. |
+| `lease` (this repository)            | Same as `leaseOnOwnBranch`: hand the resolution to the queued re-entry. The planner may lease-push a branch here, but the executor's push keeps one writer per task branch.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `never`                              | No session lease-pushes. The re-entry still rebases in the executor worktree; when the rebased branch cannot be pushed, the executor reports the hook message and the PR needs an operator push. Escalate with `cli-decisions escalate`.                                                                                                                                                                                                                                                                                                                                                        |
 
 The planner's role here is to decide a semantic conflict, not to push. `reentry-note` is refused once an executor has claimed the round (the note could no longer reach it), and it accepts prose only.
 
