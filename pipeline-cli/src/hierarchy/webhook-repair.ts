@@ -141,7 +141,7 @@ export function makeWebhookRepair(
       }
       if (h.signals.feed !== 'gh-forward') return false;
       const silent = h.reasons.some((r) => r.startsWith('no event for'));
-      return h.signals.forwarder === 'dead' || silent;
+      return h.signals.forwarder === 'dead' || silent || h.signals.forwarderFailing === true;
     },
     run: () => {
       const at = deps.now().toISOString();

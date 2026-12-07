@@ -16,6 +16,7 @@ import type { HierarchyDeps } from './types.js';
 import {
   forwarderAgentAlive,
   forwarderLabel,
+  forwarderLogFailing,
   forwarderPersistence,
   forwarderPlistPath,
   installForwarder,
@@ -219,6 +220,35 @@ describe('webhook health (AISDLC-1157)', () => {
     expect(after.signals.refusedDeliveries).toBeUndefined();
   });
 
+  it('a forwarder looping on HTTP 422 makes health down and status failing (AISDLC-1516)', () => {
+    receiver({ kind: 'gh-forward', agent: 'x.y' });
+    event(1, 1);
+    const log = path.join(dir, 'webhook-forward.log');
+    writeFileSync(log, 'Error: HTTP 422: Hook already exists on this repository\n');
+    utimesSync(log, minsAgo(1), minsAgo(1));
+    const h = webhookHealth(
+      hd({ run: () => ({ status: 0, stdout: 'state = running', stderr: '' }) }),
+      up,
+    );
+    expect(h.class).toBe('down');
+    expect(h.signals.forwarderFailing).toBe(true);
+    expect(h.reasons.join(' ')).toMatch(/keeps failing/);
+    expect(formatWebhookStatus({ state: 'up', port: 9, pid: 1 }, h)).toContain(
+      'webhook: down [forwarder failing]',
+    );
+    // A later successful start, or a stale log, clears it.
+    writeFileSync(
+      log,
+      'Error: HTTP 422: Hook already exists\nForwarding Webhook events from GitHub...\n',
+    );
+    utimesSync(log, minsAgo(1), minsAgo(1));
+    expect(forwarderLogFailing(hd())).toBe(false);
+    writeFileSync(log, 'Error: HTTP 422: Hook already exists\n');
+    utimesSync(log, minsAgo(60), minsAgo(60));
+    expect(forwarderLogFailing(hd())).toBe(false);
+    expect(forwarderLogFailing({ ...hd(), boardDir: path.join(dir, 'nope') })).toBe(false);
+  });
+
   it('is unverified, not healthy, with no events and no PR activity (AISDLC-1345)', () => {
     receiver({ kind: 'none' });
     const h = webhookHealth(hd(), up);
@@ -326,8 +356,25 @@ describe('supervised gh forwarder (AISDLC-1207)', () => {
   let home: string;
   const calls: string[][] = [];
   const hooks = [
-    { id: 1, name: 'cli' },
-    { id: 2, name: 'web' },
+    {
+      id: 1,
+      name: 'cli',
+      config: { url: 'https://webhook-forwarder.github.com/hook' },
+      last_response: { code: 404 },
+    },
+    {
+      id: 2,
+      name: 'web',
+      config: { url: 'https://example.com/hook' },
+      last_response: { code: 404 },
+    },
+    {
+      id: 3,
+      name: 'cli',
+      config: { url: 'https://webhook-forwarder.github.com/hook' },
+      last_response: { code: 200 },
+    },
+    { id: 4, name: 'cli', config: { url: 'https://other.example/hook' }, last_response: null },
   ];
   const mkRun =
     (launchAlive = true) =>
@@ -384,7 +431,7 @@ describe('supervised gh forwarder (AISDLC-1207)', () => {
     ).toThrow(/AI_SDLC_WEBHOOK_SECRET/);
   });
 
-  it('deletes only cli hooks, writes the plist with --secret and loads it', async () => {
+  it('deletes only the forwarder own non-2xx cli hook, writes the plist with --secret and loads it', async () => {
     const deps = mkd({ HOME: home, AI_SDLC_WEBHOOK_SECRET: 's3' });
     await serveFwd(deps, 'darwin', '19001');
     const deletes = calls.filter((c) => c.includes('DELETE'));

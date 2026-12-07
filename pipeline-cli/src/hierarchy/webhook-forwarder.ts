@@ -6,7 +6,15 @@
  */
 
 import { createHash } from 'node:crypto';
-import { accessSync, constants, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -167,14 +175,32 @@ export function resolveRepo(deps: HierarchyDeps): string {
   return repo;
 }
 
+/** The url `gh webhook forward` registers its `cli` hook with. */
+export const FORWARDER_HOOK_URL = 'https://webhook-forwarder.github.com/hook';
+
+interface RepoHook {
+  id?: number;
+  name?: string;
+  config?: { url?: string };
+  last_response?: { code?: number | null };
+}
+
+/** The forwarder's own orphan: a `cli` hook on the forwarder url whose last response is not 2xx (AISDLC-1516). */
+const isOrphanForwarderHook = (h: RepoHook): boolean => {
+  const code = h.last_response?.code;
+  const ok = typeof code === 'number' && code >= 200 && code < 300;
+  return h.name === 'cli' && h.config?.url === FORWARDER_HOOK_URL && !ok;
+};
+
 /**
- * Delete the `cli` hooks `gh webhook forward` creates; hooks of any other name are left alone.
+ * Delete the forwarder's own orphaned hook (`HTTP 422 Hook already exists`): a `cli` hook on
+ * the forwarder url whose last response is not 2xx. Any other hook is left alone.
  * Returns the number deleted.
  */
 export function deleteStaleCliHooks(deps: HierarchyDeps, repo: string): number {
   const r = deps.run('gh', ['api', `repos/${repo}/hooks`, '--paginate'], { cwd: deps.cwd });
   if (r?.status !== 0) return 0;
-  let hooks: { id?: number; name?: string }[];
+  let hooks: RepoHook[];
   try {
     const parsed = JSON.parse(r.stdout || '[]');
     hooks = Array.isArray(parsed) ? parsed : [];
@@ -183,13 +209,37 @@ export function deleteStaleCliHooks(deps: HierarchyDeps, repo: string): number {
   }
   let n = 0;
   for (const h of hooks) {
-    if (h.name !== 'cli' || typeof h.id !== 'number') continue;
+    if (!isOrphanForwarderHook(h) || typeof h.id !== 'number') continue;
     const d = deps.run('gh', ['api', '-X', 'DELETE', `repos/${repo}/hooks/${h.id}`], {
       cwd: deps.cwd,
     });
     if (d?.status === 0) n += 1;
   }
   return n;
+}
+
+/** How long a forwarder log line counts as current (minutes). */
+const FORWARDER_LOG_FRESH_MIN = 15;
+
+/**
+ * Whether the forwarder log shows the forwarder failing now: its last `Hook already exists`
+ * (HTTP 422) is newer than its last successful start, and the log was written recently.
+ * Health reads this, so a forwarder looping on a 422 is visible (AISDLC-1516).
+ */
+export function forwarderLogFailing(deps: HierarchyDeps): boolean {
+  const file = path.join(deps.boardDir, 'webhook-forward.log');
+  try {
+    if (deps.now().getTime() - statSync(file).mtimeMs > FORWARDER_LOG_FRESH_MIN * 60_000) {
+      return false;
+    }
+    const lines = readFileSync(file, 'utf-8').split('\n').slice(-200).reverse();
+    // Reversed: the lower index is the newer line.
+    const failed = lines.findIndex((l) => /Hook already exists/.test(l));
+    const started = lines.findIndex((l) => /Forwarding Webhook events/i.test(l));
+    return failed !== -1 && (started === -1 || failed < started);
+  } catch {
+    return false;
+  }
 }
 
 export interface AgentState {
