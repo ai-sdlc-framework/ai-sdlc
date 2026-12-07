@@ -8,6 +8,7 @@ import {
   buildReviewPrompts,
   parseBinaryNumstat,
   stubBinaryHunks,
+  stubGeneratedHunks,
 } from './07-build-review-prompts.js';
 import { nonceMarkerLiteral } from '../attestation/harness-transcript.js';
 import { cleanupTmpProject, makeTmpProject } from '../__test-helpers/make-task.js';
@@ -1210,5 +1211,71 @@ describe('Step 7 — shared incremental round plan (AISDLC-725)', () => {
     expect(test).not.toContain('CODE_FINDING_MARKER');
     // The full diff stays available to callers (reviewer-set judgments see the whole change).
     expect(r.diff).toContain('FULL_DIFF_MARKER');
+  });
+});
+
+describe('AISDLC-1510 — generated-file stubs and size limit', () => {
+  const section = (path: string, body: string) =>
+    `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,2 +1,3 @@\n${body}`;
+
+  it('stubs a lockfile and a linguist-generated file, keeps hand-written code', async () => {
+    const raw =
+      section('pnpm-lock.yaml', '-old\n+new1\n+new2\n') +
+      section('gen/api.ts', '-a\n+b\n') +
+      section('src/app.ts', '+real code\n');
+    const fake = new FakeRunner()
+      .on(/^git -c core\.quotePath=false diff --text /, ok(raw))
+      .on(/--name-only/, ok('pnpm-lock.yaml\0gen/api.ts\0src/app.ts\0'))
+      .on(
+        /^git check-attr -z --source=refs\/remotes\/origin\/main linguist-generated/,
+        ok('gen/api.ts\0linguist-generated\0set\0src/app.ts\0linguist-generated\0unspecified\0'),
+      );
+    const r = await buildReviewPrompts({
+      taskId: 'AISDLC-1',
+      task,
+      branch: 'b',
+      worktreePath: tmp,
+      workDir: tmp,
+      runner: fake.toRunner(),
+      codexAvailable: false,
+    });
+    const prompt = r.prompts[0].prompt;
+    expect(prompt).toContain('pnpm-lock.yaml: generated, +2/-1 lines, not embedded');
+    expect(prompt).toContain('gen/api.ts: generated, +1/-1 lines, not embedded');
+    expect(prompt).not.toContain('+new1');
+    expect(prompt).toContain('+real code');
+    for (const p of ['pnpm-lock.yaml', 'gen/api.ts', 'src/app.ts']) {
+      expect(prompt).toContain(`- ${p}`);
+    }
+  });
+
+  it('does not stub a file renamed from a generated path to a hand-written one', () => {
+    const renamed =
+      'diff --git a/gen/client.ts b/src/client.ts\nsimilarity index 80%\nrename from gen/client.ts\nrename to src/client.ts\n--- a/gen/client.ts\n+++ b/src/client.ts\n@@ -1 +1,2 @@\n a\n+backdoor()\n';
+    const out = stubGeneratedHunks(renamed, new Set(['gen/client.ts']));
+    expect(out).toBe(renamed);
+    const deleted =
+      'diff --git a/gen/client.ts b/gen/client.ts\ndeleted file mode 100644\n--- a/gen/client.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n';
+    expect(stubGeneratedHunks(deleted, new Set(['gen/client.ts']))).toContain(
+      'gen/client.ts: generated, +0/-1 lines, not embedded',
+    );
+  });
+
+  it('refuses a diff still over the limit, naming the largest files', async () => {
+    const raw = section('src/big.ts', `+${'x'.repeat(3_100_000)}\n`) + section('src/s.ts', '+y\n');
+    const fake = new FakeRunner()
+      .on(/^git -c core\.quotePath=false diff --text /, ok(raw))
+      .on(/--name-only/, ok('src/big.ts\0src/s.ts\0'));
+    await expect(
+      buildReviewPrompts({
+        taskId: 'AISDLC-1',
+        task,
+        branch: 'b',
+        worktreePath: tmp,
+        workDir: tmp,
+        runner: fake.toRunner(),
+        codexAvailable: false,
+      }),
+    ).rejects.toThrow(/largest files: src\/big\.ts/);
   });
 });
