@@ -2316,6 +2316,30 @@ describe('restart and register (AISDLC-713)', () => {
     expect(await runHierarchyCli(['restart', '--all'], overrides({ run }), dispatch)).toBe(1);
   });
 
+  it('restart --all --scheduled logs the run and reports a failure to the board', async () => {
+    const run: CommandRunner = () => ({ status: 1, stdout: '', stderr: '' });
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    expect(
+      await runHierarchyCli(['restart', '--all', '--scheduled'], overrides({ run }), dispatch),
+    ).toBe(1);
+    const board = overrides().boardDir as string;
+    const line = readFileSync(path.join(board, 'scheduled-restart.log'), 'utf-8').trim();
+    expect(JSON.parse(line)).toMatchObject({ exitCode: 1 });
+    expect(readdirSync(path.join(board, 'escalations')).some((f) => f.endsWith('.json'))).toBe(
+      true,
+    );
+    err.mockRestore();
+  });
+
+  it('scheduled-restart install says nothing is installed without a schedule; bad action exits 2', async () => {
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    expect(await runHierarchyCli(['scheduled-restart', 'install'], overrides(), dispatch)).toBe(0);
+    expect(logs.join('\n')).toContain('nothing installed');
+    expect(await runHierarchyCli(['scheduled-restart', 'show'], overrides(), dispatch)).toBe(0);
+    expect(await runHierarchyCli(['scheduled-restart', 'bogus'], overrides(), dispatch)).toBe(2);
+    err.mockRestore();
+  });
+
   it('restart needs a name or --all; register needs an executor name', async () => {
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(await runHierarchyCli(['restart'], overrides(), dispatch)).toBe(2);

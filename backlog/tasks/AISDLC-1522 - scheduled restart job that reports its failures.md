@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1522
 title: "A scheduled job runs restart --all from the repository root and reports every failed run"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

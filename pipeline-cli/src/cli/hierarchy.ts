@@ -272,6 +272,14 @@ import {
   staleHandoffForRead,
 } from '../hierarchy/stale-handoff.js';
 import { loadPrLifecycleConfig } from '../hierarchy/pr-lifecycle-config.js';
+import {
+  formatScheduledRestartStatus,
+  installScheduledRestart,
+  readLastScheduledRun,
+  recordScheduledRun,
+  removeScheduledRestart,
+  showScheduledRestart,
+} from '../hierarchy/scheduled-restart.js';
 import { createSnapshotRunner } from '../hierarchy/pr-snapshot.js';
 import { resolvePlannerModel } from '../hierarchy/model-fallback.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
@@ -306,6 +314,7 @@ Commands:
   clear      Empty an executor's context between tasks and restart its loop
   model-unavailable  Mark a model unusable until a time so the planner steps down (model-unavailable <model> --until <ISO> [--reason <t>] | <model> --clear)
   restart    Stop and start one session or all of them, updating the roster (restart <name>|--all)
+  scheduled-restart  The OS job that runs restart --all on a schedule: scheduled-restart install|remove|show
   register   Re-record an executor whose process was restarted by hand (register <executor>)
   stall-notice  Alert once when queued work has not moved for N minutes (no relaunch, no model)
   webhook    Local GitHub webhook receiver: webhook up|down|status (needs AI_SDLC_WEBHOOK_SECRET)
@@ -406,7 +415,7 @@ Usage for clear:
 
 Usage for restart and register (dispatch or planner session for restart; dispatch only for register):
   cli-hierarchy restart <name> [--after-task] [--wait <seconds>] [--force]
-  cli-hierarchy restart --all [--include-planner] [--wait <seconds>]
+  cli-hierarchy restart --all [--include-planner] [--wait <seconds>] [--scheduled]
   cli-hierarchy register <executor>
   restart stops the named session (an executor, operator-dispatch or planner) and starts it
   again with its recorded model, mode and env, then replaces only its roster entry (pid, pane,
@@ -1037,10 +1046,14 @@ export async function runHierarchyCli(
         // AISDLC-1414: commands, gates and waits over the slow threshold in the last hour
         const threshold = slowSpanMs();
         const slow = recentSlowSpans(readSpans(timingsFiles()), deps.now(), threshold);
+        // AISDLC-1522: the last scheduled restart and its result
+        const restartSchedule = loadPrLifecycleConfig(deps.cwd).hierarchy.scheduledRestart;
+        const lastScheduledRun = readLastScheduledRun(deps.boardDir);
         if (flags.json === 'true') {
           deps.log(
             JSON.stringify({
               ...result,
+              ...(lastScheduledRun ? { scheduledRestart: lastScheduledRun } : {}),
               ...(heldPrs.length > 0 ? { heldPrs } : {}),
               ...(watchdogReport ? { watchdog: watchdogReport } : {}),
               ...(slots.length > 0 ? { verifySlots: slots } : {}),
@@ -1051,6 +1064,12 @@ export async function runHierarchyCli(
           for (const line of formatStatus(result, deps.now().getTime())) deps.log(line);
           for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
           for (const line of formatWatchdogStatus(deps.boardDir, deps.now())) deps.log(line);
+          for (const line of formatScheduledRestartStatus(
+            deps.boardDir,
+            restartSchedule,
+            deps.now(),
+          ))
+            deps.log(line);
           const at = deps.now().getTime();
           for (const s of slots) deps.log(`verify ${describeHolder(s, at)}`);
           for (const line of formatSlowSpans(slow, threshold)) deps.log(line);
@@ -1245,6 +1264,18 @@ export async function runHierarchyCli(
         deps.log(JSON.stringify({ ok: true, rotateRequested: target }));
         return 0;
       }
+      case 'scheduled-restart': {
+        const action = firstPositional(argv);
+        const schedule = loadPrLifecycleConfig(deps.cwd).hierarchy.scheduledRestart;
+        if (action === 'install') return installScheduledRestart(deps, schedule);
+        if (action === 'remove') return removeScheduledRestart(deps);
+        if (action === 'show') {
+          for (const line of showScheduledRestart(deps, schedule)) deps.log(line);
+          return 0;
+        }
+        process.stderr.write(`cli-hierarchy: scheduled-restart needs install, remove or show\n`);
+        return 2;
+      }
       case 'restart':
       case 'register': {
         // `restart` is open to any roster session or the operator, guarded by a lock
@@ -1280,14 +1311,33 @@ export async function runHierarchyCli(
         const waitSec = intFlag(flags, 'wait');
         if (waitSec === null) return 2;
         if (all) {
-          const res = await hierarchyRestartAll(
-            {
-              ...(waitSec === undefined ? {} : { waitSec }),
-              ...(callerName ? { callerName } : {}),
-              ...(flags['include-planner'] === 'true' ? { includePlanner: true } : {}),
-            },
-            deps,
-          );
+          const restartOpts = {
+            ...(waitSec === undefined ? {} : { waitSec }),
+            ...(callerName ? { callerName } : {}),
+            ...(flags['include-planner'] === 'true' ? { includePlanner: true } : {}),
+          };
+          if (flags.scheduled === 'true') {
+            // AISDLC-1522: the OS job; every run is logged and a failed one is reported.
+            const notify = createPlannerNotifier(
+              deps.boardDir,
+              deps.run,
+              extras.sendBrief,
+              extras.sendSocket,
+            );
+            try {
+              const res = await hierarchyRestartAll(restartOpts, deps);
+              deps.log(JSON.stringify(res));
+              const exitCode = res.failed.length === 0 ? 0 : 1;
+              recordScheduledRun(deps, { result: res, exitCode }, notify);
+              return exitCode;
+            } catch (err) {
+              const error = err instanceof Error ? err.message : String(err);
+              process.stderr.write(`cli-hierarchy restart: ${error}\n`);
+              recordScheduledRun(deps, { exitCode: 1, error }, notify);
+              return 1;
+            }
+          }
+          const res = await hierarchyRestartAll(restartOpts, deps);
           deps.log(JSON.stringify(res));
           return res.failed.length === 0 ? 0 : 1;
         }

@@ -718,7 +718,7 @@ Stop and start one session, or dispatch plus every executor, without `down` and 
 
 ```bash
 cli-hierarchy restart <name> [--after-task] [--wait <seconds>] [--force]
-cli-hierarchy restart --all [--include-planner] [--wait <seconds>]
+cli-hierarchy restart --all [--include-planner] [--wait <seconds>] [--scheduled]
 ```
 
 `<name>` is a roster name, a tmux window or the unqualified name (`executor-beta`,
@@ -879,6 +879,34 @@ and a `restarts` entry in the tick result.
 writes `restart-requests/<session>.json`. The next dispatch tick consumes it as a restart, removes
 the file and logs the outcome with cause `request`. The planner's direct `restart` call remains
 the fallback when the tick is dead.
+
+### `scheduled-restart`
+
+A stopgap operating-system job that runs `cli-hierarchy restart --all --include-planner` on a schedule (AISDLC-1522), until the liveness restarts of the gap watchdog RFC ship. State only a restart clears (the host's working directory, a scheduler older than the build on disk, the webhook receiver) caused or prolonged the stall of 2026-12-03; a daily restart bounds it at 24 hours. The job never runs `down` and adds no restart logic.
+
+```bash
+cli-hierarchy scheduled-restart install
+cli-hierarchy scheduled-restart show
+cli-hierarchy scheduled-restart remove
+```
+
+**Schedule.** Read from `.ai-sdlc/pr-lifecycle.yaml` (as committed on `origin/main`). No default exists in code; with no key, `install` installs nothing and says so.
+
+```yaml
+spec:
+  hierarchy:
+    scheduledRestart:
+      hour: 4        # daily at 04:00 local time (minute defaults to 0)
+      # everyHours: 12   # or: every N hours instead of hour/minute
+```
+
+**The job.** On macOS `install` writes a launchd agent `com.ai-sdlc.restart.<project>-<hash>` in `~/Library/LaunchAgents`, with the repository root as its working directory and the absolute board directory in its arguments (`restart --all --include-planner --board-dir <abs> --scheduled`). Install and remove are idempotent. On a platform without launchd the command prints the command line to schedule (cron, a systemd timer) and exits 0.
+
+**The log.** Every run with `--scheduled` appends one JSON line to `<board>/scheduled-restart.log`: `at`, `exitCode`, and the `restarted`, `deferred`, `skipped` and `failed` sessions (plus `error` when the run threw). The log is append-only.
+
+**Reports.** A run that exits non-zero sends one message to the planner through the planner notifier and writes one escalation file (`<board>/escalations/scheduled-restart-<ms>.json`). With no planner running the file is still written and the run does not throw. A run that never started is caught by `status`: it prints `scheduled restart: last run <time> (<result>; restarted N, deferred N, skipped N, failed N)` and a `WARNING` when no run happened within the schedule's interval plus one hour.
+
+**Removing it.** `cli-hierarchy scheduled-restart remove` unloads the agent and deletes its plist; remove the `scheduledRestart` key from the yaml so it is not reinstalled. Remove the job once the watchdog's liveness restarts have shipped.
 
 ### `register`
 
