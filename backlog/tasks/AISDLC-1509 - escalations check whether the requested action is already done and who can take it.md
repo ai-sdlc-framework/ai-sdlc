@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1509
 title: "An executor escalation checks whether its requested action is already done, and routes actions the planner can take to the planner instead of the operator"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
