@@ -123,6 +123,7 @@ import { backupBoard, backupDirFor, boardRecoveryHint } from '../dispatch/board-
 import { backupMemory, backupRepoMemory, memoryBackupHint } from '../memory-dream/backup.js';
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
 import { now as clockNow } from '../clock.js';
+import { mainCheckoutRoot } from '../hierarchy/trusted-root.js';
 import { runDemo, type DemoDeps } from '../hierarchy/demo.js';
 import {
   createPlannerNotifier,
@@ -615,6 +616,15 @@ function intFlag(flags: Record<string, string>, name: string): number | undefine
   return Number.parseInt(raw, 10);
 }
 
+/**
+ * AISDLC-1504: the default board is `<main checkout>/.ai-sdlc/dispatch`, whatever the current
+ * directory (a subdirectory or a linked worktree). Outside a git checkout it falls back to cwd.
+ */
+export function defaultBoardDir(cwd: string): string {
+  const root = mainCheckoutRoot(cwd);
+  return path.resolve(root ?? cwd, DEFAULT_BOARD_DIR);
+}
+
 /** Build the production dependencies. Tests pass overrides instead. */
 export function defaultHierarchyDeps(flags: Record<string, string>): HierarchyDeps {
   const cwd = process.cwd();
@@ -622,7 +632,7 @@ export function defaultHierarchyDeps(flags: Record<string, string>): HierarchyDe
   const run = createSystemRunner();
   return {
     run,
-    boardDir: path.resolve(flags['board-dir'] ?? DEFAULT_BOARD_DIR),
+    boardDir: flags['board-dir'] ? path.resolve(flags['board-dir']) : defaultBoardDir(cwd),
     cwd,
     registryDir: path.join(configDir, 'sessions'),
     settingsFiles: [
@@ -1000,6 +1010,11 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'status': {
+        if (!existsSync(deps.boardDir)) {
+          process.stderr.write(
+            `cli-hierarchy: dispatch board not found; searched ${deps.boardDir}\n`,
+          );
+        }
         const result = hierarchyStatus(deps);
         // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale
         const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd);

@@ -31,7 +31,12 @@ import { createSocketSender } from '../hierarchy/send.js';
 import { readRotateRequests } from '../hierarchy/rotate-request.js';
 import { processStartOf, resolveSessionSocket } from '../hierarchy/send-resolve.js';
 import { collectVerdicts, writeVerdict } from '../dispatch/board.js';
-import { defaultHierarchyDeps, firstPositional, runHierarchyCli } from './hierarchy.js';
+import {
+  defaultBoardDir,
+  defaultHierarchyDeps,
+  firstPositional,
+  runHierarchyCli,
+} from './hierarchy.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
 
@@ -572,6 +577,29 @@ describe('defaultHierarchyDeps', () => {
       if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
       else process.env.CLAUDE_CONFIG_DIR = prev;
     }
+  });
+});
+
+describe('defaultBoardDir (AISDLC-1504)', () => {
+  it('resolves from the main checkout root in a subdirectory and a linked worktree', () => {
+    const repo = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'hier-root-')));
+    const git = (args: string[], cwd: string) => execFileSync('git', args, { cwd, stdio: 'pipe' });
+    git(['init', '-q', '-b', 'main'], repo);
+    git(
+      ['-c', 'user.email=a@b.c', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'],
+      repo,
+    );
+    const sub = path.join(repo, 'advisory');
+    fs.mkdirSync(sub);
+    expect(defaultBoardDir(sub)).toBe(path.join(repo, '.ai-sdlc/dispatch'));
+    const wt = path.join(repo, '.worktrees-x');
+    git(['worktree', 'add', '-q', '-b', 'b', wt], repo);
+    expect(defaultBoardDir(wt)).toBe(path.join(repo, '.ai-sdlc/dispatch'));
+  });
+
+  it('falls back to the current directory outside a git checkout', () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'hier-nogit-')));
+    expect(defaultBoardDir(dir)).toBe(path.join(dir, '.ai-sdlc/dispatch'));
   });
 });
 

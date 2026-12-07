@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1504
 title: "cli-hierarchy resolves the dispatch board from the git top level, not the current directory"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
