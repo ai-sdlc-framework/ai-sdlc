@@ -76,6 +76,7 @@ import {
 } from './drain-stall.js';
 import { runBudgetPacer, type UsageDeps } from './budget.js';
 import { readHold, type Hold } from './hold.js';
+import { runSchedulerHook, type SchedulerHookDeps } from './scheduler-hook.js';
 import {
   advanceCanaryRun,
   canaryDue,
@@ -490,6 +491,11 @@ export interface LoopDeps {
   /** Actions the policy grants the dispatch role. */
   operational: ReadonlySet<string>;
   reportEveryMs?: number;
+  /**
+   * AISDLC-1513: runs the adopter's scheduler plugin once per tick when `scheduler.url` is set. Absent
+   * means no hook; with the key unset in the board config the hook reads nothing more and writes nothing.
+   */
+  schedulerHook?: Pick<SchedulerHookDeps, 'workDir' | 'loadPlugin'>;
   /** Marks CodeQL-clean drafts ready; called only when `mark-ready-after-codeql` is granted. */
   markReady?: () => MarkReadyReport;
   /** Lands eligible own-author PRs through merge-if-eligible; called only when `land-eligible-prs` is granted. */
@@ -1217,6 +1223,20 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   } catch {
     /* an unreadable quota must not stop the dispatch loop */
   }
+  let schedulerHook: Awaited<ReturnType<typeof runSchedulerHook>>;
+  if (deps.schedulerHook) {
+    try {
+      schedulerHook = await runSchedulerHook({
+        boardDir: deps.boardDir,
+        workerId: deps.workerId,
+        now: deps.now,
+        enqueue: deps.enqueue,
+        ...deps.schedulerHook,
+      });
+    } catch {
+      /* the hook records its own failures; nothing may stop the dispatch loop */
+    }
+  }
   let parentUpkeep: ParentUpkeepResult | undefined;
   if (deps.parentUpkeep) {
     try {
@@ -1340,6 +1360,9 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       kind: 'progress',
       text: `skipped GitHub reads: remaining quota ${quotaSkip.remaining} is below the floor ${quotaSkip.floor}`,
     });
+  }
+  if (schedulerHook?.status === 'failed') {
+    reports.push({ kind: 'progress', text: `scheduler hook failed: ${schedulerHook.reason}` });
   }
   if (parentUpkeep && !parentUpkeep.ok) {
     reports.push({ kind: 'progress', text: `parent upkeep refused: ${parentUpkeep.reason}` });

@@ -376,3 +376,10 @@ export {
   lastTickInfo,
   startHostWatch,
 } from './host-liveness.js';
+export {
+  DEFAULT_SCHEDULER_TIMEOUT_MS,
+  type SchedulerBoardView,
+  type SchedulerConfig,
+  type SchedulerPlugin,
+  type SchedulerTickContext,
+} from './scheduler-hook.js';

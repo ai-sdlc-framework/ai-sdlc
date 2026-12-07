@@ -1305,6 +1305,8 @@ session when `session.measure` pushes a token count over the role's threshold, s
 
 Missing or invalid values fall back to the defaults.
 
+The same file takes a `scheduler` block (`url`, `plugin`, `timeoutMs`) that turns on the scheduler hook; see [scheduler-hook.md](scheduler-hook.md) (AISDLC-1513). `status` prints a `scheduler hook:` line only while it is configured.
+
 ### Context usage: status line, warning, handoff (AISDLC-728)
 
 Three pieces work for all three roles; none of them blocks or refuses anything.
