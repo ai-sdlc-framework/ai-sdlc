@@ -288,7 +288,9 @@ beforeEach(() => {
   vi.stubEnv('AI_SDLC_EXECUTOR_MCP', '');
   vi.stubEnv('AI_SDLC_EXECUTOR_MCP_CONFIG', '');
   tmp = mkdtempSync(path.join(tmpdir(), 'hierarchy-'));
-  boardDir = path.join(tmp, 'dispatch');
+  // The planner handoff resolves two levels above the board: keep it inside `tmp`, or parallel
+  // test files share one handoff under the system temp directory.
+  boardDir = path.join(tmp, '.ai-sdlc', 'dispatch');
   registryDir = path.join(tmp, 'sessions');
   settingsFile = path.join(tmp, 'settings.json');
   writeSettings({ crossSessionInbound: 'accept', permissions: { defaultMode: 'acceptEdits' } });
