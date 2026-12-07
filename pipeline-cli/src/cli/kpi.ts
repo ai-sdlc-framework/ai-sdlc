@@ -7,6 +7,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import yargs from 'yargs';
+import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
+import { computeFlowKpis, readObservations, renderFlowText, type FlowPr } from '../kpi/flow.js';
+import { KPI_REGISTRY } from '../kpi/registry.js';
 import { hideBin } from 'yargs/helpers';
 import { now } from '../clock.js';
 import {
@@ -80,6 +83,42 @@ export async function runKpiCli(argv: string[] = hideBin(process.argv)): Promise
         }
         process.stdout.write(
           args.json ? JSON.stringify(report, null, 2) + '\n' : summaryLine(report) + '\n',
+        );
+      },
+    )
+    .command(
+      'status',
+      'Every flow KPI with its current value and window (computed from GitHub)',
+      (y) =>
+        y
+          .option('format', { type: 'string', choices: ['text', 'json'], default: 'text' })
+          .option('dir', { type: 'string', default: process.cwd() })
+          .option('board-dir', { type: 'string', describe: 'default: <dir>/.ai-sdlc/dispatch' }),
+      (args) => {
+        const out = execFileSync(
+          'gh',
+          [
+            'pr',
+            'list',
+            '--state',
+            'all',
+            '--limit',
+            '300',
+            '--json',
+            'number,headRefName,state,createdAt,closedAt,mergedAt,isDraft,mergeStateStatus,headRefOid',
+          ],
+          { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, cwd: args.dir },
+        );
+        const boardDir = args['board-dir'] ?? join(args.dir, DEFAULT_BOARD_DIR);
+        const report = computeFlowKpis(
+          JSON.parse(out) as FlowPr[],
+          readObservations(boardDir),
+          now(),
+        );
+        process.stdout.write(
+          args.format === 'json'
+            ? JSON.stringify({ kpis: KPI_REGISTRY, ...report }, null, 2) + '\n'
+            : renderFlowText(report),
         );
       },
     )

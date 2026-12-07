@@ -82,3 +82,48 @@ describe('runKpiCli pr-throughput', () => {
     expect(page).toContain('pr-throughput:begin');
   });
 });
+
+describe('runKpiCli status', () => {
+  const LIST = [
+    {
+      number: 1,
+      headRefName: 'ai-sdlc/aisdlc-1-x',
+      state: 'MERGED',
+      createdAt: '2026-10-14T01:00:00Z',
+      mergedAt: '2026-10-14T03:00:00Z',
+    },
+    {
+      number: 2,
+      headRefName: 'ai-sdlc/aisdlc-2-x',
+      state: 'OPEN',
+      createdAt: '2026-10-14T05:00:00Z',
+    },
+  ];
+
+  it('prints every KPI as text', async () => {
+    execFileSync.mockReturnValue(JSON.stringify(LIST));
+    await runKpiCli(['status', '--dir', dir]);
+    const text = out.mock.calls.map((c) => String(c[0])).join('');
+    for (const id of [
+      'time-to-land',
+      'open-task-prs',
+      'landing-ratio',
+      'rework-rounds',
+      'time-blocked',
+      'closed-unmerged',
+    ]) {
+      expect(text).toContain(id);
+    }
+    expect(text).toContain('[per checkout]');
+  });
+
+  it('prints JSON with the registry', async () => {
+    execFileSync.mockReturnValue(JSON.stringify(LIST));
+    await runKpiCli(['status', '--dir', dir, '--format', 'json']);
+    const json = JSON.parse(out.mock.calls.map((c) => String(c[0])).join(''));
+    expect(json.kpis).toHaveLength(6);
+    expect(json.openTaskPrs.count).toBe(1);
+    expect(json.reworkRounds.perCheckout).toBe(true);
+    expect(json.timeBlocked.perCheckout).toBe(true);
+  });
+});

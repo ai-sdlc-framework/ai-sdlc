@@ -52,6 +52,7 @@ import type { DispatchVerdict } from '../dispatch/types.js';
 import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
 import { parseBrief, type ParsedBrief } from './brief-format.js';
 import { pruneEvents } from './pr-snapshot.js';
+import { refreshFlowKpis, type FlowPr } from '../kpi/flow.js';
 import { processCanaryEvents, type CanaryReport } from './canary.js';
 import {
   downFinishedExecutors,
@@ -1325,11 +1326,21 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   trackRotations(deps, state);
   state.drainStartedAt ??= deps.now().toISOString();
   let closedUnmerged: ClosedUnmergedReport | undefined;
+  let lastListed: ListedClosedPr[] | undefined;
   try {
     const all = readGithub ? deps.listAllPrs?.() : undefined;
+    lastListed = all;
     if (all) closedUnmerged = classifyClosedUnmerged(all, new Date(state.drainStartedAt));
   } catch {
     /* an unreadable PR list must not stop the dispatch loop */
+  }
+  if (readGithub) {
+    try {
+      // AISDLC-1531: flow KPIs from the cached snapshot and the list above; no extra gh read.
+      refreshFlowKpis(deps.boardDir, lastListed as FlowPr[] | undefined, deps.now());
+    } catch {
+      /* KPI refresh must not stop the dispatch loop */
+    }
   }
   log.start('reports');
   for (const d of ephemeral.report?.downed ?? []) {

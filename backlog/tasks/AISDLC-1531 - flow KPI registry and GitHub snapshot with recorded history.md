@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1531
 title: "flow KPI registry and GitHub snapshot, with open-task-PR history and a status command (RFC-0063, phase 1)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
