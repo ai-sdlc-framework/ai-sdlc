@@ -95,6 +95,9 @@ export const DOCS_DOR_ACTION = 'rerun-dor';
 
 export type PrKind = 'task' | 'docs' | 'decisions-sync' | 'deps' | 'release';
 
+const DRAFT_NO_CLAIM_REASON =
+  'draft task PR with no live manifest on the board and no done verdict';
+
 /** Facts for one PR as the reconciler gathers them. */
 export interface ReconcilePr extends PrFacts {
   title?: string;
@@ -270,6 +273,25 @@ export interface RulingFacts {
 const HELD_ACTIONS = new Set(['reenter', 'route-to-planner']);
 
 /** Classify one PR and pick its action from the set that owns it. Pure. */
+export /**
+ * AISDLC-1508: the next action for an unowned PR, appended to the route note. `write-manifest`
+ * has no role guard of its own (any caller may run it), but it only rewrites the branch of a
+ * manifest that is already queued: with none it exits 1 ("no queued manifest"), so the note says so.
+ */
+function unownedRepair(f: ReconcilePr): string {
+  if (f.unownedReason === DRAFT_NO_CLAIM_REASON && f.taskId) {
+    return (
+      ` | repair: \`cli-dispatch write-manifest --task-id ${f.taskId} --from-pr ${f.prNumber}\`` +
+      ' (no role guard; it rewrites a queued manifest only and fails with "no queued manifest" when none exists,' +
+      ' then the operator re-dispatches the task or lands the PR by hand)'
+    );
+  }
+  if (f.unownedReason?.includes('names no task id')) {
+    return ' | repair: file a task and push the work on a `<type>/<task-id>-...` branch, or the operator lands it by hand';
+  }
+  return '';
+}
+
 export function decide(
   f: ReconcilePr,
   record?: LandingRecord,
@@ -297,7 +319,11 @@ export function decide(
   }
   // No lane owns it: a written reason and the planner, never a silent `none`.
   if (f.unownedReason !== undefined && !f.merged) {
-    return { ...base, action: 'route-to-planner', note: `unowned: ${f.unownedReason}` };
+    return {
+      ...base,
+      action: 'route-to-planner',
+      note: `unowned: ${f.unownedReason}${unownedRepair(f)}`,
+    };
   }
   if (kind === 'task' && f.reclaimable === true && f.draft === true && !f.merged) {
     // Rewrite the manifest from the PR, then re-enter in push-only mode (AISDLC-821).
@@ -2089,7 +2115,7 @@ export function gatherFacts(
         // AISDLC-1139: the failed verdict records a signed attestation, so reviewers approved.
         reclaimable = true;
       } else if (!onBoard) {
-        unownedReason = 'draft task PR with no live manifest on the board and no done verdict';
+        unownedReason = DRAFT_NO_CLAIM_REASON;
       }
     }
     const draftHold =

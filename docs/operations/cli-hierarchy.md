@@ -3252,6 +3252,15 @@ with no task id and no docs-lane prefix, a draft with no claim and no verdict) i
 `unowned` with the reason in `note`, routed to the planner once per head, and counted in
 `cli-hierarchy status` as `unowned PRs: N`.
 
+The note names the repair for each reason (AISDLC-1508):
+
+- **Draft task PR with no live manifest and no done verdict:** `cli-dispatch write-manifest --task-id <id> --from-pr <n>`.
+  The command has no role guard of its own, so any role may run it, but it only rewrites the branch of a
+  manifest that is already queued; with none it fails with `no queued manifest`. Then the operator
+  re-dispatches the task or lands the PR by hand.
+- **Branch with no task id:** file a task and push the work on a `<type>/<task-id>-...` branch, or the
+  operator lands it by hand.
+
 ### Aging sweep (AISDLC-1092)
 
 An open PR whose record has had no action or state change for 6 hours (`lastActionAt`, else the last
