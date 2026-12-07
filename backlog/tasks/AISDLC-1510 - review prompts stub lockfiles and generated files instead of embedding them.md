@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1510
 title: "Review prompts stub lockfiles and generated files with a path and size line instead of embedding their full diff"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
