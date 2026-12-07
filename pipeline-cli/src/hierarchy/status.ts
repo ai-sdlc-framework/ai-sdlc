@@ -11,6 +11,7 @@ import {
 } from './judgment-liveness.js';
 import { collectVerdicts, listBoard, peekQueue } from '../dispatch/board.js';
 import { readHold, type Hold } from './hold.js';
+import { formatSchedulerHook } from './scheduler-hook.js';
 import { listHeld } from './held-triage.js';
 import { formatWaiting, scanUnbriefed, type UnbriefedScan } from './auto-brief.js';
 import type { QueueCounts } from '../dispatch/types.js';
@@ -146,6 +147,8 @@ export interface StatusResult {
   webhookHealth?: WebhookHealth;
   /** The detached reconcile scheduler (AISDLC-932). */
   scheduler: SchedulerStatus;
+  /** AISDLC-1513: the scheduler hook line; absent when `scheduler.url` is unset. */
+  schedulerHook?: string;
   /** Age and author of the last dispatch tick (AISDLC-1096); absent when none was recorded. */
   lastTick?: { ageSec: number; by: 'host' | 'scheduler' };
   /** Per-role context-clear thresholds in tokens (AISDLC-815), from `<board-dir>/config.json`. */
@@ -508,6 +511,7 @@ export function hierarchyStatus(
   }
   const docsPin = readDocsSitePin(deps.boardDir);
   const lastTick = lastTickInfo(deps.boardDir, deps.now());
+  const schedulerHookLine = formatSchedulerHook(deps.boardDir);
   const spawnErrors = readLoopState(deps.boardDir).lastSpawnErrors ?? [];
   const nowMs = deps.now().getTime();
   const agedPrs = landings
@@ -567,6 +571,7 @@ export function hierarchyStatus(
     webhook: webhookStatus(deps),
     ...(webhookHealthReading ? { webhookHealth: webhookHealthReading } : {}),
     scheduler: schedulerStatus(deps),
+    ...(schedulerHookLine ? { schedulerHook: schedulerHookLine } : {}),
     ...(lastTick ? { lastTick } : {}),
     contextThresholds: thresholdsByRole,
     ...(budgetNow ? { budget: budgetNow } : {}),
@@ -700,6 +705,7 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
       formatWebhookStatus(result.webhook, result.webhookHealth),
       ...formatWebhookForeign(result.webhookHealth),
       formatSchedulerStatus(result.scheduler),
+      ...(result.schedulerHook ? [result.schedulerHook] : []),
       ...formatWorktrees(result.worktrees),
       formatLastTick(result.lastTick),
       ...thresholds,
@@ -800,6 +806,7 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
     formatWebhookStatus(result.webhook, result.webhookHealth),
     ...formatWebhookForeign(result.webhookHealth),
     formatSchedulerStatus(result.scheduler),
+    ...(result.schedulerHook ? [result.schedulerHook] : []),
     ...formatWorktrees(result.worktrees),
     formatLastTick(result.lastTick),
     ...thresholds,

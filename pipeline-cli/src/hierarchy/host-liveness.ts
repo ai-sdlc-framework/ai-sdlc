@@ -10,6 +10,7 @@ import process from 'node:process';
 
 import { readLoopState } from './dispatch-loop.js';
 import { peekQueue } from '../dispatch/board.js';
+import { schedulerHookConfigured } from './scheduler-hook.js';
 import {
   checkRunningTick,
   clearTickRecord,
@@ -114,7 +115,9 @@ export function hostWatchCheck(deps: HostWatchDeps): boolean {
   });
   if (running === 'running') return false;
   if (!hostTickStale(deps.boardDir, deps.now())) return false;
-  if (peekQueue(deps.boardDir).queued === 0) return false;
+  // AISDLC-1513: a configured scheduler hook ticks on an empty queue so claims keep being renewed.
+  if (peekQueue(deps.boardDir).queued === 0 && !schedulerHookConfigured(deps.boardDir))
+    return false;
   try {
     const started = deps.now().getTime();
     const pid: number | void = deps.runTick(() => {

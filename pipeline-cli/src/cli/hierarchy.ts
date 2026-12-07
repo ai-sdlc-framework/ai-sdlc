@@ -1658,6 +1658,7 @@ export async function runHierarchyCli(
             ),
           },
           loopCanary: { workDir: repoRoot, baseSha: () => quietBaseSha(repoRoot) },
+          schedulerHook: { workDir: repoRoot },
           enqueue:
             extras.enqueue ??
             ((entries) =>

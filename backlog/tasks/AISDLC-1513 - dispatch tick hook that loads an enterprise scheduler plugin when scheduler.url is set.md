@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1513
 title: "Dispatch tick hook that loads an adopter-installed scheduler plugin when scheduler.url is set"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
