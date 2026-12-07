@@ -12,7 +12,7 @@ const { readFileSync, readSync, existsSync } = require('fs');
 const { join } = require('path');
 const { execSync, spawnSync } = require('child_process');
 const { resolveGovernanceFromYaml, renderOperationalRules } = require('./lib/governance-resolver');
-const { buildFixedPrefix, renderFixedPrefix } = require('./lib/fixed-prefix');
+const { PREFIX_MAX_BYTES, buildFixedPrefix, renderFixedPrefix } = require('./lib/fixed-prefix');
 const { checkRuntimeDepsHealth } = require('../scripts/lib/runtime-deps-health');
 const { bannerGovernance } = require('./lib/trusted-policy');
 const { detectEnforcementCached, renderReviewPolicyBanner } = require('./lib/review-policy-banner');
@@ -22,6 +22,8 @@ const {
   readHandoffText,
   RESET_SOURCES,
   resolveBin,
+  resolveSessionRole,
+  readRosterSessions,
 } = require('./lib/hierarchy-role');
 
 // ── Read stdin ───────────────────────────────────────────────────────
@@ -228,28 +230,44 @@ const projectDir =
 
 const agentRolePath = join(projectDir, '.ai-sdlc', 'agent-role.yaml');
 
-// After `/clear` or a compaction, a session named in the hierarchy roster is told its role again.
-// Computed once; any other source or session yields null and nothing changes.
-const hierarchyRoleBlock = (() => {
+const boardDir = process.env.AI_SDLC_DISPATCH_BOARD_DIR || join(projectDir, '.ai-sdlc', 'dispatch');
+
+// The process tree is walked once, and only when there is a roster to match it against.
+let cachedPids;
+const sessionPids = () => (cachedPids ??= ancestorPids());
+
+// The role this session holds in the hierarchy roster (any source), or null.
+const hierarchyRole = (() => {
   try {
-    if (!RESET_SOURCES.includes(input?.source)) return null;
-    const boardDir =
-      process.env.AI_SDLC_DISPATCH_BOARD_DIR || join(projectDir, '.ai-sdlc', 'dispatch');
+    if (readRosterSessions(boardDir).length === 0) return null;
+    return resolveSessionRole({ boardDir, pids: sessionPids() })?.role ?? null;
+  } catch {
+    return null;
+  }
+})();
+
+// After `/clear` or a compaction, a session named in the hierarchy roster is told its role again.
+// Any other source or session yields null. `maxBytes` is what is left of the prefix budget.
+function buildRoleBlock(maxBytes) {
+  try {
+    if (!hierarchyRole || !RESET_SOURCES.includes(input?.source)) return null;
     return buildHierarchyRoleBlock({
       source: input.source,
       boardDir,
-      pids: ancestorPids(),
+      pids: sessionPids(),
+      maxBytes,
       // AISDLC-728: reload the handoff after a clear or a compaction.
-      readHandoff: (self) =>
+      readHandoff: (self, handoffBytes) =>
         readHandoffText(self, {
           bin: resolveBin(process.env, join(__dirname, '..')) || '',
           boardDir,
+          maxBytes: handoffBytes,
         }),
     });
   } catch {
     return null;
   }
-})();
+}
 
 // AISDLC-557: root-cause fix for a marketplace-cache install silently
 // leaving node_modules empty with zero operator-visible signal.
@@ -272,10 +290,12 @@ const hierarchyRoleBlock = (() => {
 // fully silently.
 if (!existsSync(agentRolePath)) {
   const runtimeDepsWarning = buildRuntimeDepsWarning();
-  if (runtimeDepsWarning || hierarchyRoleBlock) {
-    const parts = [];
-    if (runtimeDepsWarning) parts.push(`### AI-SDLC Setup Warning\n${runtimeDepsWarning}`);
-    if (hierarchyRoleBlock) parts.push(hierarchyRoleBlock);
+  const parts = [];
+  if (runtimeDepsWarning) parts.push(`### AI-SDLC Setup Warning\n${runtimeDepsWarning}`);
+  const used = parts.length ? Buffer.byteLength(`${parts[0]}\n\n`) : 0;
+  const roleBlock = buildRoleBlock(PREFIX_MAX_BYTES - used);
+  if (roleBlock) parts.push(roleBlock);
+  if (parts.length) {
     const result = {
       hookSpecificOutput: {
         hookEventName: 'SessionStart',
@@ -407,7 +427,7 @@ const prefixText = (extraSections) =>
   renderFixedPrefix(
     buildFixedPrefix({
       resolved: resolvedGovernance,
-      role,
+      role: hierarchyRole ? `${hierarchyRole} (hierarchy); agent-role: ${role}` : role,
       taskId: process.env.AI_SDLC_ACTIVE_TASK_ID || undefined,
       frameExtra: [
         `Goal: ${goal}`,
@@ -437,7 +457,9 @@ let context = '';
 {
   let extra = '';
   if (warnings.length > 0) extra += `\n### Setup Warnings\n${warnings.join('\n')}\n`;
-  if (hierarchyRoleBlock) extra += `\n${hierarchyRoleBlock}\n`;
+  // The block is preceded by one newline; the trailing one is trimmed.
+  const roleBlock = buildRoleBlock(PREFIX_MAX_BYTES - Buffer.byteLength(prefixText(extra)) - 1);
+  if (roleBlock) extra += `\n${roleBlock}\n`;
   context = prefixText(extra).trimEnd();
 }
 

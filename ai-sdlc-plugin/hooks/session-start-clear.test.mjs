@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const { PREFIX_MAX_BYTES } = require('./lib/fixed-prefix.js');
 const {
   buildHierarchyRoleBlock,
   readRosterSessions,
@@ -76,13 +77,14 @@ function runHook(projectDir, source) {
  * real hook runs under Claude Code. The wrapper writes the roster with its own
  * pid in place of the `SELF` placeholder, then spawns the hook.
  */
-function runHookUnderClaude(projectDir, source, sessions) {
+function runHookUnderClaude(projectDir, source, sessions, extraEnv = {}) {
   const out = execFileSync(
     claudeBin,
     [wrapperScript, projectDir, source, JSON.stringify(sessions)],
     {
       encoding: 'utf-8',
       timeout: 20000,
+      env: { ...process.env, ...extraEnv },
     },
   );
   return out.trim() ? JSON.parse(out).hookSpecificOutput.additionalContext : '';
@@ -174,6 +176,74 @@ describe('session-start role block on clear', () => {
     assert.match(ctx, /- Name: executor-beta/);
     assert.doesNotMatch(ctx, /Governance Active/);
     assert.equal(runHook(withoutConfig, 'startup'), '');
+  });
+});
+
+describe('session-start reload path and Frame role (AISDLC-1536)', () => {
+  let project;
+  let env;
+
+  before(() => {
+    project = mkdtempSync(join(tmpdir(), 'ss-clear-budget-'));
+    toolDirs.push(project);
+    mkdirSync(join(project, '.ai-sdlc'), { recursive: true });
+    // A long goal brings the fixed prefix close enough to the budget that a full reload overflows.
+    writeFileSync(
+      join(project, '.ai-sdlc', 'agent-role.yaml'),
+      `role: coding-agent\ngoal: ${'g'.repeat(2500)}\n`,
+    );
+    // A stand-in cli-hierarchy that prints a handoff of more than 30 KB.
+    const handoff = [
+      '<!-- ai-sdlc-handoff:begin -->',
+      'BOARD STATE \u00e9'.repeat(1000),
+      '<!-- ai-sdlc-handoff:end -->',
+      '## RESUME HERE',
+      'RESUME NOTE \u00e9'.repeat(1500),
+    ].join('\n');
+    assert.ok(Buffer.byteLength(handoff) >= 30 * 1024);
+    writeFileSync(
+      join(project, 'cli-hierarchy.mjs'),
+      `process.stdout.write(${JSON.stringify(handoff)});\n`,
+    );
+    env = { PIPELINE_CLI_BIN: project };
+  });
+
+  const run = (role, source) =>
+    runHookUnderClaude(project, source, [entry(role, `${role}-x`, 'SELF')], env);
+
+  for (const role of ['planner', 'executor', 'operator-dispatch']) {
+    it(`keeps the whole output within the budget for ${role}`, () => {
+      for (const source of ['clear', 'compact']) {
+        const ctx = run(role, source);
+        const bytes = Buffer.byteLength(ctx);
+        assert.ok(bytes <= PREFIX_MAX_BYTES, `${role} ${source}: ${bytes} bytes`);
+        assert.match(ctx, /### Session role/);
+        if (role === 'planner') {
+          assert.doesNotMatch(ctx, /### Handoff \(reloaded|BOARD STATE|RESUME NOTE/);
+          assert.match(ctx, /handoff read --role planner.*handoff file: \S+\.md/);
+        } else {
+          assert.ok(ctx.includes(`### Handoff (reloaded after ${source})`));
+          assert.match(ctx, /BOARD STATE/);
+          assert.match(ctx, /handoff condensed/);
+        }
+      }
+    });
+  }
+
+  it('names the hierarchy role in the Frame for a roster session on any source', () => {
+    for (const source of ['startup', 'clear']) {
+      assert.match(
+        run('planner', source),
+        /^Role: planner \(hierarchy\); agent-role: coding-agent$/m,
+      );
+    }
+  });
+
+  it('keeps the agent-role value in the Frame off the roster', () => {
+    writeRoster(project, [entry('planner', 'planner', 999999993)]);
+    for (const source of ['startup', 'clear']) {
+      assert.match(runHook(project, source), /^Role: coding-agent$/m);
+    }
   });
 });
 
