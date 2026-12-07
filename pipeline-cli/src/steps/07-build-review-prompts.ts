@@ -551,9 +551,11 @@ export function stubGeneratedHunks(diff: string, generatedPaths: ReadonlySet<str
       const headerLine = section.split('\n', 1)[0];
       if (!headerLine.startsWith('diff --git ')) return section;
       const header = diffHeaderPaths(headerLine.slice('diff --git '.length));
-      if (!header || !(generatedPaths.has(header.newPath) || generatedPaths.has(header.oldPath))) {
-        return section;
-      }
+      if (!header) return section;
+      // Judge the destination path only (the source for a deletion): a rename from a
+      // generated path to a hand-written one must not hide the new file's content.
+      const judged = header.newPath === '/dev/null' ? header.oldPath : header.newPath;
+      if (!generatedPaths.has(judged)) return section;
       let added = 0;
       let removed = 0;
       let inHunk = false;

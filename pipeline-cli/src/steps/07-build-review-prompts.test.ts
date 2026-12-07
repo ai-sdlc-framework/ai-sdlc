@@ -8,6 +8,7 @@ import {
   buildReviewPrompts,
   parseBinaryNumstat,
   stubBinaryHunks,
+  stubGeneratedHunks,
 } from './07-build-review-prompts.js';
 import { nonceMarkerLiteral } from '../attestation/harness-transcript.js';
 import { cleanupTmpProject, makeTmpProject } from '../__test-helpers/make-task.js';
@@ -1246,6 +1247,18 @@ describe('AISDLC-1510 — generated-file stubs and size limit', () => {
     for (const p of ['pnpm-lock.yaml', 'gen/api.ts', 'src/app.ts']) {
       expect(prompt).toContain(`- ${p}`);
     }
+  });
+
+  it('does not stub a file renamed from a generated path to a hand-written one', () => {
+    const renamed =
+      'diff --git a/gen/client.ts b/src/client.ts\nsimilarity index 80%\nrename from gen/client.ts\nrename to src/client.ts\n--- a/gen/client.ts\n+++ b/src/client.ts\n@@ -1 +1,2 @@\n a\n+backdoor()\n';
+    const out = stubGeneratedHunks(renamed, new Set(['gen/client.ts']));
+    expect(out).toBe(renamed);
+    const deleted =
+      'diff --git a/gen/client.ts b/gen/client.ts\ndeleted file mode 100644\n--- a/gen/client.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-a\n';
+    expect(stubGeneratedHunks(deleted, new Set(['gen/client.ts']))).toContain(
+      'gen/client.ts: generated, +0/-1 lines, not embedded',
+    );
   });
 
   it('refuses a diff still over the limit, naming the largest files', async () => {
