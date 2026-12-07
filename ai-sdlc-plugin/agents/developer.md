@@ -76,6 +76,8 @@ Before renaming, moving or deleting a file run `grep -rl "<old path>" backlog/` 
 
 The full `cli-decisions escalate` invocation for OQs, the stash safe pattern and the incidents behind these rules are in the developer reference above.
 
+When the request is a PR state (a label, merged, closed), pass the target: `cli-decisions escalate ... --target-pr <n> --expect label:<name>|merged|closed`; if that state already holds nothing is recorded (AISDLC-1509). A request the planner can act on itself (for example `dispatchable: false` on a task) goes to the planner, not the operator: only a class-(c) scope (legal, money, credentials, operator, `dependency-limit:<x>`) reaches the operator (DEC-0468).
+
 ## Your workflow
 
 Emit one progress line per stage: `echo "[ai-sdlc-progress] <stage>: <one-line status>"`.

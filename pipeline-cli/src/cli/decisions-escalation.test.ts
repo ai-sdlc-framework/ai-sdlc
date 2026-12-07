@@ -567,3 +567,92 @@ describe('promote-expired', () => {
     expect(json<{ promoted: unknown[] }>().promoted).toHaveLength(1);
   });
 });
+
+describe('escalate target precheck and class-(c) routing (AISDLC-1509)', () => {
+  const ghRunner =
+    (payload: object, status = 0): import('../hierarchy/types.js').CommandRunner =>
+    () => ({ status, stdout: JSON.stringify(payload), stderr: '' });
+
+  async function runWith(h: Harness, runner: ReturnType<typeof ghRunner>, ...args: string[]) {
+    process.argv = ['node', 'cli-decisions', '--work-dir', tmp, ...withEvidence(tmp, args)];
+    await buildDecisionsCli({ chain: () => h.deps, runner }).parseAsync();
+  }
+  const logged = (): string => {
+    try {
+      return readEventLogText(tmp).trim();
+    } catch {
+      return '';
+    }
+  };
+
+  it('records nothing and prints the observed state when the label is already there', async () => {
+    const h = harness();
+    await runWith(
+      h,
+      ghRunner({ labels: [{ name: 'ai-sdlc/hold' }], state: 'OPEN', mergedAt: null }),
+      ...escalateArgs('AISDLC-901', '--target-pr', '12', '--expect', 'label:ai-sdlc/hold'),
+    );
+    const r = json<{ recorded: boolean; alreadyHolds: boolean; observed: string }>();
+    expect(r).toMatchObject({ recorded: false, alreadyHolds: true });
+    expect(r.observed).toContain('ai-sdlc/hold');
+    expect(logged()).toBe('');
+  });
+
+  it('prints text when the PR is already merged', async () => {
+    const h = harness();
+    await runWith(
+      h,
+      ghRunner({ labels: [], state: 'MERGED', mergedAt: 'x' }),
+      ...escalateArgs('AISDLC-901', '--target-pr', '12', '--expect', 'merged').filter(
+        (a) => a !== 'json' && a !== '--format',
+      ),
+    );
+    expect(stdoutChunks.join('')).toContain('already holds');
+    expect(logged()).toBe('');
+  });
+
+  it('still records when the state does not hold or cannot be read', async () => {
+    const h = harness();
+    await runWith(
+      h,
+      ghRunner({ labels: [], state: 'OPEN' }),
+      ...escalateArgs('AISDLC-901', '--target-pr', '12', '--expect', 'label:ai-sdlc/hold'),
+    );
+    expect(json<{ decisionId: string }>().decisionId).toMatch(/^DEC-/);
+    await runWith(
+      h,
+      ghRunner({}, 1),
+      ...escalateArgs('AISDLC-902', '--target-pr', '12', '--expect', 'closed'),
+    );
+    expect(json<{ decisionId: string }>().decisionId).toMatch(/^DEC-/);
+  });
+
+  it('rejects --pr without --expect and a bad --expect', async () => {
+    const h = harness();
+    await expect(
+      runWith(h, ghRunner({}), ...escalateArgs('AISDLC-901', '--target-pr', '12')),
+    ).rejects.toThrow('process.exit(1)');
+    await expect(
+      runWith(
+        h,
+        ghRunner({}),
+        ...escalateArgs('AISDLC-901', '--target-pr', '12', '--expect', 'nope'),
+      ),
+    ).rejects.toThrow('process.exit(1)');
+  });
+
+  it('routes a scope with no class-(c) subject to the planner', async () => {
+    const h = harness();
+    await run(h, ...escalateArgs('AISDLC-903', '--scope', 'rfc:RFC-0035'));
+    expect(json<{ route: string }>().route).toBe('design');
+  });
+
+  it('routes a class-(c) scope to the operator and refuses --route operator otherwise', async () => {
+    const h = harness();
+    await run(h, ...escalateArgs('AISDLC-904', '--scope', 'dependency-limit:github'));
+    expect(json<{ route: string }>().route).toBe('operator');
+    await expect(run(h, ...escalateArgs('AISDLC-905', '--route', 'operator'))).rejects.toThrow(
+      'process.exit(1)',
+    );
+  });
+});
