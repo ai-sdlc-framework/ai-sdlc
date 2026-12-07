@@ -1,0 +1,236 @@
+---
+id: RFC-0063
+title: Flow KPIs with accountable owners instead of hard workflow limits
+status: Draft
+lifecycle: Draft
+author: 'Dominique Legault'
+created: 2026-12-04
+updated: 2026-12-04
+targetSpecVersion: v1alpha1
+requires: []
+assumes: [RFC-0033, RFC-0049, RFC-0050, RFC-0051, RFC-0054, RFC-0058]
+runtimeEvidence: []
+requiresDocs: []
+---
+
+# RFC-0063: Flow KPIs with accountable owners instead of hard workflow limits
+
+**Status:** Draft
+**Lifecycle:** Draft
+**Author:** Dominique Legault
+**Created:** 2026-12-04
+**Updated:** 2026-12-04
+**Target Spec Version:** v1alpha1
+
+> Draft from the operator's direction of 2026-12-04, given in the planner session after
+> DEC-0467 deleted the open-PR limit: "Instead of setting hard limits we instead need to
+> have observability in place along with KPIs that measure performance that the agents are
+> held accountable for, so if the KPI ... increases the responsible agent operator dispatch
+> is held accountable for why that KPI is increasing and takes steps to mitigate it and
+> decrease time it takes for a PR to land." The facts below come from a read-only survey of
+> `main` at 94295e771 on 2026-12-04. The six Open Questions are not resolved here; under
+> DEC-0468 the planner resolves the class (a)/(b) ones with the decision rubric and sends
+> class (c) ones to the operator. DEC-0469 records the operator-dispatch model reversal.
+
+## Summary
+
+The framework handles flow problems with hard limits: the open-PR limit (DEC-0373), its
+ceiling (DEC-0396) and park (AISDLC-1480). In the arcana-website adopter they stopped PRs
+shipping for days, worst with several people on one repository, and DEC-0467 deleted them.
+A limit hides a problem behind a stall; nobody is asked why the queue grew.
+
+This RFC replaces limits with four things: (1) a small set of flow KPIs computed from
+GitHub, the one source every person and checkout shares; (2) a target per KPI, stored in
+committed config; (3) an owner per KPI, a role that must answer for a breach; (4) a breach
+episode record: when a KPI crosses its target the owner records a cause and the mitigation
+it takes, and the episode closes only when the KPI recovers. The headline KPI is time to
+land. The owner of the flow KPIs is operator-dispatch, which gets its model back for this
+work (operator direction 2026-12-04; see OQ-1), while tick, sweep and reconcile stay code.
+
+## Motivation
+
+- **Limits stall instead of explaining.** DEC-0396 records that the ceiling "turned a bug
+  into a stall" twice on 2026-11-07. In arcana, PR #518 sat parked, CLEAN and approved, two
+  days after the PR it made room for merged; 5 of 753 landing records were parked and none
+  was ever unparked (PR hold audit, 2026-12-04).
+- **The data exists but nobody owns it.** `pipeline-cli/src/kpi/pr-throughput.ts`
+  (AISDLC-877) already reports opened vs landed per day and open-to-land latency (median,
+  p90, max), with a "backlog growing" signal (landed/opened below 1.0 two days running).
+  `docs/operations/kpi.md` says it is a manual run, "not wired into" any monitor. No target,
+  no owner, no breach record.
+- **Local state misleads several people.** Landing records, board verdicts, `hold-events.jsonl`
+  and drain-stall records live under `.ai-sdlc/dispatch/`, gitignored (`.gitignore:142`).
+  Each person's checkout sees a different board. A KPI that holds an agent to account must
+  read the same numbers for everyone.
+- **The breach-routing pattern already exists.** Drain-stall (threshold in config, one record
+  per episode, one planner notice) and webhook-health (one operational decision per episode,
+  scope `webhook-health:<since>`, closed on recovery) are the shape a KPI breach needs.
+
+## Goals
+
+1. Time to land, open unmerged task PRs and their age, landing ratio, rework rounds and
+   closed-unmerged are computed on a schedule, from GitHub, identically for every checkout.
+2. Each KPI has a committed target and a named owner role.
+3. A breach opens exactly one episode, notifies the owner once, and stays open until the KPI
+   is back within target; the episode records cause, mitigation actions and recovery time.
+4. The operator sees KPIs, open episodes and owner performance (time to acknowledge, time to
+   recover) in `cli-hierarchy status` and the operator digest without running anything.
+5. No KPI blocks work by itself. A breach never refuses a claim, a merge or a push unless the
+   owner chooses that as a mitigation under OQ-3.
+
+## Non-Goals
+
+- Reintroducing a hard limit under another name.
+- A dashboard product; RFC-0033 stays the periodic report layer. This RFC feeds it.
+- Cost KPIs (RFC-0004, RFC-0050 scorecards) and review-quality KPIs (RFC-0055); they can be
+  added to the same registry later.
+- Automating responses to dependency limits (GitHub quota, runners); those stay
+  operator-only (DEC-0433).
+
+## Proposal
+
+### KPI set (v1)
+
+| KPI | Definition | Source | Direction | Default owner |
+|---|---|---|---|---|
+| `time-to-land` | Task PR opened to merged, p50 and p90 over a rolling 7 days | GitHub PR `createdAt`/`mergedAt` | lower is better | operator-dispatch |
+| `open-task-prs` | Open unmerged task PRs now, and the age of the oldest | GitHub open PR list | lower is better | operator-dispatch |
+| `landing-ratio` | Landed / opened per day, 3-day rolling | `kpi/pr-throughput.ts` | at least 1.0 | operator-dispatch |
+| `rework-rounds` | Rebase, repair and re-entry rounds per landed PR, p90 | GitHub timeline (force-pushes) plus landing history where present | lower is better | operator-dispatch |
+| `time-blocked` | Time a PR spends DIRTY, BEHIND, waiting on CI or waiting on review, per state | GitHub timeline and check runs | lower is better | operator-dispatch |
+| `closed-unmerged` | PRs closed without merge in the window | `kpi/closed-unmerged.ts` | target 0 | planner |
+
+GitHub is the source for every number, so two people's checkouts compute the same value.
+Local landing history only adds detail (e.g. which repair step ran) and never changes a KPI.
+
+### Targets
+
+A committed `.ai-sdlc/kpi.yaml` holds per-KPI `target`, `window`, `owner` and `breachAfter`
+(how long the KPI must stay over target before an episode opens, so one slow PR does not
+page anyone). How defaults are set is OQ-2.
+
+### Breach episodes and accountability
+
+1. The scheduler (the deterministic tick that today runs reconcile) evaluates KPIs every
+   tick, from a cached GitHub snapshot refreshed at most every N minutes (gh call volume is
+   reported, not throttled; see Backward Compatibility).
+2. Over target for `breachAfter` → open one episode: `cli-decisions escalate --route
+   operational --scope kpi:<name>:<since>` with the KPI series, the target and the PRs that
+   drive it (e.g. the five oldest open PRs and the state each is stuck in).
+3. The owner must record, within an acknowledgement window, a **cause** (one of a fixed
+   list: CI red or slow, review backlog, rebase churn, executor capacity, external
+   dependency, task too large, other with text) and the **mitigations** it took or queued.
+4. The episode closes automatically when the KPI is within target for one window, with the
+   recovery time recorded. An episode with no acknowledgement in its window, or that
+   reopens three times in 7 days, escalates to the operator.
+5. The operator digest lists open and closed episodes since the last digest with cause,
+   actions and recovery time; `cli-hierarchy status` prints one `KPI` line per breached KPI.
+
+### Owner performance
+
+Per owner role: episodes opened, median time to acknowledge, median time to recover,
+reopen count. These are the numbers the operator holds the owner to.
+
+### Mitigation catalogue
+
+Mechanical actions the owner can take without a design decision, all of which already exist
+or are small:
+- land and repair before claiming (the existing tick ordering, kept by AISDLC-1502);
+- move the oldest stuck PRs to the front of the repair queue;
+- re-run a flaky required check once (not a dependency-limit workaround);
+- route a review-backlog breach to the planner to split or re-prioritise tasks;
+- slow or pause new claims while the breach lasts (only if OQ-3 allows it).
+
+## Design Details
+
+- **Snapshot store:** OQ-4. The candidate shapes are a committed file updated by a
+  decisions-sync style PR, a GitHub artefact (check run or pinned issue), or per-checkout
+  cache computed from GitHub (same numbers everywhere, nothing committed).
+- **Episode store:** the decision catalog (committed, shared). No new store.
+- **Reuse:** `createPlannerNotifier` (`hierarchy/planner-notify.ts`) for notices; the
+  webhook-health episode code for open/close; `kpi/pr-throughput.ts` for the throughput and
+  latency maths.
+- **Relation to RFC-0057 and RFC-0058:** KPI evaluation is deterministic and runs in the hooks-module tick. Diagnosis and the episode record are model turns in the operator-dispatch session, reversing the model-less host; RFC-0057 (reserved) is re-scoped from "retire the role" to "keep the deterministic loop as code under a role that also has a model".
+
+## Backward Compatibility
+
+Additive. `cli-kpi pr-throughput` keeps working. Adopters without `.ai-sdlc/kpi.yaml` get the
+defaults chosen under OQ-2. The extra GitHub reads per snapshot are reported in the
+`gh calls last hour` status line; if they hit a quota, that is escalated under DEC-0433, not
+throttled in code.
+
+## Alternatives Considered
+
+- **Keep hard limits and tune them.** Rejected by DEC-0467.
+- **Report-only KPIs with no owner.** That is today's `cli-kpi`; nobody runs it, nothing
+  changes.
+- **Make every agent accountable for every KPI.** Diffuses responsibility; one owner per KPI.
+
+## Implementation Plan
+
+1. **Measure:** KPI registry and GitHub snapshot; `cli-kpi status` and the `status` line; no
+   targets yet. Gives a baseline.
+2. **Target and episode:** `.ai-sdlc/kpi.yaml`, breach detection, episode open/close through
+   the decision catalog, planner/owner notice.
+3. **Accountability:** acknowledgement window, cause list, mitigation record, owner
+   performance in the digest.
+4. **Mitigations:** the catalogue actions the OQ-3 answer allows.
+
+Phase 1 should land before or with AISDLC-1502, so the open-PR backlog is visible the day
+the limit goes.
+
+## Open Questions
+
+### OQ-1: When operator-dispatch's model is woken, and what it may do on its own
+
+Operator direction (2026-12-04, planner session): operator-dispatch is the accountable owner
+of the flow KPIs and has a model. "I never designed operator dispatch to have no model ...
+the framework decided that everything it was doing was deterministic and decided to turn off
+the model ... that's not the case yet because the work it needs to do isn't complete."
+This reverses the model-less host (AISDLC-1035, #1957), RFC-0058 OQ-6 ("model-less dispatch
+session hosts the RFC-0057 scheduler") and the premise of RFC-0056 OQ-5 / reserved RFC-0057;
+the reversal needs its own decision record before this RFC is signed off. The tick, sweep
+and reconcile stay deterministic code in the hooks module; the model is added for the work
+code cannot do: diagnosing a breach, choosing mitigations, writing the episode record.
+Open: (a) the model is woken only by a breach episode (and a reopened one); (b) also on a
+fixed cadence for a short KPI review even with no breach; (c) also for every PR the
+reconciler would today route to the planner, so dispatch absorbs flow problems before the
+planner sees them. Also open under this OQ: which mitigations dispatch may take without the
+planner (the catalogue below, OQ-3) and the model it runs (today's frontmatter pins
+`model: sonnet`).
+
+### OQ-2: How targets are set
+
+(a) Fixed defaults in code (e.g. time-to-land p90 under 24 h, landing ratio at least 1.0);
+(b) derived from the repository's own baseline (e.g. the last 30 days' p90) and tightened
+over time; (c) no default: an adopter must set targets before episodes open.
+
+### OQ-3: May a breach slow or pause new claims
+
+A pause on breach is a soft limit. Options: (a) never; mitigations only accelerate landing;
+(b) the owner may choose a pause as a recorded mitigation, never automatic; (c) automatic
+pause while `open-task-prs` or `time-to-land` is breached.
+
+### OQ-4: Where KPI snapshots live for several people on one repository
+
+(a) Each checkout computes from GitHub, nothing shared but the numbers agree; (b) a
+committed snapshot file updated by a bot PR; (c) a GitHub surface (pinned issue or check run)
+that every checkout reads.
+
+### OQ-5: The operator-facing surface
+
+(a) `status` line plus operator digest only; (b) also a GitHub issue per episode;
+(c) also the RFC-0033 periodic report.
+
+### OQ-6: Which direction of "throughput" is the breach
+
+The operator's direction said "if the KPI PR throughput increases". Throughput (PRs landed
+per day) rising is good; the draft assumes the intended signal is the open-PR backlog or
+time to land rising, or landing ratio falling below 1.0. Confirm.
+
+## References
+
+- DEC-0467 (delete the open-PR limit and park), DEC-0373, DEC-0396, DEC-0433, DEC-0048.
+- AISDLC-877 (`kpi/pr-throughput.ts`), AISDLC-831 (`kpi/closed-unmerged.ts`), AISDLC-1502.
+- `docs/operations/kpi.md`, `spec/metrics.md`.
+- RFC-0033, RFC-0049, RFC-0050, RFC-0054, RFC-0056, RFC-0057 (reserved), RFC-0058.
