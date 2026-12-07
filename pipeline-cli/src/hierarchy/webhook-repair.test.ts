@@ -296,12 +296,18 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     expect(redactSecrets('--secret=zzz x', [])).toBe('--secret=[redacted] x');
   });
 
+  const ORPHAN = {
+    id: 7,
+    name: 'cli',
+    config: { url: 'https://webhook-forwarder.github.com/hook' },
+    last_response: { code: 404 },
+  };
   const withHooks = (s: ReturnType<typeof setup>): void => {
     const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
     (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) => {
       if (f === 'gh' && a[0] === 'api' && a[1]?.endsWith('/hooks')) {
         s.calls.push([f, a]);
-        return { status: 0, stdout: JSON.stringify([{ id: 7, name: 'cli' }]), stderr: '' };
+        return { status: 0, stdout: JSON.stringify([ORPHAN]), stderr: '' };
       }
       return base(f, a);
     };
@@ -322,6 +328,34 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     expect(deletes(s.calls)).toBeGreaterThan(-1);
     expect(deletes(s.calls)).toBeLessThan(kickIdx(s.calls));
     expect(r.detail).toContain('1 stale cli hook');
+  });
+
+  it('leaves a foreign or 2xx cli hook alone and a failing forwarder is eligible (AISDLC-1516)', () => {
+    const s = setup({ plist: 'current' });
+    const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
+    (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) =>
+      f === 'gh' && a[0] === 'api' && a[1]?.endsWith('/hooks')
+        ? {
+            status: 0,
+            stdout: JSON.stringify([
+              {
+                id: 1,
+                name: 'web',
+                config: { url: 'https://x.example' },
+                last_response: { code: 500 },
+              },
+              { ...ORPHAN, id: 2, last_response: { code: 200 } },
+              { ...ORPHAN, id: 3, config: { url: 'https://other.example' } },
+            ]),
+            stderr: '',
+          }
+        : base(f, a);
+    makeWebhookRepair(s.deps).run();
+    expect(deletes(s.calls)).toBe(-1);
+    const h = reading({});
+    h.class = 'down';
+    h.signals.forwarderFailing = true;
+    expect(makeWebhookRepair(s.deps, 'darwin').eligible(h)).toBe(true);
   });
 
   it('after a websocket close 1006 the restart is preceded by hook cleanup (AC3)', () => {

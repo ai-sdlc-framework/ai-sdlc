@@ -19,6 +19,7 @@ import {
   forwarderAgentAlive,
   forwarderEventsStale,
   forwarderLabel,
+  forwarderLogFailing,
   forwarderPersistence,
   installForwarder,
   LEGACY_FORWARDER_LABEL,
@@ -276,6 +277,8 @@ export interface WebhookSignals {
   quiet: boolean;
   forwarder: 'alive' | 'dead' | 'none' | 'unknown';
   feed: WebhookFeed['kind'];
+  /** The forwarder log shows it failing (HTTP 422 Hook already exists) now (AISDLC-1516). */
+  forwarderFailing?: boolean;
   /** Hook delivery status from GitHub, when one `gh api` call reached it. */
   hookDelivery?: 'ok' | 'failing';
   /** Deliveries refused for a bad signature since the last accepted event (AISDLC-1285). */
@@ -473,6 +476,11 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
     cls = 'unverified';
     reasons.push('no event has been delivered yet, so the feed is unverified');
   }
+  if (receiver && forwarder !== 'none' && forwarderLogFailing(deps)) {
+    signals.forwarderFailing = true;
+    cls = 'down';
+    reasons.push('the forwarder keeps failing: HTTP 422 Hook already exists on the repository');
+  }
   const refused = readRefused(deps.boardDir);
   if (refused && Date.parse(refused.at) > newest) {
     signals.refusedDeliveries = refused.count;
@@ -531,7 +539,7 @@ export function formatWebhookStatus(w: WebhookStatus, health?: WebhookHealth): s
   }
   const h = health;
   return h
-    ? `webhook: ${h.class} (port ${w.port}, repo ${h.repo ?? 'unknown'}, last event ${ageText(h.signals.lastEventAgeMin)}, feed ${h.signals.feed}, target ${webhookTargetUrl(w.port)})`
+    ? `webhook: ${h.class}${h.signals.forwarderFailing ? ' [forwarder failing]' : ''} (port ${w.port}, repo ${h.repo ?? 'unknown'}, last event ${ageText(h.signals.lastEventAgeMin)}, feed ${h.signals.feed}, target ${webhookTargetUrl(w.port)})`
     : `webhook: running (port ${w.port}, target ${webhookTargetUrl(w.port)}, health not read)`;
 }
 
