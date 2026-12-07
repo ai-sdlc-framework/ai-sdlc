@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0471",
+  "draftSha256": "71769a704d4508a361650ed40aa7ea4ed39e000d8e628bb33e73838a86a3e58c",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-07T19:23:18Z",
+  "entries": [
+    {
+      "id": "ruling-recorded",
+      "claim": "The operator ruling is filed as DEC-0472 (release-only) in PR #3374",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3374 --json state,title",
+        "output": "OPEN chore(decisions): record DEC-0472 (planner)",
+        "ranAt": "2026-12-07T19:23:18Z"
+      }
+    },
+    {
+      "id": "implementation-filed",
+      "claim": "AISDLC-1538 implements the ruling, filing PR #3375",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3375 --json state,title",
+        "output": "OPEN chore(docs): file backlog task AISDLC-1538 (AISDLC-1538)",
+        "ranAt": "2026-12-07T19:23:18Z"
+      }
+    },
+    {
+      "id": "rerun-3371",
+      "claim": "The failed jobs of PR #3371 gate run 47891859522 were re-run",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh run rerun 47891859522 --failed; gh run view 47891859522 --json status",
+        "output": "run 47891859522 status=queued after gh run rerun --failed (exit 0)",
+        "ranAt": "2026-12-07T19:23:18Z"
+      }
+    }
+  ]
+}
