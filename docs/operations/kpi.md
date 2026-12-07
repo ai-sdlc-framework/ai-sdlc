@@ -24,6 +24,70 @@ Per snapshot refresh the tick appends one sample (`at`, `count`, `oldestAgeMs`) 
 
 `node pipeline-cli/bin/cli-kpi.mjs status [--format text|json] [--board-dir <dir>]` prints every KPI with its current value and window. `pr-throughput` is unchanged.
 
+## Targets and breach episodes (RFC-0063 phase 2, AISDLC-1532)
+
+### The targets file
+
+`.ai-sdlc/kpi.yaml` is committed. Schema: [`kpi-config.v1.schema.json`](../../spec/schemas/kpi-config.v1.schema.json). Loader: `pipeline-cli/src/kpi/targets.ts`.
+
+```yaml
+apiVersion: ai-sdlc.io/v1alpha1
+kind: KpiConfig
+metadata:
+  name: kpi
+spec:
+  time-to-land: { target: 5.6, window: 7d, owner: operator-dispatch, breachAfter: 24h } # p90 hours
+  open-task-prs:
+    target: { count: 12, oldestAgeHours: 96 }
+    window: 24h
+    owner: operator-dispatch
+    breachAfter: 24h
+  landing-ratio: { target: 1, window: 3d, owner: operator-dispatch, breachAfter: 48h }
+  closed-unmerged: { target: 0, window: 7d, owner: planner, breachAfter: 24h }
+```
+
+| Field | Meaning |
+|---|---|
+| `target` | The limit of the KPI: p90 hours, `{count, oldestAgeHours}`, or the ratio floor. |
+| `window` | How long the KPI must stay within target before its episode closes. It does not change how the KPI is measured. |
+| `owner` | `operator-dispatch` or `planner`. |
+| `breachAfter` | How long the KPI must stay past target before an episode opens. |
+
+Durations are `<n>m`, `<n>h` or `<n>d`. A KPI that is not listed has no target. An invalid file is reported with the failing key (tick progress line once per distinct error, and `cli-kpi status`) and no episode is evaluated.
+
+### Seeding
+
+`node pipeline-cli/bin/cli-kpi.mjs seed-targets [--dir <dir>] [--board-dir <dir>]` writes the file once, from one `gh pr list --state all` call. Review and commit the result. It refuses to overwrite an existing file, and nothing re-derives a target afterwards: changing one is a committed edit.
+
+- `time-to-land`: twice the p90 of task PRs merged in the last 30 days.
+- `open-task-prs`: twice the 30-day peaks of count and oldest age, from `open-task-pr-history.jsonl`. With no peak in the history no target is written. The command prints how many days the samples cover.
+- `landing-ratio` 1.0 and `closed-unmerged` 0, fixed.
+- Fewer than 20 landed task PRs in the 30 days: `time-to-land` 24 h, `landing-ratio` 1.0, `closed-unmerged` 0, and no `open-task-prs` target.
+
+With no `kpi.yaml` no episode opens and `cli-kpi status` says targets are not set.
+
+### What is a breach
+
+| KPI | Past target when |
+|---|---|
+| `time-to-land` | the 7-day p90 is above `target` |
+| `open-task-prs` | the open count is above `target.count`, or the oldest age above `target.oldestAgeHours` |
+| `landing-ratio` | landed / opened task PRs over the rolling 3 days is below `target` (1.0 when seeded) |
+
+PRs landed per day never breaches. `closed-unmerged` carries a target but opens no episode. A reading with no data (no landed PRs for the p90, no opened PRs for the ratio) moves neither timer. The tick evaluates only when it read the PR list. Timers are per checkout (`<board>/kpi-breach.json`), counted from the first reading on one side of the target with no reading on the other side since.
+
+### The episode record
+
+A breach that lasts `breachAfter` opens one decision record (`pipeline-cli/src/kpi/episode.ts`): scope `kpi:<name>`, operational route, not parked. The body holds the target, a series of readings (one per hour, at most 48) and the driving PRs: the five oldest open task PRs with their state (DIRTY, BEHIND, CI, REVIEW or DRAFT) and, for `time-to-land`, the five slowest landed ones.
+
+- One open record per KPI. Before opening, the tick fetches and reads `origin/main` and `ai-sdlc/decisions-sync` and reuses an open record. If the fetch fails it opens nothing and retries.
+- When two records are open for one KPI, the newer is closed (`superseded`) as a duplicate of the older.
+- Within target for `window`, the record is answered with option `recovered`; the rationale holds the recovery time and the hours since the episode opened.
+- A later breach opens a new record whose `contextRef` and body name the closed one as a reopen.
+- No KPI blocks work: an episode never refuses a claim, a merge or a push, and sets no hold.
+
+With the Decision Catalog turned off (`AI_SDLC_DECISION_CATALOG=off`) no episode is evaluated.
+
 ## PR throughput
 
 Command: `node pipeline-cli/bin/cli-kpi.mjs pr-throughput [--since <date>] [--days N] [--json] [--no-write]` (AISDLC-877). One `gh pr list --state all` call, cached per UTC day in `.ai-sdlc/kpi/` (reruns inside a day make no API call). No model calls. The `pr-throughput` page refresh is a manual run (the flow KPIs below are computed on the dispatch tick); it is not wired into `main-health-monitor.yml` because a daily page-refresh commit does not fit the record-PR fast lane. The command prints one summary line suitable for the operator digest.
@@ -37,7 +101,7 @@ Command: `node pipeline-cli/bin/cli-kpi.mjs pr-throughput [--since <date>] [--da
 
 ### Backlog growing signal
 
-A landed/opened ratio below 1.0 for two consecutive days means PR production is outpacing merges: the backlog is growing.
+A landed/opened ratio below 1.0 for two consecutive days means PR production is outpacing merges: the backlog is growing. The breach rule that acts on the ratio is under "What is a breach" above.
 
 <!-- pr-throughput:begin -->
 Run the command to populate this table.

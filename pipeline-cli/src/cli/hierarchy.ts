@@ -1934,6 +1934,7 @@ export async function runHierarchyCli(
             repair: makeWebhookRepair(deps),
             ...(isDecisionCatalogEnabled() ? catalogWebhookEscalation(repoRoot) : {}),
           },
+          ...(isDecisionCatalogEnabled() ? { kpiEpisodes: { workDir: repoRoot } } : {}),
           ...(isDecisionCatalogEnabled()
             ? {
                 reviewTurnBudget: () =>

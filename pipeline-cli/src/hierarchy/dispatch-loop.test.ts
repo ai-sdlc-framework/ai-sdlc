@@ -787,6 +787,23 @@ describe('reports for the planner', () => {
     expect(result.closedUnmerged).toBeUndefined();
   });
 
+  it('evaluates KPI episodes only with the PR list in hand (AISDLC-1532)', async () => {
+    mkdirSync(path.join(tmp, '.ai-sdlc'), { recursive: true });
+    writeFileSync(path.join(tmp, '.ai-sdlc', 'kpi.yaml'), 'spec: { bogus: {} }\n');
+    writeFileSync(
+      path.join(board, 'pr-snapshot.json'),
+      JSON.stringify({ fetchedAt: new Date(clock).toISOString(), prs: [] }),
+    );
+    const kpiEpisodes = { workDir: tmp };
+    const unread = await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => undefined }));
+    expect(unread.reports).toEqual([]);
+    clock += 10 * 60_000;
+    const read = await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => [] }));
+    expect(read.reports.map((r) => r.text)).toEqual([
+      expect.stringContaining('kpi targets invalid'),
+    ]);
+  });
+
   it('sends nothing when the board is empty', async () => {
     expect((await runDispatchTick(deps())).reports).toEqual([]);
   });
