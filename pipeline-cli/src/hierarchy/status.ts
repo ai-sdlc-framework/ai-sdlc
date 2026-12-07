@@ -606,7 +606,6 @@ export function rotationOverdue(
   return { since: since!, ageSec: Math.round((nowMs - sinceMs) / 1000) };
 }
 
-/** Render the status result as a plain-text table. */
 /** Human age such as `5m` or `2h10m` for a dynamic executor's `startedAt`. */
 export function formatAge(startedAt: string, nowMs: number): string {
   const ms = nowMs - Date.parse(startedAt);
@@ -620,7 +619,15 @@ function stateLabel(r: StatusRow): string {
   return r.finishedNotStopped ? 'finished, not stopped' : r.state;
 }
 
-export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): string[] {
+/**
+ * Render the status result as a plain-text table. Unbriefed and held tasks and the `gh` callers
+ * are counted; `ids` lists every one of them (AISDLC-1537).
+ */
+export function formatStatus(
+  result: StatusResult,
+  nowMs: number = Number.NaN,
+  { ids = false }: { ids?: boolean } = {},
+): string[] {
   const dynamicLines = result.rows
     .filter((r) => r.entry.taskId !== undefined)
     .map(
@@ -647,17 +654,23 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
     ...(result.modelFallback ? [result.modelFallback] : []),
     ...(result.executorCap ? [formatExecutorCap(result.executorCap)] : []),
   ];
-  const unbriefed = result.unbriefed?.length
-    ? [
-        `unbriefed (dispatchable, on no brief, not on the board): ${result.unbriefed.join(', ')}; write a brief with \`cli-hierarchy brief --tasks <id,...>\``,
-      ]
-    : [];
-  if (result.unbriefedWaiting?.length) {
+  const readyCount = result.unbriefed?.length ?? 0;
+  const waitingCount = result.unbriefedWaiting?.length ?? 0;
+  const unbriefed = !ids
+    ? readyCount + waitingCount > 0
+      ? [`${readyCount} unbriefed, ${waitingCount} waiting (--ids lists them)`]
+      : []
+    : result.unbriefed?.length
+      ? [
+          `unbriefed (dispatchable, on no brief, not on the board): ${result.unbriefed.join(', ')}; write a brief with \`cli-hierarchy brief --tasks <id,...>\``,
+        ]
+      : [];
+  if (ids && result.unbriefedWaiting?.length) {
     unbriefed.push(
       `unbriefed, waiting (a brief would queue them held): ${result.unbriefedWaiting.map(formatWaiting).join('; ')}`,
     );
   }
-  const ghLines = formatGhCalls(result);
+  const ghLines = formatGhCalls(result, ids);
   const stallLines = result.drainStall
     ? [
         `drain-stall: open since ${result.drainStall.since}, stalled stage ${result.drainStall.stage}, ${result.drainStall.eligible} eligible queued, idle ${result.drainStall.idleExecutors.join(', ')}`,
@@ -687,9 +700,13 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
     (r) =>
       `held for planner: PR #${r.pr} waiting ${formatAge(new Date(0).toISOString(), r.waitMs)} (${r.reason})`,
   );
-  const heldLines = (result.held ?? []).map(
-    (h) => `held: ${h.taskId} (waits on ${h.dependency}) [${h.class}]`,
-  );
+  // One row per task and dependency, so the count is of distinct tasks.
+  const heldTasks = new Set((result.held ?? []).map((h) => h.taskId)).size;
+  const heldLines = ids
+    ? (result.held ?? []).map((h) => `held: ${h.taskId} (waits on ${h.dependency}) [${h.class}]`)
+    : heldTasks > 0
+      ? [`held: ${heldTasks} tasks waiting on dependencies (--ids lists them)`]
+      : [];
   const waitingLines = (result.waiting ?? []).map(
     (w) => `waiting: ${w.taskId}: usage limit, resumes after ${w.resumeAfter}`,
   );
@@ -827,15 +844,20 @@ export function formatStatus(result: StatusResult, nowMs: number = Number.NaN): 
   ];
 }
 
-function formatGhCalls(result: StatusResult): string[] {
+/** Callers the default `gh calls` line names before `N more`. */
+const GH_CALLERS_SHOWN = 3;
+
+function formatGhCalls(result: StatusResult, ids: boolean): string[] {
   if (!result.ghCallsPerHour && !result.quota) return [];
   const calls = result.ghCallsPerHour;
-  const per = calls
-    ? Object.entries(calls)
-        .sort(([, a], [, b]) => b - a)
-        .map(([s, n]) => `${s} ${n}`)
-        .join(', ')
-    : 'none';
+  let per = 'none';
+  if (calls) {
+    const sorted = Object.entries(calls).sort(([, a], [, b]) => b - a);
+    const shown = (ids ? sorted : sorted.slice(0, GH_CALLERS_SHOWN)).map(([s, n]) => `${s} ${n}`);
+    if (sorted.length > shown.length) shown.push(`${sorted.length - shown.length} more`);
+    const total = sorted.reduce((sum, [, n]) => sum + n, 0);
+    per = `${ids ? '' : `${total} total: `}${shown.join(', ')}`;
+  }
   const q = result.quota;
   const quota = q
     ? `remaining core ${q.core ?? '?'}, graphql ${q.graphql ?? '?'}`

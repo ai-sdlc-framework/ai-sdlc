@@ -7,7 +7,7 @@
  *     [--executor-model <m>] [--no-planner] [--attach] [--no-vscode-tasks]` — start the planner, the
  *     dispatch session and up to five executors, each in its own detached tmux
  *     session named after the agent, and write the roster. Idempotent.
- *   - `status [--json]` — the roster with each session's live state, whether a
+ *   - `status [--json] [--ids]` — the roster with each session's live state, whether a
  *     client is attached, and the board's inflight task.
  *   - `stall-notice [--minutes <n>]` — one notification and one digest line when queued work has
  *     not moved for n minutes (default 45); never relaunches or messages a session.
@@ -18,7 +18,8 @@
  *   - `brief --tasks <id,...> | --rfc <RFC-NNNN> [--out <path>] [--force] [--notify]` —
  *     write a dispatch brief from task metadata and optionally tell the dispatch
  *     session about it.
- *   - `brief-status` — print each brief on the board with its done and total task counts.
+ *   - `brief-status [--all]` — print each unfinished brief on the board with its done and total
+ *     task counts; `--all` includes the finished ones.
  *   - `down [--role <name-or-role>]` — end sessions, return their inflight
  *     manifests to `queue/`, close their windows, update the roster.
  *   - `restart <name>|--all [--after-task] [--wait <sec>]` — stop and start one session (an
@@ -309,7 +310,7 @@ Commands:
   attach     Show one agent in this terminal: attach <name>
   terminals  Generate editor terminal tasks, one per agent (terminals --vscode)
   brief      Generate a dispatch brief (waves, sequence groups) from task metadata
-  brief-status  Show each brief's done and total task counts
+  brief-status  Show each unfinished brief's done and total task counts (--all includes finished ones)
   sweep-worktrees  Remove merged, closed, no-PR and stale worktrees (branches are never deleted); --dry-run lists only
   down       Stop sessions and return their inflight manifests to the queue
   clear      Empty an executor's context between tasks and restart its loop
@@ -372,6 +373,7 @@ Options for up:
 
 Options for status:
   --json                   Print machine-readable output
+  --ids                    List unbriefed and held task ids and every gh caller (default: counts)
   --check                  Exit 1 when a failed verdict has been in no terminal state longer than stuckAfterMinutes
 
 Options for stall-notice:
@@ -1063,7 +1065,8 @@ export async function runHierarchyCli(
             }),
           );
         } else {
-          for (const line of formatStatus(result, deps.now().getTime())) deps.log(line);
+          const view = { ids: flags.ids === 'true' };
+          for (const line of formatStatus(result, deps.now().getTime(), view)) deps.log(line);
           for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
           for (const line of formatWatchdogStatus(deps.boardDir, deps.now())) deps.log(line);
           for (const line of formatScheduledRestartStatus(
@@ -1224,7 +1227,9 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'brief-status': {
-        for (const line of formatBriefStatus(briefStatus(deps.boardDir))) deps.log(line);
+        // `--json` has no JSON form here and keeps printing every brief (AISDLC-1537).
+        const all = flags.all === 'true' || flags.json === 'true';
+        for (const line of formatBriefStatus(briefStatus(deps.boardDir), { all })) deps.log(line);
         return 0;
       }
       case 'down': {
