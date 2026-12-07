@@ -245,6 +245,33 @@ function fixtures(): void {
 }
 
 describe('a run', () => {
+  it('does not report a verdict the host already handled', () => {
+    write('done/AISDLC-9020.verdict.json', {
+      taskId: 'AISDLC-9020',
+      outcome: 'success',
+      completedAt: OLD,
+    });
+    write('failed/AISDLC-9021.verdict.json', {
+      taskId: 'AISDLC-9021',
+      outcome: 'failure',
+      completedAt: OLD,
+    });
+    write('failed/AISDLC-9022.verdict.json', {
+      taskId: 'AISDLC-9022',
+      outcome: 'failure',
+      completedAt: OLD,
+    });
+    write('operator-dispatch.state.json', {
+      schemaVersion: 'v1',
+      ingested: {},
+      rejected: {},
+      handled: [`done:AISDLC-9020:${OLD}`, `failed:AISDLC-9021:${OLD}`],
+    });
+    const report = runWatchdog(board, deps);
+    const row = report.rows.find((r) => r.id === 'verdict-to-dispatch')!;
+    expect(row.pending.map((i) => i.id)).toEqual(['failed/AISDLC-9022']);
+  });
+
   it('reports each fixture pending and as a gap past 90 seconds', () => {
     fixtures();
     // the brief file is older than the limit

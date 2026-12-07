@@ -279,8 +279,12 @@ function failedHandled(ctx: WatchdogContext): PendingItem[] {
 /** Verdict to dispatch: a verdict still on the board that the host has not consumed. */
 export function readVerdictToDispatch(ctx: WatchdogContext): PendingItem[] {
   const taken = new Set(failedHandled(ctx).map((i) => i.id));
+  // The host records a consumed verdict as `<state>:<task>:<completedAt>`; done/ and failed/
+  // keep the file as an archive, so a handled verdict is not pending.
+  const handled = new Set(readLoopState(ctx.boardDir).handled);
   return (
     verdictFiles(ctx.boardDir)
+      .filter((v) => !handled.has(`${v.sub}:${v.taskId}:${v.verdict.completedAt}`))
       .filter((v) => !(v.sub === 'failed' && taken.has(v.taskId)))
       // an iterate-needed verdict waits for the resume signal, not for dispatch
       .filter((v) => v.verdict.outcome !== 'iterate-needed')
