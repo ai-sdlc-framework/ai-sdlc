@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "ref": "macos-release-gate",
+  "draftSha256": "65d0c31bbcb5e62f5e08dcd295a6b53d997e1af4e1f49652e7841262f7a619b5",
+  "researchedBy": "ai-sdlc-planner (Explore subagent research, re-run by planner)",
+  "researchedAt": "2026-12-07T19:15:20Z",
+  "entries": [
+    {
+      "id": "branch-protection",
+      "claim": "Branch protection on main requires only ai-sdlc/pr-ready and Backlog Drift; the macOS job is not a direct required context",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/branches/main/protection/required_status_checks --jq .contexts",
+        "output": "Backlog Drift, ai-sdlc/pr-ready",
+        "ranAt": "2026-12-07T19:15:20Z"
+      }
+    },
+    {
+      "id": "job-definition",
+      "claim": "pipeline-cli-macos runs on macos-latest for non-draft code PRs touching pipeline-cli/**",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 387,391p .github/workflows/ai-sdlc-gate.yml",
+        "output": " pipeline-cli-macos: name: pipeline-cli tests (macOS) needs: detect if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.pipeline_cli == 'true' && needs.detect.outputs.docs_only != 'true' && needs.detect.outputs.records_only != 'true' runs-on: macos-latest ",
+        "ranAt": "2026-12-07T19:15:20Z"
+      }
+    },
+    {
+      "id": "rollup",
+      "claim": "pipeline-cli-macos is in pr-ready needs and in allowed-skips, so a skip passes the rollup and a cancel fails it",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -n pipeline-cli-macos .github/workflows/ai-sdlc-gate.yml",
+        "output": "246:      # AISDLC-1021: drives the pipeline-cli-macos job (executors run macOS). 387:  pipeline-cli-macos: 1461:        pipeline-cli-macos, 1521:            pipeline-cli-macos, ",
+        "ranAt": "2026-12-07T19:15:20Z"
+      }
+    },
+    {
+      "id": "precedent",
+      "claim": "DEC-0464 and DEC-0466 were both answered rerun by the operator",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep chosenOptionId .ai-sdlc/_decisions/events/*DEC-046[46]__operator-answered*",
+        "output": "DEC-0466=rerun DEC-0464=rerun ",
+        "ranAt": "2026-12-07T19:15:20Z"
+      }
+    },
+    {
+      "id": "third-occurrence",
+      "claim": "On PR #3371 the macOS job was cancelled after no runner was acquired",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh run view 47891859522 --json jobs",
+        "output": "pipeline-cli tests (macOS)=cancelled",
+        "ranAt": "2026-12-07T19:15:20Z"
+      }
+    },
+    {
+      "id": "release-merge",
+      "claim": "The release merge checks the branch-protection required contexts, so it sees macOS only through pr-ready",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -n required pipeline-cli/src/governance/release-merge.ts",
+        "output": "67:  fetchRequiredChecks, 869:  const required = await fetchRequiredChecks(opts.prNumber, opts.repoSlug, opts.runner, opts.cwd); 895:    requiredChecks: checks, ",
+        "ranAt": "2026-12-07T19:15:20Z"
+      }
+    }
+  ]
+}
