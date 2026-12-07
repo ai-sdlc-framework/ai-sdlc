@@ -113,6 +113,8 @@ node pipeline-cli/bin/cli-decisions.mjs escalate \
   --format json
 ```
 
+For a PR-state request add `--target-pr <n> --expect label:<name>|merged|closed`: when that state already holds the escalation is not recorded and the observed state is printed (AISDLC-1509). Scopes other than class (c) (`legal`, `money`, `credentials`, `operator`, `dependency-limit:<x>`) route to the planner (`design`), so a request the planner can act on (such as `dispatchable: false`) never reaches the operator.
+
 Step B: return `prUrl: null` with `notes` naming the RFC, the OQ number, the decision id just created and the options.
 
 Never write `**Resolution:**`, `RESOLVED:` or a check-mark RESOLVED marker yourself; resolution is the planner's (class a/b, DEC-0468) or the operator's (class c), never yours; your escalation routes to the planner (AISDLC-271 / RFC-0031: an agent decided an entire RFC's OQs inline). A genuinely non-blocking OQ gets a documented assumption in the PR body and no `cli-decisions escalate` (the catalog is for blockers only). `cli-decisions show <id>` gives the operator full context and `cli-decisions answer <id> <optionId> --by <who> --rationale "<why>"` resolves it; see [RFC-0035](../../spec/rfcs/RFC-0035-decision-catalog-operator-routing.md) and [dispatched-session-decisions.md](./dispatched-session-decisions.md).

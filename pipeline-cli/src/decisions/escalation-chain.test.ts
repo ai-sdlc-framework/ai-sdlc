@@ -307,7 +307,7 @@ describe('routing-changed validation', () => {
     expect(
       validateDecisionEvent({
         ...base,
-        escalation: { route: 'operator', taskId: 'T-1', parked: false },
+        escalation: { route: 'framework', taskId: 'T-1', parked: false },
       }),
     ).toMatch(/escalation/);
     expect(validateDecisionEvent({ ...base, escalation: { route: 'design' } })).toMatch(

@@ -149,6 +149,13 @@ import {
 import { classifyHumanAttention, fetchHumanAttentionPrs } from '../hierarchy/human-attention.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
 import { createSystemRunner } from '../hierarchy/system-runner.js';
+import type { CommandRunner } from '../hierarchy/types.js';
+import {
+  defaultRouteForScope,
+  isClassCScope,
+  parseExpectation,
+  precheckPrState,
+} from '../decisions/escalation-precheck.js';
 import { renderOperatorDigestMarkdown, runOperatorDigest } from '../decisions/operator-digest.js';
 import { digestReviewLine, reviewDigestEntry } from '../decisions/digest-delivery.js';
 import {
@@ -722,6 +729,8 @@ function gatherAddInputsFromFlags(argv: Record<string, unknown>): AddInputs {
 export interface DecisionsCliDeps {
   /** Builds the escalation-chain collaborators (roster, identity, messaging, events, board). */
   chain?: (workDir: string) => ChainDeps;
+  /** Runs `gh` for the escalate target precheck (AISDLC-1509). */
+  runner?: CommandRunner;
 }
 
 /** AISDLC-1388: refusal for `add --file` without `--pr`. */
@@ -1384,6 +1393,16 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             describe:
               'Tier that answers first: operational (sequencing, environment, retries) or design (RFC interpretation, scope, conflicting instructions). Defaults to design. Giving --route also notifies the receiving tier.',
           })
+          .option('target-pr', {
+            type: 'number',
+            describe:
+              'AISDLC-1509 — PR number the request is about; with --expect, nothing is recorded when the expected state already holds.',
+          })
+          .option('expect', {
+            type: 'string',
+            describe:
+              'AISDLC-1509 — state the escalation asks for: label:<name>, merged or closed (needs --target-pr).',
+          })
           .option('park', {
             type: 'boolean',
             default: false,
@@ -1447,11 +1466,50 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const resumeBlock = `taskId: ${taskId}\nsourceWorktree: ${sourceWorktree}`;
         const body = userBody ? `${resumeBlock}\n\n${userBody}` : resumeBlock;
 
-        const route: EscalationRoute = (argv.route as EscalationRoute | undefined) ?? 'design';
+        // AISDLC-1509: drop an escalation whose requested PR state already holds.
+        const prNum = typeof argv['target-pr'] === 'number' ? argv['target-pr'] : undefined;
+        const expectRaw = typeof argv.expect === 'string' ? argv.expect : undefined;
+        if ((prNum === undefined) !== (expectRaw === undefined)) {
+          fail('--target-pr and --expect go together');
+        }
+        if (prNum !== undefined && expectRaw !== undefined) {
+          let expectation;
+          try {
+            expectation = parseExpectation(expectRaw);
+          } catch (err) {
+            fail((err as Error).message);
+          }
+          const check = precheckPrState(
+            cliDeps.runner ?? createSystemRunner(),
+            prNum,
+            expectation,
+            workDir,
+          );
+          if (check.alreadyHolds) {
+            if (String(argv.format) === 'json') {
+              emit({ ok: true, recorded: false, alreadyHolds: true, observed: check.observed });
+            } else {
+              emitText(
+                `[cli-decisions] escalation not recorded: ${expectRaw} already holds (${check.observed}).`,
+              );
+            }
+            return;
+          }
+        }
+
+        // Only a class-(c) scope reaches the operator; everything else goes to the planner.
+        const classC = isClassCScope(scope);
+        if (argv.route === 'operator' && !classC) {
+          fail(
+            `--route operator needs a class-(c) scope (legal, money, credentials, operator, dependency-limit:<x>); '${scope}' routes to the planner (design).`,
+          );
+        }
+        const route: EscalationRoute =
+          (argv.route as EscalationRoute | undefined) ?? defaultRouteForScope(scope);
         const park = argv.park === true;
         // The chain's side effects (roster, messages, events, parking) run only when the
-        // caller opted in; a plain escalate records the route and nothing else.
-        const chain = argv.route !== undefined || park ? chainFor(workDir) : undefined;
+        // caller opted in or the scope is class (c); a plain escalate records the route and nothing else.
+        const chain = argv.route !== undefined || park || classC ? chainFor(workDir) : undefined;
         const raisedBy = chain ? callerOf(chain)?.name : undefined;
 
         // A session may park only a manifest it claimed itself.

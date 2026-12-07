@@ -72,8 +72,8 @@ export type DecisionEventType = (typeof DECISION_EVENT_TYPES)[number];
 export const ESCALATION_TIERS = ['operational', 'design', 'operator'] as const;
 export type EscalationTier = (typeof ESCALATION_TIERS)[number];
 
-/** Tiers a session can raise a decision to directly (`escalate --route`). */
-export const ESCALATION_ROUTES = ['operational', 'design'] as const;
+/** Tiers a session can raise a decision to directly (`escalate --route`); `operator` only for a class-(c) scope. */
+export const ESCALATION_ROUTES = ['operational', 'design', 'operator'] as const;
 export type EscalationRoute = (typeof ESCALATION_ROUTES)[number];
 
 /** Routing recorded on a decision raised with `cli-decisions escalate`. */
@@ -995,7 +995,7 @@ export function validateDecisionEvent(raw: unknown): string | null {
         typeof e.parked !== 'boolean' ||
         (e.raisedBy !== undefined && typeof e.raisedBy !== 'string')
       ) {
-        return 'decision-opened: escalation must be {route: operational|design, taskId, parked, raisedBy?}';
+        return 'decision-opened: escalation must be {route: operational|design|operator, taskId, parked, raisedBy?}';
       }
     }
     // AISDLC-463 — validate the new optional author fields when present.
