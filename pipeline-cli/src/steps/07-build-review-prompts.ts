@@ -215,17 +215,24 @@ export async function buildReviewPrompts(
   );
   const binaryPaths =
     numstatResult.code === 0 ? parseBinaryNumstat(numstatResult.stdout) : new Set<string>();
-  const { diff, stubbed } = stubBinaryHunks(rawDiff, binaryPaths);
+  const binaryStubbed = stubBinaryHunks(rawDiff, binaryPaths);
+  const stubbed = binaryStubbed.stubbed;
+  const listed = await readReviewChangedFiles(runner, opts.worktreePath, baseRef);
+  const changedFiles = listed ?? [];
+  // AISDLC-1510: lockfiles and `linguist-generated` files keep their path and line counts in
+  // the prompt but not their body; the attribute is read from the TRUSTED base ref.
+  const generatedPaths = await readGeneratedPaths(runner, opts.worktreePath, baseRef, changedFiles);
+  const diff = stubGeneratedHunks(binaryStubbed.diff, generatedPaths);
   // The reviewers read the delta on a delta round; the judgments keep the FULL diff
   // (reviewer-set selection must see the whole change).
   const deltaReviewDiff =
     roundPlan.mode === 'delta' && roundPlan.deltaDiff !== null
-      ? stubBinaryHunks(roundPlan.deltaDiff, binaryPaths).diff
+      ? stubGeneratedHunks(stubBinaryHunks(roundPlan.deltaDiff, binaryPaths).diff, generatedPaths)
       : null;
+  assertDiffWithinLimit(diff);
+  if (deltaReviewDiff !== null) assertDiffWithinLimit(deltaReviewDiff);
   const binaryDiff = stubbed || binaryPaths.size > 0 || diffHasBinaryHunk(rawDiff);
 
-  const listed = await readReviewChangedFiles(runner, opts.worktreePath, baseRef);
-  const changedFiles = listed ?? [];
   // A failed git call, or a diff that came back empty for a non-empty file list, means the
   // judgment would see file names alone. It must not relax review in that case.
   const diffUnavailable =
@@ -471,6 +478,115 @@ export function stubBinaryHunks(
     return `${headerLine}\nBinary files a/${header.oldPath} and b/${header.newPath} differ\n`;
   });
   return { diff: sections.join(''), stubbed };
+}
+
+/** Lockfile basenames whose body is never embedded in a review prompt (AISDLC-1510). */
+const LOCKFILE_BASENAMES: ReadonlySet<string> = new Set([
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'yarn.lock',
+  'bun.lock',
+  'bun.lockb',
+  'Cargo.lock',
+  'go.sum',
+  'poetry.lock',
+  'Pipfile.lock',
+  'composer.lock',
+  'Gemfile.lock',
+  'uv.lock',
+  'pdm.lock',
+  'mix.lock',
+  'pubspec.lock',
+  'packages.lock.json',
+  'flake.lock',
+]);
+
+/** Largest diff (characters) a review prompt may embed once generated files are stubbed. */
+export const MAX_REVIEW_DIFF_CHARS = 3_000_000;
+
+function isLockfilePath(path: string): boolean {
+  return LOCKFILE_BASENAMES.has(path.slice(path.lastIndexOf('/') + 1));
+}
+
+/**
+ * Changed paths whose body is stubbed: lockfiles by name, and files the TRUSTED base ref marks
+ * `linguist-generated` (read with `--source`, so a PR cannot hide hand-written code by adding the
+ * attribute itself). A failed attribute read leaves only the lockfiles.
+ */
+export async function readGeneratedPaths(
+  runner: Runner,
+  worktreePath: string,
+  baseRef: string,
+  changedFiles: readonly string[],
+): Promise<Set<string>> {
+  const generated = new Set(changedFiles.filter(isLockfilePath));
+  const rest = changedFiles.filter((p) => !generated.has(p));
+  for (let i = 0; i < rest.length; i += 200) {
+    const chunk = rest.slice(i, i + 200);
+    const res = await runner(
+      'git',
+      ['check-attr', '-z', `--source=${baseRef}`, 'linguist-generated', '--', ...chunk],
+      { cwd: worktreePath, allowFailure: true },
+    );
+    if (res.code !== 0) continue;
+    const f = res.stdout.split('\0');
+    for (let j = 0; j + 2 < f.length; j += 3) {
+      const value = f[j + 2];
+      if (value === 'set' || value === 'true') generated.add(f[j]);
+    }
+  }
+  return generated;
+}
+
+/**
+ * Replace the body of every generated-file section with one line, keeping the `diff --git`
+ * header: `<path>: generated, +A/-D lines, not embedded`.
+ */
+export function stubGeneratedHunks(diff: string, generatedPaths: ReadonlySet<string>): string {
+  if (diff === '' || generatedPaths.size === 0) return diff;
+  return diff
+    .split(/^(?=diff --git )/m)
+    .map((section) => {
+      const headerLine = section.split('\n', 1)[0];
+      if (!headerLine.startsWith('diff --git ')) return section;
+      const header = diffHeaderPaths(headerLine.slice('diff --git '.length));
+      if (!header || !(generatedPaths.has(header.newPath) || generatedPaths.has(header.oldPath))) {
+        return section;
+      }
+      let added = 0;
+      let removed = 0;
+      let inHunk = false;
+      for (const line of section.split('\n')) {
+        if (line.startsWith('@@')) inHunk = true;
+        else if (!inHunk) continue;
+        else if (line.startsWith('+')) added++;
+        else if (line.startsWith('-')) removed++;
+      }
+      const path = header.newPath === '/dev/null' ? header.oldPath : header.newPath;
+      return `${headerLine}\n${path}: generated, +${added}/-${removed} lines, not embedded\n`;
+    })
+    .join('');
+}
+
+/** Fail the review step, naming the largest files, when the stubbed diff is still too big. */
+export function assertDiffWithinLimit(diff: string, limit = MAX_REVIEW_DIFF_CHARS): void {
+  if (diff.length <= limit) return;
+  const sizes = diff
+    .split(/^(?=diff --git )/m)
+    .map((section) => {
+      const headerLine = section.split('\n', 1)[0];
+      const header = headerLine.startsWith('diff --git ')
+        ? diffHeaderPaths(headerLine.slice('diff --git '.length))
+        : undefined;
+      return { path: header?.newPath ?? '(unreadable)', size: section.length };
+    })
+    .sort((a, b) => b.size - a.size)
+    .slice(0, 5);
+  throw new Error(
+    `review diff is ${diff.length} characters after stubbing lockfiles and generated files, over the ${limit} limit; largest files: ` +
+      sizes.map((s) => `${s.path} (${s.size})`).join(', '),
+  );
 }
 
 interface PromptInputs {
