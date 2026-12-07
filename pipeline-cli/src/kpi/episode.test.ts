@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
@@ -55,6 +55,9 @@ beforeEach(() => {
   origin = path.join(root, 'origin.git');
   work = path.join(root, 'work');
   board = path.join(root, 'board');
+  // The untrusted-run rule reads process.env only; CI would otherwise block the fixture push.
+  vi.stubEnv('GITHUB_ACTIONS', '');
+  vi.stubEnv('AI_SDLC_UNTRUSTED_RUN', '');
   env = { ...process.env };
   delete env.AI_SDLC_DECISIONS_NO_REMOTE_PERSIST;
   git(root, 'init', '--bare', '-b', 'main', origin);
@@ -67,7 +70,10 @@ beforeEach(() => {
   git(work, 'push', '-u', 'origin', 'HEAD:main');
   writeTargets();
 });
-afterEach(() => removeFixtureDir(root));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  removeFixtureDir(root);
+});
 
 function writeTargets(extra = ''): void {
   mkdirSync(path.join(work, '.ai-sdlc'), { recursive: true });
