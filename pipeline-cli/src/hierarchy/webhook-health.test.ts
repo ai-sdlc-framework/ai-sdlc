@@ -90,6 +90,29 @@ describe('webhook health tick (AISDLC-1157)', () => {
     expect(filed).toHaveLength(2);
   });
 
+  it('a failing forwarder gives the planner one line and one escalation per episode (AISDLC-1516)', () => {
+    const failing = (): WebhookHealth => {
+      const h = reading('down', 'the forwarder keeps failing: HTTP 422 Hook already exists');
+      return { ...h, signals: { ...h.signals, forwarderFailing: true } };
+    };
+    const filed: { summary: string; body: string }[] = [];
+    const deps = {
+      boardDir: dir,
+      now: () => new Date('2026-11-02T12:00:00Z'),
+      health: failing,
+      escalate: (input: { summary: string; body: string; since: string }) => {
+        filed.push(input);
+        return 'DEC-0901';
+      },
+    };
+    const reports = [1, 2, 3].map(() => runWebhookHealthTick(deps).report?.text);
+    expect(reports[0]).toMatch(/healthy to down/);
+    expect(reports[1]).toBeUndefined();
+    expect(reports[2]).toBeUndefined();
+    expect(filed).toHaveLength(1);
+    expect(filed[0]!.summary).toContain('Hook already exists');
+  });
+
   it('does nothing without a reading, and tolerates missing collaborators', () => {
     expect(
       runWebhookHealthTick({ boardDir: dir, now: () => new Date(), health: () => undefined }),

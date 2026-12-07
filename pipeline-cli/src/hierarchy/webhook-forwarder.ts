@@ -232,7 +232,7 @@ export function forwarderLogFailing(deps: HierarchyDeps): boolean {
     if (deps.now().getTime() - statSync(file).mtimeMs > FORWARDER_LOG_FRESH_MIN * 60_000) {
       return false;
     }
-    const lines = readFileSync(file, 'utf-8').split('\n').reverse();
+    const lines = readFileSync(file, 'utf-8').split('\n').slice(-200).reverse();
     // Reversed: the lower index is the newer line.
     const failed = lines.findIndex((l) => /Hook already exists/.test(l));
     const started = lines.findIndex((l) => /Forwarding Webhook events/i.test(l));
