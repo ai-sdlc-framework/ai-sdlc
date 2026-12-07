@@ -718,7 +718,7 @@ Stop and start one session, or dispatch plus every executor, without `down` and 
 
 ```bash
 cli-hierarchy restart <name> [--after-task] [--wait <seconds>] [--force]
-cli-hierarchy restart --all [--wait <seconds>]
+cli-hierarchy restart --all [--include-planner] [--wait <seconds>]
 ```
 
 `<name>` is a roster name, a tmux window or the unqualified name (`executor-beta`,
@@ -747,6 +747,15 @@ failure to stop or start either is a warning naming it and does not abort the se
 `restart <name>` for one session leaves both running. One failure does not
 stop the rest; the JSON lists `restarted`, `deferred`, `failed` and `skipped`, and the exit is `1` when
 any failed.
+
+`--include-planner` (AISDLC-1521) also restarts the planner, last, under the rules a plain
+`restart <planner>` applies without `--force`: it is not busy, no operator question is pending in its
+session, and its handoff is proven (`checkHandoffProof`). When a rule is not met the planner keeps
+running and `skipped` names it with the reason (`<name>: refusing to restart ... (busy | waiting on an
+operator question | handoff unproven | no rotation request)`); this is not a failure and leaves the
+exit code unchanged. `--force` is never applied. A planner that is the calling session is skipped by
+bare name. Without the flag the planner is never restarted. This restarts the process only; context
+rotation (DEC-0455) is untouched.
 
 A session cannot restart itself: stopping its own window would kill the command before the new
 window starts. `restart <own-name>` is refused, and `restart --all` run from dispatch skips

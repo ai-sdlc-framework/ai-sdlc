@@ -3080,6 +3080,69 @@ describe('hierarchy restart and register (AISDLC-713)', () => {
       );
     });
 
+    describe('restart --all --include-planner (AISDLC-1521)', () => {
+      const pendingQuestion = () =>
+        writeFileSync(
+          withSessionId('ask-sess'),
+          JSON.stringify({
+            type: 'assistant',
+            message: {
+              role: 'assistant',
+              content: [{ type: 'tool_use', id: 'q1', name: 'AskUserQuestion', input: {} }],
+            },
+          }) + '\n',
+        );
+
+      it('never restarts the planner without the flag', async () => {
+        proveHandoff(boardDir, planner, deps.now());
+        const res = await hierarchyRestartAll({}, deps);
+        expect(res.restarted.map((r) => r.name)).not.toContain(planner);
+        expect(res.skipped).toEqual([]);
+      });
+
+      it('restarts an idle planner with a proven handoff, last', async () => {
+        proveHandoff(boardDir, planner, deps.now());
+        const res = await hierarchyRestartAll({ includePlanner: true }, deps);
+        expect(res.failed).toEqual([]);
+        expect(res.skipped).toEqual([]);
+        expect(res.restarted.at(-1)?.name).toBe(planner);
+        expect(res.restarted.length).toBeGreaterThan(1);
+      });
+
+      it('leaves a busy planner running and names it in skipped', async () => {
+        proveHandoff(boardDir, planner, deps.now());
+        markBusy();
+        const res = await hierarchyRestartAll({ includePlanner: true }, deps);
+        expect(res.failed).toEqual([]);
+        expect(res.restarted.map((r) => r.name)).not.toContain(planner);
+        expect(res.skipped).toHaveLength(1);
+        expect(res.skipped[0]).toMatch(new RegExp(`^${planner}: .*busy`));
+      });
+
+      it('leaves a planner with an unproven handoff running', async () => {
+        rmSync(path.join(boardDir, 'rotate-requests'), { recursive: true, force: true });
+        const res = await hierarchyRestartAll({ includePlanner: true }, deps);
+        expect(res.failed).toEqual([]);
+        expect(res.restarted.map((r) => r.name)).not.toContain(planner);
+        expect(res.skipped[0]).toMatch(new RegExp(`^${planner}: .*no rotation request`));
+      });
+
+      it('leaves a planner with a pending operator question running', async () => {
+        proveHandoff(boardDir, planner, deps.now());
+        pendingQuestion();
+        const res = await hierarchyRestartAll({ includePlanner: true }, deps);
+        expect(res.failed).toEqual([]);
+        expect(res.skipped[0]).toMatch(new RegExp(`^${planner}: .*operator question`));
+      });
+
+      it('skips a planner that is the calling session', async () => {
+        proveHandoff(boardDir, planner, deps.now());
+        const res = await hierarchyRestartAll({ includePlanner: true, callerName: planner }, deps);
+        expect(res.skipped).toEqual([planner]);
+        expect(res.restarted.map((r) => r.name)).not.toContain(planner);
+      });
+    });
+
     it('after a restart, handoff read digests the dying transcript and names its id (AISDLC-1448 AC-5)', async () => {
       proveHandoff(boardDir, planner, deps.now());
       const transcript = withSessionId('dying-sess');
