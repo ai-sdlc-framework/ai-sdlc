@@ -1,8 +1,8 @@
 ---
 id: RFC-0063
 title: Flow KPIs with accountable owners instead of hard workflow limits
-status: Ready for Review
-lifecycle: Ready for Review
+status: Signed Off
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-04
 updated: 2026-12-07
@@ -15,8 +15,8 @@ requiresDocs: []
 
 # RFC-0063: Flow KPIs with accountable owners instead of hard workflow limits
 
-**Status:** Ready for Review
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (v0.2, 2026-12-07): all six Open Questions resolved by operator walkthrough through the decision rubric; each resolution is under its question.
+**Lifecycle:** Signed Off (Engineering + Operator, 2026-12-07; Product and Design pending)
 **Author:** Dominique Legault
 **Created:** 2026-12-04
 **Updated:** 2026-12-07
@@ -177,8 +177,8 @@ throttled in code.
    performance in the digest.
 4. **Mitigations:** the catalogue actions the OQ-3 answer allows.
 
-Phase 1 should land before or with AISDLC-1502, so the open-PR backlog is visible the day
-the limit goes.
+AISDLC-1502 (the removal of the open-PR limit) has landed, so phase 1 is what makes the
+open-PR backlog visible again.
 
 ## Open Questions
 
@@ -190,7 +190,7 @@ the framework decided that everything it was doing was deterministic and decided
 the model ... that's not the case yet because the work it needs to do isn't complete."
 This reverses the model-less host (AISDLC-1035, #1957), RFC-0058 OQ-6 ("model-less dispatch
 session hosts the RFC-0057 scheduler") and the premise of RFC-0056 OQ-5 / reserved RFC-0057;
-the reversal needs its own decision record before this RFC is signed off. The tick, sweep
+DEC-0469 records the reversal. The tick, sweep
 and reconcile stay deterministic code in the hooks module; the model is added for the work
 code cannot do: diagnosing a breach, choosing mitigations, writing the episode record.
 Open: (a) the model is woken only by a breach episode (and a reopened one); (b) also on a
@@ -335,3 +335,19 @@ for PRs piling up or landing slowly; falsified if the operator meant landings pe
 - AISDLC-877 (`kpi/pr-throughput.ts`), AISDLC-831 (`kpi/closed-unmerged.ts`), AISDLC-1502.
 - `docs/operations/kpi.md`, `spec/metrics.md`.
 - RFC-0033, RFC-0049, RFC-0050, RFC-0054, RFC-0056, RFC-0057 (reserved), RFC-0058.
+
+## Sign-Off
+
+| Role | Owner | Status | Date |
+|---|---|---|---|
+| Engineering | Dominique Legault | ✅ Signed (six OQs resolved through the full rubric; KPI evaluation and episode open/close are deterministic code, the dispatch model only diagnoses and records) | 2026-12-07 |
+| Operator | Dominique Legault | ✅ Signed (every resolution answered by the operator and recorded under its question with its Check; no KPI blocks work, and a pause stays the planner's board hold) | 2026-12-07 |
+| Product | | pending | |
+| Design | | pending | |
+
+## Revision History
+
+- 2026-12-04: Draft v0.1 from the operator's direction and a read-only survey of `main`.
+- 2026-12-07: v0.2, all six Open Questions resolved by operator walkthrough through the
+  decision rubric (Ready for Review), then Signed Off (Engineering + Operator) the same day
+  on the operator's instruction to file and dispatch the phase tasks.
