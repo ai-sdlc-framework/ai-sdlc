@@ -1,7 +1,8 @@
 /**
  * `cli-kpi` router (AISDLC-877). `pr-throughput` fetches `gh pr list --state
  * all` (cached per UTC day in `.ai-sdlc/kpi/`), computes the throughput
- * report and refreshes the "PR throughput" section of the KPI page.
+ * report and refreshes the "PR throughput" section of the KPI page. `status` shows the flow KPIs
+ * and their targets; `seed-targets` writes `.ai-sdlc/kpi.yaml` once (RFC-0063).
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,6 +11,7 @@ import yargs from 'yargs';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
 import { computeFlowKpis, readObservations, renderFlowText, type FlowPr } from '../kpi/flow.js';
 import { KPI_REGISTRY } from '../kpi/registry.js';
+import { KPI_CONFIG_REL, loadKpiTargets, renderTargets, seedKpiTargets } from '../kpi/targets.js';
 import { hideBin } from 'yargs/helpers';
 import { now } from '../clock.js';
 import {
@@ -115,10 +117,49 @@ export async function runKpiCli(argv: string[] = hideBin(process.argv)): Promise
           readObservations(boardDir),
           now(),
         );
+        const targets = loadKpiTargets(args.dir);
         process.stdout.write(
           args.format === 'json'
-            ? JSON.stringify({ kpis: KPI_REGISTRY, ...report }, null, 2) + '\n'
-            : renderFlowText(report),
+            ? JSON.stringify({ kpis: KPI_REGISTRY, ...report, targets }, null, 2) + '\n'
+            : renderFlowText(report) + renderTargets(targets),
+        );
+      },
+    )
+    .command(
+      'seed-targets',
+      'Write .ai-sdlc/kpi.yaml once from the last 30 days; refuses to overwrite',
+      (y) =>
+        y
+          .option('dir', { type: 'string', default: process.cwd() })
+          .option('board-dir', { type: 'string', describe: 'default: <dir>/.ai-sdlc/dispatch' }),
+      (args) => {
+        const result = seedKpiTargets({
+          workDir: args.dir,
+          boardDir: args['board-dir'] ?? join(args.dir, DEFAULT_BOARD_DIR),
+          listPrs: () =>
+            JSON.parse(
+              execFileSync(
+                'gh',
+                [
+                  'pr',
+                  'list',
+                  '--state',
+                  'all',
+                  '--limit',
+                  '5000',
+                  '--json',
+                  'headRefName,createdAt,mergedAt',
+                ],
+                { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, cwd: args.dir },
+              ),
+            ) as PrRecord[],
+          now: now(),
+        });
+        process.stdout.write(
+          [
+            `wrote ${KPI_CONFIG_REL} from ${result.landed} landed task PRs in 30 days; review and commit it`,
+            ...result.notes,
+          ].join('\n') + '\n',
         );
       },
     )

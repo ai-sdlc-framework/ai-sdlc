@@ -6039,6 +6039,102 @@ export const judgmentConfigV1Schema = {
   },
 } as const;
 
+export const kpiConfigV1Schema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://ai-sdlc.io/schemas/v1alpha1/kpi-config.v1.schema.json',
+  title: 'AI-SDLC KpiConfig',
+  description:
+    'Committed flow KPI targets (RFC-0063), read from .ai-sdlc/kpi.yaml. Written once by `cli-kpi seed-targets`; changing a target afterwards is a committed edit. A KPI that is not listed has no target and never breaches.',
+  type: 'object',
+  required: ['apiVersion', 'kind', 'spec'],
+  additionalProperties: false,
+  properties: {
+    apiVersion: { $ref: 'common.schema.json#/$defs/apiVersion' },
+    kind: { type: 'string', const: 'KpiConfig' },
+    metadata: { $ref: 'common.schema.json#/$defs/metadata' },
+    spec: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        'time-to-land': {
+          type: 'object',
+          required: ['target', 'window', 'owner', 'breachAfter'],
+          additionalProperties: false,
+          properties: {
+            target: {
+              type: 'number',
+              exclusiveMinimum: 0,
+              description: 'Maximum p90 of task PR open-to-merge time, in hours.',
+            },
+            window: { $ref: '#/$defs/window' },
+            owner: { $ref: '#/$defs/owner' },
+            breachAfter: { $ref: '#/$defs/breachAfter' },
+          },
+        },
+        'open-task-prs': {
+          type: 'object',
+          required: ['target', 'window', 'owner', 'breachAfter'],
+          additionalProperties: false,
+          properties: {
+            target: {
+              type: 'object',
+              required: ['count', 'oldestAgeHours'],
+              additionalProperties: false,
+              properties: {
+                count: { type: 'integer', minimum: 0 },
+                oldestAgeHours: { type: 'number', exclusiveMinimum: 0 },
+              },
+            },
+            window: { $ref: '#/$defs/window' },
+            owner: { $ref: '#/$defs/owner' },
+            breachAfter: { $ref: '#/$defs/breachAfter' },
+          },
+        },
+        'landing-ratio': {
+          type: 'object',
+          required: ['target', 'window', 'owner', 'breachAfter'],
+          additionalProperties: false,
+          properties: {
+            target: {
+              type: 'number',
+              exclusiveMinimum: 0,
+              description: 'Minimum landed / opened task PRs over the rolling 3 days.',
+            },
+            window: { $ref: '#/$defs/window' },
+            owner: { $ref: '#/$defs/owner' },
+            breachAfter: { $ref: '#/$defs/breachAfter' },
+          },
+        },
+        'closed-unmerged': {
+          type: 'object',
+          required: ['target', 'window', 'owner', 'breachAfter'],
+          additionalProperties: false,
+          properties: {
+            target: { type: 'integer', minimum: 0 },
+            window: { $ref: '#/$defs/window' },
+            owner: { $ref: '#/$defs/owner' },
+            breachAfter: { $ref: '#/$defs/breachAfter' },
+          },
+        },
+      },
+    },
+  },
+  $defs: {
+    window: {
+      type: 'string',
+      pattern: '^[1-9][0-9]*[mhd]$',
+      description:
+        'How long the KPI must stay within target before an open episode closes (for example 24h or 7d). Measurement windows are fixed per KPI.',
+    },
+    owner: { type: 'string', enum: ['operator-dispatch', 'planner'] },
+    breachAfter: {
+      type: 'string',
+      pattern: '^[0-9]+[mhd]$',
+      description: 'How long the KPI must stay past target before an episode opens.',
+    },
+  },
+} as const;
+
 export const metricSnapshotV1Schema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://ai-sdlc.io/schemas/v1alpha1/metric-snapshot.v1.schema.json',
@@ -11317,6 +11413,7 @@ export const SCHEMAS: Record<string, object> = {
   'journey-config.v1.schema.json': journeyConfigV1Schema,
   'journey.v1.schema.json': journeyV1Schema,
   'judgment-config.v1.schema.json': judgmentConfigV1Schema,
+  'kpi-config.v1.schema.json': kpiConfigV1Schema,
   'metric-snapshot.v1.schema.json': metricSnapshotV1Schema,
   'model-call-record.v1.schema.json': modelCallRecordV1Schema,
   'model-routing.v1.schema.json': modelRoutingV1Schema,

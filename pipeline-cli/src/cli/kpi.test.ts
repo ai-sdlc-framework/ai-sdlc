@@ -127,3 +127,20 @@ describe('runKpiCli status', () => {
     expect(json.timeBlocked.perCheckout).toBe(true);
   });
 });
+
+describe('runKpiCli targets (AISDLC-1532)', () => {
+  const text = (): string => out.mock.calls.map((c: unknown[]) => String(c[0])).join('');
+
+  it('status says targets are not set, then lists the seeded ones', async () => {
+    execFileSync.mockReturnValue('[]');
+    await runKpiCli(['status', '--dir', dir]);
+    expect(text()).toContain('targets: not set');
+    out.mockClear();
+    await runKpiCli(['seed-targets', '--dir', dir]);
+    expect(text()).toContain('wrote .ai-sdlc/kpi.yaml from 0 landed task PRs');
+    out.mockClear();
+    await runKpiCli(['status', '--dir', dir]);
+    expect(text()).toContain('target time-to-land: 24');
+    expect(text()).toContain('target landing-ratio: 1');
+  });
+});

@@ -58,6 +58,7 @@ const ARTIFACT_SCHEMA_FILES = {
   ModelCallRecord: 'model-call-record.v1.schema.json',
   HierarchyRoster: 'hierarchy-roster.v1.schema.json',
   UsageConfig: 'usage-config.v1.schema.json',
+  KpiConfig: 'kpi-config.v1.schema.json',
   ModelRouting: 'model-routing.v1.schema.json',
   ReviewPlan: 'review-plan.v1.schema.json',
   ReviewRiskMap: 'review-risk-map.v1.schema.json',
@@ -76,6 +77,7 @@ export type ArtifactKind = keyof typeof ARTIFACT_SCHEMA_FILES;
 const ENVELOPE_ARTIFACT_KINDS: ReadonlySet<string> = new Set<ArtifactKind>([
   'ModelRouting',
   'UsageConfig',
+  'KpiConfig',
 ]);
 
 type AjvInstance = InstanceType<typeof Ajv2020>;
@@ -265,6 +267,13 @@ export function validateHierarchyRoster<T = unknown>(data: unknown): ValidationR
  */
 export function validateUsageConfig<T = unknown>(data: unknown): ValidationResult<T> {
   return validateArtifact<T>('UsageConfig', data);
+}
+
+/**
+ * Convenience wrapper for the flow KPI targets file (RFC-0063).
+ */
+export function validateKpiConfig<T = unknown>(data: unknown): ValidationResult<T> {
+  return validateArtifact<T>('KpiConfig', data);
 }
 
 /**

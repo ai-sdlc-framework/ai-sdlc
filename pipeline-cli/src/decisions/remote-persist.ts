@@ -412,6 +412,61 @@ export function remoteDecisionIds(opts: DurableOpts, strict = false): Set<string
 }
 
 /**
+ * Every event of the decisions whose scope starts with `scopePrefix`, as origin/main and the sync
+ * branch hold them after a fetch (AISDLC-1532). `ok` is false only when there is a remote and it
+ * could not be read, so the caller cannot know what is already open. Only the matching files are
+ * read: the catalog holds far more events than one `git show` each is worth.
+ */
+export function remoteScopedDecisionEvents(
+  opts: DurableOpts,
+  scopePrefix: string,
+): { ok: boolean; events: DecisionEvent[] } {
+  if (isRemotePersistDisabled(opts.env)) return { ok: true, events: [] };
+  const ctx = makeCtx(opts);
+  if (!ctx) return { ok: true, events: [] };
+  const failed = { ok: false, events: [] };
+  if (!fetchRefs(ctx)) return failed;
+  const refs = ['refs/remotes/origin/main', `refs/remotes/origin/${DECISIONS_SYNC_BRANCH}`].filter(
+    (ref) => ctx.run('git', ['rev-parse', '--verify', '--quiet', ref]).status === 0,
+  );
+  const ids = new Set<string>();
+  for (const ref of refs) {
+    const grep = ctx.run('git', [
+      'grep',
+      '-l',
+      '-F',
+      `"scope":"${scopePrefix}`,
+      ref,
+      '--',
+      ctx.eventsRel,
+    ]);
+    // Exit 1 means no match.
+    if (grep.status !== 0 && grep.status !== 1) return failed;
+    for (const l of lines(grep.stdout)) {
+      const m = l.match(/__(DEC-\d+)__/);
+      if (m) ids.add(m[1]);
+    }
+  }
+  const events: DecisionEvent[] = [];
+  if (ids.size === 0) return { ok: true, events };
+  const seen = new Set<string>();
+  for (const ref of refs) {
+    const ls = ctx.run('git', ['ls-tree', '-r', '--name-only', ref, '--', ctx.eventsRel]);
+    if (ls.status !== 0) return failed;
+    for (const file of lines(ls.stdout)) {
+      const m = file.match(/__(DEC-\d+)__/);
+      if (!m || !ids.has(m[1]) || seen.has(basename(file))) continue;
+      const shown = ctx.run('git', ['show', `${ref}:${file}`]);
+      if (shown.status !== 0) return failed;
+      if (!isValidEventLine(shown.stdout.trim())) continue;
+      seen.add(basename(file));
+      events.push(JSON.parse(shown.stdout) as DecisionEvent);
+    }
+  }
+  return { ok: true, events };
+}
+
+/**
  * Next DEC-NNNN id = max(local ledger, origin/main ledger, sync-branch ledger) + 1.
  * A number consumed anywhere durable can never be reissued.
  */

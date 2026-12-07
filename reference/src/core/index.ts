@@ -21,6 +21,7 @@ export {
   validateModelCallRecord,
   validateHierarchyRoster,
   validateUsageConfig,
+  validateKpiConfig,
   validateModelRouting,
   validateReviewPlan,
   validateReviewRiskMap,

@@ -52,7 +52,8 @@ import type { DispatchVerdict } from '../dispatch/types.js';
 import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
 import { parseBrief, type ParsedBrief } from './brief-format.js';
 import { pruneEvents } from './pr-snapshot.js';
-import { refreshFlowKpis, type FlowPr } from '../kpi/flow.js';
+import { refreshFlowKpis, type FlowPr, type FlowReport } from '../kpi/flow.js';
+import { formatKpiEpisodes, runKpiEpisodeTick, type KpiEpisodeTickDeps } from '../kpi/episode.js';
 import { processCanaryEvents, type CanaryReport } from './canary.js';
 import {
   downFinishedExecutors,
@@ -556,6 +557,8 @@ export interface LoopDeps {
   };
   /** Webhook health (AISDLC-1157); absent means no check runs. `boardDir` and `now` default to this tick's own. */
   webhookHealth?: Omit<WebhookHealthTickDeps, 'boardDir' | 'now'>;
+  /** KPI breach episodes (AISDLC-1532); absent means none is opened or closed. */
+  kpiEpisodes?: Pick<KpiEpisodeTickDeps, 'workDir' | 'runner' | 'env'>;
   /**
    * Stuck-PR stall (AISDLC-1156, DEC-0291). On opening a `stuck-pr` stall the tick files one timeboxed
    * operational Decision and raises one operator notification; both are optional and each failure is contained.
@@ -1334,10 +1337,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   } catch {
     /* an unreadable PR list must not stop the dispatch loop */
   }
+  let flow: FlowReport | undefined;
   if (readGithub) {
     try {
       // AISDLC-1531: flow KPIs from the cached snapshot and the list above; no extra gh read.
-      refreshFlowKpis(deps.boardDir, lastListed as FlowPr[] | undefined, deps.now());
+      flow = refreshFlowKpis(deps.boardDir, lastListed as FlowPr[] | undefined, deps.now());
     } catch {
       /* KPI refresh must not stop the dispatch loop */
     }
@@ -1352,6 +1356,21 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     ...buildReports(deps, state, watch.verdicts.length, closedUnmerged),
     ...canaryRun.reports,
   ];
+  // AISDLC-1532: only with the PR list in hand; without it the ratio would read as zero.
+  if (deps.kpiEpisodes && flow && lastListed) {
+    try {
+      const episodes = runKpiEpisodeTick({
+        ...deps.kpiEpisodes,
+        boardDir: deps.boardDir,
+        now: deps.now,
+        report: flow,
+        listed: lastListed as FlowPr[],
+      });
+      for (const text of formatKpiEpisodes(episodes)) reports.push({ kind: 'progress', text });
+    } catch {
+      /* an episode failure must not stop the dispatch loop */
+    }
+  }
   if (canary?.held) {
     reports.push({
       kind: 'progress',
