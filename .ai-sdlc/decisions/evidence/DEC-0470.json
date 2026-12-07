@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0470",
+  "draftSha256": "c9afc792a7884be2fcc076d82a06fece0f00d3571ed373dfcacc3d8eb4703fbd",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-07T06:14:27Z",
+  "entries": [
+    {
+      "id": "rotated-after-open",
+      "claim": "ai-sdlc-executor-aisdlc-1532 rotated with handoff ok and clear ok after DEC-0470 opened at 05:43:06Z",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "cli-hierarchy status | grep \"last rotation of ai-sdlc-executor-aisdlc-1532\"",
+        "output": "last rotation of ai-sdlc-executor-aisdlc-1532: 2026-12-07T06:03:59.948Z tokens 179805, handoff ok, clear ok, fallback none",
+        "ranAt": "2026-12-07T06:14:27Z"
+      }
+    },
+    {
+      "id": "uncommitted-edit",
+      "claim": "force-restart would discard an uncommitted edit in the AISDLC-1532 worktree",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git -C .worktrees/AISDLC-1532 status --short -- pipeline-cli/src/kpi/episode.test.ts",
+        "output": " M pipeline-cli/src/kpi/episode.test.ts",
+        "ranAt": "2026-12-07T06:14:27Z"
+      }
+    },
+    {
+      "id": "prior-moot",
+      "claim": "DEC-0465 is the same kind of rotation alarm, answered by the planner after a clean rotation",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0465"
+      }
+    }
+  ]
+}
