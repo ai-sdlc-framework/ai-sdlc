@@ -257,6 +257,25 @@ export async function runCli(
   };
 }
 
+export interface RunEnd {
+  ok: boolean;
+  code?: unknown;
+  signal?: string;
+  rejected?: string;
+}
+
+/** AISDLC-1507: the one wording for a run that was rejected by the host, signalled, or exited non-zero. */
+export function describeRunEnd(r: RunEnd): { rejected: string; ended: string } {
+  if (r.rejected !== undefined) {
+    const rejected = `process run rejected: ${r.rejected || 'no message'}`;
+    return {
+      rejected,
+      ended: `the host stopped waiting (${rejected}); the outcome is unknown`,
+    };
+  }
+  return { rejected: '', ended: r.signal ? `signal ${r.signal}` : `exit code ${String(r.code)}` };
+}
+
 function parseJson(text: string): Any {
   try {
     return JSON.parse(text.trim().split('\n').filter(Boolean).pop() ?? '');
@@ -564,14 +583,12 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     if (!r.ok || !result || typeof result !== 'object') {
       const took = ((Date.now() - startedMs) / 1000).toFixed(1);
       // AISDLC-1479: a rejected run has no child output or exit code; name the rejection instead.
-      const rejected =
-        r.rejected !== undefined ? `process run rejected: ${r.rejected || 'no message'}` : '';
+      const { rejected, ended } = describeRunEnd(r);
       const firstLine = rejected || (r.stderr || r.stdout).split('\n')[0] || 'no output';
       note(state, `tick failed: ${firstLine}`);
       await trackRefusal(p, state, firstLine);
       await recordHealth(p, state, { state: 'failing', reason: firstLine.slice(0, 200) });
       // AISDLC-1382: name how it ended and how long it ran, so an empty-output failure under load says something.
-      const ended = r.signal ? `signal ${r.signal}` : `exit code ${String(r.code)}`;
       const output = (r.stderr || r.stdout).trim() || 'no output';
       const failure = rejected
         ? `cli-hierarchy tick did not return a result: ${rejected}`.slice(0, 450)
@@ -861,16 +878,15 @@ async function runReenter(
     }
     const last = r.stdout.trim().split('\n').filter(Boolean).pop() ?? '';
     const err = r.stderr.trim();
+    const rejected = r.rejected !== undefined;
     const outcome = r.ok
       ? `${last || 'no output'}${err ? ` (${err.split('\n')[0]})` : ''}`
-      : err || last || `exit code ${String(r.code)}`;
-    await replyTo(
-      p,
-      state,
-      sender,
-      `reenter ${request.target} ${r.ok ? 'ran' : 'failed'}: ${outcome}`.slice(0, 800),
-    );
-    note(state, `reenter ${request.target} for ${sender}: ${r.ok ? 'ran' : 'failed'}`);
+      : rejected
+        ? `${describeRunEnd(r).ended}; check the PR's landing record or \`cli-hierarchy status\``
+        : err || last || describeRunEnd(r).ended;
+    const verb = r.ok ? 'ran' : rejected ? 'did not report' : 'failed';
+    await replyTo(p, state, sender, `reenter ${request.target} ${verb}: ${outcome}`.slice(0, 800));
+    note(state, `reenter ${request.target} for ${sender}: ${verb}`);
     return false;
   } finally {
     state.ticking = false;
