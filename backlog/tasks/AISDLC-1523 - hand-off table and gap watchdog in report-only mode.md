@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1523
 title: "hand-off table and gap watchdog in report-only mode (gap watchdog RFC, phase 1)"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - pipeline-cli

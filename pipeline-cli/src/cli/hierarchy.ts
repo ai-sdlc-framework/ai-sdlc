@@ -133,6 +133,13 @@ import {
 import { heldPlannerRouteCount } from '../hierarchy/reconcile.js';
 import { notifyEscalation, writeEscalationFile } from '../hierarchy/escalation-file.js';
 import {
+  boardDirProblem,
+  formatWatchdogStatus,
+  hasOpenWatchdogGap,
+  readWatchdogReport,
+  runWatchdog,
+} from '../hierarchy/watchdog.js';
+import {
   fetchUsage,
   overrideBudget,
   readKeychainToken,
@@ -323,6 +330,7 @@ Commands:
   spawn           Start one ephemeral executor session for one task (spawn <task-id> [--model <m>])
   executor-start  Executor identity, repository check and a blocking claim, as one call
   check-repo      Exit 0 only when the working directory is this roster's repository
+  watchdog        Evaluate the hand-off table and write the gap report (watchdog run --board-dir <absolute path>); report only
 
 Options for up:
   --executors <n>          Deprecated: standing executors, 0 to 5 (default 0); dispatch spawns one per task
@@ -814,6 +822,8 @@ export async function runHierarchyCli(
     capabilityLiveness?: () => void;
     /** Replaces the operator digest producer the tick runs (tests). */
     operatorDigest?: () => void;
+    /** Replaces the watchdog's machine reads (tests). */
+    watchdog?: Omit<NonNullable<Parameters<typeof runWatchdog>[1]>, 'now'>;
     /** Replaces the landed-task read of `origin/main` (tests). */
     completedOnMain?: () => ReadonlyMap<string, string> | undefined;
     /** Replaces the usage endpoint and credential reads (tests). */
@@ -1016,6 +1026,8 @@ export async function runHierarchyCli(
           );
         }
         const result = hierarchyStatus(deps);
+        // AISDLC-1523: the latest gap-watchdog report, when one was written
+        const watchdogReport = readWatchdogReport(deps.boardDir);
         // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale
         const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd);
         // AISDLC-1413: every slot and the exclusive marker, flagging stale and reused pids
@@ -1028,6 +1040,7 @@ export async function runHierarchyCli(
             JSON.stringify({
               ...result,
               ...(heldPrs.length > 0 ? { heldPrs } : {}),
+              ...(watchdogReport ? { watchdog: watchdogReport } : {}),
               ...(slots.length > 0 ? { verifySlots: slots } : {}),
               ...(slow.length > 0 ? { slowSpans: slow } : {}),
             }),
@@ -1035,6 +1048,7 @@ export async function runHierarchyCli(
         } else {
           for (const line of formatStatus(result, deps.now().getTime())) deps.log(line);
           for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
+          for (const line of formatWatchdogStatus(deps.boardDir, deps.now())) deps.log(line);
           const at = deps.now().getTime();
           for (const s of slots) deps.log(`verify ${describeHolder(s, at)}`);
           for (const line of formatSlowSpans(slow, threshold)) deps.log(line);
@@ -1047,7 +1061,11 @@ export async function runHierarchyCli(
           }
         }
         // AISDLC-1156: a failed verdict in no terminal state past stuckAfterMinutes fails the check.
-        return flags.check === 'true' && hasStuckViolation(result) ? 1 : 0;
+        // AISDLC-1523: an open watchdog gap fails it too.
+        return flags.check === 'true' &&
+          (hasStuckViolation(result) || hasOpenWatchdogGap(deps.boardDir))
+          ? 1
+          : 0;
       }
       case 'stall-notice': {
         const minutes = intFlag(flags, 'minutes');
@@ -1159,6 +1177,28 @@ export async function runHierarchyCli(
         for (const f of swept.failed ?? []) deps.log(`FAILED ${f.worktreePath}: ${f.reason}`);
         deps.log(`${verb} ${swept.swept.length} worktree(s); branches are never deleted.`);
         return (swept.failed?.length ?? 0) > 0 ? 1 : 0;
+      }
+      case 'watchdog': {
+        // AISDLC-1523: report only. The board directory is never resolved from the working directory.
+        if (argv[1] !== 'run') {
+          process.stderr.write(
+            'cli-hierarchy watchdog: usage: watchdog run --board-dir <absolute path>\n',
+          );
+          return 2;
+        }
+        const problem = boardDirProblem(flags['board-dir']);
+        if (problem) {
+          process.stderr.write(`cli-hierarchy watchdog: ${problem}\n`);
+          return 2;
+        }
+        const report = runWatchdog(flags['board-dir'] as string, {
+          now: deps.now,
+          ...(extras.watchdog ?? {}),
+        });
+        deps.log(
+          `watchdog: ${report.rows.length} row(s) evaluated in ${report.durationMs}ms, ${report.openGaps} open gap(s)`,
+        );
+        return 0;
       }
       case 'brief-status': {
         for (const line of formatBriefStatus(briefStatus(deps.boardDir))) deps.log(line);

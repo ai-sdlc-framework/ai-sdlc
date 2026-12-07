@@ -1,0 +1,437 @@
+/**
+ * Marker readers of the hand-off table (RFC-0064, AISDLC-1523). Each reader takes the board and the clock
+ * and returns what is pending in one hand-off, with the time it became pending (null when the marker does
+ * not record one; the run then carries the first-seen time from the previous report). Pure reads: no
+ * reader creates a directory, writes a file, sends a message or starts a process, so a run changes the
+ * board only through the report files.
+ */
+
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+
+import { budgetStatus } from './budget.js';
+import { parseBrief } from './brief-format.js';
+import { readLoopState } from './dispatch-loop.js';
+import { executorCap, pacerAllowance } from './executor-cap.js';
+import { hostTickStale } from './host-liveness.js';
+import { judgmentLiveness } from './judgment-liveness.js';
+import { listLanding, type LandingRecord } from './reconcile.js';
+import type { ResourceSnapshot } from './types.js';
+import { isValidTaskId } from './validate.js';
+import {
+  checkEligibility,
+  DEFAULT_HEARTBEAT_STALE_MS,
+  isOnBoard,
+  loadEligibilityContext,
+} from '../dispatch/board.js';
+import type { PrLifecycleConfig } from './pr-lifecycle-config.js';
+import { SWEEP_STATUS_FILE } from '../steps/00-sweep.js';
+
+/** One thing waiting in a hand-off. */
+export interface PendingItem {
+  id: string;
+  /** When it became pending (ISO); null when the marker does not say. */
+  since: string | null;
+  detail?: string;
+}
+
+/** What a reader may look at. */
+export interface WatchdogContext {
+  boardDir: string;
+  now: Date;
+  /** The repository the board belongs to, when known (`<root>/.ai-sdlc/dispatch`). */
+  repoRoot?: string;
+  config: PrLifecycleConfig;
+  /** Machine load, without starting a process. */
+  resources: () => ResourceSnapshot;
+  isAlive: (pid: number) => boolean;
+  env: Record<string, string | undefined>;
+}
+
+/** The cap input the report names, and the account usage state. */
+export function capAndUsage(ctx: WatchdogContext): {
+  cap: ReturnType<typeof executorCap>;
+  usage: string;
+  load: ResourceSnapshot;
+  queued: number;
+  inflight: number;
+} {
+  const load = ctx.resources();
+  const inflight = listIds(ctx.boardDir, 'inflight').length;
+  let budget: ReturnType<typeof budgetStatus>;
+  try {
+    budget = budgetStatus(ctx.boardDir, ctx.now.getTime());
+  } catch {
+    budget = undefined;
+  }
+  const cap = executorCap(ctx.boardDir, ctx.now.getTime(), ctx.env, budget, {
+    resources: load,
+    live: inflight,
+  });
+  const allowance = pacerAllowance(budget);
+  const usage = !budget
+    ? 'unknown'
+    : budget.overridden
+      ? 'overridden'
+      : allowance <= 0
+        ? 'over pace'
+        : allowance === 1
+          ? 'near pace'
+          : 'under pace';
+  return { cap, usage, load, queued: listIds(ctx.boardDir, 'queue').length, inflight };
+}
+
+const MANIFEST = '.dispatch.json';
+
+function names(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+}
+
+function listIds(boardDir: string, sub: 'queue' | 'inflight'): string[] {
+  return names(path.join(boardDir, sub))
+    .filter((f) => f.endsWith(MANIFEST) && !f.startsWith('CANARY-'))
+    .map((f) => f.slice(0, -MANIFEST.length));
+}
+
+function readJson<T>(file: string): T | undefined {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+function mtimeIso(file: string): string | null {
+  try {
+    return new Date(statSync(file).mtimeMs).toISOString();
+  } catch {
+    return null;
+  }
+}
+
+interface VerdictFile {
+  taskId?: string;
+  outcome?: string;
+  cause?: string;
+  completedAt?: string;
+}
+
+interface BoardVerdict {
+  taskId: string;
+  sub: 'done' | 'failed';
+  file: string;
+  since: string | null;
+  verdict: VerdictFile;
+}
+
+/** Every verdict file in `done/` and `failed/`, with the time it was written. */
+function verdictFiles(boardDir: string): BoardVerdict[] {
+  const out: BoardVerdict[] = [];
+  for (const sub of ['done', 'failed'] as const) {
+    for (const f of names(path.join(boardDir, sub))) {
+      const m = /^(.+?)\.(verdict|diagnostic)\.json$/.exec(f);
+      if (!m || !isValidTaskId(m[1]!) || m[1]!.startsWith('CANARY-')) continue;
+      const file = path.join(boardDir, sub, f);
+      const verdict = readJson<VerdictFile>(file) ?? {};
+      const at = verdict.completedAt && Number.isFinite(Date.parse(verdict.completedAt));
+      out.push({
+        taskId: m[1]!,
+        sub,
+        file,
+        since: at ? (verdict.completedAt as string) : mtimeIso(file),
+        verdict,
+      });
+    }
+  }
+  return out;
+}
+
+interface EscalationFile {
+  taskId?: string;
+  createdAt?: string;
+  answeredAt?: string;
+}
+
+/** Unanswered escalation files: no `answeredAt` and no `<name>.answered` marker beside them. */
+function openEscalations(
+  boardDir: string,
+): { name: string; taskId: string; since: string | null }[] {
+  const dir = path.join(boardDir, 'escalations');
+  const out: { name: string; taskId: string; since: string | null }[] = [];
+  const all = names(dir);
+  for (const f of all.filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
+    const body = readJson<EscalationFile>(path.join(dir, f)) ?? {};
+    if (body.answeredAt || all.includes(`${f.slice(0, -'.json'.length)}.answered`)) continue;
+    const at = body.createdAt && Number.isFinite(Date.parse(body.createdAt));
+    out.push({
+      name: f,
+      taskId: body.taskId ?? f.replace(/-\d+\.json$/, ''),
+      since: at ? (body.createdAt as string) : mtimeIso(path.join(dir, f)),
+    });
+  }
+  return out;
+}
+
+/** Brief to queue: a brief names tasks that are not on the board. */
+export function readBriefToQueue(ctx: WatchdogContext): PendingItem[] {
+  const dir = path.join(ctx.boardDir, 'briefs');
+  const out: PendingItem[] = [];
+  for (const f of names(dir).filter((n) => n.endsWith('.md'))) {
+    const file = path.join(dir, f);
+    const ids = parseBrief(readFileSync(file, 'utf8'))
+      .entries.map((e) => e.task)
+      .filter(isValidTaskId);
+    const missing = ids.filter((id) => !isOnBoard(ctx.boardDir, id));
+    if (missing.length > 0) {
+      out.push({ id: f, since: mtimeIso(file), detail: `not on the board: ${missing.join(', ')}` });
+    }
+  }
+  return out;
+}
+
+/** Queue to claim: eligible queued work, cap left, nothing claimed it. */
+export function readQueueToClaim(ctx: WatchdogContext): PendingItem[] {
+  const { cap, inflight } = capAndUsage(ctx);
+  if (cap.cap <= inflight) return [];
+  const eligibility = loadEligibilityContext(ctx.boardDir);
+  const out: PendingItem[] = [];
+  for (const id of listIds(ctx.boardDir, 'queue')) {
+    const m = readJson<{
+      taskId: string;
+      dispatchedAt?: string;
+      noClaimBefore?: string;
+      after?: string[];
+      blockedBy?: string;
+      ruling?: { until?: string };
+      sequenceGroup?: string;
+    }>(path.join(ctx.boardDir, 'queue', `${id}${MANIFEST}`));
+    if (!m) continue;
+    if (m.noClaimBefore && Date.parse(m.noClaimBefore) > ctx.now.getTime()) continue;
+    // `checkEligibility` takes the whole manifest; the fields above are the ones its rules read.
+    if (!checkEligibility(m as Parameters<typeof checkEligibility>[0], eligibility).eligible) {
+      continue;
+    }
+    const at = m.dispatchedAt && Number.isFinite(Date.parse(m.dispatchedAt));
+    out.push({
+      id,
+      since: at
+        ? (m.dispatchedAt as string)
+        : mtimeIso(path.join(ctx.boardDir, 'queue', `${id}${MANIFEST}`)),
+      detail: `cap ${cap.cap}, ${inflight} claimed`,
+    });
+  }
+  return out;
+}
+
+interface HeartbeatFile {
+  pid?: number;
+  lastHeartbeat?: string;
+}
+
+/** Claim to verdict: a claim with no live executor, or whose verdict is already written. */
+export function readClaimToVerdict(ctx: WatchdogContext): PendingItem[] {
+  const verdicts = verdictFiles(ctx.boardDir);
+  const out: PendingItem[] = [];
+  for (const id of listIds(ctx.boardDir, 'inflight')) {
+    const written = verdicts.find((v) => v.taskId === id && v.verdict.outcome !== 'iterate-needed');
+    if (written) {
+      out.push({ id, since: written.since, detail: `verdict already in ${written.sub}/` });
+      continue;
+    }
+    const stateFile = path.join(ctx.boardDir, 'inflight', `${id}.state.json`);
+    const hb = readJson<HeartbeatFile>(stateFile);
+    if (!hb) continue;
+    const last = hb.lastHeartbeat ?? mtimeIso(stateFile);
+    const lastMs = last ? Date.parse(last) : Number.NaN;
+    if (typeof hb.pid === 'number' && !ctx.isAlive(hb.pid)) {
+      out.push({ id, since: last ?? null, detail: `executor pid ${hb.pid} is gone` });
+    } else if (hb.pid === undefined && ctx.now.getTime() - lastMs > DEFAULT_HEARTBEAT_STALE_MS) {
+      out.push({ id, since: last ?? null, detail: 'no heartbeat' });
+    }
+  }
+  return out;
+}
+
+/** Failed verdicts the retry-or-escalation row takes: requeueable, or escalated and unanswered. */
+function failedHandled(ctx: WatchdogContext): PendingItem[] {
+  const out: PendingItem[] = [];
+  const open = openEscalations(ctx.boardDir);
+  for (const v of verdictFiles(ctx.boardDir)) {
+    if (v.sub !== 'failed' || !v.file.endsWith('.verdict.json')) continue;
+    const esc = open.find((e) => e.taskId === v.taskId);
+    if (esc) {
+      out.push({ id: v.taskId, since: esc.since, detail: `escalated, unanswered (${esc.name})` });
+    } else if (existsSync(path.join(ctx.boardDir, 'failed', `${v.taskId}.manifest.json`))) {
+      out.push({
+        id: v.taskId,
+        since: v.since,
+        detail: `requeueable (${v.verdict.cause ?? 'failed'})`,
+      });
+    }
+  }
+  return out;
+}
+
+/** Verdict to dispatch: a verdict still on the board that the host has not consumed. */
+export function readVerdictToDispatch(ctx: WatchdogContext): PendingItem[] {
+  const taken = new Set(failedHandled(ctx).map((i) => i.id));
+  return (
+    verdictFiles(ctx.boardDir)
+      .filter((v) => !(v.sub === 'failed' && taken.has(v.taskId)))
+      // an iterate-needed verdict waits for the resume signal, not for dispatch
+      .filter((v) => v.verdict.outcome !== 'iterate-needed')
+      .map((v) => ({
+        id: `${v.sub}/${v.taskId}`,
+        since: v.since,
+        detail: v.verdict.outcome ?? 'verdict',
+      }))
+  );
+}
+
+/** Failed verdict to retry or escalation. */
+export function readFailedVerdict(ctx: WatchdogContext): PendingItem[] {
+  return failedHandled(ctx);
+}
+
+const hasPr = (r: LandingRecord): boolean =>
+  r.landed === undefined && r.closedUnlanded === undefined && r.state !== 'merged';
+
+function landingSince(r: LandingRecord): string | null {
+  const last = r.history.at(-1)?.ts;
+  return r.lastActionAt ?? last ?? null;
+}
+
+/** PR to merge: an open PR (not held for the planner) with no progress. */
+export function readPrToMerge(ctx: WatchdogContext): PendingItem[] {
+  return listLanding(ctx.boardDir)
+    .filter((r) => hasPr(r) && r.action !== 'route-to-planner' && r.action !== 'none')
+    .map((r) => ({ id: `pr-${r.pr}`, since: landingSince(r), detail: `${r.state}: ${r.action}` }));
+}
+
+/** PR held for planner: a landing record routed to the planner. */
+export function readPrHeld(ctx: WatchdogContext): PendingItem[] {
+  return listLanding(ctx.boardDir)
+    .filter((r) => hasPr(r) && r.action === 'route-to-planner')
+    .map((r) => ({ id: `pr-${r.pr}`, since: landingSince(r), detail: r.note ?? r.state }));
+}
+
+/** Every held PR for the report: held by a ruling, an authority hold or a planner route. */
+export function heldPrs(
+  ctx: WatchdogContext,
+): { pr: number; taskId: string | null; reason: string; holdDate: string | null }[] {
+  return listLanding(ctx.boardDir)
+    .filter(
+      (r) =>
+        hasPr(r) && (r.action === 'route-to-planner' || r.action === 'held' || r.authorityHold),
+    )
+    .map((r) => ({
+      pr: r.pr,
+      taskId: r.taskId ?? null,
+      reason: r.authorityHold?.reason ?? r.ruling ?? r.note ?? r.action,
+      // AISDLC-1529 records the hold date; until then there is none.
+      holdDate: null,
+    }));
+}
+
+function completedOnDisk(root: string, taskId: string): boolean {
+  const prefix = `${taskId} - `;
+  return names(path.join(root, 'backlog', 'completed')).some((f) => f.startsWith(prefix));
+}
+
+/** Merge to landed: the PR merged and the task file is not under `backlog/completed/` on main. */
+export function readMergeToLanded(ctx: WatchdogContext): PendingItem[] {
+  const root = ctx.repoRoot;
+  if (!root) return [];
+  return listLanding(ctx.boardDir)
+    .filter((r) => (r.state === 'merged' || r.landed !== undefined) && r.taskId)
+    .filter((r) => isValidTaskId(r.taskId!) && !completedOnDisk(root, r.taskId!))
+    .map((r) => ({
+      id: `pr-${r.pr}`,
+      since: r.landed ?? landingSince(r),
+      detail: `${r.taskId} is not completed on main`,
+    }));
+}
+
+/** Control line: a message request written (sent) with no delivery reply beside it. */
+export function readControlLine(ctx: WatchdogContext): PendingItem[] {
+  const dir = path.join(ctx.boardDir, 'message-requests');
+  const all = names(dir);
+  const out: PendingItem[] = [];
+  for (const f of all.filter((n) => n.endsWith('.json'))) {
+    const id = f.slice(0, -'.json'.length);
+    if (all.includes(`${id}.delivered`)) continue;
+    const r = readJson<{ to?: string; at?: string }>(path.join(dir, f));
+    const at = r?.at && Number.isFinite(Date.parse(r.at));
+    out.push({
+      id,
+      since: at ? (r?.at as string) : mtimeIso(path.join(dir, f)),
+      detail: `to ${r?.to ?? 'unknown'}, no reply`,
+    });
+  }
+  return out;
+}
+
+/** Escalation to answer. */
+export function readEscalationToAnswer(ctx: WatchdogContext): PendingItem[] {
+  return openEscalations(ctx.boardDir).map((e) => ({
+    id: e.name,
+    since: e.since,
+    detail: e.taskId,
+  }));
+}
+
+/** Worktree to removal: the last sweep still counts eligible worktrees. First seen comes from the previous report. */
+export function readWorktreeToRemoval(ctx: WatchdogContext): PendingItem[] {
+  if (!ctx.repoRoot) return [];
+  const r = readJson<{ eligible?: number; at?: string }>(
+    path.join(ctx.repoRoot, SWEEP_STATUS_FILE),
+  );
+  if (!r || !(typeof r.eligible === 'number' && r.eligible > 0)) return [];
+  return [{ id: 'worktree-sweep', since: null, detail: `${r.eligible} eligible and not removed` }];
+}
+
+/** Component liveness: host tick, scheduler pid, webhook, judgment records, executor cap. */
+export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
+  const out: PendingItem[] = [];
+  const lastTick = readLoopState(ctx.boardDir).lastTickAt;
+  if (lastTick && Number.isFinite(Date.parse(lastTick)) && hostTickStale(ctx.boardDir, ctx.now)) {
+    out.push({ id: 'host-tick', since: lastTick, detail: 'the host has not ticked' });
+  }
+
+  const sched = readJson<{ pid?: number }>(path.join(ctx.boardDir, 'reconcile-scheduler.json'));
+  if (typeof sched?.pid === 'number' && !ctx.isAlive(sched.pid)) {
+    out.push({
+      id: 'scheduler',
+      since: mtimeIso(path.join(ctx.boardDir, 'reconcile-scheduler.json')),
+      detail: `scheduler pid ${sched.pid} is dead`,
+    });
+  }
+
+  const hook = readJson<{ class?: string; since?: string }>(
+    path.join(ctx.boardDir, 'webhook-health.json'),
+  );
+  if ((hook?.class === 'degraded' || hook?.class === 'down') && hook.since) {
+    out.push({ id: 'webhook', since: hook.since, detail: `webhook ${hook.class}` });
+  }
+
+  const artifacts =
+    ctx.env['ARTIFACTS_DIR'] ?? path.join(path.dirname(path.resolve(ctx.boardDir)), 'artifacts');
+  const j = judgmentLiveness(artifacts, ctx.now);
+  if (j.state === 'down' && j.since !== null) {
+    out.push({ id: 'judgment', since: j.since, detail: `judgment down: ${j.reason}` });
+  }
+
+  const { cap, queued } = capAndUsage(ctx);
+  if (cap.cap === 0 && queued > 0) {
+    out.push({
+      id: 'executor-cap',
+      since: null,
+      detail: `cap 0 with ${queued} queued (limited by ${cap.winner})`,
+    });
+  }
+  return out;
+}
