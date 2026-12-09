@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1538
 title: "pipeline-cli tests (macOS) run only on the release-please PR, so a macOS runner shortage blocks the release, never a regular PR (DEC-0472)"
-status: To Do
+status: Done
 priority: high
 labels:
   - ci
@@ -34,9 +34,40 @@ Today `pipeline-cli-macos` (`.github/workflows/ai-sdlc-gate.yml:387-401`, `runs-
 No knowledge entries matched (`cli-context query "macOS runner release gate pr-ready"`). Authority: DEC-0472 (operator, 2026-12-07, filing PR #3374), superseding the "no required-check change" part of DEC-0464 and DEC-0466 for this job. Origin of the job: AISDLC-1021. Gate registry entry: `.ai-sdlc/gates.yaml:44-49` (`gate-job:pipeline-cli-macos`, DEC-0056).
 
 ## Acceptance Criteria
-- [ ] #1 `pipeline-cli-macos` runs on a same-repo PR from `release-please--branches--main` regardless of changed paths, and is skipped on every other PR (workflow test in `.github/workflows/__tests__/ai-sdlc-gate.test.mjs`).
-- [ ] #2 The job is still in `pr-ready.needs` and `allowed-skips`, and still runs on `macos-latest` (test).
-- [ ] #3 The job has a `timeout-minutes` value (test asserts it is set).
-- [ ] #4 `.ai-sdlc/gates.yaml` entry `gate-job:pipeline-cli-macos` says the job runs only on the release PR and cites DEC-0472.
-- [ ] #5 `docs/operations/quality-gate.md` macOS row says it gates the release PR only, is skipped on other PRs, and that a runner shortage on a release PR is handled by re-running the job (DEC-0472).
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `pipeline-cli-macos` runs on a same-repo PR from `release-please--branches--main` regardless of changed paths, and is skipped on every other PR (workflow test in `.github/workflows/__tests__/ai-sdlc-gate.test.mjs`).
+- [x] #2 The job is still in `pr-ready.needs` and `allowed-skips`, and still runs on `macos-latest` (test).
+- [x] #3 The job has a `timeout-minutes` value (test asserts it is set).
+- [x] #4 `.ai-sdlc/gates.yaml` entry `gate-job:pipeline-cli-macos` says the job runs only on the release PR and cites DEC-0472.
+- [x] #5 `docs/operations/quality-gate.md` macOS row says it gates the release PR only, is skipped on other PRs, and that a runner shortage on a release PR is handled by re-running the job (DEC-0472).
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+`pipeline-cli-macos` now runs only on the same-repo `release-please--branches--main` PR, with no path filter. Every other PR skips it. It stays in `pr-ready.needs` and `allowed-skips` and on `macos-latest`. I added `timeout-minutes: 30`, updated the `gates.yaml` entry and the quality-gate.md row to cite DEC-0472, and extended the workflow test.
+
+## Changes
+
+- .github/workflows/ai-sdlc-gate.yml
+- .github/workflows/__tests__/ai-sdlc-gate.test.mjs
+- .ai-sdlc/gates.yaml
+- docs/operations/quality-gate.md
+- backlog/tasks/AISDLC-1538 - pipeline-cli macOS tests run only on the release PR.md
+
+## Design decisions
+
+timeout-minutes is 30. I did not measure the suite's duration, so that value is a margin guess, not a figure taken from run history. The new test asserts the value is a number between 1 and 60. The branch was already up to date with origin/main, so the rebase was a no-op. The backlog task file's status change to In Progress is included in the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

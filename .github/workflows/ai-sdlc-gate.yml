@@ -382,13 +382,20 @@ jobs:
 
   # ── pipeline-cli on macOS (AISDLC-1021) ─────────────────────────────────
   # Executors run on macOS (case-insensitive filesystem); ubuntu hides case
-  # mismatches such as the 2026-10-21 Step 10.5 outage. Runs only when
-  # pipeline-cli/** changes; feeds the pr-ready rollup (skip allowed).
+  # mismatches such as the 2026-10-21 Step 10.5 outage. DEC-0472: runs only on
+  # the same-repo release-please PR (every release PR, no path filter), so a
+  # macOS runner shortage blocks a release (re-run it), never a regular PR.
+  # Feeds the pr-ready rollup (skip allowed).
   pipeline-cli-macos:
     name: pipeline-cli tests (macOS)
     needs: detect
-    if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.pipeline_cli == 'true' && needs.detect.outputs.docs_only != 'true' && needs.detect.outputs.records_only != 'true'
+    if: >-
+      needs.detect.outputs.draft != 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.ref == 'release-please--branches--main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
