@@ -21,7 +21,19 @@ The knowledge store's vocabulary is fixed (7 trunks, 6 entry types, 4 relation t
 
 **Framework state today (planner note).** A repo can replace the default vocabulary wholesale with `<trackedRoot>/ontology.yaml`, and a store backend can supply it through the optional `KnowledgeStore.ontology?()` (AISDLC-1435); every caller resolves it through `storeOntology(store, trackedRoot)` in `knowledge-store.ts`. Both are edit-the-whole-file, deploy-time routes. There is no run-time add route, no proposal flow, no aliases, no score and no merge/rename. The open-source side owns the `KnowledgeStore` interface, `cli-context` and the `files` backend; a remote backend's Worker (closed source) implements the same interface methods, so requirement 1's "through the Worker" means the interface methods a backend implements.
 
-**Held from dispatch (`dispatchable: false`).** Nine requirements across the store interface, `cli-context`, context-capture and context-hygiene are larger than one task and change RFC-0053's ontology model (OQ-1 / OQ-3). The planner splits it (and amends RFC-0053 if needed) before it is queued.
+**Umbrella, never dispatched (`dispatchable: false`).** Split on 2026-12-09 under DEC-0473 and DEC-0474; the work runs in the child tasks below. This task closes when they have all landed.
+
+## Split
+
+| Task | Covers | Depends on |
+|---|---|---|
+| AISDLC-1539.1 | RFC-0053 amendment and docs (DEC-0473, DEC-0474) | - |
+| AISDLC-1539.2 | Requirements 1 and 2: add and alias routes; AC #4 | 1539.1 |
+| AISDLC-1539.3 | Requirements 3, 4 and 5: proposals, store score, bands, log; AC #1, #2, #3 | 1539.2 |
+| AISDLC-1539.4 | Requirement 6: merge and rename with entries re-pointed | 1539.2 |
+| AISDLC-1539.5 | Requirement 7: writers propose | 1539.3 |
+| AISDLC-1539.6 | Requirement 8: monthly hygiene report | 1539.3, 1539.4 |
+| AISDLC-1539.7 | Requirement 9: export to markdown | 1539.2 |
 
 ## Where this comes from
 
