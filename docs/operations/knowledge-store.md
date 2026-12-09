@@ -46,6 +46,12 @@ exactly as before: the file replaces the default wholesale, and a malformed file
 validation error. Every caller resolves the ontology through `storeOntology(store,
 trackedRoot)` in `knowledge-store.ts`; nothing else calls `loadOntology`.
 
+The file or backend ontology is the starting vocabulary, not the whole of it. Run-time
+routes to add types, relation types and trunks, to alias them, and to propose, accept,
+merge and rename types are being added (AISDLC-1539.2 to .7). The design, including the
+scoring bands and the exclusion of `proofKinds` from run-time growth, is the
+"vocabulary grows at run time" amendment of 2026-12-09 in RFC-0053 (DEC-0473, DEC-0474).
+
 ## Two roots and the scope rule
 
 Scope decides location:

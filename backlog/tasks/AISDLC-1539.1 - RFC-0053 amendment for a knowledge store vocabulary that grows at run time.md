@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.1
 title: "RFC-0053 amendment for a knowledge store vocabulary that grows at run time"
-status: To Do
+status: In Progress
 priority: medium
 parent_task_id: AISDLC-1539
 labels:
