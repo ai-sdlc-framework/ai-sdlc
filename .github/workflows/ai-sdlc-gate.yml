@@ -615,9 +615,30 @@ jobs:
       - name: Test sdk-go
         working-directory: sdk-go
         run: go test ./... -v -count=1
+      # AISDLC-1540: sdk-go/operator replaces sdk-go with `../`, so a Dependabot bump of
+      # sdk-go/go.mod changes the operator's indirect requirements without touching
+      # operator/go.mod. Dependabot runs get a read-only token and no PR code may run under
+      # pull_request_target, so nothing is pushed: the operator tests resolve the module graph
+      # in memory with -mod=mod instead of failing with "updates to go.mod needed".
+      # Drift is still enforced for PRs that edit operator/go.mod or go.sum themselves.
+      - name: Check sdk-go/operator go.mod is tidy
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          if git diff --quiet "$BASE_SHA" HEAD -- sdk-go/operator/go.mod sdk-go/operator/go.sum; then
+            echo "operator go.mod/go.sum not edited by this PR; skipping tidy check"
+            exit 0
+          fi
+          cd sdk-go/operator
+          if ! go mod tidy -diff; then
+            echo "::error file=sdk-go/operator/go.mod::go.mod is not tidy. Fix: cd sdk-go/operator && go mod tidy, then commit go.mod and go.sum."
+            exit 1
+          fi
       - name: Test sdk-go/operator
         working-directory: sdk-go/operator
-        run: go test ./... -v -count=1
+        run: go test -mod=mod ./... -v -count=1
 
   # ── Aggregator ──────────────────────────────────────────────────────────
   # Posts the SINGLE rollup check `ai-sdlc/pr-ready` that adopters configure

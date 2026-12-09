@@ -1068,3 +1068,29 @@ describe('AISDLC-1301: draft decision comes from the live state', () => {
     );
   });
 });
+
+// AISDLC-1540: Dependabot Go bumps must not need a human `go mod tidy` of sdk-go/operator.
+describe('test-go operator module (AISDLC-1540)', () => {
+  const wf = () => loadYaml(WORKFLOW_PATH);
+  const steps = () => wf().jobs['test-go'].steps;
+
+  it('tests the operator with -mod=mod so a stale indirect requirement does not fail', () => {
+    const step = steps().find((s) => s.name === 'Test sdk-go/operator');
+    assert.ok(step);
+    assert.match(step.run, /go test -mod=mod /);
+  });
+
+  it('keeps a tidy check for non-Dependabot PRs that names the fix', () => {
+    const step = steps().find((s) => /go\.mod is tidy/.test(s.name ?? ''));
+    assert.ok(step);
+    assert.match(step.if, /github\.actor != 'dependabot\[bot\]'/);
+    assert.match(step.run, /go mod tidy -diff/);
+    assert.match(step.run, /cd sdk-go\/operator && go mod tidy/);
+  });
+
+  it('never uses pull_request_target nor pushes from the Go job', () => {
+    const text = readFileSync(WORKFLOW_PATH, 'utf-8');
+    assert.ok(!/^\s*pull_request_target:/m.test(text));
+    assert.ok(!/git push/.test(JSON.stringify(steps())));
+  });
+});

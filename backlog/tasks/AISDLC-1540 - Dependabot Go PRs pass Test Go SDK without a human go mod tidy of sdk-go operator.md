@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1540
 title: "Dependabot Go PRs pass Test Go SDK without a human go mod tidy of sdk-go/operator"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - ci
