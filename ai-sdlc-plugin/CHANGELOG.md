@@ -5,6 +5,27 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.50.0...ai-sdlc-plugin-v0.51.0) (2026-12-09)
+
+
+### Features
+
+* An executor escalation checks whether its requested action is already done, and routes actions the planner can take to the planner instead of the operator (AISDLC-1509) ([#3348](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3348)) ([6655e26](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6655e265c1d39235c25cbbd7869daa61fc20bae1))
+* count ids in status and hide finished briefs (AISDLC-1537) ([#3371](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3371)) ([777d040](https://github.com/ai-sdlc-framework/ai-sdlc/commit/777d0405bddba0048a23b70c3c01ea07ec781673))
+* **hooks:** planner resolves class (a)/(b) RFC Open Questions by rubric (AISDLC-1506) ([#3323](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3323)) ([4a96fb5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4a96fb51199560cdb001b1471a515cfa24bfeebc))
+* trim the default handoff read view (AISDLC-1535) ([#3372](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3372)) ([5b6e66e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5b6e66ea583c421deeb01079d1366a7fb743d874))
+
+
+### Bug Fixes
+
+* **hooks:** pin dispatch module board-dir and work-dir to the project (AISDLC-1514) ([#3327](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3327)) ([c189a6b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c189a6bc3b75022468072d51b1f1e29fdd2eb3da))
+* **hooks:** report a rejected or signalled reenter run truthfully (AISDLC-1507) ([#3344](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3344)) ([f709204](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f709204cbfc4dc3db0eb64053588b789873a74fb))
+* **hooks:** scope plugin-store keys per project and re-check queued control lines (AISDLC-1517) ([#3328](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3328)) ([1e0677f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1e0677f3ac9bb65e1b3f537db927920bb3295391))
+* **pipeline-cli:** drop finished claims and wait for the reconcile lock (AISDLC-1518) ([#3329](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3329)) ([143ee4c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/143ee4ca487142c16741de35ae082308c3b50f27))
+* **pipeline-cli:** worktree sweep keeps unsaved work and logs every removal (AISDLC-1519) ([#3330](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3330)) ([19edc53](https://github.com/ai-sdlc-framework/ai-sdlc/commit/19edc5312cf6ca8fb97b7b25ff55785cc1d17504))
+* **plugin:** reply exactly once to every reenter request the dispatch host receives (AISDLC-1498) ([#3281](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3281)) ([5425d5c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5425d5c003ddd6213ce8c4ad1253fe8a46a65af2))
+* point the planner at its handoff and hold the reload byte budget (AISDLC-1536) ([#3370](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3370)) ([06cf914](https://github.com/ai-sdlc-framework/ai-sdlc/commit/06cf9146c7fb1e72de173eead78e3b685bbba150))
+
 ## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.49.0...ai-sdlc-plugin-v0.50.0) (2026-12-01)
 
 

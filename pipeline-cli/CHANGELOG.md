@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.50.0...pipeline-cli-v0.51.0) (2026-12-09)
+
+
+### Features
+
+* An executor escalation checks whether its requested action is already done, and routes actions the planner can take to the planner instead of the operator (AISDLC-1509) ([#3348](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3348)) ([6655e26](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6655e265c1d39235c25cbbd7869daa61fc20bae1))
+* count ids in status and hide finished briefs (AISDLC-1537) ([#3371](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3371)) ([777d040](https://github.com/ai-sdlc-framework/ai-sdlc/commit/777d0405bddba0048a23b70c3c01ea07ec781673))
+* **pipeline-cli:** a usage-limit stop with a reset time is a timed wait (AISDLC-1515) ([#3326](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3326)) ([1ecf6d6](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1ecf6d6ae72ed4984f7aab856599c3a7fdb3e2ad))
+* **pipeline-cli:** flow KPI registry, snapshot and status command (AISDLC-1531) ([#3359](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3359)) ([3aa238c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3aa238cb7ffa96f8f385378da4864c34560daf57))
+* **pipeline-cli:** flow KPI targets and one breach episode per KPI (AISDLC-1532) ([#3360](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3360)) ([950c821](https://github.com/ai-sdlc-framework/ai-sdlc/commit/950c821999200f55b607b6559c98e5c4dddc4450))
+* **pipeline-cli:** hand-off table and gap watchdog in report-only mode (AISDLC-1523) ([#3343](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3343)) ([81651a4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/81651a4cb003fdf5483253b73d875d0b5aaee174))
+* **pipeline-cli:** local git diff for PRs over 300 changed files (AISDLC-1505) ([#3321](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3321)) ([16d2a98](https://github.com/ai-sdlc-framework/ai-sdlc/commit/16d2a989ff8e1e845ae02299c172e3386f273c34))
+* **pipeline-cli:** pr-hold --until, a hold expiry the watchdog reads (AISDLC-1529) ([#3358](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3358)) ([f7e3420](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f7e34204f04f140bc8986ca6605bc4af3d0c2a1d))
+* **pipeline-cli:** scheduled restart --all job that reports every failed run (AISDLC-1522) ([#3353](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3353)) ([d395f54](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d395f5459804b1659f10c20d54257081b334c9e3))
+* **pipeline-cli:** scheduler plugin hook in the dispatch tick (AISDLC-1513) ([#3356](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3356)) ([e111ce8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e111ce8b8632694e3cca6c7b94b6436b9c837da0))
+* **pipeline-cli:** stub lockfile and generated-file hunks in review prompts (AISDLC-1510) ([#3354](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3354)) ([cb7f731](https://github.com/ai-sdlc-framework/ai-sdlc/commit/cb7f73165080566f4ea6bb2356dd9fb5723e0156))
+* **pipeline-cli:** withdraw closes a moot decision (AISDLC-1501) ([#3290](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3290)) ([ef5e498](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ef5e4983121e0c346a2fbc108d366c266e24aa77))
+* restart --all can include the planner when it is idle and its handoff is proven (AISDLC-1521) ([#3333](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3333)) ([4a3ddac](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4a3ddac1e1f83494244627628663e9f7d8ff6fd6))
+* trim the default handoff read view (AISDLC-1535) ([#3372](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3372)) ([5b6e66e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5b6e66ea583c421deeb01079d1366a7fb743d874))
+
+
+### Bug Fixes
+
+* **hooks:** pin dispatch module board-dir and work-dir to the project (AISDLC-1514) ([#3327](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3327)) ([c189a6b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c189a6bc3b75022468072d51b1f1e29fdd2eb3da))
+* **hooks:** scope plugin-store keys per project and re-check queued control lines (AISDLC-1517) ([#3328](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3328)) ([1e0677f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1e0677f3ac9bb65e1b3f537db927920bb3295391))
+* **pipeline-cli:** always stamp an author and refuse open duplicates (AISDLC-1406) ([#3316](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3316)) ([3dc6995](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3dc69958e71a3ef4ce6fd26b1f2273ed86399287))
+* **pipeline-cli:** answer finds the evidence ledger on origin (AISDLC-1500) ([#3287](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3287)) ([dfe4a2d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dfe4a2d6353bcf14e868c89a7e21ca59859d95ee))
+* **pipeline-cli:** drop finished claims and wait for the reconcile lock (AISDLC-1518) ([#3329](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3329)) ([143ee4c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/143ee4ca487142c16741de35ae082308c3b50f27))
+* **pipeline-cli:** never report an answer filed when its add PR merged before the push (AISDLC-1499) ([#3286](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3286)) ([9b0e789](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9b0e7895cf7e4608f18be14d33b9dab8be229887))
+* **pipeline-cli:** pr-hold edits the hold label through the REST API (AISDLC-1503) ([#3320](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3320)) ([d0f8f59](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d0f8f59184901a497cfdf8b9a3e5a26101f8f31b))
+* **pipeline-cli:** recover the forwarder's orphaned hook, report a failing feed (AISDLC-1516) ([#3357](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3357)) ([12ada0e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/12ada0e475ffb46fba4d9c366ad481f8b6c8770d))
+* **pipeline-cli:** refuse decision id allocation on unreadable remotes (AISDLC-1512) ([#3325](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3325)) ([ce93fcb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ce93fcbda8df95ed8396404a62b420ad57cb64f6))
+* **pipeline-cli:** resolve the dispatch board from the main checkout root (AISDLC-1504) ([#3342](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3342)) ([b05cead](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b05cead487a84aaf23d5a97dcd9fd4069b0b75b1))
+* **pipeline-cli:** restart --all waits for a busy dispatch session (AISDLC-1520) ([#3331](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3331)) ([fe2e44f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/fe2e44f92992d173bc3e58127e3682ec9448b1b2))
+* **pipeline-cli:** reuse mechanical conflict resolvers in the pre-sign rebase (AISDLC-1511) ([#3324](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3324)) ([a1eb614](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a1eb614585bf7bbca38f5bec70d677a1f21ae34d))
+* **pipeline-cli:** unowned-PR route note names the repair per reason (AISDLC-1508) ([#3346](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3346)) ([0c2e0ab](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0c2e0ab9b2caed8dea346342fad68c09afb63e1a))
+* **pipeline-cli:** worktree sweep keeps unsaved work and logs every removal (AISDLC-1519) ([#3330](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3330)) ([19edc53](https://github.com/ai-sdlc-framework/ai-sdlc/commit/19edc5312cf6ca8fb97b7b25ff55785cc1d17504))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.51.0
+
 ## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.49.0...pipeline-cli-v0.50.0) (2026-12-01)
 
 
