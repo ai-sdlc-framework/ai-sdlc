@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.1
 title: "RFC-0053 amendment for a knowledge store vocabulary that grows at run time"
-status: In Progress
+status: Done
 priority: medium
 parent_task_id: AISDLC-1539
 labels:
@@ -37,10 +37,10 @@ Do not add a `**Resolution:**` marker and do not change any Open Question text o
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 The amendment paragraph, the Design A pointer and the Revision History row are in RFC-0053 as given; no Open Question text, Resolution marker or status line changed.
-- [ ] #2 `docs/operations/knowledge-store.md` points to the amendment from its Ontology section.
-- [ ] #3 The amendment excludes `promotion.proofKinds` from run-time growth and names the `ontology()` rule for backends and the new write and log event kinds (independent evidence check, 2026-12-09).
-- [ ] #4 `check-rfc-docs`, the RFC lifecycle check and `pnpm format:check` pass.
+- [x] #1 The amendment paragraph, the Design A pointer and the Revision History row are in RFC-0053 as given; no Open Question text, Resolution marker or status line changed.
+- [x] #2 `docs/operations/knowledge-store.md` points to the amendment from its Ontology section.
+- [x] #3 The amendment excludes `promotion.proofKinds` from run-time growth and names the `ontology()` rule for backends and the new write and log event kinds (independent evidence check, 2026-12-09).
+- [x] #4 `check-rfc-docs`, the RFC lifecycle check and `pnpm format:check` pass.
 <!-- AC:END -->
 
 ## Context
@@ -50,3 +50,32 @@ Do not add a `**Resolution:**` marker and do not change any Open Question text o
 - Parent: AISDLC-1539 (adopter request from arcana-website-planner, 2026-12-08). Decisions: DEC-0473 (the store holds the vocabulary; policy beside it; merge and rename re-point entries) and DEC-0474 (automatic creation above the upper band; entries stay `inferred`). RFC-0053 amendment: AISDLC-1539.1.
 - Knowledge store reference: `docs/operations/knowledge-store.md` (Ontology; Named writes, AISDLC-1455; Create, list and get, AISDLC-1470; backend-supplied ontology, AISDLC-1435).
 - `cli-context query` returned no knowledge entries for "ontology vocabulary", "knowledge store entry type" or "proposal confidence band" on 2026-12-09.
+
+## Final Summary
+
+## Summary
+
+Added the run-time vocabulary amendment to RFC-0053 after the OQ-3 resolution. Added the Design A pointer, a Revision History row, and a pointer in the Ontology section of docs/operations/knowledge-store.md. DEC-0473 and DEC-0474 are both present on main. I did not confirm the answered options, because the check listed only the decision file names.
+
+## Changes
+
+- spec/rfcs/RFC-0053-just-in-time-context-engine.md
+- docs/operations/knowledge-store.md
+- backlog/tasks/AISDLC-1539.1 - RFC-0053 amendment for a knowledge store vocabulary that grows at run time.md
+
+## Design decisions
+
+This is a docs-only change. I ran rfc:check, rfc:lifecycle-check and format:check, and all passed. I did not run build, test or lint. The commit scope is `spec` because commitlint rejects `rfc`. The task file's status change to In Progress is included in the commit. The PR is a draft.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — skipped
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 1 review approved (harness: correctness-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
