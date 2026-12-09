@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1526
 title: "watchdog repair catalogue: fallback tick, requeue, forwarder rebuild, control-line retry (gap watchdog RFC, phase 4)"
-status: In Progress
+status: Done
 priority: medium
 labels:
   - pipeline-cli
@@ -42,12 +42,39 @@ Out of scope: restarting a session or component (AISDLC-1527), the mitigations o
 No knowledge entries matched (`cli-context query "watchdog hand-off gap stall dispatch launchd"`). Source: the workflow gap watchdog RFC, Signed Off by Engineering and Operator on 2026-12-06, PR #3332; the text needed is restated here because the RFC file may not be on `main` when this task starts.
 
 ## Acceptance Criteria
-- [ ] #1 The catalogue module exports exactly four repair ids, and a test fails when one is added or removed without updating the pinned list.
-- [ ] #2 A brief whose tasks are not on the board triggers a fallback tick with an empty queue (test); the queue-only condition in `host-liveness.ts` is replaced.
-- [ ] #3 A claim whose executor is gone is requeued once, and a second run does not requeue it again (test).
-- [ ] #4 With the board held (by `cli-hierarchy hold`, the canary or the budget pacer) the requeue does not run and the report records the skip with the hold's reason; the other three repairs still run (tests).
-- [ ] #5 A forwarder row that is bad triggers the existing rebuild; a control line refused by the reconcile lock is sent again once the lock is free (tests).
-- [ ] #6 Each attempt is appended to `watchdog.jsonl`; a repair failing three runs in a row turns its item into a report (tests).
-- [ ] #7 No repair stops a running session or removes a file that is not its own marker (test over the four repairs).
-- [ ] #8 `docs/operations/cli-hierarchy.md` lists the catalogue, the hold rule and the rule for adding an entry.
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 The catalogue module exports exactly four repair ids, and a test fails when one is added or removed without updating the pinned list.
+- [x] #2 A brief whose tasks are not on the board triggers a fallback tick with an empty queue (test); the queue-only condition in `host-liveness.ts` is replaced.
+- [x] #3 A claim whose executor is gone is requeued once, and a second run does not requeue it again (test).
+- [x] #4 With the board held (by `cli-hierarchy hold`, the canary or the budget pacer) the requeue does not run and the report records the skip with the hold's reason; the other three repairs still run (tests).
+- [x] #5 A forwarder row that is bad triggers the existing rebuild; a control line refused by the reconcile lock is sent again once the lock is free (tests).
+- [x] #6 Each attempt is appended to `watchdog.jsonl`; a repair failing three runs in a row turns its item into a report (tests).
+- [x] #7 No repair stops a running session or removes a file that is not its own marker (test over the four repairs).
+- [x] #8 `docs/operations/cli-hierarchy.md` lists the catalogue, the hold rule and the rule for adding an entry.
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+Addressed the round 1 correctness finding. The control-line retry test now covers the success path. With a roster present, the retry writes a new message request to the same session and creates the `1-a.retried` marker. The retried request stops being pending, and a second run sends nothing more. This is a commit-only round, so I did not rebase or push.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/watchdog-repairs.test.ts
+
+## Design decisions
+
+Resumed developer round, commit-only: the orchestrator pushes, and the existing PR URL is not in my prompt, so prUrl is null. The watchdog-repairs test file passes 10/10 and build, lint and format:check were clean. The full pnpm test exited 0, but its output was truncated and I did not see a test summary line.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
