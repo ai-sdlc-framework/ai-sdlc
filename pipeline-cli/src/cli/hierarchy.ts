@@ -157,7 +157,7 @@ import {
   attachTmuxSession,
   checkDispatchCaller,
   checkOwnWorktreeForOperator,
-  boundedHandoffView,
+  briefHandoffView,
   readHandoff as readGeneratedHandoff,
   writeHandoff,
   noteLedger,
@@ -492,8 +492,11 @@ Options for handoff:
   note                     append one outward action to the role's ledger (AISDLC-1049):
                            --kind filed|commented|opened|closed|sent --url <url> [--summary <text>]
                            --kind asked --ref <key> --summary <text>   (a pending ask)
-                           --kind settled --ref <key>                  (closes it)
-  --full                   read: print the whole file (default: block plus last 8000 chars of prose)
+                           --kind settled --ref <key>                  (closes it: answered)
+                           --kind dropped --ref <key> [--summary <why>] (closes it: not answered)
+  --full                   read: print the whole file. Default: the block without outward actions
+                           and transcript, one line per open ask key, asks older than 7 days as a
+                           count, then the last 8000 chars of prose
 
 Options for transcript:
   recall                   Print a text digest (U/A/T/E lines) of the turns before the last /clear
@@ -2188,7 +2191,7 @@ export async function runHierarchyCli(
           const r = readGeneratedHandoff(opts);
           const view = argv.includes('--full')
             ? `${r.content.trimEnd()}\n\n${r.file}`
-            : boundedHandoffView(r.content, r.file);
+            : briefHandoffView(opts, r);
           deps.log(stale ? `${renderStaleSection(stale, role, session)}\n\n${view}` : view);
           if (r.regenerated) {
             process.stderr.write(

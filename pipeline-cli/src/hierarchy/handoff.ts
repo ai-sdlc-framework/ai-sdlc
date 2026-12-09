@@ -55,7 +55,7 @@ export interface HandoffState {
   rulings: BoardRuling[];
   /** The newest {@link LEDGER_RENDER_LIMIT} outward actions, newest first (AISDLC-1049). */
   ledger?: LedgerEntry[];
-  /** Asks with no later `settled` entry for the same ref, oldest first, from the whole ledger (AISDLC-1163). */
+  /** Asks with no later `settled` or `dropped` entry for the same ref, oldest first, from the whole ledger (AISDLC-1163). */
   pendingAsks?: LedgerEntry[];
   /** Body of the `## Transcript` section: paths plus the pre-clear digest (AISDLC-1132). */
   transcript?: string;
@@ -70,6 +70,7 @@ export const LEDGER_KINDS = [
   'sent',
   'asked',
   'settled',
+  'dropped',
 ] as const;
 export type LedgerKind = (typeof LEDGER_KINDS)[number];
 
@@ -78,15 +79,21 @@ export interface LedgerEntry {
   at: string;
   role: string;
   kind: LedgerKind;
-  /** Link of an outward action; empty for `asked` / `settled`, which carry `ref`. */
+  /** Link of an outward action; empty for `asked` / `settled` / `dropped`, which carry `ref`. */
   url: string;
-  /** Free key of an ask (a draft path, `DEC-NNNN`); `settled` closes the `asked` entries with the same ref. */
+  /**
+   * Free key of an ask (a draft path, `DEC-NNNN`). `settled` (answered) and `dropped` (no longer
+   * wanted) close the `asked` entries with the same ref.
+   */
   ref?: string;
   summary?: string;
 }
 
 /** How many ledger lines the generated block renders. */
 export const LEDGER_RENDER_LIMIT = 20;
+
+/** Age past which the default `read` view only counts an open ask (AISDLC-1535). */
+export const ASK_SUMMARY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Inputs of {@link writeHandoff} / {@link readHandoff}. */
 export interface HandoffOptions {
@@ -110,6 +117,8 @@ export interface HandoffResult {
   /** read: the file was missing or stale and was regenerated first. */
   regenerated: boolean;
   content: string;
+  /** The state `content`'s generated block was rendered from. */
+  state: HandoffState;
   /** write: older notes blocks and loose prose moved to the archive file. */
   archivedBlocks?: number;
   archiveFile?: string;
@@ -196,13 +205,13 @@ export function readLedger(file: string, limit: number): LedgerEntry[] {
   return out.slice(-limit).reverse();
 }
 
-/** `asked` entries with no later `settled` for the same ref. Takes newest-first entries; returns oldest first. */
+/** `asked` entries with no later `settled` or `dropped` for the same ref. Takes newest-first entries; returns oldest first. */
 export function pendingAsks(newestFirst: LedgerEntry[]): LedgerEntry[] {
-  const settled = new Set<string>();
+  const closed = new Set<string>();
   const open: LedgerEntry[] = [];
   for (const e of newestFirst) {
-    if (e.kind === 'settled' && e.ref) settled.add(e.ref);
-    else if (e.kind === 'asked' && e.ref && !settled.has(e.ref)) open.push(e);
+    if ((e.kind === 'settled' || e.kind === 'dropped') && e.ref) closed.add(e.ref);
+    else if (e.kind === 'asked' && e.ref && !closed.has(e.ref)) open.push(e);
   }
   return open.reverse();
 }
@@ -215,7 +224,7 @@ export function noteLedger(
   if (!(LEDGER_KINDS as readonly string[]).includes(entry.kind)) {
     throw new Error(`invalid --kind '${entry.kind}'; allowed: ${LEDGER_KINDS.join(', ')}`);
   }
-  const askKind = entry.kind === 'asked' || entry.kind === 'settled';
+  const askKind = ['asked', 'settled', 'dropped'].includes(entry.kind);
   const url = entry.url ?? '';
   const ref = entry.ref ?? '';
   if (askKind) {
@@ -256,12 +265,53 @@ function nextAction(role: HierarchyRole, name: string, state: HandoffState): str
   return 'Read the roster, briefs and open decisions below, then continue from the first open item.';
 }
 
-/** Render the generated block for a role from the live state. */
+function askLine(e: LedgerEntry): string {
+  return `- ${e.at} ${e.ref}${e.summary ? ` (${e.summary})` : ''}`;
+}
+
+/**
+ * Pending asks of the default `read` view (AISDLC-1535): the newest `asked` entry per ref, and
+ * one count line for the refs whose newest entry is older than {@link ASK_SUMMARY_AGE_MS}.
+ */
+function briefAskLines(oldestFirst: LedgerEntry[], now: Date): string[] {
+  const newest = new Map<string | undefined, LedgerEntry>();
+  for (const e of oldestFirst) {
+    newest.delete(e.ref);
+    newest.set(e.ref, e);
+  }
+  const all = [...newest.values()];
+  const recent = all.filter((e) => !(now.getTime() - Date.parse(e.at) > ASK_SUMMARY_AGE_MS));
+  const older = all.length - recent.length;
+  return [
+    ...recent.map(askLine),
+    ...(older ? [`- ${older} older asks (handoff read --full lists them)`] : []),
+  ];
+}
+
+/** The history sections only the written file and `read --full` carry. */
+function historyLines(state: HandoffState): string[] {
+  return [
+    '',
+    '## Outward actions',
+    ...(state.ledger?.length
+      ? state.ledger.map(
+          (e) => `- ${e.at} ${e.kind} ${e.url || e.ref || ''}${e.summary ? ` (${e.summary})` : ''}`,
+        )
+      : ['- (none)']),
+    ...(state.transcript === undefined ? [] : ['', '## Transcript', state.transcript]),
+  ];
+}
+
+/**
+ * Render the generated block for a role from the live state. With `briefAt` it renders the default
+ * `read` view as of that time: trimmed asks, no outward actions and no transcript (AISDLC-1535).
+ */
 export function renderHandoff(
   role: HierarchyRole,
   name: string,
   state: HandoffState,
   generatedAt: string,
+  briefAt?: Date,
 ): string {
   const hash = hashHandoffState(state);
   const byState = (s: string): BoardEntry[] => state.board.filter((e) => e.state === s);
@@ -321,16 +371,11 @@ export function renderHandoff(
     '',
     '## Pending asks',
     ...(state.pendingAsks?.length
-      ? state.pendingAsks.map((e) => `- ${e.at} ${e.ref}${e.summary ? ` (${e.summary})` : ''}`)
+      ? briefAt
+        ? briefAskLines(state.pendingAsks, briefAt)
+        : state.pendingAsks.map(askLine)
       : ['- (none)']),
-    '',
-    '## Outward actions',
-    ...(state.ledger?.length
-      ? state.ledger.map(
-          (e) => `- ${e.at} ${e.kind} ${e.url || e.ref || ''}${e.summary ? ` (${e.summary})` : ''}`,
-        )
-      : ['- (none)']),
-    ...(state.transcript === undefined ? [] : ['', '## Transcript', state.transcript]),
+    ...(briefAt ? [] : historyLines(state)),
     HANDOFF_END,
   ];
   return lines.join('\n') + '\n';
@@ -599,6 +644,7 @@ export function writeHandoff(opts: HandoffOptions): HandoffResult {
     stateHash: hashHandoffState(state),
     regenerated: false,
     content,
+    state,
     ...(archivedBlocks === undefined ? {} : { archivedBlocks, archiveFile }),
   };
 }
@@ -610,18 +656,17 @@ export function writeHandoff(opts: HandoffOptions): HandoffResult {
 export function readHandoff(opts: HandoffOptions): HandoffResult {
   const now = (opts.now ?? clock)();
   const file = handoffPath(opts, now);
-  const live = hashHandoffState(
-    collectHandoffState(
-      opts.boardDir,
-      () => now,
-      ledgerPath(opts, now),
-      opts.transcript ? renderTranscriptSection(opts.transcript) : undefined,
-    ),
+  const state = collectHandoffState(
+    opts.boardDir,
+    () => now,
+    ledgerPath(opts, now),
+    opts.transcript ? renderTranscriptSection(opts.transcript) : undefined,
   );
+  const live = hashHandoffState(state);
   if (existsSync(file)) {
     const content = readFileSync(file, 'utf-8');
     const recorded = HASH_RE.exec(content)?.[1];
-    if (recorded === live) return { file, stateHash: live, regenerated: false, content };
+    if (recorded === live) return { file, stateHash: live, regenerated: false, content, state };
   }
   const written = writeHandoff(opts);
   return { ...written, regenerated: true };
@@ -656,4 +701,24 @@ export function boundedHandoffView(
     prose = `[earlier notes omitted; use --full]\n${nl === -1 ? cut : cut.slice(nl + 1)}`.trimEnd();
   }
   return [block, prose, file].filter((p) => p).join('\n\n');
+}
+
+/**
+ * The default `handoff read` output (AISDLC-1535): {@link boundedHandoffView} with the generated
+ * block re-rendered in its trimmed form. The file itself is not touched.
+ */
+export function briefHandoffView(opts: HandoffOptions, result: HandoffResult): string {
+  const now = (opts.now ?? clock)();
+  const { content, file, state } = result;
+  const pair = findHandoffMarkers(content).pairs[0];
+  if (!pair) return boundedHandoffView(content, file);
+  const generatedAt = /^Generated (\S+) by /m.exec(content.slice(pair.start, pair.end))?.[1];
+  const block = renderHandoff(
+    opts.role,
+    opts.name ?? opts.role,
+    state,
+    generatedAt ?? now.toISOString(),
+    now,
+  ).trimEnd();
+  return boundedHandoffView(content.slice(0, pair.start) + block + content.slice(pair.end), file);
 }
