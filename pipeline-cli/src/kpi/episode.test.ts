@@ -13,6 +13,7 @@ import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
   makeDecisionWithdrawnEvent,
+  makeKpiAcknowledgedEvent,
   makeOperatorAnsweredEvent,
   makeSupersededEvent,
   resolveDecisionsDir,
@@ -106,7 +107,7 @@ const WITHIN = [open(1)];
 function tick(
   hours: number,
   prs: FlowPr[],
-  over: { runner?: GitRunner } = {},
+  over: { runner?: GitRunner; deliverWakes?: boolean } = {},
 ): KpiEpisodeTickResult {
   return runKpiEpisodeTick({
     boardDir: board,
@@ -401,6 +402,154 @@ describe('runKpiEpisodeTick', () => {
       spec: { taskFile: 'backlog/tasks/aisdlc-1.md', verifyCommands: [] },
     });
     expect(claimNext(board, 'claude-p-shell').claimed).toBe(true);
+  });
+});
+
+describe('accountability: wakes and notices (AISDLC-1533)', () => {
+  const ack = (id: string, hours: number): void => {
+    appendDecisionEvent(
+      makeKpiAcknowledgedEvent({
+        decisionId: id,
+        cause: 'ci',
+        mitigations: ['retry the flaky job'],
+        by: 'operator-dispatch',
+        now: at(hours),
+      }),
+      { workDir: work },
+    );
+  };
+
+  it('wakes the model once when an episode opens, with the numbers, driving PRs and ack deadline', () => {
+    tick(0, PAST);
+    expect(tick(1, PAST).wakes).toEqual([]);
+    const r = tick(2, PAST);
+    expect(r.wakes).toEqual([
+      {
+        kind: 'opened',
+        kpi: 'open-task-prs',
+        decisionId: r.opened[0].decisionId,
+        owner: 'operator-dispatch',
+        reading: '2 open, oldest 4h',
+        target: '{"count":1,"oldestAgeHours":1000}',
+        prs: expect.arrayContaining([expect.stringContaining('open #2 ai-sdlc/aisdlc-2-x: DIRTY')]),
+        ackBy: at(6).toISOString(),
+      },
+    ]);
+    expect(formatKpiEpisodes(r)).toContain(
+      `kpi open-task-prs: model woken for ${r.opened[0].decisionId} (opened)`,
+    );
+    // Nothing else wakes it while the episode is open and inside its window.
+    expect(tick(3, PAST).wakes).toEqual([]);
+    expect(tick(4, PAST).wakes).toEqual([]);
+    expect(tick(5, PAST).notices).toEqual([]);
+  });
+
+  it('takes the window from acknowledgeWithin in kpi.yaml', () => {
+    writeTargets('');
+    const text = readFileSync(path.join(work, KPI_CONFIG_REL), 'utf8');
+    writeFileSync(
+      path.join(work, KPI_CONFIG_REL),
+      text.replace('breachAfter: 2h', 'breachAfter: 2h\n    acknowledgeWithin: 30m'),
+    );
+    tick(0, PAST);
+    expect(tick(2, PAST).wakes[0].ackBy).toBe(
+      new Date(at(2).getTime() + 30 * 60_000).toISOString(),
+    );
+  });
+
+  it('wakes once more and tells the operator once when the window ends unacknowledged', () => {
+    tick(0, PAST);
+    const id = tick(2, PAST).opened[0].decisionId;
+    const end = tick(6, PAST);
+    expect(end.wakes).toEqual([
+      expect.objectContaining({ kind: 'unacknowledged', decisionId: id, kpi: 'open-task-prs' }),
+    ]);
+    expect(end.notices).toEqual([
+      { key: `kpi-unacknowledged/${id}`, text: expect.stringContaining(`episode ${id}`) },
+    ]);
+    // Exactly once: later ticks, and a fresh process reading the same state file, send nothing.
+    expect(tick(7, PAST)).toMatchObject({ wakes: [], notices: [] });
+    expect(tick(30, PAST)).toMatchObject({ wakes: [], notices: [] });
+  });
+
+  it('sends nothing at window end for an acknowledged episode', () => {
+    tick(0, PAST);
+    const id = tick(2, PAST).opened[0].decisionId;
+    ack(id, 3);
+    expect(tick(6, PAST)).toMatchObject({ wakes: [], notices: [] });
+  });
+
+  it('sends nothing at window end for an episode that already closed', () => {
+    writeTargets('');
+    const text = readFileSync(path.join(work, KPI_CONFIG_REL), 'utf8');
+    writeFileSync(
+      path.join(work, KPI_CONFIG_REL),
+      text
+        .replace('window: 4h', 'window: 1h')
+        .replace('breachAfter: 2h', 'breachAfter: 2h\n    acknowledgeWithin: 8h'),
+    );
+    tick(0, PAST);
+    tick(2, PAST);
+    tick(3, WITHIN);
+    expect(tick(4, WITHIN).closed).toHaveLength(1);
+    expect(tick(10, WITHIN)).toMatchObject({ wakes: [], notices: [] });
+  });
+
+  it('wakes with kind reopened, and notices the operator once at the third reopen in 7 days', () => {
+    tick(0, PAST);
+    const first = tick(2, PAST).opened[0].decisionId;
+    ack(first, 3);
+    let previous = first;
+    const reopens: KpiEpisodeTickResult[] = [];
+    for (const base of [3, 16, 29]) {
+      // within target for one window, then past target for breachAfter
+      tick(base + 1, WITHIN);
+      expect(tick(base + 5, WITHIN).closed).toHaveLength(1);
+      tick(base + 6, PAST);
+      const r = tick(base + 8, PAST);
+      expect(r.opened[0].reopenOf).toBe(previous);
+      expect(r.wakes[0]).toMatchObject({ kind: 'reopened', reopenOf: previous });
+      ack(r.opened[0].decisionId, base + 9);
+      previous = r.opened[0].decisionId;
+      reopens.push(r);
+    }
+    expect(reopens[0].notices).toEqual([]);
+    expect(reopens[1].notices).toEqual([]);
+    expect(reopens[2].notices).toEqual([
+      {
+        key: `kpi-reopen/${previous}`,
+        text: expect.stringContaining('reopened 3 times in 7 days'),
+      },
+    ]);
+    // Once: the next ticks of the open episode add nothing.
+    expect(tick(40, PAST).notices).toEqual([]);
+  });
+
+  it('does not count reopens older than 7 days', () => {
+    tick(0, PAST);
+    const first = tick(2, PAST).opened[0].decisionId;
+    ack(first, 3);
+    let previous = first;
+    let last: KpiEpisodeTickResult | undefined;
+    // three reopens, each 4 days after the last: never three inside 7 days
+    for (const base of [3, 99, 195]) {
+      tick(base + 1, WITHIN);
+      expect(tick(base + 5, WITHIN).closed).toHaveLength(1);
+      tick(base + 6, PAST);
+      last = tick(base + 8, PAST);
+      expect(last.opened[0].reopenOf).toBe(previous);
+      ack(last.opened[0].decisionId, base + 9);
+      previous = last.opened[0].decisionId;
+    }
+    expect(last?.notices).toEqual([]);
+  });
+
+  it('holds the wakes of a scheduler tick for the next host tick', () => {
+    tick(0, PAST);
+    const id = tick(2, PAST, { deliverWakes: false }).opened[0].decisionId;
+    const held = tick(3, PAST);
+    expect(held.wakes).toEqual([expect.objectContaining({ kind: 'opened', decisionId: id })]);
+    expect(tick(4, PAST).wakes).toEqual([]);
   });
 });
 

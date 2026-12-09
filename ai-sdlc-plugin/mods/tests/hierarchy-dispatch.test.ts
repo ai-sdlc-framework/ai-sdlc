@@ -3,6 +3,7 @@ import {
   ACCEPTED_SHAPES,
   classify,
   deliverRotateRequests,
+  kpiWakePrompts,
   newDispatchState,
   recordSend,
   renderBoard,
@@ -1179,5 +1180,79 @@ describe('every reenter request gets one reply (AISDLC-1498)', () => {
         consumed: 'hierarchy:status',
       }),
     );
+  });
+});
+
+describe('KPI episode wake (AISDLC-1533)', () => {
+  const wake = (kind: string, id = 'DEC-0500') => ({
+    kind,
+    kpi: 'time-to-land',
+    decisionId: id,
+    owner: 'operator-dispatch',
+    reading: 'p90 30h',
+    target: '24',
+    prs: ['open #7 task/x: DRAFT, age 30h'],
+    ackBy: '2026-03-01T04:00:00.000Z',
+    ...(kind === 'reopened' ? { reopenOf: 'DEC-0400' } : {}),
+  });
+
+  it('decides one prompt per opened, reopened and unacknowledged wake, and none otherwise', () => {
+    expect(kpiWakePrompts({ kpiWakes: [wake('opened')] })).toHaveLength(1);
+    expect(kpiWakePrompts({ kpiWakes: [wake('reopened')] })[0]).toContain('reopened DEC-0400');
+    expect(kpiWakePrompts({ kpiWakes: [wake('unacknowledged')] })[0]).toContain(
+      'still unacknowledged',
+    );
+    expect(
+      kpiWakePrompts({ kpiWakes: [wake('opened', 'DEC-1'), wake('unacknowledged', 'DEC-2')] }),
+    ).toHaveLength(2);
+    // nothing else wakes the model: not a verdict, an escalation, a report or a PR routed to the planner
+    expect(
+      kpiWakePrompts({
+        ...EMPTY_TICK,
+        verdicts: [{ taskId: 'AISDLC-1' }],
+        escalations: [{ taskId: 'AISDLC-8', message: 'odd failure' }],
+        reports: ['reconciler routed a PR to you: #5'],
+        routedToPlanner: [{ pr: 5, waitMs: 1, reason: 'x' }],
+        humanAttention: [{ pr: 6 }],
+      }),
+    ).toEqual([]);
+    expect(kpiWakePrompts(undefined)).toEqual([]);
+    expect(kpiWakePrompts({ kpiWakes: [wake('closed'), null, { kind: 'opened' }] })).toEqual([]);
+  });
+
+  it('the prompt carries the numbers, the driving PRs and the record command', () => {
+    const [text] = kpiWakePrompts({ kpiWakes: [wake('opened')] }, '/bins/cli-decisions.mjs');
+    expect(text).toContain('DEC-0500');
+    expect(text).toContain('p90 30h');
+    expect(text).toContain('open #7 task/x');
+    expect(text).toContain('node /bins/cli-decisions.mjs kpi-ack DEC-0500 --cause <ci|');
+    expect(text.startsWith('/')).toBe(false);
+  });
+
+  it('a tick that reports wakes submits one prompt each', async () => {
+    const s = setup({
+      ...EMPTY_TICK,
+      kpiWakes: [wake('opened', 'DEC-0500'), wake('unacknowledged', 'DEC-0501')],
+    });
+    await s.start();
+    await s.timer();
+    const sent = submits(s).map((c: any[]) => c[0].text as string);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toContain('DEC-0500');
+    expect(sent[1]).toContain('DEC-0501');
+  });
+
+  it('logs a refused submit and keeps ticking', async () => {
+    const s = setup({ ...EMPTY_TICK, kpiWakes: [wake('opened')] });
+    s.$.prompt.submit = vi.fn(async (a: any) => {
+      if (typeof a?.text !== 'string') return undefined;
+      throw new Error('session busy');
+    });
+    await s.start();
+    await s.timer();
+    expect((s.kv.get('hierarchy/proj/log') as string[]).join('\n')).toContain(
+      'kpi wake prompt.submit failed',
+    );
+    await s.timer();
   });
 });

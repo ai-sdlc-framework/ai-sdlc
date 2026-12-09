@@ -17,6 +17,8 @@ export const KPI_CONFIG_REL = '.ai-sdlc/kpi.yaml';
 /** Below this many landed task PRs in the 30 days the seed writes fixed defaults. */
 export const SEED_MIN_LANDED = 20;
 export const SEED_DEFAULT_TIME_TO_LAND_HOURS = 24;
+/** The acknowledgement window when a target sets no `acknowledgeWithin`. */
+export const DEFAULT_ACKNOWLEDGE_WITHIN = '4h';
 
 const DAY_MS = 86_400_000;
 
@@ -27,6 +29,8 @@ interface Entry<T> {
   owner: KpiOwner;
   /** How long the KPI must stay past target before an episode opens. */
   breachAfter: string;
+  /** How long the owner has to record a cause and mitigations (AISDLC-1533); {@link DEFAULT_ACKNOWLEDGE_WITHIN} when unset. */
+  acknowledgeWithin?: string;
 }
 
 export interface KpiTargets {
@@ -62,7 +66,7 @@ function unknownKey(doc: unknown): string | undefined {
     if (!known.has(name)) return `spec.${name}: not a KPI that takes a target`;
     if (!isRecord(entry)) continue;
     for (const key of Object.keys(entry)) {
-      if (!['target', 'window', 'owner', 'breachAfter'].includes(key)) {
+      if (!['target', 'window', 'owner', 'breachAfter', 'acknowledgeWithin'].includes(key)) {
         return `spec.${name}.${key}: unknown key`;
       }
     }

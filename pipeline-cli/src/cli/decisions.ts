@@ -7,6 +7,7 @@
  *   add                  — author a new Decision (interactive or via flags)
  *   import <path>        — record historical decisions from a JSON batch (AISDLC-1491)
  *   withdraw <id>        — close a moot decision with a reason and an actor (AISDLC-1501)
+ *   kpi-ack <id>         — record the cause and mitigations of a KPI breach episode (AISDLC-1533)
  *   evidence check|hash  — validate a decision evidence ledger / hash its draft (AISDLC-1451)
  *
  * Storage: `.ai-sdlc/_decisions/events/` (one file per event; legacy events.jsonl still read).
@@ -31,6 +32,7 @@ import {
   planHistoricalImport,
   type ImportPlan,
 } from '../decisions/historical-import.js';
+import { KPI_CAUSES, kpiCauseProblem } from '../kpi/causes.js';
 import { resolveCatalogRoot, resolveWriteRoot } from '../decisions/catalog-root.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join as joinPath } from 'node:path';
@@ -67,6 +69,7 @@ import {
   makeOperatorAnsweredEvent,
   makeSupersededEvent,
   makeDecisionWithdrawnEvent,
+  makeKpiAcknowledgedEvent,
   isClosedLifecycle,
   makeOverriddenEvent,
   makeRecommendationIssuedEvent,
@@ -2665,6 +2668,82 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         } else {
           emitText(`decision withdrawn: ${id}`);
           emitText(`  reason: ${reason}`);
+        }
+      },
+    )
+    .command(
+      'kpi-ack <id>',
+      'AISDLC-1533 — the owner of a KPI breach episode (a decision with scope `kpi:<name>`) records its cause, from the fixed list, and the mitigations taken or queued. Appends a `kpi-acknowledged` event whose time is the acknowledgement time. Refuses an unknown cause, `other` without --cause-text, no mitigation, an unknown id and a decision that is not a KPI episode.',
+      (y) =>
+        y
+          .positional('id', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Episode decision id (DEC-NNNN).',
+          })
+          .option('cause', {
+            type: 'string',
+            demandOption: true,
+            describe: `Cause: ${KPI_CAUSES.join(', ')}.`,
+          })
+          .option('cause-text', {
+            type: 'string',
+            describe: 'Free text; required when --cause is other.',
+          })
+          .option('mitigation', {
+            type: 'string',
+            array: true,
+            demandOption: true,
+            describe: 'A mitigation taken or queued; repeat the flag for several.',
+          })
+          .option('actor', {
+            type: 'string',
+            default: 'operator-dispatch',
+            describe: 'Who records it: the KPI owner (audited).',
+          })
+          .option('format', {
+            type: 'string',
+            choices: ['json', 'text'] as const,
+            default: 'text' as const,
+          }),
+      async (argv) => {
+        const workDir = writeRoot(Boolean(argv.file));
+        const id = String(argv.id);
+        const cause = String(argv.cause);
+        const causeText = typeof argv['cause-text'] === 'string' ? argv['cause-text'].trim() : '';
+        const mitigations = ((argv.mitigation as string[] | undefined) ?? [])
+          .map((m) => String(m).trim())
+          .filter((m) => m !== '');
+        const actor = String(argv.actor).trim();
+        if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
+        const problem = kpiCauseProblem(cause, causeText);
+        if (problem) fail(problem);
+        if (mitigations.length === 0) fail('at least one --mitigation is required');
+        if (actor === '') fail('--actor must be non-empty');
+        if (!isDecisionCatalogEnabled()) {
+          fail(
+            decisionCatalogDisabledMessage() +
+              '\n[cli-decisions] kpi-ack: refusing to mutate the event log while the flag is off.',
+          );
+        }
+        const decision = projectDecision(id, { workDir });
+        if (decision === null) fail(`decision not found: ${id}`);
+        if (!decision!.metadata.scope.startsWith('kpi:')) {
+          fail(`${id} is not a KPI episode (scope ${decision!.metadata.scope})`);
+        }
+        const evt = makeKpiAcknowledgedEvent({
+          decisionId: id,
+          cause,
+          ...(causeText ? { causeText } : {}),
+          mitigations,
+          by: actor,
+        });
+        recordEvents(argv, workDir, id, [evt], true);
+        if (String(argv.format) === 'json') {
+          emit({ ok: true, decisionId: id, cause, mitigations, actor, at: evt.ts });
+        } else {
+          emitText(`episode acknowledged: ${id} cause ${cause}`);
+          for (const m of mitigations) emitText(`  mitigation: ${m}`);
         }
       },
     )

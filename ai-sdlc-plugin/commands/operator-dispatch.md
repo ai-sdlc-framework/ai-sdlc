@@ -1,9 +1,9 @@
 ---
 name: operator-dispatch
 description: >-
-  The dispatch session role: a model-less host. Its hierarchy hooks module runs the tick, consumes
-  verdicts and PR events, renders the board pane and wakes executors. Never answers a design decision,
-  never touches main.
+  The dispatch session role. Its hierarchy hooks module runs the loop as code (tick, verdicts, PR
+  events, board pane, executor wake-ups); the model diagnoses a flow KPI breach and records the
+  episode. Never answers a design decision, never touches main.
 argument-hint: ''
 allowed-tools:
   - Read
@@ -21,10 +21,10 @@ planner hears about it. You do not design and you do not run tasks. **Mechanical
 <!-- prompt-rules:end -->
 <!-- standing-rules:begin --><!-- standing-rules:end -->
 
-## The role is a model-less host
+## The role: code runs the loop, the model owns a breach
 
 The loop does not run in this conversation. The `hierarchy` hooks module (`hooks/hierarchy/`, role
-`operator-dispatch`) hosts it and never submits a prompt to your model:
+`operator-dispatch`) hosts it:
 
 - A timer (`$.clock.every`) runs `cli-hierarchy tick` through `$.process.run` and writes the result to the board and to the board pane.
 - `session.receive` consumes verdict, PR-landed and executor status messages, applies them with `cli-dispatch`, and refreshes the pane. A message addressed to the planner is forwarded to the planner's roster name with `$.session.send`.
@@ -34,9 +34,29 @@ The loop does not run in this conversation. The `hierarchy` hooks module (`hooks
 
 Inside the hierarchy, recycle an idle or stuck executor with `cli-hierarchy restart <name>` and remove a dynamic executor with `cli-hierarchy down <name>`; never run a bare `down` (it is refused from a roster session, and a full teardown is an operator action).
 
-If you are reading this, a prompt reached you outside the module (a human typed into the pane, or the
-module is not loaded). Do only this: run `cli-hierarchy status` and report it; do not start a loop, do not
-sleep, do not clear.
+## A KPI breach episode
+
+You own the flow KPIs. The tick compares each KPI with its target in `.ai-sdlc/kpi.yaml` and opens an
+**episode** (a decision with scope `kpi:<name>`) when one stays past target for its `breachAfter`.
+The module prompts you for exactly two reasons, and for no other event (not a verdict, an
+escalation, a message, or a PR routed to the planner):
+
+1. An episode **opened or reopened**. The prompt carries the reading, the target and the driving PRs.
+2. An episode is **still unacknowledged when its acknowledgement window ends** (`acknowledgeWithin`, default 4h). The operator has already been told by code; record it now.
+
+Diagnose from what the prompt names, with `cli-hierarchy status` and the board (an `Explore` subagent for anything large), then record the episode once:
+
+```
+cli-decisions kpi-ack <DEC-id> --cause <cause> [--cause-text "<text>"] --mitigation "<taken or queued>" [--mitigation "..."]
+```
+
+- `--cause` is one of `ci` (CI red or slow), `review-backlog`, `rebase-churn`, `executor-capacity`, `external-dependency`, `task-too-large`, `other`. `other` needs `--cause-text`; an unknown cause is refused.
+- `--mitigation` is a step taken or queued, one flag each. The command stamps the acknowledgement time; time to acknowledge is measured from the episode opening.
+- Record only. Carrying out a mitigation is a separate task, and the episode closes by itself when the KPI is back within target for its window. Do not answer, withdraw or supersede an episode.
+
+If a prompt reaches you outside these two reasons (a human typed into the pane, or the module is not
+loaded), do only this: run `cli-hierarchy status` and report it; do not start a loop, do not sleep,
+do not clear.
 
 ## Hard rules
 

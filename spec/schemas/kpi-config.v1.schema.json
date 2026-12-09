@@ -26,7 +26,8 @@
             },
             "window": { "$ref": "#/$defs/window" },
             "owner": { "$ref": "#/$defs/owner" },
-            "breachAfter": { "$ref": "#/$defs/breachAfter" }
+            "breachAfter": { "$ref": "#/$defs/breachAfter" },
+            "acknowledgeWithin": { "$ref": "#/$defs/acknowledgeWithin" }
           }
         },
         "open-task-prs": {
@@ -45,7 +46,8 @@
             },
             "window": { "$ref": "#/$defs/window" },
             "owner": { "$ref": "#/$defs/owner" },
-            "breachAfter": { "$ref": "#/$defs/breachAfter" }
+            "breachAfter": { "$ref": "#/$defs/breachAfter" },
+            "acknowledgeWithin": { "$ref": "#/$defs/acknowledgeWithin" }
           }
         },
         "landing-ratio": {
@@ -60,7 +62,8 @@
             },
             "window": { "$ref": "#/$defs/window" },
             "owner": { "$ref": "#/$defs/owner" },
-            "breachAfter": { "$ref": "#/$defs/breachAfter" }
+            "breachAfter": { "$ref": "#/$defs/breachAfter" },
+            "acknowledgeWithin": { "$ref": "#/$defs/acknowledgeWithin" }
           }
         },
         "closed-unmerged": {
@@ -71,7 +74,8 @@
             "target": { "type": "integer", "minimum": 0 },
             "window": { "$ref": "#/$defs/window" },
             "owner": { "$ref": "#/$defs/owner" },
-            "breachAfter": { "$ref": "#/$defs/breachAfter" }
+            "breachAfter": { "$ref": "#/$defs/breachAfter" },
+            "acknowledgeWithin": { "$ref": "#/$defs/acknowledgeWithin" }
           }
         }
       }
@@ -84,6 +88,12 @@
       "description": "How long the KPI must stay within target before an open episode closes (for example 24h or 7d). Measurement windows are fixed per KPI."
     },
     "owner": { "type": "string", "enum": ["operator-dispatch", "planner"] },
+    "acknowledgeWithin": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*[mhd]$",
+      "default": "4h",
+      "description": "How long after an episode opens the owner has to record a cause and mitigations (default 4h). An unacknowledged episode goes to the operator when it ends."
+    },
     "breachAfter": {
       "type": "string",
       "pattern": "^[0-9]+[mhd]$",

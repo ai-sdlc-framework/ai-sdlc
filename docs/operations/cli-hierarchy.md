@@ -316,7 +316,7 @@ waiting up to 60 seconds (two tick intervals) for the dispatch host to report `l
 the reason and the fix (`--no-module-check` skips it); `ai-sdlc doctor` has the same check
 (`hierarchy-module`). See Troubleshooting, "Module absent".
 
-Hooks build line (AISDLC-1541): for each model-less host (`operator-dispatch`) `status` prints
+Hooks build line (AISDLC-1541): for each dispatch host (`operator-dispatch`) `status` prints
 `hooks build: <name> loaded <n>, host <claude version>, checkout <m>`. `<n>` is `HOOKS_MODULE_BUILD`
 (`ai-sdlc-plugin/hooks/hierarchy/executor.ts`) of the module the host loaded, written into its heartbeat;
 `<m>` is the same constant in the checkout `status` runs from. A host that loaded an older build, or one
@@ -1073,13 +1073,13 @@ test file paths (vitest `FAIL <path>` and `❯ <path>` lines) or test names (nod
 (`pipeline-cli/src/steps/verify-commands.ts`). The verdict and the fix-round feedback print that list before the output tail; it is empty when the command passes
 or the output has no recognisable failure line.
 
-## The hierarchy hooks module (dispatch role, model-less host)
+## The hierarchy hooks module (dispatch role)
 
 RFC-0058 phase 2 (AISDLC-1035, OQ-6). With `HIERARCHY_ROLE=operator-dispatch` the same module hosts the dispatch
-loop and **never submits a prompt to the dispatch model**; its dispatch code has no `prompt.submit` port.
+loop as code. The dispatch model (`sonnet`) is prompted only for a KPI breach episode (RFC-0063 phase 3, AISDLC-1533).
 
-- **Guard.** The version floor plus a probe of `clock.every`, `process.run`, `session.send`, `ui.open` and
-  `session.measure`; a miss registers nothing and logs one line naming it.
+- **Guard.** The version floor plus a probe of `clock.every`, `process.run`, `session.send`, `ui.open`,
+  `session.measure` and `prompt.submit`; a miss registers nothing and logs one line naming it.
 - **Timer.** `$.clock.every(ms, fn)` (default 30 s, module option `tickMs`) runs `node pipeline-cli/bin/cli-hierarchy.mjs tick`
   through `$.process.run`. The result goes to the board and the pane, never to the model. Ticks do not overlap.
 - **Consumed events.** `session.receive` consumes `verdict <task-id> ...` (applied with `cli-dispatch collect-verdicts`,
@@ -1115,13 +1115,24 @@ loop and **never submits a prompt to the dispatch model**; its dispatch code has
   with [`escalation-file`](#escalation-file) (failure record, log tail, PR check summary, the RFC-0056 OQ-5 shape) and announced to the
   planner by one `$.session.send`. The dispatch model is not prompted. Tick `reports` and a changed `blockers` list
   are sent to the planner the same way.
+- **KPI episode wake (AISDLC-1533).** The tick result carries `kpiWakes`. The decision function `kpiWakePrompts`
+  (`hooks/hierarchy/dispatch.ts`) returns one prompt per wake and nothing else: an episode that opened, one that
+  reopened, and one still unacknowledged when its acknowledgement window ends. No other field of the result, no verdict,
+  escalation, report or PR routed to the planner prompts the model. The prompt names the reading, the target, the driving PRs
+  and the `cli-decisions kpi-ack` command that records the cause (`ci`, `review-backlog`, `rebase-churn`,
+  `executor-capacity`, `external-dependency`, `task-too-large`, `other` with text) and the mitigations. A refused
+  `$.prompt.submit` is logged and noted in the pane, not retried. The window is `acknowledgeWithin` in `.ai-sdlc/kpi.yaml` (default
+  `4h`). Code, not the model, sends the operator an episode unacknowledged at window end and an episode that reopened
+  three times in 7 days, once each, through the watchdog channel (desktop notification, plus the webhook when set).
+  `status` prints one `KPI` line per breached KPI; the operator digest has a "KPI episodes" section. See
+  [kpi.md](kpi.md#accountability-rfc-0063-phase-3-aisdlc-1533).
 - **Board pane.** `$.ui.open` plus an `ui.render` handler show roster, queue, inflight, done, failed and blockers from
   `cli-hierarchy status --json`, then the last ten events; it is rebuilt on every tick and consumed event and replaces
   the model-written tick notes.
 - **Executor wake.** When a tick ingests tasks, the host sends `enqueue <task-id>` with `$.session.send` to one idle
   executor per task; the executor module consumes it.
 - **Rotation.** At 120k tokens (`session.measure`) the host writes the
-  handoff and runs `clear`. It rarely happens: the host has no model turns.
+  handoff and runs `clear`. It rarely happens: the model has a turn only for a KPI episode.
 - **Deleted.** `cli-dispatch idle-backoff`, the dispatch half of `clear.ts`, and the loop prose of the
   operator-dispatch command, which is now a role description.
 
@@ -1920,7 +1931,7 @@ The cycle is **brief, tick, clear**:
    rotate (AISDLC-1465); `clear <executor>` is the manual form of the same step.
 
 Self-clear rule: **one task per executor context**, and **the dispatch session does not clear
-itself between ticks** (the model-less host runs the tick on a timer, see [the dispatch role](#the-hierarchy-hooks-module-dispatch-role-model-less-host)).
+itself between ticks** (the dispatch host runs the tick on a timer, see [the dispatch role](#the-hierarchy-hooks-module-dispatch-role)).
 It rotates through its hooks module at 120k tokens. Every role, the
 planner included, also clears itself automatically when its context passes its [threshold](#context-thresholds-aisdlc-815-aisdlc-1036);
 handoff files are regenerated by the CLI, so a session can be cleared at any moment.
@@ -2352,7 +2363,7 @@ node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" reenter "<pr-number|task-id>" --board-
 
 It needs the `requeue` grant and runs only from the dispatch session. The planner asks for it by sending the
 dispatch session the one-line request `reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN]
-[--note-file <absolute path>]`, which the dispatch host runs and answers ([dispatch role](#the-hierarchy-hooks-module-dispatch-role-model-less-host));
+[--note-file <absolute path>]`, which the dispatch host runs and answers ([dispatch role](#the-hierarchy-hooks-module-dispatch-role));
 the refusal another session gets names that line. It reads the PR from
 GitHub, classifies it (`pr-state.ts`) and then:
 

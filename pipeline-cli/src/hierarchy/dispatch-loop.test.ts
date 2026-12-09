@@ -804,6 +804,111 @@ describe('reports for the planner', () => {
     ]);
   });
 
+  describe('KPI accountability (AISDLC-1533)', () => {
+    const FLOW_YAML = [
+      'apiVersion: ai-sdlc.io/v1alpha1',
+      'kind: KpiConfig',
+      'spec:',
+      '  open-task-prs:',
+      '    target: { count: 0, oldestAgeHours: 1000 }',
+      '    window: 1h',
+      '    owner: operator-dispatch',
+      '    breachAfter: 0h',
+      '',
+    ].join('\n');
+
+    function setupTargets(): void {
+      mkdirSync(path.join(tmp, '.ai-sdlc'), { recursive: true });
+      writeFileSync(path.join(tmp, '.ai-sdlc', 'kpi.yaml'), FLOW_YAML);
+      writeFileSync(
+        path.join(board, 'pr-snapshot.json'),
+        JSON.stringify({
+          fetchedAt: new Date(clock).toISOString(),
+          prs: [
+            {
+              number: 1,
+              headRefName: 'ai-sdlc/aisdlc-1-x',
+              state: 'OPEN',
+              createdAt: new Date(clock - 3_600_000).toISOString(),
+            },
+          ],
+        }),
+      );
+    }
+
+    const env = { AI_SDLC_DECISIONS_NO_REMOTE_PERSIST: '1' } as NodeJS.ProcessEnv;
+
+    it('returns the wake of an opened episode on a host tick and holds it on a scheduler tick', async () => {
+      setupTargets();
+      const kpiEpisodes = { workDir: tmp, env };
+      const held = await runDispatchTick(
+        deps({ kpiEpisodes, listAllPrs: () => [], tickedBy: 'scheduler' }),
+      );
+      expect(held.kpiWakes).toBeUndefined();
+      clock += 10 * 60_000;
+      const host = await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => [] }));
+      expect(host.kpiWakes).toEqual([
+        expect.objectContaining({
+          kind: 'opened',
+          kpi: 'open-task-prs',
+          owner: 'operator-dispatch',
+        }),
+      ]);
+      clock += 10 * 60_000;
+      expect((await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => [] }))).kpiWakes).toBe(
+        undefined,
+      );
+    });
+
+    it('sends the unacknowledged notice through kpiNotify and reports a send that reached no channel', async () => {
+      setupTargets();
+      const kpiEpisodes = { workDir: tmp, env };
+      const opened = await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => [] }));
+      const id = opened.kpiWakes![0].decisionId;
+      const state = JSON.parse(readFileSync(path.join(board, 'kpi-breach.json'), 'utf8'));
+      // the window ends now
+      state.pending[id].ackBy = new Date(clock).toISOString();
+      writeFileSync(path.join(board, 'kpi-breach.json'), JSON.stringify(state));
+      const notify = vi.fn(async () => false);
+      clock += 60_000;
+      const r = await runDispatchTick(
+        deps({ kpiEpisodes, kpiNotify: notify, listAllPrs: () => [] }),
+      );
+      expect(r.kpiWakes).toEqual([expect.objectContaining({ kind: 'unacknowledged' })]);
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith({
+        key: `kpi-unacknowledged/${id}`,
+        text: expect.stringContaining(id),
+      });
+      expect(r.reports.map((x) => x.text)).toContain(
+        `kpi: notice kpi-unacknowledged/${id} reached no channel`,
+      );
+    });
+
+    it('survives a throwing kpiNotify and sends nothing without one', async () => {
+      setupTargets();
+      const kpiEpisodes = { workDir: tmp, env };
+      const opened = await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => [] }));
+      const id = opened.kpiWakes![0].decisionId;
+      const state = JSON.parse(readFileSync(path.join(board, 'kpi-breach.json'), 'utf8'));
+      state.pending[id].ackBy = new Date(clock).toISOString();
+      writeFileSync(path.join(board, 'kpi-breach.json'), JSON.stringify(state));
+      clock += 60_000;
+      const r = await runDispatchTick(
+        deps({
+          kpiEpisodes,
+          kpiNotify: async () => {
+            throw new Error('boom');
+          },
+          listAllPrs: () => [],
+        }),
+      );
+      expect(r.reports.map((x) => x.text)).toContain(
+        `kpi: notice kpi-unacknowledged/${id} reached no channel`,
+      );
+    });
+  });
+
   it('sends nothing when the board is empty', async () => {
     expect((await runDispatchTick(deps())).reports).toEqual([]);
   });

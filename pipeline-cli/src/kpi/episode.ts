@@ -7,6 +7,12 @@
  * A record closed by anything but the tick's recovery (an answer, a supersede, a withdrawal) is
  * followed by a new one only after the KPI has read within target since that closure.
  *
+ * Accountability (AISDLC-1533): an opening or reopening yields one `wake` for the dispatch model,
+ * which records the cause and mitigations (`cli-decisions kpi-ack`); an episode still without one
+ * when its acknowledgement window ends yields one more `wake` and a notice for the operator. A
+ * reopen that is the third in 7 days yields a notice too. Each fires once. The tick only reports
+ * them: the host prompts the model and sends the notices.
+ *
  * Timers are per checkout, in `<board-dir>/kpi-breach.json`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,10 +37,17 @@ import {
 } from '../decisions/remote-persist.js';
 import { classifyBlockedState, type FlowPr, type FlowReport } from './flow.js';
 import { classifyPr } from './pr-throughput.js';
-import { durationMs, loadKpiTargets, type KpiTargetName, type KpiTargets } from './targets.js';
+import { BREACH_STATE_FILENAME, isAcknowledged } from './episode-view.js';
+import {
+  DEFAULT_ACKNOWLEDGE_WITHIN,
+  durationMs,
+  loadKpiTargets,
+  type KpiTargetName,
+  type KpiTargets,
+} from './targets.js';
 
 export const KPI_SCOPE_PREFIX = 'kpi:';
-export const BREACH_STATE_FILENAME = 'kpi-breach.json';
+export { BREACH_STATE_FILENAME };
 /** KPIs that can breach (OQ-6). Landings per day is not a KPI and closed-unmerged never breaches. */
 export const BREACHABLE_KPIS = ['time-to-land', 'open-task-prs', 'landing-ratio'] as const;
 type BreachableKpi = (typeof BREACHABLE_KPIS)[number];
@@ -49,12 +62,51 @@ export interface KpiEpisodeTickDeps {
   report: FlowReport;
   /** The all-state PR list the tick read. */
   listed: readonly FlowPr[];
+  /**
+   * Whether this tick runs in the dispatch host, which can prompt its model. A scheduler tick holds
+   * its wakes in the state file, and the next host tick returns them (default true).
+   */
+  deliverWakes?: boolean;
   /** git/gh runner and environment for the catalog (tests). */
   runner?: DurableOpts['runner'];
   env?: NodeJS.ProcessEnv;
 }
 
+/** Reopens in this many days, at this count or more, go to the operator. */
+export const REOPEN_ESCALATION_COUNT = 3;
+export const REOPEN_ESCALATION_DAYS = 7;
+
+/** What a pending acknowledgement and a wake both carry. */
+export interface KpiWakeFacts {
+  kpi: KpiTargetName;
+  decisionId: string;
+  owner: string;
+  /** The reading that is past target, and the target. */
+  reading: string;
+  target: string;
+  /** The PRs that drive the breach. */
+  prs: string[];
+  /** When the acknowledgement window ends (ISO). */
+  ackBy: string;
+  reopenOf?: string;
+}
+
+/** One prompt for the dispatch model: the only events that wake it. */
+export interface KpiWake extends KpiWakeFacts {
+  kind: 'opened' | 'reopened' | 'unacknowledged';
+}
+
+/** One message for the operator channel; `key` is stable per episode and reason. */
+export interface KpiNotice {
+  key: string;
+  text: string;
+}
+
 export interface KpiEpisodeTickResult {
+  /** Prompts for the dispatch model this tick; see {@link KpiWake}. */
+  wakes: KpiWake[];
+  /** Messages for the operator channel this tick (AISDLC-1528). */
+  notices: KpiNotice[];
   opened: { kpi: KpiTargetName; decisionId: string; reopenOf?: string }[];
   closed: { kpi: KpiTargetName; decisionId: string; recoveryHours: number }[];
   duplicates: { kpi: KpiTargetName; decisionId: string; duplicateOf: string }[];
@@ -73,6 +125,10 @@ interface KpiState {
 
 interface BreachState {
   configError?: string;
+  /** Episodes this checkout opened that have no acknowledgement yet, by decision id. */
+  pending?: Record<string, KpiWakeFacts>;
+  /** Wakes a scheduler tick produced, for the next host tick. */
+  queuedWakes?: KpiWake[];
   kpis: Partial<Record<BreachableKpi, KpiState>>;
 }
 
@@ -235,7 +291,7 @@ function openRecord(
   state: KpiState,
   previous: Decision | undefined,
   remote: readonly DecisionEvent[],
-): string | undefined {
+): { id: string; prs: string[] } | undefined {
   const { workDir, runner, env } = deps;
   const target = targets[kpi]!;
   const now = deps.now();
@@ -270,13 +326,19 @@ function openRecord(
       }),
       { workDir },
     );
-    return id;
+    return { id, prs };
   });
 }
 
 /** Run once per tick that read GitHub. The caller contains its failures. */
 export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResult {
-  const result: KpiEpisodeTickResult = { opened: [], closed: [], duplicates: [] };
+  const result: KpiEpisodeTickResult = {
+    wakes: [],
+    notices: [],
+    opened: [],
+    closed: [],
+    duplicates: [],
+  };
   const load = loadKpiTargets(deps.workDir);
   if (load.status === 'absent') return result;
   const state = readState(deps.boardDir);
@@ -318,13 +380,15 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
       }
     }
   }
-  writeState(deps.boardDir, state);
-  if (due.length === 0) return result;
+  if (due.length === 0) {
+    checkAcknowledgements(deps, state, result);
+    return finish(deps, state, result);
+  }
 
   const { workDir, runner, env } = deps;
   const remote = remoteScopedDecisionEvents({ workDir, runner, env }, KPI_SCOPE_PREFIX);
   // Without the remote view an open episode could be missed; the next tick tries again.
-  if (!remote.ok) return result;
+  if (!remote.ok) return finish(deps, state, result);
   const all = mergedDecisions(workDir, remote.events);
 
   for (const kpi of BREACHABLE_KPIS) {
@@ -354,13 +418,46 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
       if (oldest) continue;
       const previous = lastClosedEpisode(all, kpi);
       if (previous && !recoveredSince(previous, kpiState)) continue;
-      const decisionId = openRecord(deps, kpi, targets, kpiState, previous, remote.events);
-      if (decisionId) {
+      const opened = openRecord(deps, kpi, targets, kpiState, previous, remote.events);
+      if (opened) {
+        const decisionId = opened.id;
         result.opened.push({
           kpi,
           decisionId,
           ...(previous ? { reopenOf: previous.metadata.id } : {}),
         });
+        const target = targets[kpi]!;
+        const facts: KpiWakeFacts = {
+          kpi,
+          decisionId,
+          owner: target.owner,
+          reading: kpiState.series.at(-1)?.value ?? 'unknown',
+          target: JSON.stringify(target.target),
+          prs: opened.prs,
+          ackBy: new Date(
+            now.getTime() + durationMs(target.acknowledgeWithin ?? DEFAULT_ACKNOWLEDGE_WITHIN),
+          ).toISOString(),
+          ...(previous ? { reopenOf: previous.metadata.id } : {}),
+        };
+        result.wakes.push({ kind: previous ? 'reopened' : 'opened', ...facts });
+        (state.pending ??= {})[decisionId] = facts;
+        if (previous) {
+          const since = now.getTime() - REOPEN_ESCALATION_DAYS * 86_400_000;
+          const reopens =
+            1 +
+            all.filter(
+              (d) =>
+                d.metadata.scope === `${KPI_SCOPE_PREFIX}${kpi}` &&
+                d.spec.contextRef !== undefined &&
+                Date.parse(d.metadata.created) >= since,
+            ).length;
+          if (reopens >= REOPEN_ESCALATION_COUNT) {
+            result.notices.push({
+              key: `kpi-reopen/${decisionId}`,
+              text: `KPI ${kpi} episode ${decisionId} reopened ${reopens} times in ${REOPEN_ESCALATION_DAYS} days (owner ${target.owner}); reading ${facts.reading}, target ${facts.target}`,
+            });
+          }
+        }
       }
       continue;
     }
@@ -385,7 +482,56 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
   if (result.opened.length + result.closed.length + result.duplicates.length > 0) {
     persistDecisionLog({ workDir, runner, env });
   }
+  checkAcknowledgements(deps, state, result);
+  return finish(deps, state, result);
+}
+
+/** Hand the wakes to a host tick, or queue them from a scheduler tick; save the state. */
+function finish(
+  deps: KpiEpisodeTickDeps,
+  state: BreachState,
+  result: KpiEpisodeTickResult,
+): KpiEpisodeTickResult {
+  if (deps.deliverWakes === false) {
+    state.queuedWakes = [...(state.queuedWakes ?? []), ...result.wakes];
+    result.wakes = [];
+  } else if (state.queuedWakes?.length) {
+    result.wakes = [...state.queuedWakes, ...result.wakes];
+    delete state.queuedWakes;
+  }
+  writeState(deps.boardDir, state);
   return result;
+}
+
+/**
+ * An episode this checkout opened whose window has ended: if it is still open and has no
+ * acknowledgement, wake the model once more and notice the operator, once. The pending entry is
+ * dropped either way, so nothing fires twice. The remote catalog is read only when one is due.
+ */
+function checkAcknowledgements(
+  deps: KpiEpisodeTickDeps,
+  state: BreachState,
+  result: KpiEpisodeTickResult,
+): void {
+  const pending = state.pending ?? {};
+  const nowMs = deps.now().getTime();
+  const ended = Object.entries(pending).filter(([, p]) => Date.parse(p.ackBy) <= nowMs);
+  if (ended.length === 0) return;
+  const { workDir, runner, env } = deps;
+  const remote = remoteScopedDecisionEvents({ workDir, runner, env }, KPI_SCOPE_PREFIX);
+  // Without the remote view an acknowledgement could be missed; the next tick tries again.
+  if (!remote.ok) return;
+  const all = mergedDecisions(workDir, remote.events);
+  for (const [id, p] of ended) {
+    delete pending[id];
+    const d = all.find((x) => x.metadata.id === id);
+    if (!d || isClosedLifecycle(d.status.lifecycle) || isAcknowledged(d)) continue;
+    result.wakes.push({ kind: 'unacknowledged', ...p });
+    result.notices.push({
+      key: `kpi-unacknowledged/${id}`,
+      text: `KPI ${p.kpi} episode ${id} has no recorded cause or mitigation; the acknowledgement window ended ${p.ackBy} (owner ${p.owner}); reading ${p.reading}, target ${p.target}`,
+    });
+  }
 }
 
 /** Progress lines for the tick. */
@@ -399,6 +545,8 @@ export function formatKpiEpisodes(r: KpiEpisodeTickResult): string[] {
     ...r.closed.map(
       (c) => `kpi ${c.kpi}: episode ${c.decisionId} closed, recovered after ${c.recoveryHours}h`,
     ),
+    ...r.wakes.map((w) => `kpi ${w.kpi}: model woken for ${w.decisionId} (${w.kind})`),
+    ...r.notices.map((n) => `kpi: operator notified (${n.key})`),
     ...r.duplicates.map(
       (d) => `kpi ${d.kpi}: ${d.decisionId} closed as a duplicate of ${d.duplicateOf}`,
     ),
