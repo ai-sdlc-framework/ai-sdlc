@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "ref": "merge-lanes-envelope-deps",
+  "draftSha256": "343b45422f8136a50356518648ff93c7d2f8a0cb72d775db4ec74123a35e0aba",
+  "researchedBy": "ai-sdlc-planner (author-run; facts read from origin/main files and gh PR data)",
+  "researchedAt": "2026-12-09T22:00:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The merge check refuses a PR whose head commit author has no GitHub login",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 902,
+        "quote": "return 'the head commit author is not linked to a GitHub account \u2014 refusing (cannot be determined)';"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "On the deps lane the head commit author must be the dependabot login",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 904,
+        "quote": "if (isDeps ? !isDepsLogin(logins.author) : !allowed(logins.author)) {"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The release workflow commits the envelope as release-bot@ai-sdlc.io",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 276,
+        "quote": "git config user.email \"release-bot@ai-sdlc.io\""
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The envelope branch is ai-sdlc/mcp-envelope-<version>",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 273,
+        "quote": "BRANCH=\"ai-sdlc/mcp-envelope-${MCP_VERSION}\""
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "deefactorial is the configured merge author",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/agent-role.yaml",
+        "line": 30,
+        "quote": "- deefactorial"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The merge check knows six source kinds, none for envelopes",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 346,
+        "quote": "export type SourceKind = 'backlog' | 'gh-issue' | 'release' | 'decisions-sync' | 'docs' | 'deps';"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "merge-if-eligible module exists",
+      "status": "checked",
+      "what": "merge eligibility check",
+      "exists": {
+        "path": "pipeline-cli/src/governance/merge-if-eligible.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "release workflow exists",
+      "status": "checked",
+      "what": "release workflow",
+      "exists": {
+        "path": ".github/workflows/release.yml"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "For a single machine-signed attestation file on an in-repo branch opened by an allow-listed author, the commit-author check adds no trust beyond write access",
+      "status": "checked",
+      "restsOn": ["f1", "f3", "f4", "f5"],
+      "falsifiedBy": "an envelope PR whose file content is not produced by the release signing step, e.g. a hand-edited dsse.json landing unreviewed"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A follow-up commit limited to go.mod/go.sum or lockfiles by an allow-listed author is mechanical and covered by green CI",
+      "status": "checked",
+      "restsOn": ["f2", "f5"],
+      "falsifiedBy": "a manifest-only change that alters behaviour CI does not test, e.g. a go.mod replace directive to a foreign module"
+    }
+  ]
+}
