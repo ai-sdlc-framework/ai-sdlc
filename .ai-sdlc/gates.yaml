@@ -45,8 +45,8 @@ gates:
     surface: pr-ready-job
     origin: AISDLC-1021
     owner: engineering
-    property: pipeline-cli tests on macOS (case-insensitive filesystem like the executors), only when pipeline-cli/** changes
-    decision: DEC-0056
+    property: pipeline-cli tests on macOS (case-insensitive filesystem like the executors); runs only on the release-please PR and is skipped on every other PR, so a runner shortage blocks a release (re-run it), never a regular PR (DEC-0472)
+    decision: DEC-0472
   - id: gate-job:integration
     surface: pr-ready-job
     origin: AISDLC-727, AISDLC-400

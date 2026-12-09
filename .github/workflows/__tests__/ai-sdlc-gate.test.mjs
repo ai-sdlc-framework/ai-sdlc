@@ -432,11 +432,15 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
     assert.ok(workflow.jobs['pr-ready'].needs.includes('build-test'));
   });
 
-  it('AISDLC-1021: pipeline-cli tests run on macos-latest only when pipeline-cli/** changes, feeding pr-ready', () => {
+  it('AISDLC-1021: pipeline-cli tests run on macos-latest only on the release-please PR (DEC-0472), feeding pr-ready', () => {
     const job = workflow.jobs['pipeline-cli-macos'];
     assert.equal(job['runs-on'], 'macos-latest');
     assert.ok(job.needs === 'detect' || [].concat(job.needs).includes('detect'));
-    assert.match(job.if, /needs\.detect\.outputs\.pipeline_cli == 'true'/);
+    assert.match(job.if, /head\.ref == 'release-please--branches--main'/);
+    assert.match(job.if, /head\.repo\.full_name == github\.repository/);
+    assert.doesNotMatch(job.if, /pipeline_cli|docs_only|records_only/);
+    assert.equal(typeof job['timeout-minutes'], 'number');
+    assert.ok(job['timeout-minutes'] > 0 && job['timeout-minutes'] <= 60);
     const filter = workflow.jobs.detect.steps.find((s) => s.id === 'pipeline-cli-filter');
     assert.match(filter.with.filters, /pipeline-cli\/\*\*/);
     assert.ok(workflow.jobs.detect.outputs.pipeline_cli);

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1538
 title: "pipeline-cli tests (macOS) run only on the release-please PR, so a macOS runner shortage blocks the release, never a regular PR (DEC-0472)"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - ci
