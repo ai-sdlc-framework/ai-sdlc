@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0053-runtime-vocabulary",
+  "draftSha256": "57385eddf76559e6d4ec65f74c7a37463a89198eeb61bd9f4ed3e38ab124bd1d",
+  "researchedBy": "ai-sdlc-planner fork (author-run; no separate research subagent available in a fork)",
+  "researchedAt": "2026-12-09T16:55:30Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "ontology.yaml replaces the default vocabulary wholesale",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/knowledge-store.md",
+        "line": 45,
+        "quote": "exactly as before: the file replaces the default wholesale"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "A backend may supply the ontology through an optional ontology() method",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 209,
+        "quote": "ontology?(): Ontology;"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "storeOntology falls back to loadOntology when the backend supplies none",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 222,
+        "quote": "return supplied ? { ontology: supplied, errors: [] } : loadOntology(trackedRootAbs);"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The built-in default has seven trunks",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 21,
+        "quote": "trunks: ['systems', 'products', 'customers', 'decisions', 'people', 'process', 'memory'],"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The built-in default has six entry types and four relations",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 22,
+        "quote": "entryTypes: ['fact', 'decision', 'constraint', 'procedure', 'person', 'system'],"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Named write kinds are a closed list a new kind can join",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 84,
+        "quote": "'excise',"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The knowledge log is an append-only event file beside the tracked root",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/log.ts",
+        "line": 12,
+        "quote": "export function knowledgeLogPath(trackedRootAbs: string): string {"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The adopter request is filed as AISDLC-1539",
+      "status": "checked",
+      "source": { "record": "AISDLC-1539" }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Backend-supplied ontology came from AISDLC-1435",
+      "status": "checked",
+      "source": { "record": "AISDLC-1435" }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "ontology module exists",
+      "status": "checked",
+      "what": "ontology loader",
+      "exists": { "path": "pipeline-cli/src/knowledge/ontology.ts" }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "KnowledgeStore interface exists",
+      "status": "checked",
+      "what": "store interface",
+      "exists": { "path": "pipeline-cli/src/knowledge/knowledge-store.ts" }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "knowledge log exists",
+      "status": "checked",
+      "what": "knowledge log",
+      "exists": { "path": "pipeline-cli/src/knowledge/log.ts" }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Optional interface methods let existing stores keep working with no migration",
+      "status": "checked",
+      "restsOn": ["f2", "f3"],
+      "falsifiedBy": "a backend that must implement the new methods to keep validating entries"
+    }
+  ]
+}
