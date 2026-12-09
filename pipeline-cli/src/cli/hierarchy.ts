@@ -139,8 +139,9 @@ import {
   formatWatchdogStatus,
   hasOpenWatchdogGap,
   readWatchdogReport,
-  runWatchdog,
+  runWatchdogLocked,
 } from '../hierarchy/watchdog.js';
+import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
 import {
   fetchUsage,
   overrideBudget,
@@ -841,7 +842,7 @@ export async function runHierarchyCli(
     /** Replaces the operator digest producer the tick runs (tests). */
     operatorDigest?: () => void;
     /** Replaces the watchdog's machine reads (tests). */
-    watchdog?: Omit<NonNullable<Parameters<typeof runWatchdog>[1]>, 'now'>;
+    watchdog?: Omit<NonNullable<Parameters<typeof runWatchdogLocked>[1]>, 'now'>;
     /** Replaces the landed-task read of `origin/main` (tests). */
     completedOnMain?: () => ReadonlyMap<string, string> | undefined;
     /** Replaces the usage endpoint and credential reads (tests). */
@@ -1078,6 +1079,8 @@ export async function runHierarchyCli(
             deps.now(),
           ))
             deps.log(line);
+          const stale = watchdogStaleLine(deps.boardDir, deps.now(), watchdogJobInstalled(deps));
+          if (stale) deps.log(stale);
           const at = deps.now().getTime();
           for (const s of slots) deps.log(`verify ${describeHolder(s, at)}`);
           for (const line of formatSlowSpans(slow, threshold)) deps.log(line);
@@ -1220,10 +1223,14 @@ export async function runHierarchyCli(
           process.stderr.write(`cli-hierarchy watchdog: ${problem}\n`);
           return 2;
         }
-        const report = runWatchdog(flags['board-dir'] as string, {
+        const report = runWatchdogLocked(flags['board-dir'] as string, {
           now: deps.now,
           ...(extras.watchdog ?? {}),
         });
+        if ('overlap' in report) {
+          deps.log(`watchdog: a run is already going (pid ${report.overlap}); exiting`);
+          return 0;
+        }
         deps.log(
           `watchdog: ${report.rows.length} row(s) evaluated in ${report.durationMs}ms, ${report.openGaps} open gap(s)`,
         );
@@ -1932,6 +1939,7 @@ export async function runHierarchyCli(
             return id;
           },
           recordTick: (marker) => emit({ type: 'DispatchTick', ...marker }),
+          watchdogExpected: () => watchdogJobInstalled(deps),
           webhookHealth: {
             health: () => {
               if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return undefined;

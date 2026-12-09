@@ -66,6 +66,7 @@ import {
   type EphemeralDeps,
   type EphemeralReport,
 } from './ephemeral-tick.js';
+import { watchdogStaleLine } from './watchdog-job.js';
 import { runWebhookHealthTick, type WebhookHealthTickDeps } from './webhook-health.js';
 import {
   checkDrainStall,
@@ -559,6 +560,8 @@ export interface LoopDeps {
   webhookHealth?: Omit<WebhookHealthTickDeps, 'boardDir' | 'now'>;
   /** KPI breach episodes (AISDLC-1532); absent means none is opened or closed. */
   kpiEpisodes?: Pick<KpiEpisodeTickDeps, 'workDir' | 'runner' | 'env'>;
+  /** AISDLC-1524: whether the watchdog job is installed here; absent means it is not expected. */
+  watchdogExpected?: () => boolean;
   /**
    * Stuck-PR stall (AISDLC-1156, DEC-0291). On opening a `stuck-pr` stall the tick files one timeboxed
    * operational Decision and raises one operator notification; both are optional and each failure is contained.
@@ -1428,6 +1431,14 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       }
     } catch {
       /* a detector failure must not stop the dispatch loop */
+    }
+  }
+  if (deps.watchdogExpected) {
+    try {
+      const line = watchdogStaleLine(deps.boardDir, deps.now(), deps.watchdogExpected());
+      if (line) reports.push({ kind: 'progress', text: line });
+    } catch {
+      /* a watchdog read must not stop the dispatch loop */
     }
   }
   if (deps.webhookHealth) {

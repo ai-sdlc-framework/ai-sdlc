@@ -19,6 +19,7 @@ import { releaseInflight } from '../dispatch/board.js';
 import { listInflight } from './inflight.js';
 import { removePaneExitHook } from './pane-exit.js';
 import { schedulerDown } from './reconcile-scheduler.js';
+import { removeWatchdogJob } from './watchdog-job.js';
 import { readRosterChecked, writeRoster } from './roster.js';
 import { isSpawnedExecutorNameOf, splitSessionName } from './validate.js';
 import {
@@ -186,6 +187,14 @@ export async function hierarchyDown(
     );
   }
   // Stopping the whole hierarchy also stops its reconcile scheduler (AISDLC-932).
-  if (!options.role) schedulerDown(deps);
+  if (!options.role) {
+    schedulerDown(deps);
+    // AISDLC-1524: and its watchdog job; a single-session down or a restart leaves it loaded.
+    try {
+      if (removeWatchdogJob(deps)) deps.log('watchdog job removed');
+    } catch {
+      /* best effort */
+    }
+  }
   return { stopped, refused };
 }

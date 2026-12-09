@@ -5,7 +5,16 @@
  * repairs nothing and starts no process, and writes nothing else to the board.
  */
 
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -21,6 +30,7 @@ import { repoRootOfBoard } from '../dispatch/board.js';
 
 export const WATCHDOG_REPORT_FILE = 'watchdog-report.json';
 export const WATCHDOG_LOG_FILE = 'watchdog.jsonl';
+export const WATCHDOG_LOCK_FILE = 'watchdog.lock';
 
 export interface ReportItem {
   id: string;
@@ -230,6 +240,58 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     'utf8',
   );
   return report;
+}
+
+/**
+ * Take the run lock. Returns the pid of a live holder when the lock is held (the caller exits at once),
+ * or undefined once the lock is ours. A lock left by a dead process is taken over.
+ */
+function takeRunLock(boardDir: string, isAlive: (pid: number) => boolean): number | undefined {
+  mkdirSync(boardDir, { recursive: true });
+  const file = path.join(boardDir, WATCHDOG_LOCK_FILE);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(file, 'wx');
+      writeFileSync(fd, String(process.pid));
+      closeSync(fd);
+      return undefined;
+    } catch {
+      let holder = NaN;
+      try {
+        holder = Number.parseInt(readFileSync(file, 'utf8').trim(), 10);
+      } catch {
+        /* vanished or unreadable: retry */
+      }
+      if (Number.isFinite(holder) && holder !== process.pid && isAlive(holder)) return holder;
+      rmSync(file, { force: true });
+    }
+  }
+  return -1;
+}
+
+/**
+ * `runWatchdog` under a run lock (AISDLC-1524). A run that finds the lock held by a live process
+ * evaluates nothing, appends the overlap to `watchdog.jsonl` and returns `{ overlap: pid }`.
+ */
+export function runWatchdogLocked(
+  boardDir: string,
+  deps: WatchdogDeps = {},
+): WatchdogReport | { overlap: number } {
+  const now = deps.now ?? clockNow;
+  const holder = takeRunLock(boardDir, deps.isAlive ?? processAlive);
+  if (holder !== undefined) {
+    appendFileSync(
+      path.join(boardDir, WATCHDOG_LOG_FILE),
+      JSON.stringify({ at: now().toISOString(), overlap: true, holderPid: holder }) + '\n',
+      'utf8',
+    );
+    return { overlap: holder };
+  }
+  try {
+    return runWatchdog(boardDir, deps);
+  } finally {
+    rmSync(path.join(boardDir, WATCHDOG_LOCK_FILE), { force: true });
+  }
 }
 
 /** Open gaps in a report, as one line each. */

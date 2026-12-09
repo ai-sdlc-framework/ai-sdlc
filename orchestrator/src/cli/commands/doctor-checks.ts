@@ -67,6 +67,7 @@ import {
   SCHEMAS,
 } from '@ai-sdlc/reference';
 import { resolveMemoryDir } from '@ai-sdlc/pipeline-cli/memory-dir';
+import { watchdogLabel, watchdogPlistPath } from '@ai-sdlc/pipeline-cli/watchdog-job';
 import { now as clockNow } from '../../clock.js';
 import {
   RUNTIME_GITIGNORE_PATHS,
@@ -1673,6 +1674,48 @@ export function checkHierarchyModule(ctx: DoctorRunContext): DoctorCheckResult[]
       anonymizableEvidence: { affectedCount: bad.length },
     },
   ];
+}
+
+/**
+ * AISDLC-1524: a repository with a hierarchy configured (a roster under `.ai-sdlc/dispatch`) expects its
+ * gap-watchdog launchd job to be installed and loaded; without it a stall of the host is silent.
+ * Not applicable (a pass, never a warning) when no hierarchy is configured, and off macOS (no launchd).
+ */
+export function checkWatchdogJob(ctx: DoctorRunContext): DoctorCheckResult[] {
+  const board = join(ctx.projectDir, '.ai-sdlc', 'dispatch');
+  const id = 'watchdog-job';
+  if (ctx.adapters.readFile(join(board, 'hierarchy.json')) === null) {
+    return [{ id, severity: 'pass', title: 'not applicable: no hierarchy is configured here' }];
+  }
+  if (process.platform !== 'darwin') {
+    return [{ id, severity: 'pass', title: 'not applicable: no launchd on this platform' }];
+  }
+  const label = watchdogLabel(board);
+  const plist = watchdogPlistPath(ctx.adapters.homeDir(), label);
+  const fix = 'Run `cli-hierarchy up` to install the watchdog job.';
+  if (!ctx.adapters.exists(plist)) {
+    return [
+      {
+        id,
+        severity: 'warn',
+        title: `the gap watchdog job ${label} is not installed`,
+        remediation: fix,
+      },
+    ];
+  }
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
+  const r = ctx.adapters.runCommand('launchctl', ['print', `gui/${uid}/${label}`]);
+  if (r.exitCode !== 0) {
+    return [
+      {
+        id,
+        severity: 'warn',
+        title: `the gap watchdog job ${label} is installed but not loaded`,
+        remediation: fix,
+      },
+    ];
+  }
+  return [{ id, severity: 'pass', title: `the gap watchdog job ${label} is loaded` }];
 }
 
 /**
@@ -3960,6 +4003,12 @@ export const DOCTOR_CHECKS: DoctorCheck[] = [
     description:
       "With --task <id>: whether the lease-push hook would allow the task worktree's push, and each unmet condition with its fix (AISDLC-798).",
     run: checkLeasePushPreflight,
+  },
+  {
+    id: 'watchdog-job',
+    description:
+      'Gap watchdog launchd job: installed and loaded when a hierarchy is configured (AISDLC-1524).',
+    run: checkWatchdogJob,
   },
   {
     id: 'dispatch-board',
