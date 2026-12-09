@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1527
 title: "watchdog restarts a component whose liveness row is bad (gap watchdog RFC, phase 4)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
