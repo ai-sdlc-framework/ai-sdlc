@@ -68,6 +68,15 @@ describe('watchdog launchd job', () => {
     expect(a).not.toBe(watchdogLabel('/r2/.ai-sdlc/dispatch'));
   });
 
+  it('hands the webhook URL to the job through the plist only, and drops a non-HTTPS one (AISDLC-1528)', () => {
+    const env = (u: string) => ({ HOME: home, PATH: '/usr/bin', AI_SDLC_WATCHDOG_WEBHOOK_URL: u });
+    installWatchdogJob(mkDeps({ env: env('https://h.example/x/SECRET') }), 'darwin');
+    expect(readFileSync(plistFile(), 'utf8')).toContain('AI_SDLC_WATCHDOG_WEBHOOK_URL');
+    installWatchdogJob(mkDeps({ env: env('http://h.example/x/SECRET') }), 'darwin');
+    expect(readFileSync(plistFile(), 'utf8')).not.toContain('SECRET');
+    expect(logs.join('\n')).not.toContain('SECRET');
+  });
+
   it('installs and loads, runs every 30s with an absolute board dir, and a second install changes nothing', () => {
     expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
     const body = readFileSync(plistFile(), 'utf8');

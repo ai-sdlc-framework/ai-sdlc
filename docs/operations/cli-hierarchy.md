@@ -1871,6 +1871,16 @@ The watchdog runs as a launchd job of its own, one per repository, every 30 seco
 - **Each watches the other:** a job that is never installed is silent. When the plist is installed, `status` and the dispatch tick report `watchdog stale` if `watchdog-report.json` is missing or its last run is older than 90 seconds (three intervals). `doctor` (check `watchdog-job`) warns when a repository with a hierarchy has no installed or no loaded job.
 - **Without launchd:** `up` prints the line to schedule and exits 0, for example `<node> <cli-hierarchy.mjs> watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch`; run it every 30 seconds from systemd, cron or a loop.
 
+#### The channel above the planner (AISDLC-1528)
+
+When the planner itself has not dealt with a gap, the watchdog process (not a session, so no subscription quota) raises it on a channel of its own: a desktop notification always, plus a chat webhook post when `AI_SDLC_WATCHDOG_WEBHOOK_URL` is set. Both carry the same one-line message; there are no severity levels, no per-person routing, and nothing is posted to GitHub.
+
+- **What it carries.** An escalation-outcome row whose holder is the planner (PR held for planner), whose planner is not running, or that is past the row's limit (the planner has not acted); and a watchdog-to-planner delivery that stayed `unconfirmed`. Not every report: a gap whose row outcome is `report` or `repair` is never sent here.
+- **Repeat.** An open item is sent again every 60 minutes until it closes. An escalation file in `escalations/` unanswered past 60 minutes is also raised again to the planner each hour (the `escalation-to-answer` row is pushed), and goes to this channel once past the limit. The send record is `<board>/watchdog-channel.json`.
+- **Webhook.** One destination per repository. HTTPS only (anything else is refused), 10 second timeout, redirects are not followed, JSON body `{"text": ..., "content": ...}` built from the gap's fields with no shell. The URL is a secret: it is read from the environment, and is never written to `watchdog.jsonl`, the report, the state file, a log or an error text (the host name at most).
+- **How the job receives it.** `cli-hierarchy up` reads `AI_SDLC_WATCHDOG_WEBHOOK_URL` from its own environment and writes it into the `EnvironmentVariables` of the user-local plist (`~/Library/LaunchAgents/<label>.plist`, mode 0600, outside any repository), so no committed file holds it. Set it when running `up`; a later `up` without it rewrites the plist without the webhook, and a non-HTTPS value is dropped with a line that does not echo it.
+- **A failed send is not silent.** Each send result is appended to `watchdog.jsonl` (`channel: [{key, desktop, webhook, error?}]`); the desktop notification fires whether or not the post succeeded; `status` prints `watchdog channel: last failed send <time> (<item>): <error>`. A send that reached neither channel is retried on the next run.
+
 ### `check-repo`
 
 Exit 0 only when the working directory is in the repository that owns this roster's board.

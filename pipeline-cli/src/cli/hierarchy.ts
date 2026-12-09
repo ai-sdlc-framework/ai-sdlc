@@ -143,6 +143,7 @@ import {
 } from '../hierarchy/watchdog.js';
 import { createRepairActuators } from '../hierarchy/watchdog-actuators.js';
 import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
+import { formatChannelStatus, sendChannel } from '../hierarchy/watchdog-channel.js';
 import {
   fetchUsage,
   overrideBudget,
@@ -1074,6 +1075,7 @@ export async function runHierarchyCli(
           for (const line of formatStatus(result, deps.now().getTime(), view)) deps.log(line);
           for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
           for (const line of formatWatchdogStatus(deps.boardDir, deps.now())) deps.log(line);
+          for (const line of formatChannelStatus(deps.boardDir)) deps.log(line);
           for (const line of formatScheduledRestartStatus(
             deps.boardDir,
             restartSchedule,
@@ -1234,6 +1236,12 @@ export async function runHierarchyCli(
           deps.log(`watchdog: a run is already going (pid ${report.overlap}); exiting`);
           return 0;
         }
+        // AISDLC-1528: the channel above the planner; the watchdog process sends it.
+        await sendChannel(flags['board-dir'] as string, report, {
+          run: deps.run,
+          now: deps.now(),
+          env: deps.env,
+        });
         deps.log(
           `watchdog: ${report.rows.length} row(s) evaluated in ${report.durationMs}ms, ${report.openGaps} open gap(s)`,
         );

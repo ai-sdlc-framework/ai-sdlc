@@ -50,9 +50,11 @@ interface Notice {
 /** Sends one line to the planner and returns the message id; throws when it cannot be queued. */
 export type PlannerSend = (text: string) => string;
 
-/** Items of a row that go to the planner: every gap of a `report` row, plus the four pull-only signals. */
+/** Items of a row that go to the planner: every gap of a `report` row, an unanswered escalation, plus the pull-only signals. */
 export function isPushed(row: Pick<ReportRow, 'id' | 'outcome'>, itemId: string): boolean {
   if (row.outcome === 'report') return true;
+  // AISDLC-1528: an escalation unanswered past its limit is raised again each hour until answered.
+  if (row.id === 'escalation-to-answer') return true;
   if (row.id === 'pr-held-for-planner') return true;
   return (
     row.id === 'component-liveness' && ['judgment', 'executor-cap', 'scheduler'].includes(itemId)
