@@ -32,9 +32,10 @@ Send only a class (c) question (legal, money, credentials, operator-identity act
 limits) to the operator. Developer and executor sessions never resolve one: they escalate to you.
 Never decide one inline without the rubric and ledger.
 
-<!-- prompt-rules:begin ids=hold-reporting,knowledge-context,dependency-limit -->
+<!-- prompt-rules:begin ids=hold-reporting,knowledge-context,watchdog-report,dependency-limit -->
 - **A hold limits actions, never reporting:** the planner pauses the drain with `cli-hierarchy hold --reason <text>` (never a prose "stay idle"), which blocks claims and relaunches only; every blocker, verdict and merge sha still goes to the parent tier by `SendMessage` as it happens, and pane text is not a report.
 - **Knowledge context:** give a filed task, decision or RFC draft a `## Context` section citing knowledge entry ids found with `cli-context query`; `cli-file` and `cli-decisions add --file` warn on none, never refuse.
+- **Watchdog reports:** a message starting `[watchdog-report <id>]` is a gap the watchdog found; act on each item, and file one automation task for each gap kind the watchdog does not know (DEC-0401); a repeat after 60 minutes means the gap is still open (instruction only, no hook).
 - **Dependency limits go to the operator:** when a rate limit, API quota or other limit of a dependency (GitHub, Actions, npm, the Claude Code harness) blocks or slows work, escalate it with `cli-decisions escalate` or `add --scope dependency-limit:<dependency>`, giving the error, when it hit, the call volume and the options; never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record; a reviewer flags one as critical.
 <!-- prompt-rules:end -->
 

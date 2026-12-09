@@ -1,8 +1,9 @@
 /**
  * `cli-hierarchy watchdog run --board-dir <absolute path>` (RFC-0064, AISDLC-1523): a deterministic
  * checker with no model. It evaluates every row of the hand-off table, writes `watchdog-report.json`
- * (latest, replaced atomically) and appends one line to `watchdog.jsonl`. Report-only: it sends nothing,
- * repairs nothing and starts no process, and writes nothing else to the board.
+ * (latest, replaced atomically) and appends one line to `watchdog.jsonl`. It repairs nothing and starts no
+ * process. Its one outward effect is the planner report (AISDLC-1525): a queued message request per open
+ * gap that pushes to the planner, and the `watchdog-notices.json` record that tracks its receipt.
  */
 
 import {
@@ -25,6 +26,12 @@ import { HANDOFF_ROWS, resolveLimit, type HandoffRow } from './handoff-table.js'
 import { capAndUsage, heldPrs, type WatchdogContext } from './handoff-readers.js';
 import { PR_LIFECYCLE_PATH, parsePrLifecycleConfig } from './pr-lifecycle-config.js';
 import type { ResourceSnapshot } from './types.js';
+import {
+  createPlannerSend,
+  deliverReports,
+  type PlannerSend,
+  type ReportDelivery,
+} from './watchdog-notify.js';
 import { now as clockNow } from '../clock.js';
 import { repoRootOfBoard } from '../dispatch/board.js';
 
@@ -66,9 +73,13 @@ export interface WatchdogReport {
   usage: string;
   heldPrs: { pr: number; taskId: string | null; reason: string; holdDate: string | null }[];
   openGaps: number;
+  /** AISDLC-1525: the delivery of each open gap that goes to the planner, with its receipt state. */
+  deliveries?: ReportDelivery[];
 }
 
 export interface WatchdogDeps {
+  /** Queues a line for the planner and returns its message id (tests); the default queues a message request. */
+  sendToPlanner?: PlannerSend;
   now?: () => Date;
   resources?: () => ResourceSnapshot;
   isAlive?: (pid: number) => boolean;
@@ -211,6 +222,12 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     heldPrs: held,
     openGaps: rows.reduce((n, r) => n + r.gaps, 0),
   };
+  report.deliveries = deliverReports(
+    boardDir,
+    report,
+    startedAt,
+    deps.sendToPlanner ?? createPlannerSend(boardDir, startedAt),
+  );
 
   mkdirSync(boardDir, { recursive: true });
   const target = path.join(boardDir, WATCHDOG_REPORT_FILE);
@@ -228,6 +245,9 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
       ...(heldReady.length > 0 ? { heldReady } : {}),
       durationMs: report.durationMs,
       openGaps: report.openGaps,
+      ...(report.deliveries && report.deliveries.length > 0
+        ? { deliveries: report.deliveries.map((d) => `${d.row}/${d.item}:${d.state}`) }
+        : {}),
       rows: Object.fromEntries(
         rows.map((r) => [
           r.id,
@@ -307,6 +327,14 @@ export function openGapLines(report: WatchdogReport): string[] {
           (item.detail ? `: ${item.detail}` : ''),
       );
     }
+  }
+  for (const d of report.deliveries ?? []) {
+    if (d.state !== 'unconfirmed' && d.state !== 'unsent') continue;
+    lines.push(
+      d.state === 'unconfirmed'
+        ? `watchdog delivery unconfirmed: ${d.row}/${d.item}: message ${d.messageId} sent ${d.sentAt} has no receipt past the limit of ${d.limitSeconds}s`
+        : `watchdog delivery unsent: ${d.row}/${d.item}: ${d.error ?? 'not queued'}`,
+    );
   }
   return lines;
 }

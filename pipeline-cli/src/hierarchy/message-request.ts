@@ -29,7 +29,8 @@ export interface MessageRequest {
 /**
  * Queue `text` for the roster session `to`. Throws the reason when `to` is not in this project's roster,
  * is not a safe name, or the text holds a newline, so a message nobody can deliver is never reported as
- * queued. Returns the request id.
+ * queued. Returns the request id. A `{id}` in the text is replaced by the request id (AISDLC-1525), so a
+ * receiver can write a receipt for exactly that message.
  */
 export function writeMessageRequest(boardDir: string, to: string, text: string, now: Date): string {
   if (!SAFE_NAME.test(to)) throw new Error(`'${to}' is not a valid session name`);
@@ -41,7 +42,7 @@ export function writeMessageRequest(boardDir: string, to: string, text: string, 
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     path.join(dir, `${id}.json`),
-    JSON.stringify({ id, to, text, at: now.toISOString() }),
+    JSON.stringify({ id, to, text: text.replaceAll('{id}', id), at: now.toISOString() }),
   );
   return id;
 }

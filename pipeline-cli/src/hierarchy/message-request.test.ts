@@ -53,6 +53,11 @@ describe('message requests (AISDLC-1446)', () => {
     expect(readdirSync(path.join(board, MESSAGE_REQUEST_DIR))).toEqual([]);
   });
 
+  it('replaces {id} in the text with the request id (AISDLC-1525)', () => {
+    const id = writeMessageRequest(board, 'executor-alpha', 'tag {id} end', now);
+    expect(settleMessageRequests(board)[0]!.text).toBe(`tag ${id} end`);
+  });
+
   it('refuses a session outside the roster, an unsafe name and a newline', () => {
     expect(() => writeMessageRequest(board, 'executor-beta', 'x', now)).toThrow(
       /refusing to send to 'executor-beta'/,

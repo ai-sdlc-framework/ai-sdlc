@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1525
 title: "watchdog report reaches the planner by a delivery that confirms receipt (gap watchdog RFC, phases 3 and 5)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli

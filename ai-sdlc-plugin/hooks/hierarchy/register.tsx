@@ -22,6 +22,7 @@ import {
   setSwallowSink,
   startPinnedTask,
   writeReceipt,
+  writeWatchdogReceipt,
 } from './executor.ts';
 import type { ExecutorState, Ports } from './executor.ts';
 import {
@@ -94,6 +95,15 @@ async function onReceive(r: Router, $: Any, e: Any, next: Any): Promise<Any> {
       String(e?.text ?? ''),
       result,
       r.current === 'operator-dispatch',
+    );
+  // AISDLC-1525: the receipt of a gap watchdog report, for the message id it carries.
+  if (r.current === 'planner' && r.sessionName)
+    await writeWatchdogReceipt(
+      (a) => $.process.run([a.command, ...a.args]),
+      { boardDir: r.boardDir, projectDir: r.projectDir },
+      r.sessionName,
+      String(e?.text ?? ''),
+      result,
     );
   return result;
 }
