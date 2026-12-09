@@ -9,6 +9,7 @@ import {
   innerText,
   log,
   ran,
+  HOOKS_MODULE_BUILD,
   readBinDir,
   readMeasure,
   resolveBoardDir,
@@ -192,7 +193,7 @@ export async function writeModuleHealth(
   projectDir?: string,
 ): Promise<void> {
   const board = await resolveBoardDir(run, boardDir, projectDir);
-  const record = { ...health, at: new Date().toISOString() };
+  const record = { ...health, build: HOOKS_MODULE_BUILD, at: new Date().toISOString() };
   const body = JSON.stringify(record);
   // AISDLC-1082: the plugin store copy survives a host whose `process.run` cannot write the board file.
   // `readModuleHealth` falls back to this store key when the board file is absent.

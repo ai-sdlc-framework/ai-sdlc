@@ -18,6 +18,8 @@ export interface ModuleHealth {
   state: ModuleState;
   reason?: string;
   version?: string;
+  /** AISDLC-1541: the hooks module build the session loaded; absent for a build that predates the field. */
+  build?: number;
   at?: string;
 }
 
@@ -138,6 +140,7 @@ export function readModuleHealth(
     state,
     ...(typeof r.reason === 'string' && r.reason ? { reason: r.reason } : {}),
     ...(typeof r.version === 'string' && r.version ? { version: r.version } : {}),
+    ...(typeof r.build === 'number' && Number.isInteger(r.build) ? { build: r.build } : {}),
     ...(typeof r.at === 'string' ? { at: r.at } : {}),
   };
   if (state === 'loaded' && entry.role === 'operator-dispatch') {
@@ -147,6 +150,38 @@ export function readModuleHealth(
     }
   }
   return health;
+}
+
+/** The hooks module build of the checkout (`HOOKS_MODULE_BUILD` in its executor.ts); undefined when unreadable. */
+export function checkoutHooksBuild(cwd: string): number | undefined {
+  try {
+    const src = readFileSync(
+      path.join(cwd, 'ai-sdlc-plugin', 'hooks', 'hierarchy', 'executor.ts'),
+      'utf8',
+    );
+    const m = /export const HOOKS_MODULE_BUILD = (\d+);/.exec(src);
+    return m ? Number(m[1]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The status line for one model-less host: the build it loaded, flagged when older than the checkout's.
+ * A heartbeat without a build predates the field, so it is older than any checkout that has one.
+ */
+export function formatHooksBuild(
+  name: string,
+  h: ModuleHealth,
+  checkout: number | undefined,
+): string | undefined {
+  if (h.state === 'absent') return undefined;
+  const loaded = h.build === undefined ? 'unknown (predates build reporting)' : String(h.build);
+  const stale = checkout !== undefined && (h.build === undefined || h.build < checkout);
+  const ver = h.version ? `, host ${h.version}` : '';
+  return stale
+    ? `hooks build: ${name} loaded ${loaded}${ver}, checkout ${checkout}: STALE, reload with \`cli-hierarchy restart ${name}\``
+    : `hooks build: ${name} loaded ${loaded}${ver}${checkout !== undefined ? `, checkout ${checkout}` : ''}`;
 }
 
 /** `loaded`, `absent`, `refused: <reason>`, `failing: <reason>` or `stale: <reason>`. */
