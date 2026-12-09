@@ -55,7 +55,8 @@ function defaultIsAlive(pid: number): boolean {
 
 const stateFile = (boardDir: string): string => path.join(boardDir, STATE_FILE);
 
-function readPid(boardDir: string): number | undefined {
+/** The pid recorded in the scheduler state file, dead or alive; undefined when none is recorded. */
+export function readPid(boardDir: string): number | undefined {
   try {
     const s = JSON.parse(readFileSync(stateFile(boardDir), 'utf-8')) as { pid?: unknown };
     return typeof s.pid === 'number' ? s.pid : undefined;

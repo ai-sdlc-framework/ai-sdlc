@@ -142,6 +142,12 @@ import {
   runWatchdogLocked,
 } from '../hierarchy/watchdog.js';
 import { createRepairActuators } from '../hierarchy/watchdog-actuators.js';
+import {
+  createComponentActuators,
+  runComponentRestarts,
+  type ComponentActuators,
+  type ComponentReaders,
+} from '../hierarchy/watchdog-restarts.js';
 import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
 import { formatChannelStatus, sendChannel } from '../hierarchy/watchdog-channel.js';
 import {
@@ -845,6 +851,8 @@ export async function runHierarchyCli(
     operatorDigest?: () => void;
     /** Replaces the watchdog's machine reads (tests). */
     watchdog?: Omit<NonNullable<Parameters<typeof runWatchdogLocked>[1]>, 'now'>;
+    /** Replaces the liveness restarts and their evidence reads (tests). */
+    componentRestarts?: { actuators?: ComponentActuators; readers?: ComponentReaders };
     /** Replaces the landed-task read of `origin/main` (tests). */
     completedOnMain?: () => ReadonlyMap<string, string> | undefined;
     /** Replaces the usage endpoint and credential reads (tests). */
@@ -1226,8 +1234,16 @@ export async function runHierarchyCli(
           process.stderr.write(`cli-hierarchy watchdog: ${problem}\n`);
           return 2;
         }
+        // AISDLC-1527: liveness restarts run first and whatever the hold; the report carries their outcomes.
+        const componentRestarts = await runComponentRestarts(
+          { ...deps, boardDir: flags['board-dir'] as string },
+          extras.componentRestarts?.actuators ??
+            createComponentActuators({ ...deps, boardDir: flags['board-dir'] as string }),
+          extras.componentRestarts?.readers,
+        );
         const report = runWatchdogLocked(flags['board-dir'] as string, {
           now: deps.now,
+          componentRestarts,
           // AISDLC-1526: the closed repair catalogue; tests pass `extras.watchdog.repairs` to replace it.
           repairs: createRepairActuators(flags['board-dir'] as string, deps, { now: deps.now }),
           ...(extras.watchdog ?? {}),

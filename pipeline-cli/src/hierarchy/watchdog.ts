@@ -29,6 +29,7 @@ import {
   type RepairActuators,
   type RepairAttempt,
 } from './watchdog-repairs.js';
+import type { ComponentOutcome } from './watchdog-restarts.js';
 import { listLanding } from './reconcile.js';
 import { HANDOFF_ROWS, resolveLimit, type HandoffRow } from './handoff-table.js';
 import { capAndUsage, heldPrs, type WatchdogContext } from './handoff-readers.js';
@@ -87,6 +88,8 @@ export interface WatchdogReport {
   deliveries?: ReportDelivery[];
   /** Repair attempts of this run, including a requeue skipped for a hold (with the hold's reason). */
   repairs?: RepairAttempt[];
+  /** AISDLC-1527: what this run did about a component with a bad liveness row (restart, busy, escalation, report). */
+  componentRestarts?: ComponentOutcome[];
 }
 
 export interface WatchdogDeps {
@@ -94,6 +97,8 @@ export interface WatchdogDeps {
   sendToPlanner?: PlannerSend;
   /** The repair actuators; without them the run only reports. */
   repairs?: RepairActuators;
+  /** The outcomes of the liveness restarts made just before this run (AISDLC-1527). */
+  componentRestarts?: ComponentOutcome[];
   now?: () => Date;
   resources?: () => ResourceSnapshot;
   isAlive?: (pid: number) => boolean;
@@ -237,8 +242,13 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     load,
     usage,
     heldPrs: held,
-    openGaps: rows.reduce((n, r) => n + r.gaps, 0),
+    openGaps:
+      rows.reduce((n, r) => n + r.gaps, 0) +
+      (deps.componentRestarts ?? []).filter((c) => c.outcome === 'escalated').length,
     ...(repairs.length > 0 ? { repairs } : {}),
+    ...(deps.componentRestarts && deps.componentRestarts.length > 0
+      ? { componentRestarts: deps.componentRestarts }
+      : {}),
   };
   report.deliveries = deliverReports(
     boardDir,
@@ -344,6 +354,13 @@ export function openGapLines(report: WatchdogReport): string[] {
         `watchdog gap: ${row.name}: ${item.id} pending ${item.ageSeconds}s, limit ${row.limitSeconds}s (${row.limitSource})` +
           (item.detail ? `: ${item.detail}` : '') +
           (item.repairReport ? `; ${item.repairReport}` : ''),
+      );
+    }
+  }
+  for (const c of report.componentRestarts ?? []) {
+    if (c.outcome === 'escalated' || c.outcome === 'busy' || c.outcome === 'failed') {
+      lines.push(
+        `watchdog component ${c.outcome}: ${c.component}: ${c.evidence}${c.detail ? `; ${c.detail}` : ''}`,
       );
     }
   }

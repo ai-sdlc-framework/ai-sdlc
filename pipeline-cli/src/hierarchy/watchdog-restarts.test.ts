@@ -1,0 +1,319 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const restartMocks = vi.hoisted(() => ({
+  hierarchyRestart: vi.fn(async () => ({})),
+  isBusy: vi.fn(() => false),
+  restartScheduler: vi.fn(),
+  restartWebhookReceiver: vi.fn(),
+}));
+vi.mock('./restart.js', () => restartMocks);
+
+import { LOOP_STATE_FILENAME } from './dispatch-loop.js';
+import { writeHold } from './hold.js';
+import { runWatchdog, openGapLines } from './watchdog.js';
+import {
+  MAX_COMPONENT_RESTARTS,
+  RESTART_COOLDOWN_MS,
+  createComponentActuators,
+  detectBadComponents,
+  runComponentRestarts,
+  type ComponentActuators,
+  type ComponentReaders,
+} from './watchdog-restarts.js';
+import type { HierarchyDeps } from './types.js';
+import type { WebhookHealth } from './webhook.js';
+
+const T0 = new Date('2026-12-09T12:00:00Z');
+const ROOT = '/work/project';
+
+function setup(): { dir: string; clock: { t: Date }; deps: HierarchyDeps } {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'wd-restarts-'));
+  const clock = { t: T0 };
+  const deps = {
+    boardDir: dir,
+    cwd: ROOT,
+    env: {},
+    now: () => clock.t,
+    isAlive: () => true,
+    run: () => ({ status: 1, stdout: '', stderr: '' }),
+    log: () => undefined,
+  } as unknown as HierarchyDeps;
+  return { dir, clock, deps };
+}
+
+function tick(dir: string, at: Date, by: 'host' | 'scheduler' = 'host'): void {
+  writeFileSync(
+    path.join(dir, LOOP_STATE_FILENAME),
+    JSON.stringify({
+      schemaVersion: 'v1',
+      ingested: {},
+      rejected: {},
+      handled: [],
+      lastTickAt: at.toISOString(),
+      lastTickBy: by,
+    }),
+  );
+}
+
+const good: ComponentReaders = {
+  hostName: () => 'dispatch',
+  hostCwd: () => ROOT,
+  projectRoot: () => ROOT,
+  processStartedAtMs: () => T0.getTime(),
+  buildWrittenAtMs: () => T0.getTime() - 1000,
+  webhook: () => undefined,
+  judgmentDown: () => undefined,
+};
+
+function fakes(): ComponentActuators & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    calls,
+    hostBusy: () => false,
+    restartHost: async (n) => void calls.push(`host:${n}`),
+    restartScheduler: () => void calls.push('scheduler'),
+    restartWebhook: () => void calls.push('webhook'),
+  };
+}
+
+const silentWebhook = (): WebhookHealth =>
+  ({
+    class: 'degraded',
+    signals: {
+      receiver: true,
+      forwarder: 'alive',
+      prActivityWithoutEvent: true,
+    },
+    since: T0.toISOString(),
+    reasons: [],
+  }) as unknown as WebhookHealth;
+
+function log(dir: string): string {
+  return readFileSync(path.join(dir, 'watchdog.jsonl'), 'utf8');
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('detectBadComponents', () => {
+  it('finds nothing when every row is good', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    expect(detectBadComponents(deps, good)).toEqual([]);
+  });
+
+  it('finds a stale host tick, and a tick made by the scheduler', () => {
+    const { dir, deps } = setup();
+    tick(dir, new Date(T0.getTime() - 200_000));
+    expect(detectBadComponents(deps, good).map((b) => b.component)).toEqual(['host']);
+    tick(dir, T0, 'scheduler');
+    expect(detectBadComponents(deps, good).map((b) => b.component)).toEqual(['host']);
+  });
+
+  it('finds a host working directory that is not the project root', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const bad = detectBadComponents(deps, { ...good, hostCwd: () => '/elsewhere' });
+    expect(bad).toHaveLength(1);
+    expect(bad[0]!.evidence).toContain('not the project root');
+  });
+
+  it('finds a dead scheduler pid and a scheduler older than the build', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    writeFileSync(path.join(dir, 'reconcile-scheduler.json'), JSON.stringify({ pid: 4242 }));
+    const dead = { ...deps, isAlive: () => false } as HierarchyDeps;
+    expect(detectBadComponents(dead, good)[0]!.evidence).toContain('is dead');
+    const old = detectBadComponents(deps, {
+      ...good,
+      processStartedAtMs: () => T0.getTime() - 10 * 86_400_000,
+    });
+    expect(old[0]!.component).toBe('scheduler');
+    expect(old[0]!.evidence).toContain('before the build');
+  });
+
+  it('finds a silent webhook receiver while the forwarder is alive', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    expect(detectBadComponents(deps, { ...good, webhook: silentWebhook })[0]!.component).toBe(
+      'webhook',
+    );
+  });
+
+  it('tolerates unreadable machine reads', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const bad = detectBadComponents(deps, {
+      ...good,
+      hostCwd: () => {
+        throw new Error('no roster');
+      },
+      webhook: () => {
+        throw new Error('no webhook');
+      },
+    });
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('runComponentRestarts', () => {
+  it('restarts exactly the one bad component and records it', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const a = fakes();
+    const out = await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
+    expect(a.calls).toEqual(['host:dispatch']);
+    expect(out.map((o) => o.outcome)).toEqual(['restarted']);
+    expect(log(dir)).toContain('"componentRestart"');
+    expect(log(dir)).toContain('"component":"host"');
+  });
+
+  it('restarts the scheduler and the webhook receiver', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    writeFileSync(path.join(dir, 'reconcile-scheduler.json'), JSON.stringify({ pid: 1 }));
+    const a = fakes();
+    await runComponentRestarts({ ...deps, isAlive: () => false } as HierarchyDeps, a, {
+      ...good,
+      webhook: silentWebhook,
+    });
+    expect(a.calls).toEqual(['scheduler', 'webhook']);
+  });
+
+  it('never restarts a busy session; the gap is reported', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const a = { ...fakes(), hostBusy: () => true };
+    const out = await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
+    expect(a.calls).toEqual([]);
+    expect(out[0]!.outcome).toBe('busy');
+    expect(existsSync(path.join(dir, 'watchdog.jsonl'))).toBe(false);
+  });
+
+  it('reports a refusal of the restart path as busy, and a failure as failed', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const a = fakes();
+    a.restartHost = async () => {
+      throw new Error('refusing to restart dispatch: it is busy');
+    };
+    const bad = { ...good, hostCwd: () => '/elsewhere' };
+    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('busy');
+    a.restartHost = async () => {
+      throw new Error('launch failed');
+    };
+    const out = await runComponentRestarts(deps, a, bad);
+    expect(out[0]).toMatchObject({ outcome: 'failed', detail: 'launch failed' });
+    expect(log(dir)).toContain('"result":"failed"');
+  });
+
+  it('restarts a component at most once per 30 minutes, then escalates after two restarts', async () => {
+    const { dir, clock, deps } = setup();
+    const a = fakes();
+    const bad = { ...good, hostCwd: () => '/elsewhere' };
+    tick(dir, T0);
+    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('restarted');
+    clock.t = new Date(T0.getTime() + 60_000);
+    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('cooldown');
+    clock.t = new Date(T0.getTime() + RESTART_COOLDOWN_MS + 1);
+    tick(dir, clock.t);
+    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('restarted');
+    expect(a.calls).toHaveLength(MAX_COMPONENT_RESTARTS);
+    clock.t = new Date(T0.getTime() + 2 * RESTART_COOLDOWN_MS + 2);
+    const esc = await runComponentRestarts(deps, a, bad);
+    expect(esc[0]!.outcome).toBe('escalated');
+    await runComponentRestarts(deps, a, bad);
+    expect(a.calls).toHaveLength(MAX_COMPONENT_RESTARTS);
+    expect(log(dir).match(/"result":"escalated"/g)).toHaveLength(1);
+  });
+
+  it('resets the count once the component is good again', async () => {
+    const { dir, clock, deps } = setup();
+    const a = fakes();
+    tick(dir, T0);
+    await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
+    clock.t = new Date(T0.getTime() + 60_000);
+    await runComponentRestarts(deps, a, good);
+    expect(log(dir)).toContain('"result":"recovered"');
+    clock.t = new Date(T0.getTime() + 120_000);
+    tick(dir, clock.t);
+    const out = await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
+    expect(out[0]!.outcome).toBe('cooldown' === out[0]!.outcome ? 'cooldown' : 'restarted');
+    expect(out[0]!.outcome).toBe('restarted');
+  });
+
+  it('restarts while the board is held', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    writeHold(dir, { reason: 'canary', since: T0.toISOString(), by: 'canary' });
+    const a = fakes();
+    const out = await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
+    expect(out[0]!.outcome).toBe('restarted');
+  });
+
+  it('reports judgment DOWN and restarts nothing', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const a = fakes();
+    const out = await runComponentRestarts(deps, a, { ...good, judgmentDown: () => 'no calls' });
+    expect(a.calls).toEqual([]);
+    expect(out).toEqual([expect.objectContaining({ component: 'judgment', outcome: 'reported' })]);
+  });
+
+  it('returns nothing when detection throws', async () => {
+    const { deps } = setup();
+    const out = await runComponentRestarts(deps, fakes(), {
+      ...good,
+      hostName: () => {
+        throw new Error('x');
+      },
+    });
+    expect(out).toEqual([]);
+  });
+});
+
+describe('real actuators', () => {
+  it('go through restart for one component, never with force and never down', async () => {
+    const { deps } = setup();
+    const a = createComponentActuators(deps);
+    await a.restartHost('dispatch');
+    expect(restartMocks.hierarchyRestart).toHaveBeenCalledWith(
+      { session: 'dispatch', lockHolder: 'watchdog' },
+      deps,
+    );
+    a.restartScheduler();
+    a.restartWebhook();
+    expect(restartMocks.restartScheduler).toHaveBeenCalledWith(deps);
+    expect(restartMocks.restartWebhookReceiver).toHaveBeenCalledWith(deps);
+  });
+
+  it('keeps inflight claims: a scheduler restart leaves the claim files', async () => {
+    const { dir, deps } = setup();
+    mkdirSync(path.join(dir, 'inflight'));
+    const claim = path.join(dir, 'inflight', 'T-1.dispatch.json');
+    writeFileSync(claim, '{}');
+    createComponentActuators(deps).restartScheduler();
+    expect(existsSync(claim)).toBe(true);
+  });
+});
+
+describe('report', () => {
+  it('carries the outcomes, counts an escalation as an open gap and lists it', () => {
+    const { dir } = setup();
+    const report = runWatchdog(dir, {
+      now: () => T0,
+      rows: [],
+      sendToPlanner: () => 'm1',
+      resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 1 }),
+      componentRestarts: [
+        { component: 'host', evidence: 'stale', outcome: 'escalated', detail: 'needs a person' },
+        { component: 'judgment', evidence: 'down', outcome: 'reported' },
+      ],
+    });
+    expect(report.openGaps).toBe(1);
+    expect(report.componentRestarts).toHaveLength(2);
+    expect(openGapLines(report).join('\n')).toContain('watchdog component escalated: host');
+  });
+});
