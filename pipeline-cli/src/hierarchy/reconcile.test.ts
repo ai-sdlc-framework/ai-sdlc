@@ -923,6 +923,30 @@ describe('gatherFacts trust filter', () => {
     expect(d).toMatchObject({ action: 'route-to-planner', note: 'unowned: no lane' });
   });
 
+  it('names the write-manifest repair for a draft with no manifest and no verdict (AISDLC-1508)', () => {
+    const d = decide({
+      prNumber: 77,
+      taskId: 'AISDLC-9',
+      draft: true,
+      unownedReason: 'draft task PR with no live manifest on the board and no done verdict',
+    });
+    expect(d.action).toBe('route-to-planner');
+    expect(d.note).toContain('cli-dispatch write-manifest --task-id AISDLC-9 --from-pr 77');
+    expect(d.note).toContain('no role guard');
+    expect(d.note).toContain('no queued manifest');
+  });
+
+  it('names the re-branch repair for a branch with no task id (AISDLC-1508)', () => {
+    const d = decide({
+      prNumber: 78,
+      taskId: '',
+      unownedReason:
+        'branch "x" names no task id and is not a docs-lane branch, so no source kind can land it',
+    });
+    expect(d.note).toContain('file a task and push the work on a `<type>/<task-id>-...` branch');
+    expect(d.note).toContain('operator lands it by hand');
+  });
+
   it('arms a green dependabot PR with the deps source kind and updates a BEHIND one', () => {
     const green = {
       prNumber: 20,
