@@ -1,5 +1,13 @@
 # @ai-sdlc/reference
 
+## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.50.0...reference-v0.51.0) (2026-12-09)
+
+
+### Features
+
+* **pipeline-cli:** flow KPI targets and one breach episode per KPI (AISDLC-1532) ([#3360](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3360)) ([950c821](https://github.com/ai-sdlc-framework/ai-sdlc/commit/950c821999200f55b607b6559c98e5c4dddc4450))
+* **pipeline-cli:** withdraw closes a moot decision (AISDLC-1501) ([#3290](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3290)) ([ef5e498](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ef5e4983121e0c346a2fbc108d366c266e24aa77))
+
 ## [0.50.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.49.0...reference-v0.50.0) (2026-12-01)
 
 
