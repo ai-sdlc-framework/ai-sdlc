@@ -108,6 +108,12 @@ const PROMPT_RULES = [
     promptOnly: true,
   },
   {
+    id: 'watchdog-report',
+    text: '**Watchdog reports:** a message starting `[watchdog-report <id>]` is a gap the watchdog found; act on each item, and file one automation task for each gap kind the watchdog does not know (DEC-0401); a repeat after 60 minutes means the gap is still open (instruction only, no hook).',
+    detect: /\[watchdog-report/g,
+    promptOnly: true,
+  },
+  {
     id: 'dependency-limit',
     text: '**Dependency limits go to the operator:** when a rate limit, API quota or other limit of a dependency (GitHub, Actions, npm, the Claude Code harness) blocks or slows work, escalate it with `cli-decisions escalate` or `add --scope dependency-limit:<dependency>`, giving the error, when it hit, the call volume and the options; never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record; a reviewer flags one as critical.',
     detect: /Dependency limits go to the operator/g,

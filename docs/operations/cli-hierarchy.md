@@ -1808,7 +1808,7 @@ render step, or a video over 4 MB.
 
 ### `watchdog`
 
-The gap watchdog, phase 1, report only (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It repairs nothing, sends no message and starts no process. The operating-system job that runs it is described under 'The watchdog job' below.
+The gap watchdog, phase 1, report only (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It repairs nothing and starts no process; its one message is the planner report described under 'The planner report' below. The operating-system job that runs it is described under 'The watchdog job' below.
 
 ```bash
 cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
@@ -1832,6 +1832,15 @@ spec:
 The block is optional; the committed file does not carry it yet. Overrides are read from the working-tree copy, since the watchdog runs outside any pull request.
 
 `status` prints `watchdog: report <age>s old, <n> open gap(s)` and one line per open gap when a report exists, and `status --check` exits non-zero while the report has an open gap.
+
+#### The planner report (AISDLC-1525)
+
+The planner loop is driven by the report. The watchdog has no model and `cli-hierarchy send` delivers nothing, so it queues a message request for the running planner (`message-requests/<id>.json`); the dispatch hooks module sends it with `$.session.send`.
+
+- **What is sent.** One message per distinct open gap whose item goes to the planner: every gap of a row with outcome `report`, a PR held for the planner past its limit (a hold whose `holdUntil` is in the future is not pending; one with no date or a past date is), and the component liveness items `judgment` (down), `executor-cap` (cap 0 with queued work) and `scheduler` (stalled). The same open gap is sent again every 60 minutes; a gap that closes and reopens is sent at once. Pane text and `status` lines are not reports. The line starts `[watchdog-report <id>]` and names the row, the item, its age and the limit in force; for `executor-cap` it also names the limiting input, the load and the usage state.
+- **Receipt.** When the planner's hooks module forwards a message carrying `[watchdog-report <id>]` to the model, it writes `handoff/watchdog-receipts/<id>.json`. The watchdog reads it on its next run and marks the delivery `confirmed`. The per-gap send record is `<board>/watchdog-notices.json`.
+- **Unconfirmed.** A delivery with no receipt after its row's limit is `unconfirmed` in `watchdog-report.json` (`deliveries[]`, with `pending`, `confirmed`, `unconfirmed` and `unsent` for a message that could not be queued, for example with no running planner). `status` prints `watchdog delivery unconfirmed: ...` for each. The state stays until a receipt arrives, even across the 60-minute repeat.
+- **Nothing to send.** A report with no pushed gap sends nothing.
 
 #### The watchdog job (AISDLC-1524)
 

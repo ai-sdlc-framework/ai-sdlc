@@ -601,6 +601,31 @@ export async function writeReceipt(
   await writeBoardFile(run, where, `handoff/receipt-${name}.json`, body);
 }
 
+/** The id a gap watchdog report carries (AISDLC-1525): `[watchdog-report <message id>]`. */
+export const WATCHDOG_REPORT_ID = /\[watchdog-report ([0-9]+-[a-z0-9]+)\]/;
+
+/**
+ * AISDLC-1525: the receipt for one gap watchdog report, in `<board>/handoff/watchdog-receipts/<id>.json`.
+ * Written when the planner's prompt carrying the report is submitted (the message was not consumed by the
+ * module), so the watchdog confirms the delivery on its next run. A message with no report id, or one the
+ * module consumed, records nothing.
+ */
+export async function writeWatchdogReceipt(
+  run: Run | undefined,
+  where: { boardDir?: string; projectDir?: string },
+  name: string,
+  raw: string,
+  result: unknown,
+): Promise<void> {
+  const id = WATCHDOG_REPORT_ID.exec(innerText(raw))?.[1];
+  if (!id) return;
+  const consumed =
+    result && typeof result === 'object' && typeof (result as Any).consumed === 'string';
+  if (consumed) return;
+  const body = JSON.stringify({ id, session: name, at: new Date().toISOString() });
+  await writeBoardFile(run, where, `handoff/watchdog-receipts/${id}.json`, body);
+}
+
 export interface ExecutorState {
   /** Set by the session.start gate once the role, version and probes passed; every handler checks it. */
   enabled?: boolean;

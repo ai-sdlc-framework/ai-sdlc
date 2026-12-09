@@ -34,6 +34,7 @@ import {
   resolveHandoffTarget,
   writeHandoffAsCode,
   writeReceipt,
+  writeWatchdogReceipt,
 } from '../../hooks/hierarchy/executor.ts';
 import {
   recordReceivedSender,
@@ -1663,6 +1664,26 @@ describe('rotation log, receipts and unsent control words (AISDLC-1464)', () => 
         }),
       ]);
     }
+  });
+
+  it('the planner records a receipt for a watchdog report message id when its prompt is submitted (AISDLC-1525)', async () => {
+    const s = setup({ role: 'planner', name: 'proj-planner', board: '/b' });
+    await s.start();
+    const text = env(
+      'proj-operator-dispatch',
+      '[watchdog-report 1765000000000-ab12cd] row pr-to-merge: item pr-1, 7200s old',
+    );
+    await s.handlers.get('session.receive')(s.$, { text }, s.next);
+    expect(boardWrites(s, '/b/handoff/watchdog-receipts/1765000000000-ab12cd.json')).toEqual([
+      expect.objectContaining({ id: '1765000000000-ab12cd', session: 'proj-planner' }),
+    ]);
+    // a message without the token, and one the module consumed, record none
+    const run = vi.fn(async () => ({ exitCode: 0, stdout: '' }));
+    await writeWatchdogReceipt(run, { boardDir: '/b' }, 'p', env('x', 'hello'), undefined);
+    await writeWatchdogReceipt(run, { boardDir: '/b' }, 'p', text, {
+      consumed: 'hierarchy:status',
+    });
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('a dispatch message forwarded to the model gets a forwarded receipt; peer or unsent text gets none', async () => {
