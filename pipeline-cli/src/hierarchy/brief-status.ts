@@ -42,12 +42,27 @@ export function briefStatus(boardDir: string): BriefProgress[] {
   });
 }
 
-/** One output line per brief, or a single line when there are none. */
-export function formatBriefStatus(rows: readonly BriefProgress[]): string[] {
+/** A readable brief with every task done. */
+function isFinished(r: BriefProgress): boolean {
+  return !r.error && r.total > 0 && r.done === r.total;
+}
+
+/**
+ * One output line per brief with work not done, then the count of finished briefs left out
+ * (AISDLC-1537); `all` prints every brief. A single line when there are none.
+ */
+export function formatBriefStatus(
+  rows: readonly BriefProgress[],
+  { all = false }: { all?: boolean } = {},
+): string[] {
   if (rows.length === 0) return ['No briefs yet.'];
-  return rows.map((r) =>
+  const shown = all ? rows : rows.filter((r) => !isFinished(r));
+  const lines = shown.map((r) =>
     r.error
       ? `${r.file}: unreadable (${r.error.replace(/\s+/g, ' ')})`
       : `${r.file}: ${r.done} of ${r.total} task(s) done`,
   );
+  const hidden = rows.length - shown.length;
+  if (hidden > 0) lines.push(`${hidden} finished briefs hidden (--all lists them)`);
+  return lines;
 }
