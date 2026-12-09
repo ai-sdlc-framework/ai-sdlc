@@ -429,7 +429,7 @@ export async function hierarchyRestart(
 }
 
 /** True when the harness registry reports the roster entry's session busy (a turn is running). */
-function isBusy(deps: HierarchyDeps, entry: RosterEntry): boolean {
+export function isBusy(deps: HierarchyDeps, entry: RosterEntry): boolean {
   const registry = readSessionRegistry(deps.registryDir);
   const live =
     registry.find((r) => r.name === entry.name) ??
@@ -483,35 +483,42 @@ function waitPortReleased(deps: HierarchyDeps, port: number): void {
   }
 }
 
+/** Stop and start the reconcile scheduler so it runs the installed code (`restart` of one component). */
+export function restartScheduler(deps: HierarchyDeps): void {
+  schedulerDown(deps, deps.killProcess);
+  schedulerUp(deps, deps.spawnScheduler);
+}
+
+/**
+ * Stop and start the webhook receiver, keeping its recorded port and feed. A no-op without a secret.
+ * Down removes the supervised forwarder and the state file; the recorded feed goes back into up so the
+ * forwarder is reinstalled.
+ */
+export function restartWebhookReceiver(deps: HierarchyDeps): boolean {
+  if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return false;
+  const recorded = readWebhookState(deps.boardDir);
+  webhookDown(deps, deps.killProcess);
+  // The old receiver releases its port just after SIGTERM; wait briefly, then scan from it.
+  if (recorded) waitPortReleased(deps, recorded.port);
+  webhookUp(deps, undefined, undefined, recorded?.feed ? carriedFeed(recorded.feed) : undefined);
+  if (!recorded?.feed) deps.log(NO_FEED_LINE);
+  return true;
+}
+
 /**
  * `restart --all`: stop and start the reconcile scheduler and, when a secret is set, the webhook
  * receiver, so both run the installed code. A failure is a warning naming the process (AISDLC-1272).
  */
 function restartDispatchServices(deps: HierarchyDeps): void {
   try {
-    schedulerDown(deps, deps.killProcess);
-    schedulerUp(deps, deps.spawnScheduler);
+    restartScheduler(deps);
   } catch (err) {
     deps.log(`warning: reconcile scheduler not restarted: ${(err as Error).message}`);
   }
-  if (deps.env.AI_SDLC_WEBHOOK_SECRET) {
-    try {
-      // Down removes the supervised forwarder and the state file; carry the recorded port and
-      // feed back into up so the receiver keeps its port and the forwarder is reinstalled.
-      const recorded = readWebhookState(deps.boardDir);
-      webhookDown(deps, deps.killProcess);
-      // The old receiver releases its port just after SIGTERM; wait briefly, then scan from it.
-      if (recorded) waitPortReleased(deps, recorded.port);
-      webhookUp(
-        deps,
-        undefined,
-        undefined,
-        recorded?.feed ? carriedFeed(recorded.feed) : undefined,
-      );
-      if (!recorded?.feed) deps.log(NO_FEED_LINE);
-    } catch (err) {
-      deps.log(`warning: webhook receiver not restarted: ${(err as Error).message}`);
-    }
+  try {
+    restartWebhookReceiver(deps);
+  } catch (err) {
+    deps.log(`warning: webhook receiver not restarted: ${(err as Error).message}`);
   }
 }
 

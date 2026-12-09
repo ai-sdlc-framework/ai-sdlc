@@ -1857,6 +1857,20 @@ The watchdog may repair without a person from a closed list of four actions (RFC
 
 **Record and limit.** Every attempt is appended to `watchdog.jsonl` as `{"repairAttempt": {at, repair, row, item, action, result, detail}}`, and the attempts of a run are listed in the report's `repairs`. A repair that fails is retried on the next run at most three times in a row; then the item carries `repairReport` and the open-gap line says it needs a person. Reporting to the planner goes through the delivery of AISDLC-1525 when that has landed; the report file carries it either way.
 
+#### Liveness restarts (AISDLC-1527)
+
+Besides the four repairs, the watchdog restarts one component whose liveness row is bad, on evidence (RFC-0064 OQ-2). `cli-hierarchy watchdog run` makes these restarts before it evaluates the table, and `pipeline-cli/src/hierarchy/watchdog-restarts.ts` holds the rules.
+
+| Component | Evidence | Restart |
+| --- | --- | --- |
+| `host` (dispatch session) | last tick older than three intervals or made by the scheduler; or the registry working directory is not the project root | `restart <dispatch session>` |
+| `scheduler` | recorded pid is dead; or the process started before the build on disk (`dist/cli/dispatch.js`) was written | scheduler stop and start |
+| `webhook` | PRs changed, no event arrived, and the receiver and the forwarder are alive | receiver stop and start, keeping port and feed |
+
+`judgment` DOWN is not a process: it is reported (`componentRestarts` in `watchdog-report.json`) and never restarted. Executors and the planner are never restarted on evidence.
+
+**Limits.** A restart goes through the `restart` code path for that one component, never `down`, and never passes `force`; inflight claims are kept. A busy session is never restarted: the gap is reported (`watchdog component busy`) and the session left. One restart per component per 30 minutes. A component still bad after two restarts is an escalation: the open-gap line says it needs a person and it counts in `openGaps`, until the row is good again, which resets the count. These restarts run while the board is held. Every restart, failure, escalation and recovery is appended to `watchdog.jsonl` as `{"componentRestart": {at, component, evidence, result, detail}}`. The daily `scheduled-restart` job stays until a planner or operator decision removes it.
+
 **Adding an entry** needs a decision record. Add the id to `REPAIR_IDS`, its actuator to `watchdog-actuators.ts` and the row's `repairId` in `handoff-table.ts`, and update the pinned list in `watchdog-repairs.test.ts` in the same change. Restarting a session or component is not in the catalogue (AISDLC-1527).
 
 #### The watchdog job (AISDLC-1524)
