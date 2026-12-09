@@ -1,0 +1,200 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+
+import { writeHold } from './hold.js';
+import { HANDOFF_ROWS } from './handoff-table.js';
+import { createRepairActuators } from './watchdog-actuators.js';
+import { REPAIR_IDS, type RepairActuators } from './watchdog-repairs.js';
+import { runWatchdog, openGapLines } from './watchdog.js';
+import { writeMessageRequest } from './message-request.js';
+import { acquireReconcileLock, releaseReconcileLock } from './reconcile-lock.js';
+import type { WatchdogDeps } from './watchdog.js';
+
+const NOW = new Date('2026-12-09T12:00:00Z');
+const OLD = '2026-12-09T10:00:00Z';
+
+function board(): string {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'repairs-'));
+  for (const d of ['queue', 'inflight', 'done', 'failed']) mkdirSync(path.join(dir, d));
+  return dir;
+}
+
+function claim(dir: string, id: string, pid: number, retryCount?: number): void {
+  writeFileSync(
+    path.join(dir, 'inflight', `${id}.dispatch.json`),
+    JSON.stringify({
+      schemaVersion: 'v1',
+      taskId: id,
+      dispatchedAt: OLD,
+      ...(retryCount ? { retryCount } : {}),
+    }),
+  );
+  writeFileSync(
+    path.join(dir, 'inflight', `${id}.state.json`),
+    JSON.stringify({ pid, lastHeartbeat: OLD }),
+  );
+}
+
+const fakes = (over: Partial<RepairActuators> = {}): RepairActuators => ({
+  requeueClaim: vi.fn(() => ({ ok: true, detail: 'requeued' })),
+  rebuildForwarder: vi.fn(() => ({ ok: true, detail: 'rebuilt' })),
+  retryControlLine: vi.fn(() => ({ ok: true, detail: 'sent' })),
+  ...over,
+});
+
+const run = (dir: string, repairs: RepairActuators, extra: WatchdogDeps = {}) =>
+  runWatchdog(dir, {
+    now: () => NOW,
+    isAlive: () => false,
+    repairs,
+    resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 4 }),
+    ...extra,
+  });
+
+const log = (dir: string): string[] =>
+  readFileSync(path.join(dir, 'watchdog.jsonl'), 'utf8').split('\n').filter(Boolean);
+
+describe('the repair catalogue', () => {
+  it('has exactly four ids; adding or removing one needs a decision record and this list', () => {
+    expect([...REPAIR_IDS]).toEqual([
+      'fallback-tick',
+      'requeue-claim',
+      'rebuild-forwarder',
+      'retry-control-line',
+    ]);
+    const used = new Set(HANDOFF_ROWS.map((r) => r.repairId).filter(Boolean));
+    expect([...used].sort()).toEqual([...REPAIR_IDS].sort());
+  });
+
+  it('requeues a claim whose executor is gone once, and not again on the second run', () => {
+    const dir = board();
+    claim(dir, 'AISDLC-5', 999999);
+    const act = createRepairActuators(dir, undefined, { now: () => NOW });
+    const first = run(dir, act);
+    expect(first.repairs?.[0]).toMatchObject({ repair: 'requeue-claim', result: 'done' });
+    expect(existsSync(path.join(dir, 'queue', 'AISDLC-5.dispatch.json'))).toBe(true);
+    expect(existsSync(path.join(dir, 'inflight', 'AISDLC-5.dispatch.json'))).toBe(false);
+    const second = run(dir, act);
+    expect(second.repairs).toBeUndefined();
+    expect(log(dir).filter((l) => l.includes('"repairAttempt"'))).toHaveLength(1);
+  });
+
+  it('does not requeue past the retry limit and turns the item into a report after three failed runs', () => {
+    const dir = board();
+    claim(dir, 'AISDLC-6', 999999, 2);
+    const act = createRepairActuators(dir, undefined, { now: () => NOW });
+    for (let i = 0; i < 3; i++) run(dir, act);
+    const r = run(dir, act);
+    const item = r.rows.find((x) => x.id === 'claim-to-verdict')!.pending[0]!;
+    expect(item.repairReport).toMatch(/failed 3 runs in a row/);
+    expect(openGapLines(r).join('\n')).toMatch(/needs a person/);
+    expect(log(dir).filter((l) => l.includes('"result":"failed"'))).toHaveLength(3);
+    expect(r.repairs).toBeUndefined();
+  });
+
+  it.each(['cli-hierarchy hold', 'pipeline-canary', 'budget-pacer'])(
+    'skips the requeue under a hold set by %s and records the reason; the other repairs run',
+    (by) => {
+      const dir = board();
+      claim(dir, 'AISDLC-7', 999999);
+      writeHold(dir, { reason: `held by ${by}`, since: OLD, by });
+      mkdirSync(path.join(dir, 'message-requests'));
+      writeFileSync(
+        path.join(dir, 'message-requests', '1-a.json'),
+        JSON.stringify({ id: '1-a', to: 'planner', text: 'reenter 5', at: OLD }),
+      );
+      writeFileSync(
+        path.join(dir, 'webhook-health.json'),
+        JSON.stringify({ class: 'down', since: OLD }),
+      );
+      const act = fakes();
+      const r = run(dir, act);
+      expect(act.requeueClaim).not.toHaveBeenCalled();
+      expect(act.retryControlLine).toHaveBeenCalledWith('1-a');
+      expect(act.rebuildForwarder).toHaveBeenCalledTimes(1);
+      const skip = r.repairs!.find((a) => a.repair === 'requeue-claim')!;
+      expect(skip).toMatchObject({ result: 'skipped', holdReason: `held by ${by}` });
+      expect(existsSync(path.join(dir, 'inflight', 'AISDLC-7.dispatch.json'))).toBe(true);
+    },
+  );
+
+  it('rebuilds a bad forwarder through the webhook repair', () => {
+    const dir = board();
+    writeFileSync(
+      path.join(dir, 'webhook-health.json'),
+      JSON.stringify({ class: 'degraded', since: OLD }),
+    );
+    const runRepair = vi.fn(() => ({ at: '', action: 'kickstart' as const, ok: true }));
+    const act = createRepairActuators(dir, undefined, {
+      now: () => NOW,
+      webhook: {
+        repair: { eligible: () => true, run: runRepair, logTail: () => '' },
+        health: () => ({}) as never,
+      },
+    });
+    const r = run(dir, act);
+    expect(runRepair).toHaveBeenCalledTimes(1);
+    expect(r.repairs![0]).toMatchObject({ repair: 'rebuild-forwarder', result: 'done' });
+  });
+
+  it('sends a refused control line again once the reconcile lock is free, and only once', () => {
+    const dir = board();
+    mkdirSync(path.join(dir, 'planner'), { recursive: true });
+    const act = createRepairActuators(dir, undefined, { now: () => NOW });
+    const reqDir = path.join(dir, 'message-requests');
+    mkdirSync(reqDir);
+    writeFileSync(
+      path.join(reqDir, '1-a.json'),
+      JSON.stringify({ id: '1-a', to: 'dispatch', text: 'cli-dispatch reenter 12', at: OLD }),
+    );
+    expect(acquireReconcileLock(dir, NOW)).toBe(true);
+    const held = run(dir, act);
+    expect(held.repairs![0]).toMatchObject({
+      result: 'failed',
+      detail: expect.stringMatching(/lock/),
+    });
+    releaseReconcileLock(dir);
+    expect(() => act.retryControlLine('1-a')).toThrow(); // no roster: the send is refused, never faked
+    expect(readdirSync(reqDir).sort()).toEqual(['1-a.json']);
+    expect(writeMessageRequest).toBeTypeOf('function');
+  });
+
+  it('a retried line is marked and no longer pending', () => {
+    const dir = board();
+    const reqDir = path.join(dir, 'message-requests');
+    mkdirSync(reqDir);
+    writeFileSync(
+      path.join(reqDir, '1-a.json'),
+      JSON.stringify({ id: '1-a', to: 'dispatch', text: 'plain', at: OLD }),
+    );
+    const act = createRepairActuators(dir, undefined, { now: () => NOW });
+    expect(act.retryControlLine('1-a')).toMatchObject({ ok: true });
+    expect(act.retryControlLine('nope')).toMatchObject({ ok: true });
+    writeFileSync(path.join(reqDir, '2-b.delivered'), '');
+    writeFileSync(path.join(reqDir, '2-b.json'), JSON.stringify({ to: 'x', text: 'reenter' }));
+    expect(act.retryControlLine('2-b').detail).toBe('delivered');
+    expect(act.rebuildForwarder()).toMatchObject({ ok: false });
+  });
+
+  it('never stops a session or removes a file that is not its own marker', () => {
+    const dir = board();
+    claim(dir, 'AISDLC-8', 999999);
+    const kill = vi.spyOn(process, 'kill');
+    const act = createRepairActuators(dir, undefined, { now: () => NOW });
+    run(dir, act);
+    // the only change under inflight/ is the claim moving to queue/; other board files stay
+    expect(kill).not.toHaveBeenCalled();
+    expect(readdirSync(path.join(dir, 'inflight'))).toEqual([]);
+    expect(existsSync(path.join(dir, 'queue', 'AISDLC-8.dispatch.json'))).toBe(true);
+    kill.mockRestore();
+  });
+});

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,6 +47,36 @@ describe('host liveness', () => {
     const dir = board('2026-10-28T11:00:00Z', 'host', 1);
     expect(hostWatchCheck({ boardDir: dir, now: () => NOW, runTick })).toBe(true);
     expect(runTick).toHaveBeenCalledTimes(1);
+  });
+
+  it('ticks with an empty queue when a brief names tasks that are not on the board (AISDLC-1526)', () => {
+    const runTick = vi.fn();
+    const dir = board('2026-10-28T11:00:00Z', 'host', 0);
+    mkdirSync(path.join(dir, 'briefs'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'briefs', 'wave.md'),
+      '```yaml\ndispatchBrief:\n  - task: AISDLC-77\n    wave: 1\n```\n',
+    );
+    expect(hostWatchCheck({ boardDir: dir, now: () => NOW, runTick })).toBe(true);
+    expect(runTick).toHaveBeenCalledTimes(1);
+    const log = readFileSync(path.join(dir, 'watchdog.jsonl'), 'utf8');
+    expect(log).toContain('"repair":"fallback-tick"');
+    expect(log).toContain('"row":"brief-to-queue"');
+    expect(log).toContain('"result":"done"');
+  });
+
+  it('records a failed fallback tick and stops after three failures in a row', () => {
+    const runTick = vi.fn(() => {
+      throw new Error('spawn failed');
+    });
+    const dir = board('2026-10-28T11:00:00Z', 'host', 0);
+    mkdirSync(path.join(dir, 'briefs'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'briefs', 'wave.md'),
+      '```yaml\ndispatchBrief:\n  - task: AISDLC-77\n    wave: 1\n```\n',
+    );
+    for (let i = 0; i < 5; i++) hostWatchCheck({ boardDir: dir, now: () => NOW, runTick });
+    expect(runTick).toHaveBeenCalledTimes(3);
   });
 
   it('never ticks while the host is alive or with nothing queued', () => {

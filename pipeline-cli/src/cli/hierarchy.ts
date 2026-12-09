@@ -141,6 +141,7 @@ import {
   readWatchdogReport,
   runWatchdogLocked,
 } from '../hierarchy/watchdog.js';
+import { createRepairActuators } from '../hierarchy/watchdog-actuators.js';
 import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
 import {
   fetchUsage,
@@ -342,7 +343,7 @@ Commands:
   spawn           Start one ephemeral executor session for one task (spawn <task-id> [--model <m>])
   executor-start  Executor identity, repository check and a blocking claim, as one call
   check-repo      Exit 0 only when the working directory is this roster's repository
-  watchdog        Evaluate the hand-off table and write the gap report (watchdog run --board-dir <absolute path>); report only
+  watchdog        Evaluate the hand-off table, write the gap report and make the repairs of the closed catalogue (watchdog run --board-dir <absolute path>)
 
 Options for up:
   --executors <n>          Deprecated: standing executors, 0 to 5 (default 0); dispatch spawns one per task
@@ -1225,6 +1226,8 @@ export async function runHierarchyCli(
         }
         const report = runWatchdogLocked(flags['board-dir'] as string, {
           now: deps.now,
+          // AISDLC-1526: the closed repair catalogue; tests pass `extras.watchdog.repairs` to replace it.
+          repairs: createRepairActuators(flags['board-dir'] as string, deps, { now: deps.now }),
           ...(extras.watchdog ?? {}),
         });
         if ('overlap' in report) {

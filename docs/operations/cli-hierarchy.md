@@ -1808,7 +1808,7 @@ render step, or a video over 4 MB.
 
 ### `watchdog`
 
-The gap watchdog, phase 1, report only (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It repairs nothing and starts no process; its one message is the planner report described under 'The planner report' below. The operating-system job that runs it is described under 'The watchdog job' below.
+The gap watchdog (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It makes only the repairs of the closed catalogue under 'The repair catalogue' below and restarts nothing; its one message is the planner report described under 'The planner report' below. The operating-system job that runs it is described under 'The watchdog job' below.
 
 ```bash
 cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
@@ -1841,6 +1841,23 @@ The planner loop is driven by the report. The watchdog has no model and `cli-hie
 - **Receipt.** When the planner's hooks module forwards a message carrying `[watchdog-report <id>]` to the model, it writes `handoff/watchdog-receipts/<id>.json`. The watchdog reads it on its next run and marks the delivery `confirmed`. The per-gap send record is `<board>/watchdog-notices.json`.
 - **Unconfirmed.** A delivery with no receipt after its row's limit is `unconfirmed` in `watchdog-report.json` (`deliveries[]`, with `pending`, `confirmed`, `unconfirmed` and `unsent` for a message that could not be queued, for example with no running planner). `status` prints `watchdog delivery unconfirmed: ...` for each. The state stays until a receipt arrives, even across the 60-minute repeat.
 - **Nothing to send.** A report with no pushed gap sends nothing.
+
+#### The repair catalogue (AISDLC-1526)
+
+The watchdog may repair without a person from a closed list of four actions (RFC-0064 OQ-2). Each is idempotent, stops no running work and discards no unrecorded state. The list is `REPAIR_IDS` in `pipeline-cli/src/hierarchy/watchdog-repairs.ts`; a test pins it.
+
+| Repair id | Row | What it does |
+| --- | --- | --- |
+| `fallback-tick` | brief to queue (and the other rows the tick owns) | The scheduler's fallback tick fires on any pending hand-off, not only a non-empty queue (`host-liveness.ts`). A brief enters the queue only inside a tick, so a brief with an empty queue was never picked up. |
+| `requeue-claim` | claim to verdict | Moves a claim whose executor is gone (dead pid or no heartbeat) back to the queue with `requeueInflight`, within the reaper's retry limit. Once requeued the claim is no longer inflight, so a second run does nothing. |
+| `rebuild-forwarder` | component liveness (`webhook`) | Runs the existing webhook repair (kickstart or reinstall of the forwarder agent) when the row is bad. |
+| `retry-control-line` | control line | Sends a `reenter` control line again, as a new message request, once the reconcile lock is free; the old request is marked `<id>.retried`. |
+
+**The hold rule.** `requeue-claim` does not run while the board is held, whoever set the hold: `cli-hierarchy hold`, the canary or the budget pacer (all write `<board>/.hold`). The other three still run under a hold, and the watchdog still detects and reports. The fallback tick needs no check of its own: a held tick skips claims, relaunches, re-queues, stall reaping and session restarts, and keeps ingesting and reporting. A requeue skipped for a hold is recorded as a `skipped` attempt with `holdReason` in `watchdog-report.json` (`repairs`) and `watchdog.jsonl`.
+
+**Record and limit.** Every attempt is appended to `watchdog.jsonl` as `{"repairAttempt": {at, repair, row, item, action, result, detail}}`, and the attempts of a run are listed in the report's `repairs`. A repair that fails is retried on the next run at most three times in a row; then the item carries `repairReport` and the open-gap line says it needs a person. Reporting to the planner goes through the delivery of AISDLC-1525 when that has landed; the report file carries it either way.
+
+**Adding an entry** needs a decision record. Add the id to `REPAIR_IDS`, its actuator to `watchdog-actuators.ts` and the row's `repairId` in `handoff-table.ts`, and update the pinned list in `watchdog-repairs.test.ts` in the same change. Restarting a session or component is not in the catalogue (AISDLC-1527).
 
 #### The watchdog job (AISDLC-1524)
 

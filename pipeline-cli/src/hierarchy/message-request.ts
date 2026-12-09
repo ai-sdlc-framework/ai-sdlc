@@ -60,7 +60,9 @@ export function settleMessageRequests(boardDir: string): MessageRequest[] {
     return [];
   }
   const delivered = new Set(
-    files.filter((f) => f.endsWith('.delivered')).map((f) => f.slice(0, -'.delivered'.length)),
+    files
+      .filter((f) => f.endsWith('.delivered') || f.endsWith('.retried'))
+      .map((f) => f.slice(0, f.lastIndexOf('.'))),
   );
   const out: MessageRequest[] = [];
   for (const f of files.filter((n) => n.endsWith('.json')).sort()) {
@@ -68,6 +70,7 @@ export function settleMessageRequests(boardDir: string): MessageRequest[] {
     if (delivered.has(id)) {
       rmSync(path.join(dir, f), { force: true });
       rmSync(path.join(dir, `${id}.delivered`), { force: true });
+      rmSync(path.join(dir, `${id}.retried`), { force: true });
       continue;
     }
     try {

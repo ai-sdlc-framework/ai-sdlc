@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1526
 title: "watchdog repair catalogue: fallback tick, requeue, forwarder rebuild, control-line retry (gap watchdog RFC, phase 4)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
