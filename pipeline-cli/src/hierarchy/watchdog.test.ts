@@ -13,6 +13,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runHierarchyCli } from '../cli/hierarchy.js';
+import { REPAIR_IDS } from './watchdog-repairs.js';
 import { HANDOFF_ROWS, resolveLimit } from './handoff-table.js';
 import { parsePrLifecycleConfig, PR_LIFECYCLE_DEFAULTS } from './pr-lifecycle-config.js';
 import {
@@ -104,7 +105,7 @@ describe('the hand-off table', () => {
       expect(typeof r.read).toBe('function');
       expect(r.owner).not.toBe('');
       expect(['repair', 'report', 'escalation']).toContain(r.outcome);
-      expect(r.repairId).toBeNull();
+      expect(r.repairId === null || REPAIR_IDS.includes(r.repairId as never)).toBe(true);
       expect(r.limit.kind).toBeTruthy();
     }
   });

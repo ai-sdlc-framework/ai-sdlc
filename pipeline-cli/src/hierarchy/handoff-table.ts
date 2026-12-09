@@ -73,7 +73,7 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     owner: 'tick',
     limit: { kind: 'machine' },
     outcome: 'repair',
-    repairId: null,
+    repairId: 'fallback-tick',
     read: readBriefToQueue,
   },
   {
@@ -93,7 +93,7 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     owner: 'executor',
     limit: { kind: 'machine' },
     outcome: 'repair',
-    repairId: null,
+    repairId: 'requeue-claim',
     read: readClaimToVerdict,
   },
   {
@@ -153,7 +153,7 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     owner: 'host',
     limit: { kind: 'machine' },
     outcome: 'repair',
-    repairId: null,
+    repairId: 'retry-control-line',
     read: readControlLine,
   },
   {
@@ -183,7 +183,7 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     owner: 'each component',
     limit: { kind: 'host-tick' },
     outcome: 'repair',
-    repairId: null,
+    repairId: 'rebuild-forwarder',
     read: readComponentLiveness,
   },
 ];

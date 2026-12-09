@@ -1,9 +1,11 @@
 /**
  * `cli-hierarchy watchdog run --board-dir <absolute path>` (RFC-0064, AISDLC-1523): a deterministic
  * checker with no model. It evaluates every row of the hand-off table, writes `watchdog-report.json`
- * (latest, replaced atomically) and appends one line to `watchdog.jsonl`. It repairs nothing and starts no
- * process. Its one outward effect is the planner report (AISDLC-1525): a queued message request per open
- * gap that pushes to the planner, and the `watchdog-notices.json` record that tracks its receipt.
+ * (latest, replaced atomically) and appends one line to `watchdog.jsonl`. Its outward effects are the
+ * planner report (AISDLC-1525): a queued message request per open gap that pushes to the planner, and the
+ * `watchdog-notices.json` record that tracks its receipt; and, when repair actuators are given
+ * (AISDLC-1526), only the repairs of the closed catalogue in `watchdog-repairs.ts`, each appended to
+ * `watchdog.jsonl`. It starts no process.
  */
 
 import {
@@ -21,6 +23,12 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { holdIsFuture } from './hold-until.js';
+import {
+  runRepairs,
+  WATCHDOG_LOG_FILE,
+  type RepairActuators,
+  type RepairAttempt,
+} from './watchdog-repairs.js';
 import { listLanding } from './reconcile.js';
 import { HANDOFF_ROWS, resolveLimit, type HandoffRow } from './handoff-table.js';
 import { capAndUsage, heldPrs, type WatchdogContext } from './handoff-readers.js';
@@ -36,7 +44,7 @@ import { now as clockNow } from '../clock.js';
 import { repoRootOfBoard } from '../dispatch/board.js';
 
 export const WATCHDOG_REPORT_FILE = 'watchdog-report.json';
-export const WATCHDOG_LOG_FILE = 'watchdog.jsonl';
+export { WATCHDOG_LOG_FILE };
 export const WATCHDOG_LOCK_FILE = 'watchdog.lock';
 
 export interface ReportItem {
@@ -46,6 +54,8 @@ export interface ReportItem {
   detail?: string;
   /** Past the row's limit. */
   gap: boolean;
+  /** Set when the row's repair failed three runs in a row: the item is a report now. */
+  repairReport?: string;
 }
 
 export interface ReportRow {
@@ -75,11 +85,15 @@ export interface WatchdogReport {
   openGaps: number;
   /** AISDLC-1525: the delivery of each open gap that goes to the planner, with its receipt state. */
   deliveries?: ReportDelivery[];
+  /** Repair attempts of this run, including a requeue skipped for a hold (with the hold's reason). */
+  repairs?: RepairAttempt[];
 }
 
 export interface WatchdogDeps {
   /** Queues a line for the planner and returns its message id (tests); the default queues a message request. */
   sendToPlanner?: PlannerSend;
+  /** The repair actuators; without them the run only reports. */
+  repairs?: RepairActuators;
   now?: () => Date;
   resources?: () => ResourceSnapshot;
   isAlive?: (pid: number) => boolean;
@@ -192,6 +206,9 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     }
   });
 
+  mkdirSync(boardDir, { recursive: true });
+  const repairs = deps.repairs ? runRepairs(boardDir, rows, startedAt, deps.repairs) : [];
+
   let cap: WatchdogReport['cap'] = { cap: 0, limitedBy: 'unknown', queued: 0, inflight: 0 };
   let load: ResourceSnapshot = { availableBytes: null, loadAvg1: 0, cpus: 0 };
   let usage = 'unknown';
@@ -221,6 +238,7 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
     usage,
     heldPrs: held,
     openGaps: rows.reduce((n, r) => n + r.gaps, 0),
+    ...(repairs.length > 0 ? { repairs } : {}),
   };
   report.deliveries = deliverReports(
     boardDir,
@@ -324,7 +342,8 @@ export function openGapLines(report: WatchdogReport): string[] {
     for (const item of row.pending.filter((i) => i.gap)) {
       lines.push(
         `watchdog gap: ${row.name}: ${item.id} pending ${item.ageSeconds}s, limit ${row.limitSeconds}s (${row.limitSource})` +
-          (item.detail ? `: ${item.detail}` : ''),
+          (item.detail ? `: ${item.detail}` : '') +
+          (item.repairReport ? `; ${item.repairReport}` : ''),
       );
     }
   }

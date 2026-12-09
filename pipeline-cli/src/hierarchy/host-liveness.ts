@@ -11,6 +11,9 @@ import process from 'node:process';
 import { readLoopState } from './dispatch-loop.js';
 import { peekQueue } from '../dispatch/board.js';
 import { schedulerHookConfigured } from './scheduler-hook.js';
+import { readBriefToQueue, readClaimToVerdict, readVerdictToDispatch } from './handoff-readers.js';
+import { parsePrLifecycleConfig } from './pr-lifecycle-config.js';
+import { recordRepairAttempt, repairExhausted } from './watchdog-repairs.js';
 import {
   checkRunningTick,
   clearTickRecord,
@@ -102,6 +105,67 @@ const defaultWatchdog: Pick<WatchdogDeps, 'isAlive' | 'kill'> = {
   },
 };
 
+interface PendingHandoff {
+  row: string;
+  item: string;
+}
+
+/**
+ * AISDLC-1526: the fallback tick fires on any pending hand-off the tick owns, not only a non-empty
+ * queue: a brief enters the queue only inside a tick, so a brief with an empty queue was never picked
+ * up. A held board needs no check here: a held tick still ingests and reports, and skips the actions.
+ */
+function pendingHandoff(deps: HostWatchDeps): PendingHandoff | undefined {
+  if (peekQueue(deps.boardDir).queued > 0) return { row: 'queue-to-claim', item: 'queue' };
+  // AISDLC-1513: a configured scheduler hook ticks on an empty queue so claims keep being renewed.
+  if (schedulerHookConfigured(deps.boardDir)) return { row: 'scheduler-hook', item: 'hook' };
+  const ctx = {
+    boardDir: deps.boardDir,
+    now: deps.now(),
+    config: parsePrLifecycleConfig(null),
+    resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 1 }),
+    isAlive: deps.watchdog?.isAlive ?? defaultWatchdog.isAlive,
+    env: process.env,
+  };
+  const rows: [string, (c: typeof ctx) => { id: string }[]][] = [
+    ['brief-to-queue', readBriefToQueue],
+    ['claim-to-verdict', readClaimToVerdict],
+    ['verdict-to-dispatch', readVerdictToDispatch],
+  ];
+  for (const [row, read] of rows) {
+    try {
+      for (const item of read(ctx)) {
+        if (!repairExhausted(deps.boardDir, 'fallback-tick', item.id))
+          return { row, item: item.id };
+      }
+    } catch {
+      /* an unreadable row does not stop the tick */
+    }
+  }
+  return undefined;
+}
+
+function attempt(
+  deps: HostWatchDeps,
+  p: PendingHandoff,
+  result: 'done' | 'failed',
+  detail?: string,
+): void {
+  try {
+    recordRepairAttempt(deps.boardDir, {
+      at: deps.now().toISOString(),
+      repair: 'fallback-tick',
+      row: p.row,
+      item: p.item,
+      action: 'fallback-tick',
+      result,
+      ...(detail ? { detail } : {}),
+    });
+  } catch {
+    /* the log is a record, never a reason to skip the tick */
+  }
+}
+
 /** One check: tick when the host is silent and work is queued. Returns whether it ticked. */
 export function hostWatchCheck(deps: HostWatchDeps): boolean {
   // A live tick within its limit keeps the scheduler single-flight; a stalled one is killed and
@@ -116,16 +180,18 @@ export function hostWatchCheck(deps: HostWatchDeps): boolean {
   if (running === 'running') return false;
   if (!hostTickStale(deps.boardDir, deps.now())) return false;
   // AISDLC-1513: a configured scheduler hook ticks on an empty queue so claims keep being renewed.
-  if (peekQueue(deps.boardDir).queued === 0 && !schedulerHookConfigured(deps.boardDir))
-    return false;
+  const pending = pendingHandoff(deps);
+  if (!pending) return false;
   try {
     const started = deps.now().getTime();
     const pid: number | void = deps.runTick(() => {
       if (typeof pid === 'number') clearTickRecord(deps.boardDir, pid);
     });
     if (typeof pid === 'number') writeTickRecord(deps.boardDir, { pid, startedAt: started });
-  } catch {
-    /* retried at the next check */
+    attempt(deps, pending, 'done');
+  } catch (err) {
+    attempt(deps, pending, 'failed', err instanceof Error ? err.message : String(err));
+    /* retried at the next check, up to the catalogue limit */
   }
   return true;
 }
