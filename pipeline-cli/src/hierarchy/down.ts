@@ -17,6 +17,7 @@
 
 import { releaseInflight } from '../dispatch/board.js';
 import { listInflight } from './inflight.js';
+import { healStaleExecutorPane } from './pane-heal.js';
 import { removePaneExitHook } from './pane-exit.js';
 import { schedulerDown } from './reconcile-scheduler.js';
 import { readRosterChecked, writeRoster } from './roster.js';
@@ -153,6 +154,8 @@ export async function hierarchyDown(
   const stopped: DownOutcome[] = [];
   const refused: { name: string; reason: string }[] = [];
   for (const entry of selected) {
+    // AISDLC-1543: a dynamic executor of this board with a stale pane id is repaired, not refused.
+    healStaleExecutorPane(deps, entry);
     const stop = await stopSessionWindow(entry, deps);
     if ('refused' in stop) {
       refused.push({ name: entry.name, reason: stop.refused });

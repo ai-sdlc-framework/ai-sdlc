@@ -1356,6 +1356,15 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     ...buildReports(deps, state, watch.verdicts.length, closedUnmerged),
     ...canaryRun.reports,
   ];
+  // AISDLC-1543: a teardown that fails on two consecutive ticks tells the planner once.
+  for (const f of ephemeral.report?.downFailures ?? []) {
+    if (f.notice) {
+      reports.push({
+        kind: 'progress',
+        text: `teardown of ${f.name} (${f.taskId}) failed ${f.count} ticks in a row: ${f.reason}`,
+      });
+    }
+  }
   // AISDLC-1532: only with the PR list in hand; without it the ratio would read as zero.
   if (deps.kpiEpisodes && flow && lastListed) {
     try {

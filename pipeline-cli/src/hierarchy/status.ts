@@ -15,7 +15,9 @@ import { formatSchedulerHook } from './scheduler-hook.js';
 import { listHeld } from './held-triage.js';
 import { formatWaiting, scanUnbriefed, type UnbriefedScan } from './auto-brief.js';
 import type { QueueCounts } from '../dispatch/types.js';
+import { readDownFailures } from './down-failures.js';
 import { listInflight } from './inflight.js';
+import { healStaleExecutorPane } from './pane-heal.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { SWEEP_STATUS_FILE, type SweepStatusRecord } from '../steps/00-sweep.js';
@@ -101,6 +103,8 @@ export interface StatusRow {
    * after its task's verdict: the teardown missed it. Shown instead of the live state.
    */
   finishedNotStopped?: true;
+  /** AISDLC-1543: the last teardown of this executor failed this many ticks in a row, with this error. */
+  downFailure?: { count: number; reason: string };
   /** Pipeline phase of that task (AISDLC-1226). */
   phase?: string;
   /** The PR this executor is landing and its state, e.g. `#12 ci-pending` (AISDLC-816). */
@@ -295,6 +299,17 @@ export function hierarchyStatus(
       }
     }
   }
+  // AISDLC-1543: a dynamic executor's pane id drifts (rotation, relaunch); record the live pane.
+  for (const e of roster.sessions) {
+    if (e.taskId !== undefined) {
+      try {
+        healStaleExecutorPane(deps, e);
+      } catch {
+        /* status stays read-only on a write failure */
+      }
+    }
+  }
+  const downFailures = readDownFailures(deps.boardDir);
   const windows = new Set<string>();
   for (const tmuxSession of new Set(roster.sessions.map((e) => e.tmuxSession))) {
     for (const w of listWindows(deps.run, tmuxSession)) windows.add(`${tmuxSession}:${w}`);
@@ -405,6 +420,7 @@ export function hierarchyStatus(
       ...(delivery.lastSend || delivery.lastRotation ? { delivery } : {}),
       ...(overdue ? { rotationOverdue: overdue } : {}),
       ...(finishedNotStopped ? { finishedNotStopped: true as const } : {}),
+      ...(downFailures[entry.name] ? { downFailure: downFailures[entry.name] } : {}),
       ...(rotatePending ? { rotatePending } : {}),
       ...(contextTokens !== undefined
         ? { contextTokens, overThreshold: contextTokens > thresholdsByRole[entry.role] }
@@ -632,7 +648,7 @@ export function formatStatus(
     .filter((r) => r.entry.taskId !== undefined)
     .map(
       (r) =>
-        `dynamic executor: ${r.entry.name} task ${r.entry.taskId} age ${formatAge(r.entry.startedAt, nowMs)} (${stateLabel(r)})`,
+        `dynamic executor: ${r.entry.name} task ${r.entry.taskId} age ${formatAge(r.entry.startedAt, nowMs)} (${stateLabel(r)})${r.downFailure ? ` down failing x${r.downFailure.count}: ${r.downFailure.reason}` : ''}`,
     );
   dynamicLines.push(
     ...(result.spawnErrors ?? []).map((e) => `spawn error: task ${e.taskId}: ${e.error}`),

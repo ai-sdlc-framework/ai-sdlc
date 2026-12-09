@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1543
 title: "Finished dynamic executors with a stale roster pane are never downed, and dispatch sends them other tasks"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - fix
