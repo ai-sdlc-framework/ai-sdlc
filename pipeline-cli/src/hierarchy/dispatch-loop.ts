@@ -24,6 +24,7 @@
  * a clear, but can never send a second one.
  */
 
+import { deliverPlannerRequests } from '../kpi/mitigations.js';
 import { retireFailedLanded } from '../dispatch/retire-landed.js';
 import { DEFAULT_QUOTA_FLOOR, lowestRemaining, type Quota } from './gh-calls.js';
 import {
@@ -571,6 +572,8 @@ export interface LoopDeps {
   webhookHealth?: Omit<WebhookHealthTickDeps, 'boardDir' | 'now'>;
   /** KPI breach episodes (AISDLC-1532); absent means none is opened or closed. */
   kpiEpisodes?: Pick<KpiEpisodeTickDeps, 'workDir' | 'runner' | 'env'>;
+  /** AISDLC-1534: delivers an episode's planner request and closing notice; throws when it cannot. */
+  kpiPlannerNotify?: (text: string) => void;
   /**
    * AISDLC-1533: sends one episode notice to the operator through the AISDLC-1528 channel; true
    * when it reached a channel. Absent means notices are not sent.
@@ -1398,6 +1401,23 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       });
       for (const text of formatKpiEpisodes(episodes)) reports.push({ kind: 'progress', text });
       kpiWakes.push(...episodes.wakes);
+      const toPlanner = deps.kpiPlannerNotify;
+      if (toPlanner) {
+        for (const n of episodes.plannerNotices) {
+          try {
+            toPlanner(n.text);
+          } catch {
+            reports.push({ kind: 'progress', text: `kpi: planner notice ${n.key} not delivered` });
+          }
+        }
+        const sent = deliverPlannerRequests({
+          workDir: deps.kpiEpisodes.workDir,
+          notify: toPlanner,
+        });
+        for (const l of sent.delivered) {
+          reports.push({ kind: 'progress', text: `kpi: request ${l} delivered to the planner` });
+        }
+      }
       for (const n of episodes.notices) {
         let sent = false;
         try {

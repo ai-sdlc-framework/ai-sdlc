@@ -35,6 +35,7 @@ import {
   remoteScopedDecisionEvents,
   type DurableOpts,
 } from '../decisions/remote-persist.js';
+import { readHold } from '../hierarchy/hold.js';
 import { classifyBlockedState, type FlowPr, type FlowReport } from './flow.js';
 import { classifyPr } from './pr-throughput.js';
 import { BREACH_STATE_FILENAME, isAcknowledged } from './episode-view.js';
@@ -107,6 +108,8 @@ export interface KpiEpisodeTickResult {
   wakes: KpiWake[];
   /** Messages for the operator channel this tick (AISDLC-1528). */
   notices: KpiNotice[];
+  /** Closing notices for the planner (AISDLC-1534); one per closed episode. */
+  plannerNotices: KpiNotice[];
   opened: { kpi: KpiTargetName; decisionId: string; reopenOf?: string }[];
   closed: { kpi: KpiTargetName; decisionId: string; recoveryHours: number }[];
   duplicates: { kpi: KpiTargetName; decisionId: string; duplicateOf: string }[];
@@ -335,6 +338,7 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
   const result: KpiEpisodeTickResult = {
     wakes: [],
     notices: [],
+    plannerNotices: [],
     opened: [],
     closed: [],
     duplicates: [],
@@ -478,6 +482,17 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
       { workDir },
     );
     result.closed.push({ kpi, decisionId: oldest.metadata.id, recoveryHours });
+    // AISDLC-1534: the tick never lifts the hold; it tells the planner when one still names the episode.
+    const hold = readHold(deps.boardDir);
+    const named = hold?.reason.includes(oldest.metadata.id) === true;
+    result.plannerNotices.push({
+      key: `kpi-closed/${oldest.metadata.id}`,
+      text: `KPI ${kpi} episode ${oldest.metadata.id} closed, recovered after ${recoveryHours}h.${
+        named
+          ? ` The board hold "${hold!.reason}" (set by ${hold!.by}) names this episode and is still set; lift it with cli-hierarchy resume if it is no longer needed.`
+          : ''
+      }`,
+    });
   }
   if (result.opened.length + result.closed.length + result.duplicates.length > 0) {
     persistDecisionLog({ workDir, runner, env });

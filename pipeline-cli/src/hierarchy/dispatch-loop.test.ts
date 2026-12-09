@@ -23,6 +23,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { writeHeartbeat, writeVerdict } from '../dispatch/board.js';
+import { recordPlannerRequest } from '../kpi/mitigations.js';
 import { clearHold, readHold, writeHold } from './hold.js';
 import { enqueueTasks, type EnqueueEntry } from '../dispatch/enqueue.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
@@ -882,6 +883,41 @@ describe('reports for the planner', () => {
       });
       expect(r.reports.map((x) => x.text)).toContain(
         `kpi: notice kpi-unacknowledged/${id} reached no channel`,
+      );
+    });
+
+    it('delivers an episode planner request once through kpiPlannerNotify (AISDLC-1534)', async () => {
+      setupTargets();
+      const kpiEpisodes = { workDir: tmp, env };
+      const opened = await runDispatchTick(deps({ kpiEpisodes, listAllPrs: () => [] }));
+      const id = opened.kpiWakes![0].decisionId;
+      expect(
+        recordPlannerRequest({ workDir: tmp, episodeId: id, kind: 'split', text: 'split T-9' }).ok,
+      ).toBe(true);
+      const notify = vi.fn();
+      clock += 60_000;
+      const r = await runDispatchTick(
+        deps({ kpiEpisodes, kpiPlannerNotify: notify, listAllPrs: () => [] }),
+      );
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls[0]?.[0]).toContain('split T-9');
+      expect(r.reports.map((x) => x.text)).toContain(
+        `kpi: request ${id} split delivered to the planner`,
+      );
+      clock += 60_000;
+      await runDispatchTick(deps({ kpiEpisodes, kpiPlannerNotify: notify, listAllPrs: () => [] }));
+      expect(notify).toHaveBeenCalledTimes(1);
+      // A planner that cannot be reached is reported, and the tick goes on.
+      recordPlannerRequest({ workDir: tmp, episodeId: id, kind: 'reprioritise', text: 'again' });
+      clock += 60_000;
+      await runDispatchTick(
+        deps({
+          kpiEpisodes,
+          kpiPlannerNotify: () => {
+            throw new Error('no planner');
+          },
+          listAllPrs: () => [],
+        }),
       );
     });
 

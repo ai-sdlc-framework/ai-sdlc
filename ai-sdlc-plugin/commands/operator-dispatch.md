@@ -54,6 +54,18 @@ cli-decisions kpi-ack <DEC-id> --cause <cause> [--cause-text "<text>"] --mitigat
 - `--mitigation` is a step taken or queued, one flag each. The command stamps the acknowledgement time; time to acknowledge is measured from the episode opening.
 - Record only. Carrying out a mitigation is a separate task, and the episode closes by itself when the KPI is back within target for its window. Do not answer, withdraw or supersede an episode.
 
+### Mitigations while an episode is open (AISDLC-1534)
+
+You may take exactly two actions on your own, each recorded on the episode with the PRs it touched:
+
+1. `reorder-repair-queue`: the oldest stuck task PRs are repaired first for as long as the episode is open. Landing and repair still run before claims. Record it with `cli-decisions kpi-mitigate <DEC-id> --action reorder-repair-queue --pull <pr> [--pull <pr>]`.
+2. `rerun-failed-check`: one re-run of a failed required check per PR head; a second failure on the same head is not re-run. Not used when the recorded cause is `external-dependency`, and it adds no throttle, sleep or spacing. Run it with `cli-decisions kpi-mitigate <DEC-id> --action rerun-failed-check --pull <pr> --head <sha>`.
+
+The list is closed. Anything else goes to the planner as a request in the episode record, delivered once through the planner notice:
+
+- `split` or `reprioritise` (a `review-backlog` or `task-too-large` cause): `cli-decisions kpi-request <DEC-id> --kind split --text "<what>" [--pull <pr>]` (or `--kind reprioritise`).
+- `pause`: you never pause claims. Ask with `--kind pause`; the planner may set the board hold (`cli-hierarchy hold`) with the episode id in the reason. A pause is never requested when the cause is `external-dependency`. No code sets or lifts a hold for a KPI; the closing notice tells the planner when a hold naming the episode is still set.
+
 If a prompt reaches you outside these two reasons (a human typed into the pane, or the module is not
 loaded), do only this: run `cli-hierarchy status` and report it; do not start a loop, do not sleep,
 do not clear.

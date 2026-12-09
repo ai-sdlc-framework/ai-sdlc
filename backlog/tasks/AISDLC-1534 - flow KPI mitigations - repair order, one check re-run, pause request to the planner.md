@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1534
 title: "flow KPI mitigations: oldest stuck PRs first, one re-run of a failed required check, pause request to the planner (RFC-0063, phase 4)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli

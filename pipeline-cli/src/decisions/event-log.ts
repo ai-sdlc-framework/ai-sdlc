@@ -47,6 +47,7 @@ import {
   type SupersededEvent,
   type DecisionWithdrawnEvent,
   type KpiAcknowledgedEvent,
+  type KpiMitigationEvent,
   type RoutingChangedEvent,
   type TimeboxExtendedEvent,
 } from './decision-record.js';
@@ -761,6 +762,35 @@ export function makeKpiAcknowledgedEvent(input: KpiAcknowledgedInput): KpiAcknow
     cause: input.cause,
     ...(input.causeText ? { causeText: input.causeText } : {}),
     mitigations: input.mitigations,
+    by: input.by,
+  };
+}
+
+// ── KPI mitigation event factory (AISDLC-1534) ───────────────────────────────
+
+export interface KpiMitigationInput {
+  decisionId: string;
+  kind: KpiMitigationEvent['kind'];
+  action: string;
+  prs?: string[];
+  text?: string;
+  requestTs?: string;
+  by: string;
+  now?: Date;
+}
+
+/** Build a well-formed `kpi-mitigation` event without writing it. */
+export function makeKpiMitigationEvent(input: KpiMitigationInput): KpiMitigationEvent {
+  return {
+    eventVersion: 'v1',
+    type: 'kpi-mitigation',
+    ts: (input.now ?? clockNow()).toISOString(),
+    decisionId: input.decisionId,
+    kind: input.kind,
+    action: input.action,
+    prs: input.prs ?? [],
+    ...(input.text ? { text: input.text } : {}),
+    ...(input.requestTs ? { requestTs: input.requestTs } : {}),
     by: input.by,
   };
 }

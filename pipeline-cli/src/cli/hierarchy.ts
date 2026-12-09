@@ -1980,6 +1980,12 @@ export async function runHierarchyCli(
           ...(isDecisionCatalogEnabled()
             ? {
                 kpiEpisodes: { workDir: repoRoot },
+                kpiPlannerNotify: createPlannerNotifier(
+                  deps.boardDir,
+                  deps.run,
+                  extras.sendBrief,
+                  extras.sendSocket,
+                ),
                 kpiNotify: (notice: { key: string; text: string }) =>
                   sendNotice(deps.boardDir, notice, {
                     run: deps.run,

@@ -24,6 +24,7 @@ import path from 'node:path';
 
 import { now as clockNow } from '../clock.js';
 import { buildCiRoundNote, writeCiRoundNote } from './ci-round.js';
+import { orderRepairFirst } from '../kpi/mitigations.js';
 import { gateRunListArgs, parseGateRunId } from './gate-run.js';
 import {
   classifyPr,
@@ -1227,6 +1228,8 @@ export interface ReconcileOpts {
    * Returns the superseding PR number when it closed the PR, else undefined.
    */
   closeSuperseded?: (pr: number) => number | undefined;
+  /** AISDLC-1534: PRs an open KPI episode moves to the front of this pass, oldest first. */
+  repairFirst?: readonly number[];
   /** AISDLC-1156: minutes a `route-to-planner` may sit unchanged before it re-escalates as a stall; default 60. */
   stuckAfterMinutes?: number;
   /** AISDLC-1190: delivers a routed PR or a red main to the planner session; throws when it cannot. */
@@ -1326,7 +1329,7 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
     completedRead ??= { map: opts.completedOnMain?.() };
     return completedRead.map;
   };
-  for (const f of facts) {
+  for (const f of orderRepairFirst(facts, opts.repairFirst)) {
     const existing = readLanding(opts.boardDir, f.prNumber);
     const ruled = rulingFacts(opts.boardDir, f, facts);
     let d = decide(f, existing, ruled, opts.maxSameHeadActions, opts.maxCiRounds);

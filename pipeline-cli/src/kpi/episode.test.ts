@@ -25,7 +25,7 @@ import {
   type GitRunner,
 } from '../decisions/remote-persist.js';
 import { claimNext, ensureBoardDirs, writeManifest } from '../dispatch/board.js';
-import { readHold } from '../hierarchy/hold.js';
+import { readHold, writeHold } from '../hierarchy/hold.js';
 import { computeFlowKpis, type FlowPr } from './flow.js';
 import {
   BREACH_STATE_FILENAME,
@@ -572,5 +572,33 @@ describe('drivingPrs', () => {
     const out = drivingPrs('open-task-prs', [...prs, { ...open(9), isDraft: true }], [], at(0));
     expect(out).toHaveLength(5);
     expect(out[0]).toContain('#9 ai-sdlc/aisdlc-9-x: DRAFT');
+  });
+});
+
+describe('closing notice for the planner (AISDLC-1534)', () => {
+  it('names a board hold whose reason carries the episode id, and leaves the hold set', () => {
+    tick(0, PAST);
+    const id = tick(2, PAST).opened[0].decisionId;
+    writeHold(board, {
+      reason: `${id}: review backlog`,
+      since: at(2).toISOString(),
+      by: 'planner',
+    });
+    tick(3, WITHIN);
+    const r = tick(7, WITHIN);
+    expect(r.plannerNotices).toHaveLength(1);
+    expect(r.plannerNotices[0].key).toBe(`kpi-closed/${id}`);
+    expect(r.plannerNotices[0].text).toContain('still set');
+    expect(r.plannerNotices[0].text).toContain(`${id}: review backlog`);
+    expect(readHold(board)?.reason).toBe(`${id}: review backlog`);
+  });
+
+  it('does not mention a hold that does not name the episode', () => {
+    tick(0, PAST);
+    tick(2, PAST);
+    writeHold(board, { reason: 'something else', since: at(2).toISOString(), by: 'planner' });
+    tick(3, WITHIN);
+    const r = tick(7, WITHIN);
+    expect(r.plannerNotices[0].text).not.toContain('hold');
   });
 });

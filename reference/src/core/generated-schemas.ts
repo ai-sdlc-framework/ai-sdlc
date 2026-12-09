@@ -2600,6 +2600,7 @@ export const decisionV1Schema = {
               'routing-changed',
               'decision-withdrawn',
               'kpi-acknowledged',
+              'kpi-mitigation',
             ],
             description: 'OQ-1 event-type set. Schema evolution = additive only.',
           },
