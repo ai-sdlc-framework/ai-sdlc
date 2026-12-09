@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0053-auto-created-types",
+  "draftSha256": "9c73cc6c99778b033df9c3ece854a3983771f6534b64dc0dda2d052e9117d3a5",
+  "researchedBy": "ai-sdlc-planner fork (author-run; no separate research subagent available in a fork)",
+  "researchedAt": "2026-12-09T16:55:30Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "OQ-3: agents write at inferred authority only",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 144,
+        "quote": "Authority and promotion (OQ-3). Agents write at `authority: inferred` only, with a"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0053 says only that an ontology file declares the types and relations",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 136,
+        "quote": "file declares the entry types and the relations allowed between them."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The middle band waits for a human and is never created by a lapse",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1539 - Knowledge store add entry types relation types and trunks at run time scored by the store.md",
+        "line": 36,
+        "quote": "nothing in this band is created by a lapse of time;"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "An upper band of 100% sends every proposal to a human",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1539 - Knowledge store add entry types relation types and trunks at run time scored by the store.md",
+        "line": 38,
+        "quote": "Setting the upper band to 100% sends every proposal to a human."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "A store write can already return a proposed status",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 113,
+        "quote": "status: 'applied' | 'proposed' | 'rejected' | 'conflict';"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "This repo's ontology.yaml is tracked, so a files-backend change reaches main by pull request",
+      "status": "checked",
+      "source": {
+        "command": "git ls-files .ai-sdlc/knowledge/ontology.yaml",
+        "output": ".ai-sdlc/knowledge/ontology.yaml",
+        "ranAt": "2026-12-09T16:55:30Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "RFC-0053 exists",
+      "status": "checked",
+      "what": "RFC-0053",
+      "exists": { "path": "spec/rfcs/RFC-0053-just-in-time-context-engine.md" }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "No recorded decision makes vocabulary changes human-only",
+      "status": "checked",
+      "restsOn": ["f2"],
+      "falsifiedBy": "a DEC or RFC resolution on main that limits ontology changes to a human"
+    }
+  ]
+}
