@@ -174,6 +174,16 @@ describe('ephemeral executors in the tick', () => {
     expect(readRosterChecked(board).roster.sessions).toHaveLength(0);
   });
 
+  it('spawns the queued task on the tick a finished executor is downed at cap 1 (AISDLC-1543)', async () => {
+    writeRoster(board, { schemaVersion: 'v1', sessions: [entry('AISDLC-71')] });
+    verdictAt('AISDLC-71', clock - MIN);
+    queue('AISDLC-72');
+    const r = await runDispatchTick(deps({ ephemeral: { ...deps().ephemeral!, cap: () => 1 } }));
+    expect(downs).toEqual(['ai-sdlc-executor-aisdlc-71']);
+    expect(r.ephemeral?.spawned).toEqual(['AISDLC-72']);
+    expect(spawns).toEqual(['AISDLC-72']);
+  });
+
   it('leaves a static executor to the clear path', async () => {
     const st = {
       ...entry('AISDLC-71'),

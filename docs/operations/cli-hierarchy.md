@@ -1011,6 +1011,13 @@ notice) and the executor is still downed: its worktree, branch and failure recor
 inspection, the idle session itself holds nothing more. `status` shows a rostered dynamic executor
 whose verdict is over 10 minutes old as `finished, not stopped` instead of its live state, so a
 missed teardown is visible.
+**Stale pane id (AISDLC-1543).** A dynamic executor serves its one task only: dispatch never sends
+`enqueue <task>` to it (it is left out of the idle list), and a queued task gets a spawn instead. When
+the roster's pane id no longer matches the live pane of the executor's own session and that session
+carries this board's `AI_SDLC_BOARD_DIR` tag, `status` and `down` re-read the live pane and record it,
+so the teardown proceeds; a foreign or untagged session is still left alone. A down that fails on two
+consecutive ticks is printed in `status` (`down failing xN: <error>`, state in `<board>/down-failures.json`)
+and sends the planner one notice.
 **Gone sessions (AISDLC-1487).** The same tick also downs each rostered dynamic executor whose tmux
 session no longer exists (the entry `status` prints as `(gone)`), verdict or not, so a dead entry
 never holds a spawn slot. The down returns any inflight manifest the entry held to the queue, as

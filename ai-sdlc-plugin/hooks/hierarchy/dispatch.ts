@@ -458,7 +458,12 @@ async function wakeIdleExecutors(
   const lastWoke = (state.lastWoke ??= {});
   if (holdLifted) for (const k of Object.keys(lastWoke)) delete lastWoke[k];
   // One-tick back-off: an executor woken last tick and still idle had its claim refused; leave it this tick.
-  const ready = idle.filter((n) => lastWoke[n] === undefined || tickNo - lastWoke[n] > 1);
+  // AISDLC-1543: a dynamic executor (named for its task) serves that task only; never send it another.
+  const ready = idle.filter(
+    (n) =>
+      !/^ai-sdlc-executor-[a-z0-9-]+$/.test(n) &&
+      (lastWoke[n] === undefined || tickNo - lastWoke[n] > 1),
+  );
   for (let i = 0; i < Math.min(ready.length, taskIds.length); i++) {
     lastWoke[ready[i]] = tickNo;
     const ok = await wake(p, ready[i], taskIds[i]);
@@ -661,7 +666,13 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     const idle = Array.isArray(result.idleExecutors)
       ? strings(result.idleExecutors)
       : ((status?.rows ?? []) as Any[])
-          .filter((r) => r.entry?.role === 'executor' && r.state === 'idle' && !r.inflightTask)
+          .filter(
+            (r) =>
+              r.entry?.role === 'executor' &&
+              !r.entry.taskId &&
+              r.state === 'idle' &&
+              !r.inflightTask,
+          )
           .map((r) => String(r.entry.name));
     const tasks = [
       ...new Set([...strings(result.eligibleQueued), ...(result.held ? [] : ingested)]),

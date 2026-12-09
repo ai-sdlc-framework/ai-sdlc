@@ -13,6 +13,7 @@
 
 import { collectVerdicts, peekQueueOrder } from '../dispatch/board.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
+import { clearDownFailure, DOWN_FAILURE_NOTICE_AT, recordDownFailure } from './down-failures.js';
 import { listInflight } from './inflight.js';
 import { readRosterChecked } from './roster.js';
 import type { RosterEntry } from './types.js';
@@ -46,6 +47,8 @@ export interface EphemeralReport {
   }[];
   spawned: string[];
   spawnErrors: { taskId: string; error: string }[];
+  /** AISDLC-1543: a down that failed again; `notice` is true on the one tick that tells the planner. */
+  downFailures?: { name: string; taskId: string; count: number; reason: string; notice: boolean }[];
   /** Orphaned tmux sessions the sweep killed (AISDLC-1117). */
   orphansReaped?: string[];
   /** Queued tasks no roster executor may claim; each is reported once, never spawned (AISDLC-1121). */
@@ -72,6 +75,7 @@ export function isEphemeralWorker(boardDir: string, worker: string): boolean {
 }
 
 async function downOne(
+  boardDir: string,
   deps: EphemeralDeps,
   entry: RosterEntry,
   why: DownReason,
@@ -82,6 +86,20 @@ async function downOne(
     r = await deps.down(entry.name);
   } catch (err) {
     r = { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+  const retried = out.downed.some((d) => d.name === entry.name && !d.ok);
+  if (r.ok) clearDownFailure(boardDir, entry.name);
+  else if (!retried) {
+    const streak = recordDownFailure(boardDir, entry.name, r.reason ?? 'down failed');
+    if (streak.count >= DOWN_FAILURE_NOTICE_AT) {
+      (out.downFailures ??= []).push({
+        name: entry.name,
+        taskId: entry.taskId as string,
+        count: streak.count,
+        reason: streak.reason,
+        notice: streak.count === DOWN_FAILURE_NOTICE_AT,
+      });
+    }
   }
   out.downed.push({
     name: entry.name,
@@ -134,7 +152,8 @@ export async function downFinishedExecutors(
   const inflight = listInflight(boardDir);
   for (const entry of live) {
     if (inflight.some((i) => i.workerId === entry.name || i.taskId === entry.taskId)) continue;
-    if (finishedAt(entry, verdicts) !== undefined) await downOne(deps, entry, 'verdict', out);
+    if (finishedAt(entry, verdicts) !== undefined)
+      await downOne(boardDir, deps, entry, 'verdict', out);
   }
 }
 
@@ -151,7 +170,7 @@ export async function downGoneExecutors(
   if (!deps.sessionGone) return;
   for (const entry of dynamicExecutors(boardDir)) {
     if (out.downed.some((d) => d.name === entry.name && d.ok)) continue;
-    if (deps.sessionGone(entry)) await downOne(deps, entry, 'gone', out);
+    if (deps.sessionGone(entry)) await downOne(boardDir, deps, entry, 'gone', out);
   }
 }
 
@@ -231,7 +250,7 @@ export async function downIdleSurplus(
   for (const entry of live) {
     if (surplus <= 0) break;
     if (!idle.has(entry.name)) continue;
-    await downOne(deps, entry, 'surplus', out);
+    await downOne(boardDir, deps, entry, 'surplus', out);
     surplus -= 1;
     n += 1;
   }

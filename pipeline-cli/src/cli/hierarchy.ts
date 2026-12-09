@@ -2014,7 +2014,12 @@ export async function runHierarchyCli(
             eligibleQueued: result.held ? [] : peekQueueOrder(deps.boardDir).map((e) => e.taskId),
             idleExecutors: hierarchyStatus(deps, { rosterOnly: true })
               .rows.filter(
-                (r) => r.entry.role === 'executor' && r.state === 'idle' && !r.inflightTask,
+                // AISDLC-1543: a dynamic executor serves its own task only; never wake it for another.
+                (r) =>
+                  r.entry.role === 'executor' &&
+                  r.entry.taskId === undefined &&
+                  r.state === 'idle' &&
+                  !r.inflightTask,
               )
               .map((r) => r.entry.name),
             // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
