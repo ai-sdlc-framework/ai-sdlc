@@ -41,7 +41,8 @@ Covers AISDLC-1539 requirements 3, 4 and 5 and its AC #1, #2 and #3, under DEC-0
 - [ ] #2 A proposal that duplicates an existing type under another name scores below the upper band and the reply names the existing type (parent AC #2).
 - [ ] #3 A middle-band proposal stays pending across the timebox machinery; a test advances the clock past every timebox window and proves no lapse creates it (parent AC #3).
 - [ ] #4 The band uses the lower of the store and proposer scores; tests cover the upper, middle and lower bands and an upper band of 1.0.
-- [ ] #5 `rescore` reproduces a logged score from the log alone.
+- [ ] #5 A proposal for a proof kind is refused: `promotion.proofKinds` never grows at run time (RFC-0053 amendment of 2026-12-09).
+- [ ] #6 `rescore` reproduces a logged score from the log alone.
 <!-- AC:END -->
 
 ## Context
