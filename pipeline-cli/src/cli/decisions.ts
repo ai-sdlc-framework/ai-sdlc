@@ -8,6 +8,8 @@
  *   import <path>        — record historical decisions from a JSON batch (AISDLC-1491)
  *   withdraw <id>        — close a moot decision with a reason and an actor (AISDLC-1501)
  *   kpi-ack <id>         — record the cause and mitigations of a KPI breach episode (AISDLC-1533)
+ *   kpi-mitigate <id>    — record a mitigation action on a KPI episode (AISDLC-1534)
+ *   kpi-request <id>     — ask the planner to split, re-prioritise or pause (AISDLC-1534)
  *   evidence check|hash  — validate a decision evidence ledger / hash its draft (AISDLC-1451)
  *
  * Storage: `.ai-sdlc/_decisions/events/` (one file per event; legacy events.jsonl still read).
@@ -33,6 +35,13 @@ import {
   type ImportPlan,
 } from '../decisions/historical-import.js';
 import { KPI_CAUSES, kpiCauseProblem } from '../kpi/causes.js';
+import {
+  MITIGATION_ACTIONS,
+  PLANNER_REQUESTS,
+  recordMitigationAction,
+  recordPlannerRequest,
+  rerunFailedCheck,
+} from '../kpi/mitigations.js';
 import { resolveCatalogRoot, resolveWriteRoot } from '../decisions/catalog-root.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join as joinPath } from 'node:path';
@@ -2745,6 +2754,102 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           emitText(`episode acknowledged: ${id} cause ${cause}`);
           for (const m of mitigations) emitText(`  mitigation: ${m}`);
         }
+      },
+    )
+    .command(
+      'kpi-mitigate <id>',
+      'AISDLC-1534 — dispatch takes one of the two actions it may take alone on an open KPI breach episode, and records it with the PRs it touched: `reorder-repair-queue` (--pull, repeatable: the oldest stuck task PRs go first while the episode is open) or `rerun-failed-check` (--pull and --head: re-runs the failed required check once per PR head; refused for a second try on the head and when the cause is external-dependency).',
+      (y) =>
+        y
+          .positional('id', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Episode id (DEC-NNNN).',
+          })
+          .option('action', {
+            type: 'string',
+            demandOption: true,
+            describe: `Action: ${MITIGATION_ACTIONS.join(', ')}.`,
+          })
+          .option('pull', {
+            type: 'number',
+            array: true,
+            demandOption: true,
+            describe: 'PR number the action touches; repeat for several.',
+          })
+          .option('head', { type: 'string', describe: 'PR head sha (rerun-failed-check only).' })
+          .option('format', {
+            type: 'string',
+            choices: ['json', 'text'] as const,
+            default: 'text' as const,
+          }),
+      async (argv) => {
+        const workDir = writeRoot(Boolean(argv.file));
+        const id = String(argv.id);
+        if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
+        if (!isDecisionCatalogEnabled()) fail(decisionCatalogDisabledMessage());
+        const prs = ((argv.pull as number[] | undefined) ?? []).filter((n) => Number.isInteger(n));
+        const head = typeof argv.head === 'string' ? argv.head.trim() : '';
+        const base = { workDir, episodeId: id, prs, ...(head ? { headSha: head } : {}) };
+        const action = String(argv.action);
+        const r =
+          action === 'rerun-failed-check' && prs.length === 1 && head
+            ? rerunFailedCheck(
+                { workDir, episodeId: id, pr: prs[0] as number, headSha: head },
+                createSystemRunner(),
+                process.cwd(),
+              )
+            : recordMitigationAction({ ...base, action });
+        if (!r.ok) fail(r.reason);
+        persistDecisionLog({ workDir });
+        if (String(argv.format) === 'json')
+          emit({ ok: true, decisionId: id, action, prs: r.event.prs });
+        else emitText(`episode ${id}: ${action} recorded for ${r.event.prs.join(', ')}`);
+      },
+    )
+    .command(
+      'kpi-request <id>',
+      'AISDLC-1534 — dispatch asks the planner, in the episode record, to `split` or `reprioritise` tasks, or to `pause` claims (the planner may set the board hold with the episode id in its reason; dispatch never does). The request is delivered to the planner once by the next tick. A pause is refused when the recorded cause is external-dependency.',
+      (y) =>
+        y
+          .positional('id', {
+            type: 'string',
+            demandOption: true,
+            describe: 'Episode id (DEC-NNNN).',
+          })
+          .option('kind', {
+            type: 'string',
+            demandOption: true,
+            describe: `Request: ${PLANNER_REQUESTS.join(', ')}.`,
+          })
+          .option('text', {
+            type: 'string',
+            demandOption: true,
+            describe: 'What to split, re-prioritise or why to pause.',
+          })
+          .option('pull', { type: 'number', array: true, describe: 'PRs the request concerns.' })
+          .option('format', {
+            type: 'string',
+            choices: ['json', 'text'] as const,
+            default: 'text' as const,
+          }),
+      async (argv) => {
+        const workDir = writeRoot(Boolean(argv.file));
+        const id = String(argv.id);
+        if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
+        if (!isDecisionCatalogEnabled()) fail(decisionCatalogDisabledMessage());
+        const r = recordPlannerRequest({
+          workDir,
+          episodeId: id,
+          kind: String(argv.kind),
+          text: String(argv.text ?? ''),
+          prs: ((argv.pull as number[] | undefined) ?? []).filter((n) => Number.isInteger(n)),
+        });
+        if (!r.ok) fail(r.reason);
+        persistDecisionLog({ workDir });
+        if (String(argv.format) === 'json')
+          emit({ ok: true, decisionId: id, kind: r.event.action });
+        else emitText(`episode ${id}: ${r.event.action} requested of the planner`);
       },
     )
     .command(

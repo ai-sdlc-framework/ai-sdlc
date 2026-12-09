@@ -1126,6 +1126,16 @@ loop as code. The dispatch model (`sonnet`) is prompted only for a KPI breach ep
   three times in 7 days, once each, through the watchdog channel (desktop notification, plus the webhook when set).
   `status` prints one `KPI` line per breached KPI; the operator digest has a "KPI episodes" section. See
   [kpi.md](kpi.md#accountability-rfc-0063-phase-3-aisdlc-1533).
+- **KPI mitigations (AISDLC-1534).** While an episode is open the dispatch model may take exactly two actions, each appended
+  to the episode with the PRs it touched (`cli-decisions kpi-mitigate`): `reorder-repair-queue` (the reconcile pass takes the
+  recorded PRs first, oldest first, until the episode closes; landing and repair still precede claims) and `rerun-failed-check`
+  (one re-run of a failed required check per PR head, refused for a second try on the head and when the cause is
+  `external-dependency`). Splitting or re-prioritising tasks and a pause go to the planner as `cli-decisions kpi-request`
+  entries (`split`, `reprioritise`, `pause`), delivered to the planner once by the tick. Dispatch never pauses claims: the
+  planner may set the existing board hold (`cli-hierarchy hold`, role guard unchanged) with the episode id in the reason, and a
+  pause is never requested for an `external-dependency` cause. No code sets or lifts the hold for a KPI; the episode's closing
+  notice to the planner names a hold whose reason carries the episode id when one is still set. The two action ids are separate
+  from the gap watchdog's repair catalogue.
 - **Board pane.** `$.ui.open` plus an `ui.render` handler show roster, queue, inflight, done, failed and blockers from
   `cli-hierarchy status --json`, then the last ten events; it is rebuilt on every tick and consumed event and replaces
   the model-written tick notes.

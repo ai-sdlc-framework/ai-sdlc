@@ -160,6 +160,7 @@
  * `node -e ...` or `jq`.
  */
 
+import { openEpisodeRepairFirst } from '../kpi/mitigations.js';
 import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
@@ -595,6 +596,7 @@ export async function runDispatchCli(
           closeSuperseded,
           stuckAfterMinutes: resolveStuckAfterMinutes(boardDir),
           notifyPlanner,
+          repairFirst: openEpisodeRepairFirst(cwd),
           // AISDLC-1428: a task retires as landed only when its file is completed on main.
           completedOnMain: () => fetchedCompletedOnMain(cwd),
           // AISDLC-1397: a landed task PR tells each `Refs #N` issue its PR and merge sha.

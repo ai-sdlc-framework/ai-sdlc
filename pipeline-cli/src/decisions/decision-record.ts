@@ -64,6 +64,8 @@ export const DECISION_EVENT_TYPES = [
   'decision-withdrawn',
   // AISDLC-1533 — the owner of a KPI breach episode records a cause and mitigations.
   'kpi-acknowledged',
+  // AISDLC-1534 — a mitigation action taken, or a request to the planner, on a KPI breach episode.
+  'kpi-mitigation',
 ] as const;
 export type DecisionEventType = (typeof DECISION_EVENT_TYPES)[number];
 
@@ -458,6 +460,7 @@ export type DecisionEvent =
   | SupersededEvent
   | DecisionWithdrawnEvent
   | KpiAcknowledgedEvent
+  | KpiMitigationEvent
   | (DecisionEventEnvelope & {
       type: Exclude<
         DecisionEventType,
@@ -472,6 +475,7 @@ export type DecisionEvent =
         | 'superseded'
         | 'decision-withdrawn'
         | 'kpi-acknowledged'
+        | 'kpi-mitigation'
       >;
     } & Record<string, unknown>);
 
@@ -865,6 +869,25 @@ export interface KpiAcknowledgedEvent extends DecisionEventEnvelope {
   by: string;
 }
 
+/**
+ * AISDLC-1534 — `kpi-mitigation` event on a KPI breach episode. `action`: a mitigation dispatch took
+ * on its own (`action` is one of the two ids in `kpi/mitigations.ts`, `prs` the PRs it touched).
+ * `request`: something dispatch asks the planner to do (`split`, `reprioritise`, `pause`).
+ * `delivered`: the request stamped `requestTs` reached the planner. It changes no lifecycle.
+ */
+export interface KpiMitigationEvent extends DecisionEventEnvelope {
+  type: 'kpi-mitigation';
+  kind: 'action' | 'request' | 'delivered';
+  /** An action id, or a request kind. */
+  action: string;
+  /** `#<pr>` or, for a re-run, `#<pr>@<head sha>`. */
+  prs: string[];
+  text?: string;
+  /** `delivered` only: the `ts` of the request it delivers. */
+  requestTs?: string;
+  by: string;
+}
+
 // ── recommendation-issued event (Phase 2+3) ──────────────────────────────────
 
 /**
@@ -952,6 +975,21 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.by !== 'string' || r.by.trim().length === 0) {
       return 'kpi-acknowledged: by is required';
+    }
+  }
+
+  if (r.type === 'kpi-mitigation') {
+    if (r.kind !== 'action' && r.kind !== 'request' && r.kind !== 'delivered') {
+      return 'kpi-mitigation: kind must be action, request or delivered';
+    }
+    if (typeof r.action !== 'string' || r.action.trim().length === 0) {
+      return 'kpi-mitigation: action is required';
+    }
+    if (!Array.isArray(r.prs) || r.prs.some((p) => typeof p !== 'string')) {
+      return 'kpi-mitigation: prs must be a list of strings';
+    }
+    if (typeof r.by !== 'string' || r.by.trim().length === 0) {
+      return 'kpi-mitigation: by is required';
     }
   }
 
