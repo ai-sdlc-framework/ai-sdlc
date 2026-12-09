@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   assertDispatchModuleLoaded,
+  checkoutHooksBuild,
+  formatHooksBuild,
   formatModuleHealth,
   moduleHealthPath,
   readModuleHealth,
@@ -223,5 +225,38 @@ describe('readModuleHealth failure entry (AISDLC-1357)', () => {
     const h = readModuleHealth(b, dispatch, NOW, []);
     expect(h).toMatchObject({ state: 'failing', reason: 'reconcile failed: boom' });
     expect(formatModuleHealth(h)).toBe('failing: reconcile failed: boom');
+  });
+});
+
+describe('hooks build (AISDLC-1541)', () => {
+  it('reads the build from the heartbeat', () => {
+    const b = board();
+    write(b, dispatch.name, { state: 'loaded', build: 3, at: NOW.toISOString() });
+    expect(readModuleHealth(b, dispatch, NOW, []).build).toBe(3);
+    write(b, dispatch.name, { state: 'loaded', build: 'x', at: NOW.toISOString() });
+    expect(readModuleHealth(b, dispatch, NOW, []).build).toBeUndefined();
+  });
+
+  it('reads the checkout build from executor.ts, undefined when unreadable', () => {
+    const d = mkdtempSync(path.join(os.tmpdir(), 'hooks-build-'));
+    dirs.push(d);
+    expect(checkoutHooksBuild(d)).toBeUndefined();
+    const h = path.join(d, 'ai-sdlc-plugin', 'hooks', 'hierarchy');
+    mkdirSync(h, { recursive: true });
+    writeFileSync(path.join(h, 'executor.ts'), 'export const HOOKS_MODULE_BUILD = 7;\n');
+    expect(checkoutHooksBuild(d)).toBe(7);
+    writeFileSync(path.join(h, 'executor.ts'), 'nothing\n');
+    expect(checkoutHooksBuild(d)).toBeUndefined();
+  });
+
+  it('flags a host older than the checkout, or one that predates the field', () => {
+    expect(formatHooksBuild('d', { state: 'loaded', build: 1 }, 2)).toMatch(/STALE.*restart d/);
+    expect(formatHooksBuild('d', { state: 'loaded' }, 2)).toMatch(/unknown.*STALE/);
+    const ok = formatHooksBuild('d', { state: 'loaded', build: 2, version: '2.1.400' }, 2);
+    expect(ok).toBe('hooks build: d loaded 2, host 2.1.400, checkout 2');
+    expect(formatHooksBuild('d', { state: 'loaded', build: 2 }, undefined)).toBe(
+      'hooks build: d loaded 2',
+    );
+    expect(formatHooksBuild('d', { state: 'absent' }, 2)).toBeUndefined();
   });
 });

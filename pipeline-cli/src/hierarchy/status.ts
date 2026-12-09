@@ -36,6 +36,8 @@ import {
   type Quota,
 } from './gh-calls.js';
 import {
+  checkoutHooksBuild,
+  formatHooksBuild,
   formatModuleHealth,
   readModuleHealth,
   defaultStoreDirs,
@@ -144,6 +146,8 @@ export interface StatusRow {
 /** Result of `status`. */
 export interface StatusResult {
   rows: StatusRow[];
+  /** The checkout's hooks module build (AISDLC-1541); absent when unreadable. */
+  checkoutHooksBuild?: number;
   board: QueueCounts;
   /** The local webhook receiver (AISDLC-880). */
   webhook: WebhookStatus;
@@ -567,8 +571,10 @@ export function hierarchyStatus(
   } catch {
     /* an unreadable judgment log must not break status */
   }
+  const hooksBuild = checkoutHooksBuild(deps.cwd);
   return {
     rows,
+    ...(hooksBuild !== undefined ? { checkoutHooksBuild: hooksBuild } : {}),
     ...(judgment ? { judgment } : {}),
     ...(mergeOff.length > 0 ? { mergeOff } : {}),
     ...(routedToPlanner.length > 0 ? { routedToPlanner } : {}),
@@ -731,6 +737,11 @@ export function formatStatus(
       `stuck claim: ${c.taskId} has a verdict in done/ ${formatAge(new Date(0).toISOString(), c.ageMs)} ago; release it with \`cli-dispatch release --task-id ${c.taskId}\``,
   );
   const blockedLines = (result.blocked ?? []).map((b) => `blocked: ${b.taskId}: ${b.reason}`);
+  // AISDLC-1541: one line per model-less host, flagging one that loaded an older hooks build than the checkout.
+  const hostBuildLines = result.rows
+    .filter((r) => r.entry.role === 'operator-dispatch')
+    .map((r) => formatHooksBuild(r.entry.name, r.module, result.checkoutHooksBuild))
+    .filter((l): l is string => l !== undefined);
   if (result.rows.length === 0)
     return [
       'no sessions in the roster',
@@ -741,6 +752,7 @@ export function formatStatus(
       ...(result.schedulerHook ? [result.schedulerHook] : []),
       ...formatWorktrees(result.worktrees),
       formatLastTick(result.lastTick),
+      ...hostBuildLines,
       ...thresholds,
       ...budgetLine,
       ...unbriefed,
@@ -842,6 +854,7 @@ export function formatStatus(
     ...(result.schedulerHook ? [result.schedulerHook] : []),
     ...formatWorktrees(result.worktrees),
     formatLastTick(result.lastTick),
+    ...hostBuildLines,
     ...thresholds,
     ...budgetLine,
     ...(result.mergeOff ?? []),

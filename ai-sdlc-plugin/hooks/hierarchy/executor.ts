@@ -21,6 +21,12 @@ export const VERSION_FLOOR = '2.1.307';
 /** Context size, in tokens, at which an executor rotates (the 120k executor threshold). */
 export const ROTATE_AT_TOKENS = 120_000;
 /**
+ * AISDLC-1541: the hooks module build, recorded in every heartbeat so `cli-hierarchy status` can flag a host
+ * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
+ * reads this line from the checkout's copy of this file.
+ */
+export const HOOKS_MODULE_BUILD = 1;
+/**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
  */

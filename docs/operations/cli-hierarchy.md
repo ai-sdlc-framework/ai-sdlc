@@ -315,6 +315,18 @@ gate writes the file through `$.process.run`; the dispatch role refreshes it on 
 waiting up to 60 seconds (two tick intervals) for the dispatch host to report `loaded`, else exits 1 naming
 the reason and the fix (`--no-module-check` skips it); `ai-sdlc doctor` has the same check
 (`hierarchy-module`). See Troubleshooting, "Module absent".
+
+Hooks build line (AISDLC-1541): for each model-less host (`operator-dispatch`) `status` prints
+`hooks build: <name> loaded <n>, host <claude version>, checkout <m>`. `<n>` is `HOOKS_MODULE_BUILD`
+(`ai-sdlc-plugin/hooks/hierarchy/executor.ts`) of the module the host loaded, written into its heartbeat;
+`<m>` is the same constant in the checkout `status` runs from. A host that loaded an older build, or one
+that predates build reporting (`loaded unknown (predates build reporting)`), ends in `STALE, reload with
+\`cli-hierarchy restart <name>\``: the host still runs the code it loaded, so a fix on `main` (such as the
+AISDLC-1507 reenter reply wording) does nothing until it is reloaded. Reload it with
+`cli-hierarchy restart operator-dispatch` (a fresh session loads the installed plugin; run
+`/plugin update` first when the installed plugin is older than the checkout). Bump `HOOKS_MODULE_BUILD`
+with any change under `ai-sdlc-plugin/hooks/hierarchy/`. No line is printed when the host wrote no heartbeat
+(`absent`).
 The `CONTEXT` column (AISDLC-1066) is the session's live context size in k tokens: the last assistant record's
 `usage` (input plus cache read plus cache creation) in its transcript
 `~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`, found through the session id in the harness session

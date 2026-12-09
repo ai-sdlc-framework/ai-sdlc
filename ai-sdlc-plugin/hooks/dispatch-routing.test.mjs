@@ -85,3 +85,31 @@ test('describeRunEnd names the signal and the exit code, and nothing for success
   assert.equal(describeRunEnd({ ok: false, code: 2 }).ended, 'exit code 2');
   assert.equal(describeRunEnd({ ok: true, code: 0 }).rejected, '');
 });
+
+// AISDLC-1541: a reenter whose run reports no exit code field and empty stderr succeeded; it is never `failed`.
+import { drainReenterQueue, REENTER_QUEUE_KEY } from './hierarchy/dispatch.ts';
+
+test('a reenter run with no exit code field and empty stderr is reported as ran, not failed', async () => {
+  const store = {
+    [REENTER_QUEUE_KEY]: [
+      {
+        sender: 'planner',
+        request: { target: '3346', args: ['3346'] },
+        at: '2026-12-08T20:45:00Z',
+      },
+    ],
+  };
+  const sent = [];
+  const p = {
+    runProcess: async () => ({ stdout: '', stderr: '' }),
+    send: async (a) => void sent.push(a),
+    storeGet: async (k) => store[k],
+    storeSet: async (k, v) => void (store[k] = v),
+    log: async () => {},
+    uiOpen: async () => {},
+  };
+  await drainReenterQueue(p, newDispatchState());
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /^reenter 3346 ran: /);
+  assert.doesNotMatch(sent[0].text, /failed|exit code undefined/);
+});
