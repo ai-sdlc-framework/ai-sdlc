@@ -494,14 +494,15 @@ export function restartScheduler(deps: HierarchyDeps): void {
  * Down removes the supervised forwarder and the state file; the recorded feed goes back into up so the
  * forwarder is reinstalled.
  */
-export function restartWebhookReceiver(deps: HierarchyDeps): void {
-  if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return;
+export function restartWebhookReceiver(deps: HierarchyDeps): boolean {
+  if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return false;
   const recorded = readWebhookState(deps.boardDir);
   webhookDown(deps, deps.killProcess);
   // The old receiver releases its port just after SIGTERM; wait briefly, then scan from it.
   if (recorded) waitPortReleased(deps, recorded.port);
   webhookUp(deps, undefined, undefined, recorded?.feed ? carriedFeed(recorded.feed) : undefined);
   if (!recorded?.feed) deps.log(NO_FEED_LINE);
+  return true;
 }
 
 /**

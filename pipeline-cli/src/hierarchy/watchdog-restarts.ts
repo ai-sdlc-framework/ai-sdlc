@@ -44,7 +44,7 @@ export const RESTART_COOLDOWN_MS = 30 * 60_000;
 export const MAX_COMPONENT_RESTARTS = 2;
 
 export type ComponentOutcomeKind =
-  'restarted' | 'failed' | 'busy' | 'cooldown' | 'escalated' | 'reported';
+  'restarted' | 'failed' | 'busy' | 'cooldown' | 'escalated' | 'reported' | 'skipped';
 
 /** What a run did about one component with a bad liveness row. */
 export interface ComponentOutcome {
@@ -70,7 +70,8 @@ export interface ComponentActuators {
   /** The `restart` path for the dispatch session: no `force`, no `afterTask`. */
   restartHost: (name: string) => Promise<void>;
   restartScheduler: () => void;
-  restartWebhook: () => void;
+  /** Returns false when it left the receiver alone (no webhook secret): no restart happened. */
+  restartWebhook: () => boolean | void;
 }
 
 /** The machine reads the evidence comes from; each can be replaced in tests. */
@@ -301,7 +302,10 @@ export async function runComponentRestarts(
     }
     const evidence = finding.evidence;
     const attempts = attemptsSinceGood(history);
-    const lastAttempt = attempts.at(-1);
+    // The cooldown reads the whole history: a flapping row that recovers between restarts still waits.
+    const lastAttempt = history
+      .filter((r) => r.result === 'restarted' || r.result === 'failed')
+      .at(-1);
     if (lastAttempt && now.getTime() - Date.parse(lastAttempt.at) < RESTART_COOLDOWN_MS) {
       outcomes.push({
         component,
@@ -335,7 +339,15 @@ export async function runComponentRestarts(
       } else if (component === 'scheduler') {
         actuators.restartScheduler();
       } else {
-        actuators.restartWebhook();
+        if (actuators.restartWebhook() === false) {
+          outcomes.push({
+            component,
+            evidence,
+            outcome: 'skipped',
+            detail: 'no webhook secret in the environment; not restarted',
+          });
+          continue;
+        }
       }
       record(boardDir, { at, component, evidence, result: 'restarted' });
       outcomes.push({ component, evidence, outcome: 'restarted' });

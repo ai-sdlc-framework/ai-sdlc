@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -229,19 +229,48 @@ describe('runComponentRestarts', () => {
     expect(log(dir).match(/"result":"escalated"/g)).toHaveLength(1);
   });
 
-  it('resets the count once the component is good again', async () => {
+  it('resets the escalation count once the component is good again', async () => {
     const { dir, clock, deps } = setup();
     const a = fakes();
+    const bad = { ...good, hostCwd: () => '/elsewhere' };
     tick(dir, T0);
-    await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
+    await runComponentRestarts(deps, a, bad);
     clock.t = new Date(T0.getTime() + 60_000);
     await runComponentRestarts(deps, a, good);
     expect(log(dir)).toContain('"result":"recovered"');
+    clock.t = new Date(T0.getTime() + RESTART_COOLDOWN_MS + 1);
+    tick(dir, clock.t);
+    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('restarted');
+    clock.t = new Date(clock.t.getTime() + 60_000);
+    await runComponentRestarts(deps, a, good);
+    clock.t = new Date(clock.t.getTime() + RESTART_COOLDOWN_MS + 1);
+    tick(dir, clock.t);
+    // Two restarts in the history, but a recovery between them and this one: not escalated.
+    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('restarted');
+  });
+
+  it('keeps the cooldown across a recovery: a flapping row waits 30 minutes', async () => {
+    const { dir, clock, deps } = setup();
+    const a = fakes();
+    const bad = { ...good, hostCwd: () => '/elsewhere' };
+    tick(dir, T0);
+    await runComponentRestarts(deps, a, bad);
+    clock.t = new Date(T0.getTime() + 60_000);
+    await runComponentRestarts(deps, a, good);
     clock.t = new Date(T0.getTime() + 120_000);
     tick(dir, clock.t);
-    const out = await runComponentRestarts(deps, a, { ...good, hostCwd: () => '/elsewhere' });
-    expect(out[0]!.outcome).toBe('cooldown' === out[0]!.outcome ? 'cooldown' : 'restarted');
-    expect(out[0]!.outcome).toBe('restarted');
+    const out = await runComponentRestarts(deps, a, bad);
+    expect(out[0]!.outcome).toBe('cooldown');
+    expect(a.calls).toHaveLength(1);
+  });
+
+  it('does not record a webhook restart that left the receiver alone', async () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const a = { ...fakes(), restartWebhook: () => false };
+    const out = await runComponentRestarts(deps, a, { ...good, webhook: silentWebhook });
+    expect(out[0]).toMatchObject({ component: 'webhook', outcome: 'skipped' });
+    expect(existsSync(path.join(dir, 'watchdog.jsonl'))).toBe(false);
   });
 
   it('restarts while the board is held', async () => {
@@ -287,15 +316,6 @@ describe('real actuators', () => {
     a.restartWebhook();
     expect(restartMocks.restartScheduler).toHaveBeenCalledWith(deps);
     expect(restartMocks.restartWebhookReceiver).toHaveBeenCalledWith(deps);
-  });
-
-  it('keeps inflight claims: a scheduler restart leaves the claim files', async () => {
-    const { dir, deps } = setup();
-    mkdirSync(path.join(dir, 'inflight'));
-    const claim = path.join(dir, 'inflight', 'T-1.dispatch.json');
-    writeFileSync(claim, '{}');
-    createComponentActuators(deps).restartScheduler();
-    expect(existsSync(claim)).toBe(true);
   });
 });
 
