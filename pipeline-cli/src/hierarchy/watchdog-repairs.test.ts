@@ -15,7 +15,7 @@ import { HANDOFF_ROWS } from './handoff-table.js';
 import { createRepairActuators } from './watchdog-actuators.js';
 import { REPAIR_IDS, type RepairActuators } from './watchdog-repairs.js';
 import { runWatchdog, openGapLines } from './watchdog.js';
-import { writeMessageRequest } from './message-request.js';
+import { settleMessageRequests, writeMessageRequest } from './message-request.js';
 import { acquireReconcileLock, releaseReconcileLock } from './reconcile-lock.js';
 import type { WatchdogDeps } from './watchdog.js';
 
@@ -154,7 +154,7 @@ describe('the repair catalogue', () => {
     mkdirSync(reqDir);
     writeFileSync(
       path.join(reqDir, '1-a.json'),
-      JSON.stringify({ id: '1-a', to: 'dispatch', text: 'cli-dispatch reenter 12', at: OLD }),
+      JSON.stringify({ id: '1-a', to: 'executor-alpha', text: 'cli-dispatch reenter 12', at: OLD }),
     );
     expect(acquireReconcileLock(dir, NOW)).toBe(true);
     const held = run(dir, act);
@@ -163,8 +163,44 @@ describe('the repair catalogue', () => {
       detail: expect.stringMatching(/lock/),
     });
     releaseReconcileLock(dir);
-    expect(() => act.retryControlLine('1-a')).toThrow(); // no roster: the send is refused, never faked
+    // no roster: the send is refused, never faked, and nothing is marked
+    expect(() => act.retryControlLine('1-a')).toThrow();
     expect(readdirSync(reqDir).sort()).toEqual(['1-a.json']);
+
+    writeFileSync(
+      path.join(dir, 'hierarchy.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        sessions: [
+          {
+            role: 'executor',
+            name: 'executor-alpha',
+            tmuxSession: 'executor-alpha',
+            tmuxWindow: 'executor-alpha',
+            model: 'sonnet',
+            permissionMode: 'default',
+            startedAt: '2026-11-01T00:00:00Z',
+            status: 'running',
+            paneId: '',
+            pid: 1,
+            project: 'p',
+          },
+        ],
+      }),
+    );
+    const sent = run(dir, act);
+    expect(sent.repairs![0]).toMatchObject({ repair: 'retry-control-line', result: 'done' });
+    const files = readdirSync(reqDir).sort();
+    expect(files).toHaveLength(3);
+    expect(files).toContain('1-a.retried');
+    const newId = readFileSync(path.join(reqDir, '1-a.retried'), 'utf8');
+    const fresh = JSON.parse(readFileSync(path.join(reqDir, `${newId}.json`), 'utf8'));
+    expect(fresh).toMatchObject({ to: 'executor-alpha' });
+    expect(fresh.text).toContain('reenter');
+    // the retried request is no longer pending, and a second run sends nothing more
+    run(dir, act);
+    expect(readdirSync(reqDir).sort()).toEqual(files);
+    expect(settleMessageRequests(dir).map((m) => m.id)).toEqual([newId]);
     expect(writeMessageRequest).toBeTypeOf('function');
   });
 
