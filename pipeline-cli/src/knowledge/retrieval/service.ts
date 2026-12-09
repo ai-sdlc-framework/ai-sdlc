@@ -4,7 +4,13 @@ import { isAbsolute, join } from 'node:path';
 import { readDataRoomEntries } from '../data-room.js';
 import { loadKnowledgeConfig, loadRetrievalConfig } from '../config.js';
 import { harnessRecallHits } from '../ingest-memory.js';
-import { openKnowledgeStore, toEntries } from '../knowledge-store.js';
+import {
+  backendSelection,
+  openKnowledgeStore,
+  storeOntology,
+  toEntries,
+} from '../knowledge-store.js';
+import { expandQuery } from '../ontology.js';
 import {
   compactLedger,
   ensureLedger,
@@ -54,6 +60,22 @@ export interface QueryRequest extends QueryOptions {
   moment?: string;
 }
 
+/** The query widened by aliases of the store, trunks, types and relations it contains. */
+function expandedText(projectRoot: string, text: string): string {
+  const k = loadKnowledgeConfig(projectRoot);
+  const trackedAbs = abs(projectRoot, k.trackedRoot);
+  const store = openKnowledgeStore(
+    {
+      ...backendSelection(k),
+      trackedRoot: trackedAbs,
+      protectedRoot: abs(projectRoot, k.protectedRoot),
+    },
+    projectRoot,
+  );
+  const { ontology, errors } = storeOntology(store, trackedAbs);
+  return errors.length > 0 ? text : expandQuery(text, ontology);
+}
+
 export async function queryIndex(
   projectRoot: string,
   req: QueryRequest,
@@ -64,7 +86,11 @@ export async function queryIndex(
     if (req.sessionId) ensureLedger(projectRoot, req.sessionId);
     const exclude = req.sessionId ? loadedKeys(projectRoot, req.sessionId) : undefined;
     const excludeSources = req.sessionId ? loadedSources(projectRoot, req.sessionId) : undefined;
-    const hits = await index.query(req.text, { ...req, exclude, excludeSources });
+    const hits = await index.query(expandedText(projectRoot, req.text), {
+      ...req,
+      exclude,
+      excludeSources,
+    });
     if (req.sessionId)
       recordLoaded(projectRoot, req.sessionId, hits, { moment: req.moment, query: req.text });
     return hits;

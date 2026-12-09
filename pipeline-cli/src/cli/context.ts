@@ -67,6 +67,7 @@ import { INGEST_SOURCES, ingestSource, type IngestSource } from '../knowledge/in
 import { ingestMemoryForProject } from '../knowledge/ingest-memory.js';
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
 import { sectionsToEntries } from '../knowledge/ingest-sections.js';
+import { VOCAB_KINDS, type VocabKind, type VocabTarget } from '../knowledge/ontology.js';
 import { auditLines, readKnowledgeLog } from '../knowledge/log.js';
 import { citationRate, renderCitationRate, sessionIds } from '../knowledge/eval/citation.js';
 import {
@@ -108,6 +109,64 @@ import {
 import { findProtectedCitations, validateKnowledge } from '../knowledge/store.js';
 import { knowledgeSyncStatus, runKnowledgeSync } from '../knowledge/sync.js';
 import { dump } from '../util/yaml.js';
+
+const VOCAB_ROUTES: Record<string, VocabKind> = {
+  'add-type': 'entryTypes',
+  'add-relation': 'relations',
+  'add-trunk': 'trunks',
+};
+
+/** `cli-context vocab ...`: run-time vocabulary routes for the store of `--project-dir`. */
+async function runVocab(
+  projectDir: string,
+  route: string,
+  a: { name?: string; definition?: string; example?: string; alias?: string; on?: string },
+): Promise<void> {
+  const { store, trackedAbs } = knowledgeCtx(projectDir);
+  const out = (o: Record<string, unknown>): boolean =>
+    process.stdout.write(`${JSON.stringify(o)}\n`);
+  if (route === 'list') {
+    const { ontology, errors } = storeOntology(store, trackedAbs);
+    out({ ok: errors.length === 0, errors, ontology });
+    if (errors.length > 0) process.exitCode = 1;
+    return;
+  }
+  const supported = route === 'alias' ? store.addVocabAlias : store.addVocabTerm;
+  if (!supported) {
+    out({
+      ok: false,
+      supported: false,
+      error: `backend '${store.kind}' does not support vocab ${route}`,
+    });
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const { principal } = resolveActor(projectDir);
+    let r: { version: number };
+    if (route === 'alias') {
+      let target: VocabTarget = { kind: 'store' };
+      if (a.on !== undefined && a.on !== 'store') {
+        const [kind, name] = a.on.split(':');
+        const k = VOCAB_KINDS.find((v) => v === kind);
+        if (!k || !name)
+          throw new Error("--on must be 'store' or <trunks|entryTypes|relations>:<name>");
+        target = { kind: k, name };
+      }
+      r = await store.addVocabAlias!(target, String(a.alias), principal);
+    } else {
+      r = await store.addVocabTerm!(
+        VOCAB_ROUTES[route],
+        { name: String(a.name), definition: a.definition, example: a.example },
+        principal,
+      );
+    }
+    out({ ok: true, supported: true, version: r.version });
+  } catch (err) {
+    out({ ok: false, supported: true, error: (err as Error).message });
+    process.exitCode = 1;
+  }
+}
 
 function knowledgeCtx(projectDir: string) {
   const config = loadKnowledgeConfig(projectDir);
@@ -282,6 +341,52 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           process.exitCode = 1;
         }
       },
+    )
+    .command(
+      'vocab',
+      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, list',
+      (y) => {
+        let b = y;
+        for (const route of Object.keys(VOCAB_ROUTES)) {
+          b = b.command(
+            `${route} <name>`,
+            `Add a ${VOCAB_ROUTES[route]} term (definition and example required)`,
+            (z) =>
+              z
+                .positional('name', { type: 'string', demandOption: true })
+                .option('definition', { type: 'string', describe: 'One-line definition' })
+                .option('example', { type: 'string', describe: 'One example' }),
+            (args) =>
+              runVocab(String(args['project-dir']), route, {
+                name: String(args.name),
+                definition: args.definition,
+                example: args.example,
+              }),
+          );
+        }
+        return b
+          .command(
+            'alias <alias>',
+            'Add an alias to the store (default) or to a term via --on <kind>:<name>',
+            (z) =>
+              z
+                .positional('alias', { type: 'string', demandOption: true })
+                .option('on', { type: 'string', default: 'store' }),
+            (args) =>
+              runVocab(String(args['project-dir']), 'alias', {
+                alias: String(args.alias),
+                on: args.on,
+              }),
+          )
+          .command(
+            'list',
+            'Print the effective vocabulary',
+            (z) => z,
+            (args) => runVocab(String(args['project-dir']), 'list', {}),
+          )
+          .demandCommand(1);
+      },
+      () => undefined,
     )
     .command(
       'index',

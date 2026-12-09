@@ -18,7 +18,15 @@ import { dump } from '../util/yaml.js';
 import { DEFAULT_KNOWLEDGE_BACKEND, type KnowledgeConfig } from './config.js';
 import { parseEntryFile, toEntry, type KnowledgeEntry } from './entry.js';
 import { appendKnowledgeEvent, type KnowledgeEventKind } from './log.js';
-import { loadOntology, type Ontology } from './ontology.js';
+import {
+  loadOntology,
+  type Ontology,
+  withAlias,
+  withTerm,
+  writeOntology,
+  type VocabKind,
+  type VocabTarget,
+} from './ontology.js';
 
 /** The two RFC-0053 roots: the git-tracked root and the git-ignored protected root. */
 export type StoreScope = 'tracked' | 'protected';
@@ -207,6 +215,23 @@ export interface KnowledgeStore {
    * `<trackedRoot>/ontology.yaml` (or the built-in default) through `storeOntology`.
    */
   ontology?(): Ontology;
+  /**
+   * Add a trunk, entry type or relation type to the vocabulary at run time (AISDLC-1539.2).
+   * `definition` and `example` are required; a refusal throws and changes nothing. Optional:
+   * a backend without it keeps a fixed vocabulary and `cli-context vocab` reports the route
+   * as not supported. Returns the new vocabulary version.
+   */
+  addVocabTerm?(
+    kind: VocabKind,
+    term: { name: string; definition?: string; example?: string },
+    principal: string,
+  ): Promise<{ version: number }>;
+  /** Add an alias to the store or to an existing term. Optional, like `addVocabTerm`. */
+  addVocabAlias?(
+    target: VocabTarget,
+    alias: string,
+    principal: string,
+  ): Promise<{ version: number }>;
 }
 
 /**
@@ -400,6 +425,42 @@ export class FilesKnowledgeStore implements KnowledgeStore {
       principal,
       ...extra,
     });
+  }
+
+  /** The effective vocabulary to add to: the file, else the built-in default. */
+  private startingOntology(): Ontology {
+    const { ontology, errors } = loadOntology(this.root('tracked'));
+    if (errors.length > 0) throw new Error(`ontology.yaml is invalid: ${errors.join('; ')}`);
+    return ontology;
+  }
+
+  async addVocabTerm(
+    kind: VocabKind,
+    term: { name: string; definition?: string; example?: string },
+    principal: string,
+  ): Promise<{ version: number }> {
+    const { ontology, version } = withTerm(this.startingOntology(), kind, term);
+    writeOntology(this.root('tracked'), ontology);
+    this.log('vocab-added', term.name.trim(), principal, {
+      to: String(version),
+      detail: `${kind} v${version}`,
+    });
+    return { version };
+  }
+
+  async addVocabAlias(
+    target: VocabTarget,
+    alias: string,
+    principal: string,
+  ): Promise<{ version: number }> {
+    const { ontology, version } = withAlias(this.startingOntology(), target, alias);
+    writeOntology(this.root('tracked'), ontology);
+    const on = target.kind === 'store' ? 'store' : `${target.kind}/${target.name}`;
+    this.log('alias-added', alias.trim(), principal, {
+      to: String(version),
+      detail: `${on} v${version}`,
+    });
+    return { version };
   }
 
   async create(
