@@ -26,6 +26,15 @@ import {
   renderSpendDigestBlock,
   type SpendEvent,
 } from '../kpi/spend.js';
+import {
+  causeLabel,
+  episodeViews,
+  formatSpan,
+  ownerTotals,
+  type EpisodeView,
+  type OwnerTotals,
+} from '../kpi/episode-view.js';
+import { foldDecisionEvents } from './projection.js';
 import type {
   AutoExpiredEvent,
   DecisionEvent,
@@ -209,6 +218,8 @@ export interface OperatorDigest {
   defaultTimeboxHours?: number;
   /** AISDLC-1491 — historical decisions imported since the cutoff; summarised in one line. */
   imported?: number;
+  /** AISDLC-1533 — KPI breach episodes open now or opened or closed since the cutoff; omitted when none. */
+  kpiEpisodes?: { episodes: EpisodeView[]; owners: OwnerTotals[] };
 }
 
 const CLASS_LINE = /^\s*Class:\s*\(?([abc])\)?\b/im;
@@ -389,6 +400,13 @@ export function buildOperatorDigest(
   }
   withdrawn.sort((a, b) => a.withdrawnAt.localeCompare(b.withdrawnAt));
 
+  const episodes = episodeViews([...foldDecisionEvents(events).values()]).filter(
+    (v) =>
+      v.state === 'open' ||
+      Date.parse(v.openedAt) > since ||
+      (v.closedAt !== undefined && Date.parse(v.closedAt) > since),
+  );
+
   return {
     since: sinceIso,
     generatedAt: now.toISOString(),
@@ -397,7 +415,31 @@ export function buildOperatorDigest(
     withdrawn,
     pending,
     ...(imported > 0 ? { imported } : {}),
+    ...(episodes.length > 0 ? { kpiEpisodes: { episodes, owners: ownerTotals(episodes) } } : {}),
   };
+}
+
+/** The "KPI episodes" section; none when there are no episodes. */
+export function renderKpiEpisodesSection(d: OperatorDigest): string[] {
+  if (!d.kpiEpisodes) return [];
+  const { episodes, owners } = d.kpiEpisodes;
+  const lines = [`## KPI episodes (${episodes.length})`, ''];
+  for (const e of episodes) {
+    lines.push(
+      `- **${e.id}** ${e.kpi} (owner ${e.owner}${e.reopen ? ', reopened' : ''}): ${e.state}, opened ${e.openedAt}${e.closedAt ? `, closed ${e.closedAt}` : ''}`,
+      `  - cause: ${causeLabel(e)}`,
+      `  - mitigations: ${e.mitigations.length ? e.mitigations.map((m) => oneLine(m)).join('; ') : 'none recorded'}`,
+      `  - time to acknowledge: ${formatSpan(e.timeToAcknowledgeMs)}; time to recover: ${e.timeToRecoverMs === undefined ? (e.state === 'open' ? 'still open' : 'none') : formatSpan(e.timeToRecoverMs)}`,
+    );
+  }
+  lines.push('', 'Per owner:');
+  for (const o of owners) {
+    lines.push(
+      `- ${o.owner}: ${o.opened} opened, median time to acknowledge ${formatSpan(o.medianTimeToAcknowledgeMs)}, median time to recover ${formatSpan(o.medianTimeToRecoverMs)}, ${o.reopens} reopened`,
+    );
+  }
+  lines.push('');
+  return lines;
 }
 
 function describeProvenance(p: Provenance | null, author: string | undefined): string {
@@ -488,6 +530,7 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
     );
   }
   lines.push('');
+  lines.push(...renderKpiEpisodesSection(d));
   if (d.spend !== undefined) lines.push(renderSpendDigestBlock(d.spend, d.since));
   return lines.join('\n');
 }

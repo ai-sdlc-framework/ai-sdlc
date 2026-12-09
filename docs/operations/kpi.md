@@ -52,6 +52,7 @@ spec:
 | `window` | How long the KPI must stay within target before its episode closes. It does not change how the KPI is measured. |
 | `owner` | `operator-dispatch` or `planner`. |
 | `breachAfter` | How long the KPI must stay past target before an episode opens. |
+| `acknowledgeWithin` | Optional, default `4h`. How long after an episode opens its owner has to record a cause and mitigations. |
 
 Durations are `<n>m`, `<n>h` or `<n>d`. A KPI that is not listed has no target. An invalid file is reported with the failing key (tick progress line once per distinct error, and `cli-kpi status`) and no episode is evaluated.
 
@@ -86,6 +87,36 @@ A breach that lasts `breachAfter` opens one decision record (`pipeline-cli/src/k
 - A later breach opens a new record whose `contextRef` and body name the closed one as a reopen.
 - Closing a record by hand (any answer, including `mitigate`, a supersede or a withdrawal) does not end the breach. No new record opens until the checkout has read the KPI within target after that closure and the KPI then stays past target for `breachAfter` again.
 - No KPI blocks work: an episode never refuses a claim, a merge or a push, and sets no hold.
+
+### Accountability (RFC-0063 phase 3, AISDLC-1533)
+
+The owner of a breached KPI answers for it. For the flow KPIs the owner is `operator-dispatch`, a session with a model; the tick, sweep and reconcile stay code.
+
+**Wake rule.** The dispatch model is prompted for exactly two reasons: an episode opens or reopens, and an episode is still unacknowledged when its acknowledgement window ends. No fixed-cadence review, and no prompt for a PR routed to the planner. The tick returns these as `kpiWakes`; the hooks module (`kpiWakePrompts`) submits one prompt per wake with `$.prompt.submit`. The prompt carries the reading, the target, the driving PRs and the record command. A scheduler tick holds its wakes in `kpi-breach.json` for the next host tick.
+
+**Acknowledgement.** Within `acknowledgeWithin` the owner records a cause and the mitigations taken or queued:
+
+```
+node pipeline-cli/bin/cli-decisions.mjs kpi-ack <DEC-id> --cause <cause> [--cause-text "<text>"] --mitigation "<text>" [--mitigation "..."]
+```
+
+The cause is one of:
+
+| Cause | Meaning |
+|---|---|
+| `ci` | CI red or slow |
+| `review-backlog` | Review backlog |
+| `rebase-churn` | Rebase churn |
+| `executor-capacity` | Executor capacity |
+| `external-dependency` | External dependency |
+| `task-too-large` | Task too large |
+| `other` | Anything else; `--cause-text` is required |
+
+An unknown cause, `other` without text, no mitigation, an unknown id and a decision that is not a KPI episode are refused. The command appends a `kpi-acknowledged` event to the episode and persists it; the event time is the acknowledgement time, so time to acknowledge is measured from the episode opening. It changes no lifecycle. Carrying out a mitigation is separate work.
+
+**Escalation to the operator.** Code sends these through the notification channel of the gap watchdog (a desktop notification, plus the webhook when `AI_SDLC_WATCHDOG_WEBHOOK_URL` is set), once each, without the model: an episode with no acknowledgement when its window ends (the model is also woken once more then), and an episode that is the third reopen of one KPI in 7 days. No GitHub issue is posted per episode.
+
+**Operator surfaces.** `cli-hierarchy status` prints one `KPI` line per breached KPI (one with an open episode) and none when nothing is breached. The operator digest has a "KPI episodes" section, omitted when there are none, listing episodes open now or opened or closed since the last digest with cause, mitigations, time to acknowledge and time to recover (open to close, only for an episode that recovered), then per-owner totals: episodes opened, median time to acknowledge, median time to recover, reopen count.
 
 With the Decision Catalog turned off (`AI_SDLC_DECISION_CATALOG=off`) no episode is evaluated.
 

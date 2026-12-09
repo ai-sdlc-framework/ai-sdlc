@@ -2599,6 +2599,7 @@ export const decisionV1Schema = {
               'dedup-merged',
               'routing-changed',
               'decision-withdrawn',
+              'kpi-acknowledged',
             ],
             description: 'OQ-1 event-type set. Schema evolution = additive only.',
           },
@@ -6069,6 +6070,7 @@ export const kpiConfigV1Schema = {
             window: { $ref: '#/$defs/window' },
             owner: { $ref: '#/$defs/owner' },
             breachAfter: { $ref: '#/$defs/breachAfter' },
+            acknowledgeWithin: { $ref: '#/$defs/acknowledgeWithin' },
           },
         },
         'open-task-prs': {
@@ -6088,6 +6090,7 @@ export const kpiConfigV1Schema = {
             window: { $ref: '#/$defs/window' },
             owner: { $ref: '#/$defs/owner' },
             breachAfter: { $ref: '#/$defs/breachAfter' },
+            acknowledgeWithin: { $ref: '#/$defs/acknowledgeWithin' },
           },
         },
         'landing-ratio': {
@@ -6103,6 +6106,7 @@ export const kpiConfigV1Schema = {
             window: { $ref: '#/$defs/window' },
             owner: { $ref: '#/$defs/owner' },
             breachAfter: { $ref: '#/$defs/breachAfter' },
+            acknowledgeWithin: { $ref: '#/$defs/acknowledgeWithin' },
           },
         },
         'closed-unmerged': {
@@ -6114,6 +6118,7 @@ export const kpiConfigV1Schema = {
             window: { $ref: '#/$defs/window' },
             owner: { $ref: '#/$defs/owner' },
             breachAfter: { $ref: '#/$defs/breachAfter' },
+            acknowledgeWithin: { $ref: '#/$defs/acknowledgeWithin' },
           },
         },
       },
@@ -6127,6 +6132,13 @@ export const kpiConfigV1Schema = {
         'How long the KPI must stay within target before an open episode closes (for example 24h or 7d). Measurement windows are fixed per KPI.',
     },
     owner: { type: 'string', enum: ['operator-dispatch', 'planner'] },
+    acknowledgeWithin: {
+      type: 'string',
+      pattern: '^[1-9][0-9]*[mhd]$',
+      default: '4h',
+      description:
+        'How long after an episode opens the owner has to record a cause and mitigations (default 4h). An unacknowledged episode goes to the operator when it ends.',
+    },
     breachAfter: {
       type: 'string',
       pattern: '^[0-9]+[mhd]$',

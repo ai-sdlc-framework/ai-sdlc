@@ -14,6 +14,7 @@
 // ── Enums ────────────────────────────────────────────────────────────────────
 
 import type { GovernanceChange } from './governance-fallback.js';
+import { kpiCauseProblem } from '../kpi/causes.js';
 export const DECISION_SOURCES = [
   'dor-clarification',
   'rfc-open-question',
@@ -61,6 +62,8 @@ export const DECISION_EVENT_TYPES = [
   'auto-expired',
   // AISDLC-1501 — a moot decision closed without an option or a superseder.
   'decision-withdrawn',
+  // AISDLC-1533 — the owner of a KPI breach episode records a cause and mitigations.
+  'kpi-acknowledged',
 ] as const;
 export type DecisionEventType = (typeof DECISION_EVENT_TYPES)[number];
 
@@ -454,6 +457,7 @@ export type DecisionEvent =
   | RoutingChangedEvent
   | SupersededEvent
   | DecisionWithdrawnEvent
+  | KpiAcknowledgedEvent
   | (DecisionEventEnvelope & {
       type: Exclude<
         DecisionEventType,
@@ -467,6 +471,7 @@ export type DecisionEvent =
         | 'routing-changed'
         | 'superseded'
         | 'decision-withdrawn'
+        | 'kpi-acknowledged'
       >;
     } & Record<string, unknown>);
 
@@ -845,6 +850,21 @@ export interface DecisionWithdrawnEvent extends DecisionEventEnvelope {
   by: string;
 }
 
+/**
+ * AISDLC-1533 — `kpi-acknowledged` event. The owner of a KPI breach episode (`kpi:<name>` scope)
+ * records a cause from the fixed list and the mitigations taken or queued. The event time is the
+ * acknowledgement time. It changes no lifecycle: the episode closes only on recovery.
+ */
+export interface KpiAcknowledgedEvent extends DecisionEventEnvelope {
+  type: 'kpi-acknowledged';
+  /** One of `KPI_CAUSES`. */
+  cause: string;
+  /** Free text; required for the cause `other`. */
+  causeText?: string;
+  mitigations: string[];
+  by: string;
+}
+
 // ── recommendation-issued event (Phase 2+3) ──────────────────────────────────
 
 /**
@@ -921,6 +941,17 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.reason !== 'string' || r.reason.trim().length === 0) {
       return 'superseded: reason is required';
+    }
+  }
+
+  if (r.type === 'kpi-acknowledged') {
+    const problem = kpiCauseProblem(r.cause, r.causeText);
+    if (problem) return `kpi-acknowledged: ${problem}`;
+    if (!Array.isArray(r.mitigations) || r.mitigations.some((m) => typeof m !== 'string')) {
+      return 'kpi-acknowledged: mitigations must be a list of strings';
+    }
+    if (typeof r.by !== 'string' || r.by.trim().length === 0) {
+      return 'kpi-acknowledged: by is required';
     }
   }
 

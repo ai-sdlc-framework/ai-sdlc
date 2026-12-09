@@ -46,6 +46,7 @@ import {
   type OperatorAnsweredEvent,
   type SupersededEvent,
   type DecisionWithdrawnEvent,
+  type KpiAcknowledgedEvent,
   type RoutingChangedEvent,
   type TimeboxExtendedEvent,
 } from './decision-record.js';
@@ -735,6 +736,31 @@ export function makeDecisionWithdrawnEvent(input: WithdrawDecisionInput): Decisi
     ts: (input.now ?? clockNow()).toISOString(),
     decisionId: input.decisionId,
     reason: input.reason,
+    by: input.by,
+  };
+}
+
+// ── KPI acknowledgement event factory (AISDLC-1533) ──────────────────────────
+
+export interface KpiAcknowledgedInput {
+  decisionId: string;
+  cause: string;
+  causeText?: string;
+  mitigations: string[];
+  by: string;
+  now?: Date;
+}
+
+/** Build a well-formed `kpi-acknowledged` event without writing it. */
+export function makeKpiAcknowledgedEvent(input: KpiAcknowledgedInput): KpiAcknowledgedEvent {
+  return {
+    eventVersion: 'v1',
+    type: 'kpi-acknowledged',
+    ts: (input.now ?? clockNow()).toISOString(),
+    decisionId: input.decisionId,
+    cause: input.cause,
+    ...(input.causeText ? { causeText: input.causeText } : {}),
+    mitigations: input.mitigations,
     by: input.by,
   };
 }

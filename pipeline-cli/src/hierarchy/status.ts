@@ -26,6 +26,8 @@ import { AGING_WINDOW_MS, listLanding, readDocsSitePin, recordLastActionAt } fro
 import { formatPrTable } from './pr-rows.js';
 import { paneNodeVersion, readNvmrc, versionMatches } from './node-pin.js';
 import { hasLaunchEnv } from './up.js';
+import { kpiStatusLines } from '../kpi/status-lines.js';
+import { isDecisionCatalogEnabled } from '../decisions/index.js';
 import { loadOperationalPolicy, mergeOffLines } from './operational.js';
 import {
   callsPerSession,
@@ -221,6 +223,8 @@ export interface StatusResult {
   mergeOff?: string[];
   /** AISDLC-1442: whether the judgment layer is calling its provider, from the judgment log. */
   judgment?: JudgmentLiveness;
+  /** AISDLC-1533: one `KPI` line per breached KPI (an open episode); absent when none is breached. */
+  kpiBreaches?: string[];
 }
 
 /**
@@ -572,8 +576,17 @@ export function hierarchyStatus(
     /* an unreadable judgment log must not break status */
   }
   const hooksBuild = checkoutHooksBuild(deps.cwd);
+  let kpiBreaches: string[] = [];
+  try {
+    if (isDecisionCatalogEnabled()) {
+      kpiBreaches = kpiStatusLines(resolveProjectRoot(deps.cwd), deps.boardDir, deps.now());
+    }
+  } catch {
+    /* an unreadable catalog must not break status */
+  }
   return {
     rows,
+    ...(kpiBreaches.length > 0 ? { kpiBreaches } : {}),
     ...(hooksBuild !== undefined ? { checkoutHooksBuild: hooksBuild } : {}),
     ...(judgment ? { judgment } : {}),
     ...(mergeOff.length > 0 ? { mergeOff } : {}),
@@ -755,6 +768,7 @@ export function formatStatus(
       ...hostBuildLines,
       ...thresholds,
       ...budgetLine,
+      ...(result.kpiBreaches ?? []),
       ...unbriefed,
       ...blockedLines,
       ...waitingLines,
@@ -858,6 +872,7 @@ export function formatStatus(
     ...thresholds,
     ...budgetLine,
     ...(result.mergeOff ?? []),
+    ...(result.kpiBreaches ?? []),
     ...unbriefed,
     ...blockedLines,
     ...waitingLines,

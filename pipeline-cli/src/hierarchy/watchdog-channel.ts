@@ -154,6 +154,42 @@ export async function postWebhook(
   }
 }
 
+/** One message to the desktop and, when a URL is set, the webhook; the desktop one never waits on the webhook. */
+async function deliver(
+  m: ChannelMessage,
+  deps: ChannelDeps,
+  url: string | undefined,
+  nowIso: string,
+): Promise<{ record: SendRecord; failure?: ChannelState['lastFailure'] }> {
+  let desktop: SendRecord['desktop'] = 'sent';
+  let desktopError: string | undefined;
+  try {
+    const r = desktopNotice(deps.run, m.text, deps.platform, TITLE);
+    if (r.status !== 0) throw new Error(`notifier exited ${r.status}`);
+  } catch (err) {
+    desktop = 'failed';
+    desktopError = `desktop notification failed: ${err instanceof Error ? err.message : 'error'}`;
+  }
+  let webhook: SendRecord['webhook'] = 'unset';
+  let webhookError: string | undefined;
+  if (url) {
+    webhookError = await postWebhook(url, m.text, deps.fetch, deps.timeoutMs);
+    webhook = webhookError ? 'failed' : 'sent';
+  }
+  const error = [desktopError, webhookError].filter(Boolean).join('; ');
+  const record: SendRecord = { key: m.key, desktop, webhook, ...(error ? { error } : {}) };
+  if (!desktopError && !webhookError) return { record };
+  return {
+    record,
+    failure: {
+      at: nowIso,
+      key: m.key,
+      channel: webhookError ? 'webhook' : 'desktop',
+      error: (webhookError ?? desktopError)!,
+    },
+  };
+}
+
 /**
  * Send what is due. An open item is sent again every 60 minutes; one that closed loses its record, so a
  * later one is sent at once. The desktop notification fires whether or not the webhook post succeeded;
@@ -181,31 +217,10 @@ export async function sendChannel(
   for (const m of messages) {
     const at = Date.parse(state.sent[m.key] ?? '');
     if (Number.isFinite(at) && (deps.now.getTime() - at) / 1000 < REPORT_REPEAT_SECONDS) continue;
-    let desktop: SendRecord['desktop'] = 'sent';
-    let desktopError: string | undefined;
-    try {
-      const r = desktopNotice(deps.run, m.text, deps.platform, TITLE);
-      if (r.status !== 0) throw new Error(`notifier exited ${r.status}`);
-    } catch (err) {
-      desktop = 'failed';
-      desktopError = `desktop notification failed: ${err instanceof Error ? err.message : 'error'}`;
-    }
-    let webhook: SendRecord['webhook'] = 'unset';
-    let webhookError: string | undefined;
-    if (url) {
-      webhookError = await postWebhook(url, m.text, deps.fetch, deps.timeoutMs);
-      webhook = webhookError ? 'failed' : 'sent';
-    }
-    const error = [desktopError, webhookError].filter(Boolean).join('; ');
-    records.push({ key: m.key, desktop, webhook, ...(error ? { error } : {}) });
-    if (desktopError || webhookError) {
-      state.lastFailure = {
-        at: nowIso,
-        key: m.key,
-        channel: webhookError ? 'webhook' : 'desktop',
-        error: (webhookError ?? desktopError)!,
-      };
-    }
+    const { record, failure } = await deliver(m, deps, url, nowIso);
+    records.push(record);
+    if (failure) state.lastFailure = failure;
+    const { desktop, webhook } = record;
     // Delivered somewhere: repeat in 60 minutes. Delivered nowhere: try again on the next run.
     if (desktop === 'sent' || webhook === 'sent') state.sent[m.key] = nowIso;
   }
@@ -225,4 +240,31 @@ export async function sendChannel(
 export function formatChannelStatus(boardDir: string): string[] {
   const f = readState(boardDir).lastFailure;
   return f ? [`watchdog channel: last failed send ${f.at} (${f.key}): ${f.error}`] : [];
+}
+
+/**
+ * One message that is sent once, not repeated (AISDLC-1533: a KPI episode the owner left
+ * unacknowledged, or one that reopened three times in 7 days). The caller owns the once-only
+ * rule. Same two channels and the same log as {@link sendChannel}; true when it reached either.
+ */
+export async function sendNotice(
+  boardDir: string,
+  message: ChannelMessage,
+  deps: ChannelDeps,
+): Promise<boolean> {
+  const nowIso = deps.now.toISOString();
+  const url = (deps.env ?? process.env)[WATCHDOG_WEBHOOK_ENV] || undefined;
+  const m = { ...message, text: message.text.replace(/[\r\n]+/g, ' ') };
+  const { record, failure } = await deliver(m, deps, url, nowIso);
+  if (failure) {
+    const state = readState(boardDir);
+    writeState(boardDir, { ...state, lastFailure: failure });
+  }
+  mkdirSync(boardDir, { recursive: true });
+  appendFileSync(
+    path.join(boardDir, LOG_FILE),
+    JSON.stringify({ at: nowIso, channel: [record] }) + '\n',
+    'utf8',
+  );
+  return record.desktop === 'sent' || record.webhook === 'sent';
 }

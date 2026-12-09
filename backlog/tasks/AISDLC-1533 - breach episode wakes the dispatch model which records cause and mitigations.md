@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1533
 title: "a breach episode wakes the dispatch model, which records cause and mitigations; digest section and status line (RFC-0063, phase 3)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli

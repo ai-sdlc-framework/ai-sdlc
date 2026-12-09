@@ -1,8 +1,9 @@
-// RFC-0058 phase 2 (AISDLC-1035): the dispatch role of the hierarchy hooks module, a model-less host (OQ-6).
+// RFC-0058 phase 2 (AISDLC-1035): the dispatch role of the hierarchy hooks module. The loop is code (OQ-6).
 // It runs today's `cli-hierarchy tick` on `$.clock.every`, consumes verdict, PR-landed and status messages in
-// `session.receive`, renders the board pane and wakes executors with `$.session.send`. It NEVER submits a
-// prompt to its model: there is no `prompt.submit` port here, so no code path can. Same call-site rule as
-// executor.ts: `$` is only spelled `$.noun.verb(...)` in the handler that builds the ports.
+// `session.receive`, renders the board pane and wakes executors with `$.session.send`.
+// RFC-0063 phase 3 (AISDLC-1533): the model is prompted for exactly one reason, a KPI breach episode (see
+// `kpiWakePrompts`): when it opens or reopens, and once more when its acknowledgement window ends unacknowledged.
+// Same call-site rule as executor.ts: `$` is only spelled `$.noun.verb(...)` in the handler that builds the ports.
 import {
   WRITE_SCRIPT,
   hierarchyKey,
@@ -24,13 +25,14 @@ export { readBinDir, resolveBoardDir };
 
 type Any = any;
 
-/** The primitives the dispatch role uses (the executor role's `prompt.submit` is deliberately absent). */
+/** The primitives the dispatch role uses; `prompt.submit` is for the KPI episode wake only (AISDLC-1533). */
 export const DISPATCH_PRIMITIVES = [
   'clock.every',
   'process.run',
   'session.send',
   'ui.open',
   'session.measure',
+  'prompt.submit',
 ] as const;
 
 /** Default interval of the tick timer, the current `nextWakeSec` floor of the dispatch loop. */
@@ -62,7 +64,7 @@ export interface QueuedReenter {
 }
 
 /** The host calls the dispatch role makes, each spelled `$.noun.verb(...)` in the handler that builds it. */
-export interface DispatchPorts extends Omit<Ports, 'compact' | 'submit'> {
+export interface DispatchPorts extends Omit<Ports, 'compact'> {
   runProcess: (a: { command: string; args: string[] }) => Promise<Any>;
   send: (a: { to: string; text: string }) => Promise<Any>;
   uiOpen: (a: { id: string; title: string }) => Promise<Any>;
@@ -473,7 +475,72 @@ async function wakeIdleExecutors(
   }
 }
 
-/** Tell the planner something, by roster name. The dispatch model is never prompted. */
+/** The KPI episode events that wake the dispatch model (RFC-0063 phase 3, AISDLC-1533). */
+export const KPI_WAKE_KINDS = ['opened', 'reopened', 'unacknowledged'] as const;
+const CAUSES =
+  'ci|review-backlog|rebase-churn|executor-capacity|external-dependency|task-too-large|other';
+
+export interface KpiWakeEvent {
+  kind: (typeof KPI_WAKE_KINDS)[number];
+  kpi: string;
+  decisionId: string;
+  owner?: string;
+  reading?: string;
+  target?: string;
+  prs?: string[];
+  ackBy?: string;
+  reopenOf?: string;
+}
+
+/**
+ * The decision function (OQ-1, option a): the prompts this tick result calls for, one per wake the tick
+ * reports. The model is woken by a breach episode opening or reopening, and once more by one still
+ * unacknowledged when its window ends, and by nothing else: no other field of the result, no verdict, no
+ * escalation and no PR routed to the planner produces a prompt.
+ */
+export function kpiWakePrompts(result: Any, bin = 'pipeline-cli/bin/cli-decisions.mjs'): string[] {
+  const wakes: Any[] = Array.isArray(result?.kpiWakes) ? result.kpiWakes : [];
+  return wakes
+    .filter(
+      (w): w is KpiWakeEvent =>
+        !!w &&
+        (KPI_WAKE_KINDS as readonly string[]).includes(w.kind) &&
+        typeof w.decisionId === 'string' &&
+        typeof w.kpi === 'string',
+    )
+    .map((w) => {
+      const lead =
+        w.kind === 'unacknowledged'
+          ? `KPI episode ${w.decisionId} (${w.kpi}) is still unacknowledged: its window ended and the operator has been told.`
+          : `KPI episode ${w.decisionId} (${w.kpi}) ${w.kind === 'reopened' ? `reopened ${w.reopenOf ?? 'an earlier episode'}` : 'opened'}.`;
+      return [
+        lead,
+        `Reading: ${w.reading ?? 'unknown'}; target ${w.target ?? 'unknown'}; owner ${w.owner ?? 'operator-dispatch'}.`,
+        `Driving PRs: ${w.prs?.length ? w.prs.join('; ') : 'none'}.`,
+        `Diagnose the cause from the board and those PRs, then record it${w.ackBy ? ` by ${w.ackBy}` : ''}:`,
+        `node ${bin} kpi-ack ${w.decisionId} --cause <${CAUSES}> [--cause-text "<text, required for other>"] --mitigation "<taken or queued>" [--mitigation "..."]`,
+        'Record only; carrying out a mitigation is not part of this turn.',
+      ].join('\n');
+    });
+}
+
+/** Submit one prompt per KPI wake; a refused submit is logged and noted, never retried here. */
+export async function submitKpiWakes(
+  p: DispatchPorts,
+  state: DispatchState,
+  result: Any,
+): Promise<void> {
+  const bin = p.binDir
+    ? `${p.binDir.replace(/[\\/]+$/, '')}/cli-decisions.mjs`
+    : 'pipeline-cli/bin/cli-decisions.mjs';
+  for (const text of kpiWakePrompts(result, bin)) {
+    const r = await safe(() => p.submit({ text }));
+    note(state, ran(r) ? 'woke the dispatch model for a KPI episode' : 'KPI episode wake refused');
+    if (!r.ok) await log(p, `kpi wake prompt.submit failed: ${r.error ?? ''}`);
+  }
+}
+
+/** Tell the planner something, by roster name. The dispatch model is not prompted for it. */
 export async function tellPlanner(p: DispatchPorts, state: DispatchState, text: string) {
   const r = await safe(() => p.send({ to: state.plannerName, text }));
   await recordSend(p, state, state.plannerName, text, ran(r));
@@ -630,6 +697,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
         typeof rep === 'string' ? rep : String(rep.text ?? rep.message ?? JSON.stringify(rep)),
       );
     }
+    await submitKpiWakes(p, state, result);
     await deliverRotateRequests(p, state, result.rotateRequests);
     await deliverMessageRequests(p, state, result.messageRequests);
     const blockersText = state.blockers.join('\n');

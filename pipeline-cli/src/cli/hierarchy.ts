@@ -149,7 +149,7 @@ import {
   type ComponentReaders,
 } from '../hierarchy/watchdog-restarts.js';
 import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
-import { formatChannelStatus, sendChannel } from '../hierarchy/watchdog-channel.js';
+import { formatChannelStatus, sendChannel, sendNotice } from '../hierarchy/watchdog-channel.js';
 import {
   fetchUsage,
   overrideBudget,
@@ -1977,7 +1977,17 @@ export async function runHierarchyCli(
             repair: makeWebhookRepair(deps),
             ...(isDecisionCatalogEnabled() ? catalogWebhookEscalation(repoRoot) : {}),
           },
-          ...(isDecisionCatalogEnabled() ? { kpiEpisodes: { workDir: repoRoot } } : {}),
+          ...(isDecisionCatalogEnabled()
+            ? {
+                kpiEpisodes: { workDir: repoRoot },
+                kpiNotify: (notice: { key: string; text: string }) =>
+                  sendNotice(deps.boardDir, notice, {
+                    run: deps.run,
+                    now: deps.now(),
+                    env: deps.env,
+                  }),
+              }
+            : {}),
           ...(isDecisionCatalogEnabled()
             ? {
                 reviewTurnBudget: () =>

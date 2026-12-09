@@ -10,6 +10,7 @@ import {
   formatChannelStatus,
   postWebhook,
   sendChannel,
+  sendNotice,
   WEBHOOK_TIMEOUT_MS,
 } from './watchdog-channel.js';
 import { renderWatchdogPlist, WATCHDOG_WEBHOOK_ENV } from './watchdog-job.js';
@@ -231,5 +232,34 @@ describe('launchd job receives the secret', () => {
     expect(renderWatchdogPlist('l', ['a'], '/log', '/bin', URL_SECRET)).toContain(
       `<key>${WATCHDOG_WEBHOOK_ENV}</key><string>${URL_SECRET}</string>`,
     );
+  });
+});
+
+describe('sendNotice (AISDLC-1533)', () => {
+  it('sends one message to the desktop and the webhook and logs it', async () => {
+    const n = mkRun();
+    const seen: { url?: string; init?: RequestInit; body?: string }[] = [];
+    const ok = await sendNotice(
+      board,
+      { key: 'kpi-unacknowledged/DEC-1', text: 'episode\nDEC-1 unacknowledged' },
+      { run: n.run, now: at(0), env: { [WATCHDOG_WEBHOOK_ENV]: URL_SECRET }, fetch: okFetch(seen) },
+    );
+    expect(ok).toBe(true);
+    expect(n.calls).toHaveLength(1);
+    expect(n.calls[0].join(' ')).toContain('episode DEC-1 unacknowledged');
+    expect(seen).toHaveLength(1);
+    expect(everything()).toContain('kpi-unacknowledged/DEC-1');
+    expect(everything()).not.toContain('SECRETTOKEN');
+  });
+
+  it('records the failure and returns false when no channel took it', async () => {
+    const n = mkRun(true);
+    const ok = await sendNotice(
+      board,
+      { key: 'kpi-reopen/DEC-2', text: 'x' },
+      { run: n.run, now: at(0), env: {} },
+    );
+    expect(ok).toBe(false);
+    expect(formatChannelStatus(board)[0]).toContain('kpi-reopen/DEC-2');
   });
 });

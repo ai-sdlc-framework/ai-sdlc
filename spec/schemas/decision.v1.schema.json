@@ -280,7 +280,8 @@
               "archived",
               "dedup-merged",
               "routing-changed",
-              "decision-withdrawn"
+              "decision-withdrawn",
+              "kpi-acknowledged"
             ],
             "description": "OQ-1 event-type set. Schema evolution = additive only."
           },

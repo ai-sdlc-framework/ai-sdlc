@@ -3924,3 +3924,22 @@ spec:
     expect(newWindowCommands()[0]).toContain("--model 'sonnet'");
   });
 });
+
+describe('formatStatus KPI lines (AISDLC-1533)', () => {
+  const base = {
+    rows: [],
+    board: { queued: 0, inflight: 0, done: 0, failed: 0 },
+    webhook: { running: false },
+    scheduler: { running: false },
+  } as never;
+  it('prints each KPI line, and none when nothing is breached', () => {
+    const lines = formatStatus({
+      ...(base as object),
+      kpiBreaches: ['KPI time-to-land: breached, episode DEC-1 open 5h'],
+    } as never);
+    expect(lines.filter((l) => l.startsWith('KPI '))).toEqual([
+      'KPI time-to-land: breached, episode DEC-1 open 5h',
+    ]);
+    expect(formatStatus(base).some((l) => l.startsWith('KPI '))).toBe(false);
+  });
+});

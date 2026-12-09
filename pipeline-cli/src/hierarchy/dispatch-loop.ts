@@ -53,7 +53,13 @@ import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
 import { parseBrief, type ParsedBrief } from './brief-format.js';
 import { pruneEvents } from './pr-snapshot.js';
 import { refreshFlowKpis, type FlowPr, type FlowReport } from '../kpi/flow.js';
-import { formatKpiEpisodes, runKpiEpisodeTick, type KpiEpisodeTickDeps } from '../kpi/episode.js';
+import {
+  formatKpiEpisodes,
+  runKpiEpisodeTick,
+  type KpiEpisodeTickDeps,
+  type KpiNotice,
+  type KpiWake,
+} from '../kpi/episode.js';
 import { processCanaryEvents, type CanaryReport } from './canary.js';
 import {
   downFinishedExecutors,
@@ -396,6 +402,11 @@ export interface TickResult {
   restarts?: RestartReport[];
   /** Present when a budget review was supplied and did not fail. */
   turnBudget?: TurnBudgetReview;
+  /**
+   * AISDLC-1533: the KPI episode events that wake the dispatch model (an opening, a reopening, an
+   * unacknowledged window end). The host submits one prompt per entry; nothing else prompts it.
+   */
+  kpiWakes?: KpiWake[];
 }
 
 /**
@@ -560,6 +571,11 @@ export interface LoopDeps {
   webhookHealth?: Omit<WebhookHealthTickDeps, 'boardDir' | 'now'>;
   /** KPI breach episodes (AISDLC-1532); absent means none is opened or closed. */
   kpiEpisodes?: Pick<KpiEpisodeTickDeps, 'workDir' | 'runner' | 'env'>;
+  /**
+   * AISDLC-1533: sends one episode notice to the operator through the AISDLC-1528 channel; true
+   * when it reached a channel. Absent means notices are not sent.
+   */
+  kpiNotify?: (notice: KpiNotice) => Promise<boolean>;
   /** AISDLC-1524: whether the watchdog job is installed here; absent means it is not expected. */
   watchdogExpected?: () => boolean;
   /**
@@ -1368,17 +1384,31 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       });
     }
   }
+  const kpiWakes: KpiWake[] = [];
   // AISDLC-1532: only with the PR list in hand; without it the ratio would read as zero.
   if (deps.kpiEpisodes && flow && lastListed) {
     try {
       const episodes = runKpiEpisodeTick({
         ...deps.kpiEpisodes,
+        deliverWakes: deps.tickedBy !== 'scheduler',
         boardDir: deps.boardDir,
         now: deps.now,
         report: flow,
         listed: lastListed as FlowPr[],
       });
       for (const text of formatKpiEpisodes(episodes)) reports.push({ kind: 'progress', text });
+      kpiWakes.push(...episodes.wakes);
+      for (const n of episodes.notices) {
+        let sent = false;
+        try {
+          sent = (await deps.kpiNotify?.(n)) ?? false;
+        } catch {
+          /* a failed send is reported below */
+        }
+        if (!sent) {
+          reports.push({ kind: 'progress', text: `kpi: notice ${n.key} reached no channel` });
+        }
+      }
     } catch {
       /* an episode failure must not stop the dispatch loop */
     }
@@ -1587,5 +1617,6 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     ...(landed ? { landed } : {}),
     ...(promotions.length > 0 ? { promotions } : {}),
     ...(turnBudget ? { turnBudget } : {}),
+    ...(kpiWakes.length > 0 ? { kpiWakes } : {}),
   };
 }

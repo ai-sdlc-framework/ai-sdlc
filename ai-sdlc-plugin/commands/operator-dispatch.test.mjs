@@ -15,7 +15,7 @@ const raw = readFileSync(join(dir, 'operator-dispatch.md'), 'utf-8');
 const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
 const body = match[2];
 
-describe('operator-dispatch command (model-less host)', () => {
+describe('operator-dispatch command (code runs the loop, the model owns a breach)', () => {
   it('has frontmatter naming the command', () => {
     assert.ok(match, 'frontmatter present');
     assert.match(match[1], /^name: operator-dispatch$/m);
@@ -23,7 +23,7 @@ describe('operator-dispatch command (model-less host)', () => {
   });
 
   it('is a role description, not a loop', () => {
-    assert.ok(raw.trimEnd().split('\n').length < 60);
+    assert.ok(raw.trimEnd().split('\n').length < 80);
     assert.doesNotMatch(body, /```bash/);
     assert.doesNotMatch(body, /ScheduleWakeup/);
     assert.doesNotMatch(body, /idle-backoff/);
@@ -31,7 +31,8 @@ describe('operator-dispatch command (model-less host)', () => {
   });
 
   it('describes the host: timer tick, consumed events, board pane, wake, escalation file', () => {
-    assert.match(body, /model-less host/);
+    assert.doesNotMatch(raw, /model-less/);
+    assert.match(match[1], /^model: sonnet$/m);
     assert.match(body, /\$\.clock\.every/);
     assert.match(body, /cli-hierarchy tick/);
     assert.match(body, /session\.receive/);
@@ -39,7 +40,28 @@ describe('operator-dispatch command (model-less host)', () => {
     assert.match(body, /escalation file under `<board>\/escalations\/`/);
     assert.match(body, /failure record, log tail, PR check summary/);
     assert.match(body, /clears an executor.s pane from its verdict file/);
-    assert.match(body, /never submits a prompt to your model/);
+  });
+
+  it('says when the model is prompted and what it records for an episode (AISDLC-1533)', () => {
+    assert.match(body, /## A KPI breach episode/);
+    assert.match(body, /prompts you for exactly two reasons/);
+    assert.match(body, /opened or reopened/);
+    assert.match(body, /still unacknowledged when its acknowledgement window ends/);
+    assert.match(body, /cli-decisions kpi-ack <DEC-id> --cause <cause>/);
+    assert.match(body, /--mitigation/);
+    for (const cause of [
+      'ci',
+      'review-backlog',
+      'rebase-churn',
+      'executor-capacity',
+      'external-dependency',
+      'task-too-large',
+      'other',
+    ]) {
+      assert.match(body, new RegExp('`' + cause + '`'));
+    }
+    assert.match(body, /`other` needs `--cause-text`/);
+    assert.match(body, /Record only/);
   });
 
   it('states the mechanical-steps rule and the budget it is measured against', () => {

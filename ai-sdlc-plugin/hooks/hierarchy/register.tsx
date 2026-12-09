@@ -224,6 +224,8 @@ export const register = (on: Any, options?: Any): void => {
             'session.send': await exists(() => $.session.send('probe'), 'send'),
             'ui.open': await exists(() => $.ui.open('probe'), 'open'),
             'session.measure': await exists(() => $.session.usage(), 'usage'),
+            // AISDLC-1533: the KPI episode wake; the only prompt this role submits.
+            'prompt.submit': await exists(() => $.prompt.submit('probe'), 'submit'),
           }
         : {
             'prompt.submit': await exists(() => $.prompt.submit('probe'), 'submit'),
@@ -264,7 +266,7 @@ export const register = (on: Any, options?: Any): void => {
     else if (role === 'planner') planner.rotateAt = rotateAt;
     else state.rotateAt = rotateAt;
     if (role === 'operator-dispatch') {
-      // AISDLC-1035: a model-less host. No prompt.submit port exists in the dispatch module.
+      // AISDLC-1035: the loop is code. AISDLC-1533: the only prompt the module submits is a KPI episode wake.
       router.current = 'operator-dispatch';
       dispatch.enabled = true;
       dispatch.sessionName = sessionName;
@@ -277,6 +279,7 @@ export const register = (on: Any, options?: Any): void => {
         runCommand: (a) => $.command.run(a),
         runProcess: (a) => $.process.run([a.command, ...a.args]),
         send: (a) => $.session.send(a),
+        submit: (a) => $.prompt.submit(a),
         uiOpen: (a) => $.ui.open(a),
         legacyReenterGet: () => $.store.get(LEGACY_REENTER_QUEUE_KEY),
         legacyReenterClear: () => $.store.set(LEGACY_REENTER_QUEUE_KEY, null),

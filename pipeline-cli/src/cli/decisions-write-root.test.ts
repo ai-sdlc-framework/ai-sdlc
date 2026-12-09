@@ -27,6 +27,7 @@ describe('decision writers use the write root (AISDLC-1161)', () => {
         'escalate',
         'extend',
         'import',
+        'kpi-ack',
         'override',
         'resolve',
         'score-a',
