@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import { collectVerdicts, listBoard, readHeartbeat } from '../dispatch/board.js';
 import { listInflight } from './inflight.js';
-import type { CommandRunner } from './types.js';
+import type { CommandResult, CommandRunner } from './types.js';
 
 /** Minutes without movement before a stall is reported. */
 export const DEFAULT_STALL_NOTICE_MINUTES = 45;
@@ -66,15 +66,15 @@ export function desktopNotice(
   run: CommandRunner,
   message: string,
   platform: NodeJS.Platform = process.platform,
-): void {
+  title = 'ai-sdlc dispatch stall',
+): CommandResult {
   if (platform === 'darwin') {
-    run('osascript', [
+    return run('osascript', [
       '-e',
-      `display notification ${JSON.stringify(message)} with title "ai-sdlc dispatch stall"`,
+      `display notification ${JSON.stringify(message)} with title ${JSON.stringify(title)}`,
     ]);
-  } else {
-    run('notify-send', ['ai-sdlc dispatch stall', message]);
   }
+  return run('notify-send', [title, message]);
 }
 
 /** Check the board once; notify at most once per stall. */

@@ -24,6 +24,8 @@ export const WATCHDOG_LABEL_PREFIX = 'com.ai-sdlc.watchdog';
 export const WATCHDOG_INTERVAL_SEC = 30;
 /** A report older than three intervals means the job is not running. */
 export const WATCHDOG_STALE_SEC = 3 * WATCHDOG_INTERVAL_SEC;
+/** The chat webhook URL (AISDLC-1528). A secret: read from the job's environment, never from a committed file. */
+export const WATCHDOG_WEBHOOK_ENV = 'AI_SDLC_WATCHDOG_WEBHOOK_URL';
 export const WATCHDOG_JOB_LOG_FILE = 'watchdog-job.log';
 
 const uid = (): number => (typeof process.getuid === 'function' ? process.getuid() : 0);
@@ -56,7 +58,11 @@ export function renderWatchdogPlist(
   args: string[],
   logPath: string,
   envPath: string,
+  webhookUrl?: string,
 ): string {
+  const webhook = webhookUrl
+    ? `<key>${WATCHDOG_WEBHOOK_ENV}</key><string>${xml(webhookUrl)}</string>`
+    : '';
   const argv = args.map((a) => `    <string>${xml(a)}</string>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -68,7 +74,7 @@ export function renderWatchdogPlist(
 ${argv}
   </array>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>${xml(envPath)}</string></dict>
+  <dict><key>PATH</key><string>${xml(envPath)}</string>${webhook}</dict>
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>${WATCHDOG_INTERVAL_SEC}</integer>
   <key>StandardOutPath</key><string>${xml(logPath)}</string>
@@ -90,6 +96,32 @@ const home = (deps: HierarchyDeps): string => deps.env.HOME || os.homedir();
 
 const sessionPath = (deps: HierarchyDeps): string =>
   deps.env.PATH || '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin';
+
+/**
+ * AISDLC-1528: the webhook URL the installer's own environment carries, or undefined. It goes into the
+ * user-local plist (`~/Library/LaunchAgents`, mode 0600, never inside a repository) and nowhere else; a
+ * value that is not an HTTPS URL is dropped with a line that does not echo it.
+ */
+function webhookFromEnv(deps: HierarchyDeps): string | undefined {
+  const url = deps.env[WATCHDOG_WEBHOOK_ENV];
+  if (!url) return undefined;
+  if (webhookUrlProblem(url)) {
+    deps.log(`${WATCHDOG_WEBHOOK_ENV} is set but is not an HTTPS URL; the job gets no webhook`);
+    return undefined;
+  }
+  return url;
+}
+
+/** Why a webhook URL is refused, or undefined. The message never carries the value. */
+export function webhookUrlProblem(url: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return 'the webhook URL is not a valid URL';
+  }
+  return parsed.protocol === 'https:' ? undefined : 'the webhook URL is not HTTPS';
+}
 
 const isLoaded = (deps: HierarchyDeps, label: string): boolean => {
   try {
@@ -123,6 +155,7 @@ export function installWatchdogJob(
     args,
     path.join(path.resolve(deps.boardDir), WATCHDOG_JOB_LOG_FILE),
     sessionPath(deps),
+    webhookFromEnv(deps),
   );
   let existing: string | undefined;
   try {

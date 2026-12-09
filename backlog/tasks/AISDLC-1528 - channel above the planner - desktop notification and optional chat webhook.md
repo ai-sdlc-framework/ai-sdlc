@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1528
 title: "channel above the planner: desktop notification always, chat webhook when configured (gap watchdog RFC, phase 4)"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - pipeline-cli
