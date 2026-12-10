@@ -19,6 +19,9 @@ const RM_NAMES = new Set(['rm', 'rmdir']);
 /** Words a command may carry before the real command word. */
 const PREFIX_WORDS = new Set(['command', 'builtin', 'exec', 'time']);
 
+/** Non-removal commands a confined compound may carry; everything else is denied (AISDLC-1549). */
+const SAFE_COMMANDS = new Set(['mkdir', 'ls', 'pwd', 'true', 'false', 'test', '[']);
+
 /**
  * Split a shell command into segments. Each segment is `{ words, sepAfter }` where `words` are
  * unquoted tokens and `sepAfter` is the operator that ends it (`&&`, `||`, `;`, `|`, `&` or '').
@@ -246,6 +249,17 @@ function analyzeRemoval(command, env) {
         continue;
       }
       for (const op of operands) {
+        // Brace expansion and `..` change what the shell removes after our static check: refuse.
+        // A glob may only sit in the last path component, so nothing after it escapes the check.
+        const gi = op.text.search(/[*?[]/);
+        if (
+          op.text.includes('{') ||
+          op.text.includes('..') ||
+          (gi !== -1 && op.text.slice(gi).includes('/'))
+        ) {
+          confined = false;
+          continue;
+        }
         // A glob must expand below a confined directory: judge the path up to the first glob char.
         const idx = op.text.search(/[*?[]/);
         let judged = op;
@@ -270,10 +284,10 @@ function analyzeRemoval(command, env) {
       }
       continue;
     }
-    if (hidden) {
-      sawRm = true;
-      confined = false;
-    }
+    if (hidden) sawRm = true;
+    // Any other command (or a redirect) is not covered by the rm decision: deny the whole chain.
+    const redirects = seg.words.some((w) => /[<>]/.test(w.text));
+    if (hidden || redirects || !SAFE_COMMANDS.has(name)) confined = false;
   }
   if (!sawRm) return null;
   return { ok: confined };

@@ -48,13 +48,34 @@ const REWRITE =
 
 describe('executor rm rules', () => {
   it('allows the 1539.7 shape', () => {
-    const r = run(bash('mkdir -p /tmp/q && cd /tmp/q && rm -rf * && echo done'));
+    const r = run(bash('mkdir -p /tmp/q && cd /tmp/q && rm -rf *'));
     assert.equal(r.permissionDecision, 'allow');
     assert.equal(r.decision.behavior, 'allow');
   });
-  it('allows a heredoc script before the rm', () => {
+  it('denies a chain carrying a non-rm command or a redirect', () => {
+    assert.equal(run(bash('rm -rf /tmp/q/a && make build')).permissionDecision, 'deny');
+    assert.equal(
+      run(bash('mkdir -p /tmp/q && cd /tmp/q && rm -rf * && echo done')).permissionDecision,
+      'deny',
+    );
     const cmd = `cat > /tmp/x.sh <<'EOF'\nrm -rf /\nEOF\nmkdir -p /tmp/q && cd /tmp/q && rm -rf *`;
-    assert.equal(run(bash(cmd)).permissionDecision, 'allow');
+    assert.equal(run(bash(cmd)).permissionDecision, 'deny');
+    assert.equal(
+      run(bash('mkdir -p /tmp/q/a > /etc/x && rm -rf /tmp/q/a')).permissionDecision,
+      'deny',
+    );
+  });
+  it('denies brace expansion, dot-dot and globs followed by more path', () => {
+    for (const c of [
+      'cd /tmp/q && rm -rf {a,../../Users/u}',
+      'rm -rf /tmp/q/../x',
+      'rm -rf /tmp/q/*/../../../*',
+      'rm -rf /tmp/q/*/x',
+    ]) {
+      const r = run(bash(c));
+      assert.equal(r.permissionDecision, 'deny', c);
+      assert.match(r.permissionDecisionReason, REWRITE);
+    }
   });
   it('allows explicit paths inside the worktree', () => {
     assert.equal(run(bash(`rm -rf ${worktree}/dist ./build`)).permissionDecision, 'allow');
@@ -151,7 +172,7 @@ describe('lib parsing edges', () => {
   });
   it('handles quotes, escapes, operators and scratchpad', () => {
     assert.equal(analyzeRemoval('rm -rf \'/scratch/s/a b\' "/scratch/s/c"', env).ok, true);
-    assert.equal(analyzeRemoval('rm -rf /scratch/s/a\\ b && true || false | cat &', env).ok, true);
+    assert.equal(analyzeRemoval('rm -rf /scratch/s/a\\ b && true || false | ls &', env).ok, true);
     assert.equal(analyzeRemoval('cd /tmp/q && rm -- -weird', env).ok, true);
     assert.equal(analyzeRemoval('cd', env), null);
     assert.equal(analyzeRemoval('cd && rm -rf *', env).ok, false);
