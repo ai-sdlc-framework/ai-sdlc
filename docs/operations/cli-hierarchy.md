@@ -1829,7 +1829,7 @@ render step, or a video over 4 MB.
 
 ### `watchdog`
 
-The gap watchdog (RFC-0064, AISDLC-1523). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It makes only the repairs of the closed catalogue under 'The repair catalogue' below and restarts nothing; its one message is the planner report described under 'The planner report' below. The operating-system job that runs it is described under 'The watchdog job' below.
+The gap watchdog (RFC-0064, AISDLC-1523; operator runbook: [`gap-watchdog-runbook.md`](gap-watchdog-runbook.md)). It checks the hand-offs of the dispatch workflow against a declared table and writes what is pending. It makes only the repairs of the closed catalogue under 'The repair catalogue' below and restarts nothing; its one message is the planner report described under 'The planner report' below. The operating-system job that runs it is described under 'The watchdog job' below.
 
 ```bash
 cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
