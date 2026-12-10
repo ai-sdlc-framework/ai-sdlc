@@ -5,6 +5,22 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.51.0...ai-sdlc-plugin-v0.52.0) (2026-12-10)
+
+
+### Features
+
+* breach episode wakes the dispatch model, with digest section and status line (AISDLC-1533) ([#3410](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3410)) ([27a800c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/27a800c19bcb8e5ad113cabd6406961d747eae96))
+* **pipeline-cli:** flow KPI mitigations, two dispatch actions and planner requests (AISDLC-1534) ([#3413](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3413)) ([203dbb8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/203dbb88d8effa527936614c5c35ea58760dcf9a))
+* **pipeline-cli:** land envelope PRs and dependabot lockfile follow-ups (AISDLC-1548) ([#3417](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3417)) ([20aff15](https://github.com/ai-sdlc-framework/ai-sdlc/commit/20aff151a12946b4888b0006b965483853d7c032))
+* push watchdog gaps to the planner with a confirmed delivery (AISDLC-1525) ([#3406](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3406)) ([921f25b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/921f25baf9a4c9e4e3294f2adb23b963977c2d74))
+
+
+### Bug Fixes
+
+* down finished dynamic executors with a stale pane, never re-task them (AISDLC-1543) ([#3401](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3401)) ([09787f8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/09787f8c349a8167552dbbb9733538006d5ee39a))
+* **hooks:** show the hooks build each dispatch host loaded (AISDLC-1541) ([#3404](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3404)) ([7d6feee](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7d6feee6a97ba5d00a519f36e0d2cb2f27db9bd1))
+
 ## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.50.0...ai-sdlc-plugin-v0.51.0) (2026-12-09)
 
 

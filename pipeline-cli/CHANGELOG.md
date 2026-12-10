@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.51.0...pipeline-cli-v0.52.0) (2026-12-10)
+
+
+### Features
+
+* breach episode wakes the dispatch model, with digest section and status line (AISDLC-1533) ([#3410](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3410)) ([27a800c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/27a800c19bcb8e5ad113cabd6406961d747eae96))
+* channel above the planner, desktop notice and optional webhook (AISDLC-1528) ([#3408](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3408)) ([4d2decb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4d2decba2660257e325e42be700d73df9861f98e))
+* **pipeline-cli:** flow KPI mitigations, two dispatch actions and planner requests (AISDLC-1534) ([#3413](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3413)) ([203dbb8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/203dbb88d8effa527936614c5c35ea58760dcf9a))
+* **pipeline-cli:** knowledge store vocabulary add and alias routes (AISDLC-1539.2) ([#3416](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3416)) ([556f198](https://github.com/ai-sdlc-framework/ai-sdlc/commit/556f1981565dbc8d03dd773514911597d830404e))
+* **pipeline-cli:** land envelope PRs and dependabot lockfile follow-ups (AISDLC-1548) ([#3417](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3417)) ([20aff15](https://github.com/ai-sdlc-framework/ai-sdlc/commit/20aff151a12946b4888b0006b965483853d7c032))
+* **pipeline-cli:** watchdog repair catalogue with a hold check on the requeue (AISDLC-1526) ([#3407](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3407)) ([6e5dbf2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6e5dbf2e29404dbe370db0c4508b2d34a163b7df))
+* **pipeline-cli:** watchdog restarts a component whose liveness row is bad (AISDLC-1527) ([#3409](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3409)) ([0fa4bfb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0fa4bfb8ca6f86dedcbd89b6422d1ee78eab1038))
+* push watchdog gaps to the planner with a confirmed delivery (AISDLC-1525) ([#3406](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3406)) ([921f25b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/921f25baf9a4c9e4e3294f2adb23b963977c2d74))
+* watchdog launchd job per repository, installed by up, checked by doctor (AISDLC-1524) ([#3355](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3355)) ([4cbb8ab](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cbb8abc8aeaed5f5786ad93ef9d211dd32fb8ac))
+
+
+### Bug Fixes
+
+* down finished dynamic executors with a stale pane, never re-task them (AISDLC-1543) ([#3401](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3401)) ([09787f8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/09787f8c349a8167552dbbb9733538006d5ee39a))
+* **hooks:** show the hooks build each dispatch host loaded (AISDLC-1541) ([#3404](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3404)) ([7d6feee](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7d6feee6a97ba5d00a519f36e0d2cb2f27db9bd1))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.52.0
+
 ## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.50.0...pipeline-cli-v0.51.0) (2026-12-09)
 
 

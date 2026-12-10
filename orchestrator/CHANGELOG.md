@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.51.0...orchestrator-v0.52.0) (2026-12-10)
+
+
+### Features
+
+* watchdog launchd job per repository, installed by up, checked by doctor (AISDLC-1524) ([#3355](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3355)) ([4cbb8ab](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cbb8abc8aeaed5f5786ad93ef9d211dd32fb8ac))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.52.0
+    * @ai-sdlc/reference bumped to 0.52.0
+
 ## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.50.0...orchestrator-v0.51.0) (2026-12-09)
 
 

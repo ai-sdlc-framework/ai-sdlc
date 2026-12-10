@@ -1,11 +1,11 @@
 {
-  "reference": "0.51.0",
-  "conformance/runner": "0.51.0",
-  "sdk-typescript": "0.51.0",
-  "orchestrator": "0.51.0",
-  "mcp-advisor": "0.51.0",
-  "pipeline-cli": "0.51.0",
+  "reference": "0.52.0",
+  "conformance/runner": "0.52.0",
+  "sdk-typescript": "0.52.0",
+  "orchestrator": "0.52.0",
+  "mcp-advisor": "0.52.0",
+  "pipeline-cli": "0.52.0",
   "sdk-python": "0.7.0",
   "sdk-go": "0.13.0",
-  "ai-sdlc-plugin": "0.51.0"
+  "ai-sdlc-plugin": "0.52.0"
 }
