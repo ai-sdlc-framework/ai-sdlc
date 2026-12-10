@@ -379,6 +379,7 @@ describe('config and registry', () => {
     expect(loadRetrievalConfig(dir)).toEqual({
       adapter: 'sqlite',
       indexPath: '.ai-sdlc/custom/idx.db',
+      embedder: 'local-hashed',
     });
     await rebuildIndex(dir);
     expect(existsSync(join(dir, '.ai-sdlc/custom/idx.db'))).toBe(true);
@@ -388,6 +389,7 @@ describe('config and registry', () => {
     expect(loadRetrievalConfig(project([]))).toEqual({
       adapter: 'sqlite',
       indexPath: '.ai-sdlc/context-index.db',
+      embedder: 'local-hashed',
     });
     expect(loadRetrievalConfig(project([], 'knowledge: {}\n')).adapter).toBe('sqlite');
   });
@@ -494,4 +496,172 @@ describe('benchmark', () => {
     expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(200);
     idx.close();
   }, 120_000);
+});
+
+describe('relation queries, graph view and embedder selection (AISDLC-1539.8)', () => {
+  const REL = [
+    mk('a', 'Alpha decision', {
+      relations: [
+        { type: 'depends-on', target: 'b' },
+        { type: 'relates-to', target: 'd' },
+      ],
+    }),
+    mk('b', 'Beta service', { type: 'decision', relations: [{ type: 'depends-on', target: 'c' }] }),
+    mk('c', 'Gamma store', { trunk: 'process' }),
+    mk('d', 'Delta note'),
+    mk('e', 'Epsilon replaces a', { supersedes: 'a' }),
+  ];
+
+  async function run(dir: string, args: string[]) {
+    let out = '';
+    let err = '';
+    const so = process.stdout.write.bind(process.stdout);
+    const se = process.stderr.write.bind(process.stderr);
+    process.stdout.write = ((c: string) => ((out += c), true)) as typeof process.stdout.write;
+    process.stderr.write = ((c: string) => ((err += c), true)) as typeof process.stderr.write;
+    process.exitCode = 0;
+    try {
+      await buildContextCli(['--project-dir', dir, ...args]).parseAsync();
+    } finally {
+      process.stdout.write = so;
+      process.stderr.write = se;
+    }
+    const code = Number(process.exitCode ?? 0);
+    process.exitCode = 0;
+    return { out, err, code };
+  }
+
+  it('related lists type and depth and filters by type, direction and depth', async () => {
+    const dir = project(REL);
+    await run(dir, ['index']);
+    const all = JSON.parse((await run(dir, ['related', 'a', '--json'])).out).related;
+    expect(
+      all.map((h: { id: string; type: string; depth: number }) => [h.id, h.type, h.depth]),
+    ).toEqual([
+      ['b', 'depends-on', 1],
+      ['d', 'relates-to', 1],
+      ['c', 'depends-on', 2],
+    ]);
+    const typed = JSON.parse(
+      (await run(dir, ['related', 'a', '--type', 'depends-on', '--json'])).out,
+    );
+    expect(typed.related.map((h: { id: string }) => h.id)).toEqual(['b', 'c']);
+    const depth1 = JSON.parse((await run(dir, ['related', 'a', '--depth', '1', '--json'])).out);
+    expect(depth1.related.map((h: { id: string }) => h.id)).toEqual(['b', 'd']);
+    const inbound = JSON.parse(
+      (await run(dir, ['related', 'a', '--direction', 'in', '--json'])).out,
+    ).related;
+    expect(inbound).toEqual([
+      { id: 'e', type: 'supersedes', depth: 1, from: 'a', direction: 'in' },
+    ]);
+    const both = JSON.parse(
+      (await run(dir, ['related', 'b', '--direction', 'both', '--json'])).out,
+    );
+    expect(both.related.map((h: { id: string }) => h.id)).toEqual(['a', 'c', 'd', 'e']);
+    const text = (await run(dir, ['related', 'a', '--depth', '1'])).out;
+    expect(text).toContain('b\tdepends-on\tdepth 1\ta -depends-on-> b');
+  });
+
+  it('related refuses when the index has not been built', async () => {
+    const dir = project(REL);
+    const r = await run(dir, ['related', 'a']);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('cli-context index');
+  });
+
+  it('graph prints mermaid, dot and json for an id, a trunk and a type', async () => {
+    const dir = project(REL);
+    await run(dir, ['index']);
+    const mm = (await run(dir, ['graph', 'a', '--depth', '1'])).out;
+    expect(mm.split('\n')[0]).toBe('graph LR');
+    expect(mm).toContain('  n_a["a"]');
+    expect(mm).toContain('  n_a -->|depends-on| n_b');
+    expect(mm).not.toContain('n_c');
+    const dot = (await run(dir, ['graph', 'a', '--format', 'dot'])).out;
+    expect(dot).toContain('digraph knowledge {');
+    expect(dot).toContain('"b" -> "c" [label="depends-on"];');
+    const json = JSON.parse(
+      (await run(dir, ['graph', '--type', 'decision', '--format', 'json'])).out,
+    );
+    expect(json).toEqual({ nodes: ['b'], edges: [] });
+    const trunk = JSON.parse(
+      (await run(dir, ['graph', '--trunk', 'systems', '--format', 'json'])).out,
+    );
+    expect(trunk.nodes).toEqual(['a', 'b', 'd', 'e']);
+    expect(trunk.edges).toHaveLength(3);
+    const rel = JSON.parse(
+      (await run(dir, ['graph', 'a', '--relation', 'relates-to', '--format', 'json'])).out,
+    );
+    expect(rel).toEqual({
+      nodes: ['a', 'd'],
+      edges: [{ src: 'a', type: 'relates-to', dst: 'd' }],
+    });
+    expect((await run(dir, ['graph'])).code).toBe(1);
+  });
+
+  it('retrieval.embedder defaults to local-hashed and leaves query results unchanged', async () => {
+    const plain = project(CORPUS);
+    expect(loadRetrievalConfig(plain).embedder).toBe('local-hashed');
+    await rebuildIndex(plain);
+    const before = await queryIndex(plain, { text: 'gateway retries' });
+    const named = project(CORPUS, 'retrieval:\n  embedder: local-hashed\n');
+    await rebuildIndex(named);
+    expect(await queryIndex(named, { text: 'gateway retries' })).toEqual(before);
+    expect(
+      new SqliteRetrievalIndex(
+        join(named, '.ai-sdlc/context-index.db'),
+        new HashedEmbedder(),
+      ).builtWith(),
+    ).toEqual({ name: 'local-hashed', dimensions: 256 });
+  });
+
+  it('refuses an unknown embedder name', async () => {
+    const dir = project(CORPUS, 'retrieval:\n  embedder: nonesuch\n');
+    await expect(rebuildIndex(dir)).rejects.toThrow(/unknown embedder 'nonesuch'/);
+    expect((await run(dir, ['index'])).code).toBe(1);
+  });
+
+  it('refuses a query against an index built with a different embedder, naming the rebuild command', async () => {
+    const dir = project(CORPUS);
+    await rebuildIndex(dir, new AxisEmbedder({ gateway: [1, 0, 0, 0] }));
+    await expect(queryIndex(dir, { text: 'gateway' })).rejects.toThrow(
+      /built with embedder 'axis'.*'local-hashed'.*cli-context index/,
+    );
+    for (const args of [
+      ['query', 'gateway'],
+      ['related', 'a'],
+    ]) {
+      const r = await run(dir, args);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain('cli-context index');
+    }
+    await rebuildIndex(dir);
+    expect((await queryIndex(dir, { text: 'gateway' })).length).toBeGreaterThan(0);
+  });
+
+  it('related and graph refuse on a backend that does not serve the index, naming it', async () => {
+    const dir = project(
+      REL,
+      'knowledge:\n  backend: remote\n  backendModule: ai-sdlc-fixture-remote\n',
+    );
+    const pkgDir = join(dir, 'node_modules/ai-sdlc-fixture-remote');
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(
+      join(pkgDir, 'package.json'),
+      '{"name":"ai-sdlc-fixture-remote","main":"index.js"}',
+    );
+    writeFileSync(
+      join(pkgDir, 'index.js'),
+      "exports.registerKnowledgeBackends = (r) => r.registerKnowledgeBackend('remote', () => ({ kind: 'remote', get: () => null, list: () => [] }));\n",
+    );
+    for (const args of [
+      ['related', 'a'],
+      ['graph', 'a'],
+    ]) {
+      const r = await run(dir, args);
+      expect(r.code).toBe(1);
+      expect(r.err).toContain(`cli-context ${args[0]} is not available on the 'remote' backend`);
+      expect(r.out).toBe('');
+    }
+  });
 });

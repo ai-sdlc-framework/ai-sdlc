@@ -14,8 +14,13 @@ import {
   type Embedder,
   type QueryHit,
   type QueryOptions,
+  type GraphEdge,
+  type RelatedHit,
+  type RelatedOptions,
   type RetrievalIndex,
 } from './types.js';
+
+export class EmbedderMismatchError extends Error {}
 
 export const RRF_K = 60;
 const SIGNAL_DEPTH = 50;
@@ -30,6 +35,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS edges (src TEXT NOT NULL, type TEXT NOT NULL, dst TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS edges_src ON edges(src);
   CREATE INDEX IF NOT EXISTS edges_dst ON edges(dst);
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
 /** Reciprocal rank fusion over ranked id lists; returns id -> raw score. */
@@ -72,8 +78,11 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
     const insEdge = this.db.prepare('INSERT INTO edges VALUES (?, ?, ?)');
     this.db.transaction(() => {
       this.db.exec(
-        'DELETE FROM entries; DELETE FROM entries_fts; DELETE FROM vectors; DELETE FROM edges;',
+        'DELETE FROM entries; DELETE FROM entries_fts; DELETE FROM vectors; DELETE FROM edges; DELETE FROM meta;',
       );
+      const meta = this.db.prepare('INSERT INTO meta VALUES (?, ?)');
+      meta.run('embedder', this.embedder.name);
+      meta.run('dimensions', String(this.embedder.dimensions));
       sorted.forEach((e, i) => {
         const text = entryText(e);
         insEntry.run(e.id, e.contentHash, e.source, estimateTokens(text));
@@ -147,7 +156,29 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
     return row.id;
   }
 
+  /** Embedder name and dimensions the index was built with; null for an index that predates them. */
+  builtWith(): { name: string; dimensions: number } | null {
+    const rows = this.db.prepare('SELECT key, value FROM meta').all() as {
+      key: string;
+      value: string;
+    }[];
+    const m = new Map(rows.map((r) => [r.key, r.value]));
+    const name = m.get('embedder');
+    return name === undefined ? null : { name, dimensions: Number(m.get('dimensions')) };
+  }
+
+  private assertEmbedder(): void {
+    const built = this.builtWith();
+    if (!built) return;
+    if (built.name !== this.embedder.name || built.dimensions !== this.embedder.dimensions) {
+      throw new EmbedderMismatchError(
+        `index was built with embedder '${built.name}' (${built.dimensions} dimensions) but the configured embedder is '${this.embedder.name}' (${this.embedder.dimensions} dimensions); rebuild it with: cli-context index`,
+      );
+    }
+  }
+
   async query(text: string, opts: QueryOptions = {}): Promise<QueryHit[]> {
+    this.assertEmbedder();
     const keyword = this.keywordRank(text);
     const vector = await this.vectorRank(text);
     const fused = fuseRanks([keyword, vector]);
@@ -203,6 +234,51 @@ export class SqliteRetrievalIndex implements RetrievalIndex {
       )
       .all(id, depth, id) as { id: string }[];
     return rows.map((r) => r.id);
+  }
+
+  relatedEdges(id: string, opts: RelatedOptions = {}): RelatedHit[] {
+    this.assertEmbedder();
+    const maxDepth = opts.depth ?? 2;
+    const direction = opts.direction ?? 'out';
+    const types = new Set(opts.types ?? []);
+    const outQ = this.db.prepare(
+      'SELECT type, dst AS other FROM edges WHERE src = ? ORDER BY type, dst',
+    );
+    const inQ = this.db.prepare(
+      'SELECT type, src AS other FROM edges WHERE dst = ? ORDER BY type, src',
+    );
+    const seen = new Set<string>([id]);
+    const hits: RelatedHit[] = [];
+    let frontier = [id];
+    for (let depth = 1; depth <= maxDepth && frontier.length > 0; depth++) {
+      const next: RelatedHit[] = [];
+      for (const node of frontier) {
+        const steps: [RelatedHit['direction'], { type: string; other: string }[]][] = [];
+        if (direction !== 'in') steps.push(['out', outQ.all(node) as never]);
+        if (direction !== 'out') steps.push(['in', inQ.all(node) as never]);
+        for (const [dir, rows] of steps) {
+          for (const r of rows) {
+            if (types.size > 0 && !types.has(r.type)) continue;
+            if (seen.has(r.other)) continue;
+            seen.add(r.other);
+            next.push({ id: r.other, type: r.type, depth, from: node, direction: dir });
+          }
+        }
+      }
+      next.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      hits.push(...next);
+      frontier = next.map((h) => h.id);
+    }
+    return hits;
+  }
+
+  edgesAmong(ids: ReadonlySet<string>, types: readonly string[] = []): GraphEdge[] {
+    const rows = this.db
+      .prepare('SELECT src, type, dst FROM edges ORDER BY src, type, dst')
+      .all() as GraphEdge[];
+    return rows.filter(
+      (e) => ids.has(e.src) && ids.has(e.dst) && (types.length === 0 || types.includes(e.type)),
+    );
   }
 
   /** Table names, for tests and diagnostics. */

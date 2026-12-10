@@ -19,6 +19,7 @@ import {
   CONTEXT_CONFIG_PATH,
   DEFAULT_PROTECTED_ROOT,
   DEFAULT_RETRIEVAL_ADAPTER,
+  DEFAULT_RETRIEVAL_EMBEDDER,
   DEFAULT_RETRIEVAL_INDEX_PATH,
   DEFAULT_TRACKED_ROOT,
 } from '../knowledge/config.js';
@@ -99,6 +100,7 @@ knowledge:
 retrieval:
   adapter: ${DEFAULT_RETRIEVAL_ADAPTER}
   indexPath: ${DEFAULT_RETRIEVAL_INDEX_PATH} # gitignored
+  embedder: ${DEFAULT_RETRIEVAL_EMBEDDER} # only local-hashed ships; a changed value needs cli-context index
 `;
 
 const KNOWLEDGE_README_DEFAULT = `# Knowledge store

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.8
 title: "cli-context relation queries, a graph view, and a configurable semantic embedder"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - feature

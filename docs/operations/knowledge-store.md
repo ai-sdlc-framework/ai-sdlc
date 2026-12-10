@@ -60,19 +60,19 @@ A term in `ontology.yaml` is either a plain name (no definition, example or alia
 list and a `version`. A file of plain lists, no file, and a backend without the routes all
 load and validate as before. `proofKinds` stay plain names and never grow at run time.
 
-| Command | Effect |
-| --- | --- |
-| `cli-context vocab add-type <name> --definition <d> --example <e>` | add an entry type |
-| `cli-context vocab add-relation <name> --definition <d> --example <e>` | add a relation type |
-| `cli-context vocab add-trunk <name> --definition <d> --example <e>` | add a trunk |
-| `cli-context vocab alias <alias> [--on store\|<trunks\|entryTypes\|relations>:<name>]` | alias the store (default) or a term |
-| `cli-context vocab list` | print the effective vocabulary as JSON |
+| Command                                                                                | Effect                                 |
+| -------------------------------------------------------------------------------------- | -------------------------------------- |
+| `cli-context vocab add-type <name> --definition <d> --example <e>`                     | add an entry type                      |
+| `cli-context vocab add-relation <name> --definition <d> --example <e>`                 | add a relation type                    |
+| `cli-context vocab add-trunk <name> --definition <d> --example <e>`                    | add a trunk                            |
+| `cli-context vocab alias <alias> [--on store\|<trunks\|entryTypes\|relations>:<name>]` | alias the store (default) or a term    |
+| `cli-context vocab list`                                                               | print the effective vocabulary as JSON |
 
 ### Rename and merge (AISDLC-1539.4)
 
-| Command | Effect |
-| --- | --- |
-| `cli-context vocab rename <name> <to> [--kind type\|relation\|trunk]` | rename a term |
+| Command                                                                | Effect                    |
+| ---------------------------------------------------------------------- | ------------------------- |
+| `cli-context vocab rename <name> <to> [--kind type\|relation\|trunk]`  | rename a term             |
 | `cli-context vocab merge <name> <into> [--kind type\|relation\|trunk]` | merge a term into another |
 
 Each re-points every entry that uses the old name through the `repoint` write kind (one
@@ -87,12 +87,12 @@ default kind is `type`. `cli-context validate` passes afterwards.
 A writer whose data fits no type proposes one instead of adding it. The store scores the
 proposal by text comparison (no model call) and per-store bands decide.
 
-| Command | Effect |
-| --- | --- |
-| `cli-context vocab propose <name> --kind type\|relation\|trunk --definition <d> --example <e> [--entry <id>...] [--score <0-1>]` | propose a term |
-| `cli-context vocab proposals` | list proposals with status |
-| `cli-context vocab accept <proposal>` / `reject <proposal>` | a human decides a pending one |
-| `cli-context vocab rescore <proposal>` | recompute the score from the log and compare |
+| Command                                                                                                                          | Effect                                       |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `cli-context vocab propose <name> --kind type\|relation\|trunk --definition <d> --example <e> [--entry <id>...] [--score <0-1>]` | propose a term                               |
+| `cli-context vocab proposals`                                                                                                    | list proposals with status                   |
+| `cli-context vocab accept <proposal>` / `reject <proposal>`                                                                      | a human decides a pending one                |
+| `cli-context vocab rescore <proposal>`                                                                                           | recompute the score from the log and compare |
 
 - **Completeness:** no definition or no example is refused, with no score. A proof kind is
   refused: `promotion.proofKinds` never grows at run time.
@@ -137,6 +137,50 @@ The routes are the optional `KnowledgeStore` methods `addVocabTerm` and `addVoca
 a backend without them `cli-context vocab` prints `{"ok":false,"supported":false}`.
 `cli-context query` widens its text by the aliases it contains: an alias of a trunk, type or
 relation adds that name, and an alias of the store adds every trunk name.
+
+## Ranked search, relation queries and the graph view
+
+`cli-context query <text>` is ranked hybrid search and the default: SQLite FTS5/BM25 keyword
+ranking fused with vector similarity by reciprocal rank fusion, over an index that
+`cli-context index` rebuilds from the entries on disk.
+
+`cli-context related <id> [--depth n] [--type <relation>...] [--direction out|in|both] [--json]`
+lists the entries reachable over the typed relation edges (`relations` and `supersedes`), one
+line per entry with the relation type and the depth of the hop that first reached it.
+`--direction out` (default) follows `id -> target`, `in` follows `target -> id`, `both` follows
+either; `--type` is repeatable and limits which relations are followed.
+
+`cli-context graph [<id> --depth n | --trunk <t> | --type <entry type>] [--relation <type>...]
+--format mermaid|dot|json` prints the subgraph as text, with no server or UI. `mermaid`
+output is a `graph LR` block that renders in a fenced mermaid block:
+
+```mermaid
+graph LR
+  n_a["a"]
+  n_b["b"]
+  n_a -->|depends-on| n_b
+```
+
+`related` and `graph` read the local retrieval index, so they run on the `files` backend and
+refuse on any other, `remote` included, with a message naming the backend (never an empty
+result). `query` builds the same index from `store.list()` and is unchanged. Routing `remote`
+through the enterprise relation routes is a follow-up: its edges are `{from,type,to,depth}`
+(local `src,type,dst`) and its query cannot match protected entries.
+
+### Embedder
+
+```yaml
+retrieval:
+  embedder: local-hashed # default
+```
+
+The only embedder `pipeline-cli` constructs is `local-hashed` (offline, deterministic); an
+unknown name is refused. `pipeline-cli` does not depend on the orchestrator, so the RFC-0019
+adapters (for example `openai-text-embedding-3-small`, which needs a provider key) are not
+reachable by name yet; the key and the `Embedder` contract are in place for that. `index`
+records the embedder name and dimensions in the index; `query`, `related` and `graph`
+against an index built with a different embedder are refused, naming the rebuild command
+`cli-context index`. An index built before this check carries no record and is accepted.
 
 ## Two roots and the scope rule
 
@@ -468,11 +512,11 @@ PreToolUse `context-surface.sh toolTouch` hook fires it instead of `toolTouch` w
 call files a draft and the role's profile lists `decisionPoint`. The triggers, and the query
 text each one sends to `cli-context query --moment decisionPoint`:
 
-| Tool call | Query text |
-| --- | --- |
+| Tool call                                                             | Query text                                                |
+| --------------------------------------------------------------------- | --------------------------------------------------------- |
 | Bash `cli-file task <path>` (also through `node`, `npx`, `pnpm exec`) | the task file's frontmatter `title` and its markdown body |
-| Bash `cli-decisions add ...` | every `--summary` and `--option` value |
-| Write of a new `spec/rfcs/RFC-*.md` (the file does not exist yet) | the written content |
+| Bash `cli-decisions add ...`                                          | every `--summary` and `--option` value                    |
+| Write of a new `spec/rfcs/RFC-*.md` (the file does not exist yet)     | the written content                                       |
 
 Anything else, such as `cli-decisions list`, `cli-file task --close`, an Edit of an RFC or a
 Write over an existing RFC, stays a plain `toolTouch`.

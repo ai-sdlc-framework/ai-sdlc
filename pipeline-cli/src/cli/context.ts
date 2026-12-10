@@ -16,6 +16,10 @@
  *   index           — rebuild the retrieval index from the entries on disk.
  *   query <text>    — ranked entry ids, contentHash and citations within `--budget`/`--min-score`;
  *                     `--session <id>` omits entries already loaded in that session.
+ *   related <id>    — entries reachable over relation edges, with relation type and depth
+ *                     (`--depth`, `--type`, `--direction out|in|both`, `--json`) (AISDLC-1539.8).
+ *   graph [id]      — the relation subgraph as `--format mermaid|dot|json`, by `<id> --depth`,
+ *                     `--trunk` or `--type`. related and graph refuse on a non-files backend.
  *   session-reset / session-compact — clear / PreCompact handling of the session load ledger (AISDLC-780).
  *   eval            — score the golden set (recall at 5, MRR, nDCG); `--gate` applies the ranking
  *                     gate; `--set synthetic` reports without gating (AISDLC-778).
@@ -102,6 +106,9 @@ import { resolveKnowledgePrincipal, systemPrincipalDeps } from '../knowledge/pri
 import {
   compactSession,
   queryIndex,
+  buildGraph,
+  relatedEntries,
+  renderGraph,
   rebuildIndex,
   recordHarnessRecall,
   resetSession,
@@ -745,6 +752,91 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
             moment: args.moment,
           });
           process.stdout.write(`${JSON.stringify({ results: hits }, null, 2)}\n`);
+        } catch (err) {
+          process.stderr.write(`error: ${(err as Error).message}\n`);
+          process.exitCode = 1;
+        }
+      },
+    )
+    .command(
+      'related <id>',
+      'List entries related to <id> over typed relation edges',
+      (y) =>
+        y
+          .positional('id', { type: 'string', demandOption: true })
+          .option('depth', { type: 'number', default: 2, describe: 'Hops to follow' })
+          .option('type', {
+            type: 'string',
+            array: true,
+            describe: 'Relation type to follow (repeatable); default all',
+          })
+          .option('direction', {
+            type: 'string',
+            choices: ['out', 'in', 'both'] as const,
+            default: 'out',
+            describe: 'out follows id -> target, in follows target -> id',
+          })
+          .option('json', { type: 'boolean', default: false }),
+      (args) => {
+        try {
+          const hits = relatedEntries(String(args['project-dir']), String(args.id), {
+            depth: args.depth,
+            types: (args.type as string[] | undefined) ?? [],
+            direction: args.direction as 'out' | 'in' | 'both',
+          });
+          if (args.json) {
+            process.stdout.write(`${JSON.stringify({ id: args.id, related: hits }, null, 2)}\n`);
+          } else {
+            for (const h of hits) {
+              const arrow =
+                h.direction === 'out'
+                  ? `${h.from} -${h.type}-> ${h.id}`
+                  : `${h.id} -${h.type}-> ${h.from}`;
+              process.stdout.write(`${h.id}\t${h.type}\tdepth ${h.depth}\t${arrow}\n`);
+            }
+          }
+        } catch (err) {
+          process.stderr.write(`error: ${(err as Error).message}\n`);
+          process.exitCode = 1;
+        }
+      },
+    )
+    .command(
+      'graph [id]',
+      'Print the relation subgraph as mermaid, dot or json',
+      (y) =>
+        y
+          .positional('id', { type: 'string', describe: 'Entry to centre the subgraph on' })
+          .option('depth', { type: 'number', default: 2, describe: 'Hops from <id>' })
+          .option('trunk', { type: 'string', describe: 'Every entry of this trunk' })
+          .option('type', { type: 'string', describe: 'Every entry of this entry type' })
+          .option('relation', {
+            type: 'string',
+            array: true,
+            describe: 'Keep only this relation type (repeatable)',
+          })
+          .option('format', {
+            type: 'string',
+            choices: ['mermaid', 'dot', 'json'] as const,
+            default: 'mermaid',
+          }),
+      (args) => {
+        try {
+          if (!args.id && !args.trunk && !args.type) {
+            throw new Error(
+              'give an <id> (with --depth), --trunk or --type to select the subgraph',
+            );
+          }
+          const graph = buildGraph(String(args['project-dir']), {
+            id: args.id,
+            depth: args.depth,
+            trunk: args.trunk,
+            type: args.type,
+            relations: (args.relation as string[] | undefined) ?? [],
+          });
+          process.stdout.write(
+            `${renderGraph(graph, args.format as 'mermaid' | 'dot' | 'json')}\n`,
+          );
         } catch (err) {
           process.stderr.write(`error: ${(err as Error).message}\n`);
           process.exitCode = 1;

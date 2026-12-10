@@ -37,3 +37,20 @@ export class HashedEmbedder implements Embedder {
     return norm === 0 ? v : v.map((x) => x / norm);
   }
 }
+
+export const DEFAULT_EMBEDDER = 'local-hashed';
+/**
+ * Embedders pipeline-cli can construct. pipeline-cli is orchestrator-free, so the RFC-0019
+ * adapters (for example openai-text-embedding-3-small, which needs a provider key) are not
+ * reachable from here; a caller that holds one passes it to the service functions directly.
+ */
+export const KNOWN_EMBEDDERS = [DEFAULT_EMBEDDER] as const;
+
+export class EmbedderConfigError extends Error {}
+
+export function resolveEmbedder(name: string): Embedder {
+  if (name === DEFAULT_EMBEDDER) return new HashedEmbedder();
+  throw new EmbedderConfigError(
+    `unknown embedder '${name}' (known: ${KNOWN_EMBEDDERS.join(', ')}); set retrieval.embedder to one of them`,
+  );
+}
