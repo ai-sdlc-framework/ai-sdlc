@@ -106,6 +106,14 @@ proposal by text comparison (no model call) and per-store bands decide.
   `upper` it is held as pending; below `lower` it is dropped with a log line. An upper of 1.0
   sends every proposal to a human.
 
+**Writers (AISDLC-1539.5).** `cli-context create --propose --definition <d> --example <e>`
+sends an unknown entry type, relation or trunk through this route, prints each proposal
+(outcome and band) and writes the entry only when every term was created; a pending, dropped
+or refused proposal leaves the entry unwritten and exits 1 with the reason. Without
+`--propose` the create is refused as before. An adopter's own agent calls the same store
+method, `store.propose(...)`; there is no second route. Never bend a type to fit or mark the
+kind in the entry id.
+
 Weights and bands are stored per store beside the vocabulary:
 
 ```yaml
