@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.4
 title: "Knowledge store: merge and rename types, relations and trunks, with entries re-pointed"
-status: To Do
+status: In Progress
 priority: medium
 parent_task_id: AISDLC-1539
 labels:

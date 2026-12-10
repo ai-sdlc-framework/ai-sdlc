@@ -68,6 +68,20 @@ load and validate as before. `proofKinds` stay plain names and never grow at run
 | `cli-context vocab alias <alias> [--on store\|<trunks\|entryTypes\|relations>:<name>]` | alias the store (default) or a term |
 | `cli-context vocab list` | print the effective vocabulary as JSON |
 
+### Rename and merge (AISDLC-1539.4)
+
+| Command | Effect |
+| --- | --- |
+| `cli-context vocab rename <name> <to> [--kind type\|relation\|trunk]` | rename a term |
+| `cli-context vocab merge <name> <into> [--kind type\|relation\|trunk]` | merge a term into another |
+
+Each re-points every entry that uses the old name through the `repoint` write kind (one
+`repointed` log event per entry; a trunk change moves the file to the new `<trunk>/`
+directory), keeps the old name as an alias of the new one so old queries still resolve, and
+logs one versioned `vocab-renamed` or `vocab-merged` event naming both names and the entries
+re-pointed. The routes are the optional `renameVocabTerm` and `mergeVocabTerm` methods; the
+default kind is `type`. `cli-context validate` passes afterwards.
+
 ### Proposals (AISDLC-1539.3)
 
 A writer whose data fits no type proposes one instead of adding it. The store scores the

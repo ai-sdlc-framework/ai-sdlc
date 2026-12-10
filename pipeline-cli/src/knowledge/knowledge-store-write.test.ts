@@ -41,7 +41,7 @@ const fields = (id: string, extra: Record<string, unknown> = {}): Record<string,
 });
 
 describe('WriteKind', () => {
-  it('is the closed set of eight named operations', () => {
+  it('is the closed set of nine named operations', () => {
     expect([...WRITE_KINDS]).toEqual([
       'confirm',
       'correct',
@@ -51,6 +51,7 @@ describe('WriteKind', () => {
       'refute',
       'reingest',
       'excise',
+      'repoint',
     ]);
   });
 

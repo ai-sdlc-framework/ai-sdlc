@@ -117,11 +117,25 @@ const VOCAB_ROUTES: Record<string, VocabKind> = {
   'add-trunk': 'trunks',
 };
 
+const RENAME_KINDS: Record<string, VocabKind> = {
+  type: 'entryTypes',
+  relation: 'relations',
+  trunk: 'trunks',
+};
+
 /** `cli-context vocab ...`: run-time vocabulary routes for the store of `--project-dir`. */
 async function runVocab(
   projectDir: string,
   route: string,
-  a: { name?: string; definition?: string; example?: string; alias?: string; on?: string },
+  a: {
+    name?: string;
+    definition?: string;
+    example?: string;
+    alias?: string;
+    on?: string;
+    kind?: string;
+    to?: string;
+  },
 ): Promise<void> {
   const { store, trackedAbs } = knowledgeCtx(projectDir);
   const out = (o: Record<string, unknown>): boolean =>
@@ -132,7 +146,14 @@ async function runVocab(
     if (errors.length > 0) process.exitCode = 1;
     return;
   }
-  const supported = route === 'alias' ? store.addVocabAlias : store.addVocabTerm;
+  const supported =
+    route === 'alias'
+      ? store.addVocabAlias
+      : route === 'rename'
+        ? store.renameVocabTerm
+        : route === 'merge'
+          ? store.mergeVocabTerm
+          : store.addVocabTerm;
   if (!supported) {
     out({
       ok: false,
@@ -144,8 +165,13 @@ async function runVocab(
   }
   try {
     const { principal } = resolveActor(projectDir);
-    let r: { version: number };
-    if (route === 'alias') {
+    let r: { version: number; repointed?: string[] };
+    if (route === 'rename' || route === 'merge') {
+      const kind = RENAME_KINDS[String(a.kind ?? 'type')];
+      if (!kind) throw new Error(`--kind must be one of ${Object.keys(RENAME_KINDS).join(', ')}`);
+      const fn = route === 'rename' ? store.renameVocabTerm! : store.mergeVocabTerm!;
+      r = await fn.call(store, kind, String(a.name), String(a.to), principal);
+    } else if (route === 'alias') {
       let target: VocabTarget = { kind: 'store' };
       if (a.on !== undefined && a.on !== 'store') {
         const [kind, name] = a.on.split(':');
@@ -162,7 +188,7 @@ async function runVocab(
         principal,
       );
     }
-    out({ ok: true, supported: true, version: r.version });
+    out({ ok: true, supported: true, ...r });
   } catch (err) {
     out({ ok: false, supported: true, error: (err as Error).message });
     process.exitCode = 1;
@@ -410,7 +436,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'vocab',
-      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, list, propose, proposals, accept, reject, rescore',
+      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, rename, merge, list, propose, proposals, accept, reject, rescore',
       (y) => {
         let b = y;
         for (const route of Object.keys(VOCAB_ROUTES)) {
@@ -442,6 +468,44 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
               runVocab(String(args['project-dir']), 'alias', {
                 alias: String(args.alias),
                 on: args.on,
+              }),
+          )
+          .command(
+            'rename <name> <to>',
+            'Rename a type, relation or trunk; entries are re-pointed and the old name kept as an alias',
+            (z) =>
+              z
+                .positional('name', { type: 'string', demandOption: true })
+                .positional('to', { type: 'string', demandOption: true })
+                .option('kind', {
+                  type: 'string',
+                  default: 'type',
+                  describe: 'type|relation|trunk',
+                }),
+            (args) =>
+              runVocab(String(args['project-dir']), 'rename', {
+                name: String(args.name),
+                to: String(args.to),
+                kind: args.kind,
+              }),
+          )
+          .command(
+            'merge <name> <into>',
+            'Merge a type, relation or trunk into another; entries are re-pointed and the name kept as an alias',
+            (z) =>
+              z
+                .positional('name', { type: 'string', demandOption: true })
+                .positional('into', { type: 'string', demandOption: true })
+                .option('kind', {
+                  type: 'string',
+                  default: 'type',
+                  describe: 'type|relation|trunk',
+                }),
+            (args) =>
+              runVocab(String(args['project-dir']), 'merge', {
+                name: String(args.name),
+                to: String(args.into),
+                kind: args.kind,
               }),
           )
           .command(

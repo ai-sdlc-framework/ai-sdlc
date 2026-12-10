@@ -236,6 +236,57 @@ export function withAlias(o: Ontology, target: VocabTarget, aliasText: string): 
   };
 }
 
+/**
+ * The ontology with a term renamed (AISDLC-1539.4): the new name takes the term's metadata and
+ * aliases, and the old name becomes an alias of it. Throws, changing nothing, when `from` is
+ * unknown or `to` is malformed or taken.
+ */
+export function withRename(o: Ontology, kind: VocabKind, from: string, to: string): VocabChange {
+  const name = (to ?? '').trim();
+  if (!o[kind].includes(from)) throw new Error(`unknown ${kind} '${from}'`);
+  if (!NAME_RE.test(name)) {
+    throw new Error(`'${name}' is not a valid name (letters, digits, '-' and '_')`);
+  }
+  if (takenNames(o, kind).has(name.toLowerCase())) {
+    throw new Error(`'${name}' already exists (as a name or alias) in ${kind}`);
+  }
+  const version = (o.version ?? 0) + 1;
+  const { [from]: cur, ...rest } = o.terms?.[kind] ?? {};
+  const term: VocabTerm = { ...cur, aliases: [...(cur?.aliases ?? []), from] };
+  return {
+    ontology: {
+      ...o,
+      [kind]: o[kind].map((n) => (n === from ? name : n)),
+      terms: { ...o.terms, [kind]: { ...rest, [name]: term } },
+      version,
+    },
+    version,
+  };
+}
+
+/**
+ * The ontology with `from` merged into `into`: `from` leaves the list and it and its aliases
+ * become aliases of `into`. Throws, changing nothing, when either is unknown or they are one.
+ */
+export function withMerge(o: Ontology, kind: VocabKind, from: string, into: string): VocabChange {
+  if (!o[kind].includes(from)) throw new Error(`unknown ${kind} '${from}'`);
+  if (!o[kind].includes(into)) throw new Error(`unknown ${kind} '${into}'`);
+  if (from === into) throw new Error('cannot merge a term into itself');
+  const version = (o.version ?? 0) + 1;
+  const { [from]: gone, ...rest } = o.terms?.[kind] ?? {};
+  const target = rest[into] ?? {};
+  const aliases = [...new Set([...(target.aliases ?? []), from, ...(gone?.aliases ?? [])])];
+  return {
+    ontology: {
+      ...o,
+      [kind]: o[kind].filter((n) => n !== from),
+      terms: { ...o.terms, [kind]: { ...rest, [into]: { ...target, aliases } } },
+      version,
+    },
+    version,
+  };
+}
+
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function hasPhrase(text: string, phrase: string): boolean {
