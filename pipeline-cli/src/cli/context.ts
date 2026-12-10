@@ -108,6 +108,7 @@ import {
 } from '../knowledge/retrieval/service.js';
 import { findProtectedCitations, validateKnowledge } from '../knowledge/store.js';
 import type { ProposalKind } from '../knowledge/proposals.js';
+import { buildVocabReport, renderVocabReport } from '../knowledge/vocab-report.js';
 import { knowledgeSyncStatus, runKnowledgeSync } from '../knowledge/sync.js';
 import { dump } from '../util/yaml.js';
 
@@ -523,7 +524,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'vocab',
-      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, rename, merge, list, propose, proposals, accept, reject, rescore',
+      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, rename, merge, list, propose, proposals, accept, reject, rescore, report',
       (y) => {
         let b = y;
         for (const route of Object.keys(VOCAB_ROUTES)) {
@@ -652,6 +653,27 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
             (z) => z.positional('proposal', { type: 'string', demandOption: true }),
             (args) =>
               runProposal(String(args['project-dir']), 'rescore', { id: String(args.proposal) }),
+          )
+          .command(
+            'report',
+            'Monthly vocabulary report from the knowledge log: new types, auto-created types later changed, merge candidates (moves no band)',
+            (z) =>
+              z
+                .option('since', { type: 'string', describe: 'Only changes on or after this date' })
+                .option('json', { type: 'boolean', default: false }),
+            (args) => {
+              const { trackedAbs, store } = knowledgeCtx(String(args['project-dir']));
+              const report = buildVocabReport(
+                readKnowledgeLog(trackedAbs),
+                storeOntology(store, trackedAbs).ontology,
+                { since: args.since },
+              );
+              process.stdout.write(
+                args.json
+                  ? `${JSON.stringify(report)}\n`
+                  : `${renderVocabReport(report).join('\n')}\n`,
+              );
+            },
           )
           .demandCommand(1);
       },
