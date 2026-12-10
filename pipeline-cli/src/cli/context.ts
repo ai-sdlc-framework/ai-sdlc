@@ -260,6 +260,69 @@ async function runProposal(
   }
 }
 
+interface UnknownTerm {
+  kind: 'type' | 'relation' | 'trunk';
+  name: string;
+}
+
+/** The entry's type, trunk and relation names the vocabulary does not have (AISDLC-1539.5). */
+export function unknownTerms(
+  fields: Record<string, unknown>,
+  ontology: {
+    entryTypes: readonly string[];
+    trunks: readonly string[];
+    relations: readonly string[];
+  },
+): UnknownTerm[] {
+  const out: UnknownTerm[] = [];
+  const add = (kind: UnknownTerm['kind'], name: unknown, known: readonly string[]): void => {
+    if (typeof name !== 'string' || name === '' || known.includes(name)) return;
+    if (!out.some((t) => t.kind === kind && t.name === name)) out.push({ kind, name });
+  };
+  add('type', fields.type, ontology.entryTypes);
+  add('trunk', fields.trunk, ontology.trunks);
+  if (Array.isArray(fields.relations)) {
+    for (const r of fields.relations as { type?: unknown }[]) {
+      add('relation', r?.type, ontology.relations);
+    }
+  }
+  return out;
+}
+
+/**
+ * Send each unknown term through the 1539.3 proposal route and print its band and outcome.
+ * Returns the reason the entry is not written (a term was pending, dropped or refused), or
+ * undefined when every term was created.
+ */
+export async function proposeUnknownTerms(
+  store: ReturnType<typeof knowledgeCtx>['store'],
+  terms: UnknownTerm[],
+  a: { definition?: string; example?: string; entry: string },
+  principal: string,
+): Promise<string | undefined> {
+  if (!store.propose) return `backend '${store.kind}' does not support proposals`;
+  let stop: string | undefined;
+  for (const t of terms) {
+    const r = await store.propose(
+      {
+        kind: PROPOSAL_KINDS[t.kind]!,
+        name: t.name,
+        definition: a.definition,
+        example: a.example,
+        waiting: a.entry ? [a.entry] : [],
+      },
+      principal,
+    );
+    process.stdout.write(`${JSON.stringify({ proposed: t.kind, ...r })}\n`);
+    if (r.outcome !== 'created' && !stop) {
+      stop = `${t.kind} '${t.name}' proposal ${r.outcome}${r.band ? ` (band ${r.band})` : ''}${
+        r.reason ? `: ${r.reason}` : ''
+      }; entry not written`;
+    }
+  }
+  return stop;
+}
+
 function knowledgeCtx(projectDir: string) {
   const config = loadKnowledgeConfig(projectDir);
   const abs = (p: string): string => (isAbsolute(p) ? p : join(projectDir, p));
@@ -1184,7 +1247,16 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
       'create',
       'Create one entry from JSON on stdin ({fields, body?}) through the knowledge store; prints the WriteResult',
       (y) =>
-        y.option('input', { type: 'string', describe: 'Read the JSON from this file, not stdin' }),
+        y
+          .option('input', { type: 'string', describe: 'Read the JSON from this file, not stdin' })
+          .option('propose', {
+            type: 'boolean',
+            default: false,
+            describe:
+              'When the type, relation or trunk is unknown, propose it (needs --definition and --example)',
+          })
+          .option('definition', { type: 'string', describe: 'Definition for --propose' })
+          .option('example', { type: 'string', describe: 'Example for --propose' }),
       async (args) => {
         const projectDir = String(args['project-dir']);
         const fail = (reason: string): void => {
@@ -1200,7 +1272,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           fail(`malformed input: ${(err as Error).message}`);
           return;
         }
-        const ctx = knowledgeCtx(projectDir);
+        let ctx = knowledgeCtx(projectDir);
         const actor = resolveActor(projectDir);
         const { fields } = entry;
         // An agent writes agent entries: the OQ-3 caps (inferred, 0.85, reverify) apply.
@@ -1208,7 +1280,29 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
         if (fields.contentHash === undefined && typeof fields.value === 'string') {
           fields.contentHash = hashValue(fields.value);
         }
-        const errors = validateEntryFields(fields, ctx.verify.ontology);
+        let errors = validateEntryFields(fields, ctx.verify.ontology);
+        if (errors.length > 0 && args.propose) {
+          const unknown = unknownTerms(fields, ctx.verify.ontology);
+          if (unknown.length > 0) {
+            const stop = await proposeUnknownTerms(
+              ctx.store,
+              unknown,
+              {
+                definition: args.definition as string | undefined,
+                example: args.example as string | undefined,
+                entry: String(fields.id ?? ''),
+              },
+              actor.principal,
+            );
+            if (stop) {
+              fail(stop);
+              return;
+            }
+            // Every term was created: reload the vocabulary and validate again.
+            ctx = knowledgeCtx(projectDir);
+            errors = validateEntryFields(fields, ctx.verify.ontology);
+          }
+        }
         if (errors.length > 0) {
           fail(`invalid entry: ${errors.join('; ')}`);
           return;

@@ -37,6 +37,7 @@ Every read and write goes through `cli-context`, which uses the configured knowl
    JSON
    ```
    It prints the WriteResult as JSON (`contentHash` is filled from `value`). `applied` is done; `proposed` is queued for someone with authority, so report it as pending; `rejected` or `conflict` exits non-zero with a `reason`: fix the entry and retry, never fall back to writing a file.
+   When no type, relation or trunk fits the fact, propose one instead of bending an existing type or marking the kind in the entry id (never write `decision-foo` as an id to signal a type). Add `--propose --definition "<what it means>" --example "<one example>"` to the create command. The reply prints each proposal with its band and outcome: `created` writes the entry; `pending` (a human decides) or `dropped` leaves it unwritten, so report that and why.
 4. For each correction, follow rule 5 and report the superseded id.
 5. Print a table: id, band, confidence, supersedes, reverify.
 
