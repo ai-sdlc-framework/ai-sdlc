@@ -47,10 +47,38 @@ validation error. Every caller resolves the ontology through `storeOntology(stor
 trackedRoot)` in `knowledge-store.ts`; nothing else calls `loadOntology`.
 
 The file or backend ontology is the starting vocabulary, not the whole of it. Run-time
-routes to add types, relation types and trunks, to alias them, and to propose, accept,
-merge and rename types are being added (AISDLC-1539.2 to .7). The design, including the
+routes to add types, relation types and trunks and to alias them are described below
+(AISDLC-1539.2); routes to propose, accept, merge and rename types are being added
+(AISDLC-1539.3 to .7). The design, including the
 scoring bands and the exclusion of `proofKinds` from run-time growth, is the
 "vocabulary grows at run time" amendment of 2026-12-09 in RFC-0053 (DEC-0473, DEC-0474).
+
+### Add and alias routes (AISDLC-1539.2)
+
+A term in `ontology.yaml` is either a plain name (no definition, example or aliases yet) or
+`{name, definition, example, version, aliases}`; the file may also carry a store `aliases`
+list and a `version`. A file of plain lists, no file, and a backend without the routes all
+load and validate as before. `proofKinds` stay plain names and never grow at run time.
+
+| Command | Effect |
+| --- | --- |
+| `cli-context vocab add-type <name> --definition <d> --example <e>` | add an entry type |
+| `cli-context vocab add-relation <name> --definition <d> --example <e>` | add a relation type |
+| `cli-context vocab add-trunk <name> --definition <d> --example <e>` | add a trunk |
+| `cli-context vocab alias <alias> [--on store\|<trunks\|entryTypes\|relations>:<name>]` | alias the store (default) or a term |
+| `cli-context vocab list` | print the effective vocabulary as JSON |
+
+Each command addresses the store of `--project-dir` as configured. A definition and an
+example are required; a missing one, a malformed or taken name, or an alias that already
+names a term is refused and nothing is written. On the files backend each change rewrites
+`<trackedRoot>/ontology.yaml` (created from the effective starting vocabulary when absent),
+raises its `version` by one and appends one `vocab-added` or `alias-added` event to the
+knowledge log with that version, so an entry under the new type validates at once.
+
+The routes are the optional `KnowledgeStore` methods `addVocabTerm` and `addVocabAlias`; for
+a backend without them `cli-context vocab` prints `{"ok":false,"supported":false}`.
+`cli-context query` widens its text by the aliases it contains: an alias of a trunk, type or
+relation adds that name, and an alias of the store adds every trunk name.
 
 ## Two roots and the scope rule
 

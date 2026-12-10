@@ -22,7 +22,9 @@ export type KnowledgeEventKind =
   | 'corrected'
   | 'created'
   | 'reingested'
-  | 'excised';
+  | 'excised'
+  | 'vocab-added'
+  | 'alias-added';
 
 export interface KnowledgeEvent {
   ts: string;
