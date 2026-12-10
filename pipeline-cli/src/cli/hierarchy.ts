@@ -132,7 +132,11 @@ import {
   plannerSocketAddress,
   socketExists,
 } from '../hierarchy/planner-notify.js';
-import { heldPlannerRouteCount } from '../hierarchy/reconcile.js';
+import { heldPlannerRouteCount, listLanding } from '../hierarchy/reconcile.js';
+import { formatOrientation } from '../hierarchy/orient.js';
+import { rowFromRecord } from '../hierarchy/pr-rows.js';
+import { isSettledLifecycle, listDecisions } from '../decisions/projection.js';
+import { digestReviewLine } from '../decisions/digest-delivery.js';
 import { notifyEscalation, writeEscalationFile } from '../hierarchy/escalation-file.js';
 import {
   boardDirProblem,
@@ -291,7 +295,7 @@ import {
   removeScheduledRestart,
   showScheduledRestart,
 } from '../hierarchy/scheduled-restart.js';
-import { createSnapshotRunner } from '../hierarchy/pr-snapshot.js';
+import { createSnapshotRunner, readRefusalReason } from '../hierarchy/pr-snapshot.js';
 import { resolvePlannerModel } from '../hierarchy/model-fallback.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
@@ -319,6 +323,7 @@ Commands:
   attach     Show one agent in this terminal: attach <name>
   terminals  Generate editor terminal tasks, one per agent (terminals --vscode)
   brief      Generate a dispatch brief (waves, sequence groups) from task metadata
+  orient     One budgeted orientation for a role: orient --role planner
   brief-status  Show each unfinished brief's done and total task counts (--all includes finished ones)
   sweep-worktrees  Remove merged, closed, no-PR and stale worktrees (branches are never deleted); --dry-run lists only
   down       Stop sessions and return their inflight manifests to the queue
@@ -1261,6 +1266,40 @@ export async function runHierarchyCli(
         deps.log(
           `watchdog: ${report.rows.length} row(s) evaluated in ${report.durationMs}ms, ${report.openGaps} open gap(s)`,
         );
+        return 0;
+      }
+      case 'orient': {
+        if (flags.role !== 'planner') {
+          process.stderr.write(`cli-hierarchy orient: use 'orient --role planner'\n`);
+          return 2;
+        }
+        const status = hierarchyStatus(deps);
+        const prs = listLanding(deps.boardDir)
+          .filter((r) => !r.landed && !r.closedUnlanded)
+          .map((r) => {
+            const row = rowFromRecord(r);
+            const refused = readRefusalReason(deps.boardDir, row.pr);
+            return refused ? { ...row, reason: `${row.reason}; merge refused: ${refused}` } : row;
+          });
+        const decisions = isDecisionCatalogEnabled()
+          ? listDecisions({ workDir: deps.cwd })
+              .decisions.filter((d) => !isSettledLifecycle(d.status.lifecycle))
+              .map((d) => ({
+                id: d.metadata.id,
+                lifecycle: d.status.lifecycle,
+                summary: d.spec.summary,
+                tier: d.status.escalationTier ?? 'design',
+              }))
+          : [];
+        const digestLine = isDecisionCatalogEnabled() ? digestReviewLine(deps.cwd) : null;
+        for (const line of formatOrientation({
+          status,
+          prs,
+          decisions,
+          digestLine,
+          briefs: briefStatus(deps.boardDir),
+        }))
+          deps.log(line);
         return 0;
       }
       case 'brief-status': {

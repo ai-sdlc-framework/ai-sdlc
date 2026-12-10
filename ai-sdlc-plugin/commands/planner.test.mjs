@@ -21,15 +21,32 @@ describe('planner command', () => {
     assert.match(match[1], /^description: /m);
   });
 
-  it('prints the roster, briefs and pending decisions', () => {
-    assert.match(match[2], /cli-hierarchy\.mjs" status/);
-    assert.match(match[2], /briefs/);
-    assert.match(match[2], /cli-decisions\.mjs" list/);
+  it('orients with handoff read and one orient call only', () => {
+    assert.match(match[2], /cli-hierarchy\.mjs" handoff read --role planner/);
+    assert.match(match[2], /cli-hierarchy\.mjs" orient --role planner/);
+    for (const old of ['" status', '" brief-status', 'cli-dispatch.mjs" peek', 'digest-status']) {
+      assert.ok(!match[2].includes(old), old);
+    }
+    assert.doesNotMatch(match[2], /cli-decisions\.mjs" list/);
+  });
+
+  it('is at least 40% shorter than before the orient call (11327 bytes)', () => {
+    assert.ok(Buffer.byteLength(raw) <= 11327 * 0.6, `${Buffer.byteLength(raw)} bytes`);
+  });
+
+  it('points to the reference page for filing and rotation', () => {
+    assert.match(match[2], /docs\/operations\/cli-hierarchy\.md/);
+    assert.doesNotMatch(match[2], /cli-file\.mjs" task/);
   });
 
   it('describes the hand-off flow', () => {
     assert.match(match[2], /cli-hierarchy\.mjs" brief --tasks/);
     assert.match(match[2], /--notify/);
+  });
+
+  it('keeps the control-word rule and the Five-step review pointer', () => {
+    assert.match(match[2], /bare `rotate` \(or other control word\)/);
+    assert.match(match[2], /Five-step review \(requirements first\)/);
   });
 
   it('states the unit of work and the hand-off-then-clear rule', () => {
@@ -53,8 +70,7 @@ describe('planner command', () => {
     );
   });
 
-  it('prints brief progress with brief-status instead of a shell loop', () => {
-    assert.match(match[2], /cli-hierarchy\.mjs" brief-status/);
+  it('has no shell loop over verdict files', () => {
     assert.doesNotMatch(match[2], /while IFS= read -r id/);
     assert.doesNotMatch(match[2], /verdict\.json/);
   });
@@ -72,8 +88,7 @@ describe('planner decision authority', () => {
     assert.match(match[2], /relayed chat message alone is never authority/);
   });
 
-  it('documents the operator digest and keeps the Open Questions rule', () => {
-    assert.match(match[2], /cli-decisions\.mjs" operator-digest/);
+  it('keeps the Open Questions rule', () => {
     assert.match(match[2], /The\s+Open Questions rule above is unchanged/);
   });
 });
@@ -87,29 +102,21 @@ describe('planner authority is a record on main', () => {
 
 describe('planner peer binding', () => {
   it('addresses only sessions in its own roster', () => {
-    assert.match(
-      match[2],
-      /Address roster names, or reply to the `from` address of a message you received; never a name\s+from memory or convention/,
-    );
-    assert.match(match[2], /mistake guard, not authentication/);
+    assert.match(match[2], /Own roster only/);
+    assert.match(match[2], /roster names or the `from` address of a message you received/);
   });
 
-  it('checks the repository against its roster before printing it', () => {
+  it('checks the repository against its roster before orienting', () => {
     assert.match(match[2], /cli-hierarchy\.mjs" check-repo/);
-    assert.ok(match[2].indexOf('check-repo') < match[2].indexOf('cli-hierarchy.mjs" status'));
+    assert.ok(match[2].indexOf('check-repo') < match[2].indexOf('cli-hierarchy.mjs" orient'));
   });
 });
 
 describe('planner context ceiling', () => {
-  it('keeps the handoff through the CLI and rotates through the hooks module at 150k tokens', () => {
+  it('keeps the handoff through the CLI and points at the reference page for rotation', () => {
     assert.match(match[2], /## Context and handoff/);
-    assert.match(match[2], /150k tokens/);
     assert.match(match[2], /handoff write --role planner/);
-    assert.match(match[2], /hierarchy hooks module/);
+    assert.match(match[2], /Planner session reference/);
     assert.doesNotMatch(match[2], /auto-clear|LAST_MESSAGE/);
-  });
-
-  it('points at the roster send wrapper instead of restating the rule', () => {
-    assert.match(match[2], /cli-hierarchy\.mjs" send --to/);
   });
 });

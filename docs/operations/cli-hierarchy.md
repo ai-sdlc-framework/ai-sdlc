@@ -631,6 +631,14 @@ cli-hierarchy sweep-worktrees [--dry-run]
 `--dry-run` lists what would go and removes nothing. Prints one line per worktree with its
 disposition and a total. Branches are never deleted. Exit `0`, or `1` when a removal failed.
 
+### `orient`
+
+One budgeted orientation for a role (AISDLC-1546): the planner's `status`, `brief-status`, dispatch peek, design decisions and digest steps in one call of at most 8,000 characters. See "Orientation" in the Planner session reference.
+
+```bash
+cli-hierarchy orient --role planner
+```
+
 ### `brief-status`
 
 Print each unfinished brief under `<board-dir>/briefs/` with how many of its tasks hold a verdict in
@@ -3412,6 +3420,10 @@ The executor hooks module consumes every `enqueue` and `rotate` wake from operat
 
 `ai-sdlc-plugin/commands/planner.md` carries only the steps and commands; the prose it used to hold lives here.
 
+- **Orientation (AISDLC-1546).** `cli-hierarchy orient --role planner` replaces `status`, `brief-status`, `cli-dispatch peek`, `cli-decisions list --route design`, `operator-digest` and `digest-status` at start-up. It prints a roster and a board count line, every `held for planner` line (never cut), health lines only for an unhealthy scheduler, dispatch module, webhook, budget or a finished-not-stopped executor, the open PR count with only the PRs needing action (owner planner, operator or unowned, a failed action or a merge refusal), the open decision count with the open design decisions, the digest status and the brief count with work outstanding. Output stays under 8,000 characters; past that the lowest-priority sections lose trailing lines and a `truncated:` line names the section and the command that lists it. Run `handoff read` first; `orient` never repeats it.
+- **Filing.** File every backlog task and decision record with `cli-file`, never by hand: `cli-file task "<scratchpad>/<id> - title.md" --pr`; `cli-decisions add --summary "..." --scope "..." --option a:"..." --option b:"..." --file --pr`; then the `answer` subcommand of `cli-decisions` with `DEC-NNNN <option> --file --pr`; `cli-file rebase <id> --pr`.
+- **Outward posts and asks.** Record a post with `handoff note --role planner --kind filed|commented|opened|closed|sent --url <url> --summary "<text>"`. An unanswered question is `--kind asked --ref <key> --summary "<question>"` (key: a draft path or `DEC-NNNN`), closed by `--kind settled --ref <key>` or `--kind dropped --ref <key> --summary "<why>"`; open asks print under `## Pending asks`. Check a send target with `cli-hierarchy send --to <name>` (delivers nothing, exits 1).
+- **Rotation and the handoff routine.** The hooks module rotates the planner past 150k tokens: it submits the handoff routine as a best-effort prompt, bounded to one turn or 5 minutes, then runs `handoff write` itself and clears. A `rotate` request comes only from operator-dispatch through `$.session.send` and is consumed by the module. The routine (also triggered by the word "handoff" or a "Context is at N%" warning): run `handoff write`, edit outside the markers with ONE `## RESUME HERE` block at the end (open rulings, owed items, pending operator asks with the absolute path of each scratchpad draft, next free task and decision ids, scheduled jobs, what each peer waits on), check `## Pending asks` against what you still wait on, then confirm `Handoff written: <path>. Safe to /clear.` When `handoff read` prints `## STALE HANDOFF`, run the recall command it names (`cli-hierarchy transcript recall --role planner --name <n> --previous`), read the digest, then `handoff write` with a fresh `## RESUME HERE`.
 - **Rotation.** After a rotation the hierarchy hooks module runs the command with `last-reply: <your last reply before the clear>`. Print that text verbatim first, labelled `Last reply before the clear:`, so the operator can read it. It is display only and never outranks the handoff; the stored reply is shown to the operator and nothing more, and outward state it mentions (issues, PRs, comments) is verified at the source before it is proposed as remaining work.
 - **Open Questions.** The planner resolves a class (a) or (b) one through `decision-rubric` in autonomous mode with a passing evidence ledger, recorded as a decision and shown in the operator digest (DEC-0468); a class (c) one goes to the operator. Developer and executor sessions never write a `Resolution:` marker: they escalate to the planner. Never decide one inline because the answer looks obvious.
 - **Decision authority.** A record in the catalog on `main` (not one in an unmerged PR) is sufficient authority for the other sessions for classes (a) and (b); class (c) stays operator-only (legal and licensing, money, accounts and credentials, actions only the operator's identity can perform). When no operator is present, decide through `decision-rubric` in autonomous mode and record the result with `cli-decisions add` plus `answer` (class (a)), or `--timebox` and `--autonomous-fallback` (class (b)). Guardrails and hooks are never bypassed; a missing sanctioned path is filed as a task. Protocol: `docs/operations/decision-authority.md`.
