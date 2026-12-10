@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runHierarchyCli } from '../cli/hierarchy.js';
+import { writeLanding } from './reconcile.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   formatOrientation,
@@ -49,7 +50,6 @@ function healthy(): StatusResult {
 function input(over: Partial<OrientInput> = {}): OrientInput {
   return {
     status: healthy(),
-    nowMs: 0,
     prs: [],
     decisions: [],
     digestLine: null,
@@ -134,7 +134,7 @@ describe('orient --role planner', () => {
       lane: 'task',
       action: 'route-to-planner',
       reason: 'r'.repeat(300),
-      owner: 'planner',
+      owner: ['planner', 'operator', 'unowned', 'executor'][i % 4]!,
     }));
     const decisions = Array.from({ length: 400 }, (_, i) => ({
       id: `DEC-${i}`,
@@ -154,6 +154,155 @@ describe('orient --role planner', () => {
     s.routedToPlanner = [{ pr: 1, waitMs: 0, reason: 'x'.repeat(100) }];
     const lines = formatOrientation(input({ status: s }), 50);
     expect(lines[0]).toContain('held for planner: PR #1');
+  });
+
+  it.each([
+    [
+      'webhook',
+      (s: StatusResult) => {
+        s.webhookHealth = { class: 'degraded', signals: {} } as never;
+        s.webhook = { state: 'down', reason: 'port collision' } as never;
+      },
+      'webhook',
+    ],
+    [
+      'HOLD',
+      (s: StatusResult) => {
+        s.hold = { by: 'planner', since: 'x', reason: 'pause drain' };
+      },
+      'HOLD by planner: pause drain',
+    ],
+    [
+      'budget',
+      (s: StatusResult) => {
+        s.budget = { at: 'x', overridden: true };
+      },
+      'BUDGET',
+    ],
+    [
+      'modelFallback',
+      (s: StatusResult) => {
+        s.modelFallback = 'model fallback active';
+      },
+      'model fallback active',
+    ],
+    [
+      'drainStall',
+      (s: StatusResult) => {
+        s.drainStall = {
+          stage: 'claim',
+          since: 'x',
+          openedAt: 'x',
+          eligible: 4,
+          idleExecutors: [],
+        } as never;
+      },
+      'drain-stall: stage claim, 4 eligible queued',
+    ],
+    [
+      'stuck',
+      (s: StatusResult) => {
+        s.stuck = [{ pr: 7, taskId: 'AISDLC-7', cause: 'no verdict', ageMinutes: 90 }] as never;
+      },
+      'stuck: PR #7 (AISDLC-7) no verdict, age 90m',
+    ],
+    [
+      'kpiBreaches',
+      (s: StatusResult) => {
+        s.kpiBreaches = ['KPI merge-rate breached'];
+      },
+      'KPI merge-rate breached',
+    ],
+    [
+      'scheduler off',
+      (s: StatusResult) => {
+        s.scheduler = { state: 'off' };
+      },
+      'scheduler: off',
+    ],
+  ])('prints the %s line only when unhealthy', (_name, mutate, expected) => {
+    const s = healthy();
+    mutate(s);
+    expect(formatOrientation(input({ status: s })).join('\n')).toContain(expected);
+  });
+
+  it('prints a held wait of an hour or more and clips a long reason', () => {
+    const s = healthy();
+    s.routedToPlanner = [{ pr: 9, waitMs: 3_900_000, reason: 'w '.repeat(300) }];
+    const line = formatOrientation(input({ status: s }))[0]!;
+    expect(line).toContain('waiting 1h5m');
+    expect(line.length).toBeLessThan(300);
+  });
+
+  it('names every omitted section in the truncated note', () => {
+    const decisions = Array.from({ length: 5 }, (_, i) => ({
+      id: `DEC-${i}`,
+      lifecycle: 'open',
+      summary: 'd'.repeat(80),
+    }));
+    const lines = formatOrientation(
+      input({
+        decisions,
+        digestLine: '1 delivered',
+        briefs: [{ file: 'a.md', done: 0, total: 1 }],
+      }),
+      600,
+    );
+    const text = lines.join('\n');
+    expect(text.length).toBeLessThanOrEqual(600);
+    const notes = lines.filter((l) => l.startsWith('truncated: '));
+    expect(notes.some((n) => n.includes('decisions'))).toBe(true);
+    expect(notes.some((n) => n.includes('digest'))).toBe(true);
+    expect(notes.some((n) => n.includes('briefs'))).toBe(true);
+  });
+
+  it('prints a non-empty landing board through the CLI', async () => {
+    const boardDir = mkdtempSync(path.join(os.tmpdir(), 'orient-'));
+    dirs.push(boardDir);
+    writeLanding(boardDir, {
+      pr: 42,
+      kind: 'task',
+      history: [],
+      owner: 'planner',
+      state: 'open',
+      action: 'route-to-planner',
+    } as never);
+    writeLanding(boardDir, {
+      pr: 43,
+      kind: 'task',
+      history: [],
+      owner: 'executor',
+      state: 'open',
+      action: 'wait',
+    } as never);
+    writeLanding(boardDir, {
+      pr: 44,
+      kind: 'task',
+      history: [],
+      owner: 'planner',
+      state: 'merged',
+      action: 'none',
+      landed: 'x',
+    } as never);
+    const out: string[] = [];
+    const deps = {
+      boardDir,
+      cwd: boardDir,
+      env: {},
+      resolveRoot: (c: string) => c,
+      run: () => ({ status: 1, stdout: '', stderr: '' }),
+      registryDir: path.join(boardDir, 'sessions'),
+      resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 4 }),
+      loadPolicy: () => ({ forcePushMode: 'lease' as const, operational: [] }),
+      now: () => new Date('2026-01-01T00:00:00.000Z'),
+      log: (l: string) => out.push(l),
+    };
+    expect(await runHierarchyCli(['orient', '--role', 'planner'], deps)).toBe(0);
+    const text = out.join('\n');
+    expect(text).toContain('open PRs: 2, 1 need action');
+    expect(text).toContain('held for planner: PR #42');
+    expect(text).not.toContain('#43');
+    expect(text).not.toContain('#44');
   });
 
   it('runs through the CLI and rejects another role', async () => {

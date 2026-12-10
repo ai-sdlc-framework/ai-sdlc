@@ -44,6 +44,11 @@ describe('planner command', () => {
     assert.match(match[2], /--notify/);
   });
 
+  it('keeps the control-word rule and the Five-step review pointer', () => {
+    assert.match(match[2], /bare `rotate` \(or other control word\)/);
+    assert.match(match[2], /Five-step review \(requirements first\)/);
+  });
+
   it('states the unit of work and the hand-off-then-clear rule', () => {
     assert.match(match[2], /one RFC or one brief; hand it off, then `\/clear`/);
   });

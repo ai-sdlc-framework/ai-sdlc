@@ -135,7 +135,7 @@ import {
 import { heldPlannerRouteCount, listLanding } from '../hierarchy/reconcile.js';
 import { formatOrientation } from '../hierarchy/orient.js';
 import { rowFromRecord } from '../hierarchy/pr-rows.js';
-import { listDecisions } from '../decisions/projection.js';
+import { isSettledLifecycle, listDecisions } from '../decisions/projection.js';
 import { digestReviewLine } from '../decisions/digest-delivery.js';
 import { notifyEscalation, writeEscalationFile } from '../hierarchy/escalation-file.js';
 import {
@@ -1283,9 +1283,7 @@ export async function runHierarchyCli(
           });
         const decisions = isDecisionCatalogEnabled()
           ? listDecisions({ workDir: deps.cwd })
-              .decisions.filter(
-                (d) => d.status.lifecycle !== 'answered' && d.status.lifecycle !== 'superseded',
-              )
+              .decisions.filter((d) => !isSettledLifecycle(d.status.lifecycle))
               .map((d) => ({
                 id: d.metadata.id,
                 lifecycle: d.status.lifecycle,
@@ -1296,7 +1294,6 @@ export async function runHierarchyCli(
         const digestLine = isDecisionCatalogEnabled() ? digestReviewLine(deps.cwd) : null;
         for (const line of formatOrientation({
           status,
-          nowMs: deps.now().getTime(),
           prs,
           decisions,
           digestLine,

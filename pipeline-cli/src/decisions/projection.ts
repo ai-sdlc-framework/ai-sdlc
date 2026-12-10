@@ -374,6 +374,11 @@ export function projectDecision(decisionId: string, opts: ReadEventsOpts = {}): 
   return decisions.get(decisionId) ?? null;
 }
 
+/** A decision nobody needs to answer any more (AISDLC-1545): `list` and `orient` hide these. */
+export function isSettledLifecycle(lifecycle: string): boolean {
+  return lifecycle === 'answered' || lifecycle === 'superseded';
+}
+
 /**
  * Convenience: list every projected decision sorted by `metadata.created`
  * ascending (oldest first). `cli-decisions list` uses this directly.

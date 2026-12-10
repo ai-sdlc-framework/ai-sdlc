@@ -72,6 +72,7 @@ import {
   isNotebookSummariesEnabled,
   isStageCAutoApplyEligible,
   listDecisions,
+  isSettledLifecycle,
   loadDecisionsConfig,
   makeAutoExpiredEvent,
   makeDecisionOpenedEvent,
@@ -322,10 +323,6 @@ function formatTimeboxBadge(decision: Decision, now: Date = new Date()): string 
   if (days > 0) return `${sign}${days}d ${hours}h`;
   if (hours > 0) return `${sign}${hours}h ${mins}m`;
   return `${sign}${mins}m`;
-}
-
-function isSettledLifecycle(lifecycle: string): boolean {
-  return lifecycle === 'answered' || lifecycle === 'superseded';
 }
 
 function renderListTable(decisions: Decision[]): string {

@@ -12,15 +12,12 @@ import { formatBudget } from './budget.js';
 import { formatSchedulerStatus } from './reconcile-scheduler.js';
 import { formatModuleHealth } from './module-health.js';
 import { formatWebhookForeign, formatWebhookStatus } from './webhook.js';
-import { formatAge, type StatusResult } from './status.js';
+import type { StatusResult } from './status.js';
 import type { BriefProgress } from './brief-status.js';
 import type { PrRow } from './pr-rows.js';
 
 /** Output ceiling in characters (about 2k tokens). */
 export const ORIENT_BUDGET_CHARS = 8000;
-
-/** Characters kept free for the truncation notes. */
-const NOTE_RESERVE = 400;
 
 /** Owners whose PRs wait for a person; anything else is a lane working on it. */
 const WAITING_OWNERS = new Set(['planner', 'operator', 'unowned']);
@@ -36,7 +33,6 @@ export interface OrientDecision {
 
 export interface OrientInput {
   status: StatusResult;
-  nowMs: number;
   /** One row per open PR (merge refusal text already folded into `reason`). */
   prs: PrRow[];
   /** Every decision not yet settled. */
@@ -63,6 +59,16 @@ function clip(text: string, max: number): string {
   return one.length > max ? `${one.slice(0, max - 3)}...` : one;
 }
 
+function truncationNote(sec: Section, omitted: number): string {
+  return `truncated: ${sec.name} (${omitted} line(s) omitted; run \`${sec.more}\`)`;
+}
+
+/** Wait time as `Nm` or `NhMm`. */
+function formatWait(ms: number): string {
+  const min = Math.max(0, Math.floor(ms / 60_000));
+  return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60}m`;
+}
+
 function countBy<T>(items: readonly T[], key: (t: T) => string): string {
   const m = new Map<string, number>();
   for (const i of items) m.set(key(i), (m.get(key(i)) ?? 0) + 1);
@@ -70,8 +76,10 @@ function countBy<T>(items: readonly T[], key: (t: T) => string): string {
 }
 
 /** The unhealthy parts; a healthy one contributes nothing. */
-export function healthLines(s: StatusResult, nowMs: number): string[] {
+export function healthLines(s: StatusResult): string[] {
   const out: string[] = [];
+  // `off` is abnormal: a planner session only exists while the scheduler runs, so a missing
+  // scheduler means nothing reconciles PRs or relaunches executors until it is restarted.
   if (s.scheduler.state === 'off' || s.scheduler.stalled) {
     out.push(formatSchedulerStatus(s.scheduler));
   }
@@ -111,16 +119,14 @@ export function healthLines(s: StatusResult, nowMs: number): string[] {
     out.push(`stuck: PR #${st.pr} (${st.taskId}) ${st.cause}, age ${st.ageMinutes}m`);
   }
   out.push(...(s.kpiBreaches ?? []));
-  void nowMs;
   return out;
 }
 
 /** The orientation as sections, highest priority first (the first one is never cut). */
 export function orientSections(input: OrientInput): { held: string[]; sections: Section[] } {
-  const { status: s, nowMs } = input;
+  const { status: s } = input;
   const held = (s.routedToPlanner ?? []).map(
-    (r) =>
-      `held for planner: PR #${r.pr} waiting ${formatAge(new Date(0).toISOString(), r.waitMs)} (${r.reason})`,
+    (r) => `held for planner: PR #${r.pr} waiting ${formatWait(r.waitMs)} (${clip(r.reason, 200)})`,
   );
   const heldPrs = new Set((s.routedToPlanner ?? []).map((r) => r.pr));
   const board = s.board;
@@ -132,7 +138,7 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
     `board: ${board.queued} queued, ${board.inflight} inflight, ${board.done} done, ${board.failed} failed`,
   ];
 
-  const health = healthLines(s, nowMs);
+  const health = healthLines(s);
 
   const needing = input.prs.filter((r) => prNeedsAction(r) && !heldPrs.has(r.pr));
   const prLines = [
@@ -193,7 +199,9 @@ export function formatOrientation(
   const { held, sections } = orientSections(input);
   const out: string[] = [...held];
   let used = out.join('\n').length;
-  const limit = budget - NOTE_RESERVE;
+  // Room for a note on every section, sized for the largest possible omitted count, so the
+  // ceiling holds whichever sections end up cut.
+  const limit = budget - sections.reduce((n, sec) => n + truncationNote(sec, 99_999).length + 1, 0);
   const notes: string[] = [];
   let full = false;
   for (const sec of sections) {
@@ -211,7 +219,7 @@ export function formatOrientation(
     }
     out.push(...kept);
     if (omitted > 0) {
-      notes.push(`truncated: ${sec.name} (${omitted} line(s) omitted; run \`${sec.more}\`)`);
+      notes.push(truncationNote(sec, omitted));
     }
   }
   return [...out, ...notes];
