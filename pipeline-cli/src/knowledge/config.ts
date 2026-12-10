@@ -179,10 +179,13 @@ export function loadKnowledgeConfig(projectRoot: string): KnowledgeConfig {
 
 export const DEFAULT_RETRIEVAL_ADAPTER = 'sqlite';
 export const DEFAULT_RETRIEVAL_INDEX_PATH = '.ai-sdlc/context-index.db';
+export const DEFAULT_RETRIEVAL_EMBEDDER = 'local-hashed';
 
 export interface RetrievalConfig {
   adapter: string;
   indexPath: string;
+  /** Embedder name (AISDLC-1539.8); `local-hashed` unless set. */
+  embedder: string;
 }
 
 /** Reads `retrieval.adapter` and `retrieval.indexPath` (RFC-0053 Configuration), override merged. */
@@ -190,6 +193,7 @@ export function loadRetrievalConfig(projectRoot: string): RetrievalConfig {
   const config: RetrievalConfig = {
     adapter: DEFAULT_RETRIEVAL_ADAPTER,
     indexPath: DEFAULT_RETRIEVAL_INDEX_PATH,
+    embedder: DEFAULT_RETRIEVAL_EMBEDDER,
   };
   const { doc } = loadContextDocument(projectRoot);
   const retrieval = (doc as { retrieval?: Record<string, unknown> } | null)?.retrieval;
@@ -199,6 +203,9 @@ export function loadRetrievalConfig(projectRoot: string): RetrievalConfig {
   }
   if (typeof retrieval.indexPath === 'string' && retrieval.indexPath !== '') {
     config.indexPath = retrieval.indexPath;
+  }
+  if (typeof retrieval.embedder === 'string' && retrieval.embedder !== '') {
+    config.embedder = retrieval.embedder;
   }
   return config;
 }

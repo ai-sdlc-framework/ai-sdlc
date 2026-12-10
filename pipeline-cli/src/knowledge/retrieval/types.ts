@@ -37,6 +37,31 @@ export interface QueryHit {
   tokens: number;
 }
 
+export type RelationDirection = 'out' | 'in' | 'both';
+
+export interface RelatedOptions {
+  depth?: number;
+  /** Relation types to follow; empty or unset follows every type. */
+  types?: readonly string[];
+  direction?: RelationDirection;
+}
+
+/** One reached entry: `from` --`type`--> `id` when direction is out, `id` --`type`--> `from` when in. */
+export interface RelatedHit {
+  id: string;
+  type: string;
+  depth: number;
+  from: string;
+  direction: 'out' | 'in';
+}
+
+/** A stored edge in local `src,type,dst` shape. */
+export interface GraphEdge {
+  src: string;
+  type: string;
+  dst: string;
+}
+
 export interface RetrievalIndex {
   readonly kind: string;
   /** Replace the index contents with the given entries (rebuild from source of truth). */
@@ -44,6 +69,10 @@ export interface RetrievalIndex {
   query(text: string, opts?: QueryOptions): Promise<QueryHit[]>;
   /** Ids reachable from `id` over typed edges, up to `depth` hops (recursive CTE). */
   related(id: string, depth?: number): string[];
+  /** Typed walk from `id`: each reached entry with the edge that first reached it. */
+  relatedEdges(id: string, opts?: RelatedOptions): RelatedHit[];
+  /** Edges whose two ends are both in `ids`, optionally filtered by relation type. */
+  edgesAmong(ids: ReadonlySet<string>, types?: readonly string[]): GraphEdge[];
   close(): void;
 }
 

@@ -92,7 +92,11 @@ describe('loadKnowledgeConfig with context.local.yaml (AISDLC-1497)', () => {
   it('merges the retrieval block too', () => {
     committed('retrieval:\n  adapter: sqlite\n  indexPath: a.db\n');
     local('retrieval:\n  indexPath: b.db\n');
-    expect(loadRetrievalConfig(dir)).toEqual({ adapter: 'sqlite', indexPath: 'b.db' });
+    expect(loadRetrievalConfig(dir)).toEqual({
+      adapter: 'sqlite',
+      indexPath: 'b.db',
+      embedder: 'local-hashed',
+    });
   });
 });
 

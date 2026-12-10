@@ -1,5 +1,5 @@
 /** Glue between config, the entries on disk, the adapter registry and the session ledger. */
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { readDataRoomEntries } from '../data-room.js';
 import { loadKnowledgeConfig, loadRetrievalConfig } from '../config.js';
@@ -19,8 +19,17 @@ import {
   recordLoaded,
   resetLedger,
 } from './ledger.js';
+import { resolveEmbedder } from './embedder.js';
 import { createRetrievalIndex } from './registry.js';
-import { loadKey, type Embedder, type QueryHit, type QueryOptions } from './types.js';
+import {
+  loadKey,
+  type Embedder,
+  type GraphEdge,
+  type QueryHit,
+  type QueryOptions,
+  type RelatedHit,
+  type RelatedOptions,
+} from './types.js';
 
 function abs(root: string, p: string): string {
   return isAbsolute(p) ? p : join(root, p);
@@ -30,7 +39,8 @@ function open(projectRoot: string, embedder?: Embedder) {
   const cfg = loadRetrievalConfig(projectRoot);
   const indexPath = abs(projectRoot, cfg.indexPath);
   // Resolve the adapter first so an unimplemented kind fails before touching disk.
-  return { index: createRetrievalIndex(cfg.adapter, { indexPath, embedder }), indexPath };
+  const chosen = embedder ?? resolveEmbedder(cfg.embedder);
+  return { index: createRetrievalIndex(cfg.adapter, { indexPath, embedder: chosen }), indexPath };
 }
 
 /** Rebuild the index file from the entries in both knowledge roots. Returns entry count. */
@@ -44,6 +54,7 @@ export async function rebuildIndex(projectRoot: string, embedder?: Embedder): Pr
   const indexPath = abs(projectRoot, cfg.indexPath);
   // Non-sqlite kinds throw here (enterprise: declared, not implemented) before any file is touched.
   if (cfg.adapter !== 'sqlite') createRetrievalIndex(cfg.adapter, { indexPath, embedder });
+  if (!embedder) resolveEmbedder(cfg.embedder);
   for (const suffix of ['', '-wal', '-shm']) rmSync(`${indexPath}${suffix}`, { force: true });
   const fresh = open(projectRoot, embedder).index;
   try {
@@ -145,4 +156,102 @@ export function compactSession(
     const value = values.get(row.id);
     return text.includes(row.id.toLowerCase()) || (!!value && text.includes(value));
   });
+}
+
+export class RetrievalBackendError extends Error {}
+
+/** Backends whose entries the local retrieval index serves for `related` and `graph`. */
+const INDEX_BACKENDS: readonly string[] = ['files'];
+
+/** Refuse, naming the backend, when it does not serve the local retrieval index. */
+export function assertIndexBackend(projectRoot: string, command: string): void {
+  const { backend } = loadKnowledgeConfig(projectRoot);
+  if (INDEX_BACKENDS.includes(backend)) return;
+  throw new RetrievalBackendError(
+    `cli-context ${command} is not available on the '${backend}' backend: it reads the local retrieval index, which only the ${INDEX_BACKENDS.map((b) => `'${b}'`).join(', ')} backend serves`,
+  );
+}
+
+function openReady(projectRoot: string, embedder?: Embedder) {
+  // Opening a sqlite file creates it, so check first: a missing index is an error, not an empty graph.
+  if (!existsSync(abs(projectRoot, loadRetrievalConfig(projectRoot).indexPath))) {
+    throw new Error('retrieval index not found; build it with: cli-context index');
+  }
+  return open(projectRoot, embedder).index;
+}
+
+export function relatedEntries(
+  projectRoot: string,
+  id: string,
+  opts: RelatedOptions = {},
+  embedder?: Embedder,
+): RelatedHit[] {
+  assertIndexBackend(projectRoot, 'related');
+  const index = openReady(projectRoot, embedder);
+  try {
+    return index.relatedEdges(id, opts);
+  } finally {
+    index.close();
+  }
+}
+
+export interface GraphSelection {
+  id?: string;
+  depth?: number;
+  trunk?: string;
+  type?: string;
+  /** Relation types kept; empty keeps all. */
+  relations?: readonly string[];
+}
+
+export interface Graph {
+  nodes: string[];
+  edges: GraphEdge[];
+}
+
+export function buildGraph(projectRoot: string, sel: GraphSelection, embedder?: Embedder): Graph {
+  assertIndexBackend(projectRoot, 'graph');
+  const index = openReady(projectRoot, embedder);
+  try {
+    const nodes = new Set<string>();
+    if (sel.id) {
+      nodes.add(sel.id);
+      for (const h of index.relatedEdges(sel.id, {
+        depth: sel.depth,
+        types: sel.relations,
+        direction: 'both',
+      })) {
+        nodes.add(h.id);
+      }
+    } else {
+      const k = loadKnowledgeConfig(projectRoot);
+      const entries = toEntries(openKnowledgeStore(k, projectRoot).list('all'));
+      for (const e of entries) {
+        if (e.superseded) continue;
+        if (sel.trunk && e.trunk !== sel.trunk) continue;
+        if (sel.type && e.type !== sel.type) continue;
+        nodes.add(e.id);
+      }
+    }
+    return { nodes: [...nodes].sort(), edges: index.edgesAmong(nodes, sel.relations) };
+  } finally {
+    index.close();
+  }
+}
+
+const q = (s: string): string => `"${s.replace(/"/g, '\\"')}"`;
+const mermaidId = (s: string): string => `n_${s.replace(/[^A-Za-z0-9_]/g, '_')}`;
+
+export function renderGraph(g: Graph, format: 'mermaid' | 'dot' | 'json'): string {
+  if (format === 'json') return JSON.stringify(g, null, 2);
+  if (format === 'dot') {
+    const lines = ['digraph knowledge {', ...g.nodes.map((n) => `  ${q(n)};`)];
+    for (const e of g.edges) lines.push(`  ${q(e.src)} -> ${q(e.dst)} [label=${q(e.type)}];`);
+    return [...lines, '}'].join('\n');
+  }
+  const lines = ['graph LR', ...g.nodes.map((n) => `  ${mermaidId(n)}[${q(n)}]`)];
+  for (const e of g.edges) {
+    lines.push(`  ${mermaidId(e.src)} -->|${e.type.replace(/[|"]/g, '')}| ${mermaidId(e.dst)}`);
+  }
+  return lines.join('\n');
 }
