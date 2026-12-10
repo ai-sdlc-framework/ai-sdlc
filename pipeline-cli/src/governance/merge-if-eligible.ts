@@ -343,7 +343,126 @@ export const FIRST_PR_RULE =
   'that adds .ai-sdlc/ is merged by a person; every later pull request goes through ' +
   'cli-merge-if-eligible.';
 
-export type SourceKind = 'backlog' | 'gh-issue' | 'release' | 'decisions-sync' | 'docs' | 'deps';
+export type SourceKind =
+  'backlog' | 'gh-issue' | 'release' | 'decisions-sync' | 'docs' | 'deps' | 'envelope';
+
+/**
+ * AISDLC-1548 (DEC-0475): the MCP envelope lane. `release.yml` opens
+ * `ai-sdlc/mcp-envelope-<semver>` carrying exactly one file, the signed tarball envelope.
+ */
+export const ENVELOPE_HEAD_RE = /^ai-sdlc\/mcp-envelope-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+
+/**
+ * AISDLC-1548: refusal for an envelope PR whose diff is not exactly one added or modified
+ * `.ai-sdlc/attestations/mcp-server-<version>.dsse.json`, `<version>` being the branch's; `null` when it is.
+ */
+export function envelopePathRefusal(
+  headRefName: string,
+  files: Array<{ path: string; previousPath?: string; deleted?: boolean }>,
+): string | null {
+  const m = ENVELOPE_HEAD_RE.exec(headRefName);
+  if (!m) {
+    return `PR head branch is "${headRefName}" - envelope landing is limited to "ai-sdlc/mcp-envelope-<semver>"`;
+  }
+  const expected = `.ai-sdlc/attestations/mcp-server-${m[1]}.dsse.json`;
+  const only = files.length === 1 ? files[0]! : undefined;
+  if (!only || only.path !== expected || only.previousPath !== undefined || only.deleted) {
+    return `envelope PR must change exactly one file, ${expected}; it changes: ${files.map((f) => f.path).join(', ') || '(nothing)'}`;
+  }
+  return null;
+}
+
+/** AISDLC-1548: dependency manifest and lockfile basenames a deps follow-up commit may touch. */
+export const DEPS_FOLLOWUP_FILES: readonly string[] = [
+  'go.mod',
+  'go.sum',
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'Cargo.lock',
+  'poetry.lock',
+  'uv.lock',
+];
+
+/**
+ * AISDLC-1548 (DEC-0475): on the deps lane a head commit not authored by dependabot is accepted
+ * when every commit after the last dependabot commit is by an allow-listed login and touches
+ * only lockfiles/manifests. Returns a refusal naming the first offending commit and file, or `null`.
+ */
+async function depsFollowUpRefusal(args: {
+  prNumber: number;
+  repoSlug: string;
+  allowed: (login: string) => boolean;
+  runner: Runner;
+  cwd?: string;
+}): Promise<string | null> {
+  const { prNumber, repoSlug, runner, cwd } = args;
+  const listed = await runner(
+    'gh',
+    [
+      'api',
+      '--paginate',
+      `repos/${repoSlug}/pulls/${prNumber}/commits`,
+      '--jq',
+      '.[] | {sha: .sha, author: .author.login}',
+    ],
+    { cwd, allowFailure: true },
+  );
+  if (listed.code !== 0)
+    return 'could not list the PR commits from GitHub — refusing (fail-closed)';
+  let commits: Array<{ sha: string; author: string | null }>;
+  try {
+    commits = listed.stdout
+      .split('\n')
+      .filter((l) => l.trim() !== '')
+      .map((l) => {
+        const c = JSON.parse(l) as { sha?: unknown; author?: unknown };
+        if (typeof c.sha !== 'string') throw new Error('bad sha');
+        return { sha: c.sha, author: typeof c.author === 'string' ? c.author : null };
+      });
+  } catch {
+    return 'could not read the PR commits from GitHub — refusing (fail-closed)';
+  }
+  let lastBot = -1;
+  commits.forEach((c, i) => {
+    if (c.author !== null && isDepsLogin(c.author)) lastBot = i;
+  });
+  if (lastBot < 0) return 'the PR has no dependabot commit — refusing';
+  for (const c of commits.slice(lastBot + 1)) {
+    if (c.author === null) {
+      return `follow-up commit ${c.sha.slice(0, 12)} author is not linked to a GitHub account — refusing (cannot be determined)`;
+    }
+    if (!args.allowed(c.author)) {
+      return `follow-up commit ${c.sha.slice(0, 12)} author "${c.author}" is not on the spec.governance.mergeAuthors allow-list`;
+    }
+    const f = await runner(
+      'gh',
+      [
+        'api',
+        `repos/${repoSlug}/commits/${c.sha}`,
+        '--jq',
+        '[.files[] | .filename, (.previous_filename // empty)]',
+      ],
+      { cwd, allowFailure: true },
+    );
+    let names: unknown;
+    try {
+      names = f.code === 0 ? JSON.parse(f.stdout) : null;
+    } catch {
+      names = null;
+    }
+    if (!Array.isArray(names) || names.some((n) => typeof n !== 'string')) {
+      return `could not read the files of follow-up commit ${c.sha.slice(0, 12)} — refusing (fail-closed)`;
+    }
+    for (const n of names as string[]) {
+      const base = n.split('/').pop() ?? '';
+      if (!DEPS_FOLLOWUP_FILES.includes(base)) {
+        return `follow-up commit ${c.sha.slice(0, 12)} touches "${n}", which is not a dependency manifest or lockfile (${DEPS_FOLLOWUP_FILES.join(', ')})`;
+      }
+    }
+  }
+  return null;
+}
 
 /** AISDLC-1091: the dependabot lane: a `dependabot/*` head opened and committed by the bot. */
 export const DEPS_HEAD_PREFIX = 'dependabot/';
@@ -406,7 +525,8 @@ export function isTrustedSourceKind(sourceKind: SourceKind | undefined): boolean
     sourceKind === 'backlog' ||
     sourceKind === 'decisions-sync' ||
     sourceKind === 'docs' ||
-    sourceKind === 'deps'
+    sourceKind === 'deps' ||
+    sourceKind === 'envelope'
   );
 }
 
@@ -831,6 +951,8 @@ export async function evaluatePrTrust(args: {
   taskPrefix: string;
   /** AISDLC-895: `decisions-sync` swaps the backlog-task check for a head-branch check. */
   sourceKind?: SourceKind;
+  /** AISDLC-1548: the PR number; lets the deps lane inspect follow-up commits. */
+  prNumber?: number;
   /** Resolves the single main commit SHA all reads use (memoised by the caller). */
   mainSha: () => Promise<string | null>;
   runner: Runner;
@@ -858,6 +980,14 @@ export async function evaluatePrTrust(args: {
     }
   } else if (!allowed(pr.authorLogin)) {
     return `PR author "${pr.authorLogin}" is not on the spec.governance.mergeAuthors allow-list`;
+  }
+  if (args.sourceKind === 'envelope') {
+    // AISDLC-1548 (DEC-0475): author, fork and base are checked above; the diff shape replaces the
+    // task-file and head-commit-author checks (the release-bot email has no GitHub login).
+    return envelopePathRefusal(
+      pr.headRefName,
+      pr.files.map((f) => ({ path: f.path, deleted: f.changeType?.toUpperCase() === 'DELETED' })),
+    );
   }
   if (isDeps) {
     // The dependabot identity was checked above; the task and docs-lane checks do not apply.
@@ -898,6 +1028,15 @@ export async function evaluatePrTrust(args: {
   }
   const logins = await fetchCommitLogins(pr.headRefOid, args.repoSlug, args.runner, args.cwd);
   if (!logins) return 'could not read the head commit author from GitHub — refusing (fail-closed)';
+  if (isDeps && args.prNumber !== undefined && (!logins.author || !isDepsLogin(logins.author))) {
+    return depsFollowUpRefusal({
+      prNumber: args.prNumber,
+      repoSlug: args.repoSlug,
+      allowed,
+      runner: args.runner,
+      cwd: args.cwd,
+    });
+  }
   if (!logins.author) {
     return 'the head commit author is not linked to a GitHub account — refusing (cannot be determined)';
   }
@@ -1771,6 +1910,7 @@ export async function runMergeIfEligible(
     repoSlug: opts.repoSlug,
     taskPrefix,
     sourceKind: opts.sourceKind,
+    prNumber: opts.prNumber,
     mainSha,
     runner: opts.runner,
     cwd: opts.cwd,
@@ -1800,6 +1940,17 @@ export async function runMergeIfEligible(
   }
   if (opts.sourceKind === 'decisions-sync') {
     const pathRefusal = decisionsSyncPathRefusal(changed);
+    if (pathRefusal) return refuse(pathRefusal);
+  }
+  if (opts.sourceKind === 'envelope') {
+    const pathRefusal = envelopePathRefusal(
+      snapshot.headRefName,
+      changed.map((f) => ({
+        path: f.path,
+        ...(f.previousPath === undefined ? {} : { previousPath: f.previousPath }),
+        deleted: f.status === 'removed',
+      })),
+    );
     if (pathRefusal) return refuse(pathRefusal);
   }
   if (opts.sourceKind === 'docs') {

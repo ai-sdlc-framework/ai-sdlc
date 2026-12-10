@@ -475,7 +475,14 @@ function isMergeCli(token) {
   return /^cli-merge-if-eligible(?:\.(?:mjs|js|cjs|ts))?$/.test(token.split('/').pop());
 }
 
-const NON_RELEASE_KINDS = new Set(['backlog', 'gh-issue', 'decisions-sync', 'docs', 'deps']);
+const NON_RELEASE_KINDS = new Set([
+  'backlog',
+  'gh-issue',
+  'decisions-sync',
+  'docs',
+  'deps',
+  'envelope',
+]);
 
 /**
  * True unless every source-kind option after the merge CLI (pair and `=` forms,
