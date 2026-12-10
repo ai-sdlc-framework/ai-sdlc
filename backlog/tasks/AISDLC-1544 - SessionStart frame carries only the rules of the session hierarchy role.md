@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1544
 title: "SessionStart frame carries only the rules of the session's hierarchy role"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - fix
