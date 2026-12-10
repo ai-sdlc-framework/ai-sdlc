@@ -34,3 +34,4 @@ Hygiene pass for the context engine (RFC-0053). Adapted from the knowledge-hygie
 2. Compute freshness per entry; collect stale entries (below 0.3).
 3. Detect contradictions; raise up to 3 per rule 4 and 5.
 4. Print the report: contradictions raised (with DEC ids), deferred contradictions, questions to re-verify, and entry counts by band.
+5. Run the vocabulary report: `node "$PIPELINE_CLI_BIN/cli-context.mjs" vocab report --since <date one month back>`. It lists new types (origin, score, band), automatically created types later merged, renamed or removed, and merge candidates (type pairs whose distinctness is below the upper band). Include it in the report. **No band moves by itself**: the report changes nothing, and only the operator moves the bands in `ontology.yaml`.
