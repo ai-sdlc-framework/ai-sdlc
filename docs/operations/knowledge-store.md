@@ -68,6 +68,42 @@ load and validate as before. `proofKinds` stay plain names and never grow at run
 | `cli-context vocab alias <alias> [--on store\|<trunks\|entryTypes\|relations>:<name>]` | alias the store (default) or a term |
 | `cli-context vocab list` | print the effective vocabulary as JSON |
 
+### Proposals (AISDLC-1539.3)
+
+A writer whose data fits no type proposes one instead of adding it. The store scores the
+proposal by text comparison (no model call) and per-store bands decide.
+
+| Command | Effect |
+| --- | --- |
+| `cli-context vocab propose <name> --kind type\|relation\|trunk --definition <d> --example <e> [--entry <id>...] [--score <0-1>]` | propose a term |
+| `cli-context vocab proposals` | list proposals with status |
+| `cli-context vocab accept <proposal>` / `reject <proposal>` | a human decides a pending one |
+| `cli-context vocab rescore <proposal>` | recompute the score from the log and compare |
+
+- **Completeness:** no definition or no example is refused, with no score. A proof kind is
+  refused: `promotion.proofKinds` never grows at run time.
+- **Distinctness:** 1 minus the closest text match (name trigrams, name and definition
+  tokens) among existing types, aliases and pending proposals of the kind. A match of 0.4 or
+  more names the type to reuse (`reuse`).
+- **Demand:** half entries waiting (full at 5), half distinct writers (full at 3).
+- **Score** = weighted distinctness and demand, defaults 0.6 and 0.4.
+- **Band** on min(store score, proposer score): above `upper` (0.90) the term is created
+  through the add route with `origin=proposal`, the score and inputs; from `lower` (0.70) to
+  `upper` it is held as pending; below `lower` it is dropped with a log line. An upper of 1.0
+  sends every proposal to a human.
+
+Weights and bands are stored per store beside the vocabulary:
+
+```yaml
+proposals:
+  weights: { distinctness: 0.6, demand: 0.4 }
+  bands: { upper: 0.9, lower: 0.7 }
+```
+
+A pending proposal is created only by a human `accept`; no timebox, decision lapse or
+schedule creates it. Every proposal, its score, inputs and outcome is a `proposed` log event
+(decisions are `proposal-accepted` and `proposal-rejected`); `rescore` recomputes from it.
+
 Each command addresses the store of `--project-dir` as configured. A definition and an
 example are required; a missing one, a malformed or taken name, or an alias that already
 names a term is refused and nothing is written. On the files backend each change rewrites

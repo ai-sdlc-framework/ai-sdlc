@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import * as yaml from '../util/yaml.js';
 import { dump } from '../util/yaml.js';
+import { parseSettings, type ProposalSettings } from './proposals.js';
 
 /** What a vocabulary term can carry beyond its name (AISDLC-1539.2). All optional. */
 export interface VocabTerm {
@@ -36,6 +37,8 @@ export interface Ontology {
   aliases?: string[];
   /** Vocabulary version: the number of additions and aliases recorded; absent means 0. */
   version?: number;
+  /** Proposal scoring weights and bands for this store (AISDLC-1539.3). */
+  proposals?: ProposalSettings;
 }
 
 export const ONTOLOGY_FILE = 'ontology.yaml';
@@ -120,6 +123,11 @@ export function parseOntology(text: string): { ontology: Ontology; errors: strin
       ontology.version = obj.version as number;
     } else errors.push("ontology: 'version' must be a non-negative integer");
   }
+  if (obj.proposals !== undefined) {
+    const r = parseSettings(obj.proposals);
+    ontology.proposals = r.settings;
+    errors.push(...r.errors);
+  }
   return { ontology, errors };
 }
 
@@ -134,6 +142,7 @@ export function serializeOntology(o: Ontology): string {
   const doc: Record<string, unknown> = {};
   if (o.version !== undefined) doc.version = o.version;
   if (o.aliases && o.aliases.length > 0) doc.aliases = o.aliases;
+  if (o.proposals) doc.proposals = o.proposals;
   for (const key of LIST_KEYS) {
     doc[key] = o[key].map((name) => {
       const term = key === 'proofKinds' ? undefined : o.terms?.[key]?.[name];

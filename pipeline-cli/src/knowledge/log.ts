@@ -24,7 +24,10 @@ export type KnowledgeEventKind =
   | 'reingested'
   | 'excised'
   | 'vocab-added'
-  | 'alias-added';
+  | 'alias-added'
+  | 'proposed'
+  | 'proposal-accepted'
+  | 'proposal-rejected';
 
 export interface KnowledgeEvent {
   ts: string;

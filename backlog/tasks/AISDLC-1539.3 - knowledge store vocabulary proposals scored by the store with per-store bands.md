@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.3
 title: "Knowledge store: vocabulary proposals scored by the store, decided by per-store bands"
-status: To Do
+status: In Progress
 priority: medium
 parent_task_id: AISDLC-1539
 labels:
