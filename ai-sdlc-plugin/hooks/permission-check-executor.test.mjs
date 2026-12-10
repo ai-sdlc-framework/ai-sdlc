@@ -1,0 +1,183 @@
+/**
+ * Executor-role tests for the permission-check hook (AISDLC-1549).
+ * Run with: node --test ai-sdlc-plugin/hooks/permission-check-executor.test.mjs
+ */
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { analyzeRemoval, decideExecutorPrompt } from './lib/executor-permission.js';
+
+const hookScript = join(dirname(fileURLToPath(import.meta.url)), 'permission-check.js');
+let project;
+let worktree;
+
+before(() => {
+  // Outside the OS temp dir, so the temp-subdirectory allowance cannot cover the fixture.
+  project = join('/var/tmp', `perm-exec-${process.pid}`);
+  worktree = join(project, '.worktrees', 'aisdlc-1');
+  mkdirSync(join(project, '.ai-sdlc'), { recursive: true });
+  mkdirSync(worktree, { recursive: true });
+  writeFileSync(
+    join(project, '.ai-sdlc', 'agent-role.yaml'),
+    "role: coding-agent\nblockedActions:\n  - 'gh pr merge*'\n  - 'git merge*'\n",
+  );
+});
+after(() => rmSync(project, { recursive: true, force: true }));
+
+function run(payload, role = 'executor') {
+  // `null` means no role at all.
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: project };
+  delete env.AI_SDLC_HIERARCHY_ROLE;
+  delete env.AI_SDLC_ACTIVE_TASK_ID;
+  delete env.AI_SDLC_EXECUTOR_TASK;
+  if (role !== null) env.AI_SDLC_HIERARCHY_ROLE = role;
+  const out = execFileSync('node', [hookScript], {
+    input: JSON.stringify(payload),
+    encoding: 'utf-8',
+    env,
+    timeout: 5000,
+  }).trim();
+  return out ? JSON.parse(out).hookSpecificOutput : null;
+}
+const bash = (command, cwd = worktree) => ({ tool_name: 'Bash', tool_input: { command }, cwd });
+const REWRITE =
+  /rm targets must be explicit paths inside .* or a temp subdirectory, and a cd before rm must be joined with &&\. Rewrite the command\./;
+
+describe('executor rm rules', () => {
+  it('allows the 1539.7 shape', () => {
+    const r = run(bash('mkdir -p /tmp/q && cd /tmp/q && rm -rf * && echo done'));
+    assert.equal(r.permissionDecision, 'allow');
+    assert.equal(r.decision.behavior, 'allow');
+  });
+  it('allows a heredoc script before the rm', () => {
+    const cmd = `cat > /tmp/x.sh <<'EOF'\nrm -rf /\nEOF\nmkdir -p /tmp/q && cd /tmp/q && rm -rf *`;
+    assert.equal(run(bash(cmd)).permissionDecision, 'allow');
+  });
+  it('allows explicit paths inside the worktree', () => {
+    assert.equal(run(bash(`rm -rf ${worktree}/dist ./build`)).permissionDecision, 'allow');
+  });
+  it('denies rm -rf * in the worktree parent', () => {
+    const r = run(bash('rm -rf *', join(project, '.worktrees')));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('denies a cd not joined with &&', () => {
+    const r = run(bash('cd /tmp; rm -rf *'));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('denies the temp root glob', () => {
+    const r = run(bash('rm -rf /tmp/*'));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('denies rm -rf ~', () => {
+    const r = run(bash('rm -rf ~'));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('denies an unresolvable target', () => {
+    const r = run(bash('rm -rf "$X"'));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('denies a hidden rm (xargs, bash -c) and the worktree root itself', () => {
+    assert.equal(run(bash('ls | xargs rm -rf')).permissionDecision, 'deny');
+    assert.equal(run(bash(`bash -c "rm -rf /tmp/q/a"`)).permissionDecision, 'deny');
+    assert.equal(run(bash(`rm -rf ${worktree}`)).permissionDecision, 'deny');
+  });
+});
+
+describe('executor other prompts', () => {
+  it('denies any other request with the generic message and logs it', () => {
+    const r = run({
+      tool_name: 'WebFetch',
+      tool_input: { url: 'https://example.com' },
+      cwd: worktree,
+    });
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(
+      r.permissionDecisionReason,
+      /^Executor prompt auto-denied \(no human watches executor panes\): WebFetch .*Use a command that runs without a prompt, or report the step in the verdict notes\.$/,
+    );
+    const log = join(project, '.ai-sdlc', 'dispatch', 'audit', 'executor-permission.jsonl');
+    assert.ok(existsSync(log));
+    const last = JSON.parse(readFileSync(log, 'utf-8').trim().split('\n').pop());
+    assert.equal(last.decision, 'deny');
+    assert.equal(last.tool, 'WebFetch');
+    assert.equal(last.worktree, worktree);
+  });
+  it('denies AskUserQuestion pointing to the verdict notes', () => {
+    const r = run({ tool_name: 'AskUserQuestion', tool_input: { questions: [] }, cwd: worktree });
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, /verdict notes/);
+  });
+  it('keeps the existing gh pr merge deny', () => {
+    const r = run(bash('gh pr merge 9 --squash'));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, /Blocked by AI-SDLC governance/);
+  });
+  it('answers a payload with no command and no agent-role file', () => {
+    const r = run({ tool_name: 'Edit', tool_input: { file_path: '/x' }, cwd: worktree });
+    assert.equal(r.permissionDecision, 'deny');
+  });
+});
+
+describe('non-executor roles are unchanged', () => {
+  for (const role of [null, '', 'planner', 'operator-dispatch']) {
+    it(`gives no decision for rm and other tools (role ${role})`, () => {
+      assert.equal(run(bash('rm -rf /tmp/*'), role), null);
+      assert.equal(run({ tool_name: 'WebFetch', tool_input: {} }, role), null);
+    });
+    it(`still denies gh pr merge (role ${role})`, () => {
+      assert.equal(run(bash('gh pr merge 1'), role).permissionDecision, 'deny');
+    });
+  }
+});
+
+describe('lib parsing edges', () => {
+  const env = {
+    cwd: '/w/t',
+    worktree: '/w/t',
+    tempDirs: ['/tmp'],
+    scratch: '/scratch/s',
+    home: '/home/u',
+  };
+  it('returns null when no removal is present', () => {
+    assert.equal(analyzeRemoval('ls -la && echo hi', env), null);
+  });
+  it('handles quotes, escapes, operators and scratchpad', () => {
+    assert.equal(analyzeRemoval('rm -rf \'/scratch/s/a b\' "/scratch/s/c"', env).ok, true);
+    assert.equal(analyzeRemoval('rm -rf /scratch/s/a\\ b && true || false | cat &', env).ok, true);
+    assert.equal(analyzeRemoval('cd /tmp/q && rm -- -weird', env).ok, true);
+    assert.equal(analyzeRemoval('cd', env), null);
+    assert.equal(analyzeRemoval('cd && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd "$D" && rm -rf x', env).ok, false);
+    assert.equal(analyzeRemoval('cd a b && rm -rf x', env).ok, false);
+    assert.equal(analyzeRemoval('pushd /tmp/q && rm x', env).ok, false);
+    assert.equal(analyzeRemoval('rm', env).ok, false);
+    assert.equal(analyzeRemoval('rm -rf', env).ok, false);
+    assert.equal(analyzeRemoval('rm -rf ~x', env).ok, false);
+    assert.equal(analyzeRemoval('rm -rf $(pwd)', env).ok, false);
+    assert.equal(analyzeRemoval('(rm -rf /tmp/q/a)', env).ok, false);
+    assert.equal(analyzeRemoval('FOO=1 rm -rf ./a\nrm -rf ./b', env).ok, true);
+    assert.equal(analyzeRemoval('rm -rf /tmp/q/a*', env).ok, true);
+    assert.equal(analyzeRemoval('rm -rf a*', { ...env, cwd: null }).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q && rm ./f', { ...env, cwd: null }).ok, true);
+  });
+  it('summarizes long and non-command inputs', () => {
+    const d = decideExecutorPrompt(
+      { tool_name: 'Bash', tool_input: { command: 'x'.repeat(300) } },
+      env,
+    );
+    assert.ok(d.summary.length <= 120);
+    assert.equal(decideExecutorPrompt({}, env).decision, 'deny');
+    assert.match(
+      decideExecutorPrompt({ tool_name: 'Edit', tool_input: { file_path: '/a' } }, env).summary,
+      /\/a/,
+    );
+  });
+});

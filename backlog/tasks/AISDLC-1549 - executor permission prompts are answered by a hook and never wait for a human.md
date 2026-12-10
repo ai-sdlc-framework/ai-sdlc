@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1549
 title: "Executor permission prompts are answered by a hook and never wait for a human"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - fix

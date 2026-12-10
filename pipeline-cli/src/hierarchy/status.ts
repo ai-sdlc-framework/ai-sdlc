@@ -17,6 +17,7 @@ import { formatWaiting, scanUnbriefed, type UnbriefedScan } from './auto-brief.j
 import type { QueueCounts } from '../dispatch/types.js';
 import { readDownFailures } from './down-failures.js';
 import { listInflight } from './inflight.js';
+import { syncPermissionBlocked } from './permission-blocked.js';
 import { healStaleExecutorPane } from './pane-heal.js';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,7 +65,14 @@ import {
   type WebhookHealth,
   type WebhookStatus,
 } from './webhook.js';
-import { listWindows, paneInfo, paneStartCommand, sessionAttached } from './tmux.js';
+import {
+  listWindows,
+  paneInfo,
+  paneShowsPermissionDialog,
+  paneStartCommand,
+  paneTail,
+  sessionAttached,
+} from './tmux.js';
 import { contextWarning, formatContext, sessionContextTokens } from './context-size.js';
 import {
   listStuckPrs,
@@ -98,6 +106,8 @@ export type LiveState = 'busy' | 'idle' | 'starting' | 'gone' | 'unknown';
 export interface StatusRow {
   entry: RosterEntry;
   state: LiveState;
+  /** AISDLC-1549: the executor's pane shows a permission dialog; no human answers it, so it waits for good. */
+  permissionPrompt?: true;
   /** True when a tmux client is attached to the entry's session. */
   attached: boolean;
   /** Task the session holds in `inflight/`, when its heartbeat names it. */
@@ -380,6 +390,12 @@ export function hierarchyStatus(
     else if (live) {
       state = live.status === 'busy' ? 'busy' : live.status === 'idle' ? 'idle' : 'unknown';
     } else state = 'starting';
+    // AISDLC-1549: a permission dialog's `❯ 1. Yes` line reads as an idle input line; it is a stall.
+    const permissionPrompt =
+      alive &&
+      entry.role === 'executor' &&
+      paneShowsPermissionDialog(paneTail(deps.run, entry.tmuxSession, entry.tmuxWindow));
+    if (permissionPrompt && state === 'idle') state = 'busy';
     const held = inflight.find((i) => i.workerId === entry.name);
     const verdictAt = dynamicNames.has(entry.name) ? finishedAt(entry, verdicts) : undefined;
     const finishedNotStopped =
@@ -425,6 +441,7 @@ export function hierarchyStatus(
     return {
       entry,
       state,
+      ...(permissionPrompt ? { permissionPrompt: true as const } : {}),
       ...(delivery.lastSend || delivery.lastRotation ? { delivery } : {}),
       ...(overdue ? { rotationOverdue: overdue } : {}),
       ...(finishedNotStopped ? { finishedNotStopped: true as const } : {}),
@@ -464,6 +481,11 @@ export function hierarchyStatus(
         : {}),
     };
   });
+  syncPermissionBlocked(
+    deps.boardDir,
+    rows.filter((r) => r.permissionPrompt).map((r) => r.entry.name),
+    deps.now(),
+  );
   let unbriefed: string[] = [];
   let unbriefedWaiting: UnbriefedScan['waiting'] = [];
   try {
@@ -651,6 +673,7 @@ export function formatAge(startedAt: string, nowMs: number): string {
 
 /** The STATE cell: `finished, not stopped` for a missed teardown (AISDLC-1417), else the live state. */
 function stateLabel(r: StatusRow): string {
+  if (r.permissionPrompt) return 'blocked on permission prompt';
   return r.finishedNotStopped ? 'finished, not stopped' : r.state;
 }
 

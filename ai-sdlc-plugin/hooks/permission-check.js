@@ -9,11 +9,13 @@
  * Returns permissionDecision: 'deny' for commands matching blockedActions.
  */
 
-const { readFileSync } = require('fs');
+const { appendFileSync, mkdirSync, readFileSync, realpathSync } = require('fs');
+const { tmpdir } = require('os');
 const { join } = require('path');
 const { execSync } = require('child_process');
 const { readStdinSync } = require('./lib/read-stdin');
 const { cliCommand } = require('./lib/cli-command');
+const { decideExecutorPrompt } = require('./lib/executor-permission');
 
 // ── Read stdin ───────────────────────────────────────────────────────
 
@@ -26,9 +28,21 @@ try {
   process.exit(0);
 }
 
+// ── Executor role (AISDLC-1549) ──────────────────────────────────────
+// Existing blockedActions denies keep their decision; every other prompt is answered at once,
+// because no human watches an executor pane. Other roles keep the original behaviour.
+
+const isExecutor = process.env.AI_SDLC_HIERARCHY_ROLE === 'executor';
+
+/** End the hook: an executor always gets an answer, any other role gets no decision. */
+function finish() {
+  if (isExecutor) answerExecutorPrompt(input, process.env.CLAUDE_PROJECT_DIR || process.cwd());
+  process.exit(0);
+}
+
 const command = input?.tool_input?.command;
 if (!command || typeof command !== 'string' || !command.trim()) {
-  process.exit(0);
+  finish();
 }
 
 // ── Find project root and load agent-role.yaml ───────────────────
@@ -50,16 +64,16 @@ try {
   const yaml = readFileSync(agentRolePath, 'utf-8');
   blockedActions = parseBlockedActions(yaml);
 } catch {
-  process.exit(0);
+  finish();
 }
 
 if (!blockedActions || blockedActions.length === 0) {
-  process.exit(0);
+  finish();
 }
 
 // ── Check command against blocked actions ─────────────────────────
 
-const trimmed = command.trim();
+const trimmed = String(command).trim();
 
 for (const pattern of blockedActions) {
   const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
@@ -82,7 +96,75 @@ for (const pattern of blockedActions) {
   }
 }
 
-process.exit(0);
+finish();
+
+// ── Executor prompt answers ──────────────────────────────────────
+
+/** Task worktree for this prompt: the `.worktrees/<id>` enclosing cwd, else the executor's task. */
+function taskWorktree(cwd, projectDir) {
+  const m = /^(.*?\/\.worktrees\/[^/]+)(\/|$)/.exec(cwd || '');
+  if (m) return m[1];
+  const id = process.env.AI_SDLC_ACTIVE_TASK_ID || process.env.AI_SDLC_EXECUTOR_TASK;
+  return id ? join(projectDir, '.worktrees', id.toLowerCase()) : null;
+}
+
+function realOr(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return p;
+  }
+}
+
+function answerExecutorPrompt(payload, projectDir) {
+  const cwd = typeof payload?.cwd === 'string' ? payload.cwd : process.cwd();
+  const worktree = taskWorktree(cwd, projectDir);
+  const tempDirs = [...new Set([tmpdir(), '/tmp', '/private/tmp'].flatMap((d) => [d, realOr(d)]))];
+  const scratch = typeof payload?.scratchpad_dir === 'string' ? payload.scratchpad_dir : null;
+  const result = decideExecutorPrompt(payload, {
+    cwd,
+    worktree,
+    tempDirs,
+    scratch,
+    home: process.env.HOME || '/',
+  });
+  try {
+    const dir = join(projectDir, '.ai-sdlc', 'dispatch', 'audit');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(
+      join(dir, 'executor-permission.jsonl'),
+      JSON.stringify({
+        at: new Date().toISOString(),
+        decision: result.decision,
+        kind: result.kind,
+        tool: payload?.tool_name ?? null,
+        input: result.summary,
+        worktree,
+        session: process.env.AI_SDLC_HIERARCHY_SESSION ?? null,
+      }) + '\n',
+    );
+  } catch {
+    /* an unwritable audit log must not delay the answer */
+  }
+  const decision =
+    result.decision === 'allow'
+      ? { behavior: 'allow' }
+      : { behavior: 'deny', message: result.reason };
+  process.stdout.write(
+    JSON.stringify(
+      {
+        hookSpecificOutput: {
+          hookEventName: 'PermissionRequest',
+          permissionDecision: result.decision,
+          ...(result.reason ? { permissionDecisionReason: result.reason } : {}),
+          decision,
+        },
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+}
 
 // ── Simple YAML parser ───────────────────────────────────────────
 

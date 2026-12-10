@@ -196,6 +196,15 @@
             "if": "Bash(gh pr merge*)"
           }
         ]
+      },
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$AI_SDLC_HIERARCHY_ROLE\" = executor ] && bash \"${CLAUDE_PLUGIN_ROOT}/hooks/permission-check.sh\" || true"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
