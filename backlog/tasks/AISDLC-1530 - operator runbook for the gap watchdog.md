@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1530
 title: "operator runbook for the gap watchdog (gap watchdog RFC, phase 7)"
-status: To Do
+status: In Progress
 priority: low
 labels:
   - docs
