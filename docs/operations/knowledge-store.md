@@ -472,3 +472,10 @@ overrides the budget (`budget: { decisionPoint: N }`) or removes the moment from
 - The agent caps (authority `inferred`, confidence 0.85, `reverify` note) apply only when
   an entry sets `writtenBy: agent`. Promotion of agent entries is a later phase, so an
   agent that omits the field is not capped yet.
+
+## Exporting a readable copy
+
+`cli-context export` prints the shareable tracked entries as JSON. `--trunk`, `--type` and
+`--query <text>` (case-insensitive match over id, value and body) narrow the set, and
+`--format markdown` renders each entry with its id, type, trunk, authority, confidence and
+body. The protected partition is excluded by scope whatever the filter.

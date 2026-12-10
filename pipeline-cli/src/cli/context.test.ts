@@ -330,3 +330,54 @@ describe('resolveRole', () => {
     expect(resolveRole({ AI_SDLC_ACTIVE_TASK_ID: 'AISDLC-1' }, true)).toBe('agent');
   });
 });
+
+describe('cli-context export filters and markdown (AISDLC-1539.7)', () => {
+  const exportMd = async (...extra: string[]): Promise<string> => {
+    const out: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((c) => !!out.push(String(c)));
+    try {
+      await buildContextCli(['export', '--format', 'markdown', ...extra, '--project-dir', dir])
+        .exitProcess(false)
+        .parseAsync();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    return out.join('');
+  };
+  const setup = async (): Promise<void> => {
+    dir = mkdtempSync(join(tmpdir(), 'cli-context-'));
+    writeFileSync(
+      join(dir, 'N.md'),
+      '# T\n\n## Alpha topic\n\nApple body.\n\n## Beta topic\n\nBanana body.\n',
+    );
+    await buildContextCli(['ingest-sections', 'N.md', '--project-dir', dir]).parseAsync();
+  };
+
+  it('filters by trunk, type and query and renders markdown', async () => {
+    await setup();
+    const all = await exportMd();
+    expect(all).toContain('## ');
+    expect(all).toContain('- authority:');
+    expect(all).toContain('- confidence:');
+    expect(all).toContain('Apple body.');
+    expect(await exportMd('--trunk', 'process')).toContain('Banana body.');
+    expect(await exportMd('--trunk', 'nope')).toBe('');
+    const type = /- type: (.+)/.exec(all)?.[1] ?? '';
+    expect(await exportMd('--type', type)).toContain('Apple body.');
+    expect(await exportMd('--type', 'nope')).toBe('');
+    const q = await exportMd('--query', 'BANANA');
+    expect(q).toContain('Banana body.');
+    expect(q).not.toContain('Apple body.');
+  });
+
+  it('never exports a protected entry, whatever the filter', async () => {
+    await setup();
+    const file = join(dir, '.ai-sdlc/knowledge/process/beta-topic.md');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^scope: .*$/m, 'scope: protected'));
+    expect(readFileSync(file, 'utf8')).toContain('scope: protected');
+    for (const f of [[], ['--trunk', 'process'], ['--query', 'Banana']]) {
+      expect(await exportMd(...f)).not.toContain('Banana body.');
+    }
+    expect(await exportMd('--query', 'Apple')).toContain('Apple body.');
+  });
+});
