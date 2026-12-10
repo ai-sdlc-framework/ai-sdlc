@@ -1,5 +1,13 @@
 # @ai-sdlc/reference
 
+## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.51.0...reference-v0.52.0) (2026-12-10)
+
+
+### Features
+
+* breach episode wakes the dispatch model, with digest section and status line (AISDLC-1533) ([#3410](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3410)) ([27a800c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/27a800c19bcb8e5ad113cabd6406961d747eae96))
+* **pipeline-cli:** flow KPI mitigations, two dispatch actions and planner requests (AISDLC-1534) ([#3413](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3413)) ([203dbb8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/203dbb88d8effa527936614c5c35ea58760dcf9a))
+
 ## [0.51.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.50.0...reference-v0.51.0) (2026-12-09)
 
 
