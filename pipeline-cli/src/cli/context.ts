@@ -40,7 +40,7 @@ import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { now } from '../clock.js';
 import { DEFAULT_KNOWLEDGE_BACKEND, loadKnowledgeConfig } from '../knowledge/config.js';
-import { hashValue, validateEntryFields } from '../knowledge/entry.js';
+import { hashValue, type KnowledgeEntry, validateEntryFields } from '../knowledge/entry.js';
 import {
   backendSelection,
   KnowledgeBackendError,
@@ -284,6 +284,30 @@ export function filterEntries(entries: StoredEntry[], f: ListFilters): StoredEnt
       is(f.status, e.fields.status ?? 'active') &&
       is(f.authority, e.fields.authority),
   );
+}
+
+/** Filters `cli-context export` applies after the protected partition is excluded. */
+export function filterExportable(
+  entries: KnowledgeEntry[],
+  f: { trunk?: string; type?: string; query?: string },
+): KnowledgeEntry[] {
+  const q = f.query?.toLowerCase();
+  return entries.filter(
+    (e) =>
+      (f.trunk === undefined || e.trunk === f.trunk) &&
+      (f.type === undefined || e.type === f.type) &&
+      (q === undefined || [e.id, e.value, e.body].some((t) => t.toLowerCase().includes(q))),
+  );
+}
+
+/** Readable markdown for exported entries: id, type, trunk, authority, confidence, body. */
+export function entriesToMarkdown(entries: KnowledgeEntry[]): string {
+  return entries
+    .map(
+      (e) =>
+        `## ${e.id}\n\n- type: ${e.type}\n- trunk: ${e.trunk}\n- authority: ${e.authority}\n- confidence: ${e.confidence}\n\n${e.value}\n\n${e.body.trim()}\n`,
+    )
+    .join('\n');
 }
 
 /**
@@ -1194,7 +1218,12 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     .command(
       'export',
       'Print entries safe to share: the protected partition is excluded by scope',
-      (y) => y,
+      (y) =>
+        y
+          .option('trunk', { type: 'string' })
+          .option('type', { type: 'string' })
+          .option('query', { type: 'string', describe: 'Case-insensitive text match' })
+          .option('format', { type: 'string', choices: ['json', 'markdown'], default: 'json' }),
       (args) => {
         const projectDir = String(args['project-dir']);
         const config = loadKnowledgeConfig(projectDir);
@@ -1202,8 +1231,16 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           { ...backendSelection(config), trackedRoot: config.trackedRoot },
           projectDir,
         );
-        const shared = exportableEntries(toEntries(store.list('tracked')));
-        process.stdout.write(`${JSON.stringify(shared, null, 2)}\n`);
+        const shared = filterExportable(exportableEntries(toEntries(store.list('tracked'))), {
+          trunk: args.trunk,
+          type: args.type,
+          query: args.query,
+        });
+        process.stdout.write(
+          args.format === 'markdown'
+            ? entriesToMarkdown(shared)
+            : `${JSON.stringify(shared, null, 2)}\n`,
+        );
       },
     )
     .demandCommand(1, 'A subcommand is required. Run with --help for the list.')

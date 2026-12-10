@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.7
 title: "cli-context export a trunk, type or query to markdown"
-status: To Do
+status: In Progress
 priority: medium
 parent_task_id: AISDLC-1539
 labels:
