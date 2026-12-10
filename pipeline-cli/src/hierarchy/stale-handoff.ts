@@ -257,7 +257,18 @@ export function recallPrevious(
       });
       if (cut >= 0) events = events.slice(0, cut);
     }
+    // AISDLC-1547: the handoff covers everything up to its last write; digest only the turns after it.
+    let writeAt: string | undefined;
+    for (let i = events.length - 1; i >= 0; i--) {
+      const e = events[i] as (typeof events)[number];
+      if (e.kind === 'T' && /\bhandoff write\b/.test(e.text)) {
+        writeAt = e.ts;
+        events = events.slice(i + 1);
+        break;
+      }
+    }
     const out = formatDigest(sliceWindow(events, { mode: 'last-turns', turns }).events, maxChars);
+    if (writeAt) out.notices.unshift(`digest starts after the handoff write at ${writeAt}`);
     if (!out.digest) out.notices.push('no digestible turns in the previous transcript');
     return out;
   } catch {

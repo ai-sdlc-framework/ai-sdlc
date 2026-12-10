@@ -37,7 +37,7 @@ import type { HierarchyRole } from './types.js';
 
 /** Hook name Claude Code records for the SessionStart hook that ran after `/clear`. */
 export const CLEAR_HOOK_NAME = 'SessionStart:clear';
-export const DEFAULT_MAX_CHARS = 12_000;
+export const DEFAULT_MAX_CHARS = 4_000;
 export const DEFAULT_LAST_TURNS = 10;
 /** Bytes read from the end of a live transcript. */
 const TAIL_BYTES = 64 * 1024 * 1024;

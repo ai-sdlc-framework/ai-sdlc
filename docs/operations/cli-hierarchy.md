@@ -887,7 +887,7 @@ logged within one tick interval (300 s)` when no `rotations.jsonl` line for that
    Before acting, recall it: `cli-hierarchy transcript recall --role <r> --name <n> --previous`
    ```
 
-   `transcript recall --previous` digests the last turns of that transcript before the clear. A module
+   `transcript recall --previous` digests the turns of that transcript before the clear that come after its last `handoff write` (the handoff already covers earlier work); with no write in the transcript it digests the last 10 turns. The digest names the write's timestamp in a `notice:` line and is capped at 4000 characters by default (`--max-chars` raises it). A module
    rotation writes the handoff right before its clear, so it never produces the notice.
 
 The dispatch session is never restarted by its own tick, and nothing restarts while the board is
@@ -1214,7 +1214,7 @@ cli-hierarchy transcript recall --role <r> [--since-clear | --last-turns N] [--f
 - `--since-clear` (default): the window between the previous two clear markers; with no marker, the last 10 turns.
 - `--last-turns N`: the last N turns (a turn starts at a user prompt).
 - `--file <path>`: the whole archived file; the path must be under `.claude/transcripts/`.
-- `--max-chars N`: cap, default 12000. Truncation drops the oldest lines and prints a `notice:` line saying so.
+- `--max-chars N`: cap, default 4000 (AISDLC-1547). Truncation drops the oldest lines and prints a `notice:` line saying so.
 
 Digest format, one line per event (newlines inside text become a literal `\n`):
 
