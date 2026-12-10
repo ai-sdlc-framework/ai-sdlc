@@ -11,9 +11,16 @@
  * writes `create` and `write` are async so a network backend can honour them (AISDLC-1455,
  * DEC-0443). Modelled on the `RetrievalIndex` contract (`retrieval/types.ts`).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { dump } from '../util/yaml.js';
 import { DEFAULT_KNOWLEDGE_BACKEND, type KnowledgeConfig } from './config.js';
 import { parseEntryFile, toEntry, type KnowledgeEntry } from './entry.js';
@@ -37,6 +44,8 @@ import {
   loadOntology,
   type Ontology,
   withAlias,
+  withMerge,
+  withRename,
   withTerm,
   writeOntology,
   type VocabKind,
@@ -92,6 +101,8 @@ export interface GetOptions {
  * - `refute`: drop authority; `fields` is the patch (normally `authority: inferred`).
  * - `reingest`: a source re-ingest overwrites the entry; `fields` replace all fields.
  * - `excise`: remove the entry outright. The files backend does not support it.
+ * - `repoint`: a vocabulary rename or merge changes the entry's `trunk`, `type` or `relations`
+ *   (AISDLC-1539.4); `fields` is the patch. A new trunk moves the entry to that trunk's directory.
  *
  * `promote`, `supersede`, `confirm` and `excise` are never deferred offline: a backend
  * applies, proposes or rejects them synchronously with the call.
@@ -105,6 +116,7 @@ export const WRITE_KINDS = [
   'refute',
   'reingest',
   'excise',
+  'repoint',
 ] as const;
 
 export type WriteKind = (typeof WRITE_KINDS)[number];
@@ -258,12 +270,38 @@ export interface KnowledgeStore {
   ): Promise<{ version?: number }>;
   /** Recompute a proposal's score from the log alone, next to the recorded one. */
   rescore?(id: string): { recorded?: number; recomputed?: number };
-  /** Add an alias to the store or to an existing term. Optional, like `addVocabTerm`. */
+  /**
+   * Rename a trunk, entry type or relation type (AISDLC-1539.4): re-point every entry through
+   * the `repoint` write (one log event each), keep the old name as an alias, and log one
+   * versioned `vocab-renamed` event. Optional, like `addVocabTerm`.
+   */
+  renameVocabTerm?(
+    kind: VocabKind,
+    from: string,
+    to: string,
+    principal: string,
+  ): Promise<VocabRepointResult>;
+  /** Merge one term into another of the same kind; same effects as a rename (`vocab-merged`). */
+  mergeVocabTerm?(
+    kind: VocabKind,
+    from: string,
+    into: string,
+    principal: string,
+  ): Promise<VocabRepointResult>;
+  /** Add an alias to the store or to an existing term. Optional, like `addVocabTerm`.  */
   addVocabAlias?(
     target: VocabTarget,
     alias: string,
     principal: string,
   ): Promise<{ version: number }>;
+}
+
+/** The reply to a vocabulary rename or merge. */
+export interface VocabRepointResult {
+  /** The new vocabulary version. */
+  version: number;
+  /** Ids of the entries re-pointed. */
+  repointed: string[];
 }
 
 /** The reply to a proposal. */
@@ -294,6 +332,7 @@ const EVENT_OF: Record<WriteKind, KnowledgeEventKind> = {
   refute: 'refuted',
   reingest: 'reingested',
   excise: 'excised',
+  repoint: 'repointed',
 };
 
 /** The log `by` role from a principal: `human:<email>` is a human, anything else an agent. */
@@ -487,6 +526,90 @@ export class FilesKnowledgeStore implements KnowledgeStore {
     return { version };
   }
 
+  /** The patch that moves an entry off `from`, or null when the entry does not use it. */
+  private repointPatch(
+    kind: VocabKind,
+    fields: Record<string, unknown>,
+    from: string,
+    to: string,
+  ): Record<string, unknown> | null {
+    if (kind === 'trunks') return fields.trunk === from ? { trunk: to } : null;
+    if (kind === 'entryTypes') return fields.type === from ? { type: to } : null;
+    const rels = Array.isArray(fields.relations)
+      ? (fields.relations as { type: string; target: string }[])
+      : [];
+    if (!rels.some((r) => r.type === from)) return null;
+    const seen = new Set<string>();
+    const next = rels
+      .map((r) => (r.type === from ? { ...r, type: to } : r))
+      .filter((r) => {
+        const key = `${r.type}\u0000${r.target}`;
+        return seen.has(key) ? false : (seen.add(key), true);
+      });
+    return { relations: next };
+  }
+
+  private async changeVocab(
+    how: 'rename' | 'merge',
+    kind: VocabKind,
+    from: string,
+    to: string,
+    principal: string,
+  ): Promise<VocabRepointResult> {
+    const start = this.startingOntology();
+    const { ontology, version } =
+      how === 'rename' ? withRename(start, kind, from, to) : withMerge(start, kind, from, to);
+    const target = to.trim();
+    const affected = this.list('all').flatMap((e) => {
+      const patch = this.repointPatch(kind, e.fields, from, target);
+      return patch ? [{ e, patch }] : [];
+    });
+    if (kind === 'trunks') {
+      for (const { e } of affected) {
+        const path = join(target, basename(e.path));
+        if (!this.inside(e.scope, path) || existsSync(join(this.root(e.scope), path))) {
+          throw new Error(`cannot move '${e.path}': '${path}' is outside the root or exists`);
+        }
+      }
+    }
+    writeOntology(this.root('tracked'), ontology);
+    const repointed: string[] = [];
+    for (const { e, patch } of affected) {
+      const id = String(e.fields.id);
+      const r = await this.write(
+        id,
+        { kind: 'repoint', fields: patch, principal },
+        { scope: e.scope },
+      );
+      if (r.status !== 'applied') throw new Error(`re-point of '${id}' failed: ${r.reason}`);
+      repointed.push(id);
+    }
+    this.log(how === 'rename' ? 'vocab-renamed' : 'vocab-merged', from, principal, {
+      from,
+      to: target,
+      detail: `${kind} v${version} entries=${repointed.length}${repointed.length > 0 ? `: ${repointed.join(', ')}` : ''}`,
+    });
+    return { version, repointed };
+  }
+
+  renameVocabTerm(
+    kind: VocabKind,
+    from: string,
+    to: string,
+    principal: string,
+  ): Promise<VocabRepointResult> {
+    return this.changeVocab('rename', kind, from, to, principal);
+  }
+
+  mergeVocabTerm(
+    kind: VocabKind,
+    from: string,
+    into: string,
+    principal: string,
+  ): Promise<VocabRepointResult> {
+    return this.changeVocab('merge', kind, from, into, principal);
+  }
+
   proposals(): ProposalState[] {
     return proposalsFromLog(readKnowledgeLog(this.root('tracked')));
   }
@@ -672,6 +795,33 @@ export class FilesKnowledgeStore implements KnowledgeStore {
       this.writeFile(e.scope, e.path, { ...e.fields, status: 'superseded' }, e.body);
       this.log('superseded', id, op.principal, { to: newId, detail: `${newId} supersedes ${id}` });
       return { id: newId, path, created: true, status: 'applied' };
+    }
+
+    if (op.kind === 'repoint') {
+      const keys = Object.keys(op.fields);
+      if (keys.length === 0 || keys.some((k) => !['trunk', 'type', 'relations'].includes(k))) {
+        return reject('repoint changes only trunk, type or relations');
+      }
+      const fields = { ...e.fields, ...op.fields };
+      let path = e.path;
+      if (typeof op.fields.trunk === 'string' && op.fields.trunk !== e.fields.trunk) {
+        path = join(op.fields.trunk, basename(e.path));
+        if (!this.inside(e.scope, path)) return reject(`'${path}' is outside the ${e.scope} root`);
+        if (existsSync(join(this.root(e.scope), path))) return reject(`'${path}' exists`);
+      }
+      this.writeFile(e.scope, path, fields, e.body);
+      if (path !== e.path) unlinkSync(join(this.root(e.scope), e.path));
+      const extra: { from?: string; to?: string; detail: string } = {
+        detail: fieldNames(op.fields),
+      };
+      for (const k of ['trunk', 'type'] as const) {
+        if (op.fields[k] !== undefined) {
+          extra.from = String(e.fields[k]);
+          extra.to = String(op.fields[k]);
+        }
+      }
+      this.log('repointed', id, op.principal, extra);
+      return { id, path, created: false, status: 'applied' };
     }
 
     const before = e.fields;

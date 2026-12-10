@@ -232,3 +232,109 @@ describe('alias search', () => {
     else expect(hits[0]).toBe(id);
   });
 });
+
+describe('rename and merge (AISDLC-1539.4)', () => {
+  const rel = (type: string, target: string) => ({ type, target });
+  async function seed(): Promise<void> {
+    const rows = [
+      entry('e-a', { type: 'fact', relations: [rel('supports', 'e-b')] }),
+      entry('e-b', { type: 'fact', trunk: 'process' }),
+      entry('e-c', {
+        type: 'decision',
+        relations: [rel('supports', 'e-a'), rel('depends_on', 'e-a')],
+      }),
+    ];
+    for (const e of rows) {
+      await store.create(
+        { fields: e, body: 'body' },
+        { scope: 'tracked', principal: ME, path: `${e.trunk}/${e.id}.md` },
+      );
+    }
+  }
+  const count = (events: { event: string }[], kind: string) =>
+    events.filter((e) => e.event === kind).length;
+
+  it('renames an entry type, re-pointing entries and keeping the old name as an alias', async () => {
+    await seed();
+    const r = JSON.parse(await cli('vocab', 'rename', 'fact', 'finding', '--kind', 'type'));
+    expect(r.ok).toBe(true);
+    expect([...r.repointed].sort()).toEqual(['e-a', 'e-b']);
+    expect(store.get('e-a')!.fields.type).toBe('finding');
+    expect(validateKnowledge(dir).errors).toEqual([]);
+    const { ontology } = loadOntology(trackedAbs());
+    expect(ontology.entryTypes).toContain('finding');
+    expect(ontology.entryTypes).not.toContain('fact');
+    expect(ontology.terms!.entryTypes!.finding.aliases).toContain('fact');
+    const log = readKnowledgeLog(trackedAbs());
+    expect(count(log, 'repointed')).toBe(2);
+    const ev = log.find((e) => e.event === 'vocab-renamed')!;
+    expect(ev).toMatchObject({ from: 'fact', to: 'finding' });
+    expect(ev.detail).toContain('entries=2');
+  });
+
+  it('renames a relation type', async () => {
+    await seed();
+    await cli('vocab', 'rename', 'supports', 'backs', '--kind', 'relation');
+    expect(store.get('e-a')!.fields.relations).toEqual([rel('backs', 'e-b')]);
+    expect(validateKnowledge(dir).errors).toEqual([]);
+  });
+
+  it('renames a trunk and moves the files', async () => {
+    await seed();
+    await cli('vocab', 'rename', 'process', 'workflow', '--kind', 'trunk');
+    expect(existsSync(join(trackedAbs(), 'workflow', 'e-b.md'))).toBe(true);
+    expect(existsSync(join(trackedAbs(), 'process', 'e-b.md'))).toBe(false);
+    expect(store.get('e-b')!.fields.trunk).toBe('workflow');
+    expect(validateKnowledge(dir).errors).toEqual([]);
+  });
+
+  it('merges A into B, logs per entry and once for the vocabulary, and dedupes relations', async () => {
+    await seed();
+    await cli('vocab', 'merge', 'depends_on', 'supports', '--kind', 'relation');
+    expect(store.get('e-c')!.fields.relations).toEqual([rel('supports', 'e-a')]);
+    await cli('vocab', 'merge', 'fact', 'decision');
+    for (const e of store.list('all')) expect(e.fields.type).toBe('decision');
+    expect(validateKnowledge(dir).errors).toEqual([]);
+    const log = readKnowledgeLog(trackedAbs());
+    expect(count(log, 'repointed')).toBe(3);
+    expect(count(log, 'vocab-merged')).toBe(2);
+    const o = loadOntology(trackedAbs()).ontology;
+    expect(o.entryTypes).not.toContain('fact');
+    expect(o.terms!.entryTypes!.decision.aliases).toContain('fact');
+  });
+
+  it('a query with the old name finds the re-pointed entries', async () => {
+    await seed();
+    await cli('vocab', 'rename', 'process', 'workflow', '--kind', 'trunk');
+    await rebuildIndex(dir);
+    const hits = (await queryIndex(dir, { text: 'process' })).map((h) => h.id);
+    expect(hits).toContain('e-b');
+  });
+
+  it('refuses bad input and changes nothing', async () => {
+    await seed();
+    for (const args of [
+      ['rename', 'nope', 'x'],
+      ['rename', 'fact', 'decision'],
+      ['merge', 'fact', 'fact'],
+      ['merge', 'fact', 'nope'],
+      ['rename', 'fact', 'x', '--kind', 'bogus'],
+    ]) {
+      expect(JSON.parse(await cli('vocab', ...args)).ok).toBe(false);
+    }
+    expect(store.get('e-a')!.fields.type).toBe('fact');
+    expect(count(readKnowledgeLog(trackedAbs()), 'repointed')).toBe(0);
+  });
+
+  it('refuses a trunk rename that would overwrite a file, and a repoint of other fields', async () => {
+    await seed();
+    await store.create(
+      { fields: entry('e-z', { trunk: 'systems' }), body: '' },
+      { scope: 'tracked', principal: ME, path: 'systems/e-b.md' },
+    );
+    const r = JSON.parse(await cli('vocab', 'rename', 'process', 'systems', '--kind', 'trunk'));
+    expect(r.ok).toBe(false);
+    const w = await store.write('e-a', { kind: 'repoint', fields: { value: 'x' }, principal: ME });
+    expect(w.status).toBe('rejected');
+  });
+});

@@ -25,6 +25,9 @@ export type KnowledgeEventKind =
   | 'excised'
   | 'vocab-added'
   | 'alias-added'
+  | 'repointed'
+  | 'vocab-renamed'
+  | 'vocab-merged'
   | 'proposed'
   | 'proposal-accepted'
   | 'proposal-rejected';
