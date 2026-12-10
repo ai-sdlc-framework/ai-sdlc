@@ -246,6 +246,10 @@ const hierarchyRole = (() => {
   }
 })();
 
+// AISDLC-1544: the role that selects the frame's rule set; env wins, then the roster.
+const sessionHierarchyRole =
+  hierarchyRole || process.env.HIERARCHY_ROLE || process.env.AI_SDLC_HIERARCHY_ROLE || undefined;
+
 // After `/clear` or a compaction, a session named in the hierarchy roster is told its role again.
 // Any other source or session yields null. `maxBytes` is what is left of the prefix budget.
 function buildRoleBlock(maxBytes) {
@@ -427,7 +431,10 @@ const prefixText = (extraSections) =>
   renderFixedPrefix(
     buildFixedPrefix({
       resolved: resolvedGovernance,
-      role: hierarchyRole ? `${hierarchyRole} (hierarchy); agent-role: ${role}` : role,
+      hierarchyRole: sessionHierarchyRole,
+      role: sessionHierarchyRole
+        ? `${sessionHierarchyRole} (hierarchy); agent-role: ${role}`
+        : role,
       taskId: process.env.AI_SDLC_ACTIVE_TASK_ID || undefined,
       frameExtra: [
         `Goal: ${goal}`,
@@ -440,9 +447,14 @@ const prefixText = (extraSections) =>
         }.`,
       ],
       controlsExtra: [
-        'Before EVERY commit run and fix: `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format:check` (`pnpm format` fixes). CI is the only coverage gate; nothing runs coverage locally.',
+        {
+          id: 'pre-commit',
+          text: 'Before EVERY commit run and fix: `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format:check` (`pnpm format` fixes). CI is the only coverage gate; nothing runs coverage locally.',
+        },
         ...(operationalRules ? [operationalRules] : []),
-        ...(reviewPolicySummary ? [reviewPolicySummary.trim().replace(/\n+/g, ' ')] : []),
+        ...(reviewPolicySummary
+          ? [{ id: 'review-policy', text: reviewPolicySummary.trim().replace(/\n+/g, ' ') }]
+          : []),
       ],
       pointers: [
         '`CLAUDE.md` and `.claude/rules/*.md` (path-bound rules load when a matching file is opened)',

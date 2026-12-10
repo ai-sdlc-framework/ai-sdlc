@@ -62,6 +62,8 @@ function runHook(projectDir, source) {
   delete env.CLAUDE_PLUGIN_ROOT;
   delete env.CLAUDE_PLUGIN_DIR;
   delete env.AI_SDLC_DISPATCH_BOARD_DIR;
+  delete env.HIERARCHY_ROLE;
+  delete env.AI_SDLC_HIERARCHY_ROLE;
   const input = JSON.stringify({ session_id: 's', ...(source ? { source } : {}) });
   const out = execFileSync('node', [hookScript], {
     input,
@@ -106,7 +108,7 @@ const sessions = JSON.parse(raw).map((s) => (s.pid === 'SELF' ? { ...s, pid: pro
 mkdirSync(join(dir, '.ai-sdlc', 'dispatch'), { recursive: true });
 writeFileSync(join(dir, '.ai-sdlc', 'dispatch', 'hierarchy.json'), JSON.stringify({ schemaVersion: 'v1', sessions }));
 const env = { ...process.env, CLAUDE_PROJECT_DIR: dir };
-for (const k of ['__AI_SDLC_INSTALL_RUNTIME_DEPS_ERROR', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PLUGIN_DIR', 'AI_SDLC_DISPATCH_BOARD_DIR']) delete env[k];
+for (const k of ['__AI_SDLC_INSTALL_RUNTIME_DEPS_ERROR', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PLUGIN_DIR', 'AI_SDLC_DISPATCH_BOARD_DIR', 'HIERARCHY_ROLE', 'AI_SDLC_HIERARCHY_ROLE']) delete env[k];
 process.stdout.write(execFileSync('node', [${JSON.stringify(hookScript)}], { input: JSON.stringify({ session_id: 's', source }), encoding: 'utf-8', env }));
 `,
   );
