@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1546
 title: "Planner orientation is one budgeted cli-hierarchy orient call"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - feature
