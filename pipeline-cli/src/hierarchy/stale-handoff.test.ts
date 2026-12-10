@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { DEFAULT_MAX_CHARS } from './transcript-recall.js';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -146,5 +147,45 @@ describe('renderStaleSection and recallPrevious', () => {
     });
     expect(r.digest).toContain('before');
     expect(r.digest).toContain('after');
+  });
+
+  it('digests only turns after the last handoff write and names its timestamp', () => {
+    const f = path.join(tmp, 'w.jsonl');
+    writeFileSync(f, line('user', at(1), 'old work'));
+    appendFileSync(
+      f,
+      JSON.stringify({
+        type: 'assistant',
+        timestamp: at(2).toISOString(),
+        message: {
+          content: [
+            {
+              type: 'tool_use',
+              id: 'x',
+              name: 'Bash',
+              input: { command: 'cli-hierarchy handoff write --role planner' },
+            },
+          ],
+        },
+      }) + '\n',
+    );
+    appendFileSync(f, line('user', at(3), 'new work'));
+    const rec = {
+      previousTranscript: f,
+      kind: 'restart' as const,
+      handoffAt: null,
+      activity: 1,
+      detectedAt: '',
+    };
+    const r = recallPrevious(rec);
+    expect(r.digest).toContain('new work');
+    expect(r.digest).not.toContain('old work');
+    expect(r.notices).toContain('digest starts after the handoff write at 2026-11-28T18:02:00');
+    const big = recallPrevious(rec, 10, 4);
+    expect(big.digest.length).toBeLessThanOrEqual(4);
+  });
+
+  it('default cap is at most 4000 characters', () => {
+    expect(DEFAULT_MAX_CHARS).toBeLessThanOrEqual(4000);
   });
 });
