@@ -18,6 +18,7 @@ import {
   readServiceState,
   serviceStateFilePath,
 } from './control-registry.js';
+import { readPermissionBlocked } from './permission-blocked.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
@@ -490,6 +491,14 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
       id: 'scheduler',
       since: mtimeIso(path.join(ctx.boardDir, 'reconcile-scheduler.json')),
       detail: `scheduler pid ${sched.pid} is dead`,
+    });
+  }
+
+  for (const [name, since] of Object.entries(readPermissionBlocked(ctx.boardDir))) {
+    out.push({
+      id: `permission-prompt:${name}`,
+      since,
+      detail: `${name} is blocked on a permission prompt; no human answers an executor pane`,
     });
   }
 

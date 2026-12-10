@@ -49,7 +49,7 @@ function runHook(command) {
     const output = execFileSync('node', [hookScript], {
       input,
       encoding: 'utf-8',
-      env: { ...process.env, CLAUDE_PROJECT_DIR: tempDir },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tempDir, AI_SDLC_HIERARCHY_ROLE: '' },
       timeout: 5000,
     });
     return { output: output.trim(), exitCode: 0 };
