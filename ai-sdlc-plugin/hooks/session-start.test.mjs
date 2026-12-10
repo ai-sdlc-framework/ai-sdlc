@@ -765,3 +765,30 @@ describe('ai-sdlc-plugin session-start hook — compact form (AISDLC-651.2)', ()
     assert.ok(condenseHandoff('plain').includes('handoff read --full'));
   });
 });
+
+describe('session-start frame by HIERARCHY_ROLE (AISDLC-1544)', () => {
+  const ctxFor = (role) =>
+    JSON.parse(
+      runHook(tempDirWithConfig, { HIERARCHY_ROLE: role, AI_SDLC_HIERARCHY_ROLE: role }).output,
+    ).hookSpecificOutput.additionalContext;
+
+  it('planner frame names the planner role and omits worktree, stash and pre-commit rules', () => {
+    const ctx = ctxFor('planner');
+    assert.match(ctx, /Role: planner \(hierarchy\)/);
+    assert.match(ctx, /Goal: Plan and route work/);
+    assert.ok(!ctx.includes('**Worktree cwd'));
+    assert.ok(!ctx.includes('**Stash:'));
+    assert.ok(!ctx.includes('**Destructive git:'));
+    assert.ok(!ctx.includes('Before EVERY commit'));
+    assert.ok(!ctx.includes('**Executor questions:'));
+    assert.ok(ctx.includes('**Merge:**'));
+  });
+
+  it('executor and no role keep the same frame', () => {
+    const none = ctxFor('');
+    assert.equal(ctxFor('executor').replace(/^Role: .*$/m, ''), none.replace(/^Role: .*$/m, ''));
+    assert.ok(none.includes('**Worktree cwd'));
+    assert.ok(none.includes('Goal: Fix bugs and implement small features'));
+    assert.ok((none.length - ctxFor('planner').length) / 4 > 300);
+  });
+});
