@@ -360,6 +360,18 @@ cli-hierarchy status [--json] [--check] [--ids]
 
 **Landing retires a failed verdict (AISDLC-1158).** The verdict an executor wrote is a step record; only landing makes a task done. When the reconcile pass marks a PR landed, it moves that task's `failed/<id>.verdict.json` and `failed/<id>.manifest.json` to `done/`, adding `landedSha`, `landedAt` and `supersededCause` and keeping the original failed verdict under `supersededVerdict`. So `status`, `brief-status` and the handoff count a repaired, landed task as done, not failed. `cli-dispatch retire-landed` applies the same move to existing stale entries; it is idempotent and prints `{ "moved": [ { "taskId", "pr" } ] }`.
 
+### Executor permission prompts (AISDLC-1549)
+
+No human watches an executor pane, so a permission prompt there stalls the drain (AISDLC-1539.7 waited 16 hours on a dangerous-rm prompt). Executors run in `bypassPermissions`, but Claude Code still prompts for `rm`/`rmdir` on critical paths, commands flagged "Dangerous rm operation not ruled out", explicit ask rules, `AskUserQuestion` and MCP tools that need interaction. The `PermissionRequest` hook (`ai-sdlc-plugin/hooks/permission-check.js`) answers each at once when `AI_SDLC_HIERARCHY_ROLE=executor`. Planner, dispatch and interactive sessions are unchanged and their prompts still reach the operator. The first match wins:
+
+1. A `blockedActions` match (for example `gh pr merge`) keeps its deny.
+2. A Bash command with `rm`/`rmdir` (also inside `&&`/`;` chains and after `cd`) is **allowed** when every target resolves inside the task worktree, the session scratchpad, or a subdirectory of the OS temp dir. A glob must expand under such a directory, never at the temp root. Every `cd` before the `rm` must be joined with `&&`. Anything else is **denied**, including a target that cannot be resolved (`"$X"`, `~`, `xargs rm`, `bash -c`). The deny reads: "Executor prompt auto-denied: rm targets must be explicit paths inside <worktree> or a temp subdirectory, and a cd before rm must be joined with &&. Rewrite the command."
+3. Any other request, `AskUserQuestion` included, is **denied** with "Executor prompt auto-denied (no human watches executor panes): <tool> <summary>. Use a command that runs without a prompt, or report the step in the verdict notes."
+
+Every auto-decision is appended to `<board>/audit/executor-permission.jsonl` (decision, kind, tool, short input, worktree, session), so a new prompt class is visible there.
+
+**Backstop.** `cli-hierarchy status` reads each executor pane; a Claude Code permission dialog (`❯ 1. Yes`, a `No` option or `Esc to cancel`) shows as `blocked on permission prompt` and no longer counts as idle. Status records the executor in `<board>/permission-blocked.json`, and the gap watchdog lists it under component liveness in its next report.
+
 ### Drain stall (AISDLC-1101)
 
 Each dispatch tick checks for a drain that stopped moving: eligible queued work, an idle executor holding no

@@ -247,10 +247,29 @@ export function paneScreenAt(run: CommandRunner, target: string): string {
 }
 
 /**
+ * True when a captured pane tail shows a Claude Code permission dialog (AISDLC-1549): a numbered
+ * choice list whose selected first option is `Yes`, with a `No` option or an `Esc to cancel` hint.
+ * Its `❯ 1. Yes` line must not be read as an idle input prompt.
+ */
+export function paneShowsPermissionDialog(tail: string): boolean {
+  const lines = tail
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l !== '')
+    .slice(-14);
+  const yes = lines.some((l) => /^[│|]?\s*[❯>]\s*1\.\s+Yes\b/u.test(l));
+  const no = lines.some(
+    (l) => /^[│|]?\s*(?:[❯>]\s*)?\d\.\s+No\b/u.test(l) || /esc to cancel/i.test(l),
+  );
+  return yes && no;
+}
+
+/**
  * True when a captured pane tail shows an idle input prompt: a prompt line is visible and no
  * "esc to interrupt" status says a turn is running.
  */
 export function paneShowsPrompt(tail: string): boolean {
+  if (paneShowsPermissionDialog(tail)) return false;
   const lines = tail
     .split('\n')
     .map((l) => l.trim())

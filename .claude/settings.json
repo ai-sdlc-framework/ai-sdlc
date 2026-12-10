@@ -44,6 +44,15 @@
             "if": "Bash(gh pr merge*)"
           }
         ]
+      },
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ \"$AI_SDLC_HIERARCHY_ROLE\" = executor ] && bash \"$CLAUDE_PROJECT_DIR/ai-sdlc-plugin/hooks/permission-check.sh\" || true"
+          }
+        ]
       }
     ],
     "SessionEnd": [
