@@ -1647,6 +1647,43 @@ describe('AISDLC-447 — list timebox-aware sort + --expired filter', () => {
   });
 });
 
+describe('AISDLC-1545 — list hides settled decisions by default', () => {
+  async function seedSettled(): Promise<void> {
+    for (const s of ['keep-open', 'to-answer']) {
+      stdoutChunks = [];
+      setArgv('add', '--summary', s, '--scope', 'workspace', '--option', 'a:A', '--format', 'json');
+      await buildDecisionsCli().parseAsync();
+    }
+    stdoutChunks = [];
+    setArgv('answer', 'DEC-0002', 'a', '--by', 'tester', '--rationale', 'r', '--format', 'json');
+    await buildDecisionsCli().parseAsync();
+  }
+
+  it('shows only unsettled decisions by default and counts the hidden ones', async () => {
+    await seedSettled();
+    stdoutChunks = [];
+    setArgv('list', '--format', 'json');
+    await buildDecisionsCli().parseAsync();
+    const r = stdoutJson<{ decisions: Decision[]; hiddenSettled: number }>();
+    expect(r.decisions.map((d) => d.metadata.id)).toEqual(['DEC-0001']);
+    expect(r.hiddenSettled).toBe(1);
+    stdoutChunks = [];
+    setArgv('list', '--format', 'table');
+    await buildDecisionsCli().parseAsync();
+    expect(stdoutText()).toMatch(/1 settled decision\(s\) hidden; pass --all/);
+  });
+
+  it('--all prints every decision', async () => {
+    await seedSettled();
+    stdoutChunks = [];
+    setArgv('list', '--all', '--format', 'json');
+    await buildDecisionsCli().parseAsync();
+    const r = stdoutJson<{ decisions: Decision[]; hiddenSettled: number }>();
+    expect(r.decisions.map((d) => d.metadata.id)).toEqual(['DEC-0001', 'DEC-0002']);
+    expect(r.hiddenSettled).toBe(0);
+  });
+});
+
 describe('AISDLC-447 — extend subcommand', () => {
   async function seedDecisionId(timebox?: string): Promise<string> {
     const args = [
@@ -2886,7 +2923,7 @@ describe('supersede subcommand (AISDLC-1162)', () => {
     await buildDecisionsCli().parseAsync();
     expect(stdoutJson<{ ok: boolean }>().ok).toBe(true);
     stdoutChunks = [];
-    setArgv('list', '--format', 'table');
+    setArgv('list', '--all', '--format', 'table');
     await buildDecisionsCli().parseAsync();
     expect(stdoutText()).toContain('superseded -> DEC-0002');
   });

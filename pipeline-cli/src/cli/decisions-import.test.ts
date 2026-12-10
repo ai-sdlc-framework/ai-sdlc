@@ -151,7 +151,7 @@ describe('decisions CLI import (AISDLC-1491)', () => {
         expect.stringMatching(/^2025-02-10T00-00-00\.000Z__DEC-0001__superseded__/),
       ]);
 
-      const list = JSON.parse(await run(plain, 'list', '--format', 'json'));
+      const list = JSON.parse(await run(plain, 'list', '--all', '--format', 'json'));
       const byId = Object.fromEntries(
         (list.decisions as Array<{ metadata: { id: string }; status: { lifecycle: string } }>).map(
           (d) => [d.metadata.id, d],
@@ -159,7 +159,7 @@ describe('decisions CLI import (AISDLC-1491)', () => {
       );
       expect(byId['DEC-0001'].status.lifecycle).toBe('superseded');
       expect(byId['DEC-0002'].status.lifecycle).toBe('answered');
-      const table = await run(plain, 'list');
+      const table = await run(plain, 'list', '--all');
       expect(table).toContain('historical-import');
       expect(table).toContain('superseded -> DEC-0002');
       const shown = await run(plain, 'show', 'DEC-0002');
