@@ -107,6 +107,7 @@ import {
   resetSession,
 } from '../knowledge/retrieval/service.js';
 import { findProtectedCitations, validateKnowledge } from '../knowledge/store.js';
+import type { ProposalKind } from '../knowledge/proposals.js';
 import { knowledgeSyncStatus, runKnowledgeSync } from '../knowledge/sync.js';
 import { dump } from '../util/yaml.js';
 
@@ -165,6 +166,71 @@ async function runVocab(
   } catch (err) {
     out({ ok: false, supported: true, error: (err as Error).message });
     process.exitCode = 1;
+  }
+}
+
+const PROPOSAL_KINDS: Record<string, ProposalKind> = {
+  type: 'entryTypes',
+  relation: 'relations',
+  trunk: 'trunks',
+  'proof-kind': 'proofKinds',
+};
+
+/** `cli-context vocab propose|proposals|accept|reject|rescore` (AISDLC-1539.3). */
+async function runProposal(
+  projectDir: string,
+  route: 'propose' | 'proposals' | 'accept' | 'reject' | 'rescore',
+  a: {
+    name?: string;
+    kind?: string;
+    definition?: string;
+    example?: string;
+    entries?: string[];
+    score?: number;
+    id?: string;
+  },
+): Promise<void> {
+  const { store } = knowledgeCtx(projectDir);
+  const out = (o: Record<string, unknown>): boolean =>
+    process.stdout.write(`${JSON.stringify(o)}\n`);
+  const fail = (error: string, supported = true): void => {
+    out({ ok: false, supported, error });
+    process.exitCode = 1;
+  };
+  if (!store.propose || !store.proposals || !store.decideProposal || !store.rescore) {
+    return fail(`backend '${store.kind}' does not support vocab ${route}`, false);
+  }
+  try {
+    if (route === 'proposals') {
+      return void out({ ok: true, supported: true, proposals: store.proposals() });
+    }
+    if (route === 'rescore') {
+      const r = store.rescore(String(a.id));
+      return void out({ ok: true, supported: true, ...r, matches: r.recorded === r.recomputed });
+    }
+    const { principal } = resolveActor(projectDir);
+    if (route === 'propose') {
+      const kind = PROPOSAL_KINDS[String(a.kind ?? 'type')];
+      if (!kind) return fail(`--kind must be one of ${Object.keys(PROPOSAL_KINDS).join(', ')}`);
+      const r = await store.propose(
+        {
+          kind,
+          name: String(a.name),
+          definition: a.definition,
+          example: a.example,
+          waiting: a.entries,
+          proposerScore: a.score,
+        },
+        principal,
+      );
+      out({ ok: r.outcome !== 'refused', supported: true, ...r });
+      if (r.outcome === 'refused') process.exitCode = 1;
+      return;
+    }
+    const r = await store.decideProposal(String(a.id), route, principal);
+    out({ ok: true, supported: true, ...r });
+  } catch (err) {
+    fail((err as Error).message);
   }
 }
 
@@ -344,7 +410,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
     )
     .command(
       'vocab',
-      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, list',
+      'Add to or list the store vocabulary at run time: add-type, add-relation, add-trunk, alias, list, propose, proposals, accept, reject, rescore',
       (y) => {
         let b = y;
         for (const route of Object.keys(VOCAB_ROUTES)) {
@@ -383,6 +449,58 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
             'Print the effective vocabulary',
             (z) => z,
             (args) => runVocab(String(args['project-dir']), 'list', {}),
+          )
+          .command(
+            'propose <name>',
+            'Propose a term; the store scores it and the store bands decide',
+            (z) =>
+              z
+                .positional('name', { type: 'string', demandOption: true })
+                .option('kind', {
+                  type: 'string',
+                  default: 'type',
+                  describe: 'type|relation|trunk',
+                })
+                .option('definition', { type: 'string' })
+                .option('example', { type: 'string' })
+                .option('entry', { type: 'string', array: true, describe: 'Entry id waiting' })
+                .option('score', { type: 'number', describe: 'Proposer score, 0 to 1' }),
+            (args) =>
+              runProposal(String(args['project-dir']), 'propose', {
+                name: String(args.name),
+                kind: args.kind,
+                definition: args.definition,
+                example: args.example,
+                entries: args.entry as string[] | undefined,
+                score: args.score,
+              }),
+          )
+          .command(
+            'proposals',
+            'List proposals with status; pending ones await a human',
+            (z) => z,
+            (args) => runProposal(String(args['project-dir']), 'proposals', {}),
+          )
+          .command(
+            'accept <proposal>',
+            'Accept a pending proposal (human only)',
+            (z) => z.positional('proposal', { type: 'string', demandOption: true }),
+            (args) =>
+              runProposal(String(args['project-dir']), 'accept', { id: String(args.proposal) }),
+          )
+          .command(
+            'reject <proposal>',
+            'Reject a pending proposal (human only)',
+            (z) => z.positional('proposal', { type: 'string', demandOption: true }),
+            (args) =>
+              runProposal(String(args['project-dir']), 'reject', { id: String(args.proposal) }),
+          )
+          .command(
+            'rescore <proposal>',
+            'Recompute a proposal score from the log and compare it with the recorded one',
+            (z) => z.positional('proposal', { type: 'string', demandOption: true }),
+            (args) =>
+              runProposal(String(args['project-dir']), 'rescore', { id: String(args.proposal) }),
           )
           .demandCommand(1);
       },

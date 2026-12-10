@@ -17,7 +17,22 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { dump } from '../util/yaml.js';
 import { DEFAULT_KNOWLEDGE_BACKEND, type KnowledgeConfig } from './config.js';
 import { parseEntryFile, toEntry, type KnowledgeEntry } from './entry.js';
-import { appendKnowledgeEvent, type KnowledgeEventKind } from './log.js';
+import { appendKnowledgeEvent, readKnowledgeLog, type KnowledgeEventKind } from './log.js';
+import {
+  DEFAULT_PROPOSAL_SETTINGS,
+  bandOf,
+  candidatesOf,
+  combine,
+  demand,
+  distinctness,
+  incompleteReason,
+  proposalsFromLog,
+  REUSE_SIMILARITY,
+  rescoreRecord,
+  type ProposalInput,
+  type ProposalRecord,
+  type ProposalState,
+} from './proposals.js';
 import {
   loadOntology,
   type Ontology,
@@ -225,13 +240,36 @@ export interface KnowledgeStore {
     kind: VocabKind,
     term: { name: string; definition?: string; example?: string },
     principal: string,
+    origin?: string,
   ): Promise<{ version: number }>;
+  /**
+   * Propose a vocabulary term (AISDLC-1539.3). The store scores it by text comparison and the
+   * per-store bands decide: create, hold as pending, or drop. Every proposal is a log event.
+   * Optional, like `addVocabTerm`, which a creating backend must also implement.
+   */
+  propose?(input: ProposalInput, principal: string): Promise<ProposalResult>;
+  /** Every proposal in the log with its status; `pending` ones await a human. */
+  proposals?(): ProposalState[];
+  /** A human accepts (creates the term) or rejects a pending proposal. */
+  decideProposal?(
+    id: string,
+    decision: 'accept' | 'reject',
+    principal: string,
+  ): Promise<{ version?: number }>;
+  /** Recompute a proposal's score from the log alone, next to the recorded one. */
+  rescore?(id: string): { recorded?: number; recomputed?: number };
   /** Add an alias to the store or to an existing term. Optional, like `addVocabTerm`. */
   addVocabAlias?(
     target: VocabTarget,
     alias: string,
     principal: string,
   ): Promise<{ version: number }>;
+}
+
+/** The reply to a proposal. */
+export interface ProposalResult extends ProposalRecord {
+  /** The new vocabulary version when the term was created. */
+  version?: number;
 }
 
 /**
@@ -438,14 +476,125 @@ export class FilesKnowledgeStore implements KnowledgeStore {
     kind: VocabKind,
     term: { name: string; definition?: string; example?: string },
     principal: string,
+    origin?: string,
   ): Promise<{ version: number }> {
     const { ontology, version } = withTerm(this.startingOntology(), kind, term);
     writeOntology(this.root('tracked'), ontology);
     this.log('vocab-added', term.name.trim(), principal, {
       to: String(version),
-      detail: `${kind} v${version}`,
+      detail: origin ? `${kind} v${version} ${origin}` : `${kind} v${version}`,
     });
     return { version };
+  }
+
+  proposals(): ProposalState[] {
+    return proposalsFromLog(readKnowledgeLog(this.root('tracked')));
+  }
+
+  async propose(input: ProposalInput, principal: string): Promise<ProposalResult> {
+    const tracked = this.root('tracked');
+    const existing = this.proposals();
+    const id = `prop-${existing.length + 1}`;
+    const name = (input.name ?? '').trim();
+    const base = {
+      proposal: id,
+      kind: input.kind,
+      name,
+      definition: input.definition?.trim() || undefined,
+      example: input.example?.trim() || undefined,
+      proposerScore: input.proposerScore,
+    };
+    const waiting = (input.waiting ?? []).map((w) => (typeof w === 'string' ? { id: w } : w));
+    const record = (r: ProposalRecord): ProposalRecord => {
+      this.log('proposed', id, principal, { detail: JSON.stringify(r) });
+      return r;
+    };
+    const refuse = (reason: string): ProposalResult =>
+      record({ ...base, waiting: waiting.map((w) => w.id), outcome: 'refused', reason });
+    if (input.kind === 'proofKinds') {
+      return refuse('proof kinds never grow at run time (promotion.proofKinds is fixed)');
+    }
+    const incomplete = incompleteReason(input);
+    if (incomplete) return refuse(incomplete);
+
+    const ontology = this.startingOntology();
+    const settings = ontology.proposals ?? DEFAULT_PROPOSAL_SETTINGS;
+    const pending = existing.filter((p) => p.status === 'pending' && p.kind === input.kind);
+    const against = [
+      ...candidatesOf(ontology, input.kind),
+      ...(ontology.aliases ?? []).map((a) => ({ name: a })),
+      ...pending.map((p) => ({ name: p.name, definition: p.definition })),
+    ];
+    const dist = distinctness({ name, definition: base.definition }, against);
+    const created = new Map(
+      readKnowledgeLog(tracked)
+        .filter((e) => e.event === 'created' && e.principal)
+        .map((e) => [e.id, e.principal as string]),
+    );
+    const writers = new Set(waiting.map((w) => w.writer ?? created.get(w.id) ?? principal));
+    const dem = demand(waiting.length, writers.size);
+    const score = combine(dist.distinctness, dem, settings.weights);
+    const { band, effective } = bandOf(score, input.proposerScore, settings.bands);
+    const reuse =
+      dist.nearest && dist.nearest.similarity >= REUSE_SIMILARITY ? dist.nearest.name : undefined;
+    const scored: ProposalRecord = {
+      ...base,
+      waiting: waiting.map((w) => w.id),
+      outcome: band === 'upper' ? 'created' : band === 'middle' ? 'pending' : 'dropped',
+      score,
+      effectiveScore: effective,
+      band,
+      inputs: {
+        distinctness: dist.distinctness,
+        demand: dem,
+        entries: waiting.length,
+        writers: writers.size,
+        nearest: dist.nearest,
+      },
+      settings,
+      reuse,
+    };
+    if (band !== 'upper') return record(scored);
+    try {
+      const { version } = await this.addVocabTerm(
+        input.kind,
+        { name, definition: base.definition, example: base.example },
+        principal,
+        `origin=proposal proposal=${id} score=${score}`,
+      );
+      return { ...record(scored), version };
+    } catch (err) {
+      return record({ ...scored, outcome: 'refused', reason: (err as Error).message });
+    }
+  }
+
+  async decideProposal(
+    id: string,
+    decision: 'accept' | 'reject',
+    principal: string,
+  ): Promise<{ version?: number }> {
+    if (roleOf(principal) !== 'human') throw new Error('only a human decides a proposal');
+    const p = this.proposals().find((x) => x.proposal === id);
+    if (!p) throw new Error(`no proposal '${id}'`);
+    if (p.status !== 'pending') throw new Error(`proposal '${id}' is ${p.status}, not pending`);
+    if (decision === 'reject') {
+      this.log('proposal-rejected', id, principal, { detail: p.name });
+      return {};
+    }
+    const { version } = await this.addVocabTerm(
+      p.kind as VocabKind,
+      { name: p.name, definition: p.definition, example: p.example },
+      principal,
+      `origin=proposal proposal=${id} score=${p.score}`,
+    );
+    this.log('proposal-accepted', id, principal, { to: String(version), detail: p.name });
+    return { version };
+  }
+
+  rescore(id: string): { recorded?: number; recomputed?: number } {
+    const p = this.proposals().find((x) => x.proposal === id);
+    if (!p) throw new Error(`no proposal '${id}'`);
+    return rescoreRecord(p);
   }
 
   async addVocabAlias(
