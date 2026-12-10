@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1539.8
 title: "cli-context relation queries, a graph view, and a configurable semantic embedder"
-status: In Progress
+status: Done
 priority: medium
 labels:
   - feature
@@ -38,13 +38,50 @@ What this repository has today (checked 2026-12-09):
 
 ## Acceptance Criteria
 
-- [ ] #1 `cli-context related <id>` prints related entries with relation type and depth; `--type`, `--direction` and `--depth` filter correctly (tests on a fixture store with supersedes and other relation edges).
-- [ ] #2 `cli-context graph --format mermaid|dot|json` prints the selected subgraph; the mermaid output renders in the docs site's mermaid block (test on the text shape).
-- [ ] #3 A configuration key selects the embedder; with it unset, `query` results are byte-identical to today's (test).
-- [ ] #4 Querying an index built with a different embedder is refused with the rebuild command named (test).
-- [ ] #5 On a backend that does not serve the retrieval index (the `remote` backend included), `related` and `graph` refuse with a message naming the backend (test).
-- [ ] #6 `docs/` describes `related`, `graph` and the embedder key, and states that ranked hybrid search is the default.
+- [x] #1 `cli-context related <id>` prints related entries with relation type and depth; `--type`, `--direction` and `--depth` filter correctly (tests on a fixture store with supersedes and other relation edges).
+- [x] #2 `cli-context graph --format mermaid|dot|json` prints the selected subgraph; the mermaid output renders in the docs site's mermaid block (test on the text shape).
+- [x] #3 A configuration key selects the embedder; with it unset, `query` results are byte-identical to today's (test).
+- [x] #4 Querying an index built with a different embedder is refused with the rebuild command named (test).
+- [x] #5 On a backend that does not serve the retrieval index (the `remote` backend included), `related` and `graph` refuse with a message naming the backend (test).
+- [x] #6 `docs/` describes `related`, `graph` and the embedder key, and states that ranked hybrid search is the default.
 
 ## Context
 
 `cli-context query` returned no entries for "knowledge graph relation query" on 2026-12-09. Related: AISDLC-1539 (vocabulary that grows at run time; its distinctness scorer moves to vector distance "when the store has vector search"), AISDLC-1539.7 (export), RFC-0053 OQ-2 (retrieval layer), RFC-0019 (embedding adapters), DEC-0427 (non-files backends).
+
+## Final Summary
+
+## Summary
+
+Added `cli-context related` and `cli-context graph` (mermaid, dot and json). Added a `retrieval.embedder` key (default `local-hashed`). The index now records the embedder it was built with, and a query against a different one is refused with `cli-context index` named. Docs updated.
+
+## Changes
+
+- pipeline-cli/src/cli/context.ts
+- pipeline-cli/src/knowledge/config.ts
+- pipeline-cli/src/knowledge/config.test.ts
+- pipeline-cli/src/config-manifest/manifest.ts
+- pipeline-cli/src/knowledge/retrieval/embedder.ts
+- pipeline-cli/src/knowledge/retrieval/service.ts
+- pipeline-cli/src/knowledge/retrieval/sqlite-index.ts
+- pipeline-cli/src/knowledge/retrieval/types.ts
+- pipeline-cli/src/knowledge/retrieval/retrieval.test.ts
+- docs/operations/knowledge-store.md
+- backlog/tasks/AISDLC-1539.8 - cli-context relation queries graph view and a configurable semantic embedder.md
+
+## Design decisions
+
+related() is unchanged; the typed walk is a new relatedEdges(). related and graph run only on the files backend and refuse on any other with a message naming it. The refusal test uses a fixture backend registered as 'remote'. query behaves as before on every backend. The embedder key is retrieval.embedder; only local-hashed is accepted, because pipeline-cli cannot reach the orchestrator's openai-text-embedding-3-small adapter, and an unknown name is refused. An index built before this change has no embedder record and is accepted. The full pipeline-cli suite passed (14320 tests), and the pre-push hook reported 100% patch coverage. The task file's status change to In Progress is included in the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (task class: no task file path; using uncategorized)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+- declined: routing remote through ENT-82 relation routes is already named as a follow-up in the task description
