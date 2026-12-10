@@ -76,9 +76,17 @@ A PR from anyone else, a collaborator with write access included, is not armed: 
 
 Consequences:
 
-- **Dependabot PRs** (author `dependabot[bot]`) are not armed by the workflow. A person merges them after review.
-- **MCP envelope PRs** opened by `release.yml` are authored by the owner of `AI_SDLC_PAT`. The workflow arms them only when that account is in `mergeAuthors`; otherwise the release workflow's own arm call through the release lane is the only arming path, and its refusal is a warning a person resolves.
+- **Dependabot PRs** (author `dependabot[bot]`) are not armed by the workflow; the reconciler's deps lane arms them (see "Envelope and deps follow-up rules" below).
+- **MCP envelope PRs** opened by `release.yml` are authored by the owner of `AI_SDLC_PAT`. The reconciler arms them through the `envelope` lane (see below); the workflow itself arms them only when that account is in `mergeAuthors`.
 - **`docs-source-bump.yml` PRs** open in the docs site repository and follow that repository's rules.
+
+### Envelope and deps follow-up rules (AISDLC-1548, DEC-0475)
+
+Two PR shapes used to need a hand merge and no longer do. Both keep every other lane check: required checks green and `mergeStateStatus == CLEAN`.
+
+- **Envelope lane** (`--source-kind envelope`; the reconciler's `envelope` kind, classified before the generic `ai-sdlc/` task rule). Eligible only when the PR is not a fork, its base is `main`, its head branch is `ai-sdlc/mcp-envelope-<semver>`, its author is in `mergeAuthors`, and its diff is exactly one added or modified file, `.ai-sdlc/attestations/mcp-server-<same semver>.dsse.json`. There is no head-commit-author check and no backlog task file check: `release.yml` commits as `release-bot@ai-sdlc.io`, which has no GitHub login, and for one machine-signed file on an in-repo branch the check adds nothing that write access, the diff shape and green CI do not already give.
+- **Deps follow-up commits.** The deps lane still requires the dependabot PR author and a `dependabot/` head. A head commit not authored by dependabot is accepted when every commit after the last dependabot commit is authored by a `mergeAuthors` login and touches only a dependency manifest or lockfile (basename match in any directory: `go.mod`, `go.sum`, `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `Cargo.lock`, `poetry.lock`, `uv.lock`). `package.json` is excluded because scripts can run code. The refusal names the first offending commit and file.
+- An unlinked head commit author on the task lane is still refused.
 
 ### Two repository shapes for `--arm` (AISDLC-1009)
 

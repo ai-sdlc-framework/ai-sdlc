@@ -947,6 +947,31 @@ describe('gatherFacts trust filter', () => {
     expect(d.note).toContain('operator lands it by hand');
   });
 
+  it('classifies ai-sdlc/mcp-envelope-* as envelope and arms it with no planner routing (AISDLC-1548)', () => {
+    const green = {
+      prNumber: 3396,
+      taskId: '',
+      headBranch: 'ai-sdlc/mcp-envelope-0.51.0',
+      draft: false,
+      mergeStateStatus: 'CLEAN',
+      autoMergeArmed: false,
+      checks: [{ name: 'ci', conclusion: 'success' as const }],
+    };
+    expect(decide(green)).toMatchObject({ kind: 'envelope', action: 'arm' });
+    expect(decide({ ...green, mergeStateStatus: 'BLOCKED' }).action).toBe('route-to-planner');
+    const ctx = {
+      pr: 3396,
+      taskId: '',
+      kind: 'envelope' as const,
+      action: 'arm',
+      state: 'no-match' as const,
+      boardDir: '/b',
+    };
+    const args = actionCommands(ctx, '/bin')![0]!.args;
+    expect(args).toContain('envelope');
+    expect(args).toContain('--arm');
+  });
+
   it('arms a green dependabot PR with the deps source kind and updates a BEHIND one', () => {
     const green = {
       prNumber: 20,

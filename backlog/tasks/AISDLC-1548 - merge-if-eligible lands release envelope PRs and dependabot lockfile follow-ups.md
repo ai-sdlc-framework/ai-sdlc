@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1548
 title: "merge-if-eligible lands release envelope PRs and dependabot PRs with a lockfile follow-up commit"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - fix

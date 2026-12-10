@@ -94,7 +94,7 @@ export const DRAFT_TIMELINE_UNREAD_NOTE = 'draft timeline unread: not flipped re
 /** Docs action used instead of `route-to-planner` when the failing check is the DoR gate. */
 export const DOCS_DOR_ACTION = 'rerun-dor';
 
-export type PrKind = 'task' | 'docs' | 'decisions-sync' | 'deps' | 'release';
+export type PrKind = 'task' | 'docs' | 'decisions-sync' | 'deps' | 'release' | 'envelope';
 
 const DRAFT_NO_CLAIM_REASON =
   'draft task PR with no live manifest on the board and no done verdict';
@@ -225,6 +225,8 @@ export function reentryLine(mark: ReentryMark, pr: number, taskId: string): stri
 
 /** Dependabot head branches (AISDLC-1091). */
 export const DEPS_BRANCH_PREFIX = 'dependabot/';
+/** AISDLC-1548 (DEC-0475): `release.yml` envelope PR branches, ahead of the generic `ai-sdlc/` task rule. */
+export const ENVELOPE_BRANCH_RE = /^ai-sdlc\/mcp-envelope-\d+\.\d+\.\d+/;
 export { DOCS_BRANCH_PREFIXES };
 const TASK_ID_IN_TEXT = /\b[A-Z][A-Z0-9]*-\d+(?:\.\d+)*\b/;
 const RELEASE_RE = /^chore: release\b|^release-please--/i;
@@ -242,6 +244,7 @@ export function detectKind(f: { title?: string; headBranch?: string; taskId?: st
   const branch = f.headBranch ?? '';
   if (branch === DECISIONS_SYNC_BRANCH) return 'decisions-sync';
   if (branch.startsWith(DEPS_BRANCH_PREFIX)) return 'deps';
+  if (ENVELOPE_BRANCH_RE.test(branch)) return 'envelope';
   if (DOCS_BRANCH_PREFIXES.some((p) => branch.startsWith(p))) return 'docs';
   return f.taskId ? 'task' : 'docs';
 }
@@ -340,7 +343,7 @@ export function decide(
     }
     return guardSameHead({ ...base, action }, f, record, maxSameHeadActions);
   }
-  if (kind === 'docs' || kind === 'decisions-sync' || kind === 'deps') {
+  if (kind === 'docs' || kind === 'decisions-sync' || kind === 'deps' || kind === 'envelope') {
     const checks = f.checks ?? [];
     let action = DOCS_ACTIONS[c.state];
     if (kind === 'deps' && c.state === 'behind-or-dirty') action = 'update-branch';
@@ -680,6 +683,7 @@ export function actionCommands(
       if (
         ctx.kind !== 'decisions-sync' &&
         ctx.kind !== 'deps' &&
+        ctx.kind !== 'envelope' &&
         ctx.kind !== 'docs' &&
         !ctx.taskId
       )
@@ -695,9 +699,11 @@ export function actionCommands(
               ? 'decisions-sync'
               : ctx.kind === 'deps'
                 ? 'deps'
-                : ctx.kind === 'docs'
-                  ? 'docs'
-                  : 'backlog',
+                : ctx.kind === 'envelope'
+                  ? 'envelope'
+                  : ctx.kind === 'docs'
+                    ? 'docs'
+                    : 'backlog',
             '--arm',
           ],
         },
@@ -1403,6 +1409,7 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       d.kind === 'docs' ||
       d.kind === 'decisions-sync' ||
       d.kind === 'deps' ||
+      d.kind === 'envelope' ||
       delivered ||
       existing?.owner === 'machine' ||
       (f.executorDead === true && d.action !== 'none');
@@ -1619,7 +1626,11 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
     };
     const deliveredAt =
       existing?.delivered ??
-      (delivered || d.kind === 'docs' || d.kind === 'decisions-sync' || d.kind === 'deps'
+      (delivered ||
+      d.kind === 'docs' ||
+      d.kind === 'decisions-sync' ||
+      d.kind === 'deps' ||
+      d.kind === 'envelope'
         ? ts
         : undefined);
     const landedAt = existing?.landed ?? (d.state === 'merged' ? ts : undefined);
@@ -2145,7 +2156,7 @@ export function gatherFacts(
             manifestState: inflightManifest ? ('inflight' as const) : ('queue' as const),
           }),
       prNumber: p.number,
-      taskId: kind === 'deps' ? '' : taskId,
+      taskId: kind === 'deps' || kind === 'envelope' ? '' : taskId,
       ...(p.title === undefined ? {} : { title: p.title }),
       ...(p.headRefName === undefined ? {} : { headBranch: p.headRefName }),
       ...(p.headRefOid === undefined ? {} : { headSha: p.headRefOid }),

@@ -1101,6 +1101,165 @@ describe('deps source kind trust (AISDLC-1091)', () => {
   });
 });
 
+describe('envelope source kind trust (AISDLC-1548, DEC-0475)', () => {
+  const ENV_FILE = '.ai-sdlc/attestations/mcp-server-0.51.0.dsse.json';
+  async function envTrust(over: Partial<PrSnapshot>, authors = ['operator']) {
+    // The head commit author is unlinked, as for release-bot@ai-sdlc.io; it must not matter.
+    const { runner } = makeFakeRunner({
+      'commits/': { stdout: '{"author":null,"committer":null}' },
+    });
+    return evaluatePrTrust({
+      snapshot: {
+        ...SNAPSHOT,
+        headRefName: 'ai-sdlc/mcp-envelope-0.51.0',
+        title: 'chore: sign mcp-server 0.51.0 envelope',
+        files: [{ path: ENV_FILE, changeType: 'ADDED' }],
+        ...over,
+      },
+      mergeAuthors: authors,
+      repoSlug: 'org/repo',
+      taskPrefix: 'AISDLC',
+      sourceKind: 'envelope',
+      mainSha: async () => MAIN_SHA,
+      runner,
+    });
+  }
+
+  it('is a trusted source kind', () => {
+    expect(isTrustedSourceKind('envelope')).toBe(true);
+  });
+
+  it('accepts a #3396-shaped PR with an unlinked head commit author', async () => {
+    expect(await envTrust({})).toBeNull();
+  });
+
+  it('refuses a second file in the diff', async () => {
+    const r = await envTrust({
+      files: [
+        { path: ENV_FILE, changeType: 'ADDED' },
+        { path: 'README.md', changeType: 'MODIFIED' },
+      ],
+    });
+    expect(r).toMatch(/exactly one file/);
+  });
+
+  it('refuses a version mismatch between branch and file', async () => {
+    const r = await envTrust({
+      files: [{ path: '.ai-sdlc/attestations/mcp-server-0.50.0.dsse.json', changeType: 'ADDED' }],
+    });
+    expect(r).toMatch(/exactly one file/);
+  });
+
+  it('refuses a deleted file and a non-envelope branch', async () => {
+    expect(await envTrust({ files: [{ path: ENV_FILE, changeType: 'DELETED' }] })).toMatch(
+      /exactly one file/,
+    );
+    expect(await envTrust({ headRefName: 'ai-sdlc/mcp-envelope-latest' })).toMatch(
+      /ai-sdlc\/mcp-envelope-<semver>/,
+    );
+  });
+
+  it('refuses a non-allow-listed PR author', async () => {
+    expect(await envTrust({ authorLogin: 'mallory' })).toMatch(/not on the .*mergeAuthors/);
+  });
+
+  it('refuses a fork', async () => {
+    expect(await envTrust({ isCrossRepository: true })).toMatch(/fork/);
+  });
+
+  it('refuses a non-main base', async () => {
+    expect(await envTrust({ baseRefName: 'release/1.x' })).toMatch(/base branch/);
+  });
+
+  it('keeps refusing an unlinked head commit author on the task lane (regression)', async () => {
+    const { runner } = makeFakeRunner({
+      ...treeHandlers({ tasks: ['aisdlc-9 - x.md'], completed: [] }),
+      'commits/': { stdout: '{"author":null,"committer":null}' },
+    });
+    const r = await evaluatePrTrust({
+      snapshot: SNAPSHOT,
+      mergeAuthors: ['operator'],
+      repoSlug: 'org/repo',
+      taskPrefix: 'AISDLC',
+      sourceKind: 'backlog',
+      mainSha: async () => MAIN_SHA,
+      runner,
+    });
+    expect(r).toMatch(/not linked to a GitHub account/);
+  });
+});
+
+describe('deps follow-up commit rule (AISDLC-1548, DEC-0475)', () => {
+  const BOT = 'a'.repeat(40);
+  const FOLLOW = 'b'.repeat(40);
+  async function followUp(
+    commits: Array<{ sha: string; author: string | null }>,
+    files: Record<string, string[]>,
+    headAuthor: string | null = 'deefactorial',
+  ) {
+    const handlers: Record<string, Partial<ExecResult>> = {};
+    for (const [sha, names] of Object.entries(files)) {
+      handlers[`commits/${sha} --jq [.files`] = { stdout: JSON.stringify(names) };
+    }
+    handlers['pulls/3366/commits'] = {
+      stdout: commits.map((c) => JSON.stringify(c)).join('\n'),
+    };
+    handlers['commits/'] = {
+      stdout: JSON.stringify({ author: headAuthor, committer: headAuthor }),
+    };
+    const { runner } = makeFakeRunner(handlers);
+    return evaluatePrTrust({
+      snapshot: {
+        ...SNAPSHOT,
+        authorLogin: 'dependabot[bot]',
+        headRefName: 'dependabot/go_modules/sdk-go/operator/x-1',
+      },
+      mergeAuthors: ['deefactorial'],
+      repoSlug: 'org/repo',
+      taskPrefix: 'AISDLC',
+      sourceKind: 'deps',
+      prNumber: 3366,
+      mainSha: async () => MAIN_SHA,
+      runner,
+    });
+  }
+  const stack = [
+    { sha: BOT, author: 'dependabot[bot]' },
+    { sha: FOLLOW, author: 'deefactorial' },
+  ];
+
+  it('accepts a dependabot commit then an allow-listed go.mod/go.sum commit (#3366)', async () => {
+    expect(
+      await followUp(stack, { [FOLLOW]: ['sdk-go/operator/go.mod', 'sdk-go/operator/go.sum'] }),
+    ).toBeNull();
+  });
+
+  it('refuses a follow-up commit by a non-allow-listed author, naming the commit', async () => {
+    const r = await followUp(
+      [stack[0]!, { sha: FOLLOW, author: 'mallory' }],
+      { [FOLLOW]: ['go.mod'] },
+      'mallory',
+    );
+    expect(r).toMatch(/bbbbbbbbbbbb author "mallory" is not on/);
+  });
+
+  it('refuses a follow-up commit touching package.json or a .go file, naming the file', async () => {
+    expect(await followUp(stack, { [FOLLOW]: ['go.mod', 'package.json'] })).toMatch(
+      /bbbbbbbbbbbb touches "package.json"/,
+    );
+    expect(await followUp(stack, { [FOLLOW]: ['sdk-go/operator/main.go'] })).toMatch(
+      /touches "sdk-go\/operator\/main.go"/,
+    );
+  });
+
+  it('refuses a commit list that cannot be read, or has no dependabot commit', async () => {
+    expect(
+      await followUp([{ sha: FOLLOW, author: 'deefactorial' }], { [FOLLOW]: ['go.mod'] }),
+    ).toMatch(/no dependabot commit/);
+    expect(await followUp(stack, {})).toMatch(/could not read the files/);
+  });
+});
+
 describe('resolveGovernanceFromYaml (native)', () => {
   it('fails closed to strict with no authors when the block is absent', () => {
     // Strict everywhere except allowForcePush, which defaults to lease-on-own-branch (AISDLC-710).
@@ -2423,6 +2582,84 @@ describe('runMergeIfEligible - decisions-sync source kind (AISDLC-895)', () => {
       expect(r.merged).toBe(false);
       expect(r.eligibility.reason).toMatch(re);
     }
+  });
+});
+
+describe('runMergeIfEligible - envelope lane (AISDLC-1548)', () => {
+  const ENV = '.ai-sdlc/attestations/mcp-server-0.51.0.dsse.json';
+  const run = (files: ReturnType<typeof changedFiles>) => {
+    const fake = makeFakeRunner({
+      'gh pr view 42': {
+        stdout: prView({
+          headRefName: 'ai-sdlc/mcp-envelope-0.51.0',
+          files: [{ path: ENV, changeType: 'ADDED' }],
+        }),
+      },
+      ...MAIN_REF,
+      ...files,
+      'commits/': { stdout: '{"author":null,"committer":null}' },
+      'gh pr merge 42': {},
+    });
+    return runMergeIfEligible({
+      prNumber: 42,
+      sourceKind: 'envelope',
+      repoSlug: 'org/repo',
+      repoRoot: '/unused',
+      runner: fake.runner,
+      policyYaml: GREEN_YAML,
+      taskPrefix: 'AISDLC',
+      mode: 'arm',
+    });
+  };
+
+  it('arms an envelope PR whose head author has no GitHub login', async () => {
+    expect((await run(changedFiles([[ENV]]))).armed).toBe(true);
+  });
+
+  it('refuses when the compare diff has a second file or a rename', async () => {
+    const r = await run(changedFiles([[ENV], ['README.md', 'modified']]));
+    expect(r.armed).toBeFalsy();
+    expect(r.eligibility.reason).toMatch(/exactly one file/);
+    const renamed = await run(
+      changedFiles([[ENV, 'renamed', '.ai-sdlc/attestations/mcp-server-0.50.0.dsse.json']]),
+    );
+    expect(renamed.armed).toBeFalsy();
+  });
+});
+
+describe('deps follow-up listing failures (AISDLC-1548)', () => {
+  async function listing(commitsRes: Partial<ExecResult>) {
+    const { runner } = makeFakeRunner({
+      'pulls/7/commits': commitsRes,
+      'commits/': { stdout: '{"author":"deefactorial","committer":"deefactorial"}' },
+    });
+    return evaluatePrTrust({
+      snapshot: {
+        ...SNAPSHOT,
+        authorLogin: 'dependabot[bot]',
+        headRefName: 'dependabot/go_modules/x',
+      },
+      mergeAuthors: ['deefactorial'],
+      repoSlug: 'org/repo',
+      taskPrefix: 'AISDLC',
+      sourceKind: 'deps',
+      prNumber: 7,
+      mainSha: async () => MAIN_SHA,
+      runner,
+    });
+  }
+
+  it('fails closed on a failed or malformed commit listing', async () => {
+    expect(await listing({ code: 1 })).toMatch(/could not list the PR commits/);
+    expect(await listing({ stdout: 'not json' })).toMatch(/could not read the PR commits/);
+  });
+
+  it('refuses an unlinked follow-up author', async () => {
+    const sha = 'c'.repeat(40);
+    const r = await listing({
+      stdout: `{"sha":"${'d'.repeat(40)}","author":"dependabot[bot]"}\n{"sha":"${sha}","author":null}`,
+    });
+    expect(r).toMatch(/not linked to a GitHub account/);
   });
 });
 
