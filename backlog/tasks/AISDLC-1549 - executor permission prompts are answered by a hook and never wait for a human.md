@@ -25,6 +25,13 @@ Executors launch with `--permission-mode bypassPermissions` (`pipeline-cli/src/h
 
 **Observed stall.** AISDLC-1539.7 (executor `ai-sdlc-executor-aisdlc-1539-7`, session `246d0083-ca03-4100-835f-02d8aa193561`, developer subagent `agent-ab28c432f7589f24b.jsonl` lines 50-52). One Bash call ran `cd <worktree>/pipeline-cli && sed -i ... && cat > /tmp/x.sh <<'EOF' ... EOF`, then `mkdir -p /tmp/q && cd /tmp/q && rm -rf * && ... node .../tsx ...`. It was sent at 2026-12-10T01:38:54Z, and its result returned at 17:46:06Z (16 h 7 min). The drain's only executor slot was blocked for the whole time (`drain-stall.json`: inflight 1). The prompt text is not in the transcript. The `rm -rf *` after two `cd`s matches the dangerous-rm check (inferred).
 
+**Second stall (operator screenshot 2026-12-10, adopter repo arcana-website, task ARC-447).** The prompt was raised by the `ai-sdlc:developer` subagent and shown in the executor pane. Command: `cd <arcana>/.worktrees/arc-447 && find backlog/docs/assets; rmdir backlog/docs/assets/* backlog/docs/assets 2>&1; pnpm test 2>&1 | grep ... | head`. Claude Code's text: "Dangerous rmdir operation on 'backlog/docs/assets/*': Claude Code can't follow the directory changes in this command, so it can't tell what that would remove. Do you want to proceed? ❯ 1. Yes 2. No". This shows three things:
+- The problem also hits adopters, so the fix must ship in the plugin.
+- Subagent prompts surface in the executor's pane.
+- The trigger is a `cd` in a compound command followed by a glob removal.
+
+The `;` after `cd ... && find` is a real hazard. Executor panes start at the main repo root (`up.ts:479-486`), so if the `cd` failed, the `rmdir` would run in the parent checkout.
+
 **What exists today.** The PermissionRequest hook (`permission-check.js:62-80`, matcher `Bash`, `if: Bash(gh pr merge*)`) only denies. No hook returns `allow`, and nothing answers a prompt. `paneShowsPrompt`/`paneIsIdle` (`tmux.ts:253-265`) have no callers, and a permission dialog's `❯ 1. Yes` line would read as idle. The stall reaper never acts on a non-terminal claim (DEC-0392, AISDLC-1416), so a blocked executor is never reported.
 
 **Fix.**
@@ -41,8 +48,11 @@ Executors launch with `--permission-mode bypassPermissions` (`pipeline-cli/src/h
 
 - **Existing denies stay.** `gh pr merge` and anything else `permission-check.js` denies today keeps its current decision.
 - **Bash `rm`/`rmdir` (including inside `&&`/`;` chains and after `cd`).** **Allow** when every removal target resolves inside the task worktree, or inside a subdirectory of the OS temp dir or the session scratchpad. A glob must expand under such a directory and never at the temp root itself. Every `cd` before the `rm` must be joined with `&&`, so a failed `cd` cannot leave the `rm` in another directory. **Deny** otherwise, including when the targets cannot be resolved. The deny message reads: "Executor prompt auto-denied: rm targets must be explicit paths inside <worktree> or a temp subdirectory, and a cd before rm must be joined with &&. Rewrite the command." Reuse an existing shell-parsing helper in `ai-sdlc-plugin/hooks/lib` if one exists.
+- **Bash `rmdir` without `-p`.** **Allow** when every target resolves inside the task worktree, or inside a subdirectory of the OS temp dir or the session scratchpad, by the same `&&` rule. **Deny** otherwise. `rmdir` removes only empty directories, but a denial costs just one retry.
 - **Any other permission request.** **Deny** with "Executor prompt auto-denied (no human watches executor panes): <tool> <summary>. Use a command that runs without a prompt, or report the step in the verdict notes." Log each auto-decision (allow or deny, tool, a short form of the input, worktree) to the board's audit directory, so new prompt classes become visible.
 - **AskUserQuestion in an executor.** It is denied by the same rule, pointing to the verdict notes (governance: "Executor questions: no channel reaches an executor").
+
+**Prevention (fewer prompts in the first place).** Add one rule to `ai-sdlc-plugin/hooks/lib/prompt-rules.js`, rendered into the developer and executor prompts: "Run commands from the worktree with absolute paths or `git -C`/`pnpm --dir`; never `cd` inside a compound command that removes files."
 
 **Backstop.**
 
@@ -59,6 +69,10 @@ Executors launch with `--permission-mode bypassPermissions` (`pipeline-cli/src/h
 - [ ] #5 Any other permission request in the executor role is denied with the generic message and logged to the board audit directory (test).
 - [ ] #6 With no role or a non-executor role, the hook's behaviour is unchanged, including the `gh pr merge` deny (regression tests).
 - [ ] #7 `cli-hierarchy status` shows `blocked on permission prompt` for a pane fixture showing a Claude Code permission dialog, and no longer counts that pane as idle (test).
+- [ ] #9 The ARC-447 command shape (`cd <worktree> && find X; rmdir X/* X`) is denied with the rewrite message, because the `cd` is not joined to the `rmdir` with `&&`. `rmdir <worktree>/X/a <worktree>/X` is allowed (tests).
+- [ ] #10 The hook ships in the plugin (`ai-sdlc-plugin/.claude-plugin/plugin.json`), so an adopter's executors get it with no repo-local settings (test or manifest check).
+- [ ] #11 The prevention rule is defined once in `prompt-rules.js` and appears in the rendered developer prompt (the existing prompt-rules render test is extended).
+- [ ] #12 The status backstop's pane fixture uses the real dialog text above ("Do you want to proceed?" / "❯ 1. Yes").
 - [ ] #8 `docs/operations/cli-hierarchy.md` describes the executor auto-answer rules and the backstop.
 
 ## Context
