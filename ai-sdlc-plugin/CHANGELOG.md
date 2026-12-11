@@ -5,6 +5,15 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.52.0...ai-sdlc-plugin-v0.53.0) (2026-12-11)
+
+
+### Features
+
+* **pipeline-cli:** cli-context create --propose for unknown terms (AISDLC-1539.5) ([#3426](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3426)) ([1da50c3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1da50c3e4b52a069f452bc107e78158992822041))
+* **pipeline-cli:** context-hygiene vocabulary report (AISDLC-1539.6) ([#3427](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3427)) ([4cd810d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cd810d3b875e06553c41f55db1c5e5e5c614e2f))
+* **pipeline-cli:** planner orientation is one budgeted cli-hierarchy orient call (AISDLC-1546) ([#3433](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3433)) ([1c82970](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1c82970fae0921d78b6a42d71c1cd79c9ae0c812))
+
 ## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.51.0...ai-sdlc-plugin-v0.52.0) (2026-12-10)
 
 

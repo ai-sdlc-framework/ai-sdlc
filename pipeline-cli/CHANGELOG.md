@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.52.0...pipeline-cli-v0.53.0) (2026-12-11)
+
+
+### Features
+
+* **pipeline-cli:** cli-context create --propose for unknown terms (AISDLC-1539.5) ([#3426](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3426)) ([1da50c3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1da50c3e4b52a069f452bc107e78158992822041))
+* **pipeline-cli:** cli-context export filters and markdown format (AISDLC-1539.7) ([#3422](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3422)) ([5df45ed](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5df45ed5d32ba5a7af14c3fdc124e44d93b43b51))
+* **pipeline-cli:** cli-context related, graph and configurable embedder (AISDLC-1539.8) ([#3432](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3432)) ([2b4fa80](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2b4fa8098b7b06728dc3701f9d0e0f40fe3c5245))
+* **pipeline-cli:** cli-decisions list hides settled decisions unless --all (AISDLC-1545) ([#3431](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3431)) ([e00fc44](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e00fc44c4fe2df1373b8ae9f68ad48b53be24e80))
+* **pipeline-cli:** context-hygiene vocabulary report (AISDLC-1539.6) ([#3427](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3427)) ([4cd810d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cd810d3b875e06553c41f55db1c5e5e5c614e2f))
+* **pipeline-cli:** knowledge store vocab rename and merge with entries re-pointed (AISDLC-1539.4) ([#3424](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3424)) ([748bcf4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/748bcf4eef7cc09143004277c2972c34814b31da))
+* **pipeline-cli:** knowledge store vocabulary proposals scored by per-store bands (AISDLC-1539.3) ([#3418](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3418)) ([e63ec3b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e63ec3bac2a6f19f059786b3bf23664c5f2f91e4))
+* **pipeline-cli:** planner orientation is one budgeted cli-hierarchy orient call (AISDLC-1546) ([#3433](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3433)) ([1c82970](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1c82970fae0921d78b6a42d71c1cd79c9ae0c812))
+* **pipeline-cli:** stale handoff recall digests only turns after last handoff write (AISDLC-1547) ([#3429](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3429)) ([2aeffdd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2aeffdd0c2b0f0b3030ce03a4d5181e861ab75df))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.53.0
+
 ## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.51.0...pipeline-cli-v0.52.0) (2026-12-10)
 
 
