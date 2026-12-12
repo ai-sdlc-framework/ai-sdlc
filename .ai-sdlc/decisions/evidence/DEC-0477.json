@@ -1,0 +1,279 @@
+{
+  "schemaVersion": 1,
+  "ref": "issue-aisdlc-1544-ac3",
+  "draftSha256": "d0a4cb7e19ab2b8d86b63ebc6a876bf64694899930a53e70fac8ece9583fe2e5",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T20:20:27.791Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "AC3 of AISDLC-1544 reads: The planner frame is at least 1.5k tokens (chars/4) smaller than the executor frame (test)",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md",
+        "line": 32,
+        "quote": "- [ ] #3 The planner frame is at least 1.5k tokens (chars/4) smaller than the executor frame (test)."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The task premise is that every session gets a governance block of about 3k tokens",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md",
+        "line": 18,
+        "quote": "gives every session the same governance block, about 3k tokens"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "AISDLC-1544 exists as a task record",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1544"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "On the PR branch, frame from this repo configuration: 6762 chars no role, 3514 chars planner (saving 3248 chars = 812 tokens)",
+      "status": "checked",
+      "source": {
+        "command": "measure.sh (session-start.js in the PR worktree, CLAUDE_PROJECT_DIR=worktree, HIERARCHY_ROLE empty / planner) -> additionalContext.length",
+        "output": "repo none 6762\nrepo planner 3514",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "With the minimal agent-role.yaml the test writes, frame is 5136 chars no role and 3077 chars planner: saving 2059 chars = about 515 tokens (NOT 578)",
+      "status": "checked",
+      "source": {
+        "command": "measure.sh with CLAUDE_PROJECT_DIR=<tmp>/proj holding the exact YAML from session-start.test.mjs before()",
+        "output": "min none 5136\nmin planner 3077",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The minimal YAML the measurement used is the one the test before() writes",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 36,52p /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/ai-sdlc-plugin/hooks/session-start.test.mjs",
+        "output": "writeFileSync(\n    join(aiSdlcDir, 'agent-role.yaml'),\n    `role: coding-agent\ngoal: Fix bugs and implement small features\nmaxFilesPerChange: 15\nrequireTests: true\nblockedPaths:\n  - '.github/workflows/**'\n  - '.ai-sdlc/**'\nblockedActions:\n  - 'gh pr merge*'\n  - 'git push --force*'\n`",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The PR tests assert 500 tokens (real-hook test, using the minimal config) and 400 tokens (synthetic fixed-prefix test)",
+      "status": "checked",
+      "source": {
+        "command": "grep -nE \"saved >= 400|/ 4 >= 500\" /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/ai-sdlc-plugin/hooks/session-start.test.mjs /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/ai-sdlc-plugin/hooks/lib/fixed-prefix.test.mjs",
+        "output": "/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/ai-sdlc-plugin/hooks/session-start.test.mjs:795:    assert.ok((none.length - ctxFor('planner').length) / 4 >= 500);\n/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/ai-sdlc-plugin/hooks/lib/fixed-prefix.test.mjs:255:    assert.ok(saved >= 400, `planner frame saves only ${saved} tokens`);",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The test comment on the PR branch says the executor frame is about 1.7k tokens and the rules a planner can still break are about 0.9k",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 792,794p /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/ai-sdlc-plugin/hooks/session-start.test.mjs",
+        "output": "// AC3 asks for 1.5k tokens, but the whole executor frame is ~1.7k tokens; the rules a\n    // planner can still break (merge, force-push, close, governance, OQ) are ~0.9k. Pin the\n    // measured saving (~825 tokens) so a regression is caught.",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RULE_EXCLUDED_ROLES on the PR branch excludes branch-delete, destructive-git, stash, worktree-cwd, pre-work, executor-no-question, hook-git-env, pre-commit, review-policy for planner and operator-dispatch; the planner keeps merge, force-push, close, ci-skip, governance-config, oq-resolution, hold-reporting, knowledge-context, watchdog-report, dependency-limit",
+      "status": "checked",
+      "source": {
+        "command": "node -e require(prompt-rules.js, fixed-prefix.js) in the PR worktree; PROMPT_RULES ids not excluded for planner",
+        "output": "kept for planner: merge,force-push,close,ci-skip,governance-config,oq-resolution,hold-reporting,knowledge-context,watchdog-report,dependency-limit\nexcluded: branch-delete,destructive-git,stash,worktree-cwd,pre-work,executor-no-question,hook-git-env,pre-commit,review-policy",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Task five-step review says merge-path and close rules still apply to a planner and to drop rules rather than shortening wording",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md",
+        "line": 22,
+        "quote": "while merge-path and close rules still apply. 2. Delete: drop the rules that do not apply to the role, rather than shortening their wording."
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Rule text is defined once in ai-sdlc-plugin/hooks/lib/prompt-rules.js (PROMPT_RULES) and used by other consumers (enforce-blocked-actions.js; docs say prompts opt in via generated blocks)",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/prompt-rules.md",
+        "line": 7,
+        "quote": "- The rules live in ONE file: `ai-sdlc-plugin/hooks/lib/prompt-rules.js` (`PROMPT_RULES`)."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The PR changes only fixed-prefix.js(+test), session-start.js(+tests) and the task file; no PreToolUse enforcement hook (enforce-blocked-actions.js, enforce-role-tools.js) is touched",
+      "status": "checked",
+      "source": {
+        "command": "git -C /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544 diff origin/main...HEAD --name-only",
+        "output": "ai-sdlc-plugin/hooks/lib/fixed-prefix.js\nai-sdlc-plugin/hooks/lib/fixed-prefix.test.mjs\nai-sdlc-plugin/hooks/session-start-clear.test.mjs\nai-sdlc-plugin/hooks/session-start.js\nai-sdlc-plugin/hooks/session-start.test.mjs\nbacklog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "AC1, AC2, AC4 text in the task",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md",
+        "line": 30,
+        "quote": "- [ ] #1 With `HIERARCHY_ROLE=planner`, the frame names the planner role and goal and omits the worktree-cwd, stash"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "PR #3430 is open on branch ai-sdlc/aisdlc-1544-sessionstart-frame-carries-only-the-rules-of-the-s",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3430 --json state,number,headRefName",
+        "output": "{\"headRefName\":\"ai-sdlc/aisdlc-1544-sessionstart-frame-carries-only-the-rules-of-the-s\",\"number\":3430,\"state\":\"OPEN\"}",
+        "ranAt": "2026-12-12T20:19:04.966Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "Task file with AC3 text exists",
+      "status": "checked",
+      "what": "AISDLC-1544 task file",
+      "exists": {
+        "path": "backlog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "prompt-rules.js exists on main",
+      "status": "checked",
+      "what": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/prompt-rules.js"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "session-start.test.mjs exists",
+      "status": "checked",
+      "what": "size assertion test",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/session-start.test.mjs"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "fixed-prefix.test.mjs exists",
+      "status": "checked",
+      "what": "size assertion test",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/fixed-prefix.test.mjs"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "fixed-prefix.js exists (role table on PR branch)",
+      "status": "checked",
+      "what": "fixed-prefix.js",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/fixed-prefix.js"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Code and test reviewers both reject (approved false) with exactly one major finding each (unmet AC3, tests pin below AC3, no recorded amendment); security approved; the others are minor or suggestion",
+      "status": "checked",
+      "source": {
+        "command": "node -e over /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544/.ai-sdlc/verdicts/{code,test,security}-reviewer-aisdlc-1544.json counting severities",
+        "output": "code false {\"major\":1,\"minor\":2,\"suggestion\":1}\ntest false {\"major\":1,\"minor\":2,\"suggestion\":1}\nsecurity true {\"suggestion\":2}",
+        "ranAt": "2026-12-12T20:20:27.791Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The task file was filed in PR #3397 (merged), whose only file is the AISDLC-1544 task file",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3397 --json state,title,files; git log --diff-filter=A -- <task file>",
+        "output": "{\"files\":[\"backlog/tasks/AISDLC-1544 - SessionStart frame carries only the rules of the session hierarchy role.md\"],\"state\":\"MERGED\",\"title\":\"chore(docs): file backlog task AISDLC-1544 (AISDLC-1544)\"}\nd05eb3192 chore(docs): file backlog task AISDLC-1544 (AISDLC-1544) (#3397)",
+        "ranAt": "2026-12-12T20:20:27.791Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "decision-authority.md defines class (a) as \"Reversible cheaply, small blast radius, touches no trust-chain or governance control\"",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 17,
+        "quote": "| (a) decide-and-proceed | Reversible cheaply, small blast radius, touches no trust-chain or governance control"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The PR diff touches no enforce-* hook",
+      "status": "checked",
+      "source": {
+        "command": "git -C /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1544 diff origin/main...HEAD --name-only | grep -c enforce",
+        "output": "0",
+        "ranAt": "2026-12-12T20:20:27.791Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A 1.5k saving is larger than the whole minimal-config executor frame (5136/4 = 1284 tokens) and would leave 1691-1500 = 191 tokens (under 200) of this repository frame",
+      "status": "checked",
+      "restsOn": ["f4", "f5"],
+      "falsifiedBy": "A re-measurement showing the minimal-config executor frame above 1500 tokens or this repository frame at or above 1700 tokens"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A 400-token floor is loose enough not to break on a small wording change (margin 515-400 = 115 tokens) yet tight enough to catch the planner frame returning to full size",
+      "status": "checked",
+      "restsOn": ["f4", "f5", "f7"],
+      "falsifiedBy": "A rule-text edit that fails the 400 test without re-adding a rule to the planner frame"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A later change re-adding text to the planner frame through a path AC1 does not name would go unnoticed without a size floor",
+      "status": "checked",
+      "restsOn": ["f7", "f14"],
+      "falsifiedBy": "A test asserting the full planner rule set byte-for-byte (a golden frame)"
+    }
+  ]
+}
