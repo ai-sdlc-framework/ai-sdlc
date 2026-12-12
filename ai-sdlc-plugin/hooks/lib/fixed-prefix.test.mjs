@@ -15,7 +15,12 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
-const { PREFIX_MAX_BYTES, buildFixedPrefix, renderFixedPrefix } = require('./fixed-prefix.js');
+const {
+  PREFIX_MAX_BYTES,
+  RULE_EXCLUDED_ROLES,
+  buildFixedPrefix,
+  renderFixedPrefix,
+} = require('./fixed-prefix.js');
 const {
   findControlSentences,
   hasPathsFrontmatter,
@@ -227,11 +232,19 @@ describe('frame by hierarchy role (AISDLC-1544)', () => {
     const f = frameFor('planner');
     assert.match(f, /Goal: Plan and route work/);
     assert.ok(!f.includes('Fix bugs and implement'));
-    for (const id of ['worktree-cwd', 'stash', 'destructive-git', 'executor-no-question']) {
-      assert.ok(!f.includes(textOf(id)), `${id} must be omitted`);
+    const texts = { ...Object.fromEntries(extras.map((e) => [e.id, e.text])) };
+    for (const id of Object.keys(RULE_EXCLUDED_ROLES)) {
+      const t = texts[id] || textOf(id);
+      assert.ok(!f.includes(t), `${id} must be omitted`);
     }
-    assert.ok(!f.includes('Before EVERY commit'));
-    for (const id of ['merge', 'close', 'governance-config', 'oq-resolution', 'ci-skip']) {
+    for (const id of [
+      'merge',
+      'close',
+      'branch-delete',
+      'governance-config',
+      'oq-resolution',
+      'ci-skip',
+    ]) {
       assert.ok(f.includes(textOf(id)), `${id} must stay`);
     }
   });
@@ -248,6 +261,40 @@ describe('frame by hierarchy role (AISDLC-1544)', () => {
     assert.equal(frameFor('developer'), none);
     assert.ok(none.includes(textOf('worktree-cwd')) && none.includes('Before EVERY commit'));
     assert.match(none, /Goal: Fix bugs and implement small features/);
+  });
+
+  it('no-role frame is byte-identical to the unfiltered frame (golden)', () => {
+    const {
+      renderSessionStartHardRules,
+      resolveGovernanceFromYaml,
+    } = require('./governance-resolver.js');
+    const lines = [
+      ...renderSessionStartHardRules(resolveGovernanceFromYaml(GOV)).split('\n'),
+      ...PROMPT_RULES.filter((r) => !r.promptOnly).map((r) => r.text),
+      ...extras.map((e) => e.text),
+    ].filter((c) => c.trim());
+    const golden =
+      '## Frame\nRole: coding-agent\nGoal: Fix bugs and implement small features\n\n' +
+      ['## Governance controls', ...lines.map((c) => `- ${c}`)].join('\n') +
+      '\n';
+    assert.equal(frameFor(undefined), golden);
+  });
+
+  it('an unknown role string gets the full frame and the default goal', () => {
+    const f = frameFor('some-new-role');
+    assert.equal(f, frameFor(undefined));
+    assert.ok(f.includes(textOf('worktree-cwd')));
+  });
+
+  it('plain-string controlsExtra entries always render', () => {
+    const f = renderFixedPrefix(
+      buildFixedPrefix({
+        governanceYaml: GOV,
+        hierarchyRole: 'planner',
+        controlsExtra: ['PLAIN-X'],
+      }),
+    );
+    assert.ok(f.includes('- PLAIN-X'));
   });
 
   it('planner frame is materially smaller than the executor frame', () => {

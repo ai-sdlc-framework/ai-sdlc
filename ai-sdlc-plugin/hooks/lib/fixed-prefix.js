@@ -23,8 +23,10 @@ const PREFIX_MAX_BYTES = 10240;
  * once: prompt-rules.js for `PROMPT_RULES` ids, session-start.js for the two `extra` ids.
  */
 const PLANNER_ROLES = ['planner', 'operator-dispatch'];
+// `branch-delete` stays for planners: they run git and gh and can delete a branch.
+// `operational-rules` has no row: renderOperationalRules already selects by hierarchy role
+// and applies to every role.
 const RULE_EXCLUDED_ROLES = {
-  'branch-delete': PLANNER_ROLES,
   'destructive-git': PLANNER_ROLES,
   stash: PLANNER_ROLES,
   'worktree-cwd': PLANNER_ROLES,

@@ -29,7 +29,7 @@ The SessionStart hook (`ai-sdlc-plugin/hooks/session-start.js`, frame built in `
 
 - [ ] #1 With `HIERARCHY_ROLE=planner`, the frame names the planner role and goal and omits the worktree-cwd, stash, destructive-git, pre-commit and executor-question rules (test).
 - [ ] #2 With `HIERARCHY_ROLE=executor` or no role, the frame is unchanged from today (test).
-- [ ] #3 The planner frame is at least 1.5k tokens (chars/4) smaller than the executor frame (test).
+- [ ] #3 The planner frame is at least 400 tokens (chars/4) smaller than the executor frame (test). Amended by DEC-0477 (the 1.5k target was unreachable).
 - [ ] #4 Every rule is still defined once; the per-role selection lives in one table.
 
 ## Context

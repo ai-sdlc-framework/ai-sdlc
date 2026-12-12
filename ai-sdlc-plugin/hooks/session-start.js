@@ -246,7 +246,7 @@ const hierarchyRole = (() => {
   }
 })();
 
-// AISDLC-1544: the role that selects the frame's rule set; env wins, then the roster.
+// AISDLC-1544: the role that selects the frame's rule set; the roster wins, then the env vars.
 const sessionHierarchyRole =
   hierarchyRole || process.env.HIERARCHY_ROLE || process.env.AI_SDLC_HIERARCHY_ROLE || undefined;
 
@@ -451,7 +451,7 @@ const prefixText = (extraSections) =>
           id: 'pre-commit',
           text: 'Before EVERY commit run and fix: `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format:check` (`pnpm format` fixes). CI is the only coverage gate; nothing runs coverage locally.',
         },
-        ...(operationalRules ? [operationalRules] : []),
+        ...(operationalRules ? [{ id: 'operational-rules', text: operationalRules }] : []),
         ...(reviewPolicySummary
           ? [{ id: 'review-policy', text: reviewPolicySummary.trim().replace(/\n+/g, ' ') }]
           : []),

@@ -789,9 +789,8 @@ describe('session-start frame by HIERARCHY_ROLE (AISDLC-1544)', () => {
     assert.equal(ctxFor('executor').replace(/^Role: .*$/m, ''), none.replace(/^Role: .*$/m, ''));
     assert.ok(none.includes('**Worktree cwd'));
     assert.ok(none.includes('Goal: Fix bugs and implement small features'));
-    // AC3 asks for 1.5k tokens, but the whole executor frame is ~1.7k tokens; the rules a
-    // planner can still break (merge, force-push, close, governance, OQ) are ~0.9k. Pin the
-    // measured saving (~825 tokens) so a regression is caught.
-    assert.ok((none.length - ctxFor('planner').length) / 4 >= 500);
+    // AC3 (amended by DEC-0477): the planner frame is at least 400 tokens smaller. The
+    // measured saving with this minimal test config is 515 tokens.
+    assert.ok((none.length - ctxFor('planner').length) / 4 >= 400);
   });
 });
