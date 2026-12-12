@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1552
 title: "Watchdog restarts dispatch in its own working directory (/ under launchd), then restarts it again on every pass"
-status: In Progress
+status: Done
 priority: high
 labels:
   - fix
@@ -39,14 +39,48 @@ The restart behaviour shipped in AISDLC-1527 (#3409). What caused the first rest
 
 ## Acceptance Criteria
 
-- [ ] #1 The watchdog's host restart, run with `process.cwd()` of `/` (or any directory that is not the project root) and a board directory under a project, launches the session in the project root (test asserts the directory passed to the launch).
-- [ ] #2 `cli-hierarchy restart <name> --board-dir <board>` run from a directory that is not the project root launches the session in the project root (test).
-- [ ] #3 The generated watchdog plist contains `WorkingDirectory` with the project root (test on `watchdogPlist`).
-- [ ] #4 With a host whose working directory stays wrong after a restart, the watchdog restarts it at most the fixed number of times in a row, then reports one escalation through the watchdog channel and does not restart it again for that evidence (test over consecutive passes).
-- [ ] #5 An existing installed watchdog job without `WorkingDirectory` is rewritten by `cli-hierarchy up` (test or documented manual check in the PR body).
-- [ ] #6 The PR body states what was found for the webhook launchd job and what was done.
-- [ ] #7 `docs/operations/cli-hierarchy.md` states that sessions start in the project root of the board and describes the repeat-restart limit.
+- [x] #1 The watchdog's host restart, run with `process.cwd()` of `/` (or any directory that is not the project root) and a board directory under a project, launches the session in the project root (test asserts the directory passed to the launch).
+- [x] #2 `cli-hierarchy restart <name> --board-dir <board>` run from a directory that is not the project root launches the session in the project root (test).
+- [x] #3 The generated watchdog plist contains `WorkingDirectory` with the project root (test on `watchdogPlist`).
+- [x] #4 With a host whose working directory stays wrong after a restart, the watchdog restarts it at most the fixed number of times in a row, then reports one escalation through the watchdog channel and does not restart it again for that evidence (test over consecutive passes).
+- [x] #5 An existing installed watchdog job without `WorkingDirectory` is rewritten by `cli-hierarchy up` (test or documented manual check in the PR body).
+- [x] #6 The PR body states what was found for the webhook launchd job and what was done.
+- [x] #7 `docs/operations/cli-hierarchy.md` states that sessions start in the project root of the board and describes the repeat-restart limit.
 
 ## Context
 
 No knowledge entries matched (`cli-context query "watchdog restart working directory launchd project root"`, 2026-12-12). Found by the planner session on 2026-12-12 while restarting dispatch on the operator's instruction; the operator approved filing this task. Related: AISDLC-1527 (introduced the component restart), AISDLC-1551 (the watchdog's false open gaps, which made each pass take up to 150 s), AISDLC-1550 (status output cut at 64 KB).
+
+## Final Summary
+
+## Summary
+
+Watchdog host restarts now launch the session in the board's project root. The watchdog plist carries WorkingDirectory. `cli-hierarchy` commands run outside the project take the project root as their cwd. Restarts for the same evidence now count across recovery rows, so the limit of 2 restarts holds and then escalates once.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/watchdog-job.ts
+- pipeline-cli/src/hierarchy/watchdog-restarts.ts
+- pipeline-cli/src/cli/hierarchy.ts
+- pipeline-cli/src/hierarchy/watchdog-job.test.ts
+- pipeline-cli/src/hierarchy/watchdog-restarts.test.ts
+- pipeline-cli/src/cli/hierarchy.test.ts
+- docs/operations/cli-hierarchy.md
+- backlog/tasks/AISDLC-1552 - watchdog restarts dispatch in the launchd working directory and loops.md
+
+## Design decisions
+
+I changed one existing test. The reset-after-recovery test in watchdog-restarts.test.ts used identical evidence across the recovery, which the new same-evidence limit would now escalate, so its second episode uses different evidence. A new test covers the flapping case. The webhook job (AC6) runs `gh webhook forward` with explicit arguments, uses no cwd and launches no sessions, so I left it unchanged. The cause of the first restart in the chain is still unknown. The first commit attempt failed commitlint on the scope, so I recommitted with scope `pipeline-cli`. The backlog task file's claim edit (status In Progress) is included in the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy send: no delivery path from this CLI to 'uds:/tmp/cc-socks/7550.sock' (live socket uds:/tmp/cc-socks/custom.sock): the harness publishes no soc...)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
