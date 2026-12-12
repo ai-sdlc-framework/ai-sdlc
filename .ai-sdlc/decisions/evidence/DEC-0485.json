@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-8",
+  "draftSha256": "333139453eee793f521c40c9a6176dfeb6585c00cb0dc621f65a36b351467e92",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T12:00:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0066 records the operator's direction of 2026-12-12 that the app notifies the operator when a decision needs a person",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 28,
+        "quote": "Draft from the operator's direction of 2026-12-12, given in the planner session"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0066 says the app notifies the operator when a decision needs a person",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 33,
+        "quote": "It notifies the operator when a"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0066 goal: a notice and a direct path from the notice to the item",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 170,
+        "quote": "A notice when a decision or an escalation waits for a person, and a direct path from the"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0066 OQ-8 lists options (a) app takes over, (b) both fire, (c) service owns all, and paraphrases RFC-0064 OQ-3 as 'a notice about the planner does not depend on the planner'",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 404,
+        "quote": "notice about the planner does not depend on the planner; the same holds for the service."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0064 OQ-3 rule is broader: the channel must not depend on a hierarchy session or on the subscription quota",
+      "source": {
+        "file": "spec/rfcs/RFC-0064-workflow-gap-watchdog.md",
+        "line": 442,
+        "quote": "decide what reaches the operator is ruled out because the channel must not depend on a"
+      }
+    },
+    {
+      "id": "f5b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The cited rule sits in RFC-0064 OQ-3 'The channel above the planner'",
+      "source": {
+        "file": "spec/rfcs/RFC-0064-workflow-gap-watchdog.md",
+        "line": 424,
+        "quote": "### OQ-3: The channel above the planner"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0066 OQ-3 is the transport question, with server-sent events as an option (the event stream the app notice list would use)",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 364,
+        "quote": "Open: (a) HTTP with a schema and server-sent events"
+      }
+    },
+    {
+      "id": "f6b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The repository has no live event stream today (so the in-app notice feed is defined by the RFC, not existing code)",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 43,
+        "quote": "The repository has no local service and no live event stream."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The operator tier returns sent:false with reason 'the operator has no session' and sends nothing",
+      "source": {
+        "file": "pipeline-cli/src/decisions/escalation-chain.ts",
+        "line": 252,
+        "quote": "if (tier === 'operator') return { sent: false, reason: 'the operator has no session' };"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The decision resolution notices in notification.ts are fired from the DecisionsPendingPane (terminal UI)",
+      "source": {
+        "file": "pipeline-cli/src/decisions/notification.ts",
+        "line": 8,
+        "quote": "\"TUI surface\" for notification is the DecisionsPendingPane"
+      }
+    },
+    {
+      "id": "f8b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "sendDecisionNotifications is imported by no non-test file outside the TUI pane",
+      "source": {
+        "command": "grep -rn sendDecisionNotifications pipeline-cli/src pipeline-cli/bin orchestrator/src | grep -v test | grep -v decisions/notification.ts",
+        "output": "pipeline-cli/src/tui/decisions-pending/pane.tsx:14, :33 (import), :321, :323, :348 only; no other caller",
+        "ranAt": "2026-12-12T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The terminal UI is retired",
+      "source": {
+        "file": "docs/concepts/operator-tui.md",
+        "line": 6,
+        "quote": "The operator TUI (RFC-0023) is retired by operator decision on 2026-10-13"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "desktopNotice uses osascript on macOS and notify-send elsewhere, and takes only a message and a title (no link)",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall-notice.ts",
+        "line": 65,
+        "quote": "export function desktopNotice("
+      }
+    },
+    {
+      "id": "f10b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "desktopNotice runs notify-send with title and message only",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall-notice.ts",
+        "line": 77,
+        "quote": "return run('notify-send', [title, message]);"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The watchdog channel sends a desktop notice plus an optional chat webhook when AI_SDLC_WATCHDOG_WEBHOOK_URL is set, repeats an open item every 60 minutes, and needs no hierarchy session or quota",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-channel.ts",
+        "line": 8,
+        "quote": "webhook post when `AI_SDLC_WATCHDOG_WEBHOOK_URL` is set; both carry the same message and there are no"
+      }
+    },
+    {
+      "id": "f11b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The channel repeats an open item every 60 minutes",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-channel.ts",
+        "line": 9,
+        "quote": "severity levels. Nothing is posted to GitHub. An open item is sent again every 60 minutes."
+      }
+    },
+    {
+      "id": "f11c",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The watchdog process sends the channel, needing no hierarchy session and no subscription quota",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-channel.ts",
+        "line": 4,
+        "quote": "The watchdog process sends it, so it needs no hierarchy session and no subscription quota."
+      }
+    },
+    {
+      "id": "f11d",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A channel message carries only a key and a text (no link)",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-channel.ts",
+        "line": 31,
+        "quote": "export interface ChannelMessage {"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "channelMessages selects only rows whose outcome is escalation",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-channel.ts",
+        "line": 72,
+        "quote": "export function channelMessages("
+      }
+    },
+    {
+      "id": "f12b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "sendChannel exists",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-channel.ts",
+        "line": 198,
+        "quote": "export async function sendChannel("
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The escalation-to-answer hand-off row reads readEscalationToAnswer, which reads board escalation files",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-table.ts",
+        "line": 160,
+        "quote": "id: 'escalation-to-answer',"
+      }
+    },
+    {
+      "id": "f13b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "escalation files are read from the board's escalations directory (not the Decision Catalog)",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 167,
+        "quote": "const dir = path.join(boardDir, 'escalations');"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No hand-off row for a Decision Catalog item exists today: handoff-table.ts has no 'decision' text",
+      "source": {
+        "command": "grep -n -i decision pipeline-cli/src/hierarchy/handoff-table.ts",
+        "output": "(no matches; exit 1)",
+        "ranAt": "2026-12-12T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "desktopNotice in pipeline-cli/src/hierarchy/stall-notice.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/stall-notice.ts"
+      },
+      "claim": "desktopNotice in pipeline-cli/src/hierarchy/stall-notice.ts exists"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "sendChannel and channelMessages in pipeline-cli/src/hierarchy/watchdog-channel.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/watchdog-channel.ts"
+      },
+      "claim": "sendChannel and channelMessages in pipeline-cli/src/hierarchy/watchdog-channel.ts exists"
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "hand-off rows in pipeline-cli/src/hierarchy/handoff-table.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/handoff-table.ts"
+      },
+      "claim": "hand-off rows in pipeline-cli/src/hierarchy/handoff-table.ts exists"
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "pipeline-cli/src/decisions/escalation-chain.ts",
+      "exists": {
+        "path": "pipeline-cli/src/decisions/escalation-chain.ts"
+      },
+      "claim": "pipeline-cli/src/decisions/escalation-chain.ts exists"
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "pipeline-cli/src/decisions/notification.ts",
+      "exists": {
+        "path": "pipeline-cli/src/decisions/notification.ts"
+      },
+      "claim": "pipeline-cli/src/decisions/notification.ts exists"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0064 exists on main",
+      "source": {
+        "record": "RFC-0064"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0066 exists on main",
+      "source": {
+        "record": "RFC-0066"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "A notice without a link, plus waiting items listed first in the app, meets the goal of a direct path from the notice to the item",
+      "restsOn": ["f3", "f10b", "f11d"],
+      "falsifiedBy": "The operator asking for a notice that opens the item."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "A 60-minute repeat of the new row does not train the operator to ignore it, because the app list shows the same items",
+      "restsOn": ["f11b"],
+      "falsifiedBy": "The operator reporting the hourly notice as noise or leaving waiting items unanswered for days."
+    }
+  ]
+}
