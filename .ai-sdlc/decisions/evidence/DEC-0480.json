@@ -1,0 +1,434 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-3",
+  "draftSha256": "70f7a9955c3e4cbeb5fb282a6afa3cf10a5898a2f829dd392df35db730e23b01",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T23:30:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 exists",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0066"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 Goals ask for a contract later clients can use without a second API",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 173,
+        "quote": "A contract that later clients (a mobile app through a relay, the VS Code extension, the"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The RFC's operator direction is dated 2026-12-12",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 151,
+        "quote": "## Operator direction (2026-12-12)"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Alternative 4 (clients shell out to the CLIs, no service) is in the RFC and rejected on stated grounds",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 305,
+        "quote": "### Alternative 4: A client that shells out to the CLIs, with no service"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Proposal 2 events text: one stream per project; an event names what changed; client re-reads; stream carries no state",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 225,
+        "quote": "- **Events.** One stream per project, fed by watching the board directory, the decision"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Proposal 2 events quote: 'An event names what changed; the client re-reads through the API. The stream carries no state of its own.'",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 226,
+        "quote": "event log and the orchestrator event files. An event names what changed; the client"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Proposal 2 access text: client presents a token read from a file only the user can read; loopback only",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 231,
+        "quote": "- **Access.** Loopback only. A client presents a token read from a file only the user"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC OQ-3 lists (a) HTTP with a schema and SSE, (b) WebSocket RPC with one typed contract as t3code does, (c) MCP so agents and the app share one surface, and leaves versioning open",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 364,
+        "quote": "Open: (a) HTTP with a schema and server-sent events; (b) WebSocket RPC with one typed"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "t3code uses a typed WebSocket contract (RFC's investigation)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 108,
+        "quote": "state, and thin desktop, web and mobile clients over a typed WebSocket contract. It has"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC OQ-4 option (b) is an interactive terminal attached to the tmux session inside the app",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 371,
+        "quote": "interactive terminal attached to the tmux session inside the app; (c) a structured view"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC OQ-5 is the closed set of write actions of the first version (the write calls OQ-5 closes)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 377,
+        "quote": "Open: the closed set. Proposed: answer a decision; `up`, `down`, `restart`; `hold` and"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC OQ-1 option (c) is no shell: the service serves a web app opened in a browser",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 349,
+        "quote": "(c) no shell: the service serves a web app and the"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The RFC states there is no SSE or WebSocket anywhere today",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 73,
+        "quote": "No SSE or WebSocket anywhere."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "reference/src/adapters/webhook-server.ts serves HTTP with node:http and exports createWebhookServer",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/webhook-server.ts",
+        "line": 61,
+        "quote": "export function createWebhookServer(config: WebhookServerConfig): WebhookServer {"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "webhook-server imports from node:http",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/webhook-server.ts",
+        "line": 7,
+        "quote": "import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "No WebSocket, EventSource, text/event-stream or 'ws' import exists in reference, pipeline-cli, orchestrator, mcp-advisor or the plugin mcp-server source",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn -E \"text/event-stream|WebSocket|EventSource|from 'ws'\" reference/src pipeline-cli/src orchestrator/src mcp-advisor/src ai-sdlc-plugin/mcp-server/src",
+        "output": "(no matches)",
+        "ranAt": "2026-12-12T22:40:31Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "No package.json in the workspace depends on 'ws'",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -E '\"ws\"' */package.json package.json",
+        "output": "(no matches, exit 1)",
+        "ranAt": "2026-12-12T22:40:31Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "zod is a dependency of pipeline-cli (version range ^4.0.0)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 182,
+        "quote": "\"zod\": \"^4.0.0\""
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "pipeline-cli's dependencies block starts before the zod line and devDependencies after it, so zod is a runtime dependency",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 173,
+        "quote": "\"dependencies\": {"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "zod 4 (installed 4.6.7) exports toJSONSchema natively",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/node_modules/zod/v4/classic/external.d.ts",
+        "line": 11,
+        "quote": "export { toJSONSchema } from \"../core/json-schema-processors.js\";"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "ajv is in pipeline-cli devDependencies",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 190,
+        "quote": "\"ajv\": \"^8.20.0\","
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "devDependencies block of pipeline-cli begins at line 184, before the ajv line",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 184,
+        "quote": "\"devDependencies\": {"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "pipeline-cli/src/workflow/validate.ts imports ajv at runtime",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/workflow/validate.ts",
+        "line": 11,
+        "quote": "import { Ajv2020 } from 'ajv/dist/2020.js';"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "inference-proxy uses 32 random bytes for a session token",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/inference-proxy.ts",
+        "line": 581,
+        "quote": "const sessionToken = randomBytes(32).toString('hex');"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "inference-proxy compares with timingSafeEqual",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/inference-proxy.ts",
+        "line": 687,
+        "quote": "return timingSafeEqual(a, b);"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "inference-proxy binds loopback 127.0.0.1 by default",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/inference-proxy.ts",
+        "line": 621,
+        "quote": "server.listen(this.config.port ?? 0, this.config.bindAddress ?? '127.0.0.1', () => {"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "mcp-advisor uses the stdio transport only",
+      "status": "checked",
+      "source": {
+        "file": "mcp-advisor/src/bin.ts",
+        "line": 8,
+        "quote": "await server.connect(new StdioServerTransport());"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "ai-sdlc-plugin/mcp-server uses the stdio transport only; these are the only two packages depending on @modelcontextprotocol/sdk and the only two files naming any MCP server transport",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/mcp-server/src/bin.ts",
+        "line": 8,
+        "quote": "await server.connect(new StdioServerTransport());"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "No StreamableHTTP or SSE MCP transport is used anywhere in the two MCP server packages",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn -E \"StreamableHTTP|SSEServerTransport\" ai-sdlc-plugin/mcp-server mcp-advisor --include=*.ts (excluding node_modules)",
+        "output": "(no matches; only StdioServerTransport at both bin.ts files)",
+        "ranAt": "2026-12-12T22:40:31Z"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "MDN (EventSource page): when not used over HTTP/2, SSE is limited to a very low number of open connections (6), per browser and domain",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/API/EventSource",
+        "readAt": "2026-12-12T23:28:00.000Z",
+        "quote": "When not used over HTTP/2, SSE suffers from a limitation to the maximum number of open connections"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "The planned contract, schema generation, event stream, token file, one-time link, session cookie and Host/Origin checks have no code yet: no 'hierarchy service' subcommand exists in pipeline-cli/src",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn 'hierarchy service|service open' pipeline-cli/src",
+        "output": "(no matches)",
+        "ranAt": "2026-12-12T22:40:31Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "createWebhookServer exists",
+      "status": "checked",
+      "what": "reference/src/adapters/webhook-server.ts",
+      "exists": {
+        "path": "reference/src/adapters/webhook-server.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "zod is declared in pipeline-cli",
+      "status": "checked",
+      "what": "pipeline-cli/package.json",
+      "exists": {
+        "path": "pipeline-cli/package.json"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "loopback token precedent file exists",
+      "status": "checked",
+      "what": "pipeline-cli/src/pipeline/inference-proxy.ts",
+      "exists": {
+        "path": "pipeline-cli/src/pipeline/inference-proxy.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "runtime ajv importer exists",
+      "status": "checked",
+      "what": "pipeline-cli/src/workflow/validate.ts",
+      "exists": {
+        "path": "pipeline-cli/src/workflow/validate.ts"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "The OQ-1 draft pick is C: the service serves the web app on loopback, opened in a browser",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0066-OQ-1/draft.md",
+        "line": 3,
+        "quote": "Pick: C. No native shell in the first version."
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "RFC-0066 describes t3code as a control plane with the shape proposed here, clients over a typed WebSocket contract (the RFC says 'has', does not say 'working')",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 106,
+        "quote": "`pingdotgg/t3code` (MIT, v0.1.16) is a control plane for coding agents with the shape"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Events only need to say what changed; clients re-read through the API",
+      "status": "checked",
+      "restsOn": ["f5", "f6"],
+      "falsifiedBy": "A view that needs data pushed faster than a re-read gives, for example a live pane."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The OQ-1 pick is a web app served by the service (the draft for OQ-1 picks C; not yet a filed decision on main)",
+      "status": "checked",
+      "restsOn": ["f12"],
+      "falsifiedBy": "The operator picking Electron or Tauri (OQ-1 a or b) instead of option c."
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A browser cannot connect to a Unix socket, so a Unix socket is ruled out for a web-app client",
+      "status": "checked",
+      "restsOn": ["f12"],
+      "falsifiedBy": "A browser-supported Unix-socket transport appearing, or the client not being a browser."
+    }
+  ]
+}
