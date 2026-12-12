@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0066-direction-2",
+  "draftSha256": "96f2d973a3216ed8a57518a59d03452cd9486103b63fb747c92583121290b230",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T23:40:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 exists on main and is a Draft",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0066"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 records the operator direction under the heading 'Operator direction (2026-12-12)'",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 151,
+        "quote": "## Operator direction (2026-12-12)"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Item 2 of that list reads 'The desktop app is open source.' and says it lives in this repository",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 158,
+        "quote": "2. **The desktop app is open source.** It lives in this repository."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0066 says each item is recorded in the Decision Catalog when the Open Questions are walked",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 154,
+        "quote": "not Open Questions. Each is recorded in the Decision Catalog when the Open Questions are"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 says the directions were given in the planner session (it records the operator's direction; the session itself cannot be checked beyond this)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 152,
+        "quote": "These were answered by the operator in the planner session and are inputs to this RFC,"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 notes RFC-0013 places a web dashboard in the paid tier and RFC-0060 (Draft) places 'the observability dashboard' in enterprise, under 'Decisions this RFC must respect'",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 134,
+        "quote": "- **RFC-0013** places a web dashboard in the paid tier (its tier table) and the terminal"
+      }
+    },
+    {
+      "id": "f6b",
+      "kind": "fact",
+      "claim": "RFC-0066 heading 'Decisions this RFC must respect' exists",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 132,
+        "quote": "### Decisions this RFC must respect"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0013 tier table lists Web dashboard as not in Community and in Team Cloud and Enterprise (paid)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0013-product-first-implementation-strategy.md",
+        "line": 939,
+        "quote": "| Web dashboard | \u2014 | \u2705 | \u2705 |"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0013 calls the web dashboard a paid feature",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0013-product-first-implementation-strategy.md",
+        "line": 875,
+        "quote": "It is deliberately a paid feature"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0060 lists the observability dashboard under Enterprise scope",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 73,
+        "quote": "the observability dashboard. Whether the full walkthrough happens in the enterprise repo"
+      }
+    },
+    {
+      "id": "f9b",
+      "kind": "fact",
+      "claim": "RFC-0060 Enterprise scope paragraph begins on a preceding line",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 71,
+        "quote": "Enterprise scope: adapters for Jira, Linear, GitHub Issues, ServiceNow and ADO; the Layer 2"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0060 is a Draft",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Direction 3 gives the boundary rule: enterprise when collaborative across a team or needing server-side resources that cost money; a single operator's local app is neither",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 161,
+        "quote": "A single operator's local app is neither"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "DEC-0483 exists on main (RFC-0066 OQ-6)",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0483"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "DEC-0483 (RFC-0066 OQ-6) decides that RFC-0013 and RFC-0060 each get a pointer to the operator's boundary rule and that no tier row is rewritten",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T22-52-56.463Z__DEC-0483__decision-opened__6db8b53add70.json",
+        "line": 1,
+        "quote": "RFC-0013 and RFC-0060 each get a pointer stating the operator's boundary rule; no tier row is rewritten here."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "DEC-0483 and its evidence ledger are on origin/main",
+      "status": "checked",
+      "source": {
+        "command": "git ls-tree -r origin/main --name-only | grep DEC-0483",
+        "output": ".ai-sdlc/_decisions/events/2026-12-12T22-52-56.463Z__DEC-0483__decision-opened__6db8b53add70.json; .ai-sdlc/_decisions/events/2026-12-12T22-53-20.731Z__DEC-0483__operator-answered__e73a6540d19d.json; .ai-sdlc/decisions/evidence/DEC-0483.json (also present in the root checkout; git fetch origin ran, origin/main head 43790cf83)",
+        "ranAt": "2026-12-12T23:40:00.000Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "DEC-0483 was answered with option A (operator-answered event, by ai-sdlc-planner)",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T22-53-20.731Z__DEC-0483__operator-answered__e73a6540d19d.json",
+        "line": 1,
+        "quote": "\"chosenOptionId\":\"opt-a\""
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "As of origin/main the pointer is a decided action, not yet written: neither RFC-0013 nor RFC-0060 mentions RFC-0066 yet, and no tier row was changed",
+      "status": "checked",
+      "source": {
+        "command": "for f in RFC-0013-product-first-implementation-strategy RFC-0060-distributed-llm-worker-scheduler; do git show origin/main:spec/rfcs/$f.md | grep -c RFC-0066; done",
+        "output": "0\n0",
+        "ranAt": "2026-12-12T23:40:00.000Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "This direction-2 record is a new entry: no RFC-0066 direction-2 decision exists yet in the evidence directory",
+      "status": "checked",
+      "source": {
+        "command": "grep -l 'rfc-0066-direction-2' .ai-sdlc/decisions/evidence/*.json | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-12T23:40:00.000Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The desktop app stays a single operator's local tool, so it is neither team-collaborative nor a server-side paid resource, and the app's views are not a paid feature",
+      "status": "checked",
+      "restsOn": ["f3", "f11", "f6"],
+      "falsifiedBy": "A view that needs a team's shared state or a hosted service; that view would be enterprise by the direction-3 rule."
+    }
+  ]
+}
