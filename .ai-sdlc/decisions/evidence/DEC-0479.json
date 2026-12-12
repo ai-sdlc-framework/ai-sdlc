@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-2",
+  "draftSha256": "dd8ea69fa6da9757d7b2fc878da5133b1730c27f512b39918853c9f941205e34",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:45:39.574Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 Alternative 4 (a client that shells out to the CLIs, with no service) exists and is rejected",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 305,
+        "quote": "### Alternative 4: A client that shells out to the CLIs, with no service"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 says the service and app are additive and opt-in",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 280,
+        "quote": "The seams land first and change no behaviour. The service and the app are additive and"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0066 Backward Compatibility: a project that never starts the service is unaffected",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 285,
+        "quote": "Additive. A project that never starts the service is unaffected."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0066 Non-Goals: the service is not the dispatch scheduler",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 182,
+        "quote": "- **Not the dispatch scheduler.** Tick, sweep and reconcile stay where RFC-0051 and"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 Proposal 1: seams take a project root or board directory explicitly, never the caller's working directory",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 197,
+        "quote": "read call is free of side effects, takes a project root or board directory explicitly"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 Goals: the service holds no state of its own",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 176,
+        "quote": "source of truth; the service holds none of its own."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0066 Proposal 2: one process serves every project registered on the machine; registry is a file in the user's configuration directory",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 220,
+        "quote": "- **Projects.** A project is registered by its repository root. The registry is a file"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0066 Interactions: RFC-0064 keeps the watchdog outside what it watches; the service is one more component to watch, not a host for the watchdog",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 145,
+        "quote": "- **RFC-0064** keeps the watchdog outside every component it watches. The service is one"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-2 as filed lists option (a) as installed by `cli-hierarchy up`, (b) one per project, (c) started by the desktop app, and leaves RFC-0057's scheduler and dispatch reading through the service open",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 357,
+        "quote": "`cli-hierarchy up` and watched by the RFC-0064 watchdog; (b) one per project, started and"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0066 refers to RFC-0057 as a reserved scheduler",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 359,
+        "quote": "closes. Also open: its relation to the scheduler reserved as RFC-0057, and whether the"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0057 has no RFC file under spec/rfcs",
+      "status": "checked",
+      "source": {
+        "command": "ls spec/rfcs | grep -c 0057",
+        "output": "0",
+        "ranAt": "2026-12-12T22:45:00.000Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0066 direction: the operator asked for a desktop app listing several projects, each with a menu",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 30,
+        "quote": "desktop app, with a partner mobile app later, as the control pane of ai-sdlc. It lists"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The gap watchdog is installed by `up` with the comment 'AISDLC-1524: the gap watchdog is a job of its own'",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/up.ts",
+        "line": 717,
+        "quote": "// AISDLC-1524: the gap watchdog is a job of its own; nothing it watches starts it."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "up calls installWatchdogJob",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/up.ts",
+        "line": 720,
+        "quote": "installWatchdogJob(deps);"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "renderWatchdogPlist exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-job.ts",
+        "line": 57,
+        "quote": "export function renderWatchdogPlist("
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "installWatchdogJob exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-job.ts",
+        "line": 144,
+        "quote": "export function installWatchdogJob("
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The watchdog plist is written with mode 0o600",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-job.ts",
+        "line": 173,
+        "quote": "writeFileSync(plist, body, { mode: 0o600 });"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "installWatchdogJob on a non-darwin platform only prints the schedule line",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-job.ts",
+        "line": 150,
+        "quote": "if (platform !== 'darwin') {"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "installScheduledRestart exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduled-restart.ts",
+        "line": 103,
+        "quote": "export function installScheduledRestart("
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The scheduled-restart plist sets WorkingDirectory",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduled-restart.ts",
+        "line": 85,
+        "quote": "<key>WorkingDirectory</key><string>${xml(cwd)}</string>"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "installScheduledRestart on non-darwin only prints the command to schedule",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduled-restart.ts",
+        "line": 115,
+        "quote": "deps.log('no launchd here: schedule this command yourself (cron, a systemd timer):');"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "installForwarder (third installer) on non-darwin only prints the command",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/webhook-forwarder.ts",
+        "line": 318,
+        "quote": "`no launchd here: run the forwarder under your own supervisor (systemd, a restart loop):"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "handoff-table.ts declares the hand-off rows (HandoffRow)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-table.ts",
+        "line": 50,
+        "quote": "export interface HandoffRow {"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "AISDLC-1552 records that the watchdog launchd job had no working directory, restarted dispatch in / and looped",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1552 - watchdog restarts dispatch in the launchd working directory and loops.md",
+        "line": 25,
+        "quote": "1. **The launchd job has no working directory.** `watchdogPlist` (`pipeline-cli/src/hierarchy/watchdog-job.ts`) writes no `WorkingDirectory` key"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The current watchdog plist renderer writes WorkingDirectory when a workDir is passed (the AISDLC-1552 fix has landed); the job as installed today sets it to the project root",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-job.ts",
+        "line": 65,
+        "quote": "const work = workDir ? `\\n  <key>WorkingDirectory</key><string>${xml(workDir)}</string>` : '';"
+      }
+    },
+    {
+      "id": "f25b",
+      "kind": "fact",
+      "claim": "installWatchdogJob passes the project root (repo root of the board, else cwd) as the plist WorkingDirectory",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-job.ts",
+        "line": 162,
+        "quote": "repoRootOfBoard(deps.boardDir) ?? deps.cwd,"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "No code exists yet for a control-service install subcommand, service registry or service port file",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn -E 'cli-hierarchy service|projects registry|service install|control service' pipeline-cli/src orchestrator/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-12T22:45:00.000Z"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "No systemd unit is generated in pipeline-cli: the only mentions of systemd are in advice text for non-launchd platforms",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn -i 'systemd' pipeline-cli/src --include='*.ts' | grep -v test | cut -c1-60",
+        "output": "5 matches: watchdog-job.ts:93, scheduled-restart.ts:115, webhook-forwarder.ts:318 (printed hints for platforms without launchd); cli/orchestrator.ts:7 and :237 (comment and help text about supervising the foreground loop). None renders a unit file.",
+        "ranAt": "2026-12-12T22:45:00.000Z"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "The OQ-1 draft pick is C: no native shell, the service serves the web app on loopback (draft only, RFC-0066 OQ-1 is still Open on main)",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0066-OQ-1/draft.md",
+        "line": 3,
+        "quote": "Pick: C. No native shell in the first version. The local control service serves the web app on loopback"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "watchdog-job.ts",
+      "what": "watchdog-job.ts",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/watchdog-job.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "scheduled-restart.ts",
+      "what": "scheduled-restart.ts",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/scheduled-restart.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "handoff-table.ts",
+      "what": "handoff-table.ts",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/handoff-table.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "up.ts",
+      "what": "up.ts",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/up.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "RFC-0066 file",
+      "what": "RFC-0066 file",
+      "status": "checked",
+      "exists": {
+        "path": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "RFC-0064 file (watchdog)",
+      "what": "RFC-0064 file (watchdog)",
+      "status": "checked",
+      "exists": {
+        "path": "spec/rfcs/RFC-0064-workflow-gap-watchdog.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "One process can serve every project without one project's fault stopping the others",
+      "status": "checked",
+      "restsOn": ["f5", "f6", "f7"],
+      "falsifiedBy": "A fault in one project's files (corrupt board, hung read) makes the service fail or stall for another project."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Option C (service started by the desktop app) is not possible with the OQ-1 pick, because a web app cannot start the process that serves it",
+      "status": "checked",
+      "restsOn": ["f28"],
+      "falsifiedBy": "OQ-1 is resolved differently from the draft pick C (an Electron or Tauri shell could start the service), or the web app is served by a process other than the service."
+    }
+  ]
+}
