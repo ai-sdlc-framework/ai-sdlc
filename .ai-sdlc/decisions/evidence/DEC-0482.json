@@ -1,0 +1,465 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-5",
+  "draftSha256": "4244e3311bebc3039ba7a4c4ee9d10015a5e9026a267c0ae7bfca8a0f34d92b5",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:41:46.349Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 says the service adds no write path that the CLI lacks",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 229,
+        "quote": "local operator) through the same records the CLI writes. The service adds no write"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-5 proposes answer, up/down/restart, hold/resume as the set and names the left-out candidates (PR re-entry, settings, tasks)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 378,
+        "quote": "Open: the closed set. Proposed: answer a decision; `up`, `down`, `restart`; `hold` and"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-5 also asks whether an answer in the app needs the ledger exactly as the CLI does or only the rationale",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 381,
+        "quote": "given in the app needs the evidence ledger exactly as the CLI does, or whether the app"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0066 says the retired terminal UI wrote operator-answered events directly and skipped --by, --rationale and the ledger; the CLI answer enforces all three",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 79,
+        "quote": "the retired terminal UI wrote `operator-answered` events directly and skipped all three"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 lists hold and resume among the hierarchy write calls",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 203,
+        "quote": "`up`, `down`, `restart`, `hold`, `resume`"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 direction: the app notifies the operator when a decision needs a person",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 33,
+        "quote": "its diff and a way to open it in VS Code, and Settings. It notifies the operator when a"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0066 puts a button that opens a worktree in the editor and one that opens a session in a terminal in the views",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 253,
+        "quote": "a button that opens it in the editor."
+      }
+    },
+    {
+      "id": "f7b",
+      "kind": "fact",
+      "claim": "RFC-0066 Sessions view has a button that opens the session in a terminal",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 251,
+        "quote": "a button that opens the session in a terminal"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0066 Settings are read-only in the first version",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 254,
+        "quote": "*Settings*: the project's configuration, read-only in the first version"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0066: the terminal UI config browser is the only reader of settings (no writer named)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 86,
+        "quote": "The terminal UI's config browser is the only reader."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "No general settings writer exists in pipeline-cli/src outside tests; the only match is writeConfigVersion, which stamps a version string",
+      "status": "checked",
+      "source": {
+        "command": "grep -rEn \"writeSettings|saveSettings|updateSettings|writeConfig|saveConfig|setConfigValue\" pipeline-cli/src --include=*.ts | grep -v \".test.ts\" | head -5; true",
+        "output": "pipeline-cli/src/config-manifest/manifest.ts:434:export function writeConfigVersion(projectDir: string, version: string): void {\npipeline-cli/src/config-manifest/manifest.ts:551:    writeConfigVersion(opts.projectDir, newestConfigVersion(manifest));\npipeline-cli/src/index.ts:280:  writeConfigVersion,",
+        "ranAt": "2026-12-12T22:41:46.349Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The tier guard calls itself a mistake guard, not authentication",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/escalation-chain.ts",
+        "line": 87,
+        "quote": "This is a mistake guard against a session answering the wrong"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "ANSWER_ROLES: operational answered by operator-dispatch/planner, design by planner, operator tier has no session role",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/escalation-chain.ts",
+        "line": 48,
+        "quote": "const ANSWER_ROLES: Record<EscalationTier, readonly HierarchyRole[]> = {"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "answerRefusal returns no refusal when the caller is null (not a roster session), so a non-roster caller can answer any tier including operator",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/escalation-chain.ts",
+        "line": 98,
+        "quote": "if (caller === null) return undefined;"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "requireAnswerAttribution only requires --by and --rationale to be non-empty strings (no check of --by against the caller)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 223,
+        "quote": "function requireAnswerAttribution(by: unknown, rationale: unknown): void {"
+      }
+    },
+    {
+      "id": "f14b",
+      "kind": "fact",
+      "claim": "--by is documented as free text: operator identifier or session name",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 2322,
+        "quote": "describe: 'Who answered: operator identifier or session name (required; AISDLC-1405).',"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The CLI answer calls requireAnswerAttribution then enforces the AISDLC-1452 ledger gate for operator and autonomous answers alike",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 2368,
+        "quote": "// AISDLC-1452 decision gate: no answer without a passing ledger, for every"
+      }
+    },
+    {
+      "id": "f15b",
+      "kind": "fact",
+      "claim": "The answer handler calls requireAnswerAttribution",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 2341,
+        "quote": "requireAnswerAttribution(argv.by, argv.rationale);"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "AISDLC-1452 exists (gate decisions on a passing evidence ledger)",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1452"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The decision-mutation rule is among the executor default blocked-tool rules (only executor has defaults)",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 803,
+        "quote": "rule({ id: 'decision-mutation', tool: 'Bash', match: 'decisionMutation' }),"
+      }
+    },
+    {
+      "id": "f17b",
+      "kind": "fact",
+      "claim": "The role defaults say only the executor has any; the decision-mutation matcher scans Bash commands that mention cli-decisions, so an HTTP call is not matched",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 799,
+        "quote": "/** Strict defaults. Only the executor has any: the other roles hold wider authority. */"
+      }
+    },
+    {
+      "id": "f17c",
+      "kind": "fact",
+      "claim": "decisionMutation matches a command that mentions the cli-decisions CLI",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 634,
+        "quote": "quick: (input) => mentionsDecisionsCli(input.command),"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The decisionMutation rule text says answer is refused for executors: answers belong to the dispatch session and the planner",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 630,
+        "quote": "'Every other subcommand, answer, resolve and override included, is refused, as is running it '"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "hierarchyUp, hierarchyDown, hierarchyRestart are exported functions in the hierarchy modules",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/down.ts",
+        "line": 123,
+        "quote": "export async function hierarchyDown("
+      }
+    },
+    {
+      "id": "f19b",
+      "kind": "fact",
+      "claim": "hierarchyRestart is exported from restart.ts",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/restart.ts",
+        "line": 247,
+        "quote": "export async function hierarchyRestart("
+      }
+    },
+    {
+      "id": "f19c",
+      "kind": "fact",
+      "claim": "hierarchyUp is exported from up.ts",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/up.ts",
+        "line": 478,
+        "quote": "export async function hierarchyUp("
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The package.json exports map has no ./hierarchy subpath, so these functions are not exported from the package today (only ./decisions among related subpaths)",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"const e=require('./pipeline-cli/package.json').exports;console.log(Object.keys(e).filter(k=>/hierarchy|decisions/.test(k)).join(','))\"",
+        "output": "./decisions",
+        "ranAt": "2026-12-12T22:41:46.349Z"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "cli-hierarchy has hold and resume subcommands",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1454,
+        "quote": "case 'hold':"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "PR re-entry (cli-dispatch reenter) is a queue manifest and message flow handled by dispatch, not a validated direct write: it writes ONE queue manifest for an executor",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reenter.ts",
+        "line": 9,
+        "quote": "write ONE queue manifest naming the"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "The operator digest lists decisions answered since a cutoff, with who answered",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/operator-digest.ts",
+        "line": 4,
+        "quote": " * Lists the decisions answered since a cutoff with class, chosen option, a"
+      }
+    },
+    {
+      "id": "f23b",
+      "kind": "fact",
+      "claim": "The operator digest entries carry answeredBy",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/operator-digest.ts",
+        "line": 164,
+        "quote": "answeredBy: string;"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The only CODEOWNERS rule is a single owner for all files; no separate security owner recorded",
+      "status": "checked",
+      "source": {
+        "file": ".github/CODEOWNERS",
+        "line": 10,
+        "quote": "*       @deefactorial"
+      }
+    },
+    {
+      "id": "f24b",
+      "kind": "fact",
+      "claim": "No security owner or security-owner field in .ai-sdlc config files",
+      "status": "checked",
+      "source": {
+        "command": "grep -rliE \"security[-_ ]?owner\" .ai-sdlc/*.yaml .ai-sdlc/*.json docs/operations .github 2>/dev/null | head -3; true",
+        "output": "(no output)",
+        "ranAt": "2026-12-12T22:41:46.349Z"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The service code for write routes, the shared exported answer function, hook rule for service routes and launch calls have no code yet (no control-service package or file)",
+      "status": "checked",
+      "source": {
+        "command": "ls pipeline-cli/src | grep -iE \"control-service|local-service\"; grep -rln \"answerDecision\\b\" pipeline-cli/src ai-sdlc-plugin/hooks | head -3; true",
+        "output": "(no output)",
+        "ranAt": "2026-12-12T22:41:46.349Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "requireAnswerAttribution and the ledger gate live here",
+      "status": "checked",
+      "what": "requireAnswerAttribution and ledger gate",
+      "exists": {
+        "path": "pipeline-cli/src/cli/decisions.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "ANSWER_ROLES and answerRefusal live here",
+      "status": "checked",
+      "what": "escalation-chain",
+      "exists": {
+        "path": "pipeline-cli/src/decisions/escalation-chain.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "decision-mutation rule lives here",
+      "status": "checked",
+      "what": "role-tool-policy",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "hierarchyUp",
+      "status": "checked",
+      "what": "up.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/up.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "hierarchyDown",
+      "status": "checked",
+      "what": "down.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/down.ts"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "hierarchyRestart",
+      "status": "checked",
+      "what": "restart.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/restart.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A mistake guard, not authentication, is enough between agent sessions and the local service, because the existing guards are the same kind",
+      "status": "checked",
+      "restsOn": ["f11", "f14", "f14b", "f13"],
+      "falsifiedBy": "An agent session answering a decision through the service (or any write route) without the hook rule or the fixed --by value stopping it"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A hook rule of the same kind as decision-mutation, blocking executor sessions from the service write routes, closes the gap",
+      "status": "checked",
+      "restsOn": ["f17", "f17b", "f17c"],
+      "falsifiedBy": "An executor reaching the loopback port by a tool the rule does not match (a script, a language runtime, a non-Bash tool)"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Sending a PR back for another round and settings edits lack closed validation, so they are better left in the terminal",
+      "status": "checked",
+      "restsOn": ["f22", "f10", "f9"],
+      "falsifiedBy": "A closed validated write path for PR re-entry or settings turning out to exist or being cheap to add"
+    }
+  ]
+}
