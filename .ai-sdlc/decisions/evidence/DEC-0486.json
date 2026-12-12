@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0066-direction-1",
+  "draftSha256": "1c2973b2c38c8c07c56cbf65073edc98ccf99835a2ac748e60655854b41017a6",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:59:33.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 records the operator's direction as item 1 under 'Operator direction (2026-12-12)' (the session statement itself cannot be checked beyond this)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 157,
+        "quote": "1. **Build our own service and client; do not fork t3code.**"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 says the directions were answered in the planner session and each is recorded in the Decision Catalog when the Open Questions are walked",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 154,
+        "quote": "not Open Questions. Each is recorded in the Decision Catalog when the Open Questions are"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0066 Alternative 1 is forking t3code, 'Rejected by the operator'",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 291,
+        "quote": "Rejected by the operator (see \"Why not build on t3code\")."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0066 Alternative 2 is integrating with a stock t3code through its MCP surface",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 293,
+        "quote": "### Alternative 2: Integrate with a stock t3code through its MCP surface"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Reason 1 in RFC-0066: t3code launches the agents itself; the hierarchy launches Claude Code sessions in tmux and drives them through the Mods API (RFC-0058)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 114,
+        "quote": "1. **It launches the agents itself** (Claude through the agent SDK, Codex through its app"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Reason 2 in RFC-0066: t3code has no extension point for the interface",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 119,
+        "quote": "2. **It has no extension point for the interface.**"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Reason 3 in RFC-0066: the fork is large and moves fast",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 123,
+        "quote": "3. **The fork is large and moves fast**"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Reason 4 in RFC-0066: t3code's mobile path depends on its vendor's services",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 125,
+        "quote": "4. **Its mobile path depends on its vendor's services** (identity, relay, push). A fork"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0066 takes design, not code, from t3code",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 128,
+        "quote": "What is taken from it is design, not code: a headless service with thin clients, one"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0066's t3code investigation was at commit 488cd1a",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 36,
+        "quote": "from two read-only investigations on 2026-12-12 (one of `t3code` at commit `488cd1a`,"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0058 exists and is the session hierarchy on the Claude Code Mods API",
+      "status": "checked",
+      "source": { "record": "RFC-0058" }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The session hierarchy runs each Claude Code session in its own tmux session",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 4,
+        "quote": "session and up to five executors, each a Claude Code session in its own tmux session."
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The reasons still hold when the service is built: t3code still cannot attach to sessions it did not launch and still has no interface extension point",
+      "status": "checked",
+      "restsOn": ["f3", "f5", "f6", "f10"],
+      "falsifiedBy": "t3code gaining a way to attach to sessions it did not launch and an extension point for its interface"
+    }
+  ]
+}
