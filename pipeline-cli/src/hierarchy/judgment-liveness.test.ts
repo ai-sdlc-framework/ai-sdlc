@@ -111,6 +111,69 @@ describe('judgmentLiveness (AISDLC-1442)', () => {
     expect(judgmentLiveness(dir, NOW)).toMatchObject({ reason: 'no provider call' });
   });
 
+  const call = (ts: string) =>
+    rec({ ts, latencyMs: 154, outcome: { kind: 'abstain', reason: 'shadow' } });
+  const hit = (ts: string) => rec({ ts, cacheHit: true, latencyMs: 0 });
+  const err = (ts: string) =>
+    rec({ ts, latencyMs: 40, outcome: { kind: 'abstain', reason: 'provider-error' } });
+
+  it('stays live for a cache hit after a provider call (AISDLC-1553)', () => {
+    writeLog('2026-11-26', [
+      call('2026-11-26T10:00:00Z'),
+      configAct('2026-11-26T10:30:00Z'),
+      hit('2026-11-26T10:31:00Z'),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'live',
+      lastCallAt: '2026-11-26T10:00:00Z',
+    });
+  });
+
+  it('is DOWN with the failing record as since and reason around a cache hit', () => {
+    writeLog('2026-11-26', [
+      call('2026-11-26T10:00:00Z'),
+      hit('2026-11-26T10:10:00Z'),
+      err('2026-11-26T10:20:00Z'),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'down',
+      since: '2026-11-26T10:20:00Z',
+      reason: 'provider-error',
+    });
+    writeLog('2026-11-26', [
+      call('2026-11-26T10:00:00Z'),
+      err('2026-11-26T10:20:00Z'),
+      hit('2026-11-26T10:30:00Z'),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'down',
+      since: '2026-11-26T10:20:00Z',
+      reason: 'provider-error',
+    });
+  });
+
+  it('skips a config record between the call and the failing record for since', () => {
+    writeLog('2026-11-26', [
+      call('2026-11-26T10:00:00Z'),
+      configAct('2026-11-26T10:10:00Z'),
+      err('2026-11-26T10:20:00Z'),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toMatchObject({ since: '2026-11-26T10:20:00Z' });
+  });
+
+  it('with no provider call, since is the first non-config record', () => {
+    writeLog('2026-11-26', [
+      configAct('2026-11-26T09:00:00Z'),
+      hit('2026-11-26T10:00:00Z'),
+      configAct('2026-11-26T11:00:00Z'),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'down',
+      since: '2026-11-26T10:00:00Z',
+      reason: 'cache hits only',
+    });
+  });
+
   it('formats a long age in days and an unparseable one as ?', () => {
     expect(
       formatJudgmentLiveness({ state: 'live', lastCallAt: '2026-11-21T12:00:00Z' }, NOW.getTime()),

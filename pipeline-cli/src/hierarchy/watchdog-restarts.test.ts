@@ -310,6 +310,44 @@ describe('runComponentRestarts', () => {
     expect(out).toEqual([expect.objectContaining({ component: 'judgment', outcome: 'reported' })]);
   });
 
+  it('reports no judgment item for a provider call then a config record and a cache hit (AISDLC-1553)', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const artifacts = path.join(dir, 'artifacts');
+    mkdirSync(path.join(artifacts, '_judgment'), { recursive: true });
+    const base = { judgmentId: 'review.routing', version: 1, provider: 'jev' };
+    const rows = [
+      ...['41.671', '41.831', '42.010'].map((ms, i) => ({
+        ...base,
+        ts: `2026-12-09T11:12:${ms}Z`,
+        latencyMs: 154 + i,
+        cacheHit: false,
+        outcome: { kind: 'abstain', reason: 'shadow' },
+      })),
+      {
+        ...base,
+        ts: '2026-12-09T11:12:43.104Z',
+        latencyMs: 3,
+        cacheHit: false,
+        outcome: { kind: 'act', decision: { decidedBy: 'config:explicit-staged' } },
+      },
+      {
+        ...base,
+        ts: '2026-12-09T11:12:43.122Z',
+        latencyMs: 0,
+        cacheHit: true,
+        outcome: { kind: 'abstain', reason: 'shadow' },
+      },
+    ];
+    writeFileSync(
+      path.join(artifacts, '_judgment', 'log-2026-12-09.jsonl'),
+      rows.map((r) => JSON.stringify(r)).join('\n') + '\n',
+    );
+    deps.env['ARTIFACTS_DIR'] = artifacts;
+    const { judgmentDown: _unused, ...readers } = good;
+    expect(detectBadComponents(deps, readers).map((b) => b.component)).toEqual([]);
+  });
+
   it('returns nothing when detection throws', async () => {
     const { deps } = setup();
     const out = await runComponentRestarts(deps, fakes(), {
