@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-4",
+  "draftSha256": "56080da9f26f27ff26474d1363f0936658527298ea14119beadb6f53b08f3b6d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:41:02.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Operator asked for a Sessions view of the tmux sessions and a way to drill down for debugging",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 32,
+        "quote": "Sessions (the tmux sessions)"
+      }
+    },
+    {
+      "id": "f1b",
+      "kind": "fact",
+      "claim": "The same direction: notify, and drill down when something has to be debugged",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 34,
+        "quote": "decision needs a person and lets the operator drill down when something has to be"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "paneScreenAt runs capture-pane -p -t <target> -S -30",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/tmux.ts",
+        "line": 245,
+        "quote": "capture-pane', '-p', '-t', target, '-S', '-30'"
+      }
+    },
+    {
+      "id": "f2b",
+      "kind": "fact",
+      "claim": "paneScreenAt is exported from tmux.ts",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/tmux.ts",
+        "line": 244,
+        "quote": "export function paneScreenAt(run: CommandRunner, target: string): string {"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "paneTail exists in tmux.ts and delegates to paneScreenAt",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/tmux.ts",
+        "line": 239,
+        "quote": "export function paneTail(run: CommandRunner, session: string, window: string): string {"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "cli-hierarchy attach <name> exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/attach.ts",
+        "line": 2,
+        "quote": "`cli-hierarchy attach <name>`: show one agent in the current terminal."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "terminals --vscode exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/terminals.ts",
+        "line": 2,
+        "quote": "`cli-hierarchy terminals --vscode`"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The vscode-hierarchy extension opens one terminal per session running attach (RFC-0066 current-state table)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 70,
+        "quote": "opens one terminal per session running `cli-hierarchy attach`"
+      }
+    },
+    {
+      "id": "f6b",
+      "kind": "fact",
+      "claim": "The extension code launches node <bin> attach <name>",
+      "status": "checked",
+      "source": {
+        "file": "vscode-hierarchy/src/reconciler.ts",
+        "line": 112,
+        "quote": "args: [bin, 'attach', name],"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0058 counter-argument rebuttal: the RFC retires typing into panes, not windows",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0058-session-hierarchy-on-mods.md",
+        "line": 434,
+        "quote": "the RFC retires typing into panes, not windows"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0066 states RFC-0058 forbids typing into panes and the service sends nothing to a session except through RFC-0058 paths",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 143,
+        "quote": "forbids typing into panes"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "t3code has terminals (RFC-0066 investigation of t3code)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 109,
+        "quote": "projects, a worktree per thread, turn diffs, terminals"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "OQ-5 is about a closed set of write actions",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 378,
+        "quote": "Open: the closed set."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-4 option set matches the draft: a read-only pane text plus open in terminal; b interactive terminal; c transcript-based structured view",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 371,
+        "quote": "(a) read-only: recent pane text, refreshed, plus \"open in terminal\""
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0066 puts the pane tail of one session in the ./hierarchy read calls (the seam, not code yet)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 203,
+        "quote": "pane tail of one session"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0066 puts a button that opens the session in a terminal in the Sessions view",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 251,
+        "quote": "session; a button that opens the session in a terminal (OQ-4)."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "RFC-0066 scope excludes an editor or terminal emulator in the first version",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 188,
+        "quote": "Not an editor or a terminal emulator"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The OQ-3 draft pick (A, HTTP plus one-way server-sent events) has no two-way transport; an interactive terminal would need a WebSocket added later (draft pick, not yet a DEC)",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0066-OQ-3/draft.md",
+        "line": 4,
+        "quote": "an interactive terminal (OQ-4 option b) would need a WebSocket added later"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The OQ-5 draft says write routes sit on a loopback port (the service listens on loopback; draft pick, not yet a DEC)",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0066-OQ-5/draft.md",
+        "line": 20,
+        "quote": "every write route on a loopback port is reachable by any process running as the user"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The OQ-1 draft pick has the service serve the web app on loopback",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0066-OQ-1/draft.md",
+        "line": 3,
+        "quote": "The local control service serves the web app on loopback"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "RFC-0058 section: the RFC-0066 text for Sessions current state: tmux capture-pane helpers in hierarchy/tmux.ts",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 84,
+        "quote": "`tmux capture-pane` helpers in `hierarchy/tmux.ts`"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "No code opens a terminal through the macOS Terminal application today: no non-test source in pipeline-cli/src references osascript/Terminal.app/open -a together with terminal (the service call is defined by the RFC, no code yet)",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn \"osascript\\|Terminal.app\\|open -a\" pipeline-cli/src --include=*.ts | grep -v test | grep -i terminal | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-12T22:41:02.000Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "cli-hierarchy attach is a single CLI entry and a bin exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 60,
+        "quote": "\"cli-hierarchy\": \"bin/cli-hierarchy.mjs\""
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "paneScreenAt and paneTail",
+      "status": "checked",
+      "what": "pipeline-cli/src/hierarchy/tmux.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/tmux.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "cli-hierarchy attach",
+      "status": "checked",
+      "what": "attach.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/attach.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "terminals --vscode",
+      "status": "checked",
+      "what": "terminals.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/terminals.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "vscode-hierarchy extension",
+      "status": "checked",
+      "what": "vscode-hierarchy",
+      "exists": {
+        "path": "vscode-hierarchy/src/reconciler.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "RFC-0058 and RFC-0066 exist",
+      "status": "checked",
+      "what": "RFC-0058",
+      "exists": {
+        "path": "spec/rfcs/RFC-0058-session-hierarchy-on-mods.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Recent pane text plus one click to a terminal is enough to debug a session; the same pattern is in use today in the VS Code extension",
+      "status": "checked",
+      "restsOn": ["f6", "f6b", "f4"],
+      "falsifiedBy": "The operator reports opening the terminal for most sessions they look at."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A pane can show secrets, so pane text must never go in an event",
+      "status": "checked",
+      "restsOn": ["f2", "f3"],
+      "falsifiedBy": "A demonstration that pane text is always scrubbed before capture, or the operator stating panes never hold secrets."
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Harness transcript files have no published format (option C is left for later)",
+      "status": "checked",
+      "restsOn": ["f11"],
+      "falsifiedBy": "The harness publishes a stable transcript schema."
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "An in-app terminal would put a keystroke path to every session behind the service loopback port, which conflicts with OQ-5 closed write set",
+      "status": "checked",
+      "restsOn": ["f15", "f16", "f10", "f7"],
+      "falsifiedBy": "OQ-5 adopts a write route that allows keys to sessions, or the service gains per-call authorization that bounds keystroke paths."
+    },
+    {
+      "id": "a5",
+      "kind": "assumption",
+      "claim": "On non-macOS systems the app shows the command to copy",
+      "status": "checked",
+      "restsOn": ["f19"],
+      "falsifiedBy": "The service adopts a cross-platform terminal launcher."
+    }
+  ]
+}
