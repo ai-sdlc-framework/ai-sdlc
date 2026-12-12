@@ -15,7 +15,12 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
-const { PREFIX_MAX_BYTES, buildFixedPrefix, renderFixedPrefix } = require('./fixed-prefix.js');
+const {
+  PREFIX_MAX_BYTES,
+  RULE_EXCLUDED_ROLES,
+  buildFixedPrefix,
+  renderFixedPrefix,
+} = require('./fixed-prefix.js');
 const {
   findControlSentences,
   hasPathsFrontmatter,
@@ -202,5 +207,98 @@ describe('no control lost from the prior CLAUDE.md', () => {
         s,
       );
     }
+  });
+});
+
+describe('frame by hierarchy role (AISDLC-1544)', () => {
+  const { PROMPT_RULES } = require('./prompt-rules.js');
+  const textOf = (id) => PROMPT_RULES.find((r) => r.id === id).text;
+  const extras = [
+    { id: 'pre-commit', text: 'Before EVERY commit run and fix: `pnpm build`' },
+    { id: 'review-policy', text: 'Review policy is AVAILABLE but NOT ENFORCED' },
+  ];
+  const frameFor = (hierarchyRole) =>
+    renderFixedPrefix(
+      buildFixedPrefix({
+        governanceYaml: GOV,
+        role: 'coding-agent',
+        hierarchyRole,
+        frameExtra: ['Goal: Fix bugs and implement small features'],
+        controlsExtra: extras,
+      }),
+    );
+
+  it('planner frame names its goal and omits executor-only rules', () => {
+    const f = frameFor('planner');
+    assert.match(f, /Goal: Plan and route work/);
+    assert.ok(!f.includes('Fix bugs and implement'));
+    const texts = { ...Object.fromEntries(extras.map((e) => [e.id, e.text])) };
+    for (const id of Object.keys(RULE_EXCLUDED_ROLES)) {
+      const t = texts[id] || textOf(id);
+      assert.ok(!f.includes(t), `${id} must be omitted`);
+    }
+    for (const id of [
+      'merge',
+      'close',
+      'branch-delete',
+      'governance-config',
+      'oq-resolution',
+      'ci-skip',
+    ]) {
+      assert.ok(f.includes(textOf(id)), `${id} must stay`);
+    }
+  });
+
+  it('operator-dispatch frame uses the same selection with its own goal', () => {
+    const f = frameFor('operator-dispatch');
+    assert.match(f, /Goal: Dispatch backlog tasks/);
+    assert.ok(!f.includes(textOf('worktree-cwd')));
+  });
+
+  it('executor, developer and no role keep the full frame', () => {
+    const none = frameFor(undefined);
+    assert.equal(frameFor('executor'), none);
+    assert.equal(frameFor('developer'), none);
+    assert.ok(none.includes(textOf('worktree-cwd')) && none.includes('Before EVERY commit'));
+    assert.match(none, /Goal: Fix bugs and implement small features/);
+  });
+
+  it('no-role frame is byte-identical to the unfiltered frame (golden)', () => {
+    const {
+      renderSessionStartHardRules,
+      resolveGovernanceFromYaml,
+    } = require('./governance-resolver.js');
+    const lines = [
+      ...renderSessionStartHardRules(resolveGovernanceFromYaml(GOV)).split('\n'),
+      ...PROMPT_RULES.filter((r) => !r.promptOnly).map((r) => r.text),
+      ...extras.map((e) => e.text),
+    ].filter((c) => c.trim());
+    const golden =
+      '## Frame\nRole: coding-agent\nGoal: Fix bugs and implement small features\n\n' +
+      ['## Governance controls', ...lines.map((c) => `- ${c}`)].join('\n') +
+      '\n';
+    assert.equal(frameFor(undefined), golden);
+  });
+
+  it('an unknown role string gets the full frame and the default goal', () => {
+    const f = frameFor('some-new-role');
+    assert.equal(f, frameFor(undefined));
+    assert.ok(f.includes(textOf('worktree-cwd')));
+  });
+
+  it('plain-string controlsExtra entries always render', () => {
+    const f = renderFixedPrefix(
+      buildFixedPrefix({
+        governanceYaml: GOV,
+        hierarchyRole: 'planner',
+        controlsExtra: ['PLAIN-X'],
+      }),
+    );
+    assert.ok(f.includes('- PLAIN-X'));
+  });
+
+  it('planner frame is materially smaller than the executor frame', () => {
+    const saved = (frameFor('executor').length - frameFor('planner').length) / 4;
+    assert.ok(saved >= 400, `planner frame saves only ${saved} tokens`);
   });
 });
