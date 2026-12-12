@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-12-12T23:23:01.959Z","decisionId":"DEC-0488","chosenOptionId":"opt-a","rationale":"Records the operator's direction of 2026-12-12 as stated in RFC-0066 on main (Operator direction, item 2). The planner records it and does not decide it. Ledger passes cli-decisions evidence check.","by":"ai-sdlc-planner"}
