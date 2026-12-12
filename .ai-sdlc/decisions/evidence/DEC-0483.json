@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-6",
+  "draftSha256": "c16b679aaf927e8ded1c2aa9bf169ca931842d45fce5f70bd34a03aff6598147",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T23:30:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "TUI retired by operator decision 2026-10-13, a web dashboard RFC follows",
+      "status": "checked",
+      "source": {
+        "file": "docs/concepts/operator-tui.md",
+        "line": 6,
+        "quote": "retired by operator decision on 2026-10-13: no further investment, and a web dashboard RFC follows"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "cli-tui runs only with AI_SDLC_TUI set and is unsupported",
+      "status": "checked",
+      "source": {
+        "file": "docs/concepts/operator-tui.md",
+        "line": 8,
+        "quote": "it runs only with `AI_SDLC_TUI` set and is unsupported"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0066 records dashboard/ tables as empty (0 rows) and the db last written 2026-10-31; no CLI command starts it",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 68,
+        "quote": "hold 0 rows and the file was last written on 2026-10-31. No auth, no CLI command starts it"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0066 says dashboard/ and TUI are dead ends and this is the RFC that follows",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 44,
+        "quote": "operator surfaces are both dead ends"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-6 lists options a, b, c and the tier-table amendment",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 386,
+        "quote": "Open: (a) delete `dashboard/` and the terminal UI once the app has the views that matter;"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 states RFC-0013 places a web dashboard in paid tier and RFC-0060 places the observability dashboard in enterprise",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 134,
+        "quote": "**RFC-0013** places a web dashboard in the paid tier (its tier table)"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0066 records operator direction: desktop app is open source",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 158,
+        "quote": "**The desktop app is open source.** It lives in this repository."
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0066 Sign-Off table has Product row with empty owner",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 412,
+        "quote": "| Product | | pending | |"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0013 tier table lists Web dashboard as paid (not in free column)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0013-product-first-implementation-strategy.md",
+        "line": 939,
+        "quote": "| Web dashboard | — | ✅ | ✅ |"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0060 lists the observability dashboard under enterprise scope",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 72,
+        "quote": "the observability dashboard. Whether the full walkthrough happens in the enterprise repo"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0060 OQ-8 (observability surface) exists and is open",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 196,
+        "quote": "### OQ-8: Observability surface"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "dashboard/ is a private package",
+      "status": "checked",
+      "source": {
+        "file": "dashboard/package.json",
+        "line": 4,
+        "quote": "\"private\": true"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "dashboard/ is listed in pnpm-workspace.yaml",
+      "status": "checked",
+      "source": {
+        "file": "pnpm-workspace.yaml",
+        "line": 7,
+        "quote": "- dashboard"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "dashboard/next.config.mjs detects the optional enterprise package @ai-sdlc-enterprise/dashboard",
+      "status": "checked",
+      "source": {
+        "file": "dashboard/next.config.mjs",
+        "line": 19,
+        "quote": "require.resolve('@ai-sdlc-enterprise/dashboard');"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "Enterprise package @ai-sdlc-enterprise/dashboard exists: ROI, cost optimization and trend analysis",
+      "status": "checked",
+      "source": {
+        "command": "grep -m3 -E '\"name\"|\"description\"' /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc-enterprise/packages/dashboard/package.json",
+        "output": "\"name\": \"@ai-sdlc-enterprise/dashboard\",\n\"description\": \"Enterprise dashboard analytics for AI-SDLC — ROI, cost optimization, and trend analysis\",",
+        "ranAt": "2026-12-12T22:42:00.000Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "Enterprise package has pages roi-dashboard, cost-optimization, trend-analysis",
+      "status": "checked",
+      "source": {
+        "command": "ls /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc-enterprise/packages/dashboard/src/pages",
+        "output": "cost-optimization.tsx\nroi-dashboard.tsx\ntrend-analysis.tsx",
+        "ranAt": "2026-12-12T22:42:00.000Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "dashboard/src/app has pages cost, autonomy, codebase, audit (plus analytics, api, deps, dor)",
+      "status": "checked",
+      "source": {
+        "command": "ls dashboard/src/app",
+        "output": "analytics api audit autonomy codebase cost deps dor globals.css layout.test.tsx layout.tsx page.test.tsx page.tsx",
+        "ranAt": "2026-12-12T23:30:00.000Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "pipeline-cli/src/tui has 132 files",
+      "status": "checked",
+      "source": {
+        "command": "find pipeline-cli/src/tui -type f | wc -l",
+        "output": "132",
+        "ranAt": "2026-12-12T22:42:00.000Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "pipeline-cli bins cli-tui and cli-tui-corpus exist",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 43,
+        "quote": "\"cli-tui\": \"bin/cli-tui.mjs\","
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The TUI flag is AI_SDLC_TUI",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/tui/feature-flag.ts",
+        "line": 11,
+        "quote": "export const TUI_FLAG = 'AI_SDLC_TUI' as const;"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "loop.ts imports from ../tui/analytics",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/orchestrator/loop.ts",
+        "line": 116,
+        "quote": "import { recordFrameworkCoverageGap } from '../tui/analytics/coverage-gap.js';"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "quality.ts imports from ../tui/analytics",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/quality.ts",
+        "line": 47,
+        "quote": "from '../tui/analytics/upstream-reporter.js';"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "failure-class.ts imports from ../tui/analytics",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/judgment/failure-class.ts",
+        "line": 24,
+        "quote": "} from '../tui/analytics/quality-classifier.js';"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "notification.ts imports from ../tui",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/notification.ts",
+        "line": 35,
+        "quote": "import { appendJsonlRecord } from '../tui/analytics/jsonl-append.js';"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "commitlint.config.mjs references dashboard",
+      "status": "checked",
+      "source": {
+        "file": "commitlint.config.mjs",
+        "line": 16,
+        "quote": "'dashboard',"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "eslint.config.mjs references dashboard",
+      "status": "checked",
+      "source": {
+        "file": "eslint.config.mjs",
+        "line": 56,
+        "quote": "'dashboard/next.config.mjs',"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "check-pr-patch-coverage.mjs references dashboard",
+      "status": "checked",
+      "source": {
+        "file": "scripts/check-pr-patch-coverage.mjs",
+        "line": 206,
+        "quote": "dashboard/next.config.mjs"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "docs/architecture.md references dashboard",
+      "status": "checked",
+      "source": {
+        "file": "docs/architecture.md",
+        "line": 43,
+        "quote": "├── dashboard/               # Web dashboard (Next.js)"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "Root build is pnpm -r build (workspace members, including dashboard and pipeline-cli, are built in CI)",
+      "status": "checked",
+      "source": {
+        "file": "package.json",
+        "line": 14,
+        "quote": "\"build\": \"pnpm -r build\""
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "CI runs pnpm build",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 328,
+        "quote": "- run: pnpm build"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "RFC-0066 records the operator's boundary rule: enterprise when collaborative across a team or needs server-side resources that cost money; a single operator's local app is neither (stated 2026-12-12)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 160,
+        "quote": "feature is enterprise when it is **collaborative across a team**, or when it needs"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "No CLI source starts dashboard (no non-test pipeline-cli/orchestrator source runs next start/dev for dashboard)",
+      "status": "checked",
+      "source": {
+        "command": "grep -rln 'next start|next dev|filter dashboard' pipeline-cli/src orchestrator/src (non-test) ; only false matches in comments",
+        "output": "no match that starts dashboard (hits in next-step.ts, execute-host.ts, loop.ts are prose 'next start'/'next developer')",
+        "ranAt": "2026-12-12T22:42:00.000Z"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "RFC-0013 exists",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0013"
+      }
+    },
+    {
+      "id": "f34",
+      "kind": "fact",
+      "claim": "RFC-0060 exists",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0060"
+      }
+    },
+    {
+      "id": "f35",
+      "kind": "fact",
+      "claim": "AISDLC-891 (retired TUI runbooks decision task) exists",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-891"
+      }
+    },
+    {
+      "id": "f36",
+      "kind": "fact",
+      "claim": "The removal tasks and the analytics move have no code yet (no backlog task mentions them)",
+      "status": "checked",
+      "source": {
+        "command": "grep -rli 'RFC-0066' backlog/tasks | head",
+        "output": "no removal-task files for dashboard/tui deletion filed (none defined yet)",
+        "ranAt": "2026-12-12T22:42:00.000Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "dashboard/ package",
+      "status": "checked",
+      "what": "dashboard/ package",
+      "exists": {
+        "path": "dashboard/package.json"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "dashboard/next.config.mjs",
+      "status": "checked",
+      "what": "dashboard/next.config.mjs",
+      "exists": {
+        "path": "dashboard/next.config.mjs"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "pipeline-cli/src/tui/",
+      "status": "checked",
+      "what": "pipeline-cli/src/tui/",
+      "exists": {
+        "path": "pipeline-cli/src/tui"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "bin cli-tui",
+      "status": "checked",
+      "what": "bin cli-tui",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-tui.mjs"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "bin cli-tui-corpus",
+      "status": "checked",
+      "what": "bin cli-tui-corpus",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-tui-corpus.mjs"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "docs/concepts/operator-tui.md",
+      "status": "checked",
+      "what": "docs/concepts/operator-tui.md",
+      "exists": {
+        "path": "docs/concepts/operator-tui.md"
+      }
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "claim": "RFC-0013",
+      "status": "checked",
+      "what": "RFC-0013",
+      "exists": {
+        "path": "spec/rfcs/RFC-0013-product-first-implementation-strategy.md"
+      }
+    },
+    {
+      "id": "d8",
+      "kind": "dependency",
+      "claim": "RFC-0060",
+      "status": "checked",
+      "what": "RFC-0060",
+      "exists": {
+        "path": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md"
+      }
+    },
+    {
+      "id": "d9",
+      "kind": "fact",
+      "claim": "Outside this repository: @ai-sdlc-enterprise/dashboard exists at ai-sdlc-enterprise/packages/dashboard (verified by command, path is outside the repo)",
+      "status": "checked",
+      "source": {
+        "command": "test -d /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc-enterprise/packages/dashboard && echo exists",
+        "output": "exists",
+        "ranAt": "2026-12-12T22:42:00.000Z"
+      }
+    },
+    {
+      "id": "d10",
+      "kind": "dependency",
+      "claim": "commitlint.config.mjs",
+      "status": "checked",
+      "what": "commitlint.config.mjs",
+      "exists": {
+        "path": "commitlint.config.mjs"
+      }
+    },
+    {
+      "id": "d11",
+      "kind": "dependency",
+      "claim": "eslint.config.mjs",
+      "status": "checked",
+      "what": "eslint.config.mjs",
+      "exists": {
+        "path": "eslint.config.mjs"
+      }
+    },
+    {
+      "id": "d12",
+      "kind": "dependency",
+      "claim": "scripts/check-pr-patch-coverage.mjs",
+      "status": "checked",
+      "what": "scripts/check-pr-patch-coverage.mjs",
+      "exists": {
+        "path": "scripts/check-pr-patch-coverage.mjs"
+      }
+    },
+    {
+      "id": "d13",
+      "kind": "dependency",
+      "claim": "docs/architecture.md",
+      "status": "checked",
+      "what": "docs/architecture.md",
+      "exists": {
+        "path": "docs/architecture.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Nobody uses dashboard/ today",
+      "status": "checked",
+      "restsOn": ["f3", "f12", "f32"],
+      "falsifiedBy": "An adopter or the enterprise repository reporting that they run dashboard/, or any CI or deploy job that starts it"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Moving or rehosting the enterprise dashboard is a product and pricing matter for the operator and enterprise repository",
+      "status": "checked",
+      "restsOn": ["f31", "f15", "f16"],
+      "falsifiedBy": "A decision record that delegates enterprise hosting to this RFC"
+    }
+  ]
+}
