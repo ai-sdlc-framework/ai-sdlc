@@ -120,4 +120,42 @@ describe('status backstop', () => {
     expect(existsSync(path.join(board, PERMISSION_BLOCKED_FILE))).toBe(false);
     expect(readFileSync(path.join(board, 'hierarchy.json'), 'utf8')).toContain(NAME);
   });
+
+  it('does not flag a non-executor role whose pane looks like a dialog', () => {
+    writeRoster(board, {
+      schemaVersion: 'v1',
+      sessions: [
+        {
+          role: 'operator-dispatch',
+          name: 'ai-sdlc-dispatch',
+          tmuxSession: 'ai-sdlc-dispatch',
+          tmuxWindow: 'ai-sdlc-dispatch',
+          paneId: '%2',
+          pid: 2,
+          model: 'sonnet',
+          permissionMode: 'bypassPermissions',
+          startedAt: '2026-12-10T00:00:00.000Z',
+          status: 'running',
+        } as RosterEntry,
+      ],
+    });
+    const result = hierarchyStatus(deps);
+    expect(result.rows.every((r) => r.permissionPrompt === undefined)).toBe(true);
+    expect(readPermissionBlocked(board)).toEqual({});
+  });
+
+  it('does not flag a dead pane', () => {
+    const dead: HierarchyDeps = {
+      ...deps,
+      run: (f, args) => {
+        if (args[0] === 'list-windows' || args[0] === 'has-session') {
+          return { status: 1, stdout: '', stderr: 'gone' };
+        }
+        return deps.run(f, args);
+      },
+    };
+    const result = hierarchyStatus(dead);
+    expect(result.rows[0]?.permissionPrompt).toBeUndefined();
+    expect(readPermissionBlocked(board)).toEqual({});
+  });
 });

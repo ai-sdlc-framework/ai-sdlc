@@ -5,7 +5,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync, symlinkSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeRemoval, decideExecutorPrompt } from './lib/executor-permission.js';
@@ -27,13 +27,14 @@ before(() => {
 });
 after(() => rmSync(project, { recursive: true, force: true }));
 
-function run(payload, role = 'executor') {
+function run(payload, role = 'executor', extraEnv = {}) {
   // `null` means no role at all.
   const env = { ...process.env, CLAUDE_PROJECT_DIR: project };
   delete env.AI_SDLC_HIERARCHY_ROLE;
   delete env.AI_SDLC_ACTIVE_TASK_ID;
   delete env.AI_SDLC_EXECUTOR_TASK;
   if (role !== null) env.AI_SDLC_HIERARCHY_ROLE = role;
+  Object.assign(env, extraEnv);
   const out = execFileSync('node', [hookScript], {
     input: JSON.stringify(payload),
     encoding: 'utf-8',
@@ -201,4 +202,74 @@ describe('lib parsing edges', () => {
       /\/a/,
     );
   });
+});
+
+describe('executor rm hardening (round 3)', () => {
+  const env = {
+    cwd: '/w/t',
+    worktree: '/w/t',
+    tempDirs: ['/tmp'],
+    scratch: null,
+    home: '/home/u',
+  };
+  it('denies brace expansion in a cd or pushd argument', () => {
+    assert.equal(analyzeRemoval('cd {/home/u,} && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('pushd {/home/u,} && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q/.. && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q* && rm -rf *', env).ok, false);
+  });
+  it('denies a hidden rm behind a # comment and an rm operand with a newline', () => {
+    assert.equal(analyzeRemoval("rm -rf /tmp/q/a #'\n/bin/rm -rf ~ #'", env).ok, false);
+    assert.equal(analyzeRemoval('rm -rf /tmp/q/a # note', env).ok, false);
+    assert.equal(analyzeRemoval("rm -rf '/tmp/q/a\n/home/u'", env).ok, false);
+    assert.equal(analyzeRemoval('/bin/rm -rf ~', env).ok, false);
+    assert.equal(analyzeRemoval('echo hi && /bin/rm -rf /tmp/q/a', env).ok, false);
+    assert.equal(analyzeRemoval('rm -rf /tmp/q/a#b', env).ok, true);
+  });
+  it('denies an rm after || or ; once a cd ran', () => {
+    assert.equal(analyzeRemoval('cd /tmp/q && true || rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q && mkdir x; rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q && mkdir x && rm -rf *', env).ok, true);
+  });
+  it('judges symlinks by where they lead', () => {
+    mkdirSync(join(project, 'outside', 'victim'), { recursive: true });
+    symlinkSync(join(project, 'outside'), join(worktree, 'link'));
+    const r = run(bash(`rm -rf ${worktree}/link/victim`));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+    assert.equal(run(bash(`cd ${worktree}/link && rm -rf victim`)).permissionDecision, 'deny');
+    assert.equal(run(bash(`rm -rf ${worktree}/plain`)).permissionDecision, 'allow');
+  });
+  it('lets the task env win over a worktree-looking payload cwd', () => {
+    const other = join(project, '.worktrees', 'other');
+    mkdirSync(other, { recursive: true });
+    const cmd = `rm -rf ${other}/x`;
+    assert.equal(run(bash(cmd, other)).permissionDecision, 'allow');
+    const r = run(bash(cmd, other), 'executor', { AI_SDLC_ACTIVE_TASK_ID: 'AISDLC-1' });
+    assert.equal(r.permissionDecision, 'deny');
+    const r2 = run(bash(cmd, other), 'executor', { AI_SDLC_EXECUTOR_TASK: 'AISDLC-1' });
+    assert.equal(r2.permissionDecision, 'deny');
+  });
+});
+
+describe('PermissionRequest registrations', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  for (const f of [
+    '.claude/settings.json',
+    'ai-sdlc-plugin/plugin.json',
+    'ai-sdlc-plugin/.claude-plugin/plugin.json',
+  ]) {
+    it(`${f} registers the executor-only catch-all`, () => {
+      const cfg = JSON.parse(readFileSync(join(root, f), 'utf-8'));
+      const entries = cfg.hooks.PermissionRequest;
+      const all = entries.find((e) => e.matcher === '.*');
+      assert.ok(all, 'a .* matcher exists');
+      const cmd = all.hooks[0].command;
+      assert.match(cmd, /\$AI_SDLC_HIERARCHY_ROLE" = executor \]/);
+      assert.match(cmd, /permission-check\.sh/);
+      assert.ok(
+        entries.some((e) => e.matcher === 'Bash' && e.hooks[0].if === 'Bash(gh pr merge*)'),
+      );
+    });
+  }
 });

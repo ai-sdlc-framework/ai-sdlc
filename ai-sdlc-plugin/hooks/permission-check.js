@@ -102,10 +102,11 @@ finish();
 
 /** Task worktree for this prompt: the `.worktrees/<id>` enclosing cwd, else the executor's task. */
 function taskWorktree(cwd, projectDir) {
-  const m = /^(.*?\/\.worktrees\/[^/]+)(\/|$)/.exec(cwd || '');
-  if (m) return m[1];
+  // The executor's task env wins over any `/.worktrees/<x>` in the payload cwd.
   const id = process.env.AI_SDLC_ACTIVE_TASK_ID || process.env.AI_SDLC_EXECUTOR_TASK;
-  return id ? join(projectDir, '.worktrees', id.toLowerCase()) : null;
+  if (id) return join(projectDir, '.worktrees', id.toLowerCase());
+  const m = /^(.*?\/\.worktrees\/[^/]+)(\/|$)/.exec(cwd || '');
+  return m ? m[1] : null;
 }
 
 function realOr(p) {

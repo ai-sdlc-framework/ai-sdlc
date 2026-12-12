@@ -13,6 +13,7 @@
 
 const { homedir } = require('os');
 const { posix } = require('path');
+const { realpathSync } = require('fs');
 
 const RM_NAMES = new Set(['rm', 'rmdir']);
 
@@ -35,6 +36,7 @@ function splitSegments(command) {
   let has = false;
   let dynamic = false;
   const heredocs = [];
+  let hasComment = false;
   const push = () => {
     if (has) words.push({ text: cur, dynamic });
     cur = '';
@@ -50,6 +52,10 @@ function splitSegments(command) {
   let i = 0;
   while (i < n) {
     const c = command[i];
+    if (c === '#' && !has) {
+      // An unquoted word-leading `#` starts a shell comment the hook cannot tokenize like the shell.
+      hasComment = true;
+    }
     if (c === "'") {
       const j = command.indexOf("'", i + 1);
       const end = j === -1 ? n : j;
@@ -151,6 +157,7 @@ function splitSegments(command) {
     i++;
   }
   endSegment('');
+  segments.hasComment = hasComment;
   return segments;
 }
 
@@ -168,6 +175,37 @@ function commandIndex(words) {
 /** True when `target` is `root` or lies strictly beneath it. */
 function inside(target, root) {
   return target === root || target.startsWith(root.endsWith('/') ? root : `${root}/`);
+}
+
+/**
+ * Realpath the deepest existing part of an absolute path and re-attach the rest, so a symlink
+ * inside a confined directory that points outside is judged by where it leads (AISDLC-1549).
+ */
+function realResolve(abs) {
+  let head = abs;
+  let tail = '';
+  for (let guard = 0; guard < 4096; guard++) {
+    try {
+      const real = realpathSync(head);
+      return tail ? posix.join(real, tail) : real;
+    } catch {
+      const parent = posix.dirname(head);
+      if (parent === head) return abs;
+      tail = tail ? `${posix.basename(head)}/${tail}` : posix.basename(head);
+      head = parent;
+    }
+  }
+  return abs;
+}
+
+/** True when a path word holds a brace, `..` or a glob: the shell may expand it elsewhere. */
+function unstablePath(text) {
+  return text.includes('{') || text.includes('..') || /[*?[]/.test(text);
+}
+
+/** Basename of a command word, so `/bin/rm` is treated as `rm`. */
+function baseName(text) {
+  return text.includes('/') ? text.slice(text.lastIndexOf('/') + 1) : text;
 }
 
 /**
@@ -195,34 +233,45 @@ function resolvePath(word, cwd, home) {
  */
 function analyzeRemoval(command, env) {
   const segments = splitSegments(command);
+  const commentSeen = segments.hasComment === true;
   const homeDir = env.home || homedir();
   let cwd = env.cwd ? posix.normalize(env.cwd) : null;
   let tainted = false;
   let sawRm = false;
   let confined = true;
-  const allowedRoots = [env.worktree, env.scratch].filter(Boolean);
-  const tempRoots = env.tempDirs.map((d) => posix.normalize(d));
+  let cdSeen = false;
+  let prevSep = '';
+  const allowedRoots = [env.worktree, env.scratch]
+    .filter(Boolean)
+    .map((r) => realResolve(posix.normalize(r)));
+  const tempRoots = env.tempDirs.map((d) => realResolve(posix.normalize(d)));
 
-  const targetOk = (abs) => {
-    if (abs === null) return false;
-    if (allowedRoots.some((r) => inside(abs, posix.normalize(r)))) return true;
+  const targetOk = (rawAbs) => {
+    if (rawAbs === null) return false;
+    const abs = realResolve(rawAbs);
+    if (allowedRoots.some((r) => inside(abs, r))) return true;
     // Temp: strictly inside a subdirectory of a temp root, never the root itself.
     return tempRoots.some((r) => abs !== r && inside(abs, r));
   };
 
   for (const seg of segments) {
+    const before = prevSep;
+    prevSep = seg.sepAfter;
     const k = commandIndex(seg.words);
     const head = seg.words[k];
     if (!head) continue;
-    const name = head.text;
+    const name = baseName(head.text);
     // An rm word anywhere but the command position (xargs rm, bash -c "rm ...", find -delete).
     const hidden = seg.words.some(
       (w, idx) =>
-        (idx !== k && RM_NAMES.has(w.text)) || /(^|[\s;&|`($])(rm|rmdir)(\s|\)|$)/.test(w.text),
+        (idx !== k && RM_NAMES.has(baseName(w.text))) ||
+        /(^|[\s;&|`($/])(rm|rmdir)(\s|\)|$)/.test(w.text),
     );
     if (name === 'cd' || name === 'pushd') {
       const arg = seg.words[k + 1];
+      cdSeen = true;
       if (name === 'pushd' || seg.words.length > k + 2) cwd = null;
+      else if (arg && unstablePath(arg.text)) cwd = null;
       else if (!arg) cwd = homeDir;
       else cwd = resolvePath(arg, cwd, homeDir);
       if (seg.sepAfter !== '&&') tainted = true;
@@ -230,7 +279,8 @@ function analyzeRemoval(command, env) {
     }
     if (RM_NAMES.has(name)) {
       sawRm = true;
-      if (tainted || head.dynamic) {
+      // A `cd` earlier in the chain only holds when every link up to this rm is `&&`.
+      if (tainted || head.dynamic || (cdSeen && before !== '&&' && before !== '')) {
         confined = false;
         continue;
       }
@@ -249,6 +299,10 @@ function analyzeRemoval(command, env) {
         continue;
       }
       for (const op of operands) {
+        if (op.text.includes('\n')) {
+          confined = false;
+          continue;
+        }
         // Brace expansion and `..` change what the shell removes after our static check: refuse.
         // A glob may only sit in the last path component, so nothing after it escapes the check.
         const gi = op.text.search(/[*?[]/);
@@ -290,7 +344,7 @@ function analyzeRemoval(command, env) {
     if (hidden || redirects || !SAFE_COMMANDS.has(name)) confined = false;
   }
   if (!sawRm) return null;
-  return { ok: confined };
+  return { ok: confined && !commentSeen };
 }
 
 /** Short single-line form of a tool input for logs and messages. */
