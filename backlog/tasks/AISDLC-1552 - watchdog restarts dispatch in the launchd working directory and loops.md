@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1552
 title: "Watchdog restarts dispatch in its own working directory (/ under launchd), then restarts it again on every pass"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - fix

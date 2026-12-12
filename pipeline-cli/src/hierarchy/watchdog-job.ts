@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
+import { repoRootOfBoard } from '../dispatch/board.js';
 import type { HierarchyDeps } from './types.js';
 
 export const WATCHDOG_LABEL_PREFIX = 'com.ai-sdlc.watchdog';
@@ -59,7 +60,9 @@ export function renderWatchdogPlist(
   logPath: string,
   envPath: string,
   webhookUrl?: string,
+  workDir?: string,
 ): string {
+  const work = workDir ? `\n  <key>WorkingDirectory</key><string>${xml(workDir)}</string>` : '';
   const webhook = webhookUrl
     ? `<key>${WATCHDOG_WEBHOOK_ENV}</key><string>${xml(webhookUrl)}</string>`
     : '';
@@ -74,7 +77,7 @@ export function renderWatchdogPlist(
 ${argv}
   </array>
   <key>EnvironmentVariables</key>
-  <dict><key>PATH</key><string>${xml(envPath)}</string>${webhook}</dict>
+  <dict><key>PATH</key><string>${xml(envPath)}</string>${webhook}</dict>${work}
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>${WATCHDOG_INTERVAL_SEC}</integer>
   <key>StandardOutPath</key><string>${xml(logPath)}</string>
@@ -156,6 +159,7 @@ export function installWatchdogJob(
     path.join(path.resolve(deps.boardDir), WATCHDOG_JOB_LOG_FILE),
     sessionPath(deps),
     webhookFromEnv(deps),
+    repoRootOfBoard(deps.boardDir) ?? deps.cwd,
   );
   let existing: string | undefined;
   try {

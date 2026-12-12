@@ -118,6 +118,22 @@ describe('watchdog launchd job', () => {
     expect(existsSync(plistFile())).toBe(false);
   });
 
+  it('runs the job in the project root (AISDLC-1552)', () => {
+    expect(renderWatchdogPlist('l', ['n'], '/log', '/usr/bin', undefined, '/p/root')).toContain(
+      '<key>WorkingDirectory</key><string>/p/root</string>',
+    );
+    expect(renderWatchdogPlist('l', ['n'], '/log', '/usr/bin')).not.toContain('WorkingDirectory');
+  });
+
+  it('rewrites an installed plist that has no WorkingDirectory', () => {
+    installWatchdogJob(mkDeps(), 'darwin');
+    const body = readFileSync(plistFile(), 'utf8');
+    writeFileSync(plistFile(), body.replace(/\n {2}<key>WorkingDirectory<\/key>.*/, ''));
+    calls.length = 0;
+    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
+    expect(readFileSync(plistFile(), 'utf8')).toContain('WorkingDirectory');
+  });
+
   it('carries no git environment in the plist', () => {
     const body = renderWatchdogPlist('l', ['n'], '/log', '/usr/bin');
     for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']) {
