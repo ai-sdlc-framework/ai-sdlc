@@ -114,6 +114,7 @@ import {
   collectVerdicts,
   DEFAULT_BOARD_DIR,
   peekQueueOrder,
+  repoRootOfBoard,
   TASK_ID_RE,
   writeVerdict,
 } from '../dispatch/board.js';
@@ -666,9 +667,21 @@ export function defaultBoardDir(cwd: string): string {
   return path.resolve(root ?? cwd, DEFAULT_BOARD_DIR);
 }
 
+/**
+ * AISDLC-1552: sessions start in the project root of the board. A process running outside that project
+ * (a launchd job runs in `/`) takes the root as its directory; one inside it (a subdirectory or a
+ * linked worktree) keeps its own.
+ */
+export function projectCwd(cwd: string, boardDir: string | undefined): string {
+  const root = boardDir ? repoRootOfBoard(path.resolve(boardDir)) : undefined;
+  if (root === undefined) return cwd;
+  const rel = path.relative(root, cwd);
+  return rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel) ? root : cwd;
+}
+
 /** Build the production dependencies. Tests pass overrides instead. */
 export function defaultHierarchyDeps(flags: Record<string, string>): HierarchyDeps {
-  const cwd = process.cwd();
+  const cwd = projectCwd(process.cwd(), flags['board-dir']);
   const configDir = process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude');
   const run = createSystemRunner();
   return {

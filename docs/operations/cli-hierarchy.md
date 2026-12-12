@@ -759,6 +759,8 @@ write; no other entry, window or inflight manifest is touched. Restarting
 re-registers the reconcile scheduler and, when `AI_SDLC_WEBHOOK_SECRET` is set, the webhook
 receiver. A window that is already gone (a crash) is simply started.
 
+Sessions start in the project root of the board (AISDLC-1552): when `--board-dir` names a board under a project and the command runs outside that project (a launchd job runs in `/`), the project root is the working directory the session is launched in. A command run inside the project (a subdirectory or a linked worktree) keeps its own directory. The watchdog's host restart does the same, and its plist carries `WorkingDirectory` with the project root; `cli-hierarchy up` rewrites an installed job that lacks it.
+
 After the write, `restart` reads the roster back and compares the entry's `paneId`, `pid` and
 `startedAt` with the new tmux window; any mismatch fails the command loudly (naming each field)
 instead of leaving a stale pane that `send` would later refuse (AISDLC-1258).
@@ -1902,7 +1904,7 @@ Besides the four repairs, the watchdog restarts one component whose liveness row
 
 `judgment` DOWN is not a process: it is reported (`componentRestarts` in `watchdog-report.json`) and never restarted. Executors and the planner are never restarted on evidence.
 
-**Limits.** A restart goes through the `restart` code path for that one component, never `down`, and never passes `force`; inflight claims are kept. A busy session is never restarted: the gap is reported (`watchdog component busy`) and the session left. One restart per component per 30 minutes. A component still bad after two restarts is an escalation: the open-gap line says it needs a person and it counts in `openGaps`, until the row is good again, which resets the count. These restarts run while the board is held. Every restart, failure, escalation and recovery is appended to `watchdog.jsonl` as `{"componentRestart": {at, component, evidence, result, detail}}`. The daily `scheduled-restart` job stays until a planner or operator decision removes it.
+**Limits.** A restart goes through the `restart` code path for that one component, never `down`, and never passes `force`; inflight claims are kept. A busy session is never restarted: the gap is reported (`watchdog component busy`) and the session left. One restart per component per 30 minutes. A component still bad after two restarts is an escalation, and so is one restarted twice within 24 hours for the same evidence even when the row read good in between (the repeat-restart limit; it is escalated once and not restarted again for that evidence): the open-gap line says it needs a person and it counts in `openGaps`, until the row is good again, which resets the count. These restarts run while the board is held. Every restart, failure, escalation and recovery is appended to `watchdog.jsonl` as `{"componentRestart": {at, component, evidence, result, detail}}`. The daily `scheduled-restart` job stays until a planner or operator decision removes it.
 
 **Adding an entry** needs a decision record. Add the id to `REPAIR_IDS`, its actuator to `watchdog-actuators.ts` and the row's `repairId` in `handoff-table.ts`, and update the pinned list in `watchdog-repairs.test.ts` in the same change. Restarting a session or component is not in the catalogue (AISDLC-1527).
 

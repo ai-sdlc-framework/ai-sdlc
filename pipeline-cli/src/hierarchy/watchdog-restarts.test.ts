@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -229,6 +229,24 @@ describe('runComponentRestarts', () => {
     expect(log(dir).match(/"result":"escalated"/g)).toHaveLength(1);
   });
 
+  it('counts restarts for the same evidence across recoveries, then escalates once (AISDLC-1552)', async () => {
+    const { dir, clock, deps } = setup();
+    const a = fakes();
+    const bad = { ...good, hostCwd: () => '/' };
+    const outcomes: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      clock.t = new Date(T0.getTime() + i * (RESTART_COOLDOWN_MS + 1));
+      tick(dir, clock.t);
+      outcomes.push((await runComponentRestarts(deps, a, bad))[0]!.outcome);
+      // The relaunched session is not in the registry yet: the row reads good in between.
+      clock.t = new Date(clock.t.getTime() + 1000);
+      await runComponentRestarts(deps, a, good);
+    }
+    expect(outcomes.slice(0, 3)).toEqual(['restarted', 'restarted', 'escalated']);
+    expect(a.calls).toHaveLength(MAX_COMPONENT_RESTARTS);
+    expect(log(dir).match(/"result":"escalated"/g)).toHaveLength(1);
+  });
+
   it('resets the escalation count once the component is good again', async () => {
     const { dir, clock, deps } = setup();
     const a = fakes();
@@ -245,8 +263,9 @@ describe('runComponentRestarts', () => {
     await runComponentRestarts(deps, a, good);
     clock.t = new Date(clock.t.getTime() + RESTART_COOLDOWN_MS + 1);
     tick(dir, clock.t);
-    // Two restarts in the history, but a recovery between them and this one: not escalated.
-    expect((await runComponentRestarts(deps, a, bad))[0]!.outcome).toBe('restarted');
+    // Two restarts in the history, but a recovery between them and this one, and other evidence: not escalated.
+    const other = { ...good, hostCwd: () => '/other' };
+    expect((await runComponentRestarts(deps, a, other))[0]!.outcome).toBe('restarted');
   });
 
   it('keeps the cooldown across a recovery: a flapping row waits 30 minutes', async () => {
@@ -316,6 +335,26 @@ describe('real actuators', () => {
     a.restartWebhook();
     expect(restartMocks.restartScheduler).toHaveBeenCalledWith(deps);
     expect(restartMocks.restartWebhookReceiver).toHaveBeenCalledWith(deps);
+  });
+});
+
+describe('host restart directory (AISDLC-1552)', () => {
+  it('launches the session in the project root when the job runs in /', async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'wd-root-'));
+    mkdirSync(path.join(root, 'backlog'));
+    mkdirSync(path.join(root, '.ai-sdlc', 'dispatch'), { recursive: true });
+    const { deps } = setup();
+    const a = createComponentActuators({
+      ...deps,
+      cwd: '/',
+      boardDir: path.join(root, '.ai-sdlc', 'dispatch'),
+    });
+    await a.restartHost('dispatch');
+    const passed = restartMocks.hierarchyRestart.mock.calls[0] as unknown as [
+      unknown,
+      HierarchyDeps,
+    ];
+    expect(passed[1].cwd).toBe(root);
   });
 });
 

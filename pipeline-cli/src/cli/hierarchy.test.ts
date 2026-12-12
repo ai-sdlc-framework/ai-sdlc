@@ -34,6 +34,7 @@ import { collectVerdicts, writeVerdict } from '../dispatch/board.js';
 import {
   defaultBoardDir,
   defaultHierarchyDeps,
+  projectCwd,
   firstPositional,
   runHierarchyCli,
 } from './hierarchy.js';
@@ -558,6 +559,18 @@ describe('runHierarchyCli attach and terminals', () => {
     expect(firstPositional(['attach', '--board-dir', 'x', 'planner'])).toBe('planner');
     expect(firstPositional(['attach', '--json', '--x'])).toBeUndefined();
     expect(firstPositional(['attach'])).toBeUndefined();
+  });
+});
+
+describe('projectCwd (AISDLC-1552)', () => {
+  it('takes the project root of the board when the directory is outside it', () => {
+    const root = fs.mkdtempSync(path.join(tmpdir(), 'proj-'));
+    fs.mkdirSync(path.join(root, 'backlog'));
+    const board = path.join(root, '.ai-sdlc', 'dispatch');
+    expect(projectCwd('/', board)).toBe(root);
+    expect(projectCwd(path.join(root, 'sub'), board)).toBe(path.join(root, 'sub'));
+    expect(projectCwd('/', undefined)).toBe('/');
+    expect(projectCwd('/', path.join(tmp, 'board'))).toBe('/');
   });
 });
 

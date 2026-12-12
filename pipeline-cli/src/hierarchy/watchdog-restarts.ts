@@ -42,6 +42,8 @@ export type RestartComponent = (typeof RESTART_COMPONENTS)[number];
 export const RESTART_COOLDOWN_MS = 30 * 60_000;
 /** A component still bad after this many restarts becomes an escalation. */
 export const MAX_COMPONENT_RESTARTS = 2;
+/** Restarts for the same evidence inside this window count together, recovery rows between them or not. */
+export const SAME_EVIDENCE_WINDOW_MS = 24 * 60 * 60_000;
 
 export type ComponentOutcomeKind =
   'restarted' | 'failed' | 'busy' | 'cooldown' | 'escalated' | 'reported' | 'skipped';
@@ -302,6 +304,12 @@ export async function runComponentRestarts(
     }
     const evidence = finding.evidence;
     const attempts = attemptsSinceGood(history);
+    const sameEvidence = history.filter(
+      (r) =>
+        (r.result === 'restarted' || r.result === 'failed') &&
+        r.evidence === evidence &&
+        now.getTime() - Date.parse(r.at) < SAME_EVIDENCE_WINDOW_MS,
+    );
     // The cooldown reads the whole history: a flapping row that recovers between restarts still waits.
     const lastAttempt = history
       .filter((r) => r.result === 'restarted' || r.result === 'failed')
@@ -315,9 +323,17 @@ export async function runComponentRestarts(
       });
       continue;
     }
-    if (attempts.length >= MAX_COMPONENT_RESTARTS) {
-      const detail = `still bad after ${attempts.length} restarts; needs a person`;
-      if (history.at(-1)?.result !== 'escalated') {
+    const count = Math.max(attempts.length, sameEvidence.length);
+    if (count >= MAX_COMPONENT_RESTARTS) {
+      const detail = `still bad after ${count} restarts; needs a person`;
+      const lastForEvidence = history
+        .filter(
+          (r) =>
+            r.result === 'escalated' ||
+            ((r.result === 'restarted' || r.result === 'failed') && r.evidence === evidence),
+        )
+        .at(-1);
+      if (lastForEvidence?.result !== 'escalated') {
         record(boardDir, { at, component, evidence, result: 'escalated', detail });
       }
       outcomes.push({ component, evidence, outcome: 'escalated', detail });
@@ -383,8 +399,13 @@ export function createComponentActuators(deps: HierarchyDeps): ComponentActuator
       return entry !== undefined && isBusy(deps, entry);
     },
     // No `force` and no `afterTask`: a refusal is reported, never overridden.
+    // AISDLC-1552: the session starts in the project root of the board, whatever directory the job runs in.
     restartHost: async (name) => {
-      await hierarchyRestart({ session: name, lockHolder: 'watchdog' }, deps);
+      const root = repoRootOfBoard(deps.boardDir);
+      await hierarchyRestart(
+        { session: name, lockHolder: 'watchdog' },
+        root === undefined ? deps : { ...deps, cwd: root },
+      );
     },
     restartScheduler: () => restartScheduler(deps),
     restartWebhook: () => restartWebhookReceiver(deps),
