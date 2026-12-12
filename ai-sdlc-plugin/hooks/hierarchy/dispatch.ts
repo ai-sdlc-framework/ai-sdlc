@@ -14,6 +14,7 @@ import {
   readBinDir,
   readMeasure,
   resolveBoardDir,
+  rosterRole,
   safe,
   senderAddressOf,
   senderOf,
@@ -111,6 +112,8 @@ export interface DispatchState {
   lastTickFailure: string;
   /** AISDLC-1514: the refusal line of the last tick, how many ticks in a row repeated it, and whether the planner was told. */
   refusal?: { line: string; count: number; told: boolean };
+  /** AISDLC-1550: true once the planner was told `status --json` could not be parsed; cleared by the next good parse. */
+  statusFailureTold?: boolean;
   /** Tick counter; with `lastWoke` it gives a woken executor a one-tick back-off (AISDLC-1089). */
   tickNo?: number;
   /** Executor name -> tick number it was last sent `enqueue`. */
@@ -330,7 +333,25 @@ export function renderBoard(
 
 async function currentStatus(p: DispatchPorts, state: DispatchState): Promise<Any> {
   const r = await runCli(p, HIERARCHY_BIN, ['status', '--json', ...(await boardArgs(p, state))]);
-  return r.ok ? parseJson(r.stdout) : null;
+  const status = r.ok ? parseJson(r.stdout) : null;
+  if (status) {
+    state.statusFailureTold = false;
+    return status;
+  }
+  // AISDLC-1550: log every failure, tell the planner once until a parse succeeds again.
+  const why = r.ok
+    ? `stdout of ${r.stdout.length} bytes did not parse`
+    : (r.rejected ?? r.stderr.trim().slice(0, 200)) || `exit code ${String(r.code)}`;
+  await log(p, `cli-hierarchy status --json unusable: ${why}`);
+  if (!state.statusFailureTold) {
+    state.statusFailureTold = true;
+    await tellPlanner(
+      p,
+      state,
+      `dispatch: cli-hierarchy status --json is unusable (${why}); the board pane is stale`,
+    );
+  }
+  return null;
 }
 
 /** Rebuild the pane from the board and persist it in `$.store` so a rotation keeps it. */
@@ -914,6 +935,8 @@ export async function isPlannerSender(
 ): Promise<boolean> {
   if (!sender || sender === 'unknown') return false;
   if (sender === state.plannerName) return true;
+  // AISDLC-1550: the roster file decides; it does not depend on the size or shape of `status --json`.
+  if ((await rosterRole(p.runProcess, state, sender)) === 'planner') return true;
   const status = await currentStatus(p, state);
   return ((status?.rows ?? []) as Any[]).some(
     (r) => r?.entry?.role === 'planner' && r?.entry?.name === sender,

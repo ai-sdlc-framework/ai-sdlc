@@ -25,7 +25,7 @@ export const ROTATE_AT_TOKENS = 120_000;
  * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
  * reads this line from the checkout's copy of this file.
  */
-export const HOOKS_MODULE_BUILD = 2;
+export const HOOKS_MODULE_BUILD = 3;
 /**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
@@ -427,16 +427,25 @@ export async function isRosterDispatch(
   where: { boardDir?: string; projectDir?: string },
   sender: string,
 ): Promise<boolean> {
-  if (!run || !sender || sender === 'unknown') return false;
+  return (await rosterRole(run, where, sender)) === 'operator-dispatch';
+}
+
+/** AISDLC-1550: the role the roster file of this board gives `sender`; empty when unlisted or unreadable. */
+export async function rosterRole(
+  run: Run | undefined,
+  where: { boardDir?: string; projectDir?: string },
+  sender: string,
+): Promise<string> {
+  if (!run || !sender || sender === 'unknown') return '';
   const board = await resolveBoardDir(run, where.boardDir, where.projectDir);
-  if (!board) return false;
+  if (!board) return '';
   const r = await safe(() =>
     run({
       command: 'node',
       args: ['-e', ROSTER_SCRIPT, `${board}/hierarchy.json`, 'role', sender],
     }),
   );
-  return String(((r.value ?? {}) as Any).stdout ?? '').trim() === 'operator-dispatch';
+  return String(((r.value ?? {}) as Any).stdout ?? '').trim();
 }
 
 /** Prints the `binDir` of the JSON record in argv[1] (empty when unreadable). */
