@@ -55,17 +55,15 @@ function readJson(file: string): Record<string, unknown> | null {
 export const ESCALATION_NOTIFY_WINDOW_MS = 60 * 60 * 1000;
 
 /**
- * AISDLC-1200: an existing file for the same task, message and head (the failure record the
- * escalation was written against), or undefined. Unreadable files never match.
- * AISDLC-1382: only a file created inside {@link ESCALATION_NOTIFY_WINDOW_MS} matches, so a live
- * failure identical to a month-old one gets its own file with a current `createdAt`.
+ * AISDLC-1551: an open (unanswered) file for the same task, message and head, of any age, or undefined. An answered
+ * file (`answeredAt` or a `.answered` marker) never matches. Unreadable files never match.
+ * Without this, a failure that persisted wrote a new file every tick (6,777 on one board).
  */
 function findExistingEscalation(
   dir: string,
   taskId: string,
   message: string,
   failureRecord: Record<string, unknown> | null,
-  now: Date,
 ): string | undefined {
   let names: string[];
   try {
@@ -77,11 +75,10 @@ function findExistingEscalation(
   const head = JSON.stringify(failureRecord);
   for (const name of names) {
     if (!name.startsWith(prefix) || !/^\d+\.json$/.test(name.slice(prefix.length))) continue;
-    const at = Number(name.slice(prefix.length, -'.json'.length));
-    if (now.getTime() - at >= ESCALATION_NOTIFY_WINDOW_MS) continue;
+    if (names.includes(`${name.slice(0, -'.json'.length)}.answered`)) continue;
     const file = path.join(dir, name);
     const prior = readJson(file);
-    if (prior && prior.taskId === taskId && prior.message === message) {
+    if (prior && prior.taskId === taskId && prior.message === message && !prior.answeredAt) {
       if (JSON.stringify(prior.failureRecord ?? null) === head) return file;
     }
   }
@@ -97,7 +94,7 @@ export function writeEscalationFile(inputs: EscalationInputs): { file: string } 
     readJson(path.join(boardDir, 'failed', `${taskId}.verdict.json`)) ??
     readJson(path.join(boardDir, 'done', `${taskId}.verdict.json`));
   const dir = path.join(boardDir, 'escalations');
-  const existing = findExistingEscalation(dir, taskId, message, failureRecord, now);
+  const existing = findExistingEscalation(dir, taskId, message, failureRecord);
   if (existing) return { file: existing };
   const notes = typeof failureRecord?.notes === 'string' ? failureRecord.notes : '';
   const logTail = notes.split('\n').filter(Boolean).slice(-LOG_TAIL_LINES);

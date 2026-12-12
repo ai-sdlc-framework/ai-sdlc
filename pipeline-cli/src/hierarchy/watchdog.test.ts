@@ -24,7 +24,11 @@ import {
   WATCHDOG_LOG_FILE,
   WATCHDOG_REPORT_FILE,
 } from './watchdog.js';
-import type { WatchdogContext } from './handoff-readers.js';
+import {
+  readEscalationToAnswer,
+  readMergeToLanded,
+  type WatchdogContext,
+} from './handoff-readers.js';
 
 vi.mock('node:child_process', async (orig) => {
   const real = await orig<typeof import('node:child_process')>();
@@ -548,3 +552,51 @@ function require_fs(): typeof import('node:fs') {
   return fsModule;
 }
 import * as fsModule from 'node:fs';
+
+describe('what merge-to-landed and escalation-to-answer count (AISDLC-1551)', () => {
+  const landing = (pr: number, taskId: string, over: Record<string, unknown> = {}) =>
+    write(`landing/${pr}.json`, {
+      pr,
+      kind: 'task',
+      taskId,
+      owner: 'reconcile',
+      state: 'merged',
+      action: 'mark-landed',
+      landed: OLD,
+      history: [],
+      ...over,
+    });
+  const completed = (name: string) => {
+    mkdirSync(path.join(root, 'backlog', 'completed'), { recursive: true });
+    writeFileSync(path.join(root, 'backlog', 'completed', name), '');
+  };
+  const c = () => ctx({ repoRoot: root });
+
+  it('does not count a task whose lower-case completed file exists, and keeps one still open', () => {
+    completed('aisdlc-940 - x.md');
+    landing(1, 'AISDLC-940');
+    mkdirSync(path.join(root, 'backlog', 'tasks'), { recursive: true });
+    writeFileSync(path.join(root, 'backlog', 'tasks', 'aisdlc-941 - y.md'), '');
+    landing(2, 'AISDLC-941');
+    expect(readMergeToLanded(c()).map((i) => i.id)).toEqual(['pr-2']);
+  });
+
+  it('does not count decision or RFC ids, nor filing and update PRs of an open task', () => {
+    landing(3, 'DEC-0284', { kind: 'docs' });
+    landing(4, 'RFC-0042');
+    landing(5, 'AISDLC-1544', { kind: 'docs', headBranch: 'ai-sdlc/file-aisdlc-1544' });
+    landing(6, 'AISDLC-1549', { headBranch: 'ai-sdlc/update-aisdlc-1549' });
+    landing(7, 'AISDLC-1542', { kind: 'docs' });
+    expect(readMergeToLanded(c())).toEqual([]);
+  });
+
+  it('marks an escalation of a completed task answered with a reason, and keeps an open task a gap', () => {
+    completed('aisdlc-1471 - done.md');
+    write('escalations/AISDLC-1471-1.json', { taskId: 'AISDLC-1471', createdAt: OLD });
+    write('escalations/AISDLC-1472-1.json', { taskId: 'AISDLC-1472', createdAt: OLD });
+    expect(readEscalationToAnswer(c()).map((i) => i.id)).toEqual(['AISDLC-1472-1.json']);
+    const marker = path.join(board, 'escalations', 'AISDLC-1471-1.answered');
+    expect(readFileSync(marker, 'utf8')).toContain('completed on main');
+    expect(readEscalationToAnswer(c()).map((i) => i.id)).toEqual(['AISDLC-1472-1.json']);
+  });
+});
