@@ -6,7 +6,7 @@
  * board only through the report files.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { budgetStatus } from './budget.js';
@@ -18,6 +18,7 @@ import { judgmentLiveness } from './judgment-liveness.js';
 import { holdIsFuture } from './hold-until.js';
 import { listLanding, type LandingRecord } from './reconcile.js';
 import type { ResourceSnapshot } from './types.js';
+import { isFilingBranch } from './filing-branches.js';
 import { isValidTaskId } from './validate.js';
 import {
   checkEligibility,
@@ -160,6 +161,8 @@ interface EscalationFile {
 /** Unanswered escalation files: no `answeredAt` and no `<name>.answered` marker beside them. */
 function openEscalations(
   boardDir: string,
+  root?: string,
+  markAnswered = false,
 ): { name: string; taskId: string; since: string | null }[] {
   const dir = path.join(boardDir, 'escalations');
   const out: { name: string; taskId: string; since: string | null }[] = [];
@@ -167,10 +170,26 @@ function openEscalations(
   for (const f of all.filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
     const body = readJson<EscalationFile>(path.join(dir, f)) ?? {};
     if (body.answeredAt || all.includes(`${f.slice(0, -'.json'.length)}.answered`)) continue;
+    const taskId = body.taskId ?? f.replace(/-\d+\.json$/, '');
+    if (root && isValidTaskId(taskId.toUpperCase()) && completedOnDisk(root, taskId)) {
+      // AISDLC-1551: the task is completed on main, so the escalation is moot; record why.
+      if (markAnswered) {
+        try {
+          writeFileSync(
+            path.join(dir, `${f.slice(0, -'.json'.length)}.answered`),
+            `task ${taskId} is completed on main (backlog/completed)\n`,
+            'utf-8',
+          );
+        } catch {
+          // read-only board: the file is still not reported
+        }
+      }
+      continue;
+    }
     const at = body.createdAt && Number.isFinite(Date.parse(body.createdAt));
     out.push({
       name: f,
-      taskId: body.taskId ?? f.replace(/-\d+\.json$/, ''),
+      taskId,
       since: at ? (body.createdAt as string) : mtimeIso(path.join(dir, f)),
     });
   }
@@ -260,7 +279,7 @@ export function readClaimToVerdict(ctx: WatchdogContext): PendingItem[] {
 /** Failed verdicts the retry-or-escalation row takes: requeueable, or escalated and unanswered. */
 function failedHandled(ctx: WatchdogContext): PendingItem[] {
   const out: PendingItem[] = [];
-  const open = openEscalations(ctx.boardDir);
+  const open = openEscalations(ctx.boardDir, ctx.repoRoot);
   for (const v of verdictFiles(ctx.boardDir)) {
     if (v.sub !== 'failed' || !v.file.endsWith('.verdict.json')) continue;
     const esc = open.find((e) => e.taskId === v.taskId);
@@ -358,23 +377,37 @@ export function heldPrs(
     }));
 }
 
+/** AISDLC-1551: completed files are named in lower case (`aisdlc-940 - x.md`); compare without case. */
 function completedOnDisk(root: string, taskId: string): boolean {
-  const prefix = `${taskId} - `;
-  return names(path.join(root, 'backlog', 'completed')).some((f) => f.startsWith(prefix));
+  const prefix = `${taskId} - `.toLowerCase();
+  return names(path.join(root, 'backlog', 'completed')).some((f) =>
+    f.toLowerCase().startsWith(prefix),
+  );
 }
 
-/** Merge to landed: the PR merged and the task file is not under `backlog/completed/` on main. */
+/** Decision and RFC ids name records, not tasks: no task file ever exists for them. */
+const NON_TASK_ID_RE = /^(DEC|RFC)-/i;
+
+/**
+ * Merge to landed: a merged task PR whose task file is not under `backlog/completed/` on main.
+ * Not counted: decision or RFC ids, filing/update/close PRs, tasks completed on main (any case).
+ */
 export function readMergeToLanded(ctx: WatchdogContext): PendingItem[] {
   const root = ctx.repoRoot;
   if (!root) return [];
-  return listLanding(ctx.boardDir)
-    .filter((r) => (r.state === 'merged' || r.landed !== undefined) && r.taskId)
-    .filter((r) => isValidTaskId(r.taskId!) && !completedOnDisk(root, r.taskId!))
-    .map((r) => ({
-      id: `pr-${r.pr}`,
-      since: r.landed ?? landingSince(r),
-      detail: `${r.taskId} is not completed on main`,
-    }));
+  return (
+    listLanding(ctx.boardDir)
+      .filter((r) => (r.state === 'merged' || r.landed !== undefined) && r.taskId)
+      .filter((r) => isValidTaskId(r.taskId!) && !NON_TASK_ID_RE.test(r.taskId!))
+      // a PR that files, updates or closes a task does not land it
+      .filter((r) => r.kind === 'task' && !isFilingBranch(r.headBranch))
+      .filter((r) => !completedOnDisk(root, r.taskId!))
+      .map((r) => ({
+        id: `pr-${r.pr}`,
+        since: r.landed ?? landingSince(r),
+        detail: `${r.taskId} is not completed on main`,
+      }))
+  );
 }
 
 /** Control line: a message request written (sent) with no delivery reply beside it. */
@@ -398,7 +431,8 @@ export function readControlLine(ctx: WatchdogContext): PendingItem[] {
 
 /** Escalation to answer. */
 export function readEscalationToAnswer(ctx: WatchdogContext): PendingItem[] {
-  return openEscalations(ctx.boardDir).map((e) => ({
+  // AISDLC-1551: the one reader that writes: it marks escalations of completed tasks answered.
+  return openEscalations(ctx.boardDir, ctx.repoRoot, true).map((e) => ({
     id: e.name,
     since: e.since,
     detail: e.taskId,
