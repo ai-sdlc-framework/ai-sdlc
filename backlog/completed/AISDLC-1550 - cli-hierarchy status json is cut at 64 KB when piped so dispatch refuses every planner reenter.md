@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1550
 title: "cli-hierarchy status --json is cut at 64 KB when piped, so dispatch refuses every planner reenter"
-status: To Do
+status: Done
 priority: high
 labels:
   - fix
@@ -36,13 +36,13 @@ Three defects chain:
 
 ## Acceptance Criteria
 
-- [ ] #1 `cli-hierarchy status --json` piped to a reader returns complete, parseable JSON when the output is larger than 64 KB (test spawns the bin with a board fixture that makes the output exceed 64 KB and parses stdout).
-- [ ] #2 With 7,000 open escalation files in a fixture board, `status --json` is under 64 KB, and the watchdog section still gives each row's gap count (test).
-- [ ] #3 A `reenter` from a session that the roster file lists with role `planner` is accepted when `status --json` fails or returns unparseable output (test in the dispatch module).
-- [ ] #4 A `reenter` from a session not on the roster as planner is still refused (existing behaviour, test kept).
-- [ ] #5 When the dispatch module cannot parse `status --json`, it logs the failure and sends the planner one line; it does not repeat the line on every tick (test).
-- [ ] #6 Every `pipeline-cli/bin/*.mjs` shim that calls `process.exit` after writing to stdout is listed in the PR body with what was done for it.
-- [ ] #7 `docs/operations/cli-hierarchy.md` describes the roster-file sender check and the bounded watchdog section; `HOOKS_MODULE_BUILD` is bumped.
+- [x] #1 `cli-hierarchy status --json` piped to a reader returns complete, parseable JSON when the output is larger than 64 KB (test spawns the bin with a board fixture that makes the output exceed 64 KB and parses stdout).
+- [x] #2 With 7,000 open escalation files in a fixture board, `status --json` is under 64 KB, and the watchdog section still gives each row's gap count (test).
+- [x] #3 A `reenter` from a session that the roster file lists with role `planner` is accepted when `status --json` fails or returns unparseable output (test in the dispatch module).
+- [x] #4 A `reenter` from a session not on the roster as planner is still refused (existing behaviour, test kept).
+- [x] #5 When the dispatch module cannot parse `status --json`, it logs the failure and sends the planner one line; it does not repeat the line on every tick (test).
+- [x] #6 Every `pipeline-cli/bin/*.mjs` shim that calls `process.exit` after writing to stdout is listed in the PR body with what was done for it.
+- [x] #7 `docs/operations/cli-hierarchy.md` describes the roster-file sender check and the bounded watchdog section; `HOOKS_MODULE_BUILD` is bumped.
 
 ## Context
 

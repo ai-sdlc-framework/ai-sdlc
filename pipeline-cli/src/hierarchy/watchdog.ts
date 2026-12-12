@@ -156,6 +156,39 @@ export function readWatchdogReport(boardDir: string): WatchdogReport | undefined
   }
 }
 
+/** AISDLC-1550: items and deliveries kept per row in the `status --json` watchdog section. */
+export const STATUS_WATCHDOG_ITEM_CAP = 10;
+
+export interface BoundedWatchdogReport extends Omit<WatchdogReport, 'rows' | 'deliveries'> {
+  rows: (Omit<ReportRow, 'pending'> & { pending: ReportItem[]; pendingCount: number })[];
+  deliveries?: ReportDelivery[];
+  deliveriesCount?: number;
+}
+
+/**
+ * The watchdog report as `status --json` prints it: every row keeps its `gaps` count and `pendingCount`,
+ * but only the oldest few `pending` items and deliveries, so the output stays small however long a row is.
+ */
+export function boundWatchdogReport(
+  report: WatchdogReport,
+  cap: number = STATUS_WATCHDOG_ITEM_CAP,
+): BoundedWatchdogReport {
+  const { rows, deliveries, ...rest } = report;
+  const bounded: BoundedWatchdogReport = {
+    ...rest,
+    rows: rows.map((r) => ({
+      ...r,
+      pending: [...r.pending].sort((a, b) => b.ageSeconds - a.ageSeconds).slice(0, cap),
+      pendingCount: r.pending.length,
+    })),
+  };
+  if (deliveries) {
+    bounded.deliveries = deliveries.slice(0, cap);
+    bounded.deliveriesCount = deliveries.length;
+  }
+  return bounded;
+}
+
 /** Evaluate every row and write the two files. */
 export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): WatchdogReport {
   const now = deps.now ?? clockNow;

@@ -35,6 +35,11 @@ function setup(
     unreadable?: string[];
     reenter?: { exitCode: number; stdout?: string; stderr?: string };
     boardDir?: string;
+    /** AISDLC-1550: session name -> role the roster file lists. */
+    roster?: Record<string, string>;
+    /** AISDLC-1550: what `status --json` prints instead of the fixture (or an exit failure). */
+    statusStdout?: string;
+    statusExit?: number;
   } = {},
   failSubs: Set<string> = new Set(),
 ) {
@@ -110,6 +115,14 @@ function setup(
             ? { exitCode: 0, stdout: '' }
             : { exitCode: 0, stdout: JSON.stringify(tickOut) };
         }
+        if (a[1] === '-e' && String(a[2]).includes('sessions'))
+          return { exitCode: 0, stdout: opts.roster?.[a[5]] ?? '' };
+        if (sub === 'status' && (opts.statusStdout !== undefined || opts.statusExit))
+          return {
+            exitCode: opts.statusExit ?? 0,
+            stdout: opts.statusStdout ?? '',
+            stderr: 'boom',
+          };
         if (sub === 'status') return { exitCode: 0, stdout: JSON.stringify(opts.status ?? STATUS) };
         if (sub === 'escalation-file')
           return { exitCode: 0, stdout: '{"file":"/b/escalations/x.json"}' };
@@ -936,6 +949,57 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
         text: 'reenter 3216 ran: {"ok":true,"kind":"machine"} (cli-dispatch reenter: --developer-round ignored)',
       },
     ]);
+  });
+
+  it('AISDLC-1550: accepts a planner the roster file lists when status --json is unparseable', async () => {
+    const s = setup(EMPTY_TICK, {
+      roster: { 'ai-sdlc-planner': 'planner' },
+      statusStdout: '{"rows":[{"entry":',
+      reenter: { exitCode: 0, stdout: '{"ok":true}' },
+    });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('ai-sdlc-planner', 'reenter 3216 --developer-round');
+    expect(reenterRuns(s)).toHaveLength(1);
+  });
+
+  it('AISDLC-1550: accepts a roster planner when status --json fails outright', async () => {
+    const s = setup(EMPTY_TICK, {
+      roster: { 'ai-sdlc-planner': 'planner' },
+      statusExit: 1,
+      reenter: { exitCode: 0, stdout: '{"ok":true}' },
+    });
+    await s.start();
+    await flush();
+    await s.receive('ai-sdlc-planner', 'reenter 3216 --developer-round');
+    expect(reenterRuns(s)).toHaveLength(1);
+  });
+
+  it('AISDLC-1550: refuses a sender the roster lists as another role when status is unusable', async () => {
+    const s = setup(EMPTY_TICK, { roster: { 'executor-alpha': 'executor' }, statusExit: 1 });
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    await s.receive('executor-alpha', 'reenter 3216 --executor-round');
+    expect(reenterRuns(s)).toHaveLength(0);
+    expect(sends(s).at(-1)!.text).toMatch(/^reenter refused: only the planner session/);
+  });
+
+  it('AISDLC-1550: an unusable status --json is logged each time and told to the planner once', async () => {
+    const s = setup(EMPTY_TICK, { statusStdout: 'not json' });
+    await s.start();
+    await flush();
+    await s.timer();
+    await s.timer();
+    const told = sends(s).filter(
+      (m: any) => m.to === 'planner' && /status --json is unusable/.test(m.text),
+    );
+    expect(told).toHaveLength(1);
+    const logs = [...s.kv.entries()]
+      .filter(([k]) => k.endsWith('log'))
+      .flatMap(([, v]) => v as string[]);
+    expect(logs.filter((l) => /status --json unusable/.test(l)).length).toBeGreaterThan(1);
   });
 
   it('refuses a request from any other sender and tells that sender', async () => {

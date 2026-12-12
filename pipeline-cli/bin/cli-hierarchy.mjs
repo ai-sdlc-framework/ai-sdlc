@@ -15,10 +15,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
+import { exitAfterFlush } from '../dist/cli/exit-flush.js';
 import { runHierarchyCli } from '../dist/cli/hierarchy.js';
 
 runHierarchyCli().then(
-  (code) => process.exit(code),
+  (code) => exitAfterFlush(code),
   (err) => {
     process.stderr.write(`[cli-hierarchy] error: ${err?.message ?? String(err)}\n`);
     process.exit(1);

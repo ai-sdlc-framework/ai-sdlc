@@ -142,6 +142,7 @@ import {
   boardDirProblem,
   formatWatchdogStatus,
   hasOpenWatchdogGap,
+  boundWatchdogReport,
   readWatchdogReport,
   runWatchdogLocked,
 } from '../hierarchy/watchdog.js';
@@ -1078,7 +1079,7 @@ export async function runHierarchyCli(
               ...result,
               ...(lastScheduledRun ? { scheduledRestart: lastScheduledRun } : {}),
               ...(heldPrs.length > 0 ? { heldPrs } : {}),
-              ...(watchdogReport ? { watchdog: watchdogReport } : {}),
+              ...(watchdogReport ? { watchdog: boundWatchdogReport(watchdogReport) } : {}),
               ...(slots.length > 0 ? { verifySlots: slots } : {}),
               ...(slow.length > 0 ? { slowSpans: slow } : {}),
             }),
