@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-rfc-0066-direction-3",
+  "draftSha256": "9987ae7e432a8316f23ae5b7cd69562bc26fd4b4689ad142543cef15fa96bfe3",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:59:52.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 item 3 of the operator direction: the mobile relay is enterprise",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 159,
+        "quote": "3. **The mobile relay is enterprise.** The rule the operator gave for the boundary: a"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 records the rule: enterprise when collaborative across a team or when it needs server-side resources that cost money",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 160,
+        "quote": "feature is enterprise when it is **collaborative across a team**, or when it needs"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0066 records that a single operator's local app is neither and a hosted relay is the second",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 162,
+        "quote": "hosted relay is the second."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The section is headed Operator direction (2026-12-12)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 151,
+        "quote": "## Operator direction (2026-12-12)"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 says the items were answered by the operator in the planner session (the session itself cannot be checked beyond this text)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 153,
+        "quote": "These were answered by the operator in the planner session and are inputs to this RFC,"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 says each item is recorded in the Decision Catalog when the Open Questions are walked",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 154,
+        "quote": "not Open Questions. Each is recorded in the Decision Catalog when the Open Questions are"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0066 says a mobile app and the relay it needs belong to the enterprise repository",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 59,
+        "quote": "A mobile app and the relay it needs are a later phase and belong to the enterprise"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0054 rejected a hosted control plane (a Cloudflare Worker or similar) in its Alternatives Considered",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0054-pr-lifecycle-event-driven-dispatch.md",
+        "line": 893,
+        "quote": "- **A hosted control plane (a Cloudflare Worker or similar) that holds state.** Solves \"laptop"
+      }
+    },
+    {
+      "id": "f8b",
+      "kind": "fact",
+      "claim": "RFC-0054 lists it under the rejected alternatives for PR events (heading and 'rejected before this draft')",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0054-pr-lifecycle-event-driven-dispatch.md",
+        "line": 891,
+        "quote": "The four options above are the alternatives. Two more were rejected before this draft:"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0066 treats a mobile relay as a hosted component of a different kind than the RFC-0054 control plane",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 139,
+        "quote": "events. A mobile relay is a hosted component of a different kind; OQ-7 covers it."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-7 says the hosted relay is enterprise by operator direction",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 396,
+        "quote": "network or SSH), documented, with no relay. The hosted relay itself is enterprise by"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "DEC-0484 (RFC-0066 OQ-7) exists on origin/main (merged as PR #3452, commit 04f5c349e); it is not yet in the local main checkout, which is behind origin/main. It chose opt-a: nothing for a relay in the open-source service, remote access needs the enterprise package",
+      "status": "checked",
+      "source": {
+        "command": "git log origin/main --oneline -8 | grep DEC-0484; git ls-tree -r origin/main --name-only | grep DEC-0484; git show origin/main:.ai-sdlc/_decisions/events/2026-12-12T22-53-58.629Z__DEC-0484__decision-opened__ab2702bc2613.json",
+        "output": "04f5c349e chore(decisions): record DEC-0484 (planner) (#3452); files .ai-sdlc/_decisions/events/2026-12-12T22-53-58.629Z__DEC-0484__decision-opened__ab2702bc2613.json, ...22-54-22.902Z__DEC-0484__operator-answered__d11b1f8ede91.json (chosenOptionId opt-a), .ai-sdlc/decisions/evidence/DEC-0484.json; body: 'Pick: A. Nothing. The open-source service has no pairing, no scoped remote sessions and no listener beyond loopback.' and 'Costs: remote access needs the enterprise package, or the operator's own tunnel'",
+        "ranAt": "2026-12-12T22:59:52.000Z"
+      }
+    },
+    {
+      "id": "f11b",
+      "kind": "fact",
+      "claim": "DEC-0484 exists as a record",
+      "status": "checked",
+      "source": { "record": "DEC-0484" }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0054 and RFC-0066 exist",
+      "status": "checked",
+      "source": { "record": "RFC-0054" }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0066 exists on main",
+      "status": "checked",
+      "source": { "record": "RFC-0066" }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The two tests (team collaboration, paid server-side resources) sort every later feature",
+      "status": "checked",
+      "restsOn": ["f1", "f2", "f3"],
+      "falsifiedBy": "A feature that is neither team-collaborative nor needs paid server-side resources, and that the operator still wants in the paid tier; the rule would then need a third test, which is the operator's to add"
+    }
+  ]
+}
