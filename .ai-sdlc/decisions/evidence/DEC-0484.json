@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-7",
+  "draftSha256": "94f154154240e0461c75f5871d9ed97e313848e57baab94e8dcbddda273129d1",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:40:42.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 Operator direction 3: the mobile relay is enterprise",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 159,
+        "quote": "3. **The mobile relay is enterprise.**"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The operator direction is dated 2026-12-12 and the mobile app is described as a partner mobile app later",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 30,
+        "quote": "desktop app, with a partner mobile app later, as the control pane of ai-sdlc."
+      }
+    },
+    {
+      "id": "f2b",
+      "kind": "fact",
+      "claim": "The operator direction section is headed 2026-12-12",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 151,
+        "quote": "## Operator direction (2026-12-12)"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Proposal 2 Access: loopback only, token from a user-only file, nothing listens on another interface in the open-source service",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 231,
+        "quote": "Nothing listens on another interface in the open-source service."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Proposal 4: nothing in the API assumes the client is on the same machine as the files; a relay can carry the same contract later",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 262,
+        "quote": "the client is on the same machine as the files. A client gets everything through calls"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "OQ-7 as written in the RFC lists options (a) nothing, (b) pairing and scoped-session mechanism disabled by default, (c) remote access over an existing network documented with no relay; the hosted relay involves accounts and cost and is the operator's design",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 393,
+        "quote": "Open: (a) nothing; the enterprise package adds remote access entirely; (b) a"
+      }
+    },
+    {
+      "id": "f5b",
+      "kind": "fact",
+      "claim": "The RFC says the hosted relay is enterprise by operator direction and involves accounts and cost, so its design is the operator's",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 397,
+        "quote": "operator direction and involves accounts and cost, so its design is the operator's."
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The operator's boundary rule: enterprise when collaborative across a team or when it needs server-side resources that cost money",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 159,
+        "quote": "feature is enterprise when it is **collaborative across a team**, or when it needs"
+      }
+    },
+    {
+      "id": "f6b",
+      "kind": "fact",
+      "claim": "RFC-0066 non-goal: shared views, accounts, roles and anything hosted are enterprise (accounts are enterprise)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 184,
+        "quote": "- **Not a team product.** Shared views, accounts, roles and anything hosted are"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The mobile app and relay get their own RFC in the enterprise repository",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 186,
+        "quote": "- **Not the mobile app or the relay.** They get their own RFC in the enterprise"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-3 is transport and contract (HTTP+SSE, WebSocket RPC, or MCP); the contract is still open, no code defines it",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 362,
+        "quote": "### OQ-3: Transport and contract"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-5 is the closed set of write actions (answer a decision; up, down, restart; hold, resume)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 376,
+        "quote": "### OQ-5: The write actions of the first version"
+      }
+    },
+    {
+      "id": "f9b",
+      "kind": "fact",
+      "claim": "Writes record who made them as the local operator through the same records the CLI writes (the basis for loopback caller = local operator)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 228,
+        "quote": "- **Writes.** The closed set in the table above. Each write records who made it (the"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0066 takes pairing design from t3code: scoped sessions issued by pairing for remote clients, and a relay that brokers a connection but is not in the data path",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 129,
+        "quote": "typed contract shared by every client, scoped sessions issued by pairing for remote"
+      }
+    },
+    {
+      "id": "f10b",
+      "kind": "fact",
+      "claim": "t3code is MIT and a headless local server with thin clients (open source)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 106,
+        "quote": "`pingdotgg/t3code` (MIT, v0.1.16) is a control plane for coding agents with the shape"
+      }
+    },
+    {
+      "id": "f10c",
+      "kind": "fact",
+      "claim": "t3code keeps pairing code in its server package at commit 488cd1a (apps/server/src/auth/PairingGrantStore.ts, apps/server/src/cli/pair.ts)",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/pingdotgg/t3code/git/trees/488cd1a?recursive=1 --jq '.tree[].path' | grep -i -E '^apps/server/.*pair'",
+        "output": "apps/server/src/auth/PairingGrantStore.test.ts\napps/server/src/auth/PairingGrantStore.ts\napps/server/src/cli/pair.test.ts\napps/server/src/cli/pair.ts\napps/server/src/peer/PeerClientPairing.test.ts",
+        "ranAt": "2026-12-12T22:40:42.000Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0054 rejected a hosted control plane as an alternative, left to a later RFC, with the quoted reasoning",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0054-pr-lifecycle-event-driven-dispatch.md",
+        "line": 894,
+        "quote": "but introduces credentials and a service outside the repository, and class (c)"
+      }
+    },
+    {
+      "id": "f11b",
+      "kind": "fact",
+      "claim": "RFC-0054 heading of the rejected alternative names a hosted control plane and says left to a later RFC",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0054-pr-lifecycle-event-driven-dispatch.md",
+        "line": 893,
+        "quote": "- **A hosted control plane (a Cloudflare Worker or similar) that holds state.** Solves \"laptop"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "This repository does not document a tunnel for remote access: the only docs mention of an SSH tunnel is a warning about a model gateway in the judgment layer, not remote access to the control service",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/judgment-layer.md",
+        "line": 162,
+        "quote": "setup that offloads to a cloud model, an SSH tunnel to a remote host) would receive"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "No control-service code exists yet: no source file in pipeline-cli, orchestrator or dashboard references the RFC-0066 control service",
+      "status": "checked",
+      "source": {
+        "command": "grep -rIl -i -E 'RFC-0066|control-service|ControlService' pipeline-cli/src orchestrator/src",
+        "output": "(no matches, exit 1)",
+        "ranAt": "2026-12-12T22:40:42.000Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "RFC-0066 exists in this repository",
+      "status": "checked",
+      "what": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+      "exists": { "path": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md" }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "RFC-0054 exists in this repository",
+      "status": "checked",
+      "what": "RFC-0054 file",
+      "exists": { "path": "spec/rfcs/RFC-0054-pr-lifecycle-event-driven-dispatch.md" }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A relay can be built as a plain client of the loopback API with no change to the service",
+      "status": "checked",
+      "restsOn": ["f3", "f4", "f8"],
+      "falsifiedBy": "The enterprise relay design needing a hook inside the service, for example scoped permissions per remote client."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The OQ-5 guard treats a loopback caller as the local operator, so a documented tunnel would make that false (the RFC states the local-operator attribution of writes and loopback-only access, not a guard by that name)",
+      "status": "checked",
+      "restsOn": ["f3", "f9b"],
+      "falsifiedBy": "The OQ-5 resolution attributing writes by something other than loopback origin plus the token, so a tunnel would not change who is recorded."
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Pairing code that is off by default is still a second way in to the OQ-5 write calls, and D would design a seam with nothing to test it against",
+      "status": "checked",
+      "restsOn": ["f5", "f9", "f13"],
+      "falsifiedBy": "A pairing design that grants only read scopes, or an enterprise relay that already exists to test a seam against."
+    }
+  ]
+}
