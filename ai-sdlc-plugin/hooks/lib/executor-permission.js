@@ -270,8 +270,11 @@ function analyzeRemoval(command, env) {
     if (name === 'cd' || name === 'pushd') {
       const arg = seg.words[k + 1];
       cdSeen = true;
-      if (name === 'pushd' || seg.words.length > k + 2) cwd = null;
-      else if (arg && unstablePath(arg.text)) cwd = null;
+      // Only an absolute (or `~`) argument is modelled: `cd -` follows $OLDPWD, and a relative
+      // name is searched in $CDPATH, which an inline `VAR=` prefix can set (AISDLC-1549).
+      const absolute = arg && (arg.text.startsWith('/') || /^~(\/|$)/.test(arg.text));
+      if (name === 'pushd' || k > 0 || seg.words.length > k + 2) cwd = null;
+      else if (arg && (!absolute || unstablePath(arg.text))) cwd = null;
       else if (!arg) cwd = homeDir;
       else cwd = resolvePath(arg, cwd, homeDir);
       if (seg.sepAfter !== '&&') tainted = true;

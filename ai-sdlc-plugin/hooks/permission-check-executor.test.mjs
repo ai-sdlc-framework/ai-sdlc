@@ -218,6 +218,12 @@ describe('executor rm hardening (round 3)', () => {
     assert.equal(analyzeRemoval('cd /tmp/q/.. && rm -rf *', env).ok, false);
     assert.equal(analyzeRemoval('cd /tmp/q* && rm -rf *', env).ok, false);
   });
+  it('denies cd - and a CDPATH-relative cd (shell does not follow the payload cwd)', () => {
+    assert.equal(analyzeRemoval('cd - && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('CDPATH=/home cd u && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd u && rm -rf *', env).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q && rm -rf *', env).ok, true);
+  });
   it('denies a hidden rm behind a # comment and an rm operand with a newline', () => {
     assert.equal(analyzeRemoval("rm -rf /tmp/q/a #'\n/bin/rm -rf ~ #'", env).ok, false);
     assert.equal(analyzeRemoval('rm -rf /tmp/q/a # note', env).ok, false);
