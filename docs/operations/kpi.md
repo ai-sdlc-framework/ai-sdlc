@@ -118,6 +118,20 @@ An unknown cause, `other` without text, no mitigation, an unknown id and a decis
 
 **Operator surfaces.** `cli-hierarchy status` prints one `KPI` line per breached KPI (one with an open episode) and none when nothing is breached. The operator digest has a "KPI episodes" section, omitted when there are none, listing episodes open now or opened or closed since the last digest with cause, mitigations, time to acknowledge and time to recover (open to close, only for an episode that recovered), then per-owner totals: episodes opened, median time to acknowledge, median time to recover, reopen count.
 
+### Per-PR flow alarms (AISDLC-1594)
+
+The aggregate KPIs cannot see one PR wasting a run. On a tick that read GitHub, `runPrAlarmTick` (`pipeline-cli/src/kpi/pr-alarms.ts`) checks each open task PR in the cached `pr-snapshot.json` and opens one decision record per condition, scope `kpi-alarm:<cause>`, so it can be answered like an episode. Each fires once (keys in `<board-dir>/kpi-alarms.json`, per checkout). The cause is from a fixed list:
+
+| Cause | Raised when |
+| --- | --- |
+| `late-pr` | an open task PR is older than the `time-to-land` target; the record gives age and time in DIRTY, BEHIND, CI and REVIEW |
+| `push-before-verdict` | the "Review verdict (code PRs)" check is running while `refs/ai-sdlc/verdicts/<head>` is missing on origin and no carry-forward applies; it names the push when a source is known |
+| `duplicate-gate-run` | the rollup shows two runs of one check on one head; the record names both run ids and their triggering events |
+
+The tick adds no gh call per PR: one `git ls-remote` per candidate head and, only for a head whose rollup shows two runs of one check, one `gh run list --commit <sha>`. No throttle is added. The per-cause counts appear in the tick progress line (`kpi alarms by cause`) and in the operator digest ("KPI alarms by cause").
+
+**Time blocked.** An interval between two snapshots is credited to the state at its end when that is DIRTY or BEHIND, else to the state at its start. `UNKNOWN` mergeability (GitHub computes it lazily after the base moves) is credited to no state, never to CI or REVIEW. The last interval is credited when a PR leaves the open list.
+
 With the Decision Catalog turned off (`AI_SDLC_DECISION_CATALOG=off`) no episode is evaluated.
 
 ## PR throughput

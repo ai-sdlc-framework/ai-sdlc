@@ -155,6 +155,7 @@ describe('no code path rewrites a target (RFC-0063 OQ-2)', () => {
     expect(naming.map((s) => s.f).sort()).toEqual([
       'cli/kpi.ts',
       'kpi/episode.ts',
+      'kpi/pr-alarms.ts',
       'kpi/targets.ts',
     ]);
     for (const { f, text } of naming) {

@@ -8,6 +8,7 @@ import {
   classifyBlockedState,
   computeFlowKpis,
   foldObservations,
+  type Observations,
   HISTORY_FILENAME,
   readHistory,
   refreshFlowKpis,
@@ -110,7 +111,8 @@ describe('computeFlowKpis', () => {
     expect(foldObservations(o, [open('c', 'CLEAN')], h(6), NOW)).toBe(o);
     const r = computeFlowKpis(prs, o, NOW);
     expect(r.reworkRounds.p90).toBe(1);
-    expect(r.timeBlocked.hours.DIRTY).toBe(2);
+    // AISDLC-1594: the interval is credited to the state at its end (BEHIND).
+    expect(r.timeBlocked.hours.BEHIND).toBe(2);
   });
 
   it('classifies blocked states', () => {
@@ -169,5 +171,64 @@ describe('history and tick refresh', () => {
   it('makes no gh call: the module does not import a runner', () => {
     const src = readFileSync(path.join(__dirname, 'flow.ts'), 'utf-8');
     expect(src).not.toMatch(/child_process|CommandRunner|sleep|setTimeout/);
+  });
+});
+
+describe('time blocked crediting (AISDLC-1594)', () => {
+  const pr3532 = (at: string, mergeStateStatus: string): FlowPr => ({
+    number: 3532,
+    headRefName: 'ai-sdlc/aisdlc-1564-x',
+    state: 'OPEN',
+    createdAt: '2026-12-13T16:00:00Z',
+    mergeStateStatus,
+    headRefOid: at.startsWith('16:4') ? 'b' : 'a',
+    statusCheckRollup: [{ status: 'COMPLETED' }],
+  });
+  const fold = (steps: [string, string][]): Observations | undefined => {
+    let o: Observations | undefined;
+    for (const [t, st] of steps) {
+      const iso = `2026-12-13T${t}Z`;
+      o = foldObservations(o, [pr3532(t, st)], iso, new Date(iso));
+    }
+    return o;
+  };
+
+  it('replays PR 3532: an UNKNOWN first sample then DIRTY until the rebase push', () => {
+    const o = fold([
+      ['16:20:00', 'CLEAN'],
+      ['16:26:30', 'UNKNOWN'],
+      ['16:31:30', 'DIRTY'],
+      ['16:40:00', 'DIRTY'],
+      ['16:48:30', 'CLEAN'],
+    ]);
+    const s = o!.prs['3532'].seconds;
+    expect(s.DIRTY / 60).toBeGreaterThanOrEqual(20);
+    // The interval that starts at UNKNOWN is never credited to REVIEW or CI.
+    expect(s.REVIEW / 60).toBeCloseTo(6.5, 1);
+  });
+
+  it('credits an interval to DIRTY when the PR went DIRTY between snapshots', () => {
+    const o = fold([
+      ['10:00:00', 'CLEAN'],
+      ['10:10:00', 'DIRTY'],
+    ]);
+    expect(o!.prs['3532'].seconds.DIRTY).toBe(600);
+    expect(o!.prs['3532'].seconds.REVIEW).toBe(0);
+  });
+
+  it('credits no state to UNKNOWN', () => {
+    expect(classifyBlockedState({ ...pr3532('10:00:00', 'UNKNOWN') })).toBeNull();
+  });
+
+  it('credits the last interval once when the PR leaves the open list', () => {
+    let o = fold([
+      ['10:00:00', 'CLEAN'],
+      ['10:10:00', 'CLEAN'],
+    ]);
+    o = foldObservations(o, [], '2026-12-13T10:30:00Z', new Date('2026-12-13T10:30:00Z'));
+    expect(o.prs['3532'].seconds.REVIEW).toBe(1800);
+    expect(o.prs['3532'].left).toBe(true);
+    o = foldObservations(o, [], '2026-12-13T11:00:00Z', new Date('2026-12-13T11:00:00Z'));
+    expect(o.prs['3532'].seconds.REVIEW).toBe(1800);
   });
 });

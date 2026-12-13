@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1594
 title: 'Per-PR flow alarms: a late PR, a push certain to fail its verdict check, duplicate gate runs, and DIRTY time that is never counted'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

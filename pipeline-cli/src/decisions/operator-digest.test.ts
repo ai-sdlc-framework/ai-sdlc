@@ -609,3 +609,25 @@ describe('withdrawn group (AISDLC-1501)', () => {
     expect(d.withdrawn?.map((w) => w.decisionId)).toEqual(['DEC-0002']);
   });
 });
+
+describe('per-PR alarm counts (AISDLC-1594)', () => {
+  it('counts alarm records by cause in the digest', () => {
+    const d = buildOperatorDigest(
+      [
+        opened('DEC-1', { scope: 'kpi-alarm:late-pr' }),
+        opened('DEC-2', { scope: 'kpi-alarm:late-pr' }),
+        opened('DEC-3', { scope: 'kpi-alarm:duplicate-gate-run' }),
+      ],
+      '2026-10-03T00:00:00.000Z',
+      NOW,
+    );
+    expect(d.kpiAlarms).toEqual({
+      'late-pr': 2,
+      'push-before-verdict': 0,
+      'duplicate-gate-run': 1,
+    });
+    const md = renderOperatorDigestMarkdown(d);
+    expect(md).toContain('## KPI alarms by cause');
+    expect(md).toContain('late-pr 2, push-before-verdict 0, duplicate-gate-run 1');
+  });
+});

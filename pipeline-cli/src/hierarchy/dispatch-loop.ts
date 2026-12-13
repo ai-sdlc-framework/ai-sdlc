@@ -53,6 +53,7 @@ import type { DispatchVerdict } from '../dispatch/types.js';
 import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
 import { parseBrief, type ParsedBrief } from './brief-format.js';
 import { pruneEvents } from './pr-snapshot.js';
+import { formatPrAlarms, runPrAlarmTick } from '../kpi/pr-alarms.js';
 import { refreshFlowKpis, type FlowPr, type FlowReport } from '../kpi/flow.js';
 import {
   formatKpiEpisodes,
@@ -1400,6 +1401,19 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
         listed: lastListed as FlowPr[],
       });
       for (const text of formatKpiEpisodes(episodes)) reports.push({ kind: 'progress', text });
+      // AISDLC-1594: per-PR alarms (late PR, push before verdict, duplicate gate run).
+      try {
+        const alarms = await runPrAlarmTick({
+          boardDir: deps.boardDir,
+          workDir: deps.kpiEpisodes.workDir,
+          runner: deps.kpiEpisodes.runner,
+          env: deps.kpiEpisodes.env,
+          now: deps.now,
+        });
+        for (const text of formatPrAlarms(alarms)) reports.push({ kind: 'progress', text });
+      } catch {
+        /* an alarm failure must not stop the dispatch loop */
+      }
       kpiWakes.push(...episodes.wakes);
       const toPlanner = deps.kpiPlannerNotify;
       if (toPlanner) {
