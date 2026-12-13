@@ -28,6 +28,8 @@ import {
 } from '../dispatch/board.js';
 import type { PrLifecycleConfig } from './pr-lifecycle-config.js';
 import { SWEEP_STATUS_FILE } from '../steps/00-sweep.js';
+import { tierEnteredAt } from '../decisions/escalation-chain.js';
+import { listDecisions } from '../decisions/projection.js';
 
 /** One thing waiting in a hand-off. */
 export interface PendingItem {
@@ -437,6 +439,25 @@ export function readEscalationToAnswer(ctx: WatchdogContext): PendingItem[] {
     since: e.since,
     detail: e.taskId,
   }));
+}
+
+/**
+ * Decision at the operator tier (AISDLC-1567): one item per open decision whose current routing tier is
+ * the operator, whether it got there by a timebox promotion or a manual route. The operator has no
+ * session, so nothing else tells them. Item id is the decision id, detail its summary; the time is when
+ * it reached the tier. Reads the event log of the repository only.
+ */
+export function readDecisionAtOperator(ctx: WatchdogContext): PendingItem[] {
+  if (!ctx.repoRoot) return [];
+  return listDecisions({ workDir: ctx.repoRoot })
+    .decisions.filter(
+      (d) => d.status.lifecycle === 'open' && d.status.escalationTier === 'operator',
+    )
+    .map((d) => ({
+      id: d.metadata.id,
+      since: tierEnteredAt(d),
+      detail: d.spec.summary,
+    }));
 }
 
 /** Worktree to removal: the last sweep still counts eligible worktrees. First seen comes from the previous report. */

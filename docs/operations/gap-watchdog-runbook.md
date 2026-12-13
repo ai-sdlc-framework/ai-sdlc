@@ -23,7 +23,7 @@ To check it:
 
 ## 2. The hand-off table
 
-Twelve rows. The outcome says what the watchdog does with a gap in the row.
+Thirteen rows. The outcome says what the watchdog does with a gap in the row.
 
 | Row | Outcome | Limit | Where the limit comes from |
 | --- | --- | --- | --- |
@@ -37,6 +37,7 @@ Twelve rows. The outcome says what the watchdog does with a gap in the row.
 | `merge-to-landed` | repair (none attached) | 6 h | `AGING_WINDOW_MS` |
 | `control-line` | repair (`retry-control-line`) | 90 s | three missed ticks; override allowed |
 | `escalation-to-answer` | escalation | 60 min | waits on a person; override allowed |
+| `decision-at-operator` | escalation | 60 min | waits on a person (the same default as `escalation-to-answer`); no override |
 | `worktree-to-removal` | repair (none attached) | 6 h | `hierarchy.worktrees.noPrGraceMs` in `.ai-sdlc/pr-lifecycle.yaml`, else code default |
 | `component-liveness` | repair (`rebuild-forwarder`) | 90 s | three host ticks |
 
@@ -79,6 +80,8 @@ A repair that fails is retried on the next run at most three times in a row; the
 When the planner itself has not dealt with a gap, the watchdog raises it on a channel above the planner: a desktop notification always, plus a post to a chat webhook when one is configured. Both carry the same one-line message. There are no severity levels and nothing is posted to GitHub.
 
 It carries: an escalation-outcome row held by the planner, whose planner is not running, or that is past its limit; and a delivery to the planner that stayed `unconfirmed`. A gap whose outcome is `report` or `repair` is never sent here. An open item is sent again every 60 minutes until it closes. The send record is `<board>/watchdog-channel.json`.
+
+**A decision at the operator tier (`decision-at-operator`, AISDLC-1567).** One item per open decision whose current tier is the operator, whether the timebox promoted it or someone routed it by hand or at filing. The item id is the decision id and the notice carries its summary. Past its 60 minute limit it goes out on this channel, and again every 60 minutes until the decision is answered or routed elsewhere. It needs no planner session, no app and no control service. To see a pending item: `cli-hierarchy status` (the `decision-at-operator` row), or `cli-decisions list` for open decisions at the operator tier.
 
 **Setting the webhook.** The URL is a secret. Put it in the environment of the shell that runs `cli-hierarchy up`:
 
