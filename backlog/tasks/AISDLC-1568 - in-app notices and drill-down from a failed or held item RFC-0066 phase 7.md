@@ -1,0 +1,47 @@
+---
+id: AISDLC-1568
+title: 'in-app notices and drill-down from a failed or held item (RFC-0066 phase 7)'
+status: To Do
+assignee: []
+created_date: '2026-12-13'
+labels:
+  - rfc-0066
+  - phase-7
+  - desktop-app
+  - control-service
+dependencies:
+  - AISDLC-1563
+  - AISDLC-1564
+  - AISDLC-1567
+references:
+  - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
+priority: medium
+---
+
+## Description
+
+RFC-0066 section "3. The desktop app": "Notices" and "Drill-down", with OQ-8 (DEC-0485): the app shows its own in-app notices from the service's events and sends no operating-system notice in the first version.
+
+**Scope.**
+
+- **In-app notices.** A list and a count of items waiting for a person, across all projects: open decisions at the operator tier, escalations with no answer, held PRs. Built from contract reads and kept current from events. Selecting a notice opens the item in its view. The app calls no operating-system notification interface.
+- **Drill-down.** From any failed or held item (in Issues, in the notices list, in the project list's failure count) to its verdict, its escalation file, its log tail and its session. Add to the contract and the service the read calls this needs and that phase 1 lacks: the verdict of a task, the escalation file of an item, and a bounded log tail. Each takes a project and an item id from a list the service returned, never a path; each has a size bound. A log tail may show secrets a session printed: it goes only to the client that asked and is never put in an event.
+- The counts in the project list (AISDLC-1562) and the notices list come from the same reads, so they cannot disagree.
+
+## Acceptance Criteria
+
+- [ ] #1 The notices list shows, for fixture projects, open operator-tier decisions, unanswered escalations and held PRs, with a total count; it updates on events (tests with a stubbed service).
+- [ ] #2 Selecting a notice opens the matching item in its view (test).
+- [ ] #3 A test asserts that the app bundle references no operating-system notification interface (neither the web Notification interface nor a Tauri notification plugin).
+- [ ] #4 The three new read calls are in the contract with size bounds; each refuses an id that is not in the project's lists and a value that looks like a path (tests).
+- [ ] #5 A log tail is returned only on the requesting connection and appears in no event (test with two clients).
+- [ ] #6 From a failed item in a fixture, the app reaches verdict, escalation file, log tail and session in at most one step each (component test).
+- [ ] #7 The count shown for a project equals the number of that project's entries in the notices list (test).
+- [ ] #8 The PR is reviewed by the security reviewer (the new read calls).
+
+## Context
+
+- **Knowledge store.** `cli-context query` for "desktop app control service", "library seams hierarchy status", "tauri websocket terminal" and "dashboard terminal UI removal" returned no entries on 2026-12-13.
+- **Source.** RFC-0066 (Signed Off, Engineering + Operator, 2026-12-13; #3467), section "3. The desktop app" (Notices, Drill-down), OQ-8, Implementation Plan phase 7.
+- **Decisions.** DEC-0485, confirmed by the operator in DEC-0493. A notice that opens the item from outside the app, and notices on a phone, are not decided and not built.
+- **Plan.** One of the RFC-0066 implementation tasks AISDLC-1554 to AISDLC-1574, filed together on the operator's instruction of 2026-12-13 (sign off, then file).
