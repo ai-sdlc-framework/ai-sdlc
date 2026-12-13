@@ -1371,6 +1371,20 @@ The board claims eligible manifests in the order set by `ranking:` in `.ai-sdlc/
 
 `critical` sorts first under both modes.
 
+### File-overlap hold and the filing warning (AISDLC-1596)
+
+Two tasks that change the same files do not raise throughput: the second pays a conflict round, a review round and CI runs. The claim therefore holds a queued task whose file set overlaps an inflight task's file set; `cli-dispatch board` and `status` show `overlaps inflight <id> on <paths>`. The spawn side reads the same eligibility (`peekQueueOrder`), so no executor starts for a held task. The task becomes eligible on the tick its blocker leaves `inflight/`, like `after`.
+
+- The candidate's files: its task frontmatter `references:` and `creates:` (a trailing `/` is a directory prefix).
+- An inflight task's files: the open PR's `files` in `pr-snapshot.json`, else `git diff --name-only <baseSha>` of its worktree, else its frontmatter `references:` and `creates:`.
+- `OVERLAP_EXCLUDED_PATHS` (`pipeline-cli/src/dispatch/file-overlap.ts`) never count: `backlog/`, `spec/` (RFCs), `docs/rfcs/`, `docs/specs/`, review and dispatch state, `CHANGELOG.md`, `pnpm-lock.yaml`.
+- A candidate with no countable files degrades open, as before, and the claim logs once that it could not tell.
+- Ordering, the budget floor, sequence groups and `after` are unchanged.
+
+At filing, `cli-file task --check` and `--pr` warn (never refuse) when the new task's `references:` or `creates:` overlap an open task with no `dependencies` edge in either direction and no shared `sequenceGroup`; the warning names both tasks and appears in the `--check` output and the filing PR body.
+
+**Planner:** declare a `dependencies:` edge or a `sequenceGroup` for sibling tasks that touch the same component, and list the files each task changes in `references:` or `creates:`, not only the RFC.
+
 ### Dispatch loop measures itself (RFC-0051 section 6)
 
 The dispatch loop is meant to be mechanical, so `tick` measures it:
