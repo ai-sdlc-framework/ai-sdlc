@@ -104,6 +104,12 @@ export interface HandoffOptions {
   now?: () => Date;
   /** Overrides the file location (tests). */
   file?: string;
+  /**
+   * Planner only (AISDLC-1575): the dated handoff path decided once for a rotation (`handoff mark`
+   * records it). It replaces the clock-derived name, so midnight UTC between the routine and the
+   * write cannot move the write to another file. Must be a dated planner handoff in the memory dir.
+   */
+  pin?: string;
   /** Planner only: roll older notes into `<basename>_archive.md` (default true; AISDLC-933). */
   archive?: boolean;
   /** Where the session's transcripts live; absent omits the `## Transcript` section (AISDLC-1132). */
@@ -388,6 +394,11 @@ export function handoffPath(opts: HandoffOptions, now: Date): string {
   if (!SAFE_NAME.test(name)) throw new Error(`'${name}' is not a valid session name`);
   if (opts.role === 'planner') {
     const dir = path.join(repoRootOf(opts.boardDir), '.claude', 'memory');
+    if (opts.pin) {
+      if (path.dirname(opts.pin) !== dir || !PLANNER_HANDOFF_RE.test(path.basename(opts.pin)))
+        throw new Error(`'${opts.pin}' is not a planner handoff file under ${dir}`);
+      return opts.pin;
+    }
     const stamp = now.toISOString().slice(0, 10).replace(/-/g, '_');
     return path.join(dir, `project_planner_handoff_${stamp}.md`);
   }

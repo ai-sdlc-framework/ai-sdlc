@@ -173,6 +173,7 @@ import {
   checkDispatchCaller,
   checkOwnWorktreeForOperator,
   briefHandoffView,
+  handoffPath,
   readHandoff as readGeneratedHandoff,
   writeHandoff,
   noteLedger,
@@ -275,6 +276,7 @@ import {
   resolveTranscriptSource,
   appendRotationLog,
   checkHandoffProof,
+  newerResumeElsewhere,
   escalateUnprovenRotation,
   markRotation,
   pendingOperatorQuestion,
@@ -513,6 +515,10 @@ Options for handoff:
   --role <r>               planner, operator-dispatch (or dispatch), or executor
   --name <n>               Session name (default the calling session's roster name, else the role)
   --out <path>             Alternative file location
+  --pin <path>             write (planner): the dated handoff path handoff mark recorded for this
+                           rotation; midnight UTC cannot move the write to another day's file
+  --reply <text>           verify (planner): the session's reply; a handoff path it names other than
+                           the rotation's is refused
   --no-archive             write (planner): do not roll older notes blocks into <basename>_archive.md
   note                     append one outward action to the role's ledger (AISDLC-1049):
                            --kind filed|commented|opened|closed|sent --url <url> [--summary <text>]
@@ -2264,6 +2270,7 @@ export async function runHierarchyCli(
           ...(name ? { name } : {}),
           ...(flags.out && flags.out !== 'true' ? { file: flags.out } : {}),
           ...(flags['no-archive'] === 'true' ? { archive: false } : {}),
+          ...(flags.pin && flags.pin !== 'true' ? { pin: flags.pin } : {}),
           transcript: resolveTranscriptSource(deps, role, name),
         };
         if (action === 'asking') {
@@ -2279,6 +2286,7 @@ export async function runHierarchyCli(
             boardDir: deps.boardDir,
             now: deps.now,
             ...(flags.out && flags.out !== 'true' ? { file: flags.out } : {}),
+            ...(flags.reply && flags.reply !== 'true' ? { reply: flags.reply } : {}),
           };
           if (action === 'mark') {
             const r = markRotation(role, session, proofOpts);
@@ -2361,11 +2369,23 @@ export async function runHierarchyCli(
           // AISDLC-1466: a clear or restart with no handoff written after the last work is named first.
           const session = name ?? role;
           const stale = staleHandoffForRead(deps.boardDir, session, opts.transcript, deps.now());
+          // Taken before the read: a regenerating read rewrites the file and would date it now.
+          const newerBefore =
+            role === 'planner' && !opts.file
+              ? newerResumeElsewhere(handoffPath(opts, deps.now()))
+              : undefined;
           const r = readGeneratedHandoff(opts);
           const view = argv.includes('--full')
             ? `${r.content.trimEnd()}\n\n${r.file}`
             : briefHandoffView(opts, r);
-          deps.log(stale ? `${renderStaleSection(stale, role, session)}\n\n${view}` : view);
+          // AISDLC-1575: another day's planner handoff may hold a newer RESUME HERE block.
+          const newer = newerBefore;
+          const newerNote = newer
+            ? `## STALE HANDOFF: a newer RESUME HERE block is in ${newer.file} (modified ${newer.mtime}); the file below is ${r.file}. Read ${newer.file} before acting.\n\n`
+            : '';
+          deps.log(
+            `${newerNote}${stale ? `${renderStaleSection(stale, role, session)}\n\n${view}` : view}`,
+          );
           if (r.regenerated) {
             process.stderr.write(
               `cli-hierarchy handoff: ${r.file} (was missing or stale; regenerated from live state)\n`,

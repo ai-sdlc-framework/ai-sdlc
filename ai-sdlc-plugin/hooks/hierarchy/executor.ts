@@ -25,7 +25,7 @@ export const ROTATE_AT_TOKENS = 120_000;
  * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
  * reads this line from the checkout's copy of this file.
  */
-export const HOOKS_MODULE_BUILD = 3;
+export const HOOKS_MODULE_BUILD = 4;
 /**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
@@ -100,6 +100,11 @@ export interface RotationPlan {
   summary: string;
   /** Carry the last reply into the resume command's arguments (the planner prints it after a clear). */
   replyAsArgs?: boolean;
+  /**
+   * AISDLC-1575: decide the handoff file once per rotation (`handoff mark`), name its absolute path in the
+   * prompt and pass it to `handoff write --pin`, so no session has to work out the path.
+   */
+  pinHandoffPath?: boolean;
 }
 
 /** The executor's handoff turn (AISDLC-1448): the same RESUME-block contract as the planner's. */
@@ -670,6 +675,12 @@ export interface ExecutorState {
   project?: string;
   /** Last context size a `session.measure` reported; recorded in the rotation log. */
   lastTokens?: number;
+  /** AISDLC-1575: the one handoff path of the rotation in progress; dropped at the clear. */
+  handoffFile?: string;
+  /** AISDLC-1575: a rotation is being started (its awaits are open); a second trigger is ignored. */
+  rotationBusy?: boolean;
+  /** AISDLC-1575: counts clears; a rotation started in an earlier session never acts in the next one. */
+  sessionEpoch?: number;
 }
 
 /** AISDLC-1466: the model's handoff turn is enrichment, bounded to one turn or this long. */
@@ -760,7 +771,12 @@ export async function writeHandoffAsCode(
   state: ExecutorState,
   role: string,
 ): Promise<{ ok: boolean; reason: string }> {
-  const r = await handoffCli(p, state, role, ['write']);
+  const r = await handoffCli(
+    p,
+    state,
+    role,
+    state.handoffFile ? ['write', '--pin', state.handoffFile] : ['write'],
+  );
   if (r.code !== 0)
     return { ok: false, reason: `handoff write exited ${r.code}${r.error ? `: ${r.error}` : ''}` };
   const file = r.json?.file;
@@ -789,8 +805,24 @@ export async function beginRotation(
       await finishRotation(p, state, plan, 'the handoff turn ran past its 5-minute limit');
     return;
   }
+  // AISDLC-1575: one rotation, one handoff prompt. The flag is set before the first await, so a second
+  // trigger arriving while the first still awaits (three in 600 ms were seen) returns here.
+  if (state.rotationBusy) {
+    await log(p, `${plan.role}: rotation already starting; this trigger is ignored`);
+    return;
+  }
   // A failed handoff write is not retried on every measure: the ceiling (or a new rotate request) acts.
   if (state.ceilingArmed) return;
+  state.rotationBusy = true;
+  try {
+    await startRotation(p, state, plan);
+  } finally {
+    state.rotationBusy = false;
+  }
+}
+
+async function startRotation(p: Ports, state: ExecutorState, plan: RotationPlan): Promise<void> {
+  const epoch = state.sessionEpoch ?? 0;
   if (await operatorQuestionPending(p, state, plan.role)) {
     if (!state.pendingRotate)
       await log(
@@ -800,8 +832,24 @@ export async function beginRotation(
     state.pendingRotate = true;
     return;
   }
+  let text = plan.prompt;
+  if (plan.pinHandoffPath) {
+    const marked = await handoffCli(p, state, plan.role, ['mark']);
+    const file = marked.json?.file;
+    if (typeof file === 'string' && file) {
+      state.handoffFile = file;
+      text =
+        `${plan.prompt.replace('--board-dir "$BOARD_DIR"', `--board-dir "$BOARD_DIR" --pin "${file}"`)} The handoff file of this rotation is ${file}: edit that file only, and name ` +
+        'that exact path in your reply.';
+    } else state.handoffFile = undefined;
+  }
+  // AISDLC-1575: a clear that ran while this awaited ends the rotation: the new session is not rotated.
+  if ((state.sessionEpoch ?? 0) !== epoch) {
+    await log(p, `${plan.role}: rotation dropped, the session was cleared while it started`);
+    return;
+  }
   state.pendingRotate = false;
-  const sent = await safe(() => p.submit({ text: plan.prompt }));
+  const sent = await safe(() => p.submit({ text }));
   if (ran(sent)) {
     state.handoffTurnPending = true;
     state.handoffTurnDeadline = Date.now() + HANDOFF_TURN_MAX_MS;
@@ -982,8 +1030,15 @@ export async function rotate(
   state.resumePending = true;
   state.pendingRotate = false;
   if (ran(await safe(() => p.runCommand({ command: 'clear' })))) {
+    // AISDLC-1575: rotation state does not survive a clear; the next session measures and decides afresh.
+    state.handoffTurnPending = false;
+    state.handoffTurnDeadline = undefined;
+    state.ceilingArmed = false;
+    state.handoffFile = undefined;
+    state.sessionEpoch = (state.sessionEpoch ?? 0) + 1;
     await log(p, 'rotated with clear');
     await record(true, 'none', 'cleared');
+    state.lastTokens = undefined;
     return 'clear';
   }
   if (ran(await safe(() => p.compact({ instructions: plan.summary })))) {

@@ -111,6 +111,7 @@ export {
   boundedHandoffView,
   briefHandoffView,
   collectHandoffState,
+  handoffPath,
   readHandoff,
   writeHandoff,
   noteLedger,
@@ -127,6 +128,7 @@ export {
 export {
   appendRotationLog,
   checkHandoffProof,
+  newerResumeElsewhere,
   escalateUnprovenRotation,
   handoffWrittenSince,
   lastResumeHash,

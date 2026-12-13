@@ -16,6 +16,7 @@ import {
   EXECUTOR_HANDOFF_PROMPT,
   FILE_EXISTS_SCRIPT,
   HANDOFF_TURN_MAX_MS,
+  beginRotation,
   LAST_REPLY_MAX_CHARS,
   RESUME_COMMAND,
   ROTATION_TTL_MS,
@@ -43,6 +44,7 @@ import {
 } from '../../hooks/hierarchy/dispatch.ts';
 import {
   HANDOFF_PROMPT,
+  PLANNER_PLAN,
   PLANNER_RESUME_COMMAND,
   PLANNER_ROTATE_AT_TOKENS,
   PLANNER_TURN_STALE_MS,
@@ -636,6 +638,8 @@ interface CliFake {
   reply: string;
   writeFails: number;
   fileMissing: boolean;
+  /** The path `handoff mark` decides for the rotation (AISDLC-1575); '' prints none. */
+  markFile: string;
   binDir: string;
   root: string;
   calls: string[][];
@@ -646,6 +650,7 @@ function cliFake(s: ReturnType<typeof setup>, over: Partial<CliFake> = {}): CliF
     reply: '',
     writeFails: 0,
     fileMissing: false,
+    markFile: '',
     binDir: BIN_DIR,
     root: '/proj',
     calls: [],
@@ -672,6 +677,8 @@ function cliFake(s: ReturnType<typeof setup>, over: Partial<CliFake> = {}): CliF
         stdout: JSON.stringify({ ok: true, file: `${BOARD}/handoff/x.md` }) + '\n',
       };
     }
+    if (action === 'mark')
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, file: f.markFile || undefined }) };
     if (action === 'asking')
       return { exitCode: f.asking ? 0 : 1, stdout: JSON.stringify({ pending: f.asking }) };
     if (a[1] === '-e' && a[2] === TRANSCRIPT_REPLY_SCRIPT)
@@ -1128,6 +1135,165 @@ describe('hierarchy module: planner role (AISDLC-1036)', () => {
     await turn(s);
     err.mockRestore();
     expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toBeNull();
+  });
+
+  describe('one handoff path, the latest reply, one prompt, no fresh-session rotation (AISDLC-1575)', () => {
+    const PINNED = '/proj/.claude/memory/project_planner_handoff_2026_12_12.md';
+
+    it('the prompt, the session edit and handoff write all use the path decided before midnight (AC-2)', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-12T23:59:50.000Z'));
+      const s = planner();
+      const f = cliFake(s, { reply: 'last', markFile: PINNED });
+      await s.start();
+      await turn(s);
+      await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+      vi.setSystemTime(new Date('2026-12-13T00:00:20.000Z'));
+      const prompt = submits(s)[0][0].text as string;
+      expect(prompt).toContain(`--pin "${PINNED}"`);
+      expect(prompt).toContain(`handoff file of this rotation is ${PINNED}`);
+      await turn(s);
+      const write = handoffCalls(f, 'write')[0];
+      expect(write.slice(write.indexOf('--pin'), write.indexOf('--pin') + 2)).toEqual([
+        '--pin',
+        PINNED,
+      ]);
+      expect(ran(s)).toEqual(['clear']);
+    });
+
+    it('a rotation whose path cannot be decided still prompts, without a pin', async () => {
+      const s = planner();
+      const f = cliFake(s);
+      await s.start();
+      await turn(s);
+      await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+      expect(submits(s)[0][0].text).toBe(HANDOFF_PROMPT);
+      await turn(s);
+      expect(handoffCalls(f, 'write')[0]).not.toContain('--pin');
+    });
+
+    it('last-reply carries the text read at rotation time, not the older turn-end capture (AC-5)', async () => {
+      const s = planner();
+      const f = cliFake(s, { reply: 'OQ-1 noted: A' });
+      await s.start();
+      await turn(s);
+      expect(s.kv.get(K(lastReplyKey('proj-planner')))).toBe('OQ-1 noted: A');
+      // the long turn went on; the turn-end capture is older than the session's last text
+      f.reply = 'OQ-8 noted: H, all eight recorded';
+      await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+      f.reply = '/memory/handoff.md';
+      await turn(s);
+      await s.handlers.get('turn.start')(s.$, {}, s.next);
+      expect(s.$.command.run).toHaveBeenLastCalledWith({
+        command: PLANNER_RESUME_COMMAND,
+        args: 'last-reply: OQ-8 noted: H, all eight recorded',
+      });
+    });
+
+    it('last-reply is omitted, never an older one, when the transcript cannot be read (AC-5)', async () => {
+      const s = planner();
+      const f = cliFake(s, { reply: 'OQ-1 noted: A' });
+      await s.start();
+      await turn(s);
+      f.reply = '';
+      await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+      await turn(s);
+      await s.handlers.get('turn.start')(s.$, {}, s.next);
+      expect(s.$.command.run).toHaveBeenLastCalledWith({ command: PLANNER_RESUME_COMMAND });
+      expect(s.kv.get(K(lastReplyKey('proj-planner')))).toBeNull();
+    });
+
+    it('the transcript script finds the last text of a long turn beyond a megabyte of tool output (AC-5)', () => {
+      const dir = mkdtempSync(path.join(os.tmpdir(), 'tr-long-'));
+      const proj = path.join(dir, 'projects', process.cwd().replace(/[^A-Za-z0-9]/g, '-'));
+      mkdirSync(proj, { recursive: true });
+      const rec = (type: string, content: unknown) =>
+        JSON.stringify({ type, message: { role: type, content } });
+      const text = (t: string) => rec('assistant', [{ type: 'text', text: t }]);
+      writeFileSync(
+        path.join(proj, 'long.jsonl'),
+        [
+          text('OQ-1 noted: A'),
+          text('OQ-7 noted: G'),
+          text('OQ-8 noted: H'),
+          ...Array.from({ length: 3 }, () =>
+            rec('user', [{ type: 'tool_result', content: 'x'.repeat(700_000) }]),
+          ),
+        ].join('\n'),
+      );
+      const out = execFileSync('node', ['-e', TRANSCRIPT_REPLY_SCRIPT, 'long'], {
+        env: { ...process.env, CLAUDE_CONFIG_DIR: dir },
+      }).toString();
+      expect(JSON.parse(out)).toEqual({ reply: 'OQ-8 noted: H' });
+    });
+
+    it('three triggers within one second submit one handoff prompt (AC-6)', async () => {
+      const s = planner();
+      cliFake(s);
+      await s.start();
+      await turn(s);
+      await Promise.all([
+        s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next),
+        s.handlers.get('session.measure')(s.$, { tokens: 201_000 }, s.next),
+        s.handlers.get('session.measure')(s.$, { tokens: 202_000 }, s.next),
+      ]);
+      expect(submits(s)).toHaveLength(1);
+      expect(logOf(s.kv).some((l) => l.includes('this trigger is ignored'))).toBe(true);
+    });
+
+    it('a rotation and a turn end firing together submit one prompt (AC-6)', async () => {
+      const s = planner();
+      cliFake(s);
+      await s.start();
+      await s.handlers.get('turn.start')(s.$, {}, s.next);
+      await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+      await Promise.all([
+        s.handlers.get('turn.complete')(s.$, {}, s.next),
+        s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next),
+        s.handlers.get('turn.complete')(s.$, {}, s.next),
+      ]);
+      expect(submits(s)).toHaveLength(1);
+    });
+
+    it('a cleared session whose last measure was over the threshold is not rotated at 65k (AC-7)', async () => {
+      const s = planner();
+      cliFake(s);
+      await s.start();
+      await turn(s);
+      await s.handlers.get('session.measure')(s.$, { tokens: 200_000 }, s.next);
+      await turn(s);
+      expect(ran(s)).toEqual(['clear']);
+      expect(submits(s)).toHaveLength(1);
+      // the new session: one turn at 65k tokens
+      await s.handlers.get('turn.start')(s.$, {}, s.next);
+      await s.handlers.get('session.measure')(s.$, { tokens: 65_421 }, s.next);
+      await s.handlers.get('turn.complete')(s.$, {}, s.next);
+      expect(submits(s)).toHaveLength(1);
+      expect(s.kv.get(K(rotatePendingKey('proj-planner')))).toBeNull();
+    });
+
+    it('a rotation started in the old session never acts after the clear (AC-7)', async () => {
+      const st: any = { pendingRotate: true, lastReply: '', boardDir: BOARD, projectDir: '/proj' };
+      const submitted: string[] = [];
+      const ports = {
+        storeGet: async () => undefined,
+        storeSet: async () => undefined,
+        runCommand: async () => undefined,
+        compact: async () => undefined,
+        submit: async (a: { text: string }) => void submitted.push(a.text),
+        runProcess: async (a: { command: string; args: string[] }) => {
+          // the clear lands while the rotation reads `handoff mark`
+          if (a.args[1] === 'handoff') st.sessionEpoch = 1;
+          return {
+            exitCode: a.args[1] === 'handoff' && a.args[2] === 'asking' ? 1 : 0,
+            stdout: '',
+          };
+        },
+      };
+      await beginRotation(ports, st, { ...PLANNER_PLAN });
+      expect(submitted).toEqual([]);
+      expect(st.handoffTurnPending).toBeUndefined();
+    });
   });
 
   it('the handoff prompt names what the RESUME block must hold', () => {

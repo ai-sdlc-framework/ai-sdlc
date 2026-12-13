@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1575
 title: 'Planner rotation writes one handoff file, carries the latest reply and never rotates a fresh session'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
