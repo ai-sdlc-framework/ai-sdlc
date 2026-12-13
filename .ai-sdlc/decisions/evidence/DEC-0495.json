@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-1",
+  "draftSha256": "0ce6981a569a45566a88c25fb29969cbd24d8d96300f625982a4553ed9e2e5cc",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:25:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The execute argument pattern at args.ts:35 is /^[A-Za-z][A-Za-z0-9]*-\\d+(\\.\\d+)*$/ and yields a backlog-task form.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/args.ts",
+        "line": 35,
+        "quote": "} else if (/^[A-Za-z][A-Za-z0-9]*-\\d+(\\.\\d+)*$/.test(arg)) {"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "args.ts's pattern matches PROJ-123 and ENG-12 (read as backlog tasks).",
+      "status": "checked",
+      "source": {
+        "command": "node -e 'const a=/^[A-Za-z][A-Za-z0-9]*-\\d+(\\.\\d+)*$/;for(const s of [\"PROJ-123\",\"ENG-12\"])console.log(s,a.test(s))'",
+        "output": "PROJ-123 true\nENG-12 true",
+        "ranAt": "2026-12-13T03:17:00Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "TASK_ID_RE in board.ts:85 is /^[A-Z][A-Z0-9-]*-[0-9]+(\\.[0-9]+)*$/.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 85,
+        "quote": "export const TASK_ID_RE = /^[A-Z][A-Z0-9-]*-[0-9]+(\\.[0-9]+)*$/;"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "TASK_ID_RE rejects gh-issue-12 and accepts GH-123 and JIRA-PROJ-123.",
+      "status": "checked",
+      "source": {
+        "command": "node -e 'const t=/^[A-Z][A-Z0-9-]*-[0-9]+(\\.[0-9]+)*$/;for(const s of [\"gh-issue-12\",\"GH-123\",\"JIRA-PROJ-123\"])console.log(s,t.test(s))'",
+        "output": "gh-issue-12 false\nGH-123 true\nJIRA-PROJ-123 true",
+        "ranAt": "2026-12-13T03:17:00Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "deriveTaskId builds its pattern from a prefix argument, the backlog prefix from backlog/config.yml task_prefix (default AISDLC), so gh-issue-N style ids never qualify.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 786,
+        "quote": "const body = `${escapeRegExp(prefix)}-\\\\d+(?:\\\\.\\\\d+)*`;"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "deriveTaskId doc comment: prefix from backlog/config.yml task_prefix, so issue-N / gh-issue-N style ids never qualify.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 778,
+        "quote": "prefix from `backlog/config.yml` (`task_prefix`, default `AISDLC`), so"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The backlog prefix in this repository is AISDLC.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/config.yml",
+        "line": 14,
+        "quote": "task_prefix: 'AISDLC'"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "With prefix AISDLC, deriveTaskId's branch pattern does not match ai-sdlc/gh-123 (GH-123 does not derive).",
+      "status": "checked",
+      "source": {
+        "command": "node -e 'console.log(new RegExp(\"^ai-sdlc/(AISDLC-\\\\d+(?:\\\\.\\\\d+)*)(?:-|$)\",\"i\").exec(\"ai-sdlc/gh-123\"))'",
+        "output": "null",
+        "ranAt": "2026-12-13T03:17:00Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0048 OQ-2 resolution: the tier signal is work-item sourceKind provenance; the policy declaration is read base-branch-only.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0048-per-repo-configurable-governance.md",
+        "line": 199,
+        "quote": "**Resolution (2026-09-07, full rubric): the tier signal is work-item `sourceKind`"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0048 OQ-2 resolution second line: policy declaration is read base-branch-only.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0048-per-repo-configurable-governance.md",
+        "line": 200,
+        "quote": "provenance; the policy declaration is read base-branch-only.** Industry research:"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0048 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0048"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The reconciler's branch pattern in reconcile.ts (taskIdFrom).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 254,
+        "quote": "const fromBranch = /^ai-sdlc\\/([a-z][a-z0-9]*-\\d+(?:\\.\\d+)*)/i.exec(branch ?? '');"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The reconciler's branch pattern matches neither ai-sdlc/gh-issue-12 nor ai-sdlc/jira-proj-123.",
+      "status": "checked",
+      "source": {
+        "command": "node -e 'const r=/^ai-sdlc\\/([a-z][a-z0-9]*-\\d+(?:\\.\\d+)*)/i;for(const s of [\"ai-sdlc/gh-issue-12\",\"ai-sdlc/jira-proj-123\"])console.log(s,r.exec(s))'",
+        "output": "ai-sdlc/gh-issue-12 null\nai-sdlc/jira-proj-123 null",
+        "ranAt": "2026-12-13T03:18:35Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Executor session names must match ^ai-sdlc-executor-[a-z0-9-]+$.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/validate.ts",
+        "line": 27,
+        "quote": "const SPAWN_NAME_PATTERN = /^ai-sdlc-executor-[a-z0-9-]+$/;"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "Executor names longer than 48 characters are refused.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/validate.ts",
+        "line": 40,
+        "quote": "if (!SPAWN_NAME_PATTERN.test(name) || name.length > 48) {"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "orchestrator/src/adapters.ts configures one prefix per tracker: backlog taskPrefix, Jira projectKey, Linear teamKey (GitHub null).",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 356,
+        "quote": "prefix: (cfg.projectKey as string) ?? null,"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "adapters.ts Linear route uses teamKey as prefix and builds a composite tracker from the backend routes.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 361,
+        "quote": "prefix: (cfg.teamKey as string) ?? null,"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "adapters.ts hands the per-tracker prefix routes to a composite issue tracker.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 378,
+        "quote": "return createCompositeIssueTracker({ backends });"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "No shared work-item id parser exists yet in pipeline-cli, orchestrator or plugin hooks (the only workItemRef hits are unrelated provenance helpers in orchestrator tessellation files, not a task-id parser).",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'parseWorkItem|parseWorkItemId|parseWorkItemRef|WorkItemReference|parseTrackerRef' pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks --include='*.ts' --include='*.mjs' --include='*.js'",
+        "output": "(no output; exit status 1)",
+        "ranAt": "2026-12-13T03:21:00Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "RFC-0065 Implementation Plan phase 1 is one work-item id parser replacing the hard-coded patterns.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 283,
+        "quote": "1. One work-item id parser; replace the hard-coded patterns (no behaviour change)."
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "RFC-0065 section 1: a work item is {source, key}; the written form and board id are OQ-1; bare PROJ-123 keeps meaning a backlog task.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 171,
+        "quote": "A work item is `{source, key}`. `source` is one of `backlog`, `github`, `jira`, `linear`;"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "RFC-0065 section 1 states a bare PROJ-123 keeps meaning a backlog task.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 173,
+        "quote": "the branch name are OQ-1. A bare `PROJ-123` keeps meaning a backlog task, so no existing"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "The operator direction records a typed issue reference {source, key}.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 136,
+        "quote": "upstream runs tracker issues natively. The answer scopes this RFC as: a typed issue"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "Today's GitHub issue id form is gh-issue-<n>.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 75,
+        "quote": "const taskId = `gh-issue-${issueNumber}`;"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "Atlassian's page 'Changing the project key format' (URL under adminjiraserver, the Jira Server administration documentation): the default key format is upper-case letters only, and an administrator can change it to allow digits and underscores.",
+      "status": "checked",
+      "source": {
+        "url": "https://confluence.atlassian.com/adminjiraserver/changing-the-project-key-format-938847081.html",
+        "readAt": "2026-12-13T03:20:00Z",
+        "quote": "By default, the Jira project key configuration requires two or more uppercase alphabetical characters; regular expression [A-Z][A-Z]+ ... [A-Z][A-Z_0-9]+: Any character from A to Z, 0 to 9 or the underscore character (as returned by WebFetch of the page)"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "Linear's own developer guide shows the form BLA-123; the pages read do not state the allowed characters of a team key.",
+      "status": "checked",
+      "source": {
+        "url": "https://linear.app/developers/graphql",
+        "readAt": "2026-12-13T03:20:00Z",
+        "quote": "The `id` provided can be either be the uuid returned by the creation query, or the shorthand id like `BLA-123` below."
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Adopters' tracker keys are made of upper-case letters and digits only.",
+      "status": "checked",
+      "restsOn": ["f25", "f26"],
+      "falsifiedBy": "An adopter whose Jira project keys contain an underscore (allowed by the admin pattern [A-Z][A-Z_0-9]+); the parser refuses such a key at enqueue, so that adopter cannot queue those issues until the id form is extended."
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The composite tracker routes an id to a backend by prefix match.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/composite-issue-tracker.ts",
+        "line": 39,
+        "quote": "if (b.prefix !== null && upper.startsWith(b.prefix.toUpperCase() + '-')) {"
+      }
+    }
+  ]
+}
