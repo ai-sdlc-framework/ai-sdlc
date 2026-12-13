@@ -192,10 +192,10 @@ describe('no-cd-remove rule (AISDLC-1549)', () => {
     assert.equal(countRuleRestatements(read(rel))['no-cd-remove'], 1);
   });
 
-  it('reaches the executor through the session-wide fixed prefix', () => {
+  it('stays out of the session-wide fixed prefix (the executor start-context budget)', () => {
     const { buildFixedPrefix } = require(join(pluginDir, 'hooks', 'lib', 'fixed-prefix.js'));
     const { controls } = buildFixedPrefix({});
-    assert.ok(controls.some((c) => /never `cd` inside a compound command/.test(c)));
+    assert.ok(!controls.some((c) => /never `cd` inside a compound command/.test(c)));
   });
 });
 

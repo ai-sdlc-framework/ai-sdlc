@@ -90,6 +90,7 @@ const PROMPT_RULES = [
     id: 'no-cd-remove',
     text: '**Removals without cd (AISDLC-1549):** run commands from the worktree with absolute paths or `git -C`/`pnpm --dir`; never `cd` inside a compound command that removes files (the executor permission hook denies it; instruction plus hook).',
     detect: /never `cd` inside a compound command/g,
+    promptOnly: true,
   },
   {
     id: 'executor-no-question',
