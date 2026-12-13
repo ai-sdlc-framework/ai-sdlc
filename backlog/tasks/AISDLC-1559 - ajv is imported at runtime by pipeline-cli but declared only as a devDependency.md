@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1559
 title: 'ajv is imported at runtime by pipeline-cli but declared only as a devDependency'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
