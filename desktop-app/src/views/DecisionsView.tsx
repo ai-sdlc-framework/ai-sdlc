@@ -14,26 +14,47 @@ type Rec = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
 const rec = (v: unknown): Rec => (typeof v === 'object' && v !== null ? (v as Rec) : {});
 
-interface LedgerEntry {
-  id: string;
-  kind: string | null;
-  claim: string;
-  status: string | null;
+function Evidence({ api, project, id }: ViewProps & { id: string }) {
+  const loaded = useLoaded(
+    () => api.call('decisions.evidence', { decisionId: id }, project),
+    [api, project, id],
+  );
+  return (
+    <LoadedBody loaded={loaded} what={`the evidence of ${id}`}>
+      {(ev) => {
+        if (ev.status === 'no-ledger') return <p>No evidence ledger is recorded.</p>;
+        if (ev.status === 'malformed') {
+          return (
+            <p role="alert">
+              The evidence ledger of {id} is malformed: {ev.message}
+            </p>
+          );
+        }
+        return (
+          <div>
+            <p data-testid={`evidence-result-${id}`}>
+              Evidence check: {ev.ok ? 'passed' : 'failed'}
+              {ev.researchedBy ? `, researched by ${ev.researchedBy}` : ''}
+            </p>
+            <ul aria-label={`Evidence ledger of ${id}`}>
+              {ev.claims.map((c) => (
+                <li key={c.id}>
+                  [{c.id}] {c.kind || 'entry'} ({c.result}): {c.claim}
+                  <SafeText text={`Source: ${sourceText(c.source)}`} />
+                  {c.failure && <SafeText text={`Failure: ${c.failure}`} />}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      }}
+    </LoadedBody>
+  );
 }
 
-/** The ledger entries a `decisions.show` answer carries, read defensively (the record is loose). */
-export function ledgerEntries(shown: Rec): LedgerEntry[] {
-  const entries = rec(shown.ledger).entries;
-  if (!Array.isArray(entries)) return [];
-  return entries.map((raw, i) => {
-    const e = rec(raw);
-    return {
-      id: str(e.id) ?? String(i),
-      kind: str(e.kind),
-      claim: str(e.claim) ?? '',
-      status: str(e.status),
-    };
-  });
+function sourceText(source: unknown): string {
+  if (source === null || source === undefined) return 'none';
+  return typeof source === 'string' ? source : JSON.stringify(source);
 }
 
 function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
@@ -48,7 +69,6 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
         const spec = rec(shown.decision.spec);
         const status = rec(shown.decision.status);
         const tier = str(status.escalationTier) ?? str(rec(spec.escalation).route);
-        const ledger = ledgerEntries(shown as unknown as Rec);
         return (
           <div>
             {str(spec.body) && <SafeText text={str(spec.body)!} />}
@@ -69,21 +89,7 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
               })}
             </ul>
             <h4>Evidence ledger</h4>
-            {ledger.length === 0 ? (
-              <p>
-                {shown.ledgerPath
-                  ? `A ledger is recorded at ${shown.ledgerPath}; the service did not send its entries.`
-                  : 'No evidence ledger is recorded.'}
-              </p>
-            ) : (
-              <ul aria-label={`Evidence ledger of ${id}`}>
-                {ledger.map((e) => (
-                  <li key={e.id}>
-                    [{e.id}] {e.kind ?? 'entry'} ({e.status ?? 'unchecked'}): {e.claim}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <Evidence api={api} project={project} id={id} />
           </div>
         );
       }}

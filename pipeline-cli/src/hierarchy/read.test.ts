@@ -20,6 +20,7 @@ import {
   MAX_PANE_TAIL_LINES,
   paginate,
   readBoardCounts,
+  readBoardItems,
   readHeldPrs,
   readPaneTail,
   readRoster,
@@ -305,6 +306,39 @@ describe('pane tail (AC5)', () => {
 describe('board counts and the gh guard', () => {
   it('counts an empty board without queue-order fields', () => {
     expect(readBoardCounts(target)).not.toHaveProperty('oldestQueued');
+  });
+});
+
+describe('board items', () => {
+  it('lists an empty board and creates no directory', () => {
+    const before = readdirSync(tmp);
+    expect(readBoardItems(target)).toEqual({ items: [], cursor: null, total: 0 });
+    expect(readdirSync(tmp)).toEqual(before);
+  });
+
+  it('lists each state, newest done first, and survives unreadable files', () => {
+    const put = (sub: string, name: string, body: string) => {
+      mkdirSync(path.join(board, sub), { recursive: true });
+      writeFileSync(path.join(board, sub, name), body);
+    };
+    put('inflight', 'AISDLC-2.dispatch.json', '{ not json');
+    put('done', 'AISDLC-3.verdict.json', '{ not json');
+    put('done', 'AISDLC-4.verdict.json', '[1]');
+    put('done', 'notes.txt', 'ignored');
+    put(
+      'queue',
+      'AISDLC-5.dispatch.json',
+      JSON.stringify({ taskId: 'AISDLC-5', spec: { taskFile: '../outside.md' } }),
+    );
+    const all = readBoardItems(target);
+    expect(all.items.map((i) => [i.taskId, i.state])).toEqual([
+      ['AISDLC-5', 'queued'],
+      ['AISDLC-2', 'inflight'],
+      expect.arrayContaining(['done']),
+      expect.arrayContaining(['done']),
+    ]);
+    expect(all.items[0]!.title).toBeUndefined();
+    expect(readBoardItems(target, { state: 'failed' }).total).toBe(0);
   });
 });
 

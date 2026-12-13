@@ -1,0 +1,246 @@
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type ControlClient, type ControlEvent } from '@ai-sdlc/control-contract';
+import { open } from './__test-helpers/client.js';
+import { createFixture, removeTmpDirs, snapshot, type Fixture } from './__test-helpers/fixture.js';
+import { startControlService, type ControlService } from './server.js';
+
+let fx: Fixture;
+let service: ControlService;
+let client: ControlClient;
+let close: () => void;
+const events: ControlEvent[] = [];
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean, ms = 5000): Promise<void> {
+  for (let waited = 0; !cond(); waited += 20) {
+    if (waited > ms) throw new Error('timed out');
+    await sleep(20);
+  }
+}
+
+function put(sub: string, name: string, body: unknown, ageSeconds = 0): void {
+  const file = path.join(fx.board, sub, name);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(body));
+  const at = new Date(Date.now() - ageSeconds * 1000);
+  utimesSync(file, at, at);
+}
+
+const manifest = (taskId: string, over: Record<string, unknown> = {}) => ({
+  schemaVersion: 'v1',
+  taskId,
+  branch: `ai-sdlc/${taskId}`,
+  worktree: `.worktrees/${taskId}`,
+  baseSha: 'abc',
+  workerKind: 'any',
+  dispatchedAt: '2026-12-13T00:00:00.000Z',
+  dispatchedBy: 'test',
+  spec: { taskFile: `backlog/tasks/${taskId} - task.md`, verifyCommands: [] },
+  ...over,
+});
+
+const verdict = (taskId: string, over: Record<string, unknown> = {}) => ({
+  schemaVersion: 'v1',
+  taskId,
+  outcome: 'success',
+  completedAt: '2026-12-13T00:00:00.000Z',
+  workerId: 'w',
+  ...over,
+});
+
+const ledger = (over: Record<string, unknown> = {}) => ({
+  schemaVersion: 1,
+  ref: 'DEC-0001',
+  draftSha256: 'a'.repeat(64),
+  researchedBy: 'Explore (sonnet)',
+  researchedAt: '2026-12-13T00:00:00.000Z',
+  entries: [
+    {
+      id: 'f1',
+      claim: 'The README names a project',
+      kind: 'fact',
+      status: 'checked',
+      source: { file: 'README.md', line: 1, quote: 'a project' },
+    },
+    {
+      id: 'f2',
+      claim: 'A quote that is not in the file',
+      kind: 'fact',
+      status: 'checked',
+      source: { file: 'README.md', line: 1, quote: 'not there at all' },
+    },
+  ],
+  ...over,
+});
+
+function putLedger(id: string, text: string): void {
+  const dir = path.join(fx.root, '.ai-sdlc', 'decisions', 'evidence');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, `${id}.json`), text);
+}
+
+beforeAll(async () => {
+  fx = createFixture();
+  mkdirSync(path.join(fx.root, 'backlog', 'tasks'), { recursive: true });
+  writeFileSync(
+    path.join(fx.root, 'backlog', 'tasks', 'AISDLC-20 - task.md'),
+    "---\nid: AISDLC-20\ntitle: 'A held task'\n---\n",
+  );
+  service = await startControlService({
+    projectRoot: fx.root,
+    port: 0,
+    tokenFile: fx.tokenFile,
+    home: fx.home,
+    debounceMs: 100,
+  });
+  const o = await open(service, { onEvent: (e) => events.push(e) });
+  close = () => o.ws.close();
+  client = o.client;
+  await client.connect();
+});
+afterAll(async () => {
+  close();
+  await service.close();
+  removeTmpDirs();
+});
+
+describe('decisions.evidence (AC1)', () => {
+  it('returns the claims, sources, results and overall result of a ledger', async () => {
+    putLedger('DEC-0001', JSON.stringify(ledger()));
+    const r = await client.call('decisions.evidence', { decisionId: 'DEC-0001' });
+    if (r.status !== 'ledger') throw new Error('expected a ledger');
+    expect(r.researchedBy).toBe('Explore (sonnet)');
+    expect(r.claims.map((c) => [c.id, c.kind, c.result])).toEqual([
+      ['f1', 'fact', 'passed'],
+      ['f2', 'fact', 'failed'],
+    ]);
+    expect(r.claims[0]!.source).toEqual({ file: 'README.md', line: 1, quote: 'a project' });
+    expect(r.ok).toBe(false);
+    expect(r.failures.length).toBeGreaterThan(0);
+  });
+
+  it('marks a claim passed when the checker finds nothing wrong with it', async () => {
+    putLedger('DEC-0001', JSON.stringify(ledger({ entries: [ledger().entries[0]] })));
+    const r = await client.call('decisions.evidence', { decisionId: 'DEC-0001' });
+    if (r.status !== 'ledger') throw new Error('expected a ledger');
+    const failed = r.failures.filter((f) => f.entry === 'f1');
+    expect(failed).toEqual([]);
+    expect(r.claims[0]).toMatchObject({ id: 'f1', result: 'passed' });
+  });
+
+  it('returns an explicit no-ledger result, not an error', async () => {
+    expect(await client.call('decisions.evidence', { decisionId: 'DEC-0002' })).toEqual({
+      status: 'no-ledger',
+      decisionId: 'DEC-0002',
+    });
+    expect(await client.call('decisions.evidence', { decisionId: '../../etc/passwd' })).toEqual({
+      status: 'no-ledger',
+      decisionId: '../../etc/passwd',
+    });
+  });
+
+  it('returns a typed error naming the decision for a malformed ledger', async () => {
+    putLedger('DEC-0003', '{ not json');
+    putLedger('DEC-0004', '[1,2]');
+    const a = await client.call('decisions.evidence', { decisionId: 'DEC-0003' });
+    expect(a).toMatchObject({ status: 'malformed', decisionId: 'DEC-0003' });
+    expect(a.status === 'malformed' && a.message).toContain('DEC-0003');
+    const b = await client.call('decisions.evidence', { decisionId: 'DEC-0004' });
+    expect(b).toMatchObject({ status: 'malformed', decisionId: 'DEC-0004' });
+  });
+
+  it('reports a ledger whose entries are not objects without crashing', async () => {
+    putLedger('DEC-0005', JSON.stringify({ entries: [1, { id: 'x' }] }));
+    const r = await client.call('decisions.evidence', { decisionId: 'DEC-0005' });
+    if (r.status !== 'ledger') throw new Error('expected a ledger');
+    expect(r.ok).toBe(false);
+    expect(r.claims).toHaveLength(2);
+    expect(r.claims[0]).toMatchObject({ id: '#1', result: 'failed' });
+  });
+});
+
+describe('hierarchy.boardItems (AC2, AC3, AC6)', () => {
+  it('lists queued, inflight, done and failed items with their fields, newest done first, paged', async () => {
+    put('queue', 'AISDLC-20.dispatch.json', manifest('AISDLC-20', { after: ['AISDLC-19'] }));
+    put('queue', 'AISDLC-21.dispatch.json', manifest('AISDLC-21'));
+    put('inflight', 'AISDLC-22.dispatch.json', manifest('AISDLC-22', { workerId: 'exec-1' }));
+    put('done', 'AISDLC-30.verdict.json', verdict('AISDLC-30', { prUrl: 'https://x/pull/1' }), 300);
+    put('done', 'AISDLC-31.verdict.json', verdict('AISDLC-31', { notes: 'ok' }), 100);
+    put('done', 'AISDLC-32.verdict.json', verdict('AISDLC-32'), 200);
+    put(
+      'failed',
+      'AISDLC-40.verdict.json',
+      verdict('AISDLC-40', { outcome: 'failed', notes: 'tests red', prUrl: 'https://x/pull/2' }),
+    );
+    put(
+      'failed',
+      'AISDLC-41.diagnostic.json',
+      verdict('AISDLC-41', { outcome: 'stale-worker' }),
+      50,
+    );
+
+    const all = await client.call('hierarchy.boardItems', {});
+    expect(all.total).toBe(8);
+    const byId = new Map(all.items.map((i) => [i.taskId, i]));
+    expect(byId.get('AISDLC-20')).toMatchObject({
+      state: 'queued',
+      title: 'A held task',
+      held: true,
+      waitsOn: ['AISDLC-19'],
+    });
+    expect(byId.get('AISDLC-20')!.heldReason).toBeTruthy();
+    expect(byId.get('AISDLC-21')!.held).toBeUndefined();
+    expect(byId.get('AISDLC-22')).toMatchObject({ state: 'inflight', executor: 'exec-1' });
+    expect(byId.get('AISDLC-40')).toMatchObject({
+      state: 'failed',
+      outcome: 'failed',
+      notes: 'tests red',
+      prUrl: 'https://x/pull/2',
+    });
+
+    const done = await client.call('hierarchy.boardItems', { state: 'done' });
+    expect(done.items.map((i) => i.taskId)).toEqual(['AISDLC-31', 'AISDLC-32', 'AISDLC-30']);
+    expect(done.items[0]).toMatchObject({ notes: 'ok' });
+
+    const first = await client.call('hierarchy.boardItems', { state: 'done', limit: 2 });
+    expect(first.items.map((i) => i.taskId)).toEqual(['AISDLC-31', 'AISDLC-32']);
+    expect(first.cursor).toBe('2');
+    const second = await client.call('hierarchy.boardItems', {
+      state: 'done',
+      limit: 2,
+      cursor: first.cursor!,
+    });
+    expect(second.items.map((i) => i.taskId)).toEqual(['AISDLC-30']);
+    expect(second.cursor).toBeNull();
+
+    const failed = await client.call('hierarchy.boardItems', { state: 'failed' });
+    expect(failed.items.map((i) => i.taskId)).toEqual(['AISDLC-40', 'AISDLC-41']);
+  });
+
+  it('shows a blocked manifest as a held queued item with its reason', async () => {
+    put('blocked', 'AISDLC-50.dispatch.json', manifest('AISDLC-50', { blockedBy: 'DEC-0100' }));
+    const r = await client.call('hierarchy.boardItems', { state: 'queued' });
+    const item = r.items.find((i) => i.taskId === 'AISDLC-50');
+    expect(item).toMatchObject({ state: 'queued', held: true });
+    expect(item!.heldReason).toContain('DEC-0100');
+  });
+
+  it('sends a change to the board directory as an event, and the list read after it shows it', async () => {
+    const before = events.length;
+    put('done', 'AISDLC-60.verdict.json', verdict('AISDLC-60'), -60);
+    await until(() => events.length > before);
+    expect(events.slice(before).some((e) => e.source === 'board')).toBe(true);
+    const r = await client.call('hierarchy.boardItems', { state: 'done', limit: 1 });
+    expect(r.items[0]!.taskId).toBe('AISDLC-60');
+  });
+
+  it('writes no file for either call', async () => {
+    const before = snapshot(fx.root);
+    await client.call('hierarchy.boardItems', {});
+    await client.call('decisions.evidence', { decisionId: 'DEC-0001' });
+    await client.call('decisions.evidence', { decisionId: 'DEC-0003' });
+    expect(snapshot(fx.root)).toEqual(before);
+  });
+});

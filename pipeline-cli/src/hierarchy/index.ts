@@ -390,11 +390,15 @@ export {
 // RFC-0066 phase 1 (AISDLC-1554): the read seam, also published as `@ai-sdlc/pipeline-cli/hierarchy`.
 export {
   readBoardCounts,
+  readBoardItems,
   readHeldPrs,
   readPaneTail,
   readRoster as readRosterPage,
   readSessionStatus,
   readWatchdogSummary,
+  type BoardItem,
+  type BoardItemState,
+  type BoardItemsOptions,
   type Page,
   type PageOptions,
   type ReadTarget,

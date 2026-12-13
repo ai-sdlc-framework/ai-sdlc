@@ -535,6 +535,96 @@ export function showDecision(opts: {
   };
 }
 
+/** One checked claim of an evidence ledger, as the read serves it. */
+export interface EvidenceClaim {
+  id: string;
+  kind: string;
+  claim: string;
+  /** What the claim rests on: the source of a fact, or what a dependency needs. */
+  source: unknown;
+  /** `passed` when the checker found nothing wrong with the entry, else `failed`. */
+  result: 'passed' | 'failed';
+  /** Why the entry failed, when it did. */
+  failure?: string;
+}
+
+export type DecisionEvidenceResult =
+  | {
+      status: 'ledger';
+      decisionId: string;
+      /** The overall check result: true when every entry passed. */
+      ok: boolean;
+      researchedBy?: string;
+      researchedAt?: string;
+      claims: EvidenceClaim[];
+      failures: { entry: string; reason: string }[];
+    }
+  | { status: 'no-ledger'; decisionId: string }
+  | { status: 'malformed'; decisionId: string; message: string };
+
+const DECISION_ID_RE = /^DEC-\d{4,}$/;
+
+/**
+ * The parsed content of a decision's evidence ledger with its check result (RFC-0066). A decision
+ * with no ledger is `no-ledger`; an unreadable or unparsable one is `malformed`, naming the
+ * decision. Reads one file under the project root and writes nothing.
+ */
+export function showDecisionEvidence(opts: {
+  projectRoot: string;
+  decisionId: string;
+}): DecisionEvidenceResult {
+  const { decisionId } = opts;
+  if (!DECISION_ID_RE.test(decisionId)) return { status: 'no-ledger', decisionId };
+  const file = joinPath(opts.projectRoot, decisionLedgerRel(decisionId));
+  if (!existsSync(file)) return { status: 'no-ledger', decisionId };
+  let text: string;
+  let parsed: unknown;
+  try {
+    text = readFileSync(file, 'utf8');
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return {
+      status: 'malformed',
+      decisionId,
+      message: `evidence ledger of ${decisionId} cannot be read: ${(e as Error).message}`,
+    };
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return {
+      status: 'malformed',
+      decisionId,
+      message: `evidence ledger of ${decisionId} is not a JSON object`,
+    };
+  }
+  const ledger = parsed as Record<string, unknown>;
+  const checked = checkLedgerText(text, { repoRoot: opts.projectRoot });
+  const failureOf = new Map<string, string>();
+  for (const f of checked.failures) if (!failureOf.has(f.entry)) failureOf.set(f.entry, f.reason);
+  const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
+  const claims = entries.map((raw, i): EvidenceClaim => {
+    const e = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+    const id = typeof e.id === 'string' && e.id.length > 0 ? e.id : `#${i + 1}`;
+    const failure = failureOf.get(id);
+    return {
+      id,
+      kind: typeof e.kind === 'string' ? e.kind : '',
+      claim: typeof e.claim === 'string' ? e.claim : '',
+      source: e.source ?? e.what ?? null,
+      result: failure === undefined ? 'passed' : 'failed',
+      ...(failure !== undefined ? { failure } : {}),
+    };
+  });
+  return {
+    status: 'ledger',
+    decisionId,
+    ok: checked.ok,
+    ...(typeof ledger.researchedBy === 'string' ? { researchedBy: ledger.researchedBy } : {}),
+    ...(typeof ledger.researchedAt === 'string' ? { researchedAt: ledger.researchedAt } : {}),
+    claims,
+    failures: checked.failures,
+  };
+}
+
 // ── Interactive prompt helper ────────────────────────────────────────────────
 
 /**

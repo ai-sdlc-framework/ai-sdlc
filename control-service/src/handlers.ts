@@ -5,6 +5,7 @@ import type { CallName, calls } from '@ai-sdlc/control-contract';
 export type ProjectCallName = Exclude<CallName, 'projects.list'>;
 import {
   readBoardCounts,
+  readBoardItems,
   readHeldPrs,
   readPaneTail,
   readRoster,
@@ -12,7 +13,11 @@ import {
   readWatchdogSummary,
   type ReadTarget,
 } from '@ai-sdlc/pipeline-cli/hierarchy';
-import { listDecisionsPage, showDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
+import {
+  listDecisionsPage,
+  showDecision,
+  showDecisionEvidence,
+} from '@ai-sdlc/pipeline-cli/decisions-read';
 import { knowledgeGraph, knowledgeQuery, knowledgeRelated } from '@ai-sdlc/pipeline-cli/knowledge';
 import { listBacklogTasks, showBacklogTask } from '@ai-sdlc/pipeline-cli/backlog';
 import {
@@ -58,6 +63,7 @@ export const handlers: Handlers = {
   'hierarchy.roster': (p, ctx) => readRoster(target(ctx), p),
   'hierarchy.status': (p, ctx) => readSessionStatus(target(ctx), p, ctx.run),
   'hierarchy.boardCounts': (_p, ctx) => readBoardCounts(target(ctx)),
+  'hierarchy.boardItems': (p, ctx) => readBoardItems(target(ctx), p),
   'hierarchy.heldPrs': (p, ctx) => readHeldPrs(target(ctx), p),
   'hierarchy.watchdog': (_p, ctx) => ({ report: readWatchdogSummary(target(ctx)) ?? null }),
   'hierarchy.paneTail': (p, ctx) => ({
@@ -67,6 +73,9 @@ export const handlers: Handlers = {
   'decisions.list': (p, ctx) => listDecisionsPage({ projectRoot: ctx.projectRoot, ...p }),
   'decisions.show': (p, ctx) =>
     showDecision({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
+
+  'decisions.evidence': (p, ctx) =>
+    showDecisionEvidence({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
 
   'knowledge.query': (p, ctx) => knowledgeQuery(ctx.projectRoot, p),
   'knowledge.related': (p, ctx) => {
