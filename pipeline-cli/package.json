@@ -134,6 +134,10 @@
       "types": "./dist/decisions/index.d.ts",
       "import": "./dist/decisions/index.js"
     },
+    "./decisions-read": {
+      "types": "./dist/cli/decisions.d.ts",
+      "import": "./dist/cli/decisions.js"
+    },
     "./orchestrator": {
       "types": "./dist/orchestrator/index.d.ts",
       "import": "./dist/orchestrator/index.js"

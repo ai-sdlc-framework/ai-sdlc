@@ -1,0 +1,32 @@
+# @ai-sdlc/control-service
+
+The local control service of RFC-0066, first version: a Node process that serves the read calls of
+`@ai-sdlc/pipeline-cli` (`./hierarchy`, `./decisions-read`, `./knowledge`, `./backlog`,
+`./worktrees`, `./rfcs`, `./memory`) and change events for **one project**, over one WebSocket
+connection per client. The contract is in `@ai-sdlc/control-contract`. The package is private until
+AISDLC-1574. It adds no call that changes state, and it holds no state of its own.
+
+```
+ai-sdlc-control-service --project <root> [--port <n>] [--token-file <path>]
+```
+
+## Access rules
+
+- It listens on `127.0.0.1` only.
+- At each start it generates a new token and writes it to `control-service.token` in
+  `$XDG_CONFIG_HOME/ai-sdlc` (or `~/.config/ai-sdlc`), the directory 0700 and the file 0600.
+- A request is refused with 403 unless its Host header is `127.0.0.1:<port>`, then with 401 unless it
+  presents the token (`Authorization: Bearer <token>`, or the subprotocol entry `token.<token>`); the
+  comparison is constant-time. Both checks run before the connection is upgraded and before any call
+  is read.
+- There is no one-time link, no cookie and no route that needs no token: a plain HTTP request that
+  passes the gate is answered 426.
+- A request frame is at most 64 KiB; a response frame at most 8 MiB, else `response-too-large`.
+
+## Events
+
+The service watches `.ai-sdlc/dispatch` (the board), `.ai-sdlc/_decisions` (the decision event log)
+and `artifacts/_orchestrator` (the orchestrator event files; `$ARTIFACTS_DIR` replaces `artifacts`).
+A burst of changes under one source becomes one event: `{ type: 'changed', project, seq, source }`.
+The event names where something changed and carries nothing else; a client re-reads through the
+calls. A client whose socket is full misses events, and the gap in `seq` tells it to re-read.

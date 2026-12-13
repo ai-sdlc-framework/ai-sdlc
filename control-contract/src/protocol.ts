@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { calls, type CallName } from './calls.js';
+import { controlEvent } from './events.js';
+
+/** The error codes a response can carry. */
+export const ERROR_CODES = [
+  'bad-request',
+  'unknown-call',
+  'invalid-params',
+  'failed',
+  'response-too-large',
+] as const;
+export type ErrorCode = (typeof ERROR_CODES)[number];
+
+/** A request frame: one call by name with its parameters. */
+export const requestFrame = z.object({
+  kind: z.literal('request'),
+  id: z.union([z.string().max(128), z.number().int()]),
+  call: z.string().max(128),
+  params: z.unknown().optional(),
+});
+export type RequestFrame = z.infer<typeof requestFrame>;
+
+const responseOk = z.object({
+  kind: z.literal('response'),
+  id: z.union([z.string(), z.number()]),
+  ok: z.literal(true),
+  result: z.unknown(),
+});
+
+const responseError = z.object({
+  kind: z.literal('response'),
+  id: z.union([z.string(), z.number(), z.null()]),
+  ok: z.literal(false),
+  error: z.object({ code: z.enum(ERROR_CODES), message: z.string() }),
+});
+
+const eventFrame = z.object({ kind: z.literal('event'), event: controlEvent });
+
+/** Every frame the service sends. A result is checked against the call's schema by the client. */
+export const serverFrame = z.union([responseOk, responseError, eventFrame]);
+export type ServerFrame = z.infer<typeof serverFrame>;
+
+/** Build a request frame for a call. */
+export function requestFor<N extends CallName>(
+  id: string | number,
+  call: N,
+  params: z.input<(typeof calls)[N]['request']>,
+): RequestFrame {
+  return { kind: 'request', id, call, params };
+}

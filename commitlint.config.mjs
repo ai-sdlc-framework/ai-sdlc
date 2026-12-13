@@ -20,6 +20,8 @@ export default {
         'spec',
         'docs',
         'pipeline-cli',
+        'control-contract',
+        'control-service',
         'hooks',
         'plugin',
       ],
