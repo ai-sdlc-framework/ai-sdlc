@@ -446,6 +446,16 @@ jobs:
           rustup default stable
       - name: Build the unsigned Tauri app
         run: pnpm --filter @ai-sdlc/desktop-app tauri:build
+      # AISDLC-1590: the release.yml macOS bundle step, run per PR so a broken bundle
+      # configuration fails here and not on release day. Verifies the ad-hoc signature.
+      - name: Bundle the macOS dmg and verify the ad-hoc signature
+        run: |
+          set -euo pipefail
+          pnpm --filter @ai-sdlc/desktop-app tauri build --bundles dmg
+          B=desktop-app/src-tauri/target/release/bundle
+          ls -l "$B"/dmg/*.dmg
+          codesign -dv --verbose=4 "$B"/macos/AI-SDLC.app 2>&1 | grep -E "Signature=adhoc|flags="
+          codesign -dv "$B"/macos/AI-SDLC.app 2>&1 | grep -q "Signature=adhoc"
       - name: Test the Rust core
         run: cargo test --manifest-path desktop-app/src-tauri/Cargo.toml
 
