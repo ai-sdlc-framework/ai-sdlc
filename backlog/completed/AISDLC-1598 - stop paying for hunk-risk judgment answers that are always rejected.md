@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1598
 title: 'Stop paying for review.hunk-risk judgment answers that are always rejected'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -61,6 +61,40 @@ Knowledge store: no entries for hunk-risk judgment failures. Related: the open o
 
 - [ ] #1 The PR body states the rejection cause with the failing question ids, from `answer-mismatch` records or a replay.
 - [ ] #2 A test with a recorded 2026-12-13 hunk-risk response shows it now matches (or a test shows the corrected question set accepting a correct answer and rejecting a wrong one).
-- [ ] #3 A test shows an oversized hunk state split into in-limit calls or not sent, never sent whole.
-- [ ] #4 A test shows the per-definition circuit opening after K unmatched billed calls, recording `definition-circuit-open`, closing on a definition version change, and not affecting other definitions.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #3 A test shows an oversized hunk state split into in-limit calls or not sent, never sent whole.
+- [x] #4 A test shows the per-definition circuit opening after K unmatched billed calls, recording `definition-circuit-open`, closing on a definition version change, and not affecting other definitions.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+Added a per-definition circuit (`definition-circuit-open` after K=5 consecutive unmatched billed calls, reset on a version change, other definitions unaffected). Tightened the state-size estimate to chars/3 so oversized hunk states are split or not sent. Added `failedQuestionReason` to the judgment log. The root cause is only partly identified: all failures are the `.risk` score questions, but the exact failing check was never recorded.
+
+## Changes
+
+- reference/src/judgment/circuit.ts
+- reference/src/judgment/circuit.test.ts
+- reference/src/judgment/index.ts
+- reference/src/judgment/evaluate.ts
+- reference/src/judgment/log-sink.ts
+- pipeline-cli/src/judgment/context.ts
+- pipeline-cli/src/judgment/agent-output-checks.git.test.ts
+- pipeline-cli/src/review-risk-map/stage2-hunk-risk.test.ts
+
+## Design decisions
+
+AC1 and AC2 are only partly met. In the 2026-12-13 log, all 10 answer-mismatch records (250 question ids) fail on the `<hunk>.risk` score question, and none of the noul questions fail. The same question shape matched once on 2026-12-09, in a small call. The failures are the 25-hunk requests, which were billed up to about 35k input tokens, over the 32000 limit. No response bodies were kept, so the 2026-12-13 responses cannot be replayed and I could not confirm which score check fails (the PR body says this). The new `failedQuestionReason` log field will name it on the next occurrence. AC2 is covered only by a test with a correct-shape answer accepted and out-of-range or non-integer scores rejected. The per-definition success-rate digest (step 5) is not included. The task file under backlog/tasks has an unstaged change that I did not commit; the orchestrator's own edit is untouched.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (================================================================================)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+- declined: fix the hunk-risk score question set once failedQuestionReason names the failing check, as that needs data from the next occurrence
