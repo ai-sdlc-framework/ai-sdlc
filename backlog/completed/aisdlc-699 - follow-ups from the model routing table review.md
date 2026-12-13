@@ -16,7 +16,6 @@ references:
   - orchestrator/src/compliance/loader.ts
   - orchestrator/src/validate-config.ts
   - orchestrator/src/config.ts
-  - pipeline-cli/src/tui/config-browser/reference-validator.ts
   - pipeline-cli/src/routing/load-table.ts
   - reference/src/core/usage-config-schema.test.ts
 priority: medium

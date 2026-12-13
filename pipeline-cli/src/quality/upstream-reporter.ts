@@ -26,7 +26,7 @@
  * Composes with the RFC-0024 capture-then-submit lifecycle pattern: this
  * is "submit upstream" instead of "submit team-internal".
  *
- * @module tui/analytics/upstream-reporter
+ * @module quality/upstream-reporter
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -226,7 +226,7 @@ export function relatedPathsForSubclass(subclass: string): string {
       '- `_quality/baselines/` (perf baseline corpus)',
     ],
     'framework-determinism-violated': [
-      '- `pipeline-cli/src/tui/analytics/determinism-detector.ts`',
+      '- `_quality/determinism/` (determinism baselines)',
       '- `_quality/determinism/<task-id>.json` (stored baseline)',
     ],
     'framework-gate-faulty': [

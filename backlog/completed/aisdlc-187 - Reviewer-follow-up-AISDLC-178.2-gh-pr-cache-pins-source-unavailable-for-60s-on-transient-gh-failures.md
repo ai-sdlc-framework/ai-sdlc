@@ -13,8 +13,6 @@ labels:
   - reviewer-finding
 dependencies: []
 references:
-  - pipeline-cli/src/tui/sources/gh-pr-cache.ts
-  - pipeline-cli/src/tui/sources/gh-pr-cache.test.ts
 priority: low
 ---
 

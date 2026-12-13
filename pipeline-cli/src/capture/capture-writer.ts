@@ -6,8 +6,7 @@
  * field is populated at write time and future triage actions produce new
  * audit entries via `writeCaptureTriageUpdate`.
  *
- * The `.jsonl` extension is used for compatibility with the corpus aggregator
- * (`cli-tui-corpus`), even though each file contains exactly one JSON line.
+ * The `.jsonl` extension is used for compatibility with the corpus readers, even though each file contains exactly one JSON line.
  *
  * @module capture/capture-writer
  */

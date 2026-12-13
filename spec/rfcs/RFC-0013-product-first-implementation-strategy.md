@@ -945,7 +945,8 @@ This ensures the Community edition is genuinely useful for teams that already ha
 > enterprise when it is collaborative across a team, or when it needs server-side resources
 > that cost money. Under it the single-operator local desktop app of RFC-0066 is open source
 > (DEC-0488). No row of this table is changed by RFC-0066 (DEC-0483); the "Web dashboard" row
-> describes the team dashboard with trends and reports.
+> describes the team dashboard with trends and reports. The "TUI dashboard" row is
+> historical: the terminal dashboard is removed by RFC-0066 (AISDLC-1569) and no tier row is rewritten.
 
 ### SDK Roles in the Orchestrator Model
 

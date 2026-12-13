@@ -58,7 +58,7 @@ const scan = (root, opts = {}) =>
 describe('isCandidate', () => {
   it('accepts ordinary source modules', () => {
     assert.equal(isCandidate('src/policy/design-ci.ts'), true);
-    assert.equal(isCandidate('src/tui/app.tsx'), true);
+    assert.equal(isCandidate('src/ui/app.tsx'), true);
   });
 
   it('excludes tests — they are consumers, not the consumed', () => {

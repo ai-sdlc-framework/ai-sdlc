@@ -13,8 +13,6 @@ labels:
 dependencies: []
 priority: medium
 references:
-  - pipeline-cli/src/tui/app.tsx
-  - pipeline-cli/src/tui/index.ts
 ---
 
 ## Description

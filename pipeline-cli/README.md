@@ -71,8 +71,6 @@ cli-orchestrator.mjs            # RFC-0015 autonomous orchestrator
 cli-orchestrator-corpus.mjs     # AISDLC-178.7 orchestrator soak aggregator
 cli-pr-unstick.mjs              # PR queue rescue helper
 cli-task-complete.mjs           # AISDLC-203 atomic task lifecycle
-cli-tui.mjs                     # RFC-0023 operator TUI
-cli-tui-corpus.mjs              # AISDLC-178.7 TUI soak aggregator
 ```
 
 AISDLC-245.4 will update the slash command bodies to use this resolution path

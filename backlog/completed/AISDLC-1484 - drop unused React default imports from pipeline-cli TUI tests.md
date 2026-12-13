@@ -9,18 +9,6 @@ labels:
   - bug
 dependencies: []
 references:
-  - pipeline-cli/src/tui/__test-helpers/pane-width-snapshot.test.tsx
-  - pipeline-cli/src/tui/app.test.tsx
-  - pipeline-cli/src/tui/config-browser/pane.test.tsx
-  - pipeline-cli/src/tui/critical-path/pane.test.tsx
-  - pipeline-cli/src/tui/decisions-pending/pane.test.tsx
-  - pipeline-cli/src/tui/modes/deps-full.test.tsx
-  - pipeline-cli/src/tui/modes/help.test.tsx
-  - pipeline-cli/src/tui/modes/router.integration.test.tsx
-  - pipeline-cli/src/tui/panes/analytics.test.tsx
-  - pipeline-cli/src/tui/panes/blockers.test.tsx
-  - pipeline-cli/src/tui/panes/usage.test.tsx
-  - pipeline-cli/src/tui/prs/pane.test.tsx
 ---
 
 ## Description

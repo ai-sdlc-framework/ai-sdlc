@@ -12,10 +12,6 @@ labels:
 dependencies: []
 priority: medium
 references:
-  - pipeline-cli/src/tui/prs/pane.tsx
-  - pipeline-cli/src/tui/critical-path/pane.tsx
-  - pipeline-cli/src/tui/panes/blockers.tsx
-  - pipeline-cli/src/tui/__test-helpers/no-fixed-dividers.test.ts
 ---
 
 ## Description

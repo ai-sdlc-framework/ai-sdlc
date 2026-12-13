@@ -12,8 +12,6 @@ labels:
 dependencies: []
 references:
   - eslint.config.mjs
-  - pipeline-cli/src/usage/pane-data.ts
-  - pipeline-cli/src/tui/panes/usage.test.tsx
   - ai-sdlc-plugin/agents/test-reviewer.md
   - .ai-sdlc/review-policy.md
   - docs/audits/2026-10-09-clock-dependent-test-red-main-rca.md

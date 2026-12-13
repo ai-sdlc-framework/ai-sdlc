@@ -11,8 +11,6 @@ labels:
   - rfc-0050
 dependencies: []
 references:
-  - pipeline-cli/src/tui/panes/usage.test.tsx
-  - pipeline-cli/src/tui/panes/usage.tsx
   - reference/src/usage/store.ts
 priority: high
 dispatchable: true

@@ -13,8 +13,6 @@ dependencies:
   - AISDLC-254
 priority: medium
 references:
-  - pipeline-cli/src/tui/
-  - pipeline-cli/src/tui/__test-helpers/no-fixed-dividers.test.ts
 ---
 
 ## Description

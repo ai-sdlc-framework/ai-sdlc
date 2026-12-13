@@ -37,4 +37,3 @@ The table is read from the base branch only. A pull request cannot route its own
 ## Where to go next
 
 - [Session hierarchy](./session-hierarchy.md) uses per-role usage from the ledger to size the executor pool.
-- [Operator TUI](./operator-tui.md) has a usage pane with the window view and top consumers.

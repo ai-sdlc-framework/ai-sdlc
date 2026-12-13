@@ -102,19 +102,19 @@ flaky.
 ## PR #550 (AISDLC-302) Coverage hang bisect notes
 
 PR #550 (`feat(orchestrator): RFC-0025 refit phase 1`) added 5 new test files
-under `pipeline-cli/src/tui/analytics/` and `pipeline-cli/src/cli/`. Its
+under `pipeline-cli/src/quality/` and `pipeline-cli/src/cli/`. Its
 Coverage CI job hangs 60+ minutes on every retrigger while the tests pass in
 <1s locally.
 
 Suspect order (most likely first):
 
-1. `pipeline-cli/src/tui/analytics/quality-router.test.ts` — writes JSONL and
+1. `pipeline-cli/src/quality/quality-router.test.ts` — writes JSONL and
    backlog task files; most FS operations.
-2. `pipeline-cli/src/tui/analytics/quality-metrics.test.ts` — uses `utimesSync`
+2. `pipeline-cli/src/quality/quality-metrics.test.ts` — uses `utimesSync`
    for deterministic mtimes; possible V8 coverage instrumentation stall.
-3. `pipeline-cli/src/tui/analytics/quality-classifier.test.ts` — pure functions;
+3. `pipeline-cli/src/quality/quality-classifier.test.ts` — pure functions;
    least likely.
-4. `pipeline-cli/src/tui/analytics/determinism-detector.test.ts` (if present)
+4. `pipeline-cli/src/quality/determinism-detector.test.ts` (if present)
 5. `pipeline-cli/src/cli/quality-corpus.test.ts`
 
 To bisect: in the PR #550 branch, rename one test file at a time to

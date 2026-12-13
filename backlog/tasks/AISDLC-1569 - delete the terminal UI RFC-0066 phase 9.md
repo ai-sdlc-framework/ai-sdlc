@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1569
 title: 'delete the terminal UI (RFC-0066 phase 9)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -14,8 +14,6 @@ dependencies:
   - AISDLC-1558
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
-  - pipeline-cli/bin/cli-tui.mjs
-  - pipeline-cli/bin/cli-tui-corpus.mjs
   - pipeline-cli/package.json
   - docs/concepts/operator-tui.md
 priority: low

@@ -13,8 +13,6 @@ dependencies: []
 references:
   - spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md
   - spec/rfcs/RFC-0035-decision-catalog-operator-routing.md
-  - pipeline-cli/src/tui/blockers/detector.ts
-  - pipeline-cli/src/tui/corpus/aggregate.ts
 priority: medium
 ---
 

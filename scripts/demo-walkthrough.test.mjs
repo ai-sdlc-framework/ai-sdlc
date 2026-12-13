@@ -82,13 +82,7 @@ test('every shot-list command exists on main', () => {
 });
 
 test('walkthrough names the north-star features and the spawner', () => {
-  for (const s of [
-    'Session hierarchy',
-    'Operator TUI',
-    'Context-meter mod',
-    'real spawner',
-    '15',
-  ]) {
+  for (const s of ['Session hierarchy', 'Status view', 'Context-meter mod', 'real spawner', '15']) {
     assert.ok(doc.includes(s), s);
   }
 });
