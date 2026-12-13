@@ -984,6 +984,32 @@ AISDLC-1107's typed path (wait for the pane prompt, type `/clear`, type `/ai-sdl
 `restart`) is deleted, and so is `--settle-ms`; no `ExecutorContextCleared` event is emitted any more. The
 `clear.handshakeCeilingMs` key in `.ai-sdlc/pr-lifecycle.yaml` is still parsed and nothing acts on it.
 
+### The tick log and the one tick record (AISDLC-1577)
+
+**Tick log.** Every `cli-hierarchy tick` appends one line to `<board>/tick-log.jsonl`: `startedAt`, `durationMs`, `exitCode` and `steps`, the milliseconds of each step (`parentUpkeep`, `listPrs`, `listAllPrs`, `markReady`, `landEligible`, `reconcileNow`). A `tick-running.json` marker names the step in flight. A tick the host aborted never clears it, so the next tick appends an `aborted` line with `failedStep` naming the step that was running. A failed tick's line also carries `failedStep`. The worktree sweep and parent upkeep lines go to this log as `upkeep` lines: the tick's stdout holds its JSON result only, one line.
+
+**One record.** The dispatch module reports each failed tick to `cli-hierarchy tick-failure --cause <json>`. The cause holds the one-line message, the full stderr, the last 2,000 characters of stdout, the stdout line the JSON parse failed on (when the process exited 0 without a result), the duration and how it ended. Failures update `<board>/tick-failures.json`; the third in a row opens one `escalations/TICK-<ms>.json` (and tells the planner once), and each later failure updates that file in place (`tickFailures`: `count`, `firstAt`, `lastAt`, `lastCause`). Fewer than three failures are logged, not escalated. The first successful tick writes the `.answered` marker beside the record with the reason `ticks recovered at <time> after <n> failures` and starts the count over. A tick failure no longer writes a file per failure.
+
+**One-off close.** `cli-hierarchy close-tick-files` marks every unanswered `TICK-*.json` in `escalations/` answered, only when the latest line of the tick log is a tick that succeeded. It deletes nothing and prints `{"closed": <n>}`.
+
+### `tick-failure`
+
+Record one failed tick in the one open tick record (AISDLC-1577). The dispatch hooks module calls it; see above.
+
+```bash
+cli-hierarchy tick-failure --cause '{"message":"...","stderr":"...","stdoutTail":"..."}'
+```
+
+Prints `{"count": <n>, "opened": <bool>, "file": <path>}`; `file` appears once the record is open (the third failure in a row). Exit 2 without a cause that has a `message`.
+
+### `close-tick-files`
+
+The one-off pass over old `TICK-*` escalation files (AISDLC-1577), described above.
+
+```bash
+cli-hierarchy close-tick-files
+```
+
 ### `escalation-file`
 
 Writes `<board-dir>/escalations/<task-id>-<epoch-ms>.json` for the planner: the task's failure record

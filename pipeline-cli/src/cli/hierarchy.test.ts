@@ -1465,6 +1465,52 @@ describe('clear, tick and route-decision', () => {
     expect(logs.filter((l) => l.includes('plugin scripts not found'))).toHaveLength(1);
   });
 
+  it('a tick with a worktree in the parent prints one JSON line and logs its step timings (AISDLC-1577)', async () => {
+    seedBoardWithBrief();
+    fs.mkdirSync(path.join(tmp, '.worktrees', 'aisdlc-1542'), { recursive: true });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const before = logs.length;
+      const code = await runHierarchyCli(
+        ['tick', '--worker', 'operator-dispatch', '--work-dir', tmp],
+        overrides({ env: {} }),
+        { ...dispatchCaller, lease, operational: new Set<string>(), enqueue: () => [] },
+      );
+      expect(code).toBe(0);
+      const mine = logs.slice(before).filter((l) => !l.includes('plugin scripts not found'));
+      expect(mine).toHaveLength(1);
+      expect(() => JSON.parse(mine[0] as string)).not.toThrow();
+      expect(info).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      info.mockRestore();
+      warn.mockRestore();
+    }
+    const lines = fs
+      .readFileSync(path.join(tmp, 'dispatch', 'tick-log.jsonl'), 'utf-8')
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
+    const tickLine = lines.find((l) => l.event === 'tick');
+    expect(tickLine).toMatchObject({ exitCode: 0 });
+    expect(Object.keys(tickLine.steps)).toEqual(
+      expect.arrayContaining(['parentUpkeep', 'listPrs', 'listAllPrs', 'reconcileNow']),
+    );
+    expect(fs.existsSync(path.join(tmp, 'dispatch', 'tick-running.json'))).toBe(false);
+  });
+
+  it('tick-failure and close-tick-files are commands (AISDLC-1577)', async () => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    expect(await runHierarchyCli(['tick-failure'], overrides())).toBe(2);
+    expect(await runHierarchyCli(['tick-failure', '--cause', '{"x":1}'], overrides())).toBe(2);
+    const cause = JSON.stringify({ message: 'boom', stderr: '', stdoutTail: '' });
+    expect(await runHierarchyCli(['tick-failure', '--cause', cause], overrides())).toBe(0);
+    expect(JSON.parse(logs.at(-1) as string)).toMatchObject({ count: 1, opened: false });
+    expect(await runHierarchyCli(['close-tick-files'], overrides())).toBe(0);
+    expect(JSON.parse(logs.at(-1) as string)).toMatchObject({ closed: 0 });
+  });
+
   it('tick --by scheduler is skipped while the host is alive', async () => {
     seedBoardWithBrief();
     fs.writeFileSync(
