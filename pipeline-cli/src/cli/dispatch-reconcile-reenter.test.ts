@@ -152,12 +152,12 @@ describe('reconciler re-entry from the host (AISDLC-1453)', () => {
     expect(calls).toContainEqual(['gh', 'pr', 'update-branch', String(PR), '--rebase']);
   });
 
-  it('AC4: replay of #3097, a DIRTY head ec0e950b goes behind-or-dirty to land-prep and queues the round, not the planner', async () => {
+  it('AC4: replay of #3097, a DIRTY head ec0e950b goes behind-or-dirty and queues the round on the first tick, not the planner', async () => {
     mergeState = 'DIRTY';
     expect(await reconcilePass(hostDeps())).toBe(0);
     const rec = readLanding(board, PR);
     expect(rec?.state).toBe('behind-or-dirty');
-    expect(rec?.action).toBe('land-prep');
+    expect(rec?.action).toBe('queue-reentry');
     expect(rec?.actionFailed).toBeUndefined();
     expect(rec?.history.some((h) => h.action === 'route-to-planner')).toBe(false);
     const queued = readdirSync(path.join(board, 'queue'));

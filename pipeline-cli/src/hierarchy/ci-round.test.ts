@@ -287,7 +287,7 @@ describe('CI round bound (AISDLC-1231)', () => {
     const docs = { ...red, headBranch: 'docs/x', taskId: '' };
     expect(decide(docs, record(hist(5))).action).toBe('route-to-planner');
     expect(decide(docs, record(hist(5))).note).toBeUndefined();
-    const dirty = { ...red, checks: [], mergeStateStatus: 'DIRTY' };
+    const dirty = { ...red, checks: [], mergeStateStatus: 'BEHIND' };
     expect(decide(dirty, record(hist(5))).action).toBe('land-prep');
     const review = {
       ...red,

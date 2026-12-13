@@ -464,3 +464,43 @@ describe('flipReady', () => {
     ).toBe(true);
   });
 });
+
+describe('landPrep task-PR carry-forward (AISDLC-1595)', () => {
+  function moved() {
+    const { root, origin, wt, other } = setup();
+    writeFileSync(join(wt, 'b.txt'), 'mine\n');
+    git(wt, 'add', '.');
+    git(wt, 'commit', '-q', '-m', 'mine');
+    git(wt, 'push', '-q', '-u', 'origin', 'feat/x');
+    writeFileSync(join(other, 'c.txt'), 'theirs\n');
+    git(other, 'add', '.');
+    git(other, 'commit', '-q', '-m', 'theirs');
+    git(other, 'push', '-q', 'origin', 'HEAD:main');
+    return { root, origin, wt };
+  }
+
+  it('pushes a clean replay that carries a verdict forward', async () => {
+    const { origin, wt } = moved();
+    const res = await landPrep({
+      worktreePath: wt,
+      branch: 'feat/x',
+      env: {},
+      carryForward: async () => ({ from: 'abc' }),
+    });
+    expect(res).toMatchObject({ ok: true, pushed: true, rebased: true, carriedFrom: 'abc' });
+    expect(git(origin, 'rev-parse', 'feat/x')).toBe(git(wt, 'rev-parse', 'HEAD'));
+  });
+
+  it('does not push a changed patch: a review round is due first', async () => {
+    const { origin, wt } = moved();
+    const before = git(origin, 'rev-parse', 'feat/x');
+    const res = await landPrep({
+      worktreePath: wt,
+      branch: 'feat/x',
+      env: {},
+      carryForward: async () => null,
+    });
+    expect(res).toMatchObject({ ok: true, pushed: false, reviewRequired: true });
+    expect(git(origin, 'rev-parse', 'feat/x')).toBe(before);
+  });
+});

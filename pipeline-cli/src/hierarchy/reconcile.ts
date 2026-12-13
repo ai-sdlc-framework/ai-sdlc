@@ -109,6 +109,8 @@ export interface ReconcilePr extends PrFacts {
   executor?: string;
   /** The executor is gone after signing: the machine takes over. */
   executorDead?: boolean;
+  /** AISDLC-1595: when the base branch moved under this PR (the merge that made it DIRTY or BEHIND). */
+  baseMovedAt?: string;
   /** Where the task's manifest sits on the board, when it has one. */
   manifestState?: 'queue' | 'inflight';
   /** AISDLC-1091: why no lane can act on this PR; the row is `unowned` and goes to the planner. */
@@ -368,6 +370,12 @@ export function decide(
   // claim, or a dead executor after signing, hands it to the machine.
   const delivered = f.merged === true || f.draft === false || record?.delivered !== undefined;
   const takeover = f.executorDead === true;
+  // AISDLC-1595: a conflicted task PR starts its round on the first tick that sees it DIRTY, even
+  // with a live executor holding the claim (reenter hands it over in-session). The round rebases
+  // and ships one atomic branch-plus-verdict push; land-prep cannot carry a resolved conflict.
+  if (c.state === 'behind-or-dirty' && f.mergeStateStatus === 'DIRTY' && f.taskId && !f.merged) {
+    return guardSameHead({ ...base, action: QUEUE_REENTRY_ACTION }, f, record, maxSameHeadActions);
+  }
   if (!delivered && !takeover) return { ...base, action: 'none' };
   // AISDLC-1202: a red check on a PR whose task is inflight with a live claim is a round in progress
   // (the reviewers have not signed the new head); it is not counted as a failure and nothing runs.
@@ -803,6 +811,21 @@ export function commandExecutor(run: CommandRunner, cwd: string, cliBin: string)
     }
     return { ran: true };
   };
+}
+
+/**
+ * AISDLC-1595: milliseconds from the base branch moving under a PR to its conflict round starting,
+ * or undefined when either time is missing or unreadable.
+ */
+export function conflictRoundDelayMs(
+  baseMovedAt: string | undefined,
+  startedAt: string,
+): number | undefined {
+  const moved = Date.parse(baseMovedAt ?? '');
+  const started = Date.parse(startedAt);
+  return Number.isFinite(moved) && Number.isFinite(started) && started >= moved
+    ? started - moved
+    : undefined;
 }
 
 /** AISDLC-883: one entry per re-entry on a head, in `landing/<pr>/reentered.json`. */
@@ -1670,6 +1693,13 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       history: [...(existing?.history ?? []), entry],
     };
     let result: ActionResult = { ran: false };
+    if (d.action === QUEUE_REENTRY_ACTION && d.state === 'behind-or-dirty') {
+      const delay = conflictRoundDelayMs(f.baseMovedAt, ts);
+      console.error(
+        `[reconcile] PR #${f.prNumber} ${f.taskId ?? ''}: conflict round started` +
+          (delay === undefined ? '' : `, ${Math.round(delay / 1000)}s after the base moved`),
+      );
+    }
     if (!['none', 'mark-landed', 'held', 'ready-to-requeue', 'wait-and-rerun'].includes(d.action)) {
       result = opts.execute({
         pr: f.prNumber,

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1595
 title: 'Resolve a conflicted task PR in one push that carries its verdict, and start the round as soon as the PR conflicts'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

@@ -8,6 +8,7 @@
 
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
+import { makeCarryForward } from '../attestation/verdict-cli.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { flipReady, landPrep } from '../steps/land-prep.js';
 
@@ -19,6 +20,23 @@ export interface RunLandPrepOptions {
   runner?: Runner;
   env?: NodeJS.ProcessEnv;
   out?: (line: string) => void;
+}
+
+/** AISDLC-1595: the clean-replay carry-forward for a task PR head, over the PR's earlier verdict records. */
+function taskCarryForward(
+  runner: Runner,
+  cwd: string,
+  pr: number,
+): (headSha: string) => Promise<{ from: string } | null> {
+  return async (headSha) => {
+    const mb = await runner('git', ['merge-base', headSha, 'origin/main'], {
+      cwd,
+      allowFailure: true,
+    });
+    const baseSha = mb.code === 0 ? mb.stdout.trim() : '';
+    if (!baseSha) return null;
+    return makeCarryForward(runner, cwd, baseSha, pr)(headSha);
+  };
 }
 
 /** Run land-prep for one PR; returns the process exit code. */
@@ -44,10 +62,12 @@ export async function runLandPrep(opts: RunLandPrepOptions): Promise<number> {
     return 1;
   }
 
+  const isTaskBranch = /^ai-sdlc\/aisdlc-\d/i.test(branch);
   const prep = await landPrep({
     worktreePath: cwd,
     branch,
     runner,
+    ...(isTaskBranch ? { carryForward: taskCarryForward(runner, cwd, opts.pr) } : {}),
     ...(opts.env ? { env: opts.env } : {}),
   });
   if (!prep.ok) {
@@ -58,6 +78,10 @@ export async function runLandPrep(opts: RunLandPrepOptions): Promise<number> {
     return 1;
   }
   out(`land-prep: PR #${opts.pr} rebased=${prep.rebased} pushed=${prep.pushed}`);
+  if (prep.reviewRequired) {
+    out(`land-prep: ${prep.reason ?? 'needs a review round'}; the head was not pushed`);
+    return 1;
+  }
 
   if (opts.flip) {
     const taskId = opts.task ?? /aisdlc-\d+(?:\.\d+)*/i.exec(branch)?.[0];

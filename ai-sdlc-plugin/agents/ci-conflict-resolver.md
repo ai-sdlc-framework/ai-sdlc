@@ -145,7 +145,25 @@ recovery).
 
 Emit: `[ai-sdlc-progress] verify: build/test/lint/format clean | <failed-stage>`
 
-### Stage 7 — push + re-arm auto-merge
+### Stage 7 — hand off (task PR) or push + re-arm auto-merge (AISDLC-1595)
+
+**Task PR (branch `ai-sdlc/<task-id-lower>-...`): do NOT push.** A task PR's
+required check is "Review verdict", which cannot pass on a head pushed without
+its verdict ref, so a verdict-less push spends a CI run on a result known in
+advance. Whether the resolved head carries its verdict forward (a clean replay,
+`ok-carried`) or needs one review round (the patch changed) is decided by the
+ship step, which pushes the branch and `refs/ai-sdlc/verdicts/<head>` in one
+atomic push. Run `git rebase --abort` if a rebase is still open, leave the PR
+untouched, queue the conflict round:
+
+```bash
+node pipeline-cli/bin/cli-dispatch.mjs reenter "$PR_NUMBER" --executor-round
+```
+
+and return `outcome: 'escalated'` with `escalationReason: 'task-pr-ship-step'`
+and no `pushedBranch`. Skip the rest of this stage.
+
+**Docs, decision and deps PRs** keep the lane below.
 
 Unlike `rebase-resolver` (which hands off to the slash command body for
 push), this agent IS the canonical caller — the watcher does not own a

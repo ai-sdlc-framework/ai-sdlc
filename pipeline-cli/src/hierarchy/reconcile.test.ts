@@ -13,6 +13,7 @@ import {
   authorityHoldReason,
   commandExecutor,
   convertedToDraftOf,
+  conflictRoundDelayMs,
   decide,
   detectKind,
   DRAFT_HOLD_NOTE,
@@ -1465,7 +1466,7 @@ describe('main health (AISDLC-929)', () => {
 });
 
 describe('same-head loop guard (AISDLC-883)', () => {
-  const dirty = (sha: string) => taskPr({ mergeStateStatus: 'DIRTY', headSha: sha });
+  const dirty = (sha: string) => taskPr({ mergeStateStatus: 'BEHIND', headSha: sha });
   const quiet = (sha: string) => taskPr({ mergeStateStatus: 'BLOCKED', headSha: sha, checks: [] });
 
   it('routes a repeat of the same action on the same head to the planner, and resets on a new head', () => {
@@ -2415,5 +2416,54 @@ describe('merge gate trust refusal (AISDLC-1387)', () => {
     });
     expect(r).toMatchObject({ ran: true, failed: true });
     expect(r.hold).toBeUndefined();
+  });
+});
+
+describe('conflict round starts on the first tick (AISDLC-1595)', () => {
+  it('queues the executor round for a DIRTY task PR at once, with a live claim or none', () => {
+    for (const manifestState of [undefined, 'inflight' as const]) {
+      const d = decide(
+        taskPr({ mergeStateStatus: 'DIRTY', ...(manifestState ? { manifestState } : {}) }),
+      );
+      expect(d.action).toBe('queue-reentry');
+    }
+    const draft = decide(
+      taskPr({ mergeStateStatus: 'DIRTY', draft: true, manifestState: 'inflight' }),
+    );
+    expect(draft.action).toBe('queue-reentry');
+  });
+
+  it('keeps land-prep for BEHIND (a clean replay carries its verdict) and the docs lane for docs', () => {
+    expect(decide(taskPr({ mergeStateStatus: 'BEHIND' })).action).toBe('land-prep');
+    expect(decide(docsPr({ mergeStateStatus: 'DIRTY' })).action).toBe('rebase-in-place');
+  });
+
+  it('executes it on the first reconcile pass', () => {
+    const execute = vi.fn((_c: ActionContext) => ({ ran: true }));
+    reconcile([taskPr({ mergeStateStatus: 'DIRTY' })], { boardDir: board, execute, now: fixedNow });
+    expect(execute.mock.calls.map(([c]) => c.action)).toEqual(['queue-reentry']);
+  });
+
+  it('measures base move to round start, replaying the #3532 timeline', () => {
+    // #3530 merged at 16:25:59Z; the old path pushed the rebase at 16:47:59Z (22 min).
+    const moved = '2026-12-13T16:25:59Z';
+    expect(conflictRoundDelayMs(moved, '2026-12-13T16:47:59Z')).toBe(22 * 60_000);
+    // New path: the next tick (at most 5 min after the merge) starts the round.
+    expect(conflictRoundDelayMs(moved, '2026-12-13T16:30:59Z')).toBe(5 * 60_000);
+    expect(conflictRoundDelayMs(undefined, moved)).toBeUndefined();
+    expect(conflictRoundDelayMs(moved, '2026-12-13T16:00:00Z')).toBeUndefined();
+  });
+
+  it('logs the delay when the round starts', () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    reconcile([taskPr({ mergeStateStatus: 'DIRTY', baseMovedAt: '2026-10-13T23:55:00.000Z' })], {
+      boardDir: board,
+      execute: () => ({ ran: true }),
+      now: fixedNow,
+    });
+    expect(err.mock.calls.flat().join('\n')).toMatch(
+      /conflict round started, \d+s after the base moved/,
+    );
+    err.mockRestore();
   });
 });
