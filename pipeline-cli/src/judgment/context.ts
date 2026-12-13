@@ -11,6 +11,7 @@
 
 import { join } from 'node:path';
 import {
+  createFileJudgmentCircuit,
   createJudgmentCache,
   createJudgmentLogSink,
   loadJudgmentConfig,
@@ -108,6 +109,7 @@ export function buildJudgmentContext(
         ...opts.events,
       }),
     ],
+    circuit: createFileJudgmentCircuit(artifactsDir),
     ...(config.defaults.cache ? { cache: createJudgmentCache(artifactsDir) } : {}),
     ...perCall,
   };
