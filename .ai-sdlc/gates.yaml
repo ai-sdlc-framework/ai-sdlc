@@ -251,6 +251,12 @@ gates:
     owner: engineering
     property: every non-private workspace package carries publishConfig
     decision: DEC-0176
+  - id: test-chain:pnpm lint:runtime-deps
+    surface: test-chain
+    origin: AISDLC-1559
+    owner: engineering
+    property: a published package never imports a package missing from its runtime dependency fields
+    decision: DEC-0176
   - id: pre-push:scripts/check-knowledge-scope.sh
     surface: pre-push
     origin: AISDLC-773
