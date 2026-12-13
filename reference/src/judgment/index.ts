@@ -13,6 +13,7 @@ export * from './config-loader.js';
 export * from './evaluate.js';
 export * from './redact-json.js';
 export * from './cache.js';
+export * from './circuit.js';
 export * from './log-sink.js';
 export * from './builtin-providers.js';
 export * from './log-reader.js';

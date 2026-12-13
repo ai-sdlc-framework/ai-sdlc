@@ -15,6 +15,7 @@ import { resolveJudgmentProvider } from './registry.js';
 import { snapshotJudgmentDefinition } from './catalog.js';
 import { canonicalJson, sha256Hex } from './question-hash.js';
 import { judgmentCacheKey, type JudgmentCache } from './cache.js';
+import type { JudgmentCircuit } from './circuit.js';
 import { redactJsonValue as redactValue } from './redact-json.js';
 import type {
   JsonValue,
@@ -72,6 +73,8 @@ export interface JudgmentEvaluationRecord {
   errorMessage?: string;
   /** `answer-mismatch` only: ids of the questions whose answer failed `answerMatches`. */
   failedQuestionIds?: string[];
+  /** `answer-mismatch` only: why the first failed question's answer did not match. */
+  failedQuestionReason?: string;
   taskId?: string;
 }
 
@@ -126,6 +129,8 @@ export interface EvaluateJudgmentContext {
     providerModelKey: string;
     promotion?: PromotionRecord;
   }) => string | undefined;
+  /** Skips a definition whose billed answers keep failing to match (AISDLC-1598). */
+  circuit?: JudgmentCircuit;
   /** Clock for tests. */
   now?: () => Date;
 }
@@ -242,31 +247,48 @@ export function isModelAlias(model: string): boolean {
   return ALIAS_RE.test(model);
 }
 
+/**
+ * Token estimate for a state plus its questions. Code and JSON tokenise denser than
+ * prose: a hunk state estimated at under 32000 tokens at 4 characters each was billed at
+ * 34928, so the estimate uses 3 and a state that would be rejected after payment is
+ * split or not sent (AISDLC-1598).
+ */
+export function estimateStateTokens(chars: number): number {
+  return chars / 3;
+}
+
 const inUnit = (n: unknown): boolean =>
   typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 1;
 
-/** True when an answer is well-formed for its question (type, choice, probability ranges). */
-export function answerMatches(q: JudgmentQuestion, a: JudgmentAnswer | undefined): boolean {
-  if (!a || a.type !== q.type) return false;
-  if (q.type === 'noul') return inUnit((a as { probability: number }).probability);
+/** Why an answer is not well-formed for its question, or undefined when it is. */
+export function answerMismatchReason(
+  q: JudgmentQuestion,
+  a: JudgmentAnswer | undefined,
+): string | undefined {
+  if (!a) return 'missing';
+  if (a.type !== q.type) return 'wrong-type';
+  if (q.type === 'noul') {
+    return inUnit((a as { probability: number }).probability) ? undefined : 'probability-range';
+  }
   const ans = a as Exclude<JudgmentAnswer, { type: 'noul' }>;
-  if (!inUnit(ans.confidence)) return false;
+  if (!inUnit(ans.confidence)) return 'confidence-range';
   if (q.type === 'choice') {
     const c = ans as Extract<JudgmentAnswer, { type: 'choice' }>;
-    return (
-      Object.hasOwn(q.options, c.choice) &&
-      !!c.probabilities &&
-      Object.values(c.probabilities).every(inUnit)
-    );
+    if (!Object.hasOwn(q.options, c.choice)) return 'choice-unknown';
+    return !!c.probabilities && Object.values(c.probabilities).every(inUnit)
+      ? undefined
+      : 'probability-range';
   }
   const sc = ans as Extract<JudgmentAnswer, { type: 'score' }>;
-  return (
-    Number.isInteger(sc.score) &&
-    sc.score >= 0 &&
-    sc.score < q.levels.length &&
-    Array.isArray(sc.probabilities) &&
-    sc.probabilities.every(inUnit)
-  );
+  if (!Number.isInteger(sc.score)) return 'score-not-integer';
+  if (sc.score < 0 || sc.score >= q.levels.length) return 'score-out-of-range';
+  if (!Array.isArray(sc.probabilities)) return 'probabilities-missing';
+  return sc.probabilities.every(inUnit) ? undefined : 'probability-range';
+}
+
+/** True when an answer is well-formed for its question (type, choice, probability ranges). */
+export function answerMatches(q: JudgmentQuestion, a: JudgmentAnswer | undefined): boolean {
+  return answerMismatchReason(q, a) === undefined;
 }
 
 /**
@@ -466,7 +488,7 @@ export async function evaluateJudgment<I, D>(
     const stateJson = canonicalJson(state);
     rec.stateHash = sha256Hex(stateJson);
     if (
-      (stateJson.length + canonicalJson(questions).length) / 4 >
+      estimateStateTokens(stateJson.length + canonicalJson(questions).length) >
       provider.capabilities.maxStateTokens
     ) {
       return await abstain('state-too-large');
@@ -519,6 +541,9 @@ export async function evaluateJudgment<I, D>(
       }
     }
     if (!response) {
+      if (ctx.circuit?.isOpen(definition.id, definition.version)) {
+        return await abstain('definition-circuit-open');
+      }
       try {
         rec.called = true;
         response = await withTimeout(
@@ -539,6 +564,8 @@ export async function evaluateJudgment<I, D>(
       if (typeof response?.modelVersion === 'string') rec.modelVersion = response.modelVersion;
       if (!response || !response.answers) {
         rec.failedQuestionIds = Object.keys(questions);
+        rec.failedQuestionReason = 'no-answers';
+        ctx.circuit?.record(definition.id, definition.version, false);
         return await abstain('answer-mismatch');
       }
       const failedIds = Object.keys(questions).filter(
@@ -546,8 +573,13 @@ export async function evaluateJudgment<I, D>(
       );
       if (failedIds.length > 0) {
         rec.failedQuestionIds = failedIds;
+        const first = failedIds[0];
+        const reason = answerMismatchReason(questions[first], response?.answers[first]);
+        if (reason) rec.failedQuestionReason = reason;
+        ctx.circuit?.record(definition.id, definition.version, false);
         return await abstain('answer-mismatch');
       }
+      ctx.circuit?.record(definition.id, definition.version, true);
       if (ctx.cache && cacheKey && response.modelVersion === model) {
         ctx.cache.put(cacheKey, { modelVersion: response.modelVersion, answers: response.answers });
       }

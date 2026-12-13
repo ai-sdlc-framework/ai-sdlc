@@ -430,7 +430,7 @@ describe('grounding caps', () => {
   it('never makes more provider requests than the request ceiling', async () => {
     put('src/a.ts', lines(5));
     commit();
-    const provider = new FakeJudgmentProvider({ capabilities: { maxStateTokens: 150 } });
+    const provider = new FakeJudgmentProvider({ capabilities: { maxStateTokens: 200 } });
     for (let i = 0; i < MAX_GROUNDING_FINDINGS; i++)
       provider.script(`finding-${i}`, choice('supports'));
     const h = setup(provider);

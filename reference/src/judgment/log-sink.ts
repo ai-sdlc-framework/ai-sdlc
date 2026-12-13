@@ -73,6 +73,9 @@ export function judgmentLogLine(rec: JudgmentEvaluationRecord): string {
     ...(rec.errorKind !== undefined ? { errorKind: rec.errorKind } : {}),
     ...(rec.errorMessage !== undefined ? { errorMessage: rec.errorMessage } : {}),
     ...(rec.failedQuestionIds !== undefined ? { failedQuestionIds: rec.failedQuestionIds } : {}),
+    ...(rec.failedQuestionReason !== undefined
+      ? { failedQuestionReason: rec.failedQuestionReason }
+      : {}),
     taskId: rec.taskId ?? null,
     subjectId: rec.subjectId ?? null,
     sourceKind: rec.sourceKind ?? null,
