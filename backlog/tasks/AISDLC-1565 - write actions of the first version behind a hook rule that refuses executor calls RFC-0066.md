@@ -17,6 +17,7 @@ dependencies:
   - AISDLC-1563
   - AISDLC-1564
   - AISDLC-1591
+  - AISDLC-1600
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
   - ai-sdlc-plugin/hooks/enforce-role-tools.js
@@ -61,6 +62,8 @@ Not built (RFC: not decided): sending a PR back for another round, editing setti
 - [ ] #9 The PR is reviewed by the security reviewer.
 
 ## Context
+
+- **Design system first (operator, 2026-12-13).** Waits for AISDLC-1600 so its UI uses the design system components.
 
 - **Knowledge store.** `cli-context query` for "desktop app control service", "library seams hierarchy status", "tauri websocket terminal" and "dashboard terminal UI removal" returned no entries on 2026-12-13.
 - **Source.** RFC-0066 (Signed Off, Engineering + Operator, 2026-12-13; #3467), section "1. Library seams" (write calls), section "2" (Writes, Access), OQ-5, Implementation Plan phase 5.
