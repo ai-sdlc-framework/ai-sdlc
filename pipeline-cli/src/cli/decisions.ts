@@ -214,19 +214,28 @@ function fail(reason: string, code = 1): never {
   process.exit(code);
 }
 
+/** Why an answer was refused; thrown by the ledger checks and caught by {@link answerDecision}. */
+class AnswerRefused extends Error {}
+
 /**
  * AISDLC-1405 — every operator-answered write (`answer`, `resolve`) names who
  * answered and why. An answer with no author and no reason reads like a ruling
  * nobody made: DEC-0091 was answered with its fallback that way, against the
- * operator's answer on its re-recorded copy DEC-0092.
+ * operator's answer on its re-recorded copy DEC-0092. Returns the refusal, or null.
  */
-function requireAnswerAttribution(by: unknown, rationale: unknown): void {
+function attributionRefusal(by: unknown, rationale: unknown): string | null {
   if (typeof by !== 'string' || by.trim() === '') {
-    fail('--by is required: name who answered (operator login or session name)');
+    return '--by is required: name who answered (operator login or session name)';
   }
   if (typeof rationale !== 'string' || rationale.trim() === '') {
-    fail('--rationale is required: say why this option was chosen');
+    return '--rationale is required: say why this option was chosen';
   }
+  return null;
+}
+
+function requireAnswerAttribution(by: unknown, rationale: unknown): void {
+  const refusal = attributionRefusal(by, rationale);
+  if (refusal !== null) fail(refusal);
 }
 
 /** Repo-relative path of a decision's filed evidence ledger (AISDLC-1452). */
@@ -236,25 +245,34 @@ function decisionLedgerRel(decisionId: string): string {
 
 /**
  * AISDLC-1452 decision gate: the ledger at `ledgerPath` must pass the
- * AISDLC-1451 checker, or the command refuses, naming the failing entries and
- * the re-check command. Returns the ledger text to store with the decision.
+ * AISDLC-1451 checker, or the check throws {@link AnswerRefused}, naming the failing
+ * entries and the re-check command. Returns the ledger text to store with the decision.
  */
-function requirePassingLedger(what: string, ledgerPath: string, repoRoot: string): string {
+function checkPassingLedger(what: string, ledgerPath: string, repoRoot: string): string {
   const r = loadAndCheckLedger(ledgerPath, { repoRoot });
   if (!r.ok || r.text === null) {
-    fail(
+    throw new AnswerRefused(
       `${what}: refused, no passing evidence ledger. ${formatEvidenceRefusal(ledgerPath, r.failures)}`,
     );
   }
   return r.text;
 }
 
+function requirePassingLedger(what: string, ledgerPath: string, repoRoot: string): string {
+  try {
+    return checkPassingLedger(what, ledgerPath, repoRoot);
+  } catch (e) {
+    if (e instanceof AnswerRefused) return fail(e.message);
+    throw e;
+  }
+}
+
 /**
  * AISDLC-1500: the ledger `add` recorded for `decisionId`, wherever it put it, checked as in
- * {@link requirePassingLedger}. The first local copy under `roots` wins; else origin/main,
+ * {@link checkPassingLedger}. The first local copy under `roots` wins; else origin/main,
  * else the open add filing branch. Returns its text; refuses naming every place searched.
  */
-function requireRecordedLedger(
+function checkRecordedLedger(
   what: string,
   decisionId: string,
   roots: string[],
@@ -263,11 +281,11 @@ function requireRecordedLedger(
   const rel = decisionLedgerRel(decisionId);
   const local = [...new Set(roots.map((d) => joinPath(d, rel)))];
   const localPath = local.find((p) => existsSync(p));
-  if (localPath !== undefined) return requirePassingLedger(what, localPath, repoRoot);
+  if (localPath !== undefined) return checkPassingLedger(what, localPath, repoRoot);
   const remote = findRemoteLedger(repoRoot, decisionId, rel);
   if (remote.found === null) {
     const searched = [...local, ...remote.searched].join('; ');
-    fail(
+    throw new AnswerRefused(
       `${what}: refused, no passing evidence ledger. ${formatEvidenceRefusal(
         local[local.length - 1]!,
         [{ entry: 'ledger', reason: `not found; searched: ${searched}` }],
@@ -276,7 +294,7 @@ function requireRecordedLedger(
   }
   const r = checkLedgerText(remote.found.text, { repoRoot });
   if (!r.ok) {
-    fail(
+    throw new AnswerRefused(
       `${what}: refused, no passing evidence ledger. evidence ledger ${remote.found.source} fails:\n${formatEvidenceFailures(r.failures)}\nPass a corrected ledger with --evidence <ledger>; check it first with: ${EVIDENCE_CHECK_COMMAND} <ledger>`,
     );
   }
@@ -288,6 +306,204 @@ function storeLedgerLocally(workDir: string, decisionId: string, text: string): 
   const dest = joinPath(workDir, decisionLedgerRel(decisionId));
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, text);
+}
+
+// ── Library seams (RFC-0066 phase 1; AISDLC-1555) ─────────────────────────────
+
+/** What {@link answerDecision} needs; every path is explicit, nothing reads the cwd. */
+export interface AnswerDecisionInput {
+  /** Project root: the catalog root holding the event log and the evidence ledgers. */
+  projectRoot: string;
+  decisionId: string;
+  optionId: string;
+  /** Who answered (required). */
+  by?: string;
+  /** Why this option was chosen (required). */
+  rationale?: string;
+  /** Path of a passing evidence ledger; without it the recorded ledger is used. */
+  evidence?: string;
+  /** Root the event is written under; defaults to `projectRoot`. */
+  writeRoot?: string;
+  /** Accept a decision that has no local record (the `--file` path validates on origin/main). */
+  allowMissingDecision?: boolean;
+  /** Escalation-chain collaborators; defaults to the real ones. */
+  chain?: (workDir: string) => ChainDeps;
+  /** Replaces the local append (the `--file` path files the event through cli-file). */
+  record?: (
+    events: DecisionEvent[],
+    ledgerFiles: Array<{ rel: string; content: string }>,
+  ) => { path: string; filed: boolean; noPrBranch?: string };
+}
+
+export type AnswerDecisionResult =
+  | {
+      ok: true;
+      decisionId: string;
+      chosenOptionId: string;
+      event: DecisionEvent;
+      path: string;
+      filed: boolean;
+      noPrBranch?: string;
+      /** Set when an escalation chain applied: the parked task came back, who was told. */
+      unblocked?: boolean;
+      notified?: unknown;
+    }
+  | { ok: false; reason: string };
+
+/**
+ * Answer a decision: attribution, refusal rules, evidence ledger, event append. The one
+ * path behind the answer subcommand and the local control service. Never prints or exits.
+ */
+export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult {
+  const id = input.decisionId;
+  const optionId = input.optionId;
+  const workDir = input.writeRoot ?? input.projectRoot;
+  const refuse = (reason: string): AnswerDecisionResult => ({ ok: false, reason });
+  if (!/^DEC-\d{4,}$/.test(id)) return refuse(`invalid decision id: ${id} — expected DEC-NNNN`);
+  const attribution = attributionRefusal(input.by, input.rationale);
+  if (attribution !== null) return refuse(attribution);
+  if (!isDecisionCatalogEnabled()) {
+    return refuse(
+      decisionCatalogDisabledMessage() +
+        '\n[cli-decisions] answer: refusing to mutate the event log while the flag is off.',
+    );
+  }
+  const decision = projectDecision(id, { workDir });
+  if (decision === null && !input.allowMissingDecision) return refuse(`decision not found: ${id}`);
+  if (decision?.status.lifecycle === 'withdrawn') {
+    return refuse(`${id} is already withdrawn — refusing to answer.`);
+  }
+  if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
+    return refuse(
+      `optionId "${optionId}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
+    );
+  }
+  // RFC-0051: an escalated decision is answered only by the tier that owns it.
+  const tier = decision?.status.escalationTier;
+  const chain = tier !== undefined ? (input.chain ?? createSystemChainDeps)(workDir) : undefined;
+  if (tier !== undefined && chain !== undefined) {
+    const who = lookupCaller(chain);
+    const refusal = answerRefusal(tier, who.caller, who.error);
+    if (refusal) return refuse(`cannot answer ${id}: ${refusal}`);
+  }
+  // AISDLC-1452 decision gate: no answer without a passing ledger, for every decision.
+  const supplied = typeof input.evidence === 'string' && input.evidence.trim() !== '';
+  let ledgerText: string;
+  try {
+    ledgerText = supplied
+      ? checkPassingLedger(`answer ${id}`, String(input.evidence), input.projectRoot)
+      : checkRecordedLedger(`answer ${id}`, id, [workDir, input.projectRoot], input.projectRoot);
+  } catch (e) {
+    if (e instanceof AnswerRefused) return refuse(e.message);
+    throw e;
+  }
+  const event = makeOperatorAnsweredEvent({
+    decisionId: id,
+    chosenOptionId: optionId,
+    rationale: String(input.rationale),
+    by: String(input.by),
+  });
+  const ledgerFiles = supplied ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
+  let recorded: { path: string; filed: boolean; noPrBranch?: string };
+  try {
+    if (input.record) {
+      recorded = input.record([event], ledgerFiles);
+    } else {
+      const path = appendLocally([event], workDir);
+      persistDecisionLog({ workDir });
+      if (supplied) storeLedgerLocally(workDir, id, ledgerText);
+      recorded = { path, filed: false };
+    }
+  } catch (e) {
+    return refuse((e as Error).message);
+  }
+  const after = chain && decision ? afterAnswer(chain, decision) : undefined;
+  return {
+    ok: true,
+    decisionId: id,
+    chosenOptionId: optionId,
+    event,
+    ...recorded,
+    ...(after ? { unblocked: after.unblocked, notified: after.notify } : {}),
+  };
+}
+
+/** The one place a decision event reaches the local store; returns the last path written. */
+function appendLocally(events: DecisionEvent[], workDir: string): string {
+  let path = '';
+  for (const e of events) path = appendDecisionEvent(e, { workDir });
+  return path;
+}
+
+/** Largest page a caller can ask for; larger limits are clamped, not honoured. */
+export const DECISION_PAGE_MAX_LIMIT = 100;
+export const DECISION_PAGE_DEFAULT_LIMIT = 25;
+
+export interface DecisionPage {
+  items: Decision[];
+  /** Every decision, before paging. */
+  total: number;
+  /** Pass back as `cursor` for the next page; null on the last page. */
+  nextCursor: string | null;
+  skipped: number;
+}
+
+/**
+ * One page of decisions: those still waiting for an answer first (ranked as
+ * `rankDecisions` orders them), settled ones after. The cursor is an opaque offset.
+ */
+export function listDecisionsPage(opts: {
+  projectRoot: string;
+  limit?: number;
+  cursor?: string;
+}): DecisionPage {
+  const { decisions, skipped } = listDecisions({ workDir: opts.projectRoot });
+  const open = decisions.filter((d) => !isSettledLifecycle(d.status.lifecycle));
+  const settled = decisions.filter((d) => isSettledLifecycle(d.status.lifecycle));
+  const ordered = [...rankDecisions(open), ...rankDecisions(settled)];
+  const requested =
+    opts.limit !== undefined && Number.isFinite(opts.limit)
+      ? Math.floor(opts.limit)
+      : DECISION_PAGE_DEFAULT_LIMIT;
+  const limit = Math.min(Math.max(requested, 1), DECISION_PAGE_MAX_LIMIT);
+  const parsed = opts.cursor === undefined ? 0 : Number(opts.cursor);
+  const start = Number.isInteger(parsed) && parsed > 0 ? parsed : 0;
+  const end = start + limit;
+  return {
+    items: ordered.slice(start, end),
+    total: ordered.length,
+    nextCursor: end < ordered.length ? String(end) : null,
+    skipped,
+  };
+}
+
+export type ShowDecisionResult =
+  | {
+      found: true;
+      decision: Decision;
+      options: Decision['spec']['options'];
+      recommendedOptionId?: string;
+      /** Absolute path of the recorded evidence ledger, when one exists. */
+      ledgerPath?: string;
+    }
+  | { found: false; decisionId: string };
+
+/** One decision with its options, recommended option and recorded ledger path. */
+export function showDecision(opts: {
+  projectRoot: string;
+  decisionId: string;
+}): ShowDecisionResult {
+  const decision = projectDecision(opts.decisionId, { workDir: opts.projectRoot });
+  if (decision === null) return { found: false, decisionId: opts.decisionId };
+  const ledger = joinPath(opts.projectRoot, decisionLedgerRel(opts.decisionId));
+  const recommended = decision.spec.recommendedOptionId;
+  return {
+    found: true,
+    decision,
+    options: decision.spec.options,
+    ...(recommended !== undefined ? { recommendedOptionId: recommended } : {}),
+    ...(existsSync(ledger) ? { ledgerPath: ledger } : {}),
+  };
 }
 
 // ── Interactive prompt helper ────────────────────────────────────────────────
@@ -788,8 +1004,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         return fail((e as Error).message);
       }
     }
-    let path = '';
-    for (const e of events) path = appendDecisionEvent(e, { workDir });
+    const path = appendLocally(events, workDir);
     if (persist) persistDecisionLog({ workDir });
     return { path, filed: false };
   };
@@ -2335,61 +2550,27 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const optionId = String(argv.optionId);
-        if (!/^DEC-\d{4,}$/.test(id)) {
-          fail(`invalid decision id: ${id} — expected DEC-NNNN`);
-        }
-        requireAnswerAttribution(argv.by, argv.rationale);
-        if (!isDecisionCatalogEnabled()) {
-          fail(
-            decisionCatalogDisabledMessage() +
-              '\n[cli-decisions] answer: refusing to mutate the event log while the flag is off.',
-          );
-        }
-        const decision = projectDecision(id, { workDir });
-        // AISDLC-1161 (AC-2): under --file the decision may exist only on origin/main;
-        // fileDecision then validates option and duplicate pair against origin/main.
-        if (decision === null && !argv.file) fail(`decision not found: ${id}`);
-        if (decision?.status.lifecycle === 'withdrawn') {
-          fail(`${id} is already withdrawn — refusing to answer.`);
-        }
-        if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
-          fail(
-            `optionId "${optionId}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
-          );
-        }
-        // RFC-0051: an escalated decision is answered only by the tier that owns it.
-        const tier = decision?.status.escalationTier;
-        const chain = tier !== undefined ? chainFor(workDir) : undefined;
-        if (tier !== undefined && chain !== undefined) {
-          const who = lookupCaller(chain);
-          const refusal = answerRefusal(tier, who.caller, who.error);
-          if (refusal) fail(`cannot answer ${id}: ${refusal}`);
-        }
-        // AISDLC-1452 decision gate: no answer without a passing ledger, for every
-        // decision (opened before this gate too), operator and autonomous answers alike.
-        const catalogRoot = String(argv['work-dir']);
-        const supplied = typeof argv.evidence === 'string' && argv.evidence.trim() !== '';
-        // `add` stores the ledger under the write root (the active task's worktree
-        // from a Pattern C parent), so read it there first, then the catalog root.
-        const ledgerText = supplied
-          ? requirePassingLedger(`answer ${id}`, String(argv.evidence), catalogRoot)
-          : requireRecordedLedger(`answer ${id}`, id, [workDir, catalogRoot], catalogRoot);
-        const evt = makeOperatorAnsweredEvent({
+        const recorded = answerDecision({
+          projectRoot: String(argv['work-dir']),
+          writeRoot: workDir,
           decisionId: id,
-          chosenOptionId: optionId,
-          ...(typeof argv.rationale === 'string' ? { rationale: String(argv.rationale) } : {}),
-          ...(typeof argv.by === 'string' ? { by: String(argv.by) } : {}),
+          optionId,
+          ...(typeof argv.by === 'string' ? { by: argv.by } : {}),
+          ...(typeof argv.rationale === 'string' ? { rationale: argv.rationale } : {}),
+          ...(typeof argv.evidence === 'string' ? { evidence: argv.evidence } : {}),
+          // AISDLC-1161 (AC-2): under --file the decision may exist only on origin/main;
+          // fileDecision then validates option and duplicate pair against origin/main.
+          allowMissingDecision: Boolean(argv.file),
+          chain: chainFor,
+          record: (events, files) => {
+            const r = recordEvents(argv, workDir, id, events, true, files);
+            const [ledger] = files;
+            if (ledger && !argv.file) storeLedgerLocally(workDir, id, ledger.content);
+            return r;
+          },
         });
-        const recorded = recordEvents(
-          argv,
-          workDir,
-          id,
-          [evt],
-          true,
-          supplied && argv.file ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [],
-        );
-        if (supplied && !argv.file) storeLedgerLocally(workDir, id, ledgerText);
-        const after = chain && decision ? afterAnswer(chain, decision) : undefined;
+        if (!recorded.ok) fail(recorded.reason);
+        const after = recorded.unblocked === undefined ? undefined : recorded;
 
         if (String(argv.format) === 'json') {
           emit({
@@ -2397,7 +2578,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             decisionId: id,
             chosenOptionId: optionId,
             ...(recorded.noPrBranch ? { branchWithoutPr: recorded.noPrBranch } : {}),
-            ...(after ? { unblocked: after.unblocked, notified: after.notify } : {}),
+            ...(after ? { unblocked: after.unblocked, notified: after.notified } : {}),
           });
         } else {
           // AISDLC-1499: "answered" only when an open PR, main or the local store carries it.
