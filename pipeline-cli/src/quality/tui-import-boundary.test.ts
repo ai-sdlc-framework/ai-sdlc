@@ -1,8 +1,8 @@
 /**
  * RFC-0066 OQ-6 (DEC-0483, AISDLC-1558): the terminal UI is deleted once no
  * non-test code outside `pipeline-cli/src/tui/` imports from it. This guard
- * fails when one does. The backlog reader is the one named exception until
- * AISDLC-1557 moves it.
+ * fails when one does. AISDLC-1557 moved the backlog
+ * reader out, so there is no exception.
  */
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TUI = join(SRC, 'tui');
-/** Remove when AISDLC-1557 lands. */
-const ALLOWED_TARGETS = new Set([join(TUI, 'sources', 'backlog-walker')]);
+/** AISDLC-1557 moved the backlog reader out; nothing is allowed now. */
+const ALLOWED_TARGETS = new Set<string>();
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -26,7 +26,7 @@ function walk(dir: string, out: string[] = []): string[] {
 const SPEC_RE = /(?:from\s+|import\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
 
 describe('tui import boundary', () => {
-  it('no non-test file outside src/tui imports from src/tui (except the backlog reader)', () => {
+  it('no non-test file outside src/tui imports from src/tui', () => {
     const offenders: string[] = [];
     for (const file of walk(SRC)) {
       if (file.startsWith(TUI + sep)) continue;

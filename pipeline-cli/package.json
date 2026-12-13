@@ -84,6 +84,14 @@
       "types": "./dist/hierarchy/read.d.ts",
       "import": "./dist/hierarchy/read.js"
     },
+    "./backlog": {
+      "types": "./dist/backlog/index.d.ts",
+      "import": "./dist/backlog/index.js"
+    },
+    "./worktrees": {
+      "types": "./dist/worktrees/index.d.ts",
+      "import": "./dist/worktrees/index.js"
+    },
     "./steps": {
       "types": "./dist/steps/index.d.ts",
       "import": "./dist/steps/index.js"
