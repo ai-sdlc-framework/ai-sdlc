@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1553
 title: "Judgment liveness does not read a cache hit after a provider call as down"
-status: To Do
+status: Done
 priority: medium
 labels:
   - fix
@@ -45,13 +45,13 @@ Out of scope: why 8 of the 57 records of 2026-12-12 are `provider-error`. Each w
 
 ## Acceptance Criteria
 
-- [ ] #1 A log of provider call, config-decided record, cache hit (the 2026-12-12 shape above) yields `state: 'live'` with `lastCallAt` of the provider call (test).
-- [ ] #2 A log of provider call, cache hit, `provider-error` yields `down` with `since` of the `provider-error` record and reason `provider-error`; a log of provider call, `provider-error`, cache hit yields `down` with the same `since` and reason `provider-error`, not `cache hits only` (tests).
-- [ ] #3 A window with only cache hits still yields `down` with reason `cache hits only`; the existing test "names cache hits and missing reasons" passes unchanged.
-- [ ] #4 When the first record after the last provider call is config-decided and a failing record follows it, `since` is the failing record's timestamp (test).
-- [ ] #5 The existing tests of `judgment-liveness.test.ts` pass; one whose expectation encodes the old rule is changed only where this task's behaviour list requires it, and the PR body names each changed expectation.
-- [ ] #6 The watchdog liveness evidence produces no `judgment` item for the 2026-12-12 log shape (test in the watchdog-restarts test file, through the real `judgmentLiveness`, not the `judgmentDown` reader stub).
-- [ ] #7 `docs/operations/cli-hierarchy.md` ("Judgment liveness (AISDLC-1442)") states that a cache hit after a provider call keeps the state live and when `cache hits only` is still reported.
+- [x] #1 A log of provider call, config-decided record, cache hit (the 2026-12-12 shape above) yields `state: 'live'` with `lastCallAt` of the provider call (test).
+- [x] #2 A log of provider call, cache hit, `provider-error` yields `down` with `since` of the `provider-error` record and reason `provider-error`; a log of provider call, `provider-error`, cache hit yields `down` with the same `since` and reason `provider-error`, not `cache hits only` (tests).
+- [x] #3 A window with only cache hits still yields `down` with reason `cache hits only`; the existing test "names cache hits and missing reasons" passes unchanged.
+- [x] #4 When the first record after the last provider call is config-decided and a failing record follows it, `since` is the failing record's timestamp (test).
+- [x] #5 The existing tests of `judgment-liveness.test.ts` pass; one whose expectation encodes the old rule is changed only where this task's behaviour list requires it, and the PR body names each changed expectation.
+- [x] #6 The watchdog liveness evidence produces no `judgment` item for the 2026-12-12 log shape (test in the watchdog-restarts test file, through the real `judgmentLiveness`, not the `judgmentDown` reader stub).
+- [x] #7 `docs/operations/cli-hierarchy.md` ("Judgment liveness (AISDLC-1442)") states that a cache hit after a provider call keeps the state live and when `cache hits only` is still reported.
 
 ## Context
 
@@ -61,3 +61,35 @@ Out of scope: why 8 of the 57 records of 2026-12-12 are `provider-error`. Each w
   - DEC-0401: the watchdog reports gaps to the planner; this gap kind (`component-liveness`, item `judgment`) is known to it, so no automation task is owed, only this fix of the check.
   - `docs/operations/cli-hierarchy.md`: "`judgment` DOWN is not a process: it is reported ... and never restarted."
 - **Evidence.** The log lines and the status output quoted in the Description, read by the planner on 2026-12-12 at 23:2xZ. Operator approved filing in the planner session the same day.
+
+## Final Summary
+
+## Summary
+
+> Note: this summary was written before the pipeline pushed this branch; any statement in it about a refused push or a missing PR is out of date.
+
+judgmentLiveness now skips cache hits after the last provider call, the same way it skips config-decided records. The 2026-12-12 log shape reads live. A down state now takes `since` and `reason` from the failing records, not from a config-decided or cache-hit record.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/judgment-liveness.ts
+- pipeline-cli/src/hierarchy/judgment-liveness.test.ts
+- pipeline-cli/src/hierarchy/watchdog-restarts.test.ts
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+Per instructions, I did not push or open a PR, and prUrl is null. I ran only the affected tests: judgment-liveness.test.ts and watchdog-restarts.test.ts, 33 passing. I did not run the full `pnpm test`. No existing test expectation changed; 'names cache hits and missing reasons' passes unchanged. The one behaviour change not covered by an existing test is with no provider call in the window: `since` is now the first non-config record. It was the first record before. I added tests for AC 1-4 in judgment-liveness.test.ts. I added one watchdog test for AC 6, which runs the real judgmentLiveness through ARTIFACTS_DIR. The docs update is in the 'Judgment liveness (AISDLC-1442)' paragraph of docs/operations/cli-hierarchy.md. The task file shows as modified in the worktree (status claim). I did not stage or commit it.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy send: no delivery path from this CLI to 'uds:/tmp/cc-socks/7550.sock' (live socket uds:/tmp/cc-socks/custom.sock): the harness publishes no soc...)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

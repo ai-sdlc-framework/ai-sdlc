@@ -46,9 +46,10 @@ function whyNotLive(e: JudgmentLogEntry): string {
 }
 
 /**
- * Live when the newest record that is not config-decided is a provider call. Otherwise down
- * since the first record after the last provider call (the first record of the window when
- * there was none), with the newest record's reason. Never throws.
+ * Live when a provider call exists and every later record is config-decided or a cache hit.
+ * Otherwise down since the first later record that is neither, with the newest such record's
+ * reason. With no provider call: down since the first non-config record (the first record when
+ * all are config-decided), reason from the newest non-config record. Never throws.
  */
 export function judgmentLiveness(artifactsDir: string, now: Date): JudgmentLiveness {
   let entries: JudgmentLogEntry[];
@@ -68,13 +69,18 @@ export function judgmentLiveness(artifactsDir: string, now: Date): JudgmentLiven
       break;
     }
   }
-  const after = entries.slice(lastCall + 1).filter((e) => !decidedByConfig(e));
-  if (lastCall >= 0 && after.length === 0) {
-    return { state: 'live', lastCallAt: entries[lastCall]!.ts };
+  if (lastCall >= 0) {
+    // After a provider call a cache hit is no evidence against the provider (AISDLC-1553).
+    const failing = entries.slice(lastCall + 1).filter((e) => !decidedByConfig(e) && !e.cacheHit);
+    if (failing.length === 0) return { state: 'live', lastCallAt: entries[lastCall]!.ts };
+    return { state: 'down', since: failing[0]!.ts, reason: whyNotLive(failing.at(-1)!) };
   }
-  const first = entries[lastCall + 1]!;
-  const newest = entries[entries.length - 1]!;
-  return { state: 'down', since: first.ts, reason: whyNotLive(after.at(-1) ?? newest) };
+  const nonConfig = entries.filter((e) => !decidedByConfig(e));
+  return {
+    state: 'down',
+    since: (nonConfig[0] ?? entries[0]!).ts,
+    reason: whyNotLive(nonConfig.at(-1) ?? entries[entries.length - 1]!),
+  };
 }
 
 function age(fromIso: string, nowMs: number): string {
