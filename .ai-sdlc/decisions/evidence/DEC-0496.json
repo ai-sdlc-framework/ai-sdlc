@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-2",
+  "draftSha256": "1c8ad4a2c0b5c35f1fb7382a8b23e63879eaccaf62d3b1c6e66212756fadb451",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:38:33Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The reference Issue type is an interface with id, title, description, status, labels, assignee and url.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 27,
+        "quote": "export interface Issue {"
+      }
+    },
+    {
+      "id": "f1b",
+      "kind": "fact",
+      "claim": "The last Issue field is url.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 34,
+        "quote": "  url: string;"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The Issue interface block (lines 27-35) contains no author, creator, editor, acceptance or link field (grep count 0).",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 27,35p reference/src/adapters/interfaces.ts | grep -ciE 'author|creator|editor|accept|link'; true",
+        "output": "0",
+        "ranAt": "2026-12-13T03:38:33Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "IssueTracker declares listIssues and getIssue.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 63,
+        "quote": "  listIssues(filter: IssueFilter): Promise<Issue[]>;"
+      }
+    },
+    {
+      "id": "f3b",
+      "kind": "fact",
+      "claim": "IssueTracker declares getIssue.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 64,
+        "quote": "  getIssue(id: string): Promise<Issue>;"
+      }
+    },
+    {
+      "id": "f3c",
+      "kind": "fact",
+      "claim": "IssueTracker declares watchIssues as its last method.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 70,
+        "quote": "  watchIssues(filter: IssueFilter): EventStream<IssueEvent>;"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The IssueTracker interface has eight method signatures (listIssues, getIssue, createIssue, updateIssue, transitionIssue, addComment, getComments, watchIssues).",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 62,71p reference/src/adapters/interfaces.ts | grep -c '(.*): '",
+        "output": "8",
+        "ranAt": "2026-12-13T03:38:33Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "pipeline-cli/src has no file containing IssueTracker (count 0).",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl \"IssueTracker\" pipeline-cli/src | wc -l | tr -d \" \"",
+        "output": "0",
+        "ranAt": "2026-12-13T03:38:33Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The GitHub issue path loads its fetch from dogfood/dist/dispatch-from-issue.js.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 86,
+        "quote": "const dist = join(ctx.workDir, 'dogfood', 'dist', 'dispatch-from-issue.js');"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Outside this repository the GitHub issue path reports it is unavailable.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 90,
+        "quote": "      : `This path is not available outside the ai-sdlc repository.`;"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "IssueStateAdapter appears only in four files: one completed task, RFC-0060, the RFC README and RFC-0065, all markdown.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl \"IssueStateAdapter\" spec backlog reference orchestrator pipeline-cli dogfood ai-sdlc-plugin docs --exclude-dir=node_modules | sort",
+        "output": "backlog/completed/aisdlc-461 - RFC-distributed-LLM-worker-scheduler-for-multi-machine-multi-tenant-concurrent-dispatch.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md\nspec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "ranAt": "2026-12-13T03:38:33Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0060 draft contract: Write methods setStatus, attachWorkResult, claimByWorker, releaseClaim.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 89,
+        "quote": "Write: `setStatus(issueId, status, currentStep, lastHeartbeat)`, `attachWorkResult(issueId, prUrl, commitSha)`, `claimByWorker(issueId, workerId)` (atomic, prevents double dispatch), `releaseClaim(issueId)` (worker death)."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0060 draft contract: Read methods listClaimedByWorker, listUnclaimedReady, getStatus (none returns issue text).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 90,
+        "quote": "Read: `listClaimedByWorker(workerId)`, `listUnclaimedReady()` (the frontier), `getStatus(issueId)`."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0060 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 17,
+        "quote": "**Status:** Draft"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The GitHub issue gate reads authorAssociation from its own FetchedIssue.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 102,
+        "quote": "  const assoc = fetched.authorAssociation;"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "FetchedIssue carries authorAssociation from the GitHub API response.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 25,
+        "quote": "  authorAssociation?: string;"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The reference Issue interface file does not mention authorAssociation (count 0).",
+      "status": "checked",
+      "source": {
+        "command": "grep -c \"authorAssociation\" reference/src/adapters/interfaces.ts; true",
+        "output": "0",
+        "ranAt": "2026-12-13T03:38:33Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "orchestrator/src/adapters.ts imports createJiraIssueTracker.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 60,
+        "quote": "  createJiraIssueTracker,"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "orchestrator/src/adapters.ts imports createLinearIssueTracker.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 61,
+        "quote": "  createLinearIssueTracker,"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "orchestrator/src/adapters.ts imports createGitHubIssueTracker.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 54,
+        "quote": "  createGitHubIssueTracker,"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "orchestrator/src/adapters.ts imports createBacklogMdIssueTracker.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 43,
+        "quote": "  createBacklogMdIssueTracker,"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "RFC-0065 Implementation Plan phase 2 is the adapter contract and moving the GitHub fetch out of dogfood.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 284,
+        "quote": "2. The adapter contract; move the GitHub issue fetch out of `dogfood/` behind it."
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "RFC-0065 phase 6 is the Jira and Linear adapters.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 289,
+        "quote": "6. Jira and Linear adapters (placement per OQ-3); Definition-of-Ready sources (per OQ-8)."
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "No backlog task mentions RFC-0065 (count 0); the new contract is not filed or built.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl \"RFC-0065\" backlog/tasks | wc -l | tr -d \" \"",
+        "output": "0",
+        "ranAt": "2026-12-13T03:38:33Z"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "RFC-0065 section 2 defines a source adapter with a Read half and a Write back half.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 176,
+        "quote": "### 2. The source adapter"
+      }
+    },
+    {
+      "id": "f22b",
+      "kind": "fact",
+      "claim": "RFC-0065 section 2 read half carries the facts the trust gate needs.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 181,
+        "quote": "  it, who last edited it, labels or fields)."
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "RFC-0065 Operator direction section records the operator direction.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 133,
+        "quote": "## Operator direction (2026-12-09)"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "RFC-0065 lists claiming across machines as a non-goal.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 160,
+        "quote": "- Claiming across machines, tenants or a fleet (enterprise RFC-0001)."
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-2 option (a) is the reference IssueTracker used as it is.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 325,
+        "quote": "Open: (a) the reference library's `IssueTracker`, used as it is; (b) a new, narrow"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-2 option (b) is a new narrow contract in pipeline-cli (read one issue, write back three events) with reference adapters wrapped.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 326,
+        "quote": "contract in `pipeline-cli` (read one issue, write back three events), with the reference"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-2 option (c) is the enterprise IssueStateAdapter widened to carry a body.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 327,
+        "quote": "adapters wrapped; (c) the enterprise `IssueStateAdapter`, widened to carry a body, since"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "RFC-0065 states the enterprise IssueStateAdapter issue type has no body field.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 90,
+        "quote": "  `IssueStateAdapter`, whose issue type has no body field."
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "RFC-0060 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0060"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "RFC-0065 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0065"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "Reference Jira adapter exists.",
+      "status": "checked",
+      "what": "reference Jira adapter",
+      "exists": {
+        "path": "reference/src/adapters/jira/index.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "Reference Linear adapter exists.",
+      "status": "checked",
+      "what": "reference Linear adapter",
+      "exists": {
+        "path": "reference/src/adapters/linear/index.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "Reference GitHub adapter exists.",
+      "status": "checked",
+      "what": "reference GitHub adapter",
+      "exists": {
+        "path": "reference/src/adapters/github/index.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "Existing GitHub issue fetch source exists in dogfood.",
+      "status": "checked",
+      "what": "GitHub issue fetch",
+      "exists": {
+        "path": "dogfood/src/dispatch-from-issue.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "Reference Backlog.md adapter exists.",
+      "status": "checked",
+      "what": "reference Backlog.md adapter",
+      "exists": {
+        "path": "reference/src/adapters/backlog-md/index.ts"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "The reference library has no single issue-tracker client for all trackers: the composite adapter only routes by ID prefix to child IssueTracker instances supplied to it.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/composite-issue-tracker.ts",
+        "line": 3,
+        "quote": " * routing by ID prefix."
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "orchestrator/src/adapters.ts registers a Backlog.md IssueTracker built with createBacklogMdIssueTracker.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/adapters.ts",
+        "line": 135,
+        "quote": "createBacklogMdIssueTracker({ backlogDir:"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The reference Jira and Linear adapters work against a live tracker well enough to be wrapped; both were read, not run.",
+      "status": "checked",
+      "restsOn": ["f15", "f16", "f20"],
+      "falsifiedBy": "The first live run in phase 6 failing on authentication or on the description format."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The board needs only one read and a few write-back events (the draft says three methods of the eight), so a narrow contract suffices.",
+      "status": "checked",
+      "restsOn": ["f4", "f26", "f22b"],
+      "falsifiedBy": "Phase 2 design showing the board needs more than read-one-issue plus write-back events, for example listing or watching issues."
+    }
+  ]
+}
