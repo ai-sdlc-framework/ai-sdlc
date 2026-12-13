@@ -2914,3 +2914,52 @@ describe('stale handoff after a clear without a handoff (AISDLC-1466 AC-4)', () 
     );
   });
 });
+
+describe('handoff read warns of a newer RESUME HERE in another day (AISDLC-1575 AC-4)', () => {
+  const memory = () => path.join(tmp, '.claude', 'memory');
+  const day = (stamp: string) => path.join(memory(), `project_planner_handoff_${stamp}.md`);
+  const run = async (args: string[]) => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    logs = [];
+    const code = await runHierarchyCli(
+      [...args, '--role', 'planner', '--name', 'p1'],
+      overrides({
+        boardDir: path.join(tmp, '.ai-sdlc', 'dispatch'),
+        now: () => new Date('2026-12-13T01:40:00.000Z'),
+      }),
+      {
+        identity: {
+          readSessions: () => [],
+          parentPid: () => null,
+          comm: () => 'zsh',
+          startPid: 1,
+        } as IdentityDeps,
+      },
+    );
+    expect(code).toBe(0);
+    return logs.join('\n');
+  };
+
+  it('prints the warning naming the other file, and the pinned write lands in the named file', async () => {
+    mkdirSync(memory(), { recursive: true });
+    mkdirSync(path.join(tmp, '.ai-sdlc', 'dispatch'), { recursive: true });
+    fs.writeFileSync(day('2026_12_13'), '## RESUME HERE\nstale\n');
+    fs.utimesSync(
+      day('2026_12_13'),
+      new Date('2026-12-13T00:10:00Z'),
+      new Date('2026-12-13T00:10:00Z'),
+    );
+    fs.writeFileSync(day('2026_12_12'), '## RESUME HERE\neight RFC answers\n');
+    fs.utimesSync(
+      day('2026_12_12'),
+      new Date('2026-12-13T01:37:00Z'),
+      new Date('2026-12-13T01:37:00Z'),
+    );
+    const text = await run(['handoff', 'read']);
+    expect(text).toContain('## STALE HANDOFF: a newer RESUME HERE block is in');
+    expect(text).toContain(day('2026_12_12'));
+    // a pinned write goes to the named dated file
+    const wrote = await run(['handoff', 'write', '--pin', day('2026_12_12')]);
+    expect(JSON.parse(wrote.trim().split('\n').pop() ?? '').file).toBe(day('2026_12_12'));
+  });
+});

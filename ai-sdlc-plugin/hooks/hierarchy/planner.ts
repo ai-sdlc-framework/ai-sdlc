@@ -50,6 +50,7 @@ export const PLANNER_PLAN: RotationPlan = {
     'Summarise for the hierarchy planner: its role (planner), the board directory, the open ' +
     'briefs and rulings, and that its next step is /ai-sdlc:planner followed by handoff read.',
   replyAsArgs: true,
+  pinHandoffPath: true,
 };
 
 /** `$.store` key of a session's last reply, under its roster name; replaces LAST_MESSAGE.md (AISDLC-914). */
@@ -65,7 +66,7 @@ export const rotatePendingKey = (name: string): string => `rotate-pending/${name
  * A module has no fs, so this runs through `process.run`; it falls back to the newest transcript.
  */
 export const TRANSCRIPT_REPLY_SCRIPT =
-  "const fs=require('fs'),p=require('path'),os=require('os');let reply='';try{const base=process.env.CLAUDE_CONFIG_DIR||p.join(os.homedir(),'.claude');const dir=p.join(base,'projects',process.cwd().replace(/[^A-Za-z0-9]/g,'-'));let f=process.argv[1]?p.join(dir,process.argv[1]+'.jsonl'):'';if(!f||!fs.existsSync(f)){let best=0;for(const n of fs.readdirSync(dir)){if(!n.endsWith('.jsonl'))continue;const m=fs.statSync(p.join(dir,n)).mtimeMs;if(m>best){best=m;f=p.join(dir,n)}}}const fd=fs.openSync(f,'r');const size=fs.fstatSync(fd).size;const len=Math.min(size,1048576);const buf=Buffer.alloc(len);fs.readSync(fd,buf,0,len,size-len);const lines=buf.toString('utf8').split('\\n');for(let i=lines.length-1;i>=0&&!reply;i--){if(!lines[i].includes('\"assistant\"'))continue;try{const r=JSON.parse(lines[i]);const c=r.message&&r.message.content;if(r.type!=='assistant'&&!(r.message&&r.message.role==='assistant'))continue;const t=Array.isArray(c)?c.filter(b=>b&&b.type==='text').map(b=>b.text).join('\\n'):(typeof c==='string'?c:'');if(t.trim())reply=t}catch(e){}}}catch(e){}console.log(JSON.stringify({reply}))";
+  "const fs=require('fs'),p=require('path'),os=require('os');let reply='';try{const base=process.env.CLAUDE_CONFIG_DIR||p.join(os.homedir(),'.claude');const dir=p.join(base,'projects',process.cwd().replace(/[^A-Za-z0-9]/g,'-'));let f=process.argv[1]?p.join(dir,process.argv[1]+'.jsonl'):'';if(!f||!fs.existsSync(f)){let best=0;for(const n of fs.readdirSync(dir)){if(!n.endsWith('.jsonl'))continue;const m=fs.statSync(p.join(dir,n)).mtimeMs;if(m>best){best=m;f=p.join(dir,n)}}}const fd=fs.openSync(f,'r');const size=fs.fstatSync(fd).size;for(const win of [1048576,16777216,134217728]){const len=Math.min(size,win);const buf=Buffer.alloc(len);fs.readSync(fd,buf,0,len,size-len);const lines=buf.toString('utf8').split('\\n');for(let i=lines.length-1;i>=0&&!reply;i--){if(!lines[i].includes('\"assistant\"'))continue;try{const r=JSON.parse(lines[i]);const c=r.message&&r.message.content;if(r.type!=='assistant'&&!(r.message&&r.message.role==='assistant'))continue;const t=Array.isArray(c)?c.filter(b=>b&&b.type==='text').map(b=>b.text).join('\\n'):(typeof c==='string'?c:'');if(t.trim())reply=t}catch(e){}}if(reply||len>=size)break}}catch(e){}console.log(JSON.stringify({reply}))";
 
 /** The last assistant text of the live transcript, '' when it cannot be read (AISDLC-1159). */
 export async function readTranscriptReply(p: Ports, e: Any): Promise<string> {
@@ -96,6 +97,10 @@ export interface PlannerState extends ExecutorState {
   inTurn: boolean;
   /** Epoch ms of the last main-thread turn.start; a turn older than PLANNER_TURN_STALE_MS no longer defers rotation. */
   turnStartedAt?: number;
+  /** AISDLC-1575: {@link rotatePlanner} is running; a second trigger is ignored. */
+  plannerRotating?: boolean;
+  /** Id of the live session, from the last turn event; names the transcript the reply is read from. */
+  sessionId?: string;
 }
 
 /**
@@ -136,10 +141,45 @@ export async function rotatePlanner(
   state: PlannerState,
   plan: RotationPlan = PLANNER_PLAN,
 ): Promise<void> {
-  await restoreLastReply(p, state);
-  await beginRotation(p, state, plan);
-  if (!state.pendingRotate && !state.handoffTurnPending)
-    await safe(() => p.storeSet(rotatePendingKey(state.name), null));
+  // AISDLC-1575: a rotation in progress is not started again. The flag is set before any await: the
+  // measure, turn-end and receive handlers fire within milliseconds of each other.
+  if (state.handoffTurnPending || state.plannerRotating) {
+    await log(
+      p,
+      `planner: rotation already ${state.handoffTurnPending ? 'in progress' : 'starting'}; this trigger is ignored`,
+    );
+    if (state.handoffTurnPending) await beginRotation(p, state, plan);
+    return;
+  }
+  state.plannerRotating = true;
+  const epoch = state.sessionEpoch ?? 0;
+  try {
+    await log(
+      p,
+      `planner: rotation start (tokens=${state.lastTokens ?? 'unknown'}, epoch=${epoch}, pending=${state.pendingRotate})`,
+    );
+    await refreshLastReply(p, state);
+    // A clear that ran while the transcript was read ends this rotation (AISDLC-1575).
+    if ((state.sessionEpoch ?? 0) !== epoch) return;
+    await beginRotation(p, state, plan);
+    if (!state.pendingRotate && !state.handoffTurnPending)
+      await safe(() => p.storeSet(rotatePendingKey(state.name), null));
+  } finally {
+    state.plannerRotating = false;
+  }
+}
+
+/**
+ * AISDLC-1575: the reply a rotation carries is read from the transcript at rotation time, before the
+ * handoff turn: the last assistant text of the session, not whatever a turn end captured earlier. When
+ * nothing can be read the reply is dropped, never an older one.
+ */
+async function refreshLastReply(p: Ports, state: PlannerState): Promise<void> {
+  const reply = await readTranscriptReply(p, { sessionId: state.sessionId });
+  state.lastReply = reply;
+  await safe(() => p.storeSet(lastReplyKey(state.name), reply || null));
+  if (!reply)
+    await log(p, 'planner: no reply could be read from the transcript; last-reply is omitted');
 }
 
 /** Event handlers, called by the module's single registration point (register.tsx) for the armed role. */
@@ -212,6 +252,7 @@ export async function plannerTurnStart(
     runProcess: (a) => $.process.run([a.command, ...a.args]),
   };
   await resumeAfterClear(p, state);
+  if (typeof e?.sessionId === 'string') state.sessionId = e.sessionId;
   if (!e?.agentId) {
     state.inTurn = true;
     state.turnStartedAt = Date.now();
@@ -235,6 +276,7 @@ export async function plannerTurnComplete(
     runProcess: (a) => $.process.run([a.command, ...a.args]),
   };
   if (e?.agentId) return next(e);
+  if (typeof e?.sessionId === 'string') state.sessionId = e.sessionId;
   state.inTurn = false;
   // The handoff turn replies with a file path only: it must not replace the operator-facing last reply.
   if (state.handoffTurnPending !== true) {

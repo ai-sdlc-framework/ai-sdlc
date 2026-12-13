@@ -31,6 +31,8 @@ export interface RotateRequest {
   at: string;
   /** Hash of the sole RESUME block at request time; null when there was not exactly one; absent on an old marker. */
   resumeHash?: string | null;
+  /** AISDLC-1575: the one handoff path decided for this rotation; absent on an older marker. */
+  file?: string;
 }
 
 /** Record that a rotate was requested of `session` at `now`, with the RESUME-block baseline when known. */
@@ -39,6 +41,7 @@ export function writeRotateRequest(
   session: string,
   now: Date,
   resumeHash?: string | null,
+  handoffFile?: string,
 ): void {
   const file = fileFor(boardDir, session);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -48,6 +51,7 @@ export function writeRotateRequest(
       session,
       at: now.toISOString(),
       ...(resumeHash === undefined ? {} : { resumeHash }),
+      ...(handoffFile ? { file: handoffFile } : {}),
     }),
   );
 }
@@ -65,6 +69,7 @@ export function readRotateRequest(boardDir: string, session: string): RotateRequ
       ...(r.resumeHash === null || typeof r.resumeHash === 'string'
         ? { resumeHash: r.resumeHash }
         : {}),
+      ...(typeof r.file === 'string' && r.file ? { file: r.file } : {}),
     };
   } catch {
     return undefined;

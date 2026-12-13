@@ -14,7 +14,14 @@
  */
 
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import { now as clockNow } from '../clock.js';
@@ -35,6 +42,7 @@ import {
 import { readRotateRequest, writeRotateRequest } from './rotate-request.js';
 import type { HierarchyRole } from './types.js';
 
+const PLANNER_HANDOFF_FILE = /^project_planner_handoff_[0-9_]+\.md$/;
 const RESUME_HEADING_RE = /^## RESUME HERE\b/;
 
 /** Every `## RESUME HERE` section outside the generated blocks, each up to the next `## ` heading. */
@@ -75,11 +83,21 @@ export interface ProofOptions {
   now?: () => Date;
   /** Overrides the handoff file location (tests). */
   file?: string;
+  /** AISDLC-1575: the planner's dated handoff path decided for the rotation (see `HandoffOptions.pin`). */
+  pin?: string;
+  /** AISDLC-1575: the session's reply to the handoff routine; a planner handoff path it names must be the rotation's. */
+  reply?: string;
 }
 
 function fileOf(role: HierarchyRole, name: string, opts: ProofOptions): string {
   return handoffPath(
-    { role, name, boardDir: opts.boardDir, ...(opts.file ? { file: opts.file } : {}) },
+    {
+      role,
+      name,
+      boardDir: opts.boardDir,
+      ...(opts.file ? { file: opts.file } : {}),
+      ...(opts.pin ? { pin: opts.pin } : {}),
+    },
     (opts.now ?? clockNow)(),
   );
 }
@@ -113,6 +131,7 @@ export function rotationBaseline(
         name,
         boardDir: opts.boardDir,
         ...(opts.file ? { file: opts.file } : {}),
+        ...(opts.pin ? { pin: opts.pin } : {}),
       });
   return carried ? lastResumeHash(readOrEmpty(carried)) : null;
 }
@@ -131,10 +150,10 @@ export function markRotation(
   const current = rotationBaseline(role, name, opts);
   const existing = readRotateRequest(opts.boardDir, name);
   if (existing && existing.resumeHash !== undefined && existing.resumeHash === current) {
-    return { since: existing.at, resumeHash: current, file };
+    return { since: existing.at, resumeHash: current, file: existing.file ?? file };
   }
   const now = (opts.now ?? clockNow)();
-  writeRotateRequest(opts.boardDir, name, now, current);
+  writeRotateRequest(opts.boardDir, name, now, current, file);
   return { since: now.toISOString(), resumeHash: current, file };
 }
 
@@ -154,11 +173,12 @@ export function checkHandoffProof(
   sinceIso: string,
   opts: ProofOptions,
 ): ProofResult {
-  const file = fileOf(role, name, opts);
+  const request = readRotateRequest(opts.boardDir, name);
+  // AISDLC-1575: one rotation has one handoff path, the one recorded when it was requested.
+  const file = request?.file ?? fileOf(role, name, opts);
   const since = Date.parse(sinceIso);
   if (!Number.isFinite(since))
     return { proven: false, reason: `invalid since '${sinceIso}'`, file };
-  const request = readRotateRequest(opts.boardDir, name);
   if (!request || request.resumeHash === undefined) {
     return {
       proven: false,
@@ -166,6 +186,8 @@ export function checkHandoffProof(
       file,
     };
   }
+  const stray = strayHandoff(role, file, request.resumeHash, since, opts);
+  if (stray) return { proven: false, reason: stray, file };
   if (!existsSync(file)) return { proven: false, reason: 'the handoff file does not exist', file };
   const content = readOrEmpty(file);
   const problems = handoffMarkerProblems(content);
@@ -186,6 +208,43 @@ export function checkHandoffProof(
     return result(false, `the handoff was not modified after ${sinceIso}`);
   }
   return result(true, 'a new RESUME HERE block was written after the request');
+}
+
+const PLANNER_FILE_IN_TEXT = /project_planner_handoff_[0-9_]+\.md/g;
+
+/**
+ * AISDLC-1575: why a planner rotation's proof is refused when the session worked in another handoff
+ * file than the rotation's: its reply names one, or a different dated file got a new RESUME block
+ * after the request. Names both paths; undefined when there is no such file.
+ */
+function strayHandoff(
+  role: HierarchyRole,
+  file: string,
+  requestHash: string | null,
+  since: number,
+  opts: ProofOptions,
+): string | undefined {
+  if (role !== 'planner' || opts.file) return undefined;
+  const named = (opts.reply?.match(PLANNER_FILE_IN_TEXT) ?? []).find(
+    (n) => n !== path.basename(file),
+  );
+  if (named) {
+    return `the reply names ${path.join(path.dirname(file), named)} but this rotation's handoff is ${file}`;
+  }
+  try {
+    for (const n of readdirSync(path.dirname(file))) {
+      const candidate = path.join(path.dirname(file), n);
+      if (candidate === file || !PLANNER_HANDOFF_FILE.test(n)) continue;
+      if (statSync(candidate).mtimeMs <= since) continue;
+      const hash = lastResumeHash(readOrEmpty(candidate));
+      if (hash !== null && hash !== requestHash) {
+        return `the RESUME HERE block changed in ${candidate} after the request, but this rotation's handoff is ${file}`;
+      }
+    }
+  } catch {
+    /* an unreadable directory has no stray file */
+  }
+  return undefined;
 }
 
 /**
@@ -263,4 +322,28 @@ export function escalateUnprovenRotation(
   });
   persistDecisionLog({ workDir });
   return id;
+}
+
+/**
+ * AISDLC-1575: `handoff read` names another dated planner handoff whose RESUME HERE block is newer
+ * than the one in `file`, the file it reads. "Newer" is a later modification time plus a different
+ * block; a day's file that merely inherited the block (same hash) is not.
+ */
+export function newerResumeElsewhere(file: string): { file: string; mtime: string } | undefined {
+  try {
+    const mine = lastResumeHash(readOrEmpty(file));
+    const mineAt = existsSync(file) ? statSync(file).mtimeMs : 0;
+    let best: { file: string; at: number } | undefined;
+    for (const n of readdirSync(path.dirname(file))) {
+      const candidate = path.join(path.dirname(file), n);
+      if (candidate === file || !PLANNER_HANDOFF_FILE.test(n)) continue;
+      const at = statSync(candidate).mtimeMs;
+      const hash = lastResumeHash(readOrEmpty(candidate));
+      if (hash === null || hash === mine || at <= mineAt) continue;
+      if (!best || at > best.at) best = { file: candidate, at };
+    }
+    return best ? { file: best.file, mtime: new Date(best.at).toISOString() } : undefined;
+  } catch {
+    return undefined;
+  }
 }
