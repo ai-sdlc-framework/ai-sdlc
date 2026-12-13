@@ -138,6 +138,23 @@ describe('knowledge read seam', () => {
     expect(q2.nextOffset).toBeNull();
   });
 
+  it('refuses a query when no index exists and creates nothing', async () => {
+    const root = knowledgeProject([mk('a')]);
+    await expect(knowledgeQuery(root, { text: 'gateways' })).rejects.toThrow(
+      /retrieval index not found/,
+    );
+    expect(readdirSync(join(root, '.ai-sdlc'))).toEqual(['knowledge']);
+  });
+
+  it('never records a session ledger from a read', async () => {
+    const root = knowledgeProject([mk('a')]);
+    await rebuildIndex(root);
+    const before = readdirSync(join(root, '.ai-sdlc')).sort();
+    const q = await knowledgeQuery(root, { text: 'gateways', sessionId: 's1', moment: 'prompt' });
+    expect(q.items.length).toBeGreaterThan(0);
+    expect(readdirSync(join(root, '.ai-sdlc')).sort()).toEqual(before);
+  });
+
   it('works with an unrelated working directory', async () => {
     const root = knowledgeProject([mk('a', 'b'), mk('b')]);
     await rebuildIndex(root);

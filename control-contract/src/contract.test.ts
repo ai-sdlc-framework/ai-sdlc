@@ -1,0 +1,270 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CONTRACT_MAJOR,
+  CONTRACT_VERSION,
+  ControlCallError,
+  ControlTransportError,
+  UnsupportedContractError,
+  assertSupportedContract,
+  callNames,
+  calls,
+  changeEvent,
+  controlEvent,
+  createControlClient,
+  createSequenceTracker,
+  isCallName,
+  majorOf,
+  requestFor,
+  requestFrame,
+  serverFrame,
+  type ControlEvent,
+  type Transport,
+} from './index.js';
+
+/** A transport whose peer is a function: it answers each request frame it is sent. */
+function fakeService(answer: (req: { id: number; call: string; params: unknown }) => unknown) {
+  let onMessage: (d: string) => void = () => undefined;
+  let onClose: (r: string) => void = () => undefined;
+  const sent: unknown[] = [];
+  let closed = false;
+  const transport: Transport = {
+    send(data) {
+      const req = JSON.parse(data) as { id: number; call: string; params: unknown };
+      sent.push(req);
+      const reply = answer(req);
+      if (reply !== undefined) queueMicrotask(() => onMessage(JSON.stringify(reply)));
+    },
+    close() {
+      closed = true;
+    },
+    onMessage: (cb) => (onMessage = cb),
+    onClose: (cb) => (onClose = cb),
+  };
+  return {
+    transport,
+    sent,
+    push: (frame: unknown) => onMessage(typeof frame === 'string' ? frame : JSON.stringify(frame)),
+    drop: (reason: string) => onClose(reason),
+    isClosed: () => closed,
+  };
+}
+
+const ok = (id: number, result: unknown) => ({ kind: 'response', id, ok: true, result });
+const meta = (contractVersion: string) => ({
+  serviceVersion: '9.9.9',
+  contractVersion,
+  project: 'p',
+});
+
+describe('the contract', () => {
+  it('lists exactly these calls: a call is added, never removed or renamed, within a major version', () => {
+    expect([...callNames].sort()).toEqual(
+      [
+        'backlog.list',
+        'backlog.show',
+        'decisions.list',
+        'decisions.show',
+        'hierarchy.boardCounts',
+        'hierarchy.heldPrs',
+        'hierarchy.paneTail',
+        'hierarchy.roster',
+        'hierarchy.status',
+        'hierarchy.watchdog',
+        'knowledge.graph',
+        'knowledge.query',
+        'knowledge.related',
+        'memory.list',
+        'memory.show',
+        'meta',
+        'rfcs.list',
+        'rfcs.show',
+        'worktrees.diffSummary',
+        'worktrees.fileDiff',
+        'worktrees.list',
+      ].sort(),
+    );
+    expect(isCallName('meta')).toBe(true);
+    expect(isCallName('toString')).toBe(false);
+    expect(isCallName('decisions.answer')).toBe(false);
+  });
+
+  it('carries a major version and reads it from a version string', () => {
+    expect(majorOf(CONTRACT_VERSION)).toBe(CONTRACT_MAJOR);
+    expect(majorOf('2.14.1')).toBe(2);
+    expect(majorOf('v2')).toBeNull();
+    expect(majorOf('')).toBeNull();
+  });
+
+  it('answers meta with the service version and the contract version', () => {
+    expect(
+      calls.meta.response.parse({
+        serviceVersion: '0.1.0',
+        contractVersion: '1.0.0',
+        project: 'x',
+      }),
+    ).toEqual({ serviceVersion: '0.1.0', contractVersion: '1.0.0', project: 'x' });
+    expect(calls.meta.response.safeParse({ serviceVersion: '0.1.0' }).success).toBe(false);
+  });
+
+  it('keeps a field a later minor version adds: loose records pass unknown fields through', () => {
+    const task = {
+      id: 'T',
+      title: 't',
+      status: 's',
+      priority: 'p',
+      labels: [],
+      dependencies: [],
+      fileLocation: 'open',
+      filePath: '/x',
+      lastModified: '',
+      added: 'later',
+    };
+    expect(calls['backlog.show'].response.parse({ task })).toEqual({ task });
+  });
+
+  it('frames requests and rejects what is not a frame', () => {
+    expect(requestFor(3, 'rfcs.list', {})).toEqual({
+      kind: 'request',
+      id: 3,
+      call: 'rfcs.list',
+      params: {},
+    });
+    expect(requestFrame.safeParse({ kind: 'request', id: 1, call: 'meta' }).success).toBe(true);
+    expect(requestFrame.safeParse({ kind: 'request', call: 'meta' }).success).toBe(false);
+    expect(serverFrame.safeParse({ kind: 'event', event: { type: 'changed' } }).success).toBe(
+      false,
+    );
+  });
+
+  it('has an event schema that is strict and has no free-text field', () => {
+    expect(Object.keys(changeEvent.shape).sort()).toEqual(['project', 'seq', 'source', 'type']);
+    const e = { type: 'changed', project: 'p', seq: 1, source: 'decisions' };
+    expect(controlEvent.parse(e)).toEqual(e);
+    expect(controlEvent.safeParse({ ...e, text: 'pane text' }).success).toBe(false);
+    expect(controlEvent.safeParse({ ...e, seq: 0 }).success).toBe(false);
+  });
+});
+
+describe('the client helper refuses a service whose major version it does not know (AC7)', () => {
+  it('connects to the same major version, whatever the minor and patch', async () => {
+    for (const v of [CONTRACT_VERSION, `${CONTRACT_MAJOR}.7.3`]) {
+      const svc = fakeService((r) => ok(r.id, meta(v)));
+      await expect(createControlClient(svc.transport).connect()).resolves.toMatchObject({
+        contractVersion: v,
+        serviceVersion: '9.9.9',
+      });
+    }
+  });
+
+  it('throws UnsupportedContractError for another major version', async () => {
+    for (const v of [`${CONTRACT_MAJOR + 1}.0.0`, '0.9.0', 'garbage']) {
+      const svc = fakeService((r) => ok(r.id, meta(v)));
+      const err = await createControlClient(svc.transport)
+        .connect()
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(UnsupportedContractError);
+      expect((err as UnsupportedContractError).serviceContractVersion).toBe(v);
+    }
+    expect(() => assertSupportedContract('2.0.0')).toThrow(/major version 1/);
+    expect(() => assertSupportedContract('1.4.0')).not.toThrow();
+  });
+});
+
+describe('the client', () => {
+  it('parses each result against the call schema and rejects a result that does not match', async () => {
+    const svc = fakeService((r) => ok(r.id, { queued: 'many' }));
+    await expect(
+      createControlClient(svc.transport).call('hierarchy.boardCounts', {}),
+    ).rejects.toBeInstanceOf(ControlTransportError);
+  });
+
+  it('turns an error response into a ControlCallError', async () => {
+    const svc = fakeService((r) => ({
+      kind: 'response',
+      id: r.id,
+      ok: false,
+      error: { code: 'invalid-params', message: 'bad' },
+    }));
+    await expect(createControlClient(svc.transport).call('rfcs.list', {})).rejects.toMatchObject({
+      name: 'ControlCallError',
+      code: 'invalid-params',
+      message: 'bad',
+    });
+    expect(new ControlCallError('failed', 'x')).toBeInstanceOf(Error);
+  });
+
+  it('matches responses to requests by id when they arrive out of order', async () => {
+    const held: { id: number }[] = [];
+    const svc = fakeService((r) => {
+      held.push(r);
+      return undefined;
+    });
+    const c = createControlClient(svc.transport);
+    const a = c.call('hierarchy.boardCounts', {});
+    const b = c.call('meta', {});
+    svc.push(ok(held[1]!.id, meta('1.0.0')));
+    svc.push(ok(held[0]!.id, { queued: 1, inflight: 2, done: 3, failed: 4 }));
+    expect(await a).toEqual({ queued: 1, inflight: 2, done: 3, failed: 4 });
+    expect((await b).project).toBe('p');
+    // An answer nobody asked for, and an error without an id, are ignored.
+    svc.push(ok(999, {}));
+    svc.push({
+      kind: 'response',
+      id: null,
+      ok: false,
+      error: { code: 'bad-request', message: 'm' },
+    });
+  });
+
+  it('fails every waiting call, and later ones, when the connection closes', async () => {
+    const svc = fakeService(() => undefined);
+    const c = createControlClient(svc.transport);
+    const waiting = c.call('meta', {});
+    svc.drop('');
+    await expect(waiting).rejects.toThrow('connection closed');
+    await expect(c.call('meta', {})).rejects.toBeInstanceOf(ControlTransportError);
+    c.close();
+    expect(svc.isClosed()).toBe(true);
+  });
+
+  it('closes on a frame it cannot read', async () => {
+    const svc = fakeService(() => undefined);
+    const c = createControlClient(svc.transport);
+    const waiting = c.call('meta', {});
+    svc.push('not json');
+    await expect(waiting).rejects.toThrow(/cannot read/);
+    expect(svc.isClosed()).toBe(true);
+  });
+
+  it('passes events on in order and reports a gap in the sequence', async () => {
+    const got: [number, string][] = [];
+    const svc = fakeService(() => undefined);
+    createControlClient(svc.transport, { onEvent: (e, s) => got.push([e.seq, s]) });
+    const ev = (seq: number) => ({
+      kind: 'event',
+      event: { type: 'changed', project: 'p', seq, source: 'board' },
+    });
+    for (const n of [5, 6, 6, 4, 9]) svc.push(ev(n));
+    expect(got).toEqual([
+      [5, 'ok'],
+      [6, 'ok'],
+      [9, 'gap'],
+    ]);
+  });
+
+  it('tracks each project on its own and starts again after a reset', () => {
+    const t = createSequenceTracker();
+    const e = (project: string, seq: number): ControlEvent => ({
+      type: 'changed',
+      project,
+      seq,
+      source: 'board',
+    });
+    expect(t.observe(e('a', 1))).toBe('ok');
+    expect(t.observe(e('b', 40))).toBe('ok');
+    expect(t.observe(e('a', 2))).toBe('ok');
+    expect(t.observe(e('a', 4))).toBe('gap');
+    t.reset('a');
+    expect(t.observe(e('a', 1))).toBe('ok');
+  });
+});

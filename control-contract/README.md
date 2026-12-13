@@ -1,0 +1,45 @@
+# @ai-sdlc/control-contract
+
+The typed contract of the local control service (RFC-0066): every call with a request and a
+response schema, every event, and a client that speaks the contract over any WebSocket.
+The schemas are `zod` schemas and the TypeScript types are inferred from them. The package
+is private until AISDLC-1574.
+
+## Versioning rule
+
+The contract carries a major version (`CONTRACT_VERSION`, `CONTRACT_MAJOR`). **Within a major
+version a change is additive only**: a new call, a new optional request field, a new response
+field or a new event type. Removing or renaming any of them, making an optional field required,
+or changing the meaning of a field needs a new major version.
+
+The `meta` call returns the service version and the contract version. `createControlClient(...).connect()`
+calls `meta` and throws `UnsupportedContractError` when the service reports a major version the
+client does not know.
+
+## Calls
+
+All calls are reads; none changes state. A list is paged and every response is bounded.
+
+| Group | Calls |
+|---|---|
+| meta | `meta` |
+| hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail` |
+| decisions | `decisions.list`, `decisions.show` |
+| knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph` |
+| backlog | `backlog.list`, `backlog.show` |
+| worktrees | `worktrees.list`, `worktrees.diffSummary`, `worktrees.fileDiff` |
+| rfcs | `rfcs.list`, `rfcs.show` |
+| memory | `memory.list`, `memory.show` |
+
+## Events
+
+One event type, `changed`, naming the project and the source (`board`, `decisions` or
+`orchestrator`) with a sequence number that rises by one per project. An event carries no state
+and no text; the client re-reads through the calls. `createSequenceTracker` reports a gap, after
+which the client re-reads.
+
+## Access
+
+A client connects to `ws://127.0.0.1:<port>` and presents the token from the service's token file
+either as `Authorization: Bearer <token>` or, for a client that cannot set headers, as the
+WebSocket subprotocol `token.<token>` beside `ai-sdlc-control.v1`.

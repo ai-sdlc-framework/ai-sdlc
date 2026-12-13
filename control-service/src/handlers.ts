@@ -1,0 +1,101 @@
+import { z } from 'zod';
+import type { CallName, calls } from '@ai-sdlc/control-contract';
+import {
+  readBoardCounts,
+  readHeldPrs,
+  readPaneTail,
+  readRoster,
+  readSessionStatus,
+  readWatchdogSummary,
+  type ReadTarget,
+} from '@ai-sdlc/pipeline-cli/hierarchy';
+import { listDecisionsPage, showDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { knowledgeGraph, knowledgeQuery, knowledgeRelated } from '@ai-sdlc/pipeline-cli/knowledge';
+import { listBacklogTasks, showBacklogTask } from '@ai-sdlc/pipeline-cli/backlog';
+import {
+  listWorktrees,
+  worktreeDiffSummary,
+  worktreeFileDiff,
+} from '@ai-sdlc/pipeline-cli/worktrees';
+import { listRfcs, showRfc } from '@ai-sdlc/pipeline-cli/rfcs';
+import { listMemory, showMemory } from '@ai-sdlc/pipeline-cli/memory';
+
+type CommandRunner = NonNullable<Parameters<typeof readSessionStatus>[2]>;
+type GitRun = NonNullable<NonNullable<Parameters<typeof worktreeDiffSummary>[2]>['git']>;
+
+/** What the handlers need from the service. */
+export interface HandlerContext {
+  projectRoot: string;
+  projectId: string;
+  serviceVersion: string;
+  contractVersion: string;
+  /** Replaces the process runner of the hierarchy reads (tests). */
+  run?: CommandRunner;
+  /** Replaces `git` in the worktree diff reads (tests). */
+  git?: GitRun;
+  /** Home directory the memory folder is resolved from (tests). */
+  home?: string;
+}
+
+type Params<N extends CallName> = z.output<(typeof calls)[N]['request']>;
+type Handlers = { [N in CallName]: (p: Params<N>, ctx: HandlerContext) => unknown };
+
+/**
+ * Every call is one call of a seam of `@ai-sdlc/pipeline-cli`, with the project root the service
+ * was started for. The service implements no read of its own.
+ */
+export const handlers: Handlers = {
+  meta: (_p, ctx) => ({
+    serviceVersion: ctx.serviceVersion,
+    contractVersion: ctx.contractVersion,
+    project: ctx.projectId,
+  }),
+
+  'hierarchy.roster': (p, ctx) => readRoster(target(ctx), p),
+  'hierarchy.status': (p, ctx) => readSessionStatus(target(ctx), p, ctx.run),
+  'hierarchy.boardCounts': (_p, ctx) => readBoardCounts(target(ctx)),
+  'hierarchy.heldPrs': (p, ctx) => readHeldPrs(target(ctx), p),
+  'hierarchy.watchdog': (_p, ctx) => ({ report: readWatchdogSummary(target(ctx)) ?? null }),
+  'hierarchy.paneTail': (p, ctx) => ({
+    tail: readPaneTail(target(ctx), p.session, p.lines, ctx.run) ?? null,
+  }),
+
+  'decisions.list': (p, ctx) => listDecisionsPage({ projectRoot: ctx.projectRoot, ...p }),
+  'decisions.show': (p, ctx) =>
+    showDecision({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
+
+  'knowledge.query': (p, ctx) => knowledgeQuery(ctx.projectRoot, p),
+  'knowledge.related': (p, ctx) => {
+    const { id, ...rest } = p;
+    return knowledgeRelated(ctx.projectRoot, id, rest);
+  },
+  'knowledge.graph': (p, ctx) => knowledgeGraph(ctx.projectRoot, p),
+
+  'backlog.list': (p, ctx) => {
+    const { state, ...page } = p;
+    return listBacklogTasks(ctx.projectRoot, state, page);
+  },
+  'backlog.show': (p, ctx) => ({ task: showBacklogTask(ctx.projectRoot, p.taskId) }),
+
+  'worktrees.list': (p, ctx) => listWorktrees(ctx.projectRoot, p),
+  'worktrees.diffSummary': (p, ctx) =>
+    worktreeDiffSummary(ctx.projectRoot, p.worktree, { maxFiles: p.maxFiles, git: ctx.git }),
+  'worktrees.fileDiff': (p, ctx) =>
+    worktreeFileDiff(ctx.projectRoot, p.worktree, p.file, { maxBytes: p.maxBytes, git: ctx.git }),
+
+  'rfcs.list': (p, ctx) => listRfcs(ctx.projectRoot, p),
+  'rfcs.show': (p, ctx) => {
+    const { id, ...range } = p;
+    return showRfc(ctx.projectRoot, id, range);
+  },
+
+  'memory.list': (p, ctx) => listMemory(ctx.projectRoot, p, { home: ctx.home }),
+  'memory.show': (p, ctx) => {
+    const { file, ...range } = p;
+    return showMemory(ctx.projectRoot, file, range, { home: ctx.home });
+  },
+};
+
+function target(ctx: HandlerContext): ReadTarget {
+  return { projectRoot: ctx.projectRoot };
+}

@@ -1,0 +1,29 @@
+import type { CallName, CallRequest } from '@ai-sdlc/control-contract';
+import type { Fixture } from './fixture.js';
+
+/** One valid request per call. The type makes a call without an entry a compile error. */
+export function requestsFor(fx: Fixture): { [N in CallName]: CallRequest<N> } {
+  return {
+    meta: {},
+    'hierarchy.roster': {},
+    'hierarchy.status': {},
+    'hierarchy.boardCounts': {},
+    'hierarchy.heldPrs': {},
+    'hierarchy.watchdog': {},
+    'hierarchy.paneTail': { session: 'ai-sdlc-executor-aisdlc-1', lines: 5 },
+    'decisions.list': {},
+    'decisions.show': { decisionId: 'DEC-0001' },
+    'knowledge.query': { text: 'gateways' },
+    'knowledge.related': { id: 'n1', depth: 2 },
+    'knowledge.graph': { id: 'n1', depth: 2 },
+    'backlog.list': { state: 'open' },
+    'backlog.show': { taskId: 'AISDLC-1' },
+    'worktrees.list': {},
+    'worktrees.diffSummary': { worktree: fx.worktree },
+    'worktrees.fileDiff': { worktree: fx.worktree, file: 'changed.txt' },
+    'rfcs.list': {},
+    'rfcs.show': { id: 'RFC-0001' },
+    'memory.list': {},
+    'memory.show': { file: 'note-0001.md' },
+  };
+}

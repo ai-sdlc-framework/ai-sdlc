@@ -5,6 +5,9 @@
  *
  * @module knowledge/read-seam
  */
+import { existsSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import { loadRetrievalConfig } from './config.js';
 import { paginate, clampLimit, type Page, type PageRequest } from '../read-seam/range.js';
 import {
   buildGraph,
@@ -27,7 +30,13 @@ export async function knowledgeQuery(
   req: KnowledgeQueryRequest,
   embedder?: Embedder,
 ): Promise<Page<QueryHit>> {
-  const { offset, limit: reqLimit, ...rest } = req;
+  // A read records nothing: the session ledger fields are dropped, and a missing index is an
+  // error because opening a sqlite file creates it.
+  const { offset, limit: reqLimit, sessionId: _session, moment: _moment, ...rest } = req;
+  const indexPath = loadRetrievalConfig(projectRoot).indexPath;
+  if (!existsSync(isAbsolute(indexPath) ? indexPath : join(projectRoot, indexPath))) {
+    throw new Error('retrieval index not found; build it with: cli-context index');
+  }
   const limit = clampLimit(reqLimit);
   const start = Math.max(0, Math.floor(offset ?? 0));
   const hits = await queryIndex(projectRoot, { ...rest, limit: start + limit + 1 }, embedder);
