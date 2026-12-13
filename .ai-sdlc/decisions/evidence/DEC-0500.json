@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-6",
+  "draftSha256": "5fd8687abfa773f10536da86b922e100c756cd16fd572e7e7fa2ea4c6e59dbbe",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:40:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The merge gate's SourceKind union is backlog, gh-issue, release, decisions-sync, docs, deps, envelope.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 347,
+        "quote": "'backlog' | 'gh-issue' | 'release' | 'decisions-sync' | 'docs' | 'deps' | 'envelope';"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "For a source kind that is not trusted, evaluateMergeEligibility refuses with a reason containing the quoted text (the reason is prefixed with the sourceKind and ends with the OQ-2 trust-boundary note).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1151,
+        "quote": "'external/gh-issue-sourced work is NEVER merged by the agent regardless of CI state ' +"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The refusal reason ends with the RFC-0048 OQ-2 trust boundary note.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1152,
+        "quote": "'(RFC-0048 OQ-2 trust boundary)',"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The refusal is returned when the source kind is not trusted (and not a verified release).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1146,
+        "quote": "if (!releaseTrusted && !isTrustedSourceKind(ctx.sourceKind)) {"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The merge gate refuses unless governance.allowMerge is onGreenClean (the one exception is a verified release with allowReleaseMerge).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1137,
+        "quote": "if (ctx.policy.allowMerge !== 'onGreenClean' && !releaseGrant) {"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "This repository's .ai-sdlc/agent-role.yaml sets governance.allowMerge.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/agent-role.yaml",
+        "line": 28,
+        "quote": "allowMerge: onGreenClean"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0048 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0048"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0048 OQ-2: internal backlog tasks may auto-merge on green+CLEAN; external GitHub-sourced work never auto-merges.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0048-per-repo-configurable-governance.md",
+        "line": 193,
+        "quote": "auto-merge on green+CLEAN; external GitHub-sourced work (lower trust) never"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0048 OQ-2 resolution: the tier signal is work-item sourceKind provenance.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0048-per-repo-configurable-governance.md",
+        "line": 199,
+        "quote": "**Resolution (2026-09-07, full rubric): the tier signal is work-item `sourceKind`"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0065 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0065"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0065 section 4: until OQ-6 is answered, the RFC-0048 OQ-2 rule extends to every tracker source unchanged.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 202,
+        "quote": "agent is OQ-6; until it is answered, the rule of RFC-0048 OQ-2 extends to every tracker"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-6 lists options (a) never an agent, (b) agent may when the OQ-5 gate passed and allowMerge permits, (c) per source in configuration.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 360,
+        "quote": "Open: (a) never an agent, the rule of RFC-0048 OQ-2 extended to every source; (b) an agent"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-6: options (b) and (c) loosen a recorded control and need a decision record of their own.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 362,
+        "quote": "`governance.allowMerge` permits it; (c) per source, set in configuration. Options (b) and"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "RFC-0065 Implementation Plan phase 4 is the landed check, reconciler and merge gate for a tracker work item (per OQ-6, OQ-7).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 286,
+        "quote": "4. Landed check, reconciler and merge gate for a tracker work item (per OQ-6, OQ-7)."
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "RFC-0065 phase 5 is source configuration and the trust gates per OQ-5, so the OQ-5 gate is a later phase.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 287,
+        "quote": "5. Source configuration and the trust gates (per OQ-5); Security review."
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-5 (the trust gate for a source with no author association) is still Open.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 350,
+        "quote": "Open: (a) a list of permitted tracker accounts in a repository file on `main`, in the"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "RFC-0065 problem statement: a backlog task's text is on main (the executor builds from origin/main); an issue's text is not.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 100,
+        "quote": "backlog task's text is there; an issue's text is not."
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "RFC-0065: the executor builds its worktree from origin/main.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 99,
+        "quote": "- **No specification on `main`.** The executor builds its worktree from `origin/main`. A"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "Backlog task files reach main through pull requests (the three latest commits touching backlog/tasks each carry a PR number).",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline -3 -- backlog/tasks",
+        "output": "8db8a4897 chore(docs): file backlog task AISDLC-1578 (AISDLC-1578) (#3492)\ne1dd48d16 chore(docs): file backlog task AISDLC-1575 (AISDLC-1575) (#3489)\nae8adaead chore(docs): file backlog task AISDLC-1577 (AISDLC-1577) (#3491)",
+        "ranAt": "2026-12-13T03:39:00Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The RFC-0065 sign-off table has a Security row with an empty owner and status pending.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 396,
+        "quote": "| Security | | pending | |"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "No tracker trust gate, spec.source field or tracker gate config exists in pipeline-cli, orchestrator, plugin hooks or .ai-sdlc yaml today, so the OQ-5 gate has never run on a real issue.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'spec\\.source|trackerGate|tracker-gate|trusted-trackers' pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks .ai-sdlc/*.yaml 2>/dev/null | head -3; echo \"matches-exit-ignored; lines above empty means no match\"",
+        "output": "matches-exit-ignored; lines above empty means no match",
+        "ranAt": "2026-12-13T03:31:00Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The merge gate source file has no jira or linear source kind today.",
+      "status": "checked",
+      "source": {
+        "command": "grep -niE \"'(jira|linear)'\" pipeline-cli/src/governance/merge-if-eligible.ts; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-13T03:31:00Z"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "No backlog task or completed task mentions RFC-0065, so the phase 4 work is not filed as a task.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rliE 'RFC-0065' backlog/; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-13T03:31:00Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Adopters accept a person merging every tracker pull request in the first version.",
+      "status": "checked",
+      "restsOn": ["f9", "f11"],
+      "falsifiedBy": "An adopter who will not use the board for tracker work without unattended merging; that reopens the question with option B or C and its own decision record."
+    }
+  ]
+}
