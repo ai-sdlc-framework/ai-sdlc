@@ -63,6 +63,52 @@ export function refreshClaimHeartbeat(
   }
 }
 
+/** AISDLC-1592: how often a running `next-step` call refreshes `lastHeartbeat`. */
+export const HEARTBEAT_INTERVAL_MS = 30_000;
+
+/** Refresh only `lastHeartbeat` of the claim and session files (no step change); never throws. */
+export function touchHeartbeat(ctx: NextStepContext, taskIdLower: string): void {
+  const stamp = ctx.now().toISOString();
+  const sessions = join(ctx.workDir, '.ai-sdlc', 'dispatch', 'sessions');
+  const files: string[] = [join(sessions, `${taskIdLower}.session.json`)];
+  try {
+    const dir = join(ctx.workDir, '.ai-sdlc', 'dispatch', 'inflight');
+    const name = readdirSync(dir).find((f) => f.toLowerCase() === `${taskIdLower}.state.json`);
+    if (name) files.push(join(dir, name));
+  } catch {
+    // no inflight dir
+  }
+  for (const file of files) {
+    try {
+      if (!existsSync(file)) continue;
+      const doc = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+      doc.lastHeartbeat = stamp;
+      const tmp = `${file}.tmp-${process.pid}`;
+      writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n');
+      renameSync(tmp, file);
+    } catch {
+      // non-fatal by contract
+    }
+  }
+}
+
+/**
+ * Keep `lastHeartbeat` fresh while a long step runs (AISDLC-1592). The timer is unref'd and the
+ * returned function stops it; a process that exits stops beating with it.
+ */
+export function startHeartbeat(
+  ctx: NextStepContext,
+  taskIdLower: () => string | undefined,
+  intervalMs: number = HEARTBEAT_INTERVAL_MS,
+): () => void {
+  const timer = setInterval(() => {
+    const id = taskIdLower();
+    if (id) touchHeartbeat(ctx, id);
+  }, intervalMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
 /**
  * Write `currentStep` + `lastHeartbeat` to the session file when one exists
  * (no-op for standalone runs). Delegates to the canonical shell helper. Also refreshes the claim heartbeat.

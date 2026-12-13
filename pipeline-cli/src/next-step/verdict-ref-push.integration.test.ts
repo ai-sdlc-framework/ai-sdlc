@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { computeRequiredReviewers } from '../attestation/review-coverage.js';
+import { listEarlierSubjects } from '../attestation/verdict-cli.js';
 import { checkVerdict } from '../attestation/verdict-check.js';
 import { defaultRunner } from '../runtime/exec.js';
 import type { VerdictRecordDraft } from '../attestation/verdict-record.js';
@@ -104,5 +105,17 @@ describe('verdict ref against a local bare remote (AISDLC-1193)', () => {
     expect(refs).toContain(`refs/ai-sdlc/verdicts/${head}`);
     expect(refs).not.toContain(before);
     expect(git(root, '--git-dir', bare, 'rev-parse', 'feat')).toBe(head);
+  });
+
+  it('the local verdict cache is never sent back to the remote (AISDLC-1592)', async () => {
+    await pushLoop();
+    const head = git(wt, 'rev-parse', 'HEAD');
+    const earlier = await listEarlierSubjects(defaultRunner, wt, 'f'.repeat(40), 2413);
+    expect(earlier.map((e) => e.headSha)).toEqual([head]);
+    expect(git(wt, 'for-each-ref', 'refs/ai-sdlc/verdicts-cache/')).toContain(head);
+    const v = await buildVerdictRefspec(defaultRunner, wt, DRAFT, 'origin/main', undefined, 2413);
+    expect(v.refspec ?? '').not.toContain('verdicts-cache');
+    await pushLoop();
+    expect(git(root, '--git-dir', bare, 'for-each-ref', 'refs/ai-sdlc/verdicts-cache/')).toBe('');
   });
 });

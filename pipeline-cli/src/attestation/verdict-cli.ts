@@ -6,6 +6,7 @@
  * @module attestation/verdict-cli
  */
 
+import { now } from '../clock.js';
 import type { Runner } from '../runtime/exec.js';
 import { findCarriedVerdict, type ReplaySubject } from './clean-replay.js';
 import { securityReviewAlwaysAt } from './review-coverage.js';
@@ -40,56 +41,96 @@ export interface VerdictCheckRun {
   writeSummary?: (markdown: string) => void;
 }
 
-/** Approved records for earlier heads of the same PR, newest first (best effort, never throws). */
-export async function listEarlierSubjects(
-  runner: Runner,
-  cwd: string,
-  headSha: string,
-  pullRequest: number | undefined,
-): Promise<ReplaySubject[]> {
-  const ls = await runner('git', ['ls-remote', 'origin', `${VERDICT_REF_PREFIX}*`], {
+/**
+ * Local namespace the remote's verdict refs are fetched into (AISDLC-1592). It is deliberately not
+ * under {@link VERDICT_REF_PREFIX}: no push refspec, gate or `cli-verdicts` reader treats it as the
+ * remote's record, and nothing ever pushes it.
+ */
+export const VERDICT_CACHE_PREFIX = 'refs/ai-sdlc/verdicts-cache/';
+
+/** One fetch of every verdict ref into the local cache namespace (AISDLC-1592). */
+export const VERDICT_CACHE_REFSPEC = `+${VERDICT_REF_PREFIX}*:${VERDICT_CACHE_PREFIX}*`;
+
+interface CachedRecord {
+  ref: string;
+  subject: ReplaySubject;
+  at: string;
+  approved: boolean;
+  pullRequest: number;
+}
+
+/** Reuse window: one `next-step` call shares one fetch between its callers. */
+const SHARED_RESULT_MS = 60_000;
+const shared = new WeakMap<Runner, Map<string, { at: number; value: Promise<CachedRecord[]> }>>();
+
+/** Fetch every verdict ref in one go, then read the records locally. Null when the fetch fails. */
+async function loadRecords(runner: Runner, cwd: string): Promise<CachedRecord[]> {
+  const fetched = await runner('git', ['fetch', '--no-tags', 'origin', VERDICT_CACHE_REFSPEC], {
     cwd,
     allowFailure: true,
-    timeout: 60_000,
+    timeout: 300_000,
   });
-  if (ls.code !== 0) return [];
-  const refs = ls.stdout
-    .split('\n')
-    .map((l) => l.trim().split(/\s+/)[1])
-    .filter((r): r is string => !!r && r !== `${VERDICT_REF_PREFIX}${headSha}`);
-  const found: Array<ReplaySubject & { at: string }> = [];
-  for (const ref of refs) {
-    const fetched = await runner('git', ['fetch', '--no-tags', 'origin', ref], {
-      cwd,
-      allowFailure: true,
-      timeout: 60_000,
-    });
-    if (fetched.code !== 0) continue;
-    const rec = await runner('git', ['show', `FETCH_HEAD:${RECORD_FILE}`], {
+  if (fetched.code !== 0) return [];
+  const list = await runner(
+    'git',
+    ['for-each-ref', '--format=%(refname)', VERDICT_CACHE_PREFIX.replace(/\/$/, '')],
+    { cwd, allowFailure: true },
+  );
+  if (list.code !== 0) return [];
+  const records: CachedRecord[] = [];
+  for (const ref of list.stdout.split('\n').map((l) => l.trim())) {
+    if (!ref.startsWith(VERDICT_CACHE_PREFIX)) continue;
+    const rec = await runner('git', ['show', `${ref}:${RECORD_FILE}`], {
       cwd,
       allowFailure: true,
     });
     if (rec.code !== 0) continue;
     try {
       const parsed = VerdictRecordSchema.parse(JSON.parse(rec.stdout));
-      if (parsed.verdict !== 'approved' || !parsed.coverage.satisfied) continue;
-      const pr = parsed.subject.pullRequest;
-      if (pullRequest !== undefined && pr !== pullRequest) {
-        continue;
-      }
-      found.push({
-        headSha: parsed.subject.headSha,
-        baseSha: parsed.subject.baseSha,
+      records.push({
+        ref,
+        subject: { headSha: parsed.subject.headSha, baseSha: parsed.subject.baseSha },
         at: parsed.issuedBy.at,
+        approved: parsed.verdict === 'approved' && parsed.coverage.satisfied,
+        pullRequest: parsed.subject.pullRequest,
       });
     } catch {
       continue;
     }
   }
-  return found
+  return records;
+}
+
+function sharedRecords(runner: Runner, cwd: string): Promise<CachedRecord[]> {
+  let byCwd = shared.get(runner);
+  if (!byCwd) shared.set(runner, (byCwd = new Map()));
+  const hit = byCwd.get(cwd);
+  if (hit && now().getTime() - hit.at < SHARED_RESULT_MS) return hit.value;
+  const value = loadRecords(runner, cwd).catch(() => []);
+  byCwd.set(cwd, { at: now().getTime(), value });
+  return value;
+}
+
+/**
+ * Approved records for earlier heads of the same PR, newest first (best effort, never throws).
+ * One batched fetch per process window serves every caller (AISDLC-1592).
+ */
+export async function listEarlierSubjects(
+  runner: Runner,
+  cwd: string,
+  headSha: string,
+  pullRequest: number | undefined,
+): Promise<ReplaySubject[]> {
+  const own = `${VERDICT_CACHE_PREFIX}${headSha}`;
+  const records = await sharedRecords(runner, cwd);
+  return records
+    .filter(
+      (r) =>
+        r.ref !== own && r.approved && (pullRequest === undefined || r.pullRequest === pullRequest),
+    )
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, EARLIER_RECORD_LIMIT)
-    .map(({ headSha: h, baseSha: b }) => ({ headSha: h, baseSha: b }));
+    .map((r) => ({ headSha: r.subject.headSha, baseSha: r.subject.baseSha }));
 }
 
 /**

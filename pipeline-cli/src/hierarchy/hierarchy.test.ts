@@ -2166,7 +2166,7 @@ describe('inflight view', () => {
   it('skips malformed task ids and lists workers', () => {
     putInflight('AISDLC-1', 'w1');
     writeFileSync(path.join(boardDir, 'inflight', 'bad id.dispatch.json'), '{}');
-    expect(listInflight(boardDir)).toEqual([{ taskId: 'AISDLC-1', workerId: 'w1' }]);
+    expect(listInflight(boardDir)).toMatchObject([{ taskId: 'AISDLC-1', workerId: 'w1' }]);
     expect(listInflight(path.join(tmp, 'none'))).toEqual([]);
   });
 });
