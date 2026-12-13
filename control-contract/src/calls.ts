@@ -164,6 +164,22 @@ export const calls = {
     }),
   },
 
+  // The projects the service serves (phase 3). Needs no project of its own.
+  'projects.list': {
+    request: z.object({}),
+    response: z.object({
+      projects: z.array(
+        z.object({
+          /** The name the project goes by in a call's `project` and in its events. */
+          id: z.string(),
+          root: z.string(),
+          /** False when the registered root no longer exists. */
+          available: z.boolean(),
+        }),
+      ),
+    }),
+  },
+
   // ./hierarchy
   'hierarchy.roster': {
     request: z.object(cursorRequest),

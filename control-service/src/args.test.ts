@@ -7,11 +7,13 @@ describe('arguments', () => {
   it('reads the project, the port and the token file', () => {
     expect(parseArgs(['--project', '/p', '--port', '0', '--token-file', '/t'])).toEqual({
       project: '/p',
+      registry: undefined,
       port: 0,
       tokenFile: '/t',
     });
     expect(parseArgs(['--project', '/p'])).toEqual({
       project: '/p',
+      registry: undefined,
       port: DEFAULT_PORT,
       tokenFile: undefined,
     });
@@ -20,6 +22,12 @@ describe('arguments', () => {
   it('answers with the usage when the project or the port is unusable', () => {
     expect(parseArgs([])).toEqual({ error: USAGE });
     expect(parseArgs(['--project'])).toEqual({ error: USAGE });
+    expect(parseArgs(['--registry', '/r', '--port', '0'])).toEqual({
+      project: undefined,
+      registry: '/r',
+      port: 0,
+      tokenFile: undefined,
+    });
     expect(parseArgs(['--project', '/p', '--port', 'x'])).toEqual({ error: USAGE });
     expect(parseArgs(['--project', '/p', '--port', '70000'])).toEqual({ error: USAGE });
   });

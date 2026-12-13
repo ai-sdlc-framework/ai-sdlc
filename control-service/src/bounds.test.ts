@@ -185,6 +185,10 @@ const roster = () => 'ai-sdlc-executor-aisdlc-1';
 /** Every call has a bound case; the type makes a missing one a compile error. */
 const cases: { [N in CallName]: Case<N> } = {
   meta: { request: {}, within: (r) => expect(JSON.stringify(r).length).toBeLessThan(1024) },
+  'projects.list': {
+    request: {},
+    within: (r) => expect(JSON.stringify(r).length).toBeLessThan(4096),
+  },
   'hierarchy.roster': {
     request: { limit: HUGE },
     within: (r) => {

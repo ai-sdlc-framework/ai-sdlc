@@ -76,6 +76,7 @@ describe('the contract', () => {
         'memory.list',
         'memory.show',
         'meta',
+        'projects.list',
         'rfcs.list',
         'rfcs.show',
         'worktrees.diffSummary',
@@ -129,6 +130,10 @@ describe('the contract', () => {
       call: 'rfcs.list',
       params: {},
     });
+    expect(requestFor(4, 'rfcs.list', {}, 'proj')).toMatchObject({ project: 'proj' });
+    expect(
+      requestFrame.safeParse({ kind: 'request', id: 1, call: 'meta', project: 'p' }),
+    ).toMatchObject({ success: true });
     expect(requestFrame.safeParse({ kind: 'request', id: 1, call: 'meta' }).success).toBe(true);
     expect(requestFrame.safeParse({ kind: 'request', call: 'meta' }).success).toBe(false);
     expect(serverFrame.safeParse({ kind: 'event', event: { type: 'changed' } }).success).toBe(

@@ -154,6 +154,13 @@ import {
   type ComponentActuators,
   type ComponentReaders,
 } from '../hierarchy/watchdog-restarts.js';
+import {
+  controlServiceStatus,
+  formatControlServiceStatus,
+  installControlServiceJob,
+  removeControlServiceJob,
+  type ServiceJobOptions,
+} from '../hierarchy/control-service-job.js';
 import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
 import { formatChannelStatus, sendChannel, sendNotice } from '../hierarchy/watchdog-channel.js';
 import {
@@ -368,6 +375,7 @@ Commands:
   spawn           Start one ephemeral executor session for one task (spawn <task-id> [--model <m>])
   executor-start  Executor identity, repository check and a blocking claim, as one call
   check-repo      Exit 0 only when the working directory is this roster's repository
+  service         The local control service as an operating-system job (service install|remove|status)
   watchdog        Evaluate the hand-off table, write the gap report and make the repairs of the closed catalogue (watchdog run --board-dir <absolute path>)
 
 Options for up:
@@ -883,6 +891,8 @@ export async function runHierarchyCli(
     capabilityLiveness?: () => void;
     /** Replaces the operator digest producer the tick runs (tests). */
     operatorDigest?: () => void;
+    /** Replaces the platform, the service lookup and the answer probe of `service` (tests). */
+    service?: ServiceJobOptions & { probe?: (port: number) => Promise<boolean> };
     /** Replaces the watchdog's machine reads (tests). */
     watchdog?: Omit<NonNullable<Parameters<typeof runWatchdogLocked>[1]>, 'now'>;
     /** Replaces the liveness restarts and their evidence reads (tests). */
@@ -1254,6 +1264,34 @@ export async function runHierarchyCli(
         for (const f of swept.failed ?? []) deps.log(`FAILED ${f.worktreePath}: ${f.reason}`);
         deps.log(`${verb} ${swept.swept.length} worktree(s); branches are never deleted.`);
         return (swept.failed?.length ?? 0) > 0 ? 1 : 0;
+      }
+      case 'service': {
+        // AISDLC-1561: the control service as an operating-system job; never started by `up`.
+        const sub = argv[1];
+        if (sub === 'install') {
+          try {
+            installControlServiceJob(deps, extras.service);
+          } catch (err) {
+            process.stderr.write(`cli-hierarchy service: ${(err as Error).message}\n`);
+            return 1;
+          }
+          return 0;
+        }
+        if (sub === 'remove') {
+          deps.log(
+            removeControlServiceJob(deps)
+              ? 'control service job removed; the project registry is kept'
+              : 'control service job was not installed',
+          );
+          return 0;
+        }
+        if (sub === 'status') {
+          const st = await controlServiceStatus(deps, extras.service?.probe);
+          for (const line of formatControlServiceStatus(st)) deps.log(line);
+          return 0;
+        }
+        process.stderr.write('cli-hierarchy service: usage: service install|remove|status\n');
+        return 2;
       }
       case 'watchdog': {
         // AISDLC-1523: report only. The board directory is never resolved from the working directory.

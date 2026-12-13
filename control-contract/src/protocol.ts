@@ -9,15 +9,21 @@ export const ERROR_CODES = [
   'invalid-params',
   'failed',
   'response-too-large',
+  'unknown-project',
+  'project-unavailable',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-/** A request frame: one call by name with its parameters. */
+/**
+ * A request frame: one call by name with its parameters. `project` names the project the call is for;
+ * it may be left out only when the service serves exactly one project.
+ */
 export const requestFrame = z.object({
   kind: z.literal('request'),
   id: z.union([z.string().max(128), z.number().int()]),
   call: z.string().max(128),
   params: z.unknown().optional(),
+  project: z.string().min(1).max(256).optional(),
 });
 export type RequestFrame = z.infer<typeof requestFrame>;
 
@@ -46,6 +52,7 @@ export function requestFor<N extends CallName>(
   id: string | number,
   call: N,
   params: z.input<(typeof calls)[N]['request']>,
+  project?: string,
 ): RequestFrame {
-  return { kind: 'request', id, call, params };
+  return { kind: 'request', id, call, params, ...(project ? { project } : {}) };
 }

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import type { CallName, calls } from '@ai-sdlc/control-contract';
+
+/** The calls that read one project; `projects.list` is answered by the service itself. */
+export type ProjectCallName = Exclude<CallName, 'projects.list'>;
 import {
   readBoardCounts,
   readHeldPrs,
@@ -38,7 +41,7 @@ export interface HandlerContext {
 }
 
 type Params<N extends CallName> = z.output<(typeof calls)[N]['request']>;
-type Handlers = { [N in CallName]: (p: Params<N>, ctx: HandlerContext) => unknown };
+type Handlers = { [N in ProjectCallName]: (p: Params<N>, ctx: HandlerContext) => unknown };
 
 /**
  * Every call is one call of a seam of `@ai-sdlc/pipeline-cli`, with the project root the service

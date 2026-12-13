@@ -12,6 +12,7 @@ if ('error' in args) {
 
 const service = await startControlService({
   projectRoot: args.project,
+  registryFile: args.registry,
   port: args.port,
   tokenFile: args.tokenFile,
 });

@@ -82,6 +82,10 @@
       "types": "./dist/hierarchy/read.d.ts",
       "import": "./dist/hierarchy/read.js"
     },
+    "./control-registry": {
+      "types": "./dist/hierarchy/control-registry.d.ts",
+      "import": "./dist/hierarchy/control-registry.js"
+    },
     "./backlog": {
       "types": "./dist/backlog/index.d.ts",
       "import": "./dist/backlog/index.js"

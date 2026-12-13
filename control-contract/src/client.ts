@@ -77,7 +77,12 @@ export interface ClientOptions {
 export interface ControlClient {
   /** Calls `meta` and refuses a service of another major version. */
   connect(): Promise<CallResponse<'meta'>>;
-  call<N extends CallName>(name: N, params: CallRequest<N>): Promise<CallResponse<N>>;
+  /** `project` names the project of the call; it may be left out when the service serves one. */
+  call<N extends CallName>(
+    name: N,
+    params: CallRequest<N>,
+    project?: string,
+  ): Promise<CallResponse<N>>;
   close(): void;
 }
 
@@ -130,12 +135,16 @@ export function createControlClient(transport: Transport, opts: ClientOptions = 
       p.reject(new ControlTransportError(`the response to ${p.name} does not match the contract`));
   });
 
-  function call<N extends CallName>(name: N, params: CallRequest<N>): Promise<CallResponse<N>> {
+  function call<N extends CallName>(
+    name: N,
+    params: CallRequest<N>,
+    project?: string,
+  ): Promise<CallResponse<N>> {
     if (closed !== null) return Promise.reject(new ControlTransportError(closed));
     const id = nextId++;
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve: resolve as (v: unknown) => void, reject, name });
-      transport.send(JSON.stringify({ kind: 'request', id, call: name, params }));
+      transport.send(JSON.stringify({ kind: 'request', id, call: name, params, project }));
     });
   }
 

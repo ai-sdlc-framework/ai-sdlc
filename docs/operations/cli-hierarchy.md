@@ -1960,6 +1960,31 @@ When the planner itself has not dealt with a gap, the watchdog process (not a se
 - **How the job receives it.** `cli-hierarchy up` reads `AI_SDLC_WATCHDOG_WEBHOOK_URL` from its own environment and writes it into the `EnvironmentVariables` of the user-local plist (`~/Library/LaunchAgents/<label>.plist`, mode 0600, outside any repository), so no committed file holds it. Set it when running `up`; a later `up` without it rewrites the plist without the webhook, and a non-HTTPS value is dropped with a line that does not echo it.
 - **A failed send is not silent.** Each send result is appended to `watchdog.jsonl` (`channel: [{key, desktop, webhook, error?}]`); the desktop notification fires whether or not the post succeeded; `status` prints `watchdog channel: last failed send <time> (<item>): <error>`. A send that reached neither channel is retried on the next run.
 
+### `service` (AISDLC-1561, RFC-0066 phase 3)
+
+The local control service as an operating-system job: one service per machine, installed by an explicit command, serving every registered project.
+
+```bash
+cli-hierarchy service install   # write the job and start it
+cli-hierarchy service remove    # stop and remove the job; the registry stays
+cli-hierarchy service status    # installed or not, answering or not, versions, projects
+```
+
+- **`install`** resolves `@ai-sdlc/control-service`. When the package is not installed it exits non-zero, names the package and writes nothing; `pipeline-cli` has no dependency on it. On macOS it writes the launchd agent `com.ai-sdlc.control-service` (`~/Library/LaunchAgents/com.ai-sdlc.control-service.plist`, mode 0600, `RunAtLoad` and `KeepAlive`) and loads it. The job's `WorkingDirectory` is the user's home directory and nothing uses it to find a project; its environment carries `PATH` only. Without launchd it prints the command to run under your own supervisor and writes no job. A second `install` of a loaded, unchanged job does nothing.
+- **`remove`** unloads the job and deletes the plist. It leaves the registry.
+- **`status`** prints `job: installed|not installed`, `service: answering|not answering`, the service and contract versions (when it answers) and the registered projects, marking a root that no longer exists `(unavailable)`. Exit `0`.
+- **`up`** registers the project with the service when the job is installed, and never installs the job; without the job it writes no registry entry. **`down`** leaves the job and the registration alone.
+
+#### The project registry
+
+`projects.json` in the user's configuration directory (`$XDG_CONFIG_HOME/ai-sdlc`, else `~/.config/ai-sdlc`; mode 0600): `{"schemaVersion":"v1","projects":[{"root":"/abs/path"}]}`. Registering is explicit (`up` with the job installed); the service never scans the disk. The service reads the file at every request, so a project registered while it runs is served from its next call. Every call and every event names its project (the directory name of its root, with a hash suffix when two roots share a name); a project's events carry that project's own sequence. A registered root that no longer exists is listed by `projects.list` as unavailable, a call naming it answers `project-unavailable`, and the service and the other projects carry on. The service runs no tick, sweep or reconcile.
+
+While it runs the service also writes `control-service.json` (pid, port, versions) beside its token and removes it on a clean stop.
+
+#### The liveness item
+
+When the job is installed, `readComponentLiveness` (the `component-liveness` row of the hand-off table) adds a `control-service` item whenever the service is not answering: no `control-service.json`, or its pid is dead. With no job installed there is no item. The watchdog reads files and a pid only; it never connects to the service, so it does not depend on it (RFC-0064).
+
 ### `check-repo`
 
 Exit 0 only when the working directory is in the repository that owns this roster's board.

@@ -21,6 +21,7 @@ import {
   schedulerStatus,
   schedulerUp,
 } from './reconcile-scheduler.js';
+import { registerWithService } from './control-service-job.js';
 import { installWatchdogJob } from './watchdog-job.js';
 import { logNoFeed, webhookUp } from './webhook.js';
 import { attachEntry } from './attach.js';
@@ -720,6 +721,14 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
       installWatchdogJob(deps);
     } catch (err) {
       deps.log(`warning: watchdog job not installed: ${(err as Error).message}`);
+    }
+    // AISDLC-1561: register with the control service when its job is installed; `up` never installs it.
+    try {
+      registerWithService(deps);
+    } catch (err) {
+      deps.log(
+        `warning: project not registered with the control service: ${(err as Error).message}`,
+      );
     }
   }
 
