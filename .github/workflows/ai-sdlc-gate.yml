@@ -111,6 +111,7 @@ jobs:
       first_run: ${{ steps.sdk-filter.outputs.first_run }}
       rfcs: ${{ steps.rfcs-filter.outputs.rfcs }}
       pipeline_cli: ${{ steps.pipeline-cli-filter.outputs.pipeline_cli }}
+      desktop_app: ${{ steps.desktop-app-filter.outputs.desktop_app }}
       plugin: ${{ steps.plugin-filter.outputs.plugin }}
     steps:
       # AISDLC-1301: the single live draft read. The event payload is a snapshot and
@@ -252,6 +253,16 @@ jobs:
           filters: |
             pipeline_cli:
               - 'pipeline-cli/**'
+      # AISDLC-1562: drives the desktop-app job (Rust toolchain only for these paths).
+      - id: desktop-app-filter
+        if: steps.live.outputs.draft != 'true'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          token: ''
+          filters: |
+            desktop_app:
+              - 'desktop-app/**'
+              - 'control-contract/**'
       # AISDLC-1060: drives the plugin-validate job.
       - id: plugin-filter
         if: steps.live.outputs.draft != 'true'
@@ -406,6 +417,37 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm --filter @ai-sdlc/pipeline-cli test
+
+  # ── Desktop app (AISDLC-1562, RFC-0066 phase 4) ─────────────────────────
+  # Builds the unsigned Tauri app on macOS and runs the web client's tests, only when a file under
+  # desktop-app/ or control-contract/ changes. Every other PR installs no Rust toolchain and starts no
+  # macOS runner (the job is skipped; `desktop-app` is in the rollup's allowed-skips). Signing is AISDLC-1573.
+  desktop-app:
+    name: Desktop app (unsigned macOS build)
+    needs: detect
+    if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.desktop_app == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the control contract the client imports
+        run: pnpm --filter @ai-sdlc/control-contract build
+      - name: Web client tests and coverage floor
+        run: pnpm --filter @ai-sdlc/desktop-app test:coverage
+      - name: Install the Rust toolchain (this job only)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Build the unsigned Tauri app
+        run: pnpm --filter @ai-sdlc/desktop-app tauri:build
+      - name: Test the Rust core
+        run: cargo test --manifest-path desktop-app/src-tauri/Cargo.toml
 
   integration:
     name: Integration Tests
@@ -1487,6 +1529,7 @@ jobs:
         typecheck,
         build-test,
         pipeline-cli-macos,
+        desktop-app,
         integration,
         backlog-drift,
         first-run-smoke,
@@ -1547,6 +1590,7 @@ jobs:
             typecheck,
             build-test,
             pipeline-cli-macos,
+            desktop-app,
             integration,
             first-run-smoke,
             plugin-validate,

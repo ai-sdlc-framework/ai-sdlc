@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1562
 title: 'desktop app shell: Tauri, the web client, the connection and the project list (RFC-0066 phase 4)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

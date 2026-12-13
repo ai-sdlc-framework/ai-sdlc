@@ -1,0 +1,70 @@
+//! The desktop shell's Rust core (RFC-0066 section 3). Its only job beyond hosting the web view is
+//! to read the control service's token file and hand the token to the web client. It runs no
+//! commands, opens no other file and exposes no other command.
+
+use std::path::PathBuf;
+
+/// The largest token file read, in bytes. The service writes 43 characters.
+const MAX_TOKEN_BYTES: u64 = 1024;
+
+/// The service's token file: `$XDG_CONFIG_HOME/ai-sdlc/control-service.token` when
+/// `XDG_CONFIG_HOME` is absolute, else `~/.config/ai-sdlc/control-service.token`.
+fn token_path(xdg: Option<String>, home: Option<String>) -> Option<PathBuf> {
+    let base = match xdg {
+        Some(x) if PathBuf::from(&x).is_absolute() => PathBuf::from(x),
+        _ => PathBuf::from(home?).join(".config"),
+    };
+    Some(base.join("ai-sdlc").join("control-service.token"))
+}
+
+fn read_token_from(path: &std::path::Path) -> Result<String, String> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).map_err(|_| "the service token file is missing".to_string())?;
+    let mut text = String::new();
+    file.take(MAX_TOKEN_BYTES)
+        .read_to_string(&mut text)
+        .map_err(|_| "the service token file cannot be read".to_string())?;
+    let token = text.trim().to_string();
+    if token.is_empty() {
+        return Err("the service token file is empty".to_string());
+    }
+    Ok(token)
+}
+
+/// The one command the web view may call: returns the service's token.
+#[tauri::command]
+fn read_token() -> Result<String, String> {
+    let path = token_path(std::env::var("XDG_CONFIG_HOME").ok(), std::env::var("HOME").ok())
+        .ok_or_else(|| "the home directory is unknown".to_string())?;
+    read_token_from(&path)
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![read_token])
+        .run(tauri::generate_context!())
+        .expect("error while running the desktop app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_uses_an_absolute_xdg_directory() {
+        let p = token_path(Some("/x".into()), Some("/home/u".into())).unwrap();
+        assert_eq!(p, PathBuf::from("/x/ai-sdlc/control-service.token"));
+    }
+
+    #[test]
+    fn path_falls_back_to_home_config() {
+        let p = token_path(Some("relative".into()), Some("/home/u".into())).unwrap();
+        assert_eq!(p, PathBuf::from("/home/u/.config/ai-sdlc/control-service.token"));
+        assert!(token_path(None, None).is_none());
+    }
+
+    #[test]
+    fn a_missing_file_is_an_error() {
+        assert!(read_token_from(std::path::Path::new("/nonexistent/token")).is_err());
+    }
+}

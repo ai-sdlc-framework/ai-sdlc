@@ -14,6 +14,7 @@ export default {
         'sdk-python',
         'sdk-go',
         'dashboard',
+        'desktop-app',
         'dogfood',
         'deps',
         'ci',

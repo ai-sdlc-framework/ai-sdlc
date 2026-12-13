@@ -1,0 +1,138 @@
+import { SUBPROTOCOL, TOKEN_SUBPROTOCOL_PREFIX } from '@ai-sdlc/control-contract';
+import type { SocketFactory, SocketLike } from '../ws-transport.js';
+
+export interface FakeProject {
+  id: string;
+  available?: boolean;
+  decisions: string[];
+  sessions: string[];
+  failed: number;
+}
+
+/** A stand-in for the local control service: speaks the frames of the contract over fake sockets. */
+export class FakeService {
+  up = true;
+  token = 'token-1';
+  contractVersion = '1.0.0';
+  projects: FakeProject[] = [];
+  readonly sockets: FakeSocket[] = [];
+  readonly requests: { call: string; project?: string }[] = [];
+  private seq = new Map<string, number>();
+
+  readonly factory: SocketFactory = (_url, protocols) => {
+    const socket = new FakeSocket(this);
+    this.sockets.push(socket);
+    const ok =
+      this.up &&
+      protocols.includes(SUBPROTOCOL) &&
+      protocols.includes(`${TOKEN_SUBPROTOCOL_PREFIX}${this.token}`);
+    queueMicrotask(() => (ok ? socket.open() : socket.refuse()));
+    return socket;
+  };
+
+  /** Restarts the service: every connection drops and the token changes. */
+  restart(newToken: string): void {
+    this.token = newToken;
+    for (const s of this.sockets.splice(0)) s.drop();
+  }
+
+  /** Sends a change event; `seq` defaults to the next number of the project. */
+  emit(project: string, source: 'board' | 'decisions' | 'orchestrator', seq?: number): void {
+    const n = seq ?? (this.seq.get(project) ?? 0) + 1;
+    this.seq.set(project, n);
+    const frame = JSON.stringify({
+      kind: 'event',
+      event: { type: 'changed', project, seq: n, source },
+    });
+    for (const s of this.sockets) s.deliver(frame);
+  }
+
+  handle(socket: FakeSocket, raw: string): void {
+    const req = JSON.parse(raw) as { id: number; call: string; project?: string };
+    this.requests.push({ call: req.call, project: req.project });
+    const p = this.projects.find((x) => x.id === req.project);
+    const result = (r: unknown) =>
+      socket.deliver(JSON.stringify({ kind: 'response', id: req.id, ok: true, result: r }));
+    switch (req.call) {
+      case 'meta':
+        return result({
+          serviceVersion: '0.1.0',
+          contractVersion: this.contractVersion,
+          project: 'one',
+        });
+      case 'projects.list':
+        return result({
+          projects: this.projects.map((x) => ({
+            id: x.id,
+            root: `/work/${x.id}`,
+            available: x.available ?? true,
+          })),
+        });
+      case 'decisions.list':
+        return result({
+          items: (p?.decisions ?? []).map((lifecycle, i) => ({
+            metadata: { id: `DEC-${i}` },
+            spec: { options: [] },
+            status: { lifecycle },
+          })),
+          total: p?.decisions.length ?? 0,
+          nextCursor: null,
+          skipped: 0,
+        });
+      case 'hierarchy.roster':
+        return result({
+          items: (p?.sessions ?? []).map((status, i) => ({
+            role: 'executor',
+            name: `s${i}`,
+            tmuxSession: 't',
+            tmuxWindow: 'w',
+            paneId: '%1',
+            pid: 1,
+            model: 'm',
+            permissionMode: 'default',
+            startedAt: '2026-01-01T00:00:00Z',
+            status,
+          })),
+          cursor: null,
+          total: p?.sessions.length ?? 0,
+        });
+      case 'hierarchy.boardCounts':
+        return result({ queued: 0, inflight: 0, done: 0, failed: p?.failed ?? 0 });
+    }
+  }
+}
+
+export class FakeSocket implements SocketLike {
+  onopen: (() => void) | null = null;
+  onmessage: ((ev: { data: unknown }) => void) | null = null;
+  onclose: ((ev: { reason?: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  private isOpen = false;
+  private isClosed = false;
+
+  constructor(private readonly service: FakeService) {}
+
+  open(): void {
+    this.isOpen = true;
+    this.onopen?.();
+  }
+  refuse(): void {
+    this.isClosed = true;
+    this.onerror?.();
+    this.onclose?.({});
+  }
+  drop(): void {
+    if (this.isClosed) return;
+    this.isClosed = true;
+    this.onclose?.({ reason: 'service restarted' });
+  }
+  deliver(data: string): void {
+    if (this.isOpen && !this.isClosed) queueMicrotask(() => this.onmessage?.({ data }));
+  }
+  send(data: string): void {
+    this.service.handle(this, data);
+  }
+  close(): void {
+    this.drop();
+  }
+}

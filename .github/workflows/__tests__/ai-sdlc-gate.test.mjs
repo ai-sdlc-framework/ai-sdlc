@@ -98,6 +98,7 @@ function loadYaml(path) {
 const ALLOWED_SKIPS = new Set([
   'build-test',
   'pipeline-cli-macos',
+  'desktop-app',
   'integration',
   'verdict-check',
   'dependency-review-gate',
@@ -175,6 +176,8 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
       'build-test',
       // AISDLC-1021: macOS run of the pipeline-cli suite on pipeline-cli/** changes.
       'pipeline-cli-macos',
+      // AISDLC-1562: unsigned Tauri build on desktop-app/** and control-contract/** changes.
+      'desktop-app',
       'integration',
       // AISDLC-727: jobs moved from ci.yml so the gate is the only PR workflow.
       'backlog-drift',
@@ -430,6 +433,28 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
     assert.ok(gate > cov, 'patch gate must run after coverage');
     assert.doesNotMatch(runs[gate], /--threshold/);
     assert.ok(workflow.jobs['pr-ready'].needs.includes('build-test'));
+  });
+
+  it('AISDLC-1562: the desktop app builds on macos-latest only when desktop-app/ or control-contract/ changes', () => {
+    const job = workflow.jobs['desktop-app'];
+    assert.equal(job['runs-on'], 'macos-latest');
+    assert.match(job.if, /outputs\.desktop_app == 'true'/);
+    const filter = workflow.jobs.detect.steps.find((s) => s.id === 'desktop-app-filter');
+    assert.match(filter.with.filters, /desktop-app\/\*\*/);
+    assert.match(filter.with.filters, /control-contract\/\*\*/);
+    assert.ok(workflow.jobs['pr-ready'].needs.includes('desktop-app'));
+    const skips = workflow.jobs['pr-ready'].steps
+      .map((s) => String(s.with?.['allowed-skips'] ?? ''))
+      .join(',');
+    assert.match(skips, /desktop-app/);
+    // The Rust toolchain is installed by this job alone.
+    const rustJobs = Object.entries(workflow.jobs).filter(([, j]) =>
+      JSON.stringify(j.steps ?? []).includes('rustup'),
+    );
+    assert.deepEqual(
+      rustJobs.map(([n]) => n),
+      ['desktop-app'],
+    );
   });
 
   it('AISDLC-1021: pipeline-cli tests run on macos-latest only on the release-please PR (DEC-0472), feeding pr-ready', () => {
