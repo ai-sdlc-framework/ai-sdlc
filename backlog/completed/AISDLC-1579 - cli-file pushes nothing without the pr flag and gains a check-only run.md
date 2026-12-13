@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1579
 title: 'cli-file pushes nothing without the pr flag and gains a check-only run'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -51,16 +51,48 @@ Operator request 2026-12-13: file a fix task so that running the filing tool wit
 
 ## Acceptance Criteria
 
-- [ ] #1 Before coding, confirm which `cli-file` subcommands reach `publish()` and list them in the PR body (the 2026-12-13 search verified `task` only).
-- [ ] #2 A test runs `cli-file task <path>` without `--pr` or `--check` and shows exit 1, no git command run and the source file still present.
-- [ ] #3 A test runs `--check` on a valid draft and on one failing each of the four checks, and shows no worktree, branch, commit or push.
-- [ ] #4 A test runs `--check` on three paths with one failing and shows exit 1 naming the failing path.
-- [ ] #5 A test shows `cli-decisions answer --file` without `--pr` refused before any push.
-- [ ] #6 `cli-file --help` describes `--pr` and `--check`.
-- [ ] #7 `docs/operations/cli-hierarchy.md` ("Filing") names `--check` as the validation run and states that nothing is pushed without `--pr`.
+- [x] #1 Before coding, confirm which `cli-file` subcommands reach `publish()` and list them in the PR body (the 2026-12-13 search verified `task` only).
+- [x] #2 A test runs `cli-file task <path>` without `--pr` or `--check` and shows exit 1, no git command run and the source file still present.
+- [x] #3 A test runs `--check` on a valid draft and on one failing each of the four checks, and shows no worktree, branch, commit or push.
+- [x] #4 A test runs `--check` on three paths with one failing and shows exit 1 naming the failing path.
+- [x] #5 A test shows `cli-decisions answer --file` without `--pr` refused before any push.
+- [x] #6 `cli-file --help` describes `--pr` and `--check`.
+- [x] #7 `docs/operations/cli-hierarchy.md` ("Filing") names `--check` as the validation run and states that nothing is pushed without `--pr`.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "cli-file"` and `cli-context query "cli-file task filing push branch without pr flag"` returned no entries on 2026-12-13.
 - **Related records.** AISDLC-878 (docs lane for filing PRs), AISDLC-930 (auto-brief), AISDLC-1045 (correcting a filed task), AISDLC-1221 (local filing branch removed after the push). No open task or PR covers this.
 - **Evidence.** Planner handoff of 2026-12-13 ("MISTAKE to know about"); filing PRs #3469 to #3488; remote branch `ai-sdlc/file-aisdlc-1572` at `a7b12724f`.
+
+## Final Summary
+
+## Summary
+
+A filing without --pr is now refused before any git command, in cli-file task, decision, rebase, adopt-pr and task --close, and in the decisions CLI answer subcommand with --file. `cli-file task <path>... --check` is the new validate-only run. It creates no worktree, branch or commit and pushes nothing. It leaves the source file in place, takes several paths, and exits 1 naming each failing path. The help text and docs/operations/cli-hierarchy.md describe --pr and --check.
+
+## Changes
+
+- pipeline-cli/src/cli/file.ts
+- pipeline-cli/src/cli/decisions.ts
+- pipeline-cli/src/cli/file.test.ts
+- pipeline-cli/src/cli/decisions-file-flag.test.ts
+- pipeline-cli/src/cli/file-adopt.test.ts
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+Refusal is in the shared publish() function plus the CLI handlers. FileDeps.pushWithoutPr is a test-only seam that defaultDeps never sets; tests that used pr:false now set it. Tests that ran decisions --file or adopt-pr without --pr now pass --pr. The decisions supersede, withdraw and import --file paths also need --pr now, because they go through publish(). The 'answer pushed without a PR' output branch in decisions.ts is now unreachable; I left it in place. PR opened as draft. pnpm test ran green before the rebase and the pre-push hook passed, but I did not re-run the full suite after the rebase.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy orient: use 'orient --role planner')
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
