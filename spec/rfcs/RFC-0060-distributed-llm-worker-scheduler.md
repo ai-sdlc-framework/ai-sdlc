@@ -73,6 +73,11 @@ cache; the multi-machine fleet registry; the subscription burn pacer; regional s
 the observability dashboard. Whether the full walkthrough happens in the enterprise repo
 is itself part of OQ-1 and OQ-6 framing.
 
+> **See also [RFC-0065](RFC-0065-native-tracker-issue-execution.md) (2026-12-13).** The operator
+> resolved RFC-0065 OQ-3 (DEC-0497): the board's adapter contract and the GitHub Issues, Jira
+> and Linear adapters are open source, in this repository. The enterprise scope listed above
+> is amended to match when this RFC is walked; until then RFC-0065 OQ-3 governs.
+
 > **See also RFC-0066 (2026-12-12).** The operator's boundary rule (DEC-0487): a feature is
 > enterprise when it is collaborative across a team, or when it needs server-side resources
 > that cost money. Under it the single-operator local desktop app of RFC-0066 is open source
