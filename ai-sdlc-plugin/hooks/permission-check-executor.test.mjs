@@ -322,6 +322,23 @@ describe('executor rmdir and heredoc parsing', () => {
       assert.equal(analyzeRemoval(cmd, e).ok, false, tag);
     }
   });
+  it('denies a backslash-newline continuation hiding .. in a cd argument', () => {
+    const e = {
+      cwd: '/w/t',
+      worktree: '/w/t',
+      tempDirs: ['/tmp'],
+      scratch: null,
+      home: '/Users/u',
+    };
+    const cmd = 'cd /tmp/q/.\\\n./.\\\n./Users/u && rm -rf *';
+    assert.equal(analyzeRemoval(cmd, e).ok, false);
+    assert.equal(analyzeRemoval('cd /tmp/q/.\\\n. && rm -rf *', e).ok, false);
+  });
+  it('denies a chain with an assignment-only HOME= segment', () => {
+    const e = { cwd: '/w/t', worktree: '/w/t', tempDirs: ['/tmp'], scratch: null, home: '/h' };
+    assert.equal(analyzeRemoval('HOME=/Users/u && cd && rm -rf *', e).ok, false);
+    assert.equal(analyzeRemoval('HOME=/Users/u; rm -rf /w/t/dist', e).ok, false);
+  });
   it('with no task env and a cwd outside any worktree, nothing outside temp is allowed', () => {
     const r = run(bash(`rm -rf ${worktree}/dist`, project), 'executor', {
       AI_SDLC_ACTIVE_TASK_ID: null,

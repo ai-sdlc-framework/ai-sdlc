@@ -68,6 +68,11 @@ function splitSegments(command) {
       i++;
       has = true;
       while (i < n && command[i] !== '"') {
+        if (command[i] === '\\' && command[i + 1] === '\n') {
+          // Line continuation: the shell drops backslash-newline (AISDLC-1549).
+          i += 2;
+          continue;
+        }
         if (command[i] === '\\' && i + 1 < n) {
           cur += command[i + 1];
           i += 2;
@@ -78,6 +83,11 @@ function splitSegments(command) {
         i++;
       }
       i++;
+      continue;
+    }
+    if (c === '\\' && command[i + 1] === '\n') {
+      // Line continuation: the shell drops backslash-newline, joining the pieces of a word.
+      i += 2;
       continue;
     }
     if (c === '\\' && i + 1 < n) {
@@ -267,6 +277,8 @@ function analyzeRemoval(command, env) {
     // A substitution or grouping in any word of any segment runs code the static check cannot
     // see (`ls $(rm${IFS}-rf${IFS}~)`): the whole chain is unconfined (AISDLC-1549).
     if (seg.words.some((w) => w.dynamic || /[$`()]/.test(w.text))) confined = false;
+    // An assignment-only `HOME=...` segment changes where `cd`/`~` lead: unconfined.
+    if (seg.words.some((w) => /^HOME=/.test(w.text))) confined = false;
     if (!head) continue;
     const name = baseName(head.text);
     // An rm word anywhere but the command position (xargs rm, bash -c "rm ...", find -delete).
@@ -281,7 +293,8 @@ function analyzeRemoval(command, env) {
       // Only an absolute (or `~`) argument is modelled: `cd -` follows $OLDPWD, and a relative
       // name is searched in $CDPATH, which an inline `VAR=` prefix can set (AISDLC-1549).
       const absolute = arg && (arg.text.startsWith('/') || /^~(\/|$)/.test(arg.text));
-      if (name === 'pushd' || k > 0 || seg.words.length > k + 2) cwd = null;
+      if (arg && arg.text.includes('\n')) cwd = null;
+      else if (name === 'pushd' || k > 0 || seg.words.length > k + 2) cwd = null;
       else if (arg && (!absolute || unstablePath(arg.text))) cwd = null;
       else if (!arg) cwd = homeDir;
       else cwd = resolvePath(arg, cwd, homeDir);
