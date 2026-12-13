@@ -94,9 +94,9 @@ function splitSegments(command) {
       continue;
     }
     if (c === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
-      const m = /^<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(command.slice(i));
+      const m = /^<<-?\s*(?:'([^'\n]+)'|"([^"\n]+)"|([^\s;&|<>()'"]+))/.exec(command.slice(i));
       if (m) {
-        heredocs.push(m[2]);
+        heredocs.push(m[1] ?? m[2] ?? m[3]);
         i += m[0].length;
         continue;
       }

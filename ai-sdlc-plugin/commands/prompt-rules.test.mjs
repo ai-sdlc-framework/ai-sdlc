@@ -183,6 +183,22 @@ describe('knowledge-context rule (AISDLC-1495)', () => {
   });
 });
 
+describe('no-cd-remove rule (AISDLC-1549)', () => {
+  it('is rendered once in the developer prompt', () => {
+    const rel = 'agents/developer.md';
+    const found = findPromptRulesBlock(read(rel));
+    assert.ok(found?.ids.includes('no-cd-remove'));
+    assert.match(found.block, /never `cd` inside a compound command that removes files/);
+    assert.equal(countRuleRestatements(read(rel))['no-cd-remove'], 1);
+  });
+
+  it('reaches the executor through the session-wide fixed prefix', () => {
+    const { buildFixedPrefix } = require(join(pluginDir, 'hooks', 'lib', 'fixed-prefix.js'));
+    const { controls } = buildFixedPrefix({});
+    assert.ok(controls.some((c) => /never `cd` inside a compound command/.test(c)));
+  });
+});
+
 describe('prompts carrying a rules block', () => {
   for (const rel of GUARDED) {
     it(`${rel} carries a block`, () => {

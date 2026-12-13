@@ -258,6 +258,40 @@ describe('executor rm hardening (round 3)', () => {
   });
 });
 
+describe('executor rmdir and heredoc parsing', () => {
+  it('denies the ARC-447 shape (cd joined to find, rmdir after a semicolon)', () => {
+    const r = run(
+      bash(
+        `cd ${worktree} && find backlog/docs/assets; rmdir backlog/docs/assets/* backlog/docs/assets`,
+      ),
+    );
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('allows rmdir of explicit paths inside the worktree', () => {
+    const r = run(bash(`rmdir ${worktree}/X/a ${worktree}/X`));
+    assert.equal(r.permissionDecision, 'allow');
+  });
+  it('denies rmdir outside the worktree and temp subdirectories', () => {
+    const r = run(bash(`rmdir ${project}/outside`));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+  it('skips heredoc bodies whose delimiter has dots, dashes or quotes', () => {
+    const e = { cwd: '/w/t', worktree: '/w/t', tempDirs: ['/tmp'], scratch: null, home: '/h' };
+    for (const tag of ["'END.TXT'", '"EOF-1"', 'EOF-2', 'a.b']) {
+      const bare = tag.replace(/['"]/g, '');
+      const cmd = `rm -rf /w/t/dist <<${tag}\nrm -rf /\n${bare}`;
+      assert.equal(analyzeRemoval(cmd, e).ok, true, tag);
+    }
+  });
+  it('with no task env and a cwd outside any worktree, nothing outside temp is allowed', () => {
+    const r = run(bash(`rm -rf ${worktree}/dist`, project));
+    assert.equal(r.permissionDecision, 'deny');
+    assert.match(r.permissionDecisionReason, REWRITE);
+  });
+});
+
 describe('PermissionRequest registrations', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
   for (const f of [

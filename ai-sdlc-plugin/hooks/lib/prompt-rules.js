@@ -87,6 +87,11 @@ const PROMPT_RULES = [
     detect: /gh pr reopen/g,
   },
   {
+    id: 'no-cd-remove',
+    text: '**Removals without cd (AISDLC-1549):** run commands from the worktree with absolute paths or `git -C`/`pnpm --dir`; never `cd` inside a compound command that removes files (the executor permission hook denies it; instruction plus hook).',
+    detect: /never `cd` inside a compound command/g,
+  },
+  {
     id: 'executor-no-question',
     text: '**Executor questions:** no channel reaches an executor, so never wait on a question; when a step cannot proceed, write the exact refusal and the options into the verdict notes, report `failed` or `iterate-needed`, release nothing by force and stop; the dispatch tick routes it, and a class (c) question goes through `cli-decisions escalate`.',
     detect: /never wait on a question/g,
