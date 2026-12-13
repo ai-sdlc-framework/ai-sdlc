@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-4",
+  "draftSha256": "2cd0e22535b19d444be95b94fe3712debfbc2a91387cbeb010d92227252536fb",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:34:06Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0065 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0065"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0065 section 3 is 'The specification snapshot': the adapter's read is written to a file in the task branch and OQ-4 asks where it lives and whether it lands on main.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 190,
+        "quote": "### 3. The specification snapshot"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The operator direction recorded in RFC-0065 says the issue's specification is snapshotted into the task branch.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 138,
+        "quote": "path; a fail-closed trust gate per source; and the issue's specification snapshotted into"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0065 states the executor builds its worktree from origin/main, where a backlog task's text is and an issue's text is not.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 101,
+        "quote": "- **No specification on `main`.** The executor builds its worktree from `origin/main`. A"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-4 lists options (a) lands on main, (b) in the branch and removed before the merge as the synthetic file is today, (c) out of git in the board directory copied into the worktree; also open is post-claim edit handling and redaction of text landing on main.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 341,
+        "quote": "record of what was built, (b) lives in the branch and is removed before the merge, as the"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0065 implementation phase 3 is 'Snapshot at claim; manifest spec.source; enqueue and claimNext for GitHub issues'.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 285,
+        "quote": "3. Snapshot at claim; manifest `spec.source`; `enqueue` and `claimNext` for GitHub issues."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The RFC-0065 sign-off table's Security row has no owner and is pending.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 396,
+        "quote": "| Security | | pending | |"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The GitHub issue path writes a synthetic marker file under backlog/tasks/ only when the issue declares non-empty permittedExternalPaths.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/04-flip-status.ts",
+        "line": 233,
+        "quote": "    opts.sourceKind === 'gh-issue' &&"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The marker file renders only the task id and title (plus permittedExternalPaths) as frontmatter.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/04-flip-status.ts",
+        "line": 134,
+        "quote": "`id: ${taskSpec.id}`,"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "execute-pipeline removes the marker before the push (Step 11).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/execute-pipeline.ts",
+        "line": 649,
+        "quote": "in the commit/PR — delete it before push (Step 11). The `finally`"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Issue text reaches the developer prompt inside a fenced block labelled untrusted issue text.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/05-build-dev-prompt.ts",
+        "line": 114,
+        "quote": "// AISDLC-1269: issue text is written outside the project; fence it as untrusted data."
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The issue title cap is 500 bytes.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 35,
+        "quote": "export const MAX_ISSUE_TITLE_BYTES = 500;"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The issue description cap is 20,000 bytes.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 36,
+        "quote": "export const MAX_ISSUE_DESCRIPTION_BYTES = 20000;"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "A secret redaction function exists in pipeline-cli/src/dor/secret-redact.ts (re-exported redactSecrets).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dor/secret-redact.ts",
+        "line": 5,
+        "quote": "export { SECRET_PATTERNS, redactSecrets, type SecretPattern } from '@ai-sdlc/reference';"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The GitHub issue path (next-step, steps, execute-pipeline) does not call redactSecrets or import secret-redact.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn 'redactSecrets\\|secret-redact' pipeline-cli/src/next-step pipeline-cli/src/steps pipeline-cli/src/execute-pipeline.ts; echo exit $?",
+        "output": "exit 1",
+        "ranAt": "2026-12-13T03:33:01Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The default board directory is .ai-sdlc/dispatch.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 59,
+        "quote": "export const DEFAULT_BOARD_DIR = '.ai-sdlc/dispatch';"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The board directory (.ai-sdlc/dispatch/) is ignored by git, so a file kept only there is not in the repository CI checks out.",
+      "status": "checked",
+      "source": {
+        "file": ".gitignore",
+        "line": 142,
+        "quote": ".ai-sdlc/dispatch/"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "No tracked file or code references .ai-sdlc/work-items; the directory does not exist; no snapshot writer exists today.",
+      "status": "checked",
+      "source": {
+        "command": "ls .ai-sdlc/work-items 2>&1; git ls-files | grep -ci work-items; grep -rln 'work-items' pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks; echo grep-exit $?",
+        "output": "ls: .ai-sdlc/work-items: No such file or directory\n0\ngrep-exit 1",
+        "ranAt": "2026-12-13T03:33:01Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "No backlog task, open or completed, cites RFC-0065.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl 'RFC-0065' backlog/tasks backlog/completed | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-13T03:34:06Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "RFC-0065 records that the operator rejected the host-local mirror design because every issue then has two copies.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 257,
+        "quote": "operator: every issue then has two copies and the mirror has no owner in this repository."
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "RFC-0065 objects to a mirror because the copy has to be kept in step with the tracker.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 112,
+        "quote": "file; a mirror task filed by the coordinator). Both keep a second copy of every issue, and"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "RFC-0065 does not list a snapshot hash field: the word hash does not appear in it.",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -i hash spec/rfcs/RFC-0065-native-tracker-issue-execution.md; echo exit $?",
+        "output": "exit 1",
+        "ranAt": "2026-12-13T03:34:06Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Adopters accept the text of their tracker issues being committed to the repository the work lands in.",
+      "status": "checked",
+      "restsOn": ["f4", "f5", "f17"],
+      "falsifiedBy": "An adopter whose repository is more widely readable than their tracker and who refuses to commit issue text; the short-record variant (reference, URL, content hash, time) is then the fallback."
+    }
+  ]
+}
