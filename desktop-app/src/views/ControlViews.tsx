@@ -1,5 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CallResponse, EventSource } from '@ai-sdlc/control-contract';
+import {
+  Button,
+  Card,
+  CodeBlock,
+  EmptyState,
+  ErrorState,
+  KeyValueList,
+  List,
+  ListRow,
+  LoadingState,
+  Notice,
+  RowId,
+  StatusBadge,
+  Table,
+  statusOf,
+} from '../design/index.js';
 import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
 
@@ -56,22 +72,26 @@ function Frame<T>(props: {
   children: (v: T) => React.ReactNode;
 }) {
   const { load, stale } = props.state;
-  if (load.kind === 'loading') return <p>Loading {props.title}.</p>;
+  if (load.kind === 'loading') return <LoadingState>Loading {props.title}.</LoadingState>;
   if (load.kind === 'failed') {
     return (
-      <p role="alert">
+      <ErrorState>
         Could not read {props.title}: {load.message}
-      </p>
+      </ErrorState>
     );
   }
   return (
     <>
       {stale && (
-        <p role="alert">
+        <ErrorState>
           Could not refresh {props.title}; showing the last read. {stale}
-        </p>
+        </ErrorState>
       )}
-      {props.isEmpty(load.value) ? <p>{props.emptyText}</p> : props.children(load.value)}
+      {props.isEmpty(load.value) ? (
+        <EmptyState>{props.emptyText}</EmptyState>
+      ) : (
+        props.children(load.value)
+      )}
     </>
   );
 }
@@ -104,7 +124,7 @@ export function SessionsView({ api, project }: ViewProps) {
       emptyText="No session is registered."
     >
       {(rows) => (
-        <table aria-label="Sessions">
+        <Table aria-label="Sessions">
           <thead>
             <tr>
               <th>Session</th>
@@ -116,9 +136,15 @@ export function SessionsView({ api, project }: ViewProps) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.entry.name}>
-                <td>{r.entry.name}</td>
+                <td>
+                  <RowId>{r.entry.name}</RowId>
+                </td>
                 <td>{r.entry.role}</td>
-                <td>{r.entry.status}</td>
+                <td>
+                  <StatusBadge status={statusOf(r.entry.status) ?? 'waiting'}>
+                    {r.entry.status}
+                  </StatusBadge>
+                </td>
                 <td>
                   {r.state}
                   {r.attached ? ', attached' : ''}
@@ -126,7 +152,7 @@ export function SessionsView({ api, project }: ViewProps) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </Frame>
   );
@@ -153,30 +179,31 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
     ['board', 'orchestrator'],
   );
   const { load, stale } = state;
-  if (load.kind === 'loading') return <p>Loading changes.</p>;
-  if (load.kind === 'failed') return <p role="alert">Could not read the changes: {load.message}</p>;
+  if (load.kind === 'loading') return <LoadingState>Loading changes.</LoadingState>;
+  if (load.kind === 'failed')
+    return <ErrorState>Could not read the changes: {load.message}</ErrorState>;
   const sum = load.value;
   const staleNote = stale && (
-    <p role="alert">Could not refresh the changes; showing the last read. {stale}</p>
+    <ErrorState>Could not refresh the changes; showing the last read. {stale}</ErrorState>
   );
   if (!sum.ok) {
     return (
       <div>
         {staleNote}
-        <p role="alert">{REFUSED[sum.reason]}</p>
+        <ErrorState>{REFUSED[sum.reason]}</ErrorState>
       </div>
     );
   }
-  if (sum.files.length === 0) return <p>No file changed.</p>;
+  if (sum.files.length === 0) return <EmptyState>No file changed.</EmptyState>;
   return (
     <div>
       {staleNote}
-      <ul aria-label="Changed files">
+      <List aria-label="Changed files">
         {sum.files.map((f) => (
-          <li key={f.path}>
-            <button type="button" aria-pressed={file === f.path} onClick={() => setFile(f.path)}>
+          <ListRow key={f.path} selected={file === f.path}>
+            <Button variant="ghost" aria-pressed={file === f.path} onClick={() => setFile(f.path)}>
               {f.path}
-            </button>{' '}
+            </Button>
             {f.binary ? (
               <span>binary</span>
             ) : (
@@ -184,13 +211,13 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
                 +{f.added} -{f.removed}
               </span>
             )}
-          </li>
+          </ListRow>
         ))}
-      </ul>
+      </List>
       {sum.omitted > 0 && (
-        <p role="note">
+        <Notice>
           The list is cut: {sum.files.length} of {sum.totalFiles} files are shown.
-        </p>
+        </Notice>
       )}
       {file && <FileDiffView api={api} project={project} worktree={path} file={file} />}
     </div>
@@ -218,17 +245,20 @@ function FileDiffView(props: ViewProps & { worktree: string; file: string }) {
       off();
     };
   }, [api, project, worktree, file]);
-  if (diff.kind === 'loading') return <p>Loading the diff of {file}.</p>;
-  if (diff.kind === 'failed') return <p role="alert">Could not read the diff: {diff.message}</p>;
-  if (!diff.value.ok) return <p role="alert">{REFUSED[diff.value.reason]}</p>;
+  if (diff.kind === 'loading') return <LoadingState>Loading the diff of {file}.</LoadingState>;
+  if (diff.kind === 'failed')
+    return <ErrorState>Could not read the diff: {diff.message}</ErrorState>;
+  if (!diff.value.ok) return <ErrorState>{REFUSED[diff.value.reason]}</ErrorState>;
   const d = diff.value;
   return (
     <section aria-label={`Diff of ${file}`}>
       <h3>{d.path}</h3>
-      {d.binary && <p>Binary file.</p>}
-      {d.truncated && <p role="note">The diff is cut at {d.maxBytes} bytes.</p>}
+      {d.binary && <EmptyState>Binary file.</EmptyState>}
+      {d.truncated && <Notice>The diff is cut at {d.maxBytes} bytes.</Notice>}
       {/* Text only: React escapes it; no markup from a diff is ever interpreted. */}
-      <pre data-testid="diff">{d.diff}</pre>
+      <CodeBlock diff data-testid="diff">
+        {d.diff}
+      </CodeBlock>
     </section>
   );
 }
@@ -260,18 +290,28 @@ export function WorktreesView({ api, project }: ViewProps) {
       emptyText="No worktree is registered."
     >
       {(items) => (
-        <ul aria-label="Worktrees">
+        <List aria-label="Worktrees">
           {items.map((w) => (
-            <li key={w.path}>
-              <button type="button" aria-pressed={open === w.path} onClick={() => setOpen(w.path)}>
+            <ListRow
+              key={w.path}
+              selected={open === w.path}
+              detail={open === w.path && <Changes api={api} project={project} path={w.path} />}
+            >
+              <Button
+                variant="ghost"
+                aria-pressed={open === w.path}
+                onClick={() => setOpen(w.path)}
+              >
                 {w.path}
-              </button>{' '}
-              <span>task {w.taskId ?? 'none'}</span>, <span>branch {w.branch ?? 'detached'}</span>,{' '}
+              </Button>
+              <span>task {w.taskId ?? 'none'}</span>
+              <span className="visually-hidden">, </span>
+              <span>branch {w.branch ?? 'detached'}</span>
+              <span className="visually-hidden">, </span>
               <span>{w.pr ? `PR #${w.pr.number} (${w.pr.state})` : 'no PR'}</span>
-              {open === w.path && <Changes api={api} project={project} path={w.path} />}
-            </li>
+            </ListRow>
           ))}
-        </ul>
+        </List>
       )}
     </Frame>
   );
@@ -299,11 +339,21 @@ export function SettingsView({ api, project }: ViewProps) {
             {r.files
               .filter((f) => f.present)
               .map((f) => (
-                <section key={f.name} aria-label={f.name}>
+                <Card key={f.name} aria-label={f.name}>
                   <h3>{f.name}</h3>
-                  {f.truncated && <p role="note">The file is cut at {r.maxBytes} bytes.</p>}
-                  <pre>{f.text}</pre>
-                </section>
+                  <KeyValueList
+                    items={[
+                      { key: 'access', label: 'Access', value: 'read-only' },
+                      {
+                        key: 'shown',
+                        label: 'Shown',
+                        value: f.truncated ? `the first ${r.maxBytes} bytes` : 'the whole file',
+                      },
+                    ]}
+                  />
+                  {f.truncated && <Notice>The file is cut at {r.maxBytes} bytes.</Notice>}
+                  <CodeBlock>{f.text}</CodeBlock>
+                </Card>
               ))}
           </div>
         )

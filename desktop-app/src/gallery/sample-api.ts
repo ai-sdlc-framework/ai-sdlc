@@ -1,0 +1,275 @@
+import type { ControlEvent } from '@ai-sdlc/control-contract';
+import type { ServiceStore, ViewApi } from '../service.js';
+
+/** Sample data for the gallery: what the service would answer, with no service behind it. */
+
+const decision = (id: string, lifecycle: string, summary: string) => ({
+  metadata: { id },
+  spec: { summary, options: [] },
+  status: { lifecycle },
+});
+
+const page = (items: unknown[]) => ({ items, cursor: null, total: items.length });
+const offsetPage = (items: unknown[]) => ({
+  items,
+  total: items.length,
+  offset: 0,
+  limit: 25,
+  nextOffset: null,
+});
+
+const task = (id: string, status: string, title: string, priority: string) => ({
+  id,
+  title,
+  status,
+  priority,
+  labels: [],
+  dependencies: [],
+  fileLocation: 'open',
+  filePath: `${id}.md`,
+  lastModified: '2026-12-13',
+});
+
+const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
+  'decisions.list': () => ({
+    items: [
+      decision('DEC-0468', 'open', 'Who decides a dependency limit'),
+      decision('DEC-0423', 'answered', 'Run affected tests only before a push'),
+      decision('DEC-0284', 'answered', 'Verdict records replace attestation envelopes'),
+    ],
+    total: 3,
+    nextCursor: null,
+    skipped: 0,
+  }),
+  'decisions.show': () => ({
+    found: true,
+    decision: {
+      ...decision('DEC-0468', 'open', 'Who decides a dependency limit'),
+      spec: { summary: 's', body: 'A limit of a dependency goes to the operator.', options: [] },
+      status: { lifecycle: 'open', escalationTier: 'operator' },
+    },
+    options: [
+      { id: 'opt-a', description: 'Escalate to the operator' },
+      { id: 'opt-b', description: 'Let the planner decide' },
+    ],
+    recommendedOptionId: 'opt-a',
+    ledgerPath: '/x/DEC-0468.json',
+  }),
+  'decisions.evidence': () => ({
+    status: 'ledger',
+    decisionId: 'DEC-0468',
+    ok: true,
+    researchedBy: 'Explore',
+    claims: [
+      {
+        id: 'f1',
+        kind: 'fact',
+        claim: 'The limit was hit',
+        source: { file: 'log.md', line: 3, quote: 'rate limit' },
+        result: 'passed',
+      },
+    ],
+    failures: [],
+  }),
+  'rfcs.show': () => ({
+    ok: true,
+    id: 'RFC-0066',
+    title: 'Local control service and desktop app',
+    lifecycle: 'draft',
+    text: '# RFC-0066\nThe desktop app is a window on the local control service.',
+    offset: 0,
+    bytes: 70,
+    totalBytes: 70,
+    nextOffset: null,
+  }),
+  'memory.show': () => ({
+    ok: true,
+    file: 'a.md',
+    name: 'Pattern C routing races',
+    type: 'feedback',
+    text: 'Edit worktree files directly when sessions run in parallel.',
+    offset: 0,
+    bytes: 60,
+    totalBytes: 60,
+    nextOffset: null,
+  }),
+  'knowledge.query': () =>
+    offsetPage([{ id: 'k1', contentHash: 'h', score: 0.9, citations: [], tokens: 1 }]),
+  'knowledge.related': () =>
+    offsetPage([{ id: 'k9', type: 'cites', depth: 1, from: 'k1', direction: 'out' }]),
+  'knowledge.graph': () => ({
+    nodes: ['k1', 'k9'],
+    edges: [{ src: 'k1', type: 'cites', dst: 'k9' }],
+    depth: 2,
+    depthLimited: false,
+    nodesLimited: false,
+  }),
+  'worktrees.diffSummary': () => ({
+    ok: true,
+    files: [
+      { path: 'desktop-app/src/App.tsx', added: 40, removed: 12, binary: false },
+      { path: 'desktop-app/logo.png', added: 0, removed: 0, binary: true },
+    ],
+    totalFiles: 2,
+    omitted: 0,
+  }),
+  'worktrees.fileDiff': () => ({
+    ok: true,
+    path: 'desktop-app/src/App.tsx',
+    binary: false,
+    truncated: false,
+    maxBytes: 16384,
+    diff: '@@ -1,2 +1,2 @@\n-old line\n+new line\n unchanged',
+  }),
+  'rfcs.list': () =>
+    offsetPage([
+      {
+        id: 'RFC-0066',
+        title: 'Local control service and desktop app',
+        lifecycle: 'draft',
+        openQuestions: 2,
+      },
+      { id: 'RFC-0061', title: 'Review verdict gate', lifecycle: 'accepted', openQuestions: 0 },
+      { id: 'RFC-0051', title: 'Autonomous drain', lifecycle: 'accepted', openQuestions: 1 },
+    ]),
+  'hierarchy.boardItems': (p) => {
+    const board: Record<string, unknown[]> = {
+      queued: [
+        { taskId: 'AISDLC-1565', state: 'queued', title: 'Write actions' },
+        {
+          taskId: 'AISDLC-1566',
+          state: 'queued',
+          held: true,
+          heldReason: 'waiting on AISDLC-1565',
+          waitsOn: ['AISDLC-1565'],
+        },
+      ],
+      inflight: [{ taskId: 'AISDLC-1600', state: 'inflight', executor: 'executor-1' }],
+      done: [{ taskId: 'AISDLC-1599', state: 'done', prUrl: 'PR #3556' }],
+      failed: [{ taskId: 'AISDLC-1590', state: 'failed', outcome: 'failed', notes: 'tests red' }],
+    };
+    return page(board[p.state as string] ?? []);
+  },
+  'hierarchy.heldPrs': () =>
+    page([{ pr: 3554, state: 'open', holdUntil: 'tomorrow', source: 'landing-record' }]),
+  'backlog.list': () => ({
+    items: [
+      task('AISDLC-1565', 'To Do', 'Write actions', 'high'),
+      task('AISDLC-1568', 'To Do', 'Notices', 'medium'),
+      task('AISDLC-1600', 'In Progress', 'A design system', 'high'),
+    ],
+    cursor: null,
+    total: 3,
+    error: null,
+  }),
+  'memory.list': () =>
+    offsetPage([
+      {
+        file: 'a.md',
+        name: 'Pattern C routing races',
+        description: 'Edit worktree files directly',
+        type: 'feedback',
+        bytes: 400,
+      },
+      {
+        file: 'b.md',
+        name: 'Webhook repair is mine',
+        description: 'Repair webhooks, never ask',
+        type: 'feedback',
+        bytes: 300,
+      },
+    ]),
+  'hierarchy.status': () => ({
+    items: [
+      {
+        entry: { role: 'executor', name: 'ai-sdlc-executor-1', status: 'running' },
+        state: 'busy',
+        attached: true,
+      },
+      {
+        entry: { role: 'planner', name: 'ai-sdlc-planner', status: 'waiting' },
+        state: 'idle',
+        attached: false,
+      },
+      {
+        entry: { role: 'reviewer', name: 'ai-sdlc-reviewer', status: 'failed' },
+        state: 'gone',
+        attached: false,
+      },
+    ],
+    cursor: null,
+    total: 3,
+  }),
+  'worktrees.list': () => ({
+    items: [
+      {
+        path: '/work/ai-sdlc/.worktrees/aisdlc-1600',
+        taskId: 'AISDLC-1600',
+        branch: 'ai-sdlc/aisdlc-1600',
+        pr: { number: 3560, state: 'open' },
+        main: false,
+      },
+      { path: '/work/ai-sdlc', taskId: null, branch: 'main', pr: null, main: true },
+    ],
+    cursor: null,
+    total: 2,
+  }),
+  'config.files': () => ({
+    ok: true,
+    maxBytes: 16384,
+    files: [
+      {
+        name: 'pipeline.yaml',
+        present: true,
+        truncated: false,
+        text: 'gates:\n  - build\n  - test\n',
+      },
+      {
+        name: 'agent-role.yaml',
+        present: true,
+        truncated: false,
+        text: 'governance:\n  allowMerge: onGreenClean\n',
+      },
+      { name: 'gates.yaml', present: false, truncated: false, text: '' },
+    ],
+  }),
+};
+
+/** A `ViewApi` that answers from the sample data; an unknown call fails like a refused one. */
+export const sampleApi: ViewApi = {
+  call: ((name: string, params: Record<string, unknown>) => {
+    const h = handlers[name];
+    return h
+      ? Promise.resolve(h(params ?? {}))
+      : Promise.reject(new Error(`no sample for ${name}`));
+  }) as ViewApi['call'],
+  subscribeEvents: (_listener: (event: ControlEvent) => void) => () => undefined,
+};
+
+/** A store that holds a fixed snapshot, for the app shell in the gallery. */
+export const sampleStore = {
+  subscribe: () => () => undefined,
+  getSnapshot: () => sampleSnapshot,
+  api: sampleApi,
+  start: () => Promise.resolve(),
+  stop: () => undefined,
+} as unknown as ServiceStore;
+
+const sampleSnapshot = {
+  status: { kind: 'connected', serviceVersion: '0.1.0', contractVersion: '1.0.0' },
+  projects: [
+    {
+      id: 'ai-sdlc',
+      root: '/work/ai-sdlc',
+      available: true,
+      counts: { waiting: 2, running: 1, failed: 1 },
+    },
+    {
+      id: 'orchard',
+      root: '/work/orchard',
+      available: true,
+      counts: { waiting: 0, running: 3, failed: 0 },
+    },
+    { id: 'old-project', root: '/work/old', available: false, counts: null },
+  ],
+};

@@ -1,3 +1,6 @@
+import { CodeBlock } from '../design/index.js';
+import styles from './SafeText.module.css';
+
 /**
  * Text from the repository (an RFC, a memory file, a decision) is untrusted. It is never given to
  * the page as markup: every line becomes a React text node, so a script tag, an inline handler or
@@ -12,18 +15,18 @@ export function SafeText({ text }: { text: string }) {
     blocks.push(m ? { heading: m[1]!.length, text: m[2]! } : { heading: 0, text: line });
   }
   return (
-    <div data-testid="safe-text" style={{ whiteSpace: 'pre-wrap' }}>
+    <CodeBlock as="div" data-testid="safe-text">
       {blocks.map((b, i) =>
         b.heading > 0 ? (
-          <strong key={i} style={{ display: 'block' }}>
+          <strong key={i} className={styles.heading}>
             {b.text}
           </strong>
         ) : (
-          <span key={i} style={{ display: 'block' }}>
+          <span key={i} className={styles.line}>
             {b.text}
           </span>
         ),
       )}
-    </div>
+    </CodeBlock>
   );
 }

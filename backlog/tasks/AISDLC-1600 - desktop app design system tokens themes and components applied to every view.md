@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1600
 title: 'feat(desktop-app): a design system for the desktop app (tokens, themes, components) applied to every view'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

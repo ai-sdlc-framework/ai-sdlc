@@ -1,0 +1,46 @@
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+
+.empty {
+  border: var(--border-width) dashed var(--color-border-strong);
+}
+
+.error {
+  background: var(--status-failed-bg);
+  color: var(--status-failed-fg);
+}
+
+.notice {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-fg);
+}
+
+.spinner {
+  flex: 0 0 auto;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  border: var(--focus-ring-width) solid var(--color-border-strong);
+  border-top-color: var(--color-accent);
+  border-radius: var(--radius-pill);
+  animation: spin var(--motion-spin) linear infinite;
+}
+
+.mark {
+  flex: 0 0 auto;
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: var(--radius-pill);
+  background: var(--status-failed-solid);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

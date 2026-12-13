@@ -1,5 +1,16 @@
 import { useState } from 'react';
 import {
+  Button,
+  Card,
+  EmptyState,
+  List,
+  ListRow,
+  Notice,
+  RowId,
+  TextField,
+  Toolbar,
+} from '../design/index.js';
+import {
   LoadedBody,
   PAGE_SIZE,
   PagedBody,
@@ -30,13 +41,13 @@ function Related({ api, project, id, version }: ViewProps & { id: string; versio
   return (
     <PagedBody paged={paged} what="related entries" empty="This entry has no related entries.">
       {(items) => (
-        <ul aria-label={`Related to ${id}`}>
+        <List aria-label={`Related to ${id}`}>
           {items.map((r, i) => (
-            <li key={`${r.id}-${i}`}>
+            <ListRow key={`${r.id}-${i}`}>
               {r.id} ({r.type}, {r.direction === 'out' ? 'from' : 'to'} {r.from}, depth {r.depth})
-            </li>
+            </ListRow>
           ))}
-        </ul>
+        </List>
       )}
     </PagedBody>
   );
@@ -56,7 +67,7 @@ function Graph({ api, project, id, version }: ViewProps & { id: string; version:
             Graph of {id}: {g.nodes.length} nodes, {g.edges.length} edges.
           </p>
           {(g.depthLimited || g.nodesLimited) && (
-            <p role="note" data-testid="graph-cut">
+            <Notice data-testid="graph-cut">
               This graph was cut:{' '}
               {[
                 g.depthLimited && `it stops at depth ${g.depth}`,
@@ -65,15 +76,15 @@ function Graph({ api, project, id, version }: ViewProps & { id: string; version:
                 .filter(Boolean)
                 .join(' and ')}
               .
-            </p>
+            </Notice>
           )}
-          <ul aria-label={`Graph edges of ${id}`}>
+          <List aria-label={`Graph edges of ${id}`}>
             {g.edges.map((e, i) => (
-              <li key={i}>
+              <ListRow key={i}>
                 {e.src} {e.type} {e.dst}
-              </li>
+              </ListRow>
             ))}
-          </ul>
+          </List>
         </div>
       )}
     </LoadedBody>
@@ -99,7 +110,7 @@ export function KnowledgeView({ api, project }: ViewProps) {
   );
   return (
     <div>
-      <form
+      <Toolbar
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
@@ -109,38 +120,40 @@ export function KnowledgeView({ api, project }: ViewProps) {
           }
         }}
       >
-        <input
+        <TextField
           type="search"
           aria-label="Search the knowledge store"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <button type="submit">Search</button>
-      </form>
+        <Button type="submit" variant="primary">
+          Search
+        </Button>
+      </Toolbar>
       {text === null ? (
-        <p>Search to find entries.</p>
+        <EmptyState>Search to find entries.</EmptyState>
       ) : (
         <PagedBody paged={paged} what="results" empty={`Nothing matches "${text}".`}>
           {(items) => (
-            <ul aria-label="Results">
+            <List aria-label="Results">
               {items.map((h) => (
-                <li key={h.id}>
-                  <strong>{h.id}</strong> (score {h.score.toFixed(2)}){' '}
-                  <button type="button" onClick={() => setEntry(h.id)}>
+                <ListRow key={h.id} selected={entry === h.id}>
+                  <RowId>{h.id}</RowId> <span>(score {h.score.toFixed(2)})</span>
+                  <Button variant="ghost" onClick={() => setEntry(h.id)}>
                     Open {h.id}
-                  </button>
-                </li>
+                  </Button>
+                </ListRow>
               ))}
-            </ul>
+            </List>
           )}
         </PagedBody>
       )}
       {entry !== null && (
-        <article aria-label={`Entry ${entry}`}>
+        <Card aria-label={`Entry ${entry}`}>
           <h3>{entry}</h3>
           <Related key={`r-${entry}`} api={api} project={project} id={entry} version={version} />
           <Graph key={`g-${entry}`} api={api} project={project} id={entry} version={version} />
-        </article>
+        </Card>
       )}
     </div>
   );

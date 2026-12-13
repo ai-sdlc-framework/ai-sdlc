@@ -5,6 +5,8 @@ export default defineConfig({
   test: {
     ...sharedTestConfig,
     environment: 'jsdom',
+    // CSS Modules keep readable class names so a test can see which style a component applies.
+    css: { include: [/\.module\.css$/], modules: { classNameStrategy: 'non-scoped' } },
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
     coverage: {
       provider: 'v8',

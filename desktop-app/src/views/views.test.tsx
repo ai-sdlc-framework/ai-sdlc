@@ -260,7 +260,7 @@ describe('RfcsView', () => {
   it('shows the registry with open questions, pages, and reads one RFC in ranges', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<RfcsView api={s.api} project={P} />);
-    expect(text(el)).toContain('RFC-1 T1 [draft], 1 open question');
+    expect(text(el)).toContain('RFC-1 T1 draft, 1 open question');
     await click(el, 'Load more');
     expect(text(el)).toContain('2 open questions');
     await click(el, 'Read RFC-1');

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { EventSource } from '@ai-sdlc/control-contract';
+import { Button, EmptyState, ErrorState, LoadingState } from '../design/index.js';
 import type { ViewApi } from '../service.js';
 
 /** A view never asks for more than this many items in one call. */
@@ -166,26 +167,26 @@ export function PagedBody<T>(props: {
   children: (items: T[]) => ReactNode;
 }) {
   const { paged } = props;
-  if (paged.status === 'loading') return <p role="status">Loading {props.what}.</p>;
+  if (paged.status === 'loading') return <LoadingState>Loading {props.what}.</LoadingState>;
   if (paged.status === 'failed')
     return (
-      <p role="alert">
+      <ErrorState>
         Could not load {props.what}: {paged.error}
-      </p>
+      </ErrorState>
     );
-  if (paged.items.length === 0) return <p>{props.empty}</p>;
+  if (paged.items.length === 0) return <EmptyState>{props.empty}</EmptyState>;
   return (
     <>
       {props.children(paged.items)}
       {paged.error !== null && (
-        <p role="alert">
+        <ErrorState>
           Could not load more {props.what}: {paged.error}
-        </p>
+        </ErrorState>
       )}
       {paged.hasMore && (
-        <button type="button" disabled={paged.loadingMore} onClick={paged.loadMore}>
+        <Button disabled={paged.loadingMore} onClick={paged.loadMore}>
           {paged.loadingMore ? 'Loading.' : 'Load more'}
-        </button>
+        </Button>
       )}
     </>
   );
@@ -197,12 +198,12 @@ export function LoadedBody<T>(props: {
   children: (value: T) => ReactNode;
 }) {
   const { loaded } = props;
-  if (loaded.kind === 'loading') return <p role="status">Loading {props.what}.</p>;
+  if (loaded.kind === 'loading') return <LoadingState>Loading {props.what}.</LoadingState>;
   if (loaded.kind === 'failed')
     return (
-      <p role="alert">
+      <ErrorState>
         Could not load {props.what}: {loaded.message}
-      </p>
+      </ErrorState>
     );
   return <>{props.children(loaded.value)}</>;
 }

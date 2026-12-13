@@ -1,0 +1,159 @@
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { App } from '../App.js';
+import { Gallery } from '../gallery/Gallery.js';
+import { sampleApi, sampleStore } from '../gallery/sample-api.js';
+import { MENU_ENTRIES, type MenuEntry } from '../menu.js';
+import { ProjectView } from './index.js';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+let root: Root | null = null;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.innerHTML = '';
+});
+
+async function mount(node: React.ReactNode) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  root = createRoot(el);
+  await act(async () => root!.render(node));
+  return el;
+}
+
+/** Elements whose browser-default look the design system replaces: each must carry a class. */
+const STYLED = 'button, ul, ol, table, input, pre, dl, a, article';
+
+function unstyled(el: HTMLElement): string[] {
+  const bad = [...el.querySelectorAll(STYLED)].filter((e) => !e.getAttribute('class'));
+  const headings = [...el.querySelectorAll('h5, h6')];
+  return [...bad, ...headings].map((e) => e.outerHTML.slice(0, 80));
+}
+
+const click = (target: Element | undefined | null) =>
+  act(async () => {
+    (target as HTMLElement).click();
+  });
+const buttonNamed = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text));
+
+describe('every view uses the design system (no browser-default look)', () => {
+  const opened: Record<MenuEntry, (el: HTMLElement) => Promise<void>> = {
+    Decisions: async (el) => {
+      await click(buttonNamed(el, 'Show DEC-0468'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Evidence check: passed'));
+    },
+    'RFCs and features': async (el) => {
+      await click(buttonNamed(el, 'Read RFC-0066'));
+      await vi.waitFor(() => expect(el.textContent).toContain('window on the local'));
+    },
+    Issues: async (el) => {
+      await click(buttonNamed(el, 'completed'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Board'));
+    },
+    Knowledge: async (el) => {
+      const input = el.querySelector('input')!;
+      await act(async () => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        set.call(input, 'limit');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => {
+        el.querySelector('form')!.dispatchEvent(
+          new Event('submit', { bubbles: true, cancelable: true }),
+        );
+      });
+      await vi.waitFor(() => expect(buttonNamed(el, 'Open k1')).toBeDefined());
+      await click(buttonNamed(el, 'Open k1'));
+      await vi.waitFor(() => expect(el.textContent).toContain('k1 cites k9'));
+    },
+    Memories: async (el) => {
+      await click(buttonNamed(el, 'Read a.md'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Edit worktree files directly'));
+    },
+    Sessions: async () => undefined,
+    Worktrees: async (el) => {
+      await click(buttonNamed(el, 'aisdlc-1600'));
+      await vi.waitFor(() => expect(buttonNamed(el, 'App.tsx')).toBeDefined());
+      await click(buttonNamed(el, 'App.tsx'));
+      await vi.waitFor(() => expect(el.querySelector('[data-testid="diff"]')).not.toBeNull());
+      expect(el.querySelectorAll('[data-kind="add"]').length).toBeGreaterThan(0);
+    },
+    Settings: async () => undefined,
+  };
+  const loaded: Record<MenuEntry, string> = {
+    Decisions: 'Who decides a dependency limit',
+    'RFCs and features': 'Local control service',
+    Issues: 'Write actions',
+    Knowledge: 'Search to find entries.',
+    Memories: 'Pattern C routing races',
+    Sessions: 'ai-sdlc-executor-1',
+    Worktrees: 'aisdlc-1600',
+    Settings: 'allowMerge',
+  };
+
+  for (const entry of MENU_ENTRIES) {
+    it(`${entry}: every list, button, table and field has a design-system class`, async () => {
+      const el = await mount(<ProjectView entry={entry} api={sampleApi} project="ai-sdlc" />);
+      await vi.waitFor(() => expect(el.textContent).toContain(loaded[entry]));
+      expect(unstyled(el)).toEqual([]);
+      await opened[entry](el);
+      expect(unstyled(el)).toEqual([]);
+      expect(el.querySelector('[style]')).toBeNull();
+    });
+  }
+
+  it('the app shell: project list, menu and connection line are styled', async () => {
+    const el = await mount(<App store={sampleStore} initialProject="ai-sdlc" />);
+    await vi.waitFor(() => expect(el.textContent).toContain('Who decides a dependency limit'));
+    expect(unstyled(el)).toEqual([]);
+    expect(el.querySelector('[data-state="connected"]')).not.toBeNull();
+    expect(el.querySelector('[aria-current="page"]')?.textContent).toBe('Decisions');
+    expect(
+      el.querySelector('[data-testid="counts-ai-sdlc"] [data-status="waiting"]'),
+    ).not.toBeNull();
+    expect(el.textContent).toContain('(not available)');
+    await click(buttonNamed(el, 'Settings'));
+    await vi.waitFor(() => expect(el.textContent).toContain('allowMerge'));
+  });
+
+  it('the gallery shows every component and view in both themes', async () => {
+    const el = await mount(<Gallery />);
+    for (const theme of ['light', 'dark']) {
+      const pane = el.querySelector(`[data-testid="pane-${theme}"]`) as HTMLElement;
+      expect(pane.dataset.theme).toBe(theme);
+      for (const title of [
+        'Color tokens',
+        'Buttons',
+        'Status badges',
+        'Menu items',
+        'List rows and table',
+        'Cards',
+        'Empty, loading and error states',
+        'Code block',
+        'Key-value list',
+        'Overlays (Radix: dialog, tooltip, menus)',
+        'Whole app with sample data',
+        ...MENU_ENTRIES.map((e) => `View: ${e}`),
+      ]) {
+        expect(
+          pane.querySelector(`section[aria-label="${title}"]`),
+          `${theme}: ${title}`,
+        ).not.toBeNull();
+      }
+      expect(pane.querySelectorAll('[data-status]').length).toBeGreaterThan(5);
+    }
+    await vi.waitFor(() => expect(el.textContent).toContain('ai-sdlc-executor-1'));
+  });
+});

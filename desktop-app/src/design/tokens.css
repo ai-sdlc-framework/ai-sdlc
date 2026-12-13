@@ -1,0 +1,206 @@
+/*
+ * Design tokens of the desktop app (AISDLC-1600). Every component and view takes its color, type,
+ * spacing, radius, elevation and motion from here; a test refuses a literal value anywhere else.
+ *
+ * Theme: the light values are the default, the dark values apply when the OS asks for dark, and
+ * `data-theme="light"` or `data-theme="dark"` on any element overrides the OS for its subtree.
+ * The two dark blocks hold the same values; tokens.test.ts checks that they do.
+ */
+
+/* theme:light */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f6f6f8;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-surface-hover: #eceef2;
+  --color-surface-selected: #e3e8fc;
+  --color-text: #16171a;
+  --color-text-muted: #50525a;
+  --color-border: #d9dade;
+  --color-border-strong: #767780;
+  --color-accent: #3547c4;
+  --color-accent-hover: #2a3aa3;
+  --color-on-accent: #ffffff;
+  --color-focus: #3547c4;
+  --color-danger: #b3261e;
+  --color-danger-hover: #8f1d17;
+  --color-on-danger: #ffffff;
+  --color-scrim: rgb(22 23 26 / 45%);
+
+  --status-waiting-fg: #7a4a00;
+  --status-waiting-bg: #fdf1d6;
+  --status-waiting-solid: #a86200;
+  --status-running-fg: #0b4f8a;
+  --status-running-bg: #dcecfb;
+  --status-running-solid: #1a6fc2;
+  --status-held-fg: #5b3a9e;
+  --status-held-bg: #ece4fa;
+  --status-held-solid: #7a52cc;
+  --status-failed-fg: #9b1c1c;
+  --status-failed-bg: #fbe1e1;
+  --status-failed-solid: #c62828;
+  --status-done-fg: #17622f;
+  --status-done-bg: #dcf3e3;
+  --status-done-solid: #1f8a3f;
+
+  --shadow-sm: 0 1px 2px rgb(22 23 26 / 8%);
+  --shadow-md: 0 4px 12px rgb(22 23 26 / 12%);
+  --shadow-lg: 0 12px 32px rgb(22 23 26 / 20%);
+}
+
+/* theme:dark-os */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-bg: #0f1012;
+    --color-surface: #17181b;
+    --color-surface-raised: #1e2024;
+    --color-surface-hover: #26282d;
+    --color-surface-selected: #262d4f;
+    --color-text: #ececef;
+    --color-text-muted: #a1a3ad;
+    --color-border: #2c2e34;
+    --color-border-strong: #7d7f89;
+    --color-accent: #8b9bff;
+    --color-accent-hover: #a9b5ff;
+    --color-on-accent: #0f1012;
+    --color-focus: #8b9bff;
+    --color-danger: #ff8a80;
+    --color-danger-hover: #ffa8a0;
+    --color-on-danger: #1a0505;
+    --color-scrim: rgb(0 0 0 / 60%);
+
+    --status-waiting-fg: #f5c26b;
+    --status-waiting-bg: #3a2a0a;
+    --status-waiting-solid: #e0a030;
+    --status-running-fg: #8ec5ff;
+    --status-running-bg: #0f2a45;
+    --status-running-solid: #4aa0f0;
+    --status-held-fg: #c9b3ff;
+    --status-held-bg: #2a1f4a;
+    --status-held-solid: #a07cf0;
+    --status-failed-fg: #ff9d9d;
+    --status-failed-bg: #451515;
+    --status-failed-solid: #ff6060;
+    --status-done-fg: #7fe0a0;
+    --status-done-bg: #0f3a1e;
+    --status-done-solid: #3fc06a;
+
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+    --shadow-md: 0 4px 12px rgb(0 0 0 / 50%);
+    --shadow-lg: 0 12px 32px rgb(0 0 0 / 60%);
+  }
+}
+
+/* theme:dark */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #0f1012;
+  --color-surface: #17181b;
+  --color-surface-raised: #1e2024;
+  --color-surface-hover: #26282d;
+  --color-surface-selected: #262d4f;
+  --color-text: #ececef;
+  --color-text-muted: #a1a3ad;
+  --color-border: #2c2e34;
+  --color-border-strong: #7d7f89;
+  --color-accent: #8b9bff;
+  --color-accent-hover: #a9b5ff;
+  --color-on-accent: #0f1012;
+  --color-focus: #8b9bff;
+  --color-danger: #ff8a80;
+  --color-danger-hover: #ffa8a0;
+  --color-on-danger: #1a0505;
+  --color-scrim: rgb(0 0 0 / 60%);
+
+  --status-waiting-fg: #f5c26b;
+  --status-waiting-bg: #3a2a0a;
+  --status-waiting-solid: #e0a030;
+  --status-running-fg: #8ec5ff;
+  --status-running-bg: #0f2a45;
+  --status-running-solid: #4aa0f0;
+  --status-held-fg: #c9b3ff;
+  --status-held-bg: #2a1f4a;
+  --status-held-solid: #a07cf0;
+  --status-failed-fg: #ff9d9d;
+  --status-failed-bg: #451515;
+  --status-failed-solid: #ff6060;
+  --status-done-fg: #7fe0a0;
+  --status-done-bg: #0f3a1e;
+  --status-done-solid: #3fc06a;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 50%);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 60%);
+}
+
+/* theme-independent: type, spacing, shape, motion, layout */
+:root,
+[data-theme] {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:
+    ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 0.875rem;
+  --font-size-lg: 1rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --letter-spacing-caps: 0.04em;
+
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-pill: 62.5rem;
+
+  --border-width: 1px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  --size-titlebar: 2.5rem;
+  --size-sidebar: 15rem;
+  --size-control: 2rem;
+  --size-row: 2rem;
+  --size-dot: 0.5rem;
+  --size-icon: 1rem;
+  --size-measure: 72ch;
+  --size-dialog: 30rem;
+  --size-menu: 12rem;
+  --size-column: 14rem;
+  --size-code-height: 24rem;
+
+  --motion-fast: 100ms;
+  --motion-base: 180ms;
+  --motion-spin: 900ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  --z-overlay: 100;
+  --z-popover: 110;
+}
+
+/* Reduced motion: every duration is zero, so nothing animates or fades. */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme] {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-spin: 0ms;
+  }
+}

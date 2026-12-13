@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, Card, List, ListRow, RowId, RowMeta } from '../design/index.js';
 import { SafeText } from './SafeText.js';
 import {
   PAGE_SIZE,
@@ -50,22 +51,24 @@ export function MemoriesView({ api, project }: ViewProps) {
     <div>
       <PagedBody paged={paged} what="memory files" empty="There are no memory files.">
         {(items) => (
-          <ul aria-label="Memory files">
+          <List aria-label="Memory files">
             {items.map((m) => (
-              <li key={m.file}>
-                <strong>{m.name}</strong> [{m.type}] {m.description}{' '}
-                <button type="button" onClick={() => setSelected(m.file)}>
+              <ListRow key={m.file} selected={selected === m.file}>
+                <RowId>{m.name}</RowId>
+                <RowMeta>[{m.type}]</RowMeta>
+                <span>{m.description}</span>
+                <Button variant="ghost" onClick={() => setSelected(m.file)}>
                   Read {m.file}
-                </button>
-              </li>
+                </Button>
+              </ListRow>
             ))}
-          </ul>
+          </List>
         )}
       </PagedBody>
       {selected !== null && (
-        <article aria-label={`Text of ${selected}`}>
+        <Card aria-label={`Text of ${selected}`}>
           <MemoryText key={selected} api={api} project={project} file={selected} />
-        </article>
+        </Card>
       )}
     </div>
   );
