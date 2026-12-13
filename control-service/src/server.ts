@@ -80,7 +80,6 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const projectId = opts.projectId ?? path.basename(projectRoot);
   const tokenFile = opts.tokenFile ?? defaultTokenFile();
   const token = generateToken();
-  writeTokenFile(tokenFile, token);
 
   const ctx: HandlerContext = {
     projectRoot,
@@ -182,17 +181,25 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       { source: 'decisions', dir: path.join(projectRoot, '.ai-sdlc', '_decisions') },
       {
         source: 'orchestrator',
-        dir: path.join(projectRoot, process.env.ARTIFACTS_DIR ?? 'artifacts', '_orchestrator'),
+        dir: path.resolve(projectRoot, process.env.ARTIFACTS_DIR ?? 'artifacts', '_orchestrator'),
       },
     ],
   });
 
-  await new Promise<void>((resolve, reject) => {
-    http.once('error', reject);
-    http.listen(opts.port ?? DEFAULT_PORT, LOOPBACK_ADDRESS, () => resolve());
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      http.once('error', reject);
+      http.listen(opts.port ?? DEFAULT_PORT, LOOPBACK_ADDRESS, () => resolve());
+    });
+  } catch (err) {
+    watcher.close();
+    wss.close();
+    throw err;
+  }
   const address = http.address() as AddressInfo;
   boundPort = address.port;
+  // The token is published only once the service is listening.
+  writeTokenFile(tokenFile, token);
 
   return {
     address: { address: address.address, port: address.port },
