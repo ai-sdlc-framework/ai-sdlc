@@ -1,8 +1,8 @@
 ---
 id: RFC-0066
 title: Local control service and desktop app, one graphical control pane over the session hierarchy
-status: Ready for Review
-lifecycle: Ready for Review
+status: Signed Off
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-12
 updated: 2026-12-13
@@ -19,8 +19,8 @@ deferredDocsDeadline: 2027-03-31
 
 # RFC-0066: Local control service and desktop app, one graphical control pane over the session hierarchy
 
-**Status:** Ready for Review (v0.3, 2026-12-13): the operator re-walked all eight Open Questions on 2026-12-13, changed three and confirmed five. Changed by the operator: OQ-1, the shell is Tauri and the first version has no plain-browser client (DEC-0490, overrules DEC-0478); OQ-3, WebSocket RPC with one typed contract (DEC-0491, overrules DEC-0480); OQ-4, an interactive terminal inside the app (DEC-0492, overrules DEC-0481). Confirmed by the operator (DEC-0493): OQ-2, one service per machine as an operating-system job installed by an explicit command (DEC-0479); OQ-5, a closed set of write actions, the CLI's evidence check kept, a hook rule against executor calls (DEC-0482); OQ-6, the terminal UI and `dashboard/` are deleted, each behind its precondition (DEC-0483); OQ-7, the open-source service provides nothing for a relay (DEC-0484); OQ-8, the existing sender stays the only source of operating-system notices (DEC-0485). Three choices made by the operator on 2026-12-12 are recorded under "Operator direction". Open and the operator's (class c): the signing account a signed Tauri build needs. Not signed off.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (v0.3, 2026-12-13): the operator re-walked all eight Open Questions on 2026-12-13, changed three and confirmed five. Changed by the operator: OQ-1, the shell is Tauri and the first version has no plain-browser client (DEC-0490, overrules DEC-0478); OQ-3, WebSocket RPC with one typed contract (DEC-0491, overrules DEC-0480); OQ-4, an interactive terminal inside the app (DEC-0492, overrules DEC-0481). Confirmed by the operator (DEC-0493): OQ-2, one service per machine as an operating-system job installed by an explicit command (DEC-0479); OQ-5, a closed set of write actions, the CLI's evidence check kept, a hook rule against executor calls (DEC-0482); OQ-6, the terminal UI and `dashboard/` are deleted, each behind its precondition (DEC-0483); OQ-7, the open-source service provides nothing for a relay (DEC-0484); OQ-8, the existing sender stays the only source of operating-system notices (DEC-0485). Three choices made by the operator on 2026-12-12 are recorded under "Operator direction". Open and the operator's (class c): the signing account a signed Tauri build needs.
+**Lifecycle:** Signed Off (Engineering + Operator, 2026-12-13; Product and Design pending)
 **Author:** Dominique Legault
 **Created:** 2026-12-12
 **Updated:** 2026-12-13
@@ -539,8 +539,8 @@ confirmed option (b) as resolved above.
 
 | Role | Owner | Status | Date |
 |---|---|---|---|
-| Engineering | | pending | |
-| Operator | | pending | |
+| Engineering | Dominique Legault | ✅ Signed (eight OQs resolved through the full rubric, each with a passing evidence ledger; the service reads through the existing library functions and writes only through a closed set of actions) | 2026-12-13 |
+| Operator | Dominique Legault | ✅ Signed (the operator re-walked all eight questions, changed three and confirmed five, DEC-0490 to DEC-0493; the signing account for a signed Tauri build stays open with the operator) | 2026-12-13 |
 | Product | | pending | |
 | Design | | pending | |
 
@@ -560,6 +560,8 @@ confirmed option (b) as resolved above.
   are brought in line: a Tauri shell, access by the token file with no one-time link or
   cookie, terminal input added to the closed write set, the Rust toolchain in CI and a
   signed build that waits for the operator's signing account. Not signed off.
+- 2026-12-13: Signed Off (Engineering + Operator) on the operator's instruction, before the
+  implementation tasks are filed. No change to the design. Product and Design pending.
 
 ## References
 
