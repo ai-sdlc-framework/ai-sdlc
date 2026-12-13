@@ -94,6 +94,14 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
     });
     const diff = await client.call('worktrees.fileDiff', requests()['worktrees.fileDiff']);
     expect(diff).toMatchObject({ ok: true, binary: false, truncated: false });
+    expect(await client.call('config.files', { name: '../secret' })).toEqual({
+      ok: false,
+      reason: 'not-a-config-file',
+    });
+    expect(await client.call('config.files', { name: 'pipeline.yaml' })).toMatchObject({
+      ok: true,
+      files: [{ name: 'pipeline.yaml' }],
+    });
     expect((await client.call('rfcs.list', {})).total).toBe(2);
     expect(await client.call('rfcs.show', { id: 'RFC-9' })).toMatchObject({ ok: false });
     expect((await client.call('memory.list', {})).total).toBe(2);

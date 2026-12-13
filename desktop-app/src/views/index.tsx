@@ -1,12 +1,13 @@
 import type { MenuEntry } from '../menu.js';
 import { DecisionsView } from './DecisionsView.js';
+import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
 import { IssuesView } from './IssuesView.js';
 import { KnowledgeView } from './KnowledgeView.js';
 import { MemoriesView } from './MemoriesView.js';
 import { RfcsView } from './RfcsView.js';
 import type { ViewProps } from './use-view.js';
 
-/** The view of a menu entry; the entries of AISDLC-1564 have none yet. */
+/** The view of a menu entry. */
 export function ProjectView({ entry, ...props }: ViewProps & { entry: MenuEntry }) {
   switch (entry) {
     case 'Decisions':
@@ -19,6 +20,12 @@ export function ProjectView({ entry, ...props }: ViewProps & { entry: MenuEntry 
       return <KnowledgeView {...props} />;
     case 'Memories':
       return <MemoriesView {...props} />;
+    case 'Sessions':
+      return <SessionsView {...props} />;
+    case 'Worktrees':
+      return <WorktreesView {...props} />;
+    case 'Settings':
+      return <SettingsView {...props} />;
     default:
       return <p>This view is not built yet.</p>;
   }

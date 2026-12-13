@@ -62,6 +62,7 @@ describe('the contract', () => {
       [
         'backlog.list',
         'backlog.show',
+        'config.files',
         'decisions.list',
         'decisions.show',
         'hierarchy.boardCounts',

@@ -22,6 +22,7 @@ export function requestsFor(fx: Fixture): { [N in CallName]: CallRequest<N> } {
     'worktrees.list': {},
     'worktrees.diffSummary': { worktree: fx.worktree },
     'worktrees.fileDiff': { worktree: fx.worktree, file: 'changed.txt' },
+    'config.files': {},
     'rfcs.list': {},
     'rfcs.show': { id: 'RFC-0001' },
     'memory.list': {},

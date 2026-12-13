@@ -316,6 +316,27 @@ export const calls = {
     ]),
   },
 
+  // ./config (phase 4): plain configuration files under `.ai-sdlc/`, from a fixed list in the service
+  'config.files': {
+    request: z.object({ name: nonEmpty.optional(), maxBytes: count.optional() }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        files: z.array(
+          z.object({
+            name: z.string(),
+            present: z.boolean(),
+            text: z.string(),
+            bytes: count,
+            truncated: z.boolean(),
+          }),
+        ),
+        maxBytes: count,
+      }),
+      z.object({ ok: z.literal(false), reason: z.literal('not-a-config-file') }),
+    ]),
+  },
+
   // ./rfcs
   'rfcs.list': {
     request: z.object(offsetRequest),
