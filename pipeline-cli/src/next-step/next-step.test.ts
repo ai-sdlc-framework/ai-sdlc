@@ -301,6 +301,7 @@ describe('happy path', () => {
     expect(registered).toContain(dev.agent);
     for (const r of rv.reviewers) expect(registered).toContain(r.subagentType);
     expect(rv.reviewers[0].bootstrapPrompt).toContain('/files/review-r1-code.md');
+    expect(rv.reviewers[0]).not.toHaveProperty('promptParts');
     expect(rv.reviewers[0].bootstrapPrompt).not.toMatch(/Diff-binding|nonce/i);
     expect(rv.replyShape).toContain('agentId');
 
@@ -368,6 +369,30 @@ describe('happy path', () => {
       'spawn-developer',
     ]);
     expect(counters.devPrompts[0].feedback).toContain('security-reviewer');
+  });
+
+  it('lists the part paths in order on a spawn-reviewers instruction (AISDLC-1589)', async () => {
+    const parts = [
+      '/files/review-r1-code.part-1-of-3.md',
+      '/files/review-r1-code.part-2-of-3.md',
+      '/files/review-r1-code.part-3-of-3.md',
+    ];
+    const base = deps();
+    const { instructions } = await drive({
+      ...base,
+      prepareReview: async (_c, _s, round) => {
+        const review = reviewRound(round);
+        review.spawned = [{ ...review.spawned[0], promptFile: parts[0], promptParts: parts }];
+        return { kind: 'spawn', review, classifierLine: 'Classifier decision: [x]' };
+      },
+    });
+    const rv = instructions[1];
+    if (rv.action !== 'spawn-reviewers') throw new Error('unreachable');
+    expect(rv.reviewers[0].promptParts).toEqual(parts);
+    const boot = rv.reviewers[0].bootstrapPrompt;
+    expect(boot).toBe(bootstrapPromptFor(parts[0], parts));
+    expect(boot.indexOf(parts[0])).toBeLessThan(boot.indexOf(parts[1]));
+    expect(boot.indexOf(parts[1])).toBeLessThan(boot.indexOf(parts[2]));
   });
 
   it('accepts a developer envelope wrapped in prose and a code fence', async () => {
