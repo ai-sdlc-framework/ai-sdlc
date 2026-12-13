@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-5",
+  "draftSha256": "4a0f26f3ddbd21e18fe37375a18ba0e94d700fd56f9d2891b6c882f4867a5fc1",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:45:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0065 exists on main.",
+      "source": {
+        "record": "RFC-0065"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0065 section 4 is 'Trust and merge'.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 197,
+        "quote": "### 4. Trust and merge"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The RFC's operator direction records a fail-closed trust gate per source.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 138,
+        "quote": "path; a fail-closed trust gate per source; and the issue's specification snapshotted into"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The GitHub gate trusts author associations OWNER, MEMBER, COLLABORATOR.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 33,
+        "quote": "const TRUSTED_ASSOCIATIONS = ['OWNER', 'MEMBER', 'COLLABORATOR'];"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The label name is execute-approved.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 31,
+        "quote": "export const EXECUTE_APPROVED_LABEL = 'execute-approved';"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The gate passes an issue when the association is untrusted but the label is present (label presence only is tested).",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 103,
+        "quote": "if (!(fetched.labels ?? []).includes(EXECUTE_APPROVED_LABEL)) {"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "gh-issue.ts has no code reading who applied a label (no actor, label event, timeline or applied-by reference).",
+      "source": {
+        "command": "grep -niE 'labeledBy|labelEvents|applied|actor|timeline' pipeline-cli/src/next-step/gh-issue.ts; echo rc=$?",
+        "output": "rc=1",
+        "ranAt": "2026-12-13T03:32:31Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The authorAssociation field is a GitHub API field.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 24,
+        "quote": "/** Author association from the GitHub API response (never from issue text). */"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": ".ai-sdlc/trusted-reviewers.yaml exists.",
+      "source": {
+        "command": "ls -la .ai-sdlc/trusted-reviewers.yaml",
+        "output": "-rw-r--r--@ 1 dominique  staff  6211 Nov  6 16:01 .ai-sdlc/trusted-reviewers.yaml",
+        "ranAt": "2026-12-13T03:32:00Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The loader returns [] when the file is missing.",
+      "source": {
+        "file": "pipeline-cli/src/dor/trusted-reviewers-check.ts",
+        "line": 70,
+        "quote": "if (!existsSync(path)) return [];"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "With an empty list no actor is allowed.",
+      "source": {
+        "file": "pipeline-cli/src/dor/trusted-reviewers-check.ts",
+        "line": 260,
+        "quote": "if (reviewers.length === 0) {"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The reference Issue type has no author field (fields: id, title, description, status, labels, assignee, url).",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 27,
+        "quote": "export interface Issue {"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No author/creator/reporter field appears in the Issue or IssueTracker part of interfaces.ts; the two matches (lines 101, 132) are in the pull-request types.",
+      "source": {
+        "command": "grep -niE 'author|creator|reporter' reference/src/adapters/interfaces.ts",
+        "output": "101:  author: string;\n132:  author?: string;",
+        "ranAt": "2026-12-13T03:32:31Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "OQ-2 is the adapter contract question, and the RFC says the read half carries who wrote the issue.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 181,
+        "quote": "criteria, state, links to other issues) plus the facts the trust gate needs (who wrote"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "guardEnqueue exists in scheduler-hook.ts and only ordering fields cross its boundary.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 184,
+        "quote": "// Only the ordering fields cross the boundary; the manifest itself is built by enqueueTasks."
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "scheduler-hook.ts contains no trust, author or permit reference (guardEnqueue has no trust check of its own).",
+      "source": {
+        "command": "grep -niE 'trust|author|permit' pipeline-cli/src/hierarchy/scheduler-hook.ts; echo rc=$?",
+        "output": "rc=1",
+        "ranAt": "2026-12-13T03:32:31Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No source configuration file or gate exists today in pipeline-cli/src, .ai-sdlc/*.yaml or spec/schemas.",
+      "source": {
+        "command": "grep -rliE 'permittedAccounts|trusted-sources|tracker-sources|sources\\.ya?ml' pipeline-cli/src .ai-sdlc/*.yaml spec/schemas; echo rc=$?",
+        "output": "rc=1",
+        "ranAt": "2026-12-13T03:32:31Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0065 implementation phase 5 is 'Source configuration and the trust gates (per OQ-5); Security review.'",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 287,
+        "quote": "5. Source configuration and the trust gates (per OQ-5); Security review."
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Phase 2 of the plan is the adapter contract.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 283,
+        "quote": "2. The adapter contract; move the GitHub issue fetch out of `dogfood/` behind it."
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No backlog task references RFC-0065 (phase 5 is not filed as a task).",
+      "source": {
+        "command": "grep -rl 'RFC-0065' backlog/; echo rc=$?",
+        "output": "rc=1",
+        "ranAt": "2026-12-13T03:32:31Z"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The RFC's OQ-5 lists options (a), (b), (c) matching draft options A, B, C, and asks whether the gate is re-checked at claim time and which record Security signs.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 356,
+        "quote": "brief on the board is the approval. Also open: whether the gate is re-checked at claim"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The merge gate reads agent-role.yaml policy from main as GitHub serves it, not from local copies, and refuses when it cannot.",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1837,
+        "quote": "'could not read .ai-sdlc/agent-role.yaml from main as GitHub serves it (local refs, ' +"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The Security row of the RFC-0065 sign-off has no owner and status pending.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 396,
+        "quote": "| Security | | pending | |"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A fetched GitHub issue becomes the task specification (FetchedIssue.spec is a TaskSpec).",
+      "source": {
+        "file": "pipeline-cli/src/next-step/gh-issue.ts",
+        "line": 21,
+        "quote": "spec: TaskSpec;"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Under RFC-0065 the adapter's read of the issue is written to the task branch and the executor, reviewers and merge gate read it.",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 193,
+        "quote": "the reviewers and the merge gate read that file, never the tracker. Where the file lives,"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "trusted-reviewers.yaml is a list of identities with signing keys.",
+      "source": {
+        "file": ".ai-sdlc/trusted-reviewers.yaml",
+        "line": 1,
+        "quote": "# Trusted contributor signing keys for review attestations (AISDLC-74)."
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Entries carry an identity and a pubkey field.",
+      "source": {
+        "file": ".ai-sdlc/trusted-reviewers.yaml",
+        "line": 19,
+        "quote": "#   - identity:  free-form string (typically email or GitHub handle)"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Adopters keep the list current, removing an account when its owner leaves.",
+      "restsOn": ["f10", "f9"],
+      "falsifiedBy": "An issue runs from the account of someone who has left the adopter's team."
+    }
+  ]
+}
