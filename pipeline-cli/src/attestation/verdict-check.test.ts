@@ -301,6 +301,8 @@ describe('runVerdictCheck', () => {
       if (cmd === 'git' && args[0] === 'diff') return bad;
       if (cmd === 'git' && args[0] === 'ls-remote') return ok(refLine);
       if (cmd === 'git' && args[0] === 'fetch') return args[3]?.endsWith(HEAD) ? bad : ok();
+      if (cmd === 'git' && args[0] === 'for-each-ref')
+        return ok(`refs/ai-sdlc/verdicts-cache/${earlierHead}\n`);
       if (cmd === 'git' && args[0] === 'show') return ok(JSON.stringify(rec));
       if (cmd === 'git' && args[0] === '--version') return ok('git version 2.43.0');
       if (cmd === 'git' && args[0] === 'rev-parse') return ok('T1\n');
@@ -336,6 +338,11 @@ describe('runVerdictCheck', () => {
       if (cmd === 'git' && args[0] === 'diff') return bad;
       if (cmd === 'git' && args[0] === 'ls-remote') return ok(refs);
       if (cmd === 'git' && args[0] === 'fetch') return args[3]?.endsWith(HEAD) ? bad : ok();
+      if (cmd === 'git' && args[0] === 'for-each-ref') {
+        return ok(
+          ['7', '8', '9', 'f'].map((c) => `refs/ai-sdlc/verdicts-cache/${c.repeat(40)}\n`).join(''),
+        );
+      }
       if (cmd === 'git' && args[0] === 'show') return ok(bodies[shown++] ?? '{}');
       if (cmd === 'git' && args[0] === '--version') return ok('git version 2.30.0');
       return ok();

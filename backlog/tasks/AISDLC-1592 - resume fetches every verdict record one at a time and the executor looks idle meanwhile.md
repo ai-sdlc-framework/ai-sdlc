@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1592
 title: 'Resume fetches every verdict record one at a time, and the executor looks idle meanwhile'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

@@ -136,3 +136,32 @@ describe('recordSessionPr', () => {
     ).not.toThrow();
   });
 });
+
+describe('startHeartbeat (AISDLC-1592)', () => {
+  it('refreshes lastHeartbeat while a step runs and stops when told to', async () => {
+    const { vi } = await import('vitest');
+    const { startHeartbeat } = await import('./session.js');
+    vi.useFakeTimers();
+    try {
+      writeFileSync(sessionFile(), JSON.stringify({ lastHeartbeat: 'old' }));
+      let n = 0;
+      h.ctx.now = () => new Date(Date.UTC(2026, 11, 13, 0, 0, ++n));
+      const stop = startHeartbeat(h.ctx, () => 'aisdlc-900', 1000);
+      const beat = () =>
+        (JSON.parse(readFileSync(sessionFile(), 'utf8')) as { lastHeartbeat: string })
+          .lastHeartbeat;
+      expect(beat()).toBe('old');
+      vi.advanceTimersByTime(1000);
+      const first = beat();
+      expect(first).not.toBe('old');
+      vi.advanceTimersByTime(1000);
+      const second = beat();
+      expect(second).not.toBe(first);
+      stop();
+      vi.advanceTimersByTime(5000);
+      expect(beat()).toBe(second);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -17,6 +17,8 @@ export interface InflightItem {
   workerId?: string;
   /** Phase `next-step` wrote into the heartbeat (AISDLC-1226). */
   phase?: string;
+  /** ISO time `next-step` last refreshed the heartbeat (AISDLC-1592). */
+  lastHeartbeat?: string;
 }
 
 /** List inflight manifests. Entries whose task id is malformed are skipped. */
@@ -29,7 +31,12 @@ export function listInflight(boardDir: string): InflightItem[] {
     const taskId = file.slice(0, -MANIFEST_SUFFIX.length);
     if (!isValidTaskId(taskId)) continue;
     const hb = readHeartbeat(boardDir, taskId);
-    items.push({ taskId, workerId: hb?.workerId, phase: hb?.phase });
+    items.push({
+      taskId,
+      workerId: hb?.workerId,
+      phase: hb?.phase,
+      lastHeartbeat: hb?.lastHeartbeat,
+    });
   }
   return items.sort((a, b) => a.taskId.localeCompare(b.taskId));
 }

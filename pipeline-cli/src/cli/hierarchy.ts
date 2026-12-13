@@ -290,6 +290,8 @@ import {
   readRotateRequest,
   recordDyingTranscript,
 } from '../hierarchy/index.js';
+import { executorLooksBusy } from '../hierarchy/idle-executor.js';
+import { listInflight } from '../hierarchy/inflight.js';
 import {
   readStaleRecord,
   recallPrevious,
@@ -575,6 +577,24 @@ function usageDepsOf(over: Partial<UsageDeps> | undefined, now: () => Date): Usa
     now,
     ...over,
   };
+}
+
+/**
+ * AISDLC-1592: an executor the host calls idle may still run a long `next-step` (a live process under
+ * its pane) or hold a claim with a fresh heartbeat; dispatch must not send it `enqueue` then.
+ */
+function busyBeyondPane(
+  deps: HierarchyDeps,
+  entry: { name: string; tmuxSession: string; tmuxWindow: string },
+): boolean {
+  return executorLooksBusy(entry.name, listInflight(deps.boardDir), {
+    hasLiveNextStep: () =>
+      paneHasLiveNextStep(
+        deps.run,
+        paneInfo(deps.run, entry.tmuxSession, entry.tmuxWindow).panePid,
+      ),
+    now: deps.now,
+  });
 }
 
 /** Largest handoff text `tick` hands back, in characters. */
@@ -1933,7 +1953,11 @@ export async function runHierarchyCli(
             idleExecutors: () =>
               hierarchyStatus(deps, { rosterOnly: true })
                 .rows.filter(
-                  (r) => r.entry.role === 'executor' && r.state === 'idle' && !r.inflightTask,
+                  (r) =>
+                    r.entry.role === 'executor' &&
+                    r.state === 'idle' &&
+                    !r.inflightTask &&
+                    !busyBeyondPane(deps, r.entry),
                 )
                 .map((r) => r.entry.name),
             usage: usageDepsOf(extras.usage, deps.now),
@@ -2217,7 +2241,8 @@ export async function runHierarchyCli(
                     r.entry.role === 'executor' &&
                     r.entry.taskId === undefined &&
                     r.state === 'idle' &&
-                    !r.inflightTask,
+                    !r.inflightTask &&
+                    !busyBeyondPane(deps, r.entry),
                 )
                 .map((r) => r.entry.name),
               // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
