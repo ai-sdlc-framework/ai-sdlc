@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1601
 title: 'fix(pipeline-cli): cli-file rebase and --update cannot rebuild an open filing (in-place rebuild refuses without --pr; a leftover local update branch blocks a new one)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
