@@ -1,0 +1,357 @@
+/**
+ * Per-PR flow alarms (AISDLC-1594). The aggregate KPIs cannot see one PR wasting a run, so on a
+ * tick that read GitHub each open task PR in the cached snapshot (`pr-snapshot.json`) is checked
+ * for three conditions, each raised once and recorded as a decision record (scope
+ * `kpi-alarm:<cause>`) the way an episode is, so it can be answered or acknowledged:
+ *
+ *  - `late-pr`: older than the `time-to-land` target in `.ai-sdlc/kpi.yaml`;
+ *  - `push-before-verdict`: the "Review verdict" check is running while the head has no verdict
+ *    record on origin and no carry-forward applies, so the check is certain to fail;
+ *  - `duplicate-gate-run`: two runs of one workflow on one head sha.
+ *
+ * No gh call is made per PR. The verdict probe is one `git ls-remote` per candidate head, and a
+ * `gh run list` runs only for a head whose rollup already shows two runs of one check.
+ * Timers and fired keys are per checkout, in `<board-dir>/kpi-alarms.json`.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { makeCarryForward } from '../attestation/verdict-cli.js';
+import type { Runner } from '../runtime/exec.js';
+import { verdictRefName } from '../attestation/verdict-record.js';
+import { resolveTargetBranch } from '../steps/02-compute-branch.js';
+import {
+  appendDecisionEvent,
+  makeDecisionOpenedEvent,
+  withEventLogLock,
+} from '../decisions/event-log.js';
+import {
+  defaultRunner,
+  nextDecisionIdDurable,
+  persistDecisionLog,
+  type DurableOpts,
+  type GitRunner,
+} from '../decisions/remote-persist.js';
+import {
+  BLOCKED_STATES,
+  readObservations,
+  type FlowPr,
+  type Observations,
+  type PrObservation,
+} from './flow.js';
+import { classifyPr } from './pr-throughput.js';
+import { loadKpiTargets } from './targets.js';
+
+export const ALARM_STATE_FILENAME = 'kpi-alarms.json';
+export const ALARM_SCOPE_PREFIX = 'kpi-alarm:';
+/** A fixed list, so a repeat cause shows as a pattern in the digest. */
+export const ALARM_CAUSES = ['late-pr', 'push-before-verdict', 'duplicate-gate-run'] as const;
+export type AlarmCause = (typeof ALARM_CAUSES)[number];
+
+export const VERDICT_CHECK_NAME = 'Review verdict (code PRs)';
+const BY = 'operator-dispatch';
+const DEFAULT_OWNER = 'operator-dispatch';
+/** Fired keys older than this are forgotten, so the state file stays small. */
+const FIRED_RETENTION_MS = 30 * 86_400_000;
+
+export type HeadVerdictProbe = 'present' | 'carried' | 'missing' | 'unknown';
+
+export interface WorkflowRun {
+  id: string;
+  event: string;
+  workflowName?: string;
+}
+
+export interface PrAlarmDeps {
+  boardDir: string;
+  /** Checkout that holds `.ai-sdlc/kpi.yaml` and the decision catalog. */
+  workDir: string;
+  now: () => Date;
+  runner?: GitRunner;
+  env?: NodeJS.ProcessEnv;
+  /** Whether a head has a verdict record or a carried one (tests); default probes origin. */
+  headVerdict?: (sha: string, pr: number) => HeadVerdictProbe | Promise<HeadVerdictProbe>;
+  /** Runs of any workflow on a sha (tests); default is one `gh run list`. */
+  listRuns?: (sha: string) => WorkflowRun[] | undefined;
+  /** The push that produced a head, when the manifest or event log can tell. */
+  pushSource?: (pr: number, sha: string) => string | undefined;
+}
+
+export interface PrAlarm {
+  key: string;
+  cause: AlarmCause;
+  pr: number;
+  decisionId: string;
+  owner: string;
+  text: string;
+}
+
+export interface PrAlarmResult {
+  alarms: PrAlarm[];
+}
+
+interface AlarmState {
+  /** Alarm key to the time it fired. */
+  fired: Record<string, string>;
+}
+
+interface RollupCheck {
+  name?: string;
+  workflowName?: string;
+  status?: string;
+  detailsUrl?: string;
+}
+
+const isTask = (p: FlowPr): boolean => classifyPr(p.headRefName) === 'task';
+
+function readState(boardDir: string): AlarmState {
+  try {
+    const s = JSON.parse(readFileSync(path.join(boardDir, ALARM_STATE_FILENAME), 'utf-8'));
+    return { fired: s.fired ?? {} };
+  } catch {
+    return { fired: {} };
+  }
+}
+
+function writeState(boardDir: string, state: AlarmState): void {
+  mkdirSync(boardDir, { recursive: true });
+  writeFileSync(path.join(boardDir, ALARM_STATE_FILENAME), JSON.stringify(state) + '\n');
+}
+
+function snapshotPrs(boardDir: string): FlowPr[] {
+  try {
+    const snap = JSON.parse(readFileSync(path.join(boardDir, 'pr-snapshot.json'), 'utf-8'));
+    return Array.isArray(snap.prs) ? (snap.prs as FlowPr[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const rollupOf = (p: FlowPr): RollupCheck[] =>
+  Array.isArray(p.statusCheckRollup) ? (p.statusCheckRollup as RollupCheck[]) : [];
+
+const runIdOf = (c: RollupCheck): string | undefined =>
+  /\/actions\/runs\/(\d+)/.exec(c.detailsUrl ?? '')?.[1];
+
+const running = (c: RollupCheck): boolean => c.status !== undefined && c.status !== 'COMPLETED';
+
+const fmtHours = (h: number): string => `${Math.round(h * 100) / 100}h`;
+
+/** Seconds in each blocked state, from the observation of the PR (empty when unobserved). */
+export function blockedTimes(o: PrObservation | undefined): string {
+  if (!o) return 'no per-state time observed';
+  return BLOCKED_STATES.map((s) => `${s} ${fmtHours(o.seconds[s] / 3600)}`).join(', ');
+}
+
+/** Origin has the verdict ref, or an earlier verdict carries forward; the default probe. */
+function defaultHeadVerdict(
+  deps: PrAlarmDeps,
+): (sha: string, pr: number) => Promise<HeadVerdictProbe> {
+  const run = deps.runner ?? defaultRunner;
+  return async (sha, pr) => {
+    const cwd = deps.workDir;
+    const ls = run('git', ['ls-remote', 'origin', verdictRefName(sha)], { cwd, env: deps.env });
+    if (ls.status !== 0) return 'unknown';
+    if (ls.stdout.trim()) return 'present';
+    // The carry-forward replay needs the head's commits and the merge-base with the target.
+    const fetched = run('git', ['fetch', 'origin', `refs/pull/${pr}/head`], { cwd, env: deps.env });
+    if (fetched.status !== 0) return 'unknown';
+    const base = run('git', ['merge-base', `origin/${resolveTargetBranch(cwd)}`, sha], {
+      cwd,
+      env: deps.env,
+    });
+    if (base.status !== 0 || !base.stdout.trim()) return 'unknown';
+    const asyncRunner: Runner = async (cmd, args, o) => {
+      const r = run(cmd, args, { cwd: o?.cwd ?? cwd, env: deps.env });
+      return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+    };
+    const carried = await makeCarryForward(asyncRunner, cwd, base.stdout.trim(), pr)(sha);
+    return carried ? 'carried' : 'missing';
+  };
+}
+
+function defaultListRuns(deps: PrAlarmDeps): (sha: string) => WorkflowRun[] | undefined {
+  const run = deps.runner ?? defaultRunner;
+  return (sha) => {
+    const r = run(
+      'gh',
+      ['run', 'list', '--commit', sha, '--limit', '50', '--json', 'databaseId,event,workflowName'],
+      { cwd: deps.workDir, env: deps.env },
+    );
+    if (r.status !== 0) return undefined;
+    try {
+      return (
+        JSON.parse(r.stdout) as { databaseId: number; event: string; workflowName?: string }[]
+      ).map((x) => ({ id: String(x.databaseId), event: x.event, workflowName: x.workflowName }));
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+interface Candidate {
+  key: string;
+  cause: AlarmCause;
+  pr: number;
+  summary: string;
+  body: string;
+}
+
+/** Duplicate runs of one check name on a head, from the rollup: the run ids per check. */
+function duplicateRuns(p: FlowPr): { workflow: string; ids: string[] }[] {
+  const byCheck = new Map<string, Set<string>>();
+  for (const c of rollupOf(p)) {
+    const id = runIdOf(c);
+    if (!id) continue;
+    const k = `${c.workflowName ?? ''}\u0000${c.name ?? ''}`;
+    (byCheck.get(k) ?? byCheck.set(k, new Set()).get(k)!).add(id);
+  }
+  const out: { workflow: string; ids: string[] }[] = [];
+  for (const [k, ids] of byCheck) {
+    if (ids.size > 1)
+      out.push({ workflow: k.split('\u0000')[0] || k.split('\u0000')[1], ids: [...ids] });
+  }
+  return out;
+}
+
+async function candidates(
+  deps: PrAlarmDeps,
+  prs: readonly FlowPr[],
+  obs: Observations | undefined,
+  state: AlarmState,
+  lateAfterHours: number | undefined,
+): Promise<Candidate[]> {
+  const now = deps.now();
+  const out: Candidate[] = [];
+  const headVerdict = deps.headVerdict ?? defaultHeadVerdict(deps);
+  const listRuns = deps.listRuns ?? defaultListRuns(deps);
+  for (const p of prs) {
+    if (p.number === undefined || !isTask(p)) continue;
+    const sha = p.headRefOid ?? '';
+    const o = obs?.prs[String(p.number)];
+    const ageH = (now.getTime() - Date.parse(p.createdAt)) / 3_600_000;
+    if (lateAfterHours !== undefined && ageH > lateAfterHours) {
+      out.push({
+        key: `late-pr/${p.number}`,
+        cause: 'late-pr',
+        pr: p.number,
+        summary: `PR #${p.number} is open ${fmtHours(ageH)}, past the time-to-land target ${lateAfterHours}h`,
+        body: `PR #${p.number} (${p.headRefName}) opened ${p.createdAt}; age ${fmtHours(ageH)}, time-to-land target ${lateAfterHours}h.\nTime in each blocked state: ${blockedTimes(o)}.`,
+      });
+    }
+    if (!sha || p.isDraft) continue;
+    const verdictCheck = rollupOf(p).find((c) => c.name === VERDICT_CHECK_NAME && running(c));
+    const vKey = `push-before-verdict/${p.number}/${sha}`;
+    if (verdictCheck && !state.fired[vKey] && (await headVerdict(sha, p.number)) === 'missing') {
+      const source = deps.pushSource?.(p.number, sha) ?? 'unknown';
+      out.push({
+        key: vKey,
+        cause: 'push-before-verdict',
+        pr: p.number,
+        summary: `PR #${p.number} head ${sha.slice(0, 9)} was pushed before it had a review verdict; the "Review verdict" check will fail`,
+        body: `PR #${p.number} (${p.headRefName}) head ${sha}: the "${VERDICT_CHECK_NAME}" check is ${verdictCheck.status}, refs/ai-sdlc/verdicts/${sha} does not exist on origin and no earlier verdict carries forward.\nPush that caused it: ${source}.`,
+      });
+    }
+    for (const d of duplicateRuns(p)) {
+      const dKey = `duplicate-gate-run/${p.number}/${sha}/${d.workflow}`;
+      if (state.fired[dKey]) continue;
+      const runs = listRuns(sha) ?? [];
+      const named = d.ids.map((id) => {
+        const r = runs.find((x) => x.id === id);
+        return `run ${id} (event ${r?.event ?? 'unknown'})`;
+      });
+      out.push({
+        key: dKey,
+        cause: 'duplicate-gate-run',
+        pr: p.number,
+        summary: `PR #${p.number} ran ${d.workflow} twice on head ${sha.slice(0, 9)}`,
+        body: `PR #${p.number} (${p.headRefName}) head ${sha}: workflow ${d.workflow} has ${d.ids.length} runs: ${named.join('; ')}.`,
+      });
+    }
+  }
+  return out;
+}
+
+/** Run once per tick that read GitHub. The caller contains its failures. */
+export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> {
+  const result: PrAlarmResult = { alarms: [] };
+  const load = loadKpiTargets(deps.workDir);
+  const target = load.status === 'ok' ? load.targets['time-to-land'] : undefined;
+  const owner = target?.owner ?? DEFAULT_OWNER;
+  const state = readState(deps.boardDir);
+  const now = deps.now();
+  const found = (
+    await candidates(
+      deps,
+      snapshotPrs(deps.boardDir),
+      readObservations(deps.boardDir),
+      state,
+      target?.target,
+    )
+  ).filter((c) => !state.fired[c.key]);
+  if (found.length === 0) return result;
+  const { workDir, runner, env } = deps;
+  const durable: DurableOpts = { workDir, runner, env };
+  for (const c of found) {
+    const id = withEventLogLock({ workDir }, () => {
+      const decisionId = nextDecisionIdDurable(durable);
+      appendDecisionEvent(
+        makeDecisionOpenedEvent({
+          decisionId,
+          source: 'ad-hoc',
+          scope: `${ALARM_SCOPE_PREFIX}${c.cause}`,
+          summary: c.summary,
+          body: `${c.body}\nowner ${owner};`,
+          reversible: true,
+          options: [
+            { id: 'mitigate', description: 'The owner records a cause and a mitigation' },
+            { id: 'dismiss', description: 'The condition is expected or already resolved' },
+          ],
+          escalation: {
+            route: 'operational',
+            taskId: `${ALARM_SCOPE_PREFIX}${c.cause}`,
+            parked: false,
+          },
+          by: BY,
+          now,
+        }),
+        { workDir },
+      );
+      return decisionId;
+    });
+    state.fired[c.key] = now.toISOString();
+    result.alarms.push({
+      key: c.key,
+      cause: c.cause,
+      pr: c.pr,
+      decisionId: id,
+      owner,
+      text: c.summary,
+    });
+  }
+  const cutoff = now.getTime() - FIRED_RETENTION_MS;
+  for (const [k, at] of Object.entries(state.fired)) {
+    if (Date.parse(at) < cutoff) delete state.fired[k];
+  }
+  persistDecisionLog(durable);
+  writeState(deps.boardDir, state);
+  return result;
+}
+
+/** Progress lines for the tick: one per alarm, and the per-cause counts. */
+export function formatPrAlarms(r: PrAlarmResult): string[] {
+  if (r.alarms.length === 0) return [];
+  return [
+    ...r.alarms.map((a) => `kpi alarm ${a.cause}: ${a.text} (${a.decisionId}, owner ${a.owner})`),
+    `kpi alarms by cause: ${formatCauseCounts(countCauses(r.alarms.map((a) => a.cause)))}`,
+  ];
+}
+
+export function countCauses(causes: readonly string[]): Record<AlarmCause, number> {
+  const out = { 'late-pr': 0, 'push-before-verdict': 0, 'duplicate-gate-run': 0 };
+  for (const c of causes) if (c in out) out[c as AlarmCause] += 1;
+  return out;
+}
+
+export const formatCauseCounts = (c: Record<AlarmCause, number>): string =>
+  ALARM_CAUSES.map((k) => `${k} ${c[k]}`).join(', ');

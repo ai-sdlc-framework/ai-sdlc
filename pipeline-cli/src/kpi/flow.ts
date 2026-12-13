@@ -41,6 +41,8 @@ export interface PrObservation {
   seconds: Record<BlockedState, number>;
   /** Last snapshot time this PR was seen open. */
   lastSeen: string;
+  /** Set once the PR left the open list and its last interval was credited (AISDLC-1594). */
+  left?: boolean;
 }
 
 export interface Observations {
@@ -76,6 +78,9 @@ const ms = (iso: string | null | undefined): number => (iso ? Date.parse(iso) : 
 
 export function classifyBlockedState(p: FlowPr): BlockedState | null {
   if (p.isDraft) return null;
+  // AISDLC-1594: GitHub computes mergeability lazily right after the base moves, so UNKNOWN says
+  // nothing about the PR. It is credited to no state, never to CI or REVIEW.
+  if (p.mergeStateStatus === 'UNKNOWN') return null;
   if (p.mergeStateStatus === 'DIRTY') return 'DIRTY';
   if (p.mergeStateStatus === 'BEHIND') return 'BEHIND';
   const rollup = Array.isArray(p.statusCheckRollup) ? (p.statusCheckRollup as unknown[]) : [];
@@ -124,8 +129,11 @@ export function foldObservations(
       continue;
     }
     const seconds = { ...old.seconds };
-    if (old.state && Number.isFinite(t)) {
-      seconds[old.state] += Math.max(0, (t - Date.parse(old.at)) / 1000);
+    // AISDLC-1594: an interval is credited to the state at its end when that is DIRTY or BEHIND (a
+    // PR that went DIRTY between snapshots was not in REVIEW), else to the state at its start.
+    const credited = state === 'DIRTY' || state === 'BEHIND' ? state : old.state;
+    if (credited && Number.isFinite(t)) {
+      seconds[credited] += Math.max(0, (t - Date.parse(old.at)) / 1000);
     }
     const head = p.headRefOid ?? old.head;
     out.prs[key] = {
@@ -136,6 +144,16 @@ export function foldObservations(
       seconds,
       lastSeen: snapshotAt,
     };
+  }
+  // AISDLC-1594: a PR that left the open list (merged or closed) has its last interval credited.
+  const seen = new Set(openPrs.map((p) => String(p.number)));
+  for (const [k, o] of Object.entries(out.prs)) {
+    if (seen.has(k) || o.left) continue;
+    const seconds = { ...o.seconds };
+    if (o.state && Number.isFinite(t)) {
+      seconds[o.state] += Math.max(0, (t - Date.parse(o.at)) / 1000);
+    }
+    out.prs[k] = { ...o, seconds, state: null, at: snapshotAt, left: true };
   }
   const cutoff = now.getTime() - 14 * DAY_MS;
   for (const [k, o] of Object.entries(out.prs)) {

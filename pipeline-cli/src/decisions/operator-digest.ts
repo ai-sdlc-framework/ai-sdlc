@@ -27,6 +27,12 @@ import {
   type SpendEvent,
 } from '../kpi/spend.js';
 import {
+  ALARM_SCOPE_PREFIX,
+  countCauses,
+  formatCauseCounts,
+  type AlarmCause,
+} from '../kpi/pr-alarms.js';
+import {
   causeLabel,
   episodeViews,
   formatSpan,
@@ -222,6 +228,8 @@ export interface OperatorDigest {
   imported?: number;
   /** AISDLC-1533 — KPI breach episodes open now or opened or closed since the cutoff; omitted when none. */
   kpiEpisodes?: { episodes: EpisodeView[]; owners: OwnerTotals[] };
+  /** AISDLC-1594 — per-PR flow alarms opened since the cutoff, counted by cause; omitted when none. */
+  kpiAlarms?: Record<AlarmCause, number>;
 }
 
 const CLASS_LINE = /^\s*Class:\s*\(?([abc])\)?\b/im;
@@ -423,6 +431,11 @@ export function buildOperatorDigest(
       (v.closedAt !== undefined && Date.parse(v.closedAt) > since),
   );
 
+  const alarmCauses = [...foldDecisionEvents(events).values()]
+    .filter((d) => d.metadata.scope.startsWith(ALARM_SCOPE_PREFIX))
+    .filter((d) => Date.parse(d.metadata.created) > since)
+    .map((d) => d.metadata.scope.slice(ALARM_SCOPE_PREFIX.length));
+
   return {
     since: sinceIso,
     generatedAt: now.toISOString(),
@@ -432,12 +445,16 @@ export function buildOperatorDigest(
     pending,
     ...(imported > 0 ? { imported } : {}),
     ...(episodes.length > 0 ? { kpiEpisodes: { episodes, owners: ownerTotals(episodes) } } : {}),
+    ...(alarmCauses.length > 0 ? { kpiAlarms: countCauses(alarmCauses) } : {}),
   };
 }
 
 /** The "KPI episodes" section; none when there are no episodes. */
 export function renderKpiEpisodesSection(d: OperatorDigest): string[] {
-  if (!d.kpiEpisodes) return [];
+  const alarms = d.kpiAlarms
+    ? [`## KPI alarms by cause`, '', formatCauseCounts(d.kpiAlarms), '']
+    : [];
+  if (!d.kpiEpisodes) return alarms;
   const { episodes, owners } = d.kpiEpisodes;
   const lines = [`## KPI episodes (${episodes.length})`, ''];
   for (const e of episodes) {
@@ -454,7 +471,7 @@ export function renderKpiEpisodesSection(d: OperatorDigest): string[] {
       `- ${o.owner}: ${o.opened} opened, median time to acknowledge ${formatSpan(o.medianTimeToAcknowledgeMs)}, median time to recover ${formatSpan(o.medianTimeToRecoverMs)}, ${o.reopens} reopened`,
     );
   }
-  lines.push('');
+  lines.push('', ...alarms);
   return lines;
 }
 
