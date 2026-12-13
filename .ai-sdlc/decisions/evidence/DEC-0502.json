@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-8",
+  "draftSha256": "df745f7be3446f14e6187972af7bc5c19a45bb499d5ead6269892ff8a2fd60de",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:34:27.415Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Step 1 returns \"task has no acceptance criteria\" when the acceptance-criteria list is empty.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/01-validate.ts",
+        "line": 265,
+        "quote": "if (task.acceptanceCriteria.length === 0) {\n    return { ok: false, reason: 'task has no acceptance criteria', task };"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The GitHub issue path inserts the single placeholder when it finds no acceptance criteria.",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/dispatch-from-issue.ts",
+        "line": 312,
+        "quote": "acs = ['Address the issue per the description below.'];"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The GitHub issue path extracts acceptance criteria from the issue body.",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/dispatch-from-issue.ts",
+        "line": 307,
+        "quote": "let acs = extractAcceptanceCriteria(body);"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The Definition-of-Ready input accepts the sources github, backlog, forge and slack.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dor/types.ts",
+        "line": 37,
+        "quote": "source: 'github' | 'backlog' | 'forge' | 'slack';"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "At enqueue, a brief entry's after list is used when non-empty, else the task file's own dependencies.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/enqueue.ts",
+        "line": 123,
+        "quote": "entry.after && entry.after.length > 0\n        ? entry.after\n        : dependenciesOfTaskFile(defaults.workDir, taskFile);"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The reference Issue type has fields id, title, description, status, labels, assignee, url and no field for links to other issues.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 31,
+        "quote": "  labels?: string[];\n  assignee?: string;\n  url: string;\n}"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The enqueue path has no tracker-reference handling today (no \"tracker\" in enqueue.ts) and no tracker/snapshot module in pipeline-cli/src/dispatch.",
+      "status": "checked",
+      "source": {
+        "command": "bash -c 'grep -c -i tracker pipeline-cli/src/dispatch/enqueue.ts; ls pipeline-cli/src/dispatch | grep -ciE \"tracker|snapshot\"'",
+        "output": "0\n0",
+        "ranAt": "2026-12-13T03:33:09.318Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0065 section 5 (The board) says eligibility, dependency order and landed check stop assuming a backlog file (OQ-7, OQ-8).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 209,
+        "quote": "- Eligibility, dependency order and the landed check stop assuming a backlog file (OQ-7,"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0065 section 5 says enqueue accepts a tracker reference when its source is configured and its gate passes (to be built).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 207,
+        "quote": "- `enqueue` accepts a tracker reference when its source is configured and its gate passes."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0065 implementation phase 3 builds snapshot at claim and enqueue/claimNext for GitHub issues.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 285,
+        "quote": "3. Snapshot at claim; manifest `spec.source`; `enqueue` and `claimNext` for GitHub issues."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "RFC-0065 phase 6 covers Jira and Linear adapters and the Definition-of-Ready sources.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 288,
+        "quote": "6. Jira and Linear adapters (placement per OQ-3); Definition-of-Ready sources (per OQ-8)."
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0065 Design Details say Definition-of-Ready IssueInput.source gains jira and linear.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 229,
+        "quote": "- Definition-of-Ready `IssueInput.source` gains `jira` and `linear`."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-8 lists the open choices: fixed form, where read from, Needs Clarification in Jira/Linear, dependencies from tracker links, brief only, or both, and tracker-to-backlog dependency.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 374,
+        "quote": "Open: whether a tracker issue must carry acceptance criteria in a fixed form before it"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The existing pipeline has a \"Needs Clarification\" state referenced in the Definition-of-Ready code.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dor/ingress-claude.ts",
+        "line": 373,
+        "quote": "`Refused: ${taskId} is in Needs Clarification (blocks: ${failed || 'unknown'}).`,"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The existing GitHub path already recognizes a \"## Acceptance criteria\" section in an issue body.",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/dispatch-from-issue.ts",
+        "line": 126,
+        "quote": " * Extract the `## Acceptance criteria` section from a GitHub issue body. The"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "RFC-0065 says its phases are to be turned into tasks after the Open Questions are resolved (so not yet tasks).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 281,
+        "quote": "Phases, to be turned into tasks after the Open Questions are resolved:"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "Step 1 acceptance-criteria check exists.",
+      "status": "checked",
+      "what": "Step 1 validate",
+      "exists": {
+        "path": "pipeline-cli/src/steps/01-validate.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "Brief `after` handling exists in enqueue.",
+      "status": "checked",
+      "what": "enqueue",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/enqueue.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "Definition-of-Ready source list exists.",
+      "status": "checked",
+      "what": "DoR types",
+      "exists": {
+        "path": "pipeline-cli/src/dor/types.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "RFC-0065 exists on main.",
+      "status": "checked",
+      "what": "RFC-0065",
+      "exists": {
+        "path": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Adopters will add an \"Acceptance criteria\" checklist to the issues they want executed.",
+      "status": "checked",
+      "restsOn": ["f1", "f2", "f15"],
+      "falsifiedBy": "An adopter who keeps criteria in a tracker field and will not duplicate them."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The refusal is cheap to fix (add a section to the issues you want run), and option B field mapping can be added per source later without changing A default.",
+      "status": "checked",
+      "restsOn": ["f3", "f6"],
+      "falsifiedBy": "A pilot adopter whose issues cannot be edited, or a per-source mapping that forces a change to the default parser."
+    }
+  ]
+}
