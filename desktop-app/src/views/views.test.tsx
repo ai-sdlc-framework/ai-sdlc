@@ -697,7 +697,6 @@ describe('ProjectView', () => {
       ['Issues', 'There are no open tasks.'],
       ['Knowledge', 'Search to find entries.'],
       ['Memories', 'There are no memory files.'],
-      ['Sessions', 'This view is not built yet.'],
     ];
     for (const [entry, want] of expectations) {
       const el = await mount(<ProjectView entry={entry} api={s.api} project={P} />);

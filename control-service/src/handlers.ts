@@ -21,6 +21,7 @@ import {
   worktreeFileDiff,
 } from '@ai-sdlc/pipeline-cli/worktrees';
 import { listRfcs, showRfc } from '@ai-sdlc/pipeline-cli/rfcs';
+import { readConfigFiles } from './config-files.js';
 import { listMemory, showMemory } from '@ai-sdlc/pipeline-cli/memory';
 
 type CommandRunner = NonNullable<Parameters<typeof readSessionStatus>[2]>;
@@ -85,6 +86,8 @@ export const handlers: Handlers = {
     worktreeDiffSummary(ctx.projectRoot, p.worktree, { maxFiles: p.maxFiles, git: ctx.git }),
   'worktrees.fileDiff': (p, ctx) =>
     worktreeFileDiff(ctx.projectRoot, p.worktree, p.file, { maxBytes: p.maxBytes, git: ctx.git }),
+
+  'config.files': (p, ctx) => readConfigFiles(ctx.projectRoot, p),
 
   'rfcs.list': (p, ctx) => listRfcs(ctx.projectRoot, p),
   'rfcs.show': (p, ctx) => {

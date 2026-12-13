@@ -7,6 +7,20 @@ export interface FakeProject {
   decisions: string[];
   sessions: string[];
   failed: number;
+  /** Rows of `hierarchy.status`: role, name, state of the session. */
+  statusRows?: { role: string; name: string; state: string; attached?: boolean }[];
+  worktrees?: {
+    path: string;
+    branch: string | null;
+    taskId: string | null;
+    pr: { number: number; state: 'open' | 'merged' | 'closed' } | null;
+  }[];
+  /** The reply of `worktrees.diffSummary`. */
+  summary?: unknown;
+  /** The reply of `worktrees.fileDiff`. */
+  fileDiff?: unknown;
+  /** The reply of `config.files`. */
+  config?: unknown;
 }
 
 /** A stand-in for the local control service: speaks the frames of the contract over fake sockets. */
@@ -17,6 +31,8 @@ export class FakeService {
   projects: FakeProject[] = [];
   readonly sockets: FakeSocket[] = [];
   readonly requests: { call: string; project?: string }[] = [];
+  /** Calls that answer with an error. */
+  readonly failing = new Set<string>();
   private seq = new Map<string, number>();
 
   readonly factory: SocketFactory = (_url, protocols) => {
@@ -53,7 +69,50 @@ export class FakeService {
     const p = this.projects.find((x) => x.id === req.project);
     const result = (r: unknown) =>
       socket.deliver(JSON.stringify({ kind: 'response', id: req.id, ok: true, result: r }));
+    if (this.failing.has(req.call)) {
+      return socket.deliver(
+        JSON.stringify({
+          kind: 'response',
+          id: req.id,
+          ok: false,
+          error: { code: 'failed', message: `${req.call} broke` },
+        }),
+      );
+    }
     switch (req.call) {
+      case 'hierarchy.status':
+        return result({
+          items: (p?.statusRows ?? []).map((r) => ({
+            entry: {
+              role: r.role,
+              name: r.name,
+              tmuxSession: r.name,
+              tmuxWindow: 'w',
+              paneId: '%1',
+              pid: 1,
+              model: 'm',
+              permissionMode: 'default',
+              startedAt: '2026-01-01T00:00:00Z',
+              status: 'running',
+            },
+            state: r.state,
+            attached: r.attached ?? false,
+          })),
+          cursor: null,
+          total: p?.statusRows?.length ?? 0,
+        });
+      case 'worktrees.list':
+        return result({
+          items: (p?.worktrees ?? []).map((w) => ({ ...w, main: false })),
+          cursor: null,
+          total: p?.worktrees?.length ?? 0,
+        });
+      case 'worktrees.diffSummary':
+        return result(p?.summary);
+      case 'worktrees.fileDiff':
+        return result(p?.fileDiff);
+      case 'config.files':
+        return result(p?.config);
       case 'meta':
         return result({
           serviceVersion: '0.1.0',

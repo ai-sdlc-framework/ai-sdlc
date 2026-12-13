@@ -300,6 +300,13 @@ const cases: { [N in CallName]: Case<N> } = {
       expect(r.diff.length).toBeLessThanOrEqual(1024 * 1024);
     },
   },
+  'config.files': {
+    request: { maxBytes: HUGE * 10 },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.files.every((f) => f.bytes <= 64 * 1024)).toBe(true);
+    },
+  },
   'rfcs.list': {
     request: { limit: HUGE },
     within: (r) => {

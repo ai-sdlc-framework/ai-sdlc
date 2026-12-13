@@ -1,0 +1,313 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CallResponse, EventSource } from '@ai-sdlc/control-contract';
+import type { ViewApi } from '../service.js';
+import type { ViewProps } from './use-view.js';
+
+type Load<T> =
+  { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; value: T };
+
+/**
+ * Reads with `read` when it mounts and again on an event of the project from one of `sources`
+ * (or after a gap in the events). A failed read keeps what was shown and says so.
+ */
+function useRead<T>(
+  api: ViewApi,
+  project: string,
+  read: () => Promise<T>,
+  sources: readonly EventSource[],
+): { load: Load<T>; stale: string | null } {
+  const [load, setLoad] = useState<Load<T>>({ kind: 'loading' });
+  const [stale, setStale] = useState<string | null>(null);
+  const readRef = useRef(read);
+  readRef.current = read;
+  const run = useCallback(() => {
+    readRef.current().then(
+      (value) => {
+        setStale(null);
+        setLoad({ kind: 'ready', value });
+      },
+      (e: unknown) => {
+        const message = e instanceof Error ? e.message : String(e);
+        setLoad((prev) => {
+          if (prev.kind === 'ready') {
+            setStale(message);
+            return prev;
+          }
+          return { kind: 'failed', message };
+        });
+      },
+    );
+  }, []);
+  useEffect(() => {
+    run();
+    return api.subscribeEvents((event) => {
+      if (event.project === project && sources.includes(event.source)) run();
+    });
+    // `sources` is a constant of the view that passes it.
+  }, [api, project, run]);
+  return { load, stale };
+}
+
+function Frame<T>(props: {
+  title: string;
+  state: { load: Load<T>; stale: string | null };
+  isEmpty: (v: T) => boolean;
+  emptyText: string;
+  children: (v: T) => React.ReactNode;
+}) {
+  const { load, stale } = props.state;
+  if (load.kind === 'loading') return <p>Loading {props.title}.</p>;
+  if (load.kind === 'failed') {
+    return (
+      <p role="alert">
+        Could not read {props.title}: {load.message}
+      </p>
+    );
+  }
+  return (
+    <>
+      {stale && (
+        <p role="alert">
+          Could not refresh {props.title}; showing the last read. {stale}
+        </p>
+      )}
+      {props.isEmpty(load.value) ? <p>{props.emptyText}</p> : props.children(load.value)}
+    </>
+  );
+}
+
+// ── Sessions ─────────────────────────────────────────────────────────────────
+
+/** Role, state and health of each session. It never asks for pane text. */
+export function SessionsView({ api, project }: ViewProps) {
+  const state = useRead(
+    api,
+    project,
+    async () => {
+      const rows: CallResponse<'hierarchy.status'>['items'] = [];
+      let cursor: string | undefined;
+      for (let i = 0; i < 50; i++) {
+        const page = await api.call('hierarchy.status', { cursor, limit: 200 }, project);
+        rows.push(...page.items);
+        if (page.cursor === null) break;
+        cursor = page.cursor;
+      }
+      return rows;
+    },
+    ['board', 'orchestrator'],
+  );
+  return (
+    <Frame
+      title="sessions"
+      state={state}
+      isEmpty={(rows) => rows.length === 0}
+      emptyText="No session is registered."
+    >
+      {(rows) => (
+        <table aria-label="Sessions">
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Role</th>
+              <th>State</th>
+              <th>Health</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.entry.name}>
+                <td>{r.entry.name}</td>
+                <td>{r.entry.role}</td>
+                <td>{r.entry.status}</td>
+                <td>
+                  {r.state}
+                  {r.attached ? ', attached' : ''}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Frame>
+  );
+}
+
+// ── Worktrees ────────────────────────────────────────────────────────────────
+
+type Summary = CallResponse<'worktrees.diffSummary'>;
+type FileDiff = CallResponse<'worktrees.fileDiff'>;
+
+const REFUSED: Record<string, string> = {
+  'not-a-registered-worktree': 'This is not a registered worktree.',
+  'no-base': 'The worktree has no base to compare with.',
+  'git-failed': 'Git could not produce the diff.',
+  'bad-file-path': 'The file path was refused.',
+};
+
+function Changes({ api, project, path }: ViewProps & { path: string }) {
+  const [file, setFile] = useState<string | null>(null);
+  const state = useRead<Summary>(
+    api,
+    project,
+    () => api.call('worktrees.diffSummary', { worktree: path }, project),
+    ['board', 'orchestrator'],
+  );
+  const { load, stale } = state;
+  if (load.kind === 'loading') return <p>Loading changes.</p>;
+  if (load.kind === 'failed') return <p role="alert">Could not read the changes: {load.message}</p>;
+  const sum = load.value;
+  const staleNote = stale && (
+    <p role="alert">Could not refresh the changes; showing the last read. {stale}</p>
+  );
+  if (!sum.ok) {
+    return (
+      <div>
+        {staleNote}
+        <p role="alert">{REFUSED[sum.reason]}</p>
+      </div>
+    );
+  }
+  if (sum.files.length === 0) return <p>No file changed.</p>;
+  return (
+    <div>
+      {staleNote}
+      <ul aria-label="Changed files">
+        {sum.files.map((f) => (
+          <li key={f.path}>
+            <button type="button" aria-pressed={file === f.path} onClick={() => setFile(f.path)}>
+              {f.path}
+            </button>{' '}
+            {f.binary ? (
+              <span>binary</span>
+            ) : (
+              <span>
+                +{f.added} -{f.removed}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {sum.omitted > 0 && (
+        <p role="note">
+          The list is cut: {sum.files.length} of {sum.totalFiles} files are shown.
+        </p>
+      )}
+      {file && <FileDiffView api={api} project={project} worktree={path} file={file} />}
+    </div>
+  );
+}
+
+function FileDiffView(props: ViewProps & { worktree: string; file: string }) {
+  const { api, project, worktree, file } = props;
+  const [diff, setDiff] = useState<Load<FileDiff>>({ kind: 'loading' });
+  useEffect(() => {
+    let live = true;
+    setDiff({ kind: 'loading' });
+    const run = () =>
+      api.call('worktrees.fileDiff', { worktree, file }, project).then(
+        (value) => live && setDiff({ kind: 'ready', value }),
+        (e: unknown) =>
+          live && setDiff({ kind: 'failed', message: e instanceof Error ? e.message : String(e) }),
+      );
+    void run();
+    const off = api.subscribeEvents((event) => {
+      if (event.project === project) void run();
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [api, project, worktree, file]);
+  if (diff.kind === 'loading') return <p>Loading the diff of {file}.</p>;
+  if (diff.kind === 'failed') return <p role="alert">Could not read the diff: {diff.message}</p>;
+  if (!diff.value.ok) return <p role="alert">{REFUSED[diff.value.reason]}</p>;
+  const d = diff.value;
+  return (
+    <section aria-label={`Diff of ${file}`}>
+      <h3>{d.path}</h3>
+      {d.binary && <p>Binary file.</p>}
+      {d.truncated && <p role="note">The diff is cut at {d.maxBytes} bytes.</p>}
+      {/* Text only: React escapes it; no markup from a diff is ever interpreted. */}
+      <pre data-testid="diff">{d.diff}</pre>
+    </section>
+  );
+}
+
+/** Each worktree with its task, branch and PR; its changed files and one file's diff. */
+export function WorktreesView({ api, project }: ViewProps) {
+  const [open, setOpen] = useState<string | null>(null);
+  const state = useRead(
+    api,
+    project,
+    async () => {
+      const items: CallResponse<'worktrees.list'>['items'] = [];
+      let cursor: string | undefined;
+      for (let i = 0; i < 50; i++) {
+        const page = await api.call('worktrees.list', { cursor, limit: 200 }, project);
+        items.push(...page.items);
+        if (page.cursor === null) break;
+        cursor = page.cursor;
+      }
+      return items;
+    },
+    ['board', 'orchestrator'],
+  );
+  return (
+    <Frame
+      title="worktrees"
+      state={state}
+      isEmpty={(items) => items.length === 0}
+      emptyText="No worktree is registered."
+    >
+      {(items) => (
+        <ul aria-label="Worktrees">
+          {items.map((w) => (
+            <li key={w.path}>
+              <button type="button" aria-pressed={open === w.path} onClick={() => setOpen(w.path)}>
+                {w.path}
+              </button>{' '}
+              <span>task {w.taskId ?? 'none'}</span>, <span>branch {w.branch ?? 'detached'}</span>,{' '}
+              <span>{w.pr ? `PR #${w.pr.number} (${w.pr.state})` : 'no PR'}</span>
+              {open === w.path && <Changes api={api} project={project} path={w.path} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Frame>
+  );
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+/** The configuration files of the project, as text. There is no control that changes a value. */
+export function SettingsView({ api, project }: ViewProps) {
+  const state = useRead(api, project, () => api.call('config.files', {}, project), [
+    'board',
+    'decisions',
+    'orchestrator',
+  ]);
+  return (
+    <Frame
+      title="settings"
+      state={state}
+      isEmpty={(r) => !r.ok || r.files.every((f) => !f.present)}
+      emptyText="The project has no configuration files."
+    >
+      {(r) =>
+        r.ok && (
+          <div>
+            {r.files
+              .filter((f) => f.present)
+              .map((f) => (
+                <section key={f.name} aria-label={f.name}>
+                  <h3>{f.name}</h3>
+                  {f.truncated && <p role="note">The file is cut at {r.maxBytes} bytes.</p>}
+                  <pre>{f.text}</pre>
+                </section>
+              ))}
+          </div>
+        )
+      }
+    </Frame>
+  );
+}
