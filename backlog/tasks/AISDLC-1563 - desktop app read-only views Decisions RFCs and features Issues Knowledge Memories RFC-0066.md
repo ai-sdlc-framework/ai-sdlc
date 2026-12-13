@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1563
 title: 'desktop app read-only views: Decisions, RFCs and features, Issues, Knowledge, Memories (RFC-0066 phase 4)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
