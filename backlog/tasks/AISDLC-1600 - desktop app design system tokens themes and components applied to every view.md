@@ -39,6 +39,7 @@ The desktop app (RFC-0066 phase 4: AISDLC-1562, 1563, 1564) renders unstyled HTM
 3. Apply them to every existing view: project list, the menu, Decisions, RFCs and features, Issues, Knowledge, Memories, Sessions, Worktrees, Settings, and the connection status line. No view keeps browser-default styling.
 4. Accessibility: WCAG 2.2 AA contrast for text and status colors in both themes (a test checks the token pairs); visible `:focus-visible` rings; the whole app reachable by keyboard; `prefers-reduced-motion` respected.
 5. A view of every component in both themes (a gallery route or a test-rendered snapshot page), so later tasks reuse components and do not restyle by hand.
+6. A static gallery export: one command (for example `pnpm --filter @ai-sdlc/desktop-app gallery:export`) writes a single self-contained HTML file with the tokens, every component and every view rendered with sample data, in both themes, needing no running service. The planner uses it to build the design mockup reviewed with the operator before AISDLC-1565, 1566 and 1568 start.
 
 Out of scope: new views or behaviour; write actions (AISDLC-1565); the terminal (AISDLC-1566); notices (AISDLC-1568); icons beyond a small bundled set the components need.
 
@@ -52,6 +53,7 @@ Out of scope: new views or behaviour; write actions (AISDLC-1565); the terminal 
 - [ ] #6 The content-security policy in `desktop-app/index.html` is unchanged, and the built bundle loads nothing from a remote origin (test on `dist/`).
 - [ ] #7 The PR body has screenshots of the project list, Decisions, RFCs and Sessions in both themes, taken from the Tauri dev build.
 - [ ] #8 `desktop-app/src/design/README.md` documents the tokens and components; `pnpm --filter @ai-sdlc/desktop-app build`, `test` and the repo lint pass; coverage floors hold.
+- [ ] #9 The gallery export command writes one self-contained HTML file (inline CSS and JS, no external URL, no service connection) showing every component and every view with sample data in both themes; a test runs the export and checks the file loads nothing remote.
 
 ## Context
 
