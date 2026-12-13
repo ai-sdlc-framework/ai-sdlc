@@ -13,6 +13,7 @@ dependencies:
   - AISDLC-1563
   - AISDLC-1564
   - AISDLC-1567
+  - AISDLC-1565
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
 priority: medium
