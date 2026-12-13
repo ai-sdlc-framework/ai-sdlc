@@ -4,6 +4,11 @@ A dense developer tool: compact rows, a clear type scale, dark and light themes 
 setting, keyboard first, one set of status colors. No CSS-in-JS runtime, no external fonts or CDNs;
 everything works under the content-security policy of `index.html`.
 
+Design context (Impeccable, AISDLC-1602): [`PRODUCT.md`](../../PRODUCT.md) (users, purpose, principles) and
+[`DESIGN.md`](../../DESIGN.md) (tokens, components, named rules; machine form in `.impeccable/design.json`).
+When a token value changes, change it in `tokens.css`, `DESIGN.md` and `design.json` together. CI runs
+`pnpm --filter @ai-sdlc/desktop-app design:detect` (`impeccable detect src`) and fails on any finding.
+
 ## Rules
 
 - Take every color, size, space, radius, shadow and duration from `tokens.css`. A test

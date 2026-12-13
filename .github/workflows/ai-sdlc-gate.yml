@@ -438,6 +438,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the control contract the client imports
         run: pnpm --filter @ai-sdlc/control-contract build
+      - name: Impeccable design detector (fails on any finding)
+        run: pnpm --filter @ai-sdlc/desktop-app design:detect
       - name: Web client tests and coverage floor
         run: pnpm --filter @ai-sdlc/desktop-app test:coverage
       - name: Install the Rust toolchain (this job only)
