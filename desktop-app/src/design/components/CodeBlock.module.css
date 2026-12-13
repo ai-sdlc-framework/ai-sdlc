@@ -1,0 +1,33 @@
+.block {
+  max-height: var(--size-code-height);
+  margin-block: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  display: block;
+}
+
+.add {
+  background: var(--status-done-bg);
+  color: var(--status-done-fg);
+}
+
+.del {
+  background: var(--status-failed-bg);
+  color: var(--status-failed-fg);
+}
+
+.hunk {
+  color: var(--status-running-fg);
+}

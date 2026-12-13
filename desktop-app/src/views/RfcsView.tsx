@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button, Card, List, ListRow, RowId, StatusBadge, statusOf } from '../design/index.js';
 import { SafeText } from './SafeText.js';
 import {
   PAGE_SIZE,
@@ -51,23 +52,27 @@ export function RfcsView({ api, project }: ViewProps) {
     <div>
       <PagedBody paged={paged} what="RFCs" empty="There are no RFCs.">
         {(items) => (
-          <ul aria-label="RFCs">
+          <List aria-label="RFCs">
             {items.map((r) => (
-              <li key={r.id}>
-                <strong>{r.id}</strong> {r.title} [{r.lifecycle}], {r.openQuestions} open{' '}
-                {r.openQuestions === 1 ? 'question' : 'questions'}{' '}
-                <button type="button" onClick={() => setSelected(r.id)}>
+              <ListRow key={r.id} selected={selected === r.id}>
+                <RowId>{r.id}</RowId> <span>{r.title}</span>{' '}
+                <StatusBadge status={statusOf(r.lifecycle) ?? 'waiting'}>{r.lifecycle}</StatusBadge>
+                <span className="visually-hidden">, </span>
+                <span>
+                  {r.openQuestions} open {r.openQuestions === 1 ? 'question' : 'questions'}
+                </span>
+                <Button variant="ghost" onClick={() => setSelected(r.id)}>
                   Read {r.id}
-                </button>
-              </li>
+                </Button>
+              </ListRow>
             ))}
-          </ul>
+          </List>
         )}
       </PagedBody>
       {selected !== null && (
-        <article aria-label={`Text of ${selected}`}>
+        <Card aria-label={`Text of ${selected}`}>
           <RfcText key={selected} api={api} project={project} id={selected} />
-        </article>
+        </Card>
       )}
     </div>
   );

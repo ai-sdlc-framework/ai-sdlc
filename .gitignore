@@ -192,3 +192,6 @@ ai-sdlc-plugin/.stale-runtime-cache.json
 # AISDLC-1497: one machine's override of .ai-sdlc/context.yaml (for example a maintainer
 # selecting the remote knowledge backend). The committed context.yaml stays on `files`.
 .ai-sdlc/context.local.yaml
+
+# Static design gallery export (desktop-app, AISDLC-1600)
+desktop-app/dist-gallery/

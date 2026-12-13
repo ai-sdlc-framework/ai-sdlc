@@ -1,5 +1,18 @@
 import { useState } from 'react';
 import type { CallResponse } from '@ai-sdlc/control-contract';
+import {
+  Button,
+  ButtonGroup,
+  Card,
+  CardRow,
+  EmptyState,
+  List,
+  ListRow,
+  RowId,
+  StatusBadge,
+  statusOf,
+  type Status,
+} from '../design/index.js';
 import { SafeText } from './SafeText.js';
 import {
   LoadedBody,
@@ -25,10 +38,9 @@ function ItemLine({ item }: { item: Item }) {
   if (item.notes) bits.push(`notes: ${item.notes}`);
   if (item.prUrl) bits.push(item.prUrl);
   return (
-    <li>
-      <strong>{item.taskId}</strong>
-      {bits.length > 0 && <SafeText text={bits.join(' | ')} />}
-    </li>
+    <ListRow detail={bits.length > 0 && <SafeText text={bits.join(' | ')} />}>
+      <RowId>{item.taskId}</RowId>
+    </ListRow>
   );
 }
 
@@ -50,46 +62,59 @@ function Board({ api, project }: ViewProps) {
     <LoadedBody loaded={loaded} what="the board">
       {({ queued, inflight, done, failed, heldPrs }) => {
         const heldItems = queued.items.filter((i) => i.held);
-        const columns: { name: string; count: number; items: Item[]; extra?: string[] }[] = [
+        const columns: {
+          name: string;
+          status: Status;
+          count: number;
+          items: Item[];
+          extra?: string[];
+        }[] = [
           {
             name: 'Queued',
+            status: 'waiting',
             count: queued.total - heldItems.length,
             items: queued.items.filter((i) => !i.held),
           },
-          { name: 'In flight', count: inflight.total, items: inflight.items },
+          { name: 'In flight', status: 'running', count: inflight.total, items: inflight.items },
           {
             name: 'Held',
+            status: 'held',
             count: heldItems.length + heldPrs.total,
             items: heldItems,
             extra: heldPrs.items.map((h) => `PR #${h.pr} (${h.state}), held until ${h.holdUntil}`),
           },
-          { name: 'Failed', count: failed.total, items: failed.items },
-          { name: 'Done', count: done.total, items: done.items },
+          { name: 'Failed', status: 'failed', count: failed.total, items: failed.items },
+          { name: 'Done', status: 'done', count: done.total, items: done.items },
         ];
         return (
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <CardRow>
             {columns.map((c) => (
-              <section key={c.name} aria-label={c.name}>
-                <h4>
-                  {c.name} ({c.count})
-                </h4>
+              <Card
+                key={c.name}
+                aria-label={c.name}
+                title={
+                  <StatusBadge status={c.status}>
+                    {c.name} ({c.count})
+                  </StatusBadge>
+                }
+              >
                 {c.count === 0 ? (
-                  <p>Nothing here.</p>
+                  <EmptyState>Nothing here.</EmptyState>
                 ) : c.items.length === 0 && !c.extra?.length ? (
-                  <p>{c.count} items.</p>
+                  <EmptyState>{c.count} items.</EmptyState>
                 ) : (
-                  <ul>
+                  <List>
                     {c.items.map((item) => (
                       <ItemLine key={item.taskId} item={item} />
                     ))}
                     {c.extra?.map((t) => (
-                      <li key={t}>{t}</li>
+                      <ListRow key={t}>{t}</ListRow>
                     ))}
-                  </ul>
+                  </List>
                 )}
-              </section>
+              </Card>
             ))}
-          </div>
+          </CardRow>
         );
       }}
     </LoadedBody>
@@ -114,18 +139,25 @@ function Tasks({ api, project, state }: ViewProps & { state: 'open' | 'completed
         return (
           <div>
             {[...byStatus].map(([status, tasks]) => (
-              <section key={status} aria-label={`Tasks ${status}`}>
-                <h4>
-                  {status} ({tasks.length})
-                </h4>
-                <ul>
+              <Card
+                key={status}
+                aria-label={`Tasks ${status}`}
+                title={
+                  <StatusBadge status={statusOf(status) ?? 'waiting'}>
+                    {status} ({tasks.length})
+                  </StatusBadge>
+                }
+              >
+                <List>
                   {tasks.map((t) => (
-                    <li key={t.id}>
-                      <strong>{t.id}</strong> {t.title} [{t.priority}]
-                    </li>
+                    <ListRow key={t.id}>
+                      <RowId>{t.id}</RowId>
+                      <span>{t.title}</span>
+                      <span>[{t.priority}]</span>
+                    </ListRow>
                   ))}
-                </ul>
-              </section>
+                </List>
+              </Card>
             ))}
           </div>
         );
@@ -141,13 +173,13 @@ export function IssuesView(props: ViewProps) {
       <h3>Board</h3>
       <Board {...props} />
       <h3>Backlog tasks by state</h3>
-      <div role="group" aria-label="Task state">
+      <ButtonGroup label="Task state">
         {(['open', 'completed'] as const).map((s) => (
-          <button key={s} type="button" aria-pressed={state === s} onClick={() => setState(s)}>
+          <Button key={s} variant="ghost" aria-pressed={state === s} onClick={() => setState(s)}>
             {s}
-          </button>
+          </Button>
         ))}
-      </div>
+      </ButtonGroup>
       <Tasks key={state} {...props} state={state} />
     </div>
   );

@@ -1,0 +1,27 @@
+.list {
+  margin-block: var(--space-2);
+}
+
+.pair {
+  display: flex;
+  gap: var(--space-4);
+  min-height: var(--size-row);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.pair:last-child {
+  border-bottom: 0;
+}
+
+.label {
+  flex: 0 0 var(--size-column);
+  color: var(--color-text-muted);
+}
+
+.value {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
