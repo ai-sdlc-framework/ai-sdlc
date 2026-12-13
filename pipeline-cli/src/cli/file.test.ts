@@ -102,6 +102,7 @@ describe('cli-file', () => {
       },
       drift: () => drift,
       dor: () => dor,
+      pushWithoutPr: true,
     };
   });
 
@@ -1703,6 +1704,146 @@ describe('cli-file', () => {
     expect(d === null || d.startsWith('backlog-drift:')).toBe(true);
   });
 
+  describe('no push without --pr, and --check (AISDLC-1579)', () => {
+    let cmds: string[][];
+    let strict: FileDeps;
+    let out: string[];
+    let errs: string[];
+    let cwd0: string;
+    beforeEach(() => {
+      cmds = [];
+      out = [];
+      errs = [];
+      strict = {
+        exec(cmd, args, c) {
+          cmds.push([cmd, ...args]);
+          return deps.exec(cmd, args, c);
+        },
+        drift: () => drift,
+        dor: () => dor,
+      };
+      cwd0 = process.cwd();
+      process.chdir(repo);
+      vi.spyOn(process.stdout, 'write').mockImplementation(((m: string) => {
+        out.push(String(m));
+        return true;
+      }) as typeof process.stdout.write);
+      vi.spyOn(process.stderr, 'write').mockImplementation(((m: string) => {
+        errs.push(String(m));
+        return true;
+      }) as typeof process.stderr.write);
+    });
+    afterEach(() => {
+      process.chdir(cwd0);
+      vi.restoreAllMocks();
+    });
+    const gitMutations = () =>
+      cmds.filter((c) => c[0] === 'git' && /^(push|worktree|commit|branch)$/.test(c[1] ?? ''));
+
+    it('task without --pr or --check is refused, runs no git command, keeps the source', async () => {
+      const p = writeTask();
+      expect(await runFileCli(['task', p], strict)).toBe(1);
+      expect(cmds).toEqual([]);
+      expect(errs.join('')).toMatch(/--pr.*--check/);
+      expect(existsSync(join(repo, p))).toBe(true);
+    });
+
+    it.each([
+      ['decision', ['decision', 'DEC-0001', '--task-id', 'T-1']],
+      ['rebase', ['rebase', 'aisdlc-900']],
+      ['adopt-pr', ['adopt-pr', '5', '--id', 'AISDLC-901']],
+      ['task --close', ['task', '--close', 'AISDLC-900', '--reason', 'r']],
+    ])('%s without --pr is refused before any command', async (_n, argv) => {
+      expect(await runFileCli(argv, strict)).toBe(1);
+      expect(cmds).toEqual([]);
+    });
+
+    it('--check passes a valid draft and creates nothing', async () => {
+      const p = writeTask();
+      expect(await runFileCli(['task', p, '--check'], strict)).toBe(0);
+      expect(out.join('')).toContain('check ok: AISDLC-900');
+      expect(gitMutations()).toEqual([]);
+      expect(ghCalls).toEqual([]);
+      expect(existsSync(join(repo, p))).toBe(true);
+      expect(sh(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
+      expect(sh(remote, 'branch', '--list')).not.toMatch(/file-/);
+    });
+
+    it.each([
+      ['non-ASCII name', () => writeTask('aisdlc-900 - café.md'), /non-ASCII/],
+      [
+        'id on main',
+        () => {
+          commitMain('backlog/tasks/aisdlc-900 - old.md', '---\nid: AISDLC-900\n---\n');
+          return writeTask();
+        },
+        /already exists on origin\/main/,
+      ],
+      [
+        'drift',
+        () => {
+          drift = 'backlog-drift: bad ref';
+          return writeTask();
+        },
+        /backlog-drift/,
+      ],
+      [
+        'DoR',
+        () => {
+          dor = 'DoR: not ready';
+          return writeTask();
+        },
+        /DoR/,
+      ],
+    ])('--check fails on %s and creates nothing', async (_n, setup, re) => {
+      const p = setup();
+      expect(await runFileCli(['task', p, '--check'], strict)).toBe(1);
+      expect(errs.join('')).toMatch(re);
+      expect(gitMutations()).toEqual([]);
+      expect(sh(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
+      expect(existsSync(join(repo, p))).toBe(true);
+    });
+
+    it('--check takes several paths, exits 1 and names the failing one', async () => {
+      const a = writeTask('aisdlc-900 - a.md');
+      const b = join('backlog/tasks', 'aisdlc-901 - b.md');
+      writeFileSync(join(repo, b), '---\nid: AISDLC-901\n---\nbody\n');
+      const bad = join('backlog/tasks', 'aisdlc-902 - café.md');
+      writeFileSync(join(repo, bad), '---\nid: AISDLC-902\n---\nbody\n');
+      expect(await runFileCli(['task', a, b, bad, '--check'], strict)).toBe(1);
+      const e = errs.join('');
+      expect(e).toContain(`check failed for: ${bad}`);
+      expect(e).not.toContain(`check failed for: ${a}`);
+      expect(out.join('')).toContain('check ok: AISDLC-901');
+      expect(gitMutations()).toEqual([]);
+    });
+
+    it('--check with no path is a usage error', async () => {
+      expect(await runFileCli(['task', '--check'], strict)).toBe(2);
+    });
+
+    it('task with two paths and no --check is a usage error', async () => {
+      expect(await runFileCli(['task', 'a.md', 'b.md', '--pr'], strict)).toBe(2);
+    });
+
+    it('publish itself refuses a no-PR filing when called directly', () => {
+      const p = writeTask();
+      expect(() => fileTask(repo, p, { pr: false }, strict)).toThrow(FileRefusal);
+      expect(gitMutations()).toEqual([]);
+    });
+
+    it('--help describes --pr and --check', async () => {
+      const logged: string[] = [];
+      vi.spyOn(console, 'log').mockImplementation((...m: unknown[]) => {
+        logged.push(m.join(' '));
+      });
+      await runFileCli(['task', '--help'], strict).catch(() => 0);
+      const h = [...logged, ...out, ...errs].join('').replace(/\s+/g, ' ');
+      expect(h).toMatch(/--pr push the filing branch and open its PR/);
+      expect(h).toMatch(/--check validate the task draft/);
+    });
+  });
+
   it('CLI maps refusals to exit 1 and errors to exit 2', async () => {
     const prev = process.cwd();
     process.chdir(repo);
@@ -1715,8 +1856,10 @@ describe('cli-file', () => {
     };
     try {
       expect(await quiet(() => runFileCli(['task', 'backlog/tasks/aisdlc-1 - café.md']))).toBe(1);
-      expect(await quiet(() => runFileCli(['decision', 'DEC-0009', '--task-id', 'T-1']))).toBe(1);
-      expect(await quiet(() => runFileCli(['rebase', 'nothere']))).toBe(2);
+      expect(
+        await quiet(() => runFileCli(['decision', 'DEC-0009', '--task-id', 'T-1', '--pr'])),
+      ).toBe(1);
+      expect(await quiet(() => runFileCli(['rebase', 'nothere', '--pr']))).toBe(2);
     } finally {
       process.chdir(prev);
     }

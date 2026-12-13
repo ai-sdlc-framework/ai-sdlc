@@ -217,6 +217,22 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
   );
 
   it(
+    'AISDLC-1579: answer --file without --pr is refused before any push',
+    async () => {
+      await expect(run('answer', 'DEC-0001', 'opt-a', '--file')).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain(
+        'answer --file needs --pr: a filing branch without a PR never lands',
+      );
+      git(parent, 'fetch', 'origin');
+      expect(
+        git(parent, 'for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/ai-sdlc/'),
+      ).toBe('');
+      expect(ghCalls()).toEqual([]);
+    },
+    T,
+  );
+
+  it(
     'AC-1: add --file --pr files the event on a cli-file branch and opens its PR, parent store unchanged',
     async () => {
       await run(...ADD, '--file', '--pr');
@@ -236,7 +252,17 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       await run(...ADD, '--file', '--pr');
       git(parent, 'fetch', 'origin');
       const addBranch = remoteBranch('ai-sdlc/file-dec-0001-add-');
-      await run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file');
+      await run(
+        'answer',
+        'DEC-0001',
+        'opt-b',
+        '--by',
+        'op@test',
+        '--rationale',
+        'r',
+        '--file',
+        '--pr',
+      );
       expect(ids(join(parent, EVENTS))).toEqual([]);
       git(parent, 'fetch', 'origin');
       const files = remoteFiles(addBranch).join('\n');
@@ -283,19 +309,29 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       git(other, 'push', 'origin', 'HEAD:main');
 
       await expect(
-        run('answer', 'DEC-0001', 'nope', '--by', 'op@test', '--rationale', 'r', '--file'),
+        run('answer', 'DEC-0001', 'nope', '--by', 'op@test', '--rationale', 'r', '--file', '--pr'),
       ).rejects.toThrow(/process.exit|not an option/);
-      await run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file');
+      await run(
+        'answer',
+        'DEC-0001',
+        'opt-b',
+        '--by',
+        'op@test',
+        '--rationale',
+        'r',
+        '--file',
+        '--pr',
+      );
       expect(ids(join(parent, EVENTS))).toEqual([]);
       git(parent, 'fetch', 'origin');
       expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-answer-')).join('\n')).toContain(
         'operator-answered',
       );
-      // AISDLC-1499 AC-3: no PR and not on main, so no "answered"
-      expect(outs.join('')).not.toContain('decision answered');
-      expect(outs.join('')).toContain('answer pushed without a PR: DEC-0001');
-      // AISDLC-1388 AC-3: a decision on main never looks for an open filing PR
-      expect(ghCalls()).toEqual([]);
+      // AISDLC-1579: the filing always opens its PR, so the answer is reported as filed
+      expect(outs.join('')).toContain('decision answered: DEC-0001');
+      expect(outs.join('')).not.toContain('answer pushed without a PR');
+      // AISDLC-1388 AC-3: a decision on main never looks for an open filing PR; it only opens its own
+      expect(ghCalls()).toEqual(['pr create']);
     },
     T,
   );
@@ -323,7 +359,16 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       git(parent, 'commit', '-m', 'open');
       git(parent, 'push', 'origin', 'HEAD:main');
       const before = ids(join(parent, EVENTS)).length;
-      await run('supersede', 'DEC-0001', '--by', 'DEC-0002', '--reason', 'overruled', '--file');
+      await run(
+        'supersede',
+        'DEC-0001',
+        '--by',
+        'DEC-0002',
+        '--reason',
+        'overruled',
+        '--file',
+        '--pr',
+      );
       expect(ids(join(parent, EVENTS)).length).toBe(before);
       git(parent, 'fetch', 'origin');
       expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-superseded-')).join('\n')).toContain(
@@ -333,7 +378,16 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  const WITHDRAW = ['withdraw', 'DEC-0001', '--reason', 'moot', '--actor', 'planner', '--file'];
+  const WITHDRAW = [
+    'withdraw',
+    'DEC-0001',
+    '--reason',
+    'moot',
+    '--actor',
+    'planner',
+    '--file',
+    '--pr',
+  ];
 
   it(
     'AISDLC-1501 AC-3: withdraw --file --pr files the event on a -withdrawn- branch',
@@ -376,7 +430,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       expect(ghCalls()).toEqual(['pr create', 'pr list', 'pr view']);
       await expect(run(...WITHDRAW, '--pr')).rejects.toThrow('process.exit(1)');
       await expect(
-        run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file'),
+        run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file', '--pr'),
       ).rejects.toThrow('process.exit(1)');
       expect(errs.join('').match(/DEC-0001 is already withdrawn/g)).toHaveLength(2);
     },
@@ -387,7 +441,17 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     'AISDLC-1501 AC-2: withdraw --file refuses a decision answered on the add branch, and an unknown id',
     async () => {
       await run(...ADD, '--file', '--pr');
-      await run('answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file');
+      await run(
+        'answer',
+        'DEC-0001',
+        'opt-b',
+        '--by',
+        'op@test',
+        '--rationale',
+        'r',
+        '--file',
+        '--pr',
+      );
       await expect(run(...WITHDRAW, '--pr')).rejects.toThrow('process.exit(1)');
       expect(errs.join('')).toContain('DEC-0001 is already answered');
       await expect(
@@ -399,7 +463,17 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
   );
 
   const LEDGER = '.ai-sdlc/decisions/evidence/DEC-0001.json';
-  const ANSWER = ['answer', 'DEC-0001', 'opt-b', '--by', 'op@test', '--rationale', 'r', '--file'];
+  const ANSWER = [
+    'answer',
+    'DEC-0001',
+    'opt-b',
+    '--by',
+    'op@test',
+    '--rationale',
+    'r',
+    '--file',
+    '--pr',
+  ];
   /** Run without the fixture's automatic `--evidence`. */
   async function runBare(...args: string[]): Promise<void> {
     process.argv = ['node', 'cli-decisions', '--work-dir', parent, ...args];
@@ -452,8 +526,8 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-answer-')).join('\n')).toContain(
         'operator-answered',
       );
-      // a decision on main never looks for an open filing PR
-      expect(ghCalls()).toEqual(['pr create']);
+      // a decision on main never looks for an open filing PR; each filing opens its own
+      expect(ghCalls()).toEqual(['pr create', 'pr create']);
       expect(existsSync(join(parent, LEDGER))).toBe(false);
     },
     T,
@@ -670,6 +744,7 @@ describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
         '--reason',
         'overruled',
         '--file',
+        '--pr',
       ];
       await run(...sup('DEC-0001', 'DEC-0002'));
       git(parent, 'fetch', 'origin');
@@ -688,7 +763,7 @@ describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
     async () => {
       seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);
       await expect(
-        run('supersede', 'DEC-0001', '--by', 'DEC-0002', '--reason', 'x', '--file'),
+        run('supersede', 'DEC-0001', '--by', 'DEC-0002', '--reason', 'x', '--file', '--pr'),
       ).rejects.toThrow('process.exit(1)');
       expect(errs.join('')).toContain('must be answered first');
     },

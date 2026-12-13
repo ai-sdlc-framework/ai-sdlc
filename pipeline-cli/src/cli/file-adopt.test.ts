@@ -356,7 +356,7 @@ describe('cli-file adopt-pr (filing)', () => {
       ghCalls.push(args);
       return { status: 0, stdout: ghJson({ state: 'CLOSED' }), stderr: '' };
     };
-    const { code } = await run(['adopt-pr', '2683', '--id', 'AISDLC-9001']);
+    const { code } = await run(['adopt-pr', '2683', '--id', 'AISDLC-9001', '--pr']);
     expect(code).toBe(1);
     expect(ghCalls).toHaveLength(1);
   });
