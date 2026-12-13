@@ -1,0 +1,332 @@
+/** RFC-0066 phase 1 (AISDLC-1554): the hierarchy read seam writes nothing, never calls gh, and pages. */
+
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { appendGhCall, ghCallsPath } from './gh-calls.js';
+import {
+  MAX_PAGE_LIMIT,
+  MAX_PANE_TAIL_LINES,
+  paginate,
+  readBoardCounts,
+  readHeldPrs,
+  readPaneTail,
+  readRoster,
+  readSessionStatus,
+  readWatchdogSummary,
+  type ReadTarget,
+} from './read.js';
+import { writeLanding, type LandingRecord } from './reconcile.js';
+import { readRosterChecked, writeRoster } from './roster.js';
+import { hierarchyStatus, readHierarchyStatus, repairHierarchy } from './status.js';
+import type { CommandRunner, HierarchyDeps, RosterEntry } from './types.js';
+import { spawnedExecutorName } from './validate.js';
+
+const TASK = 'AISDLC-1505';
+const NAME = spawnedExecutorName(TASK);
+const NOW = new Date('2026-12-09T12:00:00.000Z');
+
+let tmp: string;
+let board: string;
+let calls: { file: string; args: readonly string[] }[];
+let run: CommandRunner;
+let deps: HierarchyDeps;
+let target: ReadTarget;
+let cwdBefore: string;
+
+const entry = (over: Partial<RosterEntry> = {}): RosterEntry =>
+  ({
+    role: 'executor',
+    name: NAME,
+    taskId: TASK,
+    tmuxSession: NAME,
+    tmuxWindow: NAME,
+    paneId: '%1945',
+    pid: 1,
+    model: 'sonnet',
+    permissionMode: 'bypassPermissions',
+    startedAt: '2026-12-07T00:00:00.000Z',
+    status: 'running',
+    ...over,
+  }) as RosterEntry;
+
+/** Every file under `dir` with its content and mtime. */
+function snapshot(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (d: string): void => {
+    for (const n of readdirSync(d).sort()) {
+      const p = path.join(d, n);
+      if (statSync(p).isDirectory()) {
+        out[`${p}/`] = 'dir';
+        walk(p);
+      } else out[p] = `${readFileSync(p, 'utf-8')}@${statSync(p).mtimeMs}`;
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+beforeEach(() => {
+  tmp = mkdtempSync(path.join(tmpdir(), 'hier-read-'));
+  board = path.join(tmp, '.ai-sdlc', 'dispatch');
+  for (const sub of ['queue', 'inflight', 'done', 'failed']) {
+    mkdirSync(path.join(board, sub), { recursive: true });
+  }
+  calls = [];
+  run = (file, args) => {
+    calls.push({ file, args });
+    const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
+    if (args[0] === 'list-windows') return ok(`${NAME}\n`);
+    if (args[0] === 'has-session') return ok();
+    if (args[0] === 'display-message')
+      return ok(args.at(-1) === '#{pane_id}' ? '%1946' : '%1946 7');
+    if (args[0] === 'show-environment') return ok(`AI_SDLC_BOARD_DIR=${board}\n`);
+    if (args[0] === 'show-options') return ok('1\n');
+    if (args[0] === 'capture-pane') {
+      const n = Number(String(args.at(-1)).replace('-', ''));
+      return ok(Array.from({ length: n + 50 }, (_, i) => `line ${i + 1}`).join('\n') + '\n');
+    }
+    return ok();
+  };
+  deps = {
+    run,
+    boardDir: board,
+    cwd: tmp,
+    registryDir: path.join(tmp, 'sessions'),
+    settingsFiles: [],
+    userSettingsFile: path.join(tmp, 'settings.json'),
+    resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 1 }),
+    env: {},
+    now: () => NOW,
+    sleep: async () => {},
+    log: () => {},
+    attach: () => 0,
+    claudeBin: 'claude',
+    pollAttempts: 1,
+    pollIntervalMs: 1,
+  };
+  target = { projectRoot: tmp };
+  writeRoster(board, { schemaVersion: 'v1', sessions: [entry()] });
+  cwdBefore = process.cwd();
+});
+afterEach(() => {
+  process.chdir(cwdBefore);
+  removeFixtureDir(tmp);
+});
+
+const landing = (pr: number, over: Partial<LandingRecord> = {}): LandingRecord => ({
+  pr,
+  kind: 'task',
+  owner: 'unowned',
+  state: 'pending',
+  action: 'wait',
+  history: [],
+  holdUntil: '2026-12-20T00:00:00.000Z',
+  lastActionAt: '2026-12-09T10:00:00.000Z',
+  ...over,
+});
+
+describe('the status read writes nothing (AC2)', () => {
+  it('leaves a roster that status repairs, the ledger and the board untouched, and runs no gh', () => {
+    const old = new Date(NOW.getTime() - 30 * 24 * 3600 * 1000).toISOString();
+    appendGhCall(ghCallsPath(board), { at: old, session: 's', argv: ['api'], exit: 0 });
+    const before = snapshot(tmp);
+    const result = readHierarchyStatus(deps);
+    expect(result.rows).toHaveLength(1);
+    expect(snapshot(tmp)).toEqual(before);
+    expect(calls.filter((c) => c.file === 'gh')).toEqual([]);
+    expect(readRosterChecked(board).roster.sessions[0]?.paneId).toBe('%1945');
+  });
+
+  it('does not create board directories on a board that lacks them', () => {
+    const bare = mkdtempSync(path.join(tmpdir(), 'hier-bare-'));
+    try {
+      const d = { ...deps, boardDir: path.join(bare, 'dispatch'), cwd: bare };
+      readHierarchyStatus(d);
+      expect(readdirSync(bare)).toEqual([]);
+    } finally {
+      removeFixtureDir(bare);
+    }
+  });
+
+  it('the repair is what writes: pane id healed and the old ledger line pruned', () => {
+    const old = new Date(NOW.getTime() - 30 * 24 * 3600 * 1000).toISOString();
+    appendGhCall(ghCallsPath(board), { at: old, session: 's', argv: ['api'], exit: 0 });
+    repairHierarchy(deps);
+    expect(readRosterChecked(board).roster.sessions[0]?.paneId).toBe('%1946');
+    expect(readFileSync(ghCallsPath(board), 'utf-8')).toBe('');
+  });
+
+  it('hierarchyStatus (cli-hierarchy status) is the repair followed by the read', () => {
+    const r = hierarchyStatus(deps);
+    expect(r.rows[0]?.entry.paneId).toBe('%1946');
+    expect(readRosterChecked(board).roster.sessions[0]?.paneId).toBe('%1946');
+  });
+
+  it('the read calls start no gh process even when asked to', () => {
+    readSessionStatus(target, {}, run);
+    readPaneTail(target, NAME, 5, run);
+    expect(calls.filter((c) => c.file === 'gh')).toEqual([]);
+  });
+});
+
+describe('explicit root, never the working directory (AC3)', () => {
+  it('serves the fixture project from an unrelated working directory', () => {
+    writeLanding(board, landing(7));
+    writeFileSync(
+      path.join(board, 'watchdog-report.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        startedAt: 'x',
+        durationMs: 1,
+        boardDir: board,
+        rows: [],
+        cap: { cap: 1, limitedBy: 'x', queued: 0, inflight: 0 },
+        load: {},
+        usage: '',
+        heldPrs: [],
+        openGaps: 0,
+      }),
+    );
+    const other = mkdtempSync(path.join(tmpdir(), 'hier-other-'));
+    try {
+      process.chdir(other);
+      for (const t of [target, { boardDir: board }]) {
+        expect(readRoster(t).items.map((e) => e.name)).toEqual([NAME]);
+        expect(readSessionStatus(t, {}, run).items).toHaveLength(1);
+        expect(readBoardCounts(t)).toMatchObject({ queued: 0 });
+        expect(readHeldPrs(t, {}, () => NOW).items.map((h) => h.pr)).toEqual([7]);
+        expect(readWatchdogSummary(t)?.openGaps).toBe(0);
+        expect(readPaneTail(t, NAME, 3, run)?.lines).toHaveLength(3);
+      }
+      expect(readdirSync(other)).toEqual([]);
+    } finally {
+      process.chdir(cwdBefore);
+      removeFixtureDir(other);
+    }
+  });
+
+  it('refuses a target with neither root nor board', () => {
+    expect(() => readRoster({} as ReadTarget)).toThrow(/projectRoot or boardDir/);
+  });
+});
+
+describe('paging (AC4)', () => {
+  const many = (n: number): RosterEntry[] =>
+    Array.from({ length: n }, (_, i) =>
+      entry({
+        name: `planner-${i}`,
+        role: 'planner',
+        taskId: undefined,
+        tmuxSession: 'ai-sdlc-hierarchy',
+        tmuxWindow: `w${i}`,
+      }),
+    );
+
+  it('roster: the cursor continues and total is the full count', () => {
+    writeRoster(board, { schemaVersion: 'v1', sessions: many(5) });
+    const a = readRoster(target, { limit: 2 });
+    expect(a.items.map((e) => e.name)).toEqual(['planner-0', 'planner-1']);
+    expect(a.total).toBe(5);
+    const b = readRoster(target, { limit: 2, cursor: a.cursor! });
+    expect(b.items.map((e) => e.name)).toEqual(['planner-2', 'planner-3']);
+    const c = readRoster(target, { limit: 2, cursor: b.cursor! });
+    expect(c.items.map((e) => e.name)).toEqual(['planner-4']);
+    expect(c.cursor).toBeNull();
+  });
+
+  it('roster: a fixture larger than the limit returns at most the limit', () => {
+    writeRoster(board, { schemaVersion: 'v1', sessions: many(MAX_PAGE_LIMIT + 20) });
+    const p = readRoster(target, { limit: 100000 });
+    expect(p.items).toHaveLength(MAX_PAGE_LIMIT);
+    expect(p.total).toBe(MAX_PAGE_LIMIT + 20);
+    expect(readRoster(target).items.length).toBeLessThanOrEqual(MAX_PAGE_LIMIT);
+  });
+
+  it('session status: pages rows with the full total', () => {
+    writeRoster(board, { schemaVersion: 'v1', sessions: many(3) });
+    const a = readSessionStatus(target, { limit: 2 }, run);
+    expect(a.items).toHaveLength(2);
+    expect(a.total).toBe(3);
+    const b = readSessionStatus(target, { limit: 2, cursor: a.cursor! }, run);
+    expect(b.items).toHaveLength(1);
+    expect(b.cursor).toBeNull();
+  });
+
+  it('held PRs: pages, serves state and age from the landing record, and skips unheld PRs', () => {
+    for (let pr = 1; pr <= 5; pr++) writeLanding(board, landing(pr));
+    writeLanding(board, landing(6, { holdUntil: undefined }));
+    writeLanding(board, landing(8, { landed: 'x', lastActionAt: undefined }));
+    const a = readHeldPrs(target, { limit: 3 }, () => NOW);
+    expect(a.items.map((h) => h.pr)).toEqual([1, 2, 3]);
+    expect(a.total).toBe(6);
+    expect(a.items[0]).toMatchObject({ state: 'open', ageMs: 2 * 3600 * 1000 });
+    const b = readHeldPrs(target, { limit: 3, cursor: a.cursor! }, () => NOW);
+    expect(b.items.map((h) => h.pr)).toEqual([4, 5, 8]);
+    expect(b.items[2]).toMatchObject({ state: 'merged' });
+    expect(b.items[2]?.ageMs).toBeUndefined();
+  });
+
+  it('a bad cursor starts over and a non-positive limit falls back', () => {
+    const p = paginate([1, 2, 3], { cursor: 'junk', limit: 0 });
+    expect(p.items).toEqual([1, 2, 3]);
+    expect(paginate([1, 2, 3], { cursor: '-4' }).items).toEqual([1, 2, 3]);
+  });
+});
+
+describe('pane tail (AC5)', () => {
+  it('caps the line count in code', () => {
+    const t = readPaneTail(target, NAME, 100000, run)!;
+    expect(t.lines).toHaveLength(MAX_PANE_TAIL_LINES);
+    expect(t.truncated).toBe(true);
+    const capture = calls.find((c) => c.args[0] === 'capture-pane')!;
+    expect(capture.args.at(-1)).toBe(`-${MAX_PANE_TAIL_LINES}`);
+    expect(t.lines.at(-1)).toMatch(/^line \d+$/);
+  });
+
+  it('returns the requested number of lines, and nothing for a session off the roster', () => {
+    expect(readPaneTail(target, NAME, 4, run)?.lines).toHaveLength(4);
+    expect(readPaneTail(target, NAME, 0, run)?.lines).toHaveLength(30);
+    expect(readPaneTail(target, 'not-rostered', 4, run)).toBeUndefined();
+  });
+});
+
+describe('board counts and the gh guard', () => {
+  it('counts an empty board without queue-order fields', () => {
+    expect(readBoardCounts(target)).not.toHaveProperty('oldestQueued');
+  });
+});
+
+describe('package subpath (AC1)', () => {
+  it('maps ./hierarchy to the read module, which exports the six read calls', async () => {
+    const pkg = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'),
+    ) as { exports: Record<string, { import: string; types: string }> };
+    expect(pkg.exports['./hierarchy']).toEqual({
+      types: './dist/hierarchy/read.d.ts',
+      import: './dist/hierarchy/read.js',
+    });
+    const mod = await import('./read.js');
+    for (const name of [
+      'readRoster',
+      'readSessionStatus',
+      'readBoardCounts',
+      'readHeldPrs',
+      'readWatchdogSummary',
+      'readPaneTail',
+    ]) {
+      expect(typeof (mod as Record<string, unknown>)[name]).toBe('function');
+    }
+  });
+});

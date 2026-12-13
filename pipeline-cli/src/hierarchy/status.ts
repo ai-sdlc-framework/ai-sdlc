@@ -9,7 +9,7 @@ import {
   judgmentLiveness,
   type JudgmentLiveness,
 } from './judgment-liveness.js';
-import { collectVerdicts, listBoard, peekQueue } from '../dispatch/board.js';
+import { collectVerdicts, listBoard, peekQueue, withoutBoardWrites } from '../dispatch/board.js';
 import { readHold, type Hold } from './hold.js';
 import { formatSchedulerHook } from './scheduler-hook.js';
 import { listHeld } from './held-triage.js';
@@ -276,21 +276,19 @@ export function formatWorktrees(w: StatusResult['worktrees']): string[] {
   return lines;
 }
 
-/** Join the roster with the registry, tmux and the board. */
-export function hierarchyStatus(
-  deps: HierarchyDeps,
-  _opts: { rosterOnly?: boolean } = {},
-): StatusResult {
-  const checked = readRosterChecked(deps.boardDir);
-  const { rejected } = checked;
-  let roster = checked.roster;
-  for (const r of rejected) deps.log(`warning: ${r}; not touched`);
+/**
+ * The repair `cli-hierarchy status` performs (RFC-0066): entries stuck in `starting` take their
+ * registry name, a dynamic executor's stale pane id is re-recorded, and the gh-calls ledger is
+ * pruned. {@link readHierarchyStatus} does none of this.
+ */
+export function repairHierarchy(deps: HierarchyDeps): void {
+  const { rejected, roster } = readRosterChecked(deps.boardDir);
   const registry = readSessionRegistry(deps.registryDir);
-  // Entries stuck in `starting` take their registry name; persisted unless that would drop
-  // a rejected entry from the file.
   const reconciled = reconcileStartingEntries(roster.sessions, registry);
+  let sessions = roster.sessions;
   if (reconciled.changed > 0) {
-    roster = { ...roster, sessions: reconciled.entries };
+    sessions = reconciled.entries;
+    // Persisted unless that would drop a rejected entry from the file.
     if (rejected.length === 0) {
       try {
         // AISDLC-1258: re-read just before the write. The roster in hand predates any
@@ -303,20 +301,55 @@ export function hierarchyStatus(
           }
         }
       } catch {
-        /* status stays read-only on a write failure */
+        /* a write failure leaves the roster as it was */
       }
     }
   }
   // AISDLC-1543: a dynamic executor's pane id drifts (rotation, relaunch); record the live pane.
-  for (const e of roster.sessions) {
+  for (const e of sessions) {
     if (e.taskId !== undefined) {
       try {
         healStaleExecutorPane(deps, e);
       } catch {
-        /* status stays read-only on a write failure */
+        /* a write failure leaves the roster as it was */
       }
     }
   }
+  try {
+    pruneGhCalls(ghCallsPath(deps.boardDir), deps.now());
+  } catch {
+    /* an unreadable call log is left alone */
+  }
+}
+
+/** The repair, then the read: what `cli-hierarchy status` runs. */
+export function hierarchyStatus(
+  deps: HierarchyDeps,
+  opts: { rosterOnly?: boolean } = {},
+): StatusResult {
+  repairHierarchy(deps);
+  return readHierarchyStatus(deps, opts);
+}
+
+/**
+ * Join the roster with the registry, tmux and the board. Writes no file and starts no `gh`
+ * process (RFC-0066): a reconciled roster is held in memory only.
+ */
+export function readHierarchyStatus(
+  deps: HierarchyDeps,
+  _opts: { rosterOnly?: boolean } = {},
+): StatusResult {
+  return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps));
+}
+
+function readHierarchyStatusUnscoped(deps: HierarchyDeps): StatusResult {
+  const checked = readRosterChecked(deps.boardDir);
+  const { rejected } = checked;
+  let roster = checked.roster;
+  for (const r of rejected) deps.log(`warning: ${r}; not touched`);
+  const registry = readSessionRegistry(deps.registryDir);
+  const reconciled = reconcileStartingEntries(roster.sessions, registry);
+  if (reconciled.changed > 0) roster = { ...roster, sessions: reconciled.entries };
   const downFailures = readDownFailures(deps.boardDir);
   const windows = new Set<string>();
   for (const tmuxSession of new Set(roster.sessions.map((e) => e.tmuxSession))) {
@@ -512,7 +545,6 @@ export function hierarchyStatus(
   let quota: Quota | undefined;
   try {
     const log = ghCallsPath(deps.boardDir);
-    pruneGhCalls(log, deps.now());
     const calls = readGhCalls(log);
     ghCallsPerHour = callsPerSession(calls, deps.now());
     // AISDLC-1440: the quota is the ledger's latest reading; status never polls `gh api rate_limit`.

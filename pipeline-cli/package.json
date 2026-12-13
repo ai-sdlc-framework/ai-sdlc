@@ -80,6 +80,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./hierarchy": {
+      "types": "./dist/hierarchy/read.d.ts",
+      "import": "./dist/hierarchy/read.js"
+    },
     "./steps": {
       "types": "./dist/steps/index.d.ts",
       "import": "./dist/steps/index.js"
