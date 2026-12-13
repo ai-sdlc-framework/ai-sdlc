@@ -281,6 +281,14 @@ describe('executor rm hardening (AISDLC-1549 round 8)', () => {
     assert.deepEqual(analyzeRemoval('rm -rf * =node', env()), { ok: false });
     assert.deepEqual(analyzeRemoval('rm -rf -- =node', env()), { ok: false });
   });
+  it('denies command substitution inside a safe segment of an rm chain', () => {
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a && ls $(x)', env()), { ok: false });
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a && ls `x`', env()), { ok: false });
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a && ls $(rm${IFS}-rf${IFS}~)', env()), {
+      ok: false,
+    });
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a && X=$(y)', env()), { ok: false });
+  });
   it('denies a redirect word inside an rm segment', () => {
     assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a > /etc/x', env()), { ok: false });
     assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a 2>&1', env()), { ok: false });

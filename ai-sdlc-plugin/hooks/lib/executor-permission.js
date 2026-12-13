@@ -264,6 +264,9 @@ function analyzeRemoval(command, env) {
     prevSep = seg.sepAfter;
     const k = commandIndex(seg.words);
     const head = seg.words[k];
+    // A substitution or grouping in any word of any segment runs code the static check cannot
+    // see (`ls $(rm${IFS}-rf${IFS}~)`): the whole chain is unconfined (AISDLC-1549).
+    if (seg.words.some((w) => w.dynamic || /[$`()]/.test(w.text))) confined = false;
     if (!head) continue;
     const name = baseName(head.text);
     // An rm word anywhere but the command position (xargs rm, bash -c "rm ...", find -delete).
