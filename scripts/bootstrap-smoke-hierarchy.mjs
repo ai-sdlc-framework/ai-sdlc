@@ -32,6 +32,13 @@ const log = (line) => lines.push(line);
 /** tmux answers as a machine with no sessions yet; starting a session registers it with the harness. */
 function fakeRun(file, args) {
   const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
+  // AISDLC-1578: launchd is faked like tmux. A real `launchctl bootstrap` from the sandbox would load a job
+  // into the operator's login session that fires forever once the sandbox is deleted. The call is recorded
+  // as a line the driver asserts on.
+  if (file === 'launchctl') {
+    lines.push(`launchctl-call: ${args.join(' ')}`);
+    return args[0] === 'print' ? { status: 113, stdout: '', stderr: 'not loaded' } : ok();
+  }
   if (file === 'tmux') {
     const store = join(boardDir, 'fake-tmux-sessions.json');
     const sessions = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : [];
@@ -77,6 +84,10 @@ if (mode === 'up' || mode === 'tick') {
     resources: () => ({ cpuIdlePct: 100, freeMemMb: 16000, loadAvg1: 0 }),
     resourceGate: false,
     env: process.env,
+    // The watchdog job installs only under the real home and only for cli-hierarchy: name both here, the
+    // faked launchctl keeps it out of the login session.
+    binPath: join(dist, '..', 'bin', 'cli-hierarchy.mjs'),
+    realHome: home,
     now: () => new Date(),
     sleep: async () => {},
     log,

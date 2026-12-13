@@ -42,7 +42,15 @@
  *   classification.
  */
 
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync, unlinkSync } from 'node:fs';
+import {
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  mkdirSync,
+  unlinkSync,
+} from 'node:fs';
 import {
   CLIENT_SIDE_ONLY_MESSAGE,
   fetchBranchProtectionStatus,
@@ -124,6 +132,8 @@ export interface DoctorCheckAdapters extends DoctorAdapters {
   writeFile: (path: string, content: string) => void;
   /** Delete a file; only ever called by a check's `fix()`. Optional so existing fixtures stay valid. */
   removeFile?: (path: string) => void;
+  /** Delete a directory tree; only ever called by a check's `fix()` (AISDLC-1578). */
+  removeDir?: (path: string) => void;
   /** List immediate subdirectory names of `path`; `[]` if missing/unreadable. Never throws. */
   listDir: (path: string) => string[];
   /**
@@ -161,6 +171,7 @@ export function buildProductionCheckAdapters(): DoctorCheckAdapters {
       writeFileSync(p, content, 'utf-8');
     },
     removeFile: (p) => unlinkSync(p),
+    removeDir: (p) => rmSync(p, { recursive: true, force: true }),
     listDir: (p) => {
       try {
         return readdirSync(p, { withFileTypes: true })
@@ -1716,6 +1727,91 @@ export function checkWatchdogJob(ctx: DoctorRunContext): DoctorCheckResult[] {
     ];
   }
   return [{ id, severity: 'pass', title: `the gap watchdog job ${label} is loaded` }];
+}
+
+const LAUNCHD_JOB_PREFIX = 'com.ai-sdlc.';
+
+/** The loaded `com.ai-sdlc.*` jobs whose plist file no longer exists (AISDLC-1578). */
+function orphanedLaunchdJobs(
+  ctx: DoctorRunContext,
+): { label: string; plist: string; uid: number }[] {
+  const uid = typeof process.getuid === 'function' ? process.getuid() : 0;
+  const list = ctx.adapters.runCommand('launchctl', ['list']);
+  if (list.exitCode !== 0) return [];
+  const labels = list.stdout
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/)[2])
+    .filter((l): l is string => !!l && l.startsWith(LAUNCHD_JOB_PREFIX));
+  const orphans: { label: string; plist: string; uid: number }[] = [];
+  for (const label of labels) {
+    const printed = ctx.adapters.runCommand('launchctl', ['print', `gui/${uid}/${label}`]);
+    const plist = /^\s*path = (.+)$/m.exec(printed.stdout)?.[1]?.trim();
+    if (plist && !ctx.adapters.exists(plist)) orphans.push({ label, plist, uid });
+  }
+  return orphans;
+}
+
+/** The `ai-sdlc-bootstrap-*` temp directory a leaked smoke job was loaded from, or undefined. */
+function bootstrapTempDir(plist: string): string | undefined {
+  const m = /^(.*[\\/]ai-sdlc-bootstrap-[^\\/]+)[\\/]/.exec(plist);
+  return m?.[1];
+}
+
+/**
+ * AISDLC-1578: a loaded `com.ai-sdlc.*` launchd job whose plist file is gone keeps firing forever (the
+ * bootstrap smoke leaked 156 of them). Lists each; `--fix` boots it out. A job whose plist exists is
+ * never touched.
+ */
+export function checkOrphanedLaunchdJobs(ctx: DoctorRunContext): DoctorCheckResult[] {
+  const id = 'orphaned-launchd-jobs';
+  if (process.platform !== 'darwin') {
+    return [{ id, severity: 'pass', title: 'not applicable: no launchd on this platform' }];
+  }
+  const orphans = orphanedLaunchdJobs(ctx);
+  if (orphans.length === 0) {
+    return [{ id, severity: 'pass', title: 'no loaded com.ai-sdlc job has a missing plist' }];
+  }
+  return [
+    {
+      id,
+      severity: 'warn',
+      title: `${orphans.length} loaded com.ai-sdlc job(s) have no plist file: ${orphans
+        .slice(0, 5)
+        .map((o) => o.label)
+        .join(', ')}${orphans.length > 5 ? ', ...' : ''}`,
+      remediation: 'Run `ai-sdlc doctor --fix` to boot them out.',
+      anonymizableEvidence: { affectedCount: orphans.length },
+    },
+  ];
+}
+
+/** Boot out each orphaned job and delete its `ai-sdlc-bootstrap-*` temp directory. Idempotent. */
+export function fixOrphanedLaunchdJobs(ctx: DoctorRunContext): DoctorFixResult {
+  const id = 'orphaned-launchd-jobs';
+  if (process.platform !== 'darwin') {
+    return { id, applied: false, detail: 'no launchd on this platform' };
+  }
+  const orphans = orphanedLaunchdJobs(ctx);
+  let booted = 0;
+  let dirs = 0;
+  for (const o of orphans) {
+    const r = ctx.adapters.runCommand('launchctl', ['bootout', `gui/${o.uid}/${o.label}`]);
+    if (r.exitCode === 0) booted++;
+    const dir = bootstrapTempDir(o.plist);
+    if (dir && ctx.adapters.removeDir) {
+      try {
+        ctx.adapters.removeDir(dir);
+        dirs++;
+      } catch {
+        /* best effort */
+      }
+    }
+  }
+  return {
+    id,
+    applied: booted > 0,
+    detail: `booted out ${booted} of ${orphans.length} orphaned job(s), removed ${dirs} temp director(ies)`,
+  };
 }
 
 /**
@@ -4009,6 +4105,13 @@ export const DOCTOR_CHECKS: DoctorCheck[] = [
     description:
       'Gap watchdog launchd job: installed and loaded when a hierarchy is configured (AISDLC-1524).',
     run: checkWatchdogJob,
+  },
+  {
+    id: 'orphaned-launchd-jobs',
+    description:
+      'Loaded com.ai-sdlc launchd jobs whose plist file is gone; --fix boots them out (AISDLC-1578).',
+    run: checkOrphanedLaunchdJobs,
+    fix: fixOrphanedLaunchdJobs,
   },
   {
     id: 'dispatch-board',

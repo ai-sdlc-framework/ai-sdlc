@@ -915,6 +915,8 @@ the fallback when the tick is dead.
 
 ### `scheduled-restart`
 
+**Where the watchdog job installs (AISDLC-1578).** `installWatchdogJob` installs only when the plist directory is under the real user's home directory (`os.homedir()`) and the CLI path is `cli-hierarchy`; otherwise it prints one line, writes no plist, makes no `launchctl` call, and `up` continues without the job. A sandbox `HOME` (the bootstrap smoke) therefore never loads a job into the login session, and the smoke fakes `launchctl` and asserts the recorded bootstrap call. `ai-sdlc doctor` (check `orphaned-launchd-jobs`) lists every loaded `com.ai-sdlc.*` job whose plist file no longer exists; `ai-sdlc doctor --fix` boots each out and removes the matching `ai-sdlc-bootstrap-*` temp directory. A job whose plist exists is never touched.
+
 A stopgap operating-system job that runs `cli-hierarchy restart --all --include-planner` on a schedule (AISDLC-1522), until the liveness restarts of the gap watchdog RFC ship. State only a restart clears (the host's working directory, a scheduler older than the build on disk, the webhook receiver) caused or prolonged the stall of 2026-12-03; a daily restart bounds it at 24 hours. The job never runs `down` and adds no restart logic.
 
 ```bash

@@ -97,6 +97,11 @@ export type WatchdogInstall = 'installed' | 'unchanged' | 'printed';
 
 const home = (deps: HierarchyDeps): string => deps.env.HOME || os.homedir();
 
+const isUnder = (child: string, parent: string): boolean => {
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+};
+
 const sessionPath = (deps: HierarchyDeps): string =>
   deps.env.PATH || '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin';
 
@@ -145,7 +150,20 @@ export function installWatchdogJob(
   deps: HierarchyDeps,
   platform: NodeJS.Platform = process.platform,
 ): WatchdogInstall {
+  const realHome = deps.realHome ?? os.homedir();
   const cliPath = deps.binPath ?? process.argv[1] ?? '';
+  // AISDLC-1578: a job that cannot name the real CLI, or whose plist would not live under the real user's
+  // home (a sandbox HOME), is never loaded into the login session: a deleted sandbox leaves it firing forever.
+  if (!/^cli-hierarchy(\.m?js)?$/.test(path.basename(cliPath))) {
+    deps.log(`watchdog job not installed: ${cliPath || '(no path)'} is not cli-hierarchy`);
+    return 'printed';
+  }
+  if (!isUnder(home(deps), realHome)) {
+    deps.log(
+      `watchdog job not installed: ${home(deps)} is not under the real home directory ${realHome}`,
+    );
+    return 'printed';
+  }
   const args = watchdogArgs(process.execPath, cliPath, deps.boardDir);
   if (platform !== 'darwin') {
     deps.log(watchdogScheduleLine(process.execPath, cliPath, deps.boardDir));
