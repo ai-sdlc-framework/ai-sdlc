@@ -1325,6 +1325,75 @@ describe('cli-file', () => {
     expect(() => fileRebase(repo, 'empty', { pr: false }, deps)).toThrow(/no changes/);
   });
 
+  describe('AISDLC-1601 in-place rebuild and update branches', () => {
+    const TASK = 'backlog/tasks/aisdlc-900 - thing.md';
+    const deleted: string[][] = [];
+    const strict = (): FileDeps => {
+      deleted.length = 0;
+      const inner = deps.exec;
+      return {
+        ...deps,
+        pushWithoutPr: false,
+        exec(cmd, args, cwd) {
+          if (cmd === 'git' && (args[0] === 'branch' || args.includes('--delete'))) {
+            deleted.push(args);
+          }
+          if (cmd === 'git' && args[0] === 'push' && args.includes('--delete')) deleted.push(args);
+          return inner(cmd, args, cwd);
+        },
+      };
+    };
+    const corrected = () => {
+      const p = join(root, 'aisdlc-900 - thing.md');
+      writeFileSync(p, '---\nid: AISDLC-900\n---\nfixed\n');
+      return p;
+    };
+
+    it('rebase --pr rebuilds in place without --pr refusal, with and without --source', () => {
+      fileTask(repo, writeTask(), { pr: true }, deps);
+      const d = strict();
+      const sha = () => sh(remote, 'rev-parse', 'ai-sdlc/file-aisdlc-900');
+      const before = sha();
+      const r1 = fileRebase(repo, 'AISDLC-900', { pr: true }, d);
+      expect(r1.branch).toBe('ai-sdlc/file-aisdlc-900');
+      expect(r1.prUrl).toBe('https://github.com/o/r/pull/1');
+      expect(sha()).not.toBe(before);
+      const r2 = fileRebase(repo, 'AISDLC-900', { pr: true, source: corrected() }, d);
+      expect(r2.branch).toBe('ai-sdlc/file-aisdlc-900');
+      expect(sh(remote, 'show', `${r2.branch}:${TASK}`)).toContain('fixed');
+      expect(deleted).toEqual([]);
+    });
+
+    it('a new filing without --pr is still refused', () => {
+      expect(() => fileTask(repo, writeTask(), { pr: false }, strict())).toThrow(/without --pr/);
+    });
+
+    it('freeUpdateBranch treats a leftover local branch as taken and never deletes it', () => {
+      commitMain(TASK, '---\nid: AISDLC-900\n---\nold\n');
+      sh(repo, 'branch', 'ai-sdlc/update-aisdlc-900');
+      const d = strict();
+      const r = fileTask(repo, writeTask(), { pr: true, brief: false, update: true }, d);
+      expect(r.branch).toBe('ai-sdlc/update-aisdlc-900-2');
+      expect(sh(repo, 'branch', '--list', 'ai-sdlc/update-aisdlc-900')).toContain(
+        'ai-sdlc/update-aisdlc-900',
+      );
+    });
+
+    it('rebase <id> --pr rebuilds a conflicting open update PR in place', () => {
+      commitMain(TASK, '---\nid: AISDLC-900\n---\nold\n');
+      const upd = fileTask(repo, writeTask(), { pr: true, brief: false, update: true }, deps);
+      expect(upd.branch).toBe('ai-sdlc/update-aisdlc-900');
+      commitMain(TASK, '---\nid: AISDLC-900\n---\nmain moved\n');
+      const d = strict();
+      const r = fileRebase(repo, 'AISDLC-900', { pr: true }, d);
+      expect(r.branch).toBe('ai-sdlc/update-aisdlc-900');
+      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+      expect(sh(remote, 'merge-base', '--is-ancestor', 'main', r.branch) ?? '').toBe('');
+      expect(sh(remote, 'show', `${r.branch}:${TASK}`)).toContain('body');
+      expect(deleted).toEqual([]);
+    });
+  });
+
   describe('AISDLC-1045 corrected source', () => {
     const corrected = (id = 'AISDLC-900') => {
       const p = join(root, `${id.toLowerCase()} - thing.md`);

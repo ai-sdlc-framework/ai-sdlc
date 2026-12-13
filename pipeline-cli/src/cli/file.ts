@@ -321,11 +321,16 @@ function publish(
   deps: FileDeps,
   p: Publish,
 ): { branch: string; prUrl: string | null; armed?: boolean } {
-  requirePr(deps, p.pr);
+  // An in-place rebuild pushes over a branch whose PR is already open, so it always lands.
+  requirePr(deps, p.pr || p.inPlace !== undefined);
   git(deps, p.repo, 'fetch', 'origin', 'main');
   const wt = join(p.repo, '.worktrees', p.worktreeDir);
   const base = p.onto ? `origin/${p.onto.branch}` : 'origin/main';
-  git(deps, p.repo, 'worktree', 'add', '-b', p.branch, wt, base);
+  // AISDLC-1601: in-place and append rebuilds push HEAD to an existing remote branch, so the
+  // worktree is detached: no local branch is created and none ever needs deleting.
+  const detached = p.inPlace !== undefined || p.onto !== undefined;
+  if (detached) git(deps, p.repo, 'worktree', 'add', '--detach', wt, base);
+  else git(deps, p.repo, 'worktree', 'add', '-b', p.branch, wt, base);
   try {
     const paths = p.materialise(wt);
     git(deps, wt, 'add', '--', ...paths);
@@ -355,18 +360,16 @@ function publish(
   } catch (err) {
     // Remove what this call created so a retry starts clean (no branch deletion of pushed work).
     deps.exec('git', ['worktree', 'remove', '--force', wt], p.repo);
-    deps.exec('git', ['branch', '-D', p.branch], p.repo);
+    if (!detached) deps.exec('git', ['branch', '-D', p.branch], p.repo);
     throw err;
   }
   if (p.inPlace) {
-    // The temporary local branch has served its purpose; the remote branch carries the work.
+    // The detached worktree has served its purpose; the remote branch carries the work.
     deps.exec('git', ['worktree', 'remove', '--force', wt], p.repo);
-    deps.exec('git', ['branch', '-D', p.branch], p.repo);
     return { branch: p.inPlace.remoteBranch, prUrl: null };
   }
   if (p.onto) {
     deps.exec('git', ['worktree', 'remove', '--force', wt], p.repo);
-    deps.exec('git', ['branch', '-D', p.branch], p.repo);
     return { branch: p.onto.branch, prUrl: p.onto.prUrl };
   }
   let prUrl: string | null = null;
@@ -720,6 +723,15 @@ function freeUpdateBranch(deps: FileDeps, repo: string, slug: string): string {
       .filter((r) => r.startsWith('refs/heads/'))
       .map((r) => r.slice('refs/heads/'.length)),
   );
+  // AISDLC-1601: a leftover LOCAL branch (sessions never delete branches) also blocks `worktree add -b`.
+  const local = deps.exec(
+    'git',
+    ['for-each-ref', '--format=%(refname:short)', `refs/heads/${base}`, `refs/heads/${base}-*`],
+    repo,
+  );
+  if (local.status === 0) {
+    for (const l of local.stdout.split('\n')) if (l.trim()) taken.add(l.trim());
+  }
   if (!taken.has(base)) return base;
   let n = 2;
   while (taken.has(`${base}-${n}`)) n++;
@@ -1353,6 +1365,43 @@ export function fileDecisionBatch(
 }
 
 /**
+ * AISDLC-1601: the task's open `--update` branch (`ai-sdlc/update-<id>[-n]`), highest suffix first,
+ * so a conflicting update PR is rebuilt by the same `rebase <id> --pr` as a filing PR.
+ */
+function openUpdateBranch(deps: FileDeps, repo: string, slug: string): string | undefined {
+  const base = `${UPDATE_BRANCH_PREFIX}${slug}`;
+  const refs = deps
+    .exec(
+      'git',
+      [
+        'for-each-ref',
+        '--format=%(refname:short)',
+        `refs/remotes/origin/${base}`,
+        `refs/remotes/origin/${base}-*`,
+      ],
+      repo,
+    )
+    .stdout.split('\n')
+    .map((r) => r.trim().replace(/^origin\//, ''))
+    .filter((r) => r && !r.endsWith('-rebuild'));
+  const num = (b: string) => Number(b.slice(base.length + 1)) || 1;
+  refs.sort((a, b) => num(b) - num(a));
+  for (const b of refs) {
+    const view = deps.exec(
+      'gh',
+      ['pr', 'list', '--head', b, '--state', 'open', '--json', 'number', '--limit', '1'],
+      repo,
+    );
+    try {
+      if (view.status === 0 && (JSON.parse(view.stdout || '[]') as unknown[]).length > 0) return b;
+    } catch {
+      // unparseable: treat as no open PR
+    }
+  }
+  return undefined;
+}
+
+/**
  * Rebuild an existing filing branch on a NEW branch from current `origin/main`
  * plus the branch's own additions. No force push is involved.
  */
@@ -1397,6 +1446,7 @@ export function fileRebase(
       .stdout.split('\n')
       .filter((r) => r && !r.endsWith('-rebuild'));
     if (refs.length === 1) oldBranch = refs[0].replace(/^origin\//, '');
+    else if (refs.length === 0) oldBranch = openUpdateBranch(deps, repo, slug) ?? oldBranch;
   }
   const old = `origin/${oldBranch}`;
   const base = git(deps, repo, 'merge-base', 'origin/main', old).trim();

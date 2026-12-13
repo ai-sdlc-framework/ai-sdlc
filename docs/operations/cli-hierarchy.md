@@ -2189,6 +2189,11 @@ lane of their own:
 - `cli-file rebase <id> --pr` rebuilds the branch from current `origin/main` and lease-pushes the
   SAME branch (DEC-0088: `--force-with-lease` pinned to the SHA it read). The PR number is kept,
   no replacement PR is opened and nothing is closed; the PR is then re-armed.
+  It is the one repair command for a conflicting filing PR (`ai-sdlc/file-<id>`) and for a
+  conflicting `--update` PR (`ai-sdlc/update-<id>[-n]`): with no filing branch it picks the task's
+  open update branch, highest suffix first (AISDLC-1601). Add `--source <file>` to replace the task
+  file. The rebuild uses a detached worktree, so no local branch is created or deleted, and a new
+  `--update` picks a branch name that is free both locally and on origin.
 - `cli-merge-if-eligible <pr> --source-kind docs` with the arm flag arms such a PR. It keeps the
   fork, base, author and head-commit checks, requires the head branch to start with
   `ai-sdlc/file-`, and refuses any PR whose diff touches a path outside the docs-only list,
