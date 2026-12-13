@@ -20,6 +20,7 @@ import {
   PREREQUISITES,
   STAGES,
   doctorProblems,
+  launchctlProblems,
   missingStages,
   prerequisiteProblems,
   unknownCalls,
@@ -35,6 +36,34 @@ const built = [
   'pipeline-cli/dist/index.js',
   'pipeline-cli/dist/cli/hierarchy.js',
 ].every((p) => existsSync(join(ROOT, p)));
+
+describe('launchctlProblems (AISDLC-1578)', () => {
+  const plist = '/sb/home/Library/LaunchAgents/com.ai-sdlc.watchdog.board-ab12cd34.plist';
+  it('accepts one bootstrap of a plist under the sandbox home', () => {
+    assert.deepEqual(
+      launchctlProblems(
+        ['launchctl-call: print gui/501/x', `launchctl-call: bootstrap gui/501 ${plist}`],
+        '/sb/home',
+        'darwin',
+      ),
+      [],
+    );
+  });
+  it('names a missing or misplaced bootstrap', () => {
+    assert.equal(launchctlProblems([], '/sb/home', 'darwin').length, 1);
+    assert.equal(
+      launchctlProblems(
+        ['launchctl-call: bootstrap gui/501 /elsewhere/x.plist'],
+        '/sb/home',
+        'darwin',
+      ).length,
+      1,
+    );
+  });
+  it('expects no launchctl call off macOS', () => {
+    assert.deepEqual(launchctlProblems([], '/sb/home', 'linux'), []);
+  });
+});
 
 describe('stage list and pure checks', () => {
   it('lists the nine stages in order', () => {

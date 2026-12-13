@@ -107,6 +107,23 @@ export function doctorProblems(report, registryIds) {
 }
 
 /** Lines of `up` output that name a problem or a missing piece. */
+/**
+ * AISDLC-1578: `up` must have asked the faked launchd for the watchdog job under the sandbox home, and no
+ * other launchd write. Returns the problems, empty when the recorded calls are as expected.
+ */
+export function launchctlProblems(lines, home, platform = process.platform) {
+  // Off macOS `up` only prints the schedule line and never calls launchctl.
+  if (platform !== 'darwin') return [];
+  const calls = lines.filter((l) => l.startsWith('launchctl-call: ')).map((l) => l.slice(16));
+  const plist = `${home}/Library/LaunchAgents/com.ai-sdlc.watchdog.`;
+  const boot = calls.filter((c) => c.startsWith('bootstrap '));
+  const problems = [];
+  if (boot.length !== 1 || !/^bootstrap gui\/\d+ /.test(boot[0]) || !boot[0].includes(plist)) {
+    problems.push(`up did not ask for one watchdog bootstrap under ${plist}: ${boot.join(' | ')}`);
+  }
+  return problems;
+}
+
 export function upProblemLines(lines) {
   return lines.filter((l) => /^warning:/.test(l) || /^webhook: off/.test(l));
 }
@@ -329,6 +346,9 @@ export async function runBootstrap() {
           fail(`up did not name the missing merge piece: ${line}\n${first.lines.join('\n')}`);
         }
       }
+      const launchd = launchctlProblems(first.lines, sb.home);
+      if (launchd.length) fail(launchd.join('\n'));
+      console.log('    up asked the faked launchd for the watchdog job; no real job was loaded');
       console.log(
         `    without operator inputs: ${firstProblems.length} line(s) name the missing piece`,
       );

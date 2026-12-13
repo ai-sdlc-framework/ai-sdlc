@@ -142,6 +142,8 @@ export interface HierarchyDeps {
   pollIntervalMs: number;
   /** Absolute path of the running `cli-hierarchy.mjs`, written into generated VS Code tasks. Absent: `process.argv[1]`. */
   binPath?: string;
+  /** The real user's home directory the watchdog job may install under (AISDLC-1578). Absent: `os.homedir()`. */
+  realHome?: string;
   /** Liveness probe for a pid, used by the cross-project collision check. Absent: `process.kill(pid, 0)`. */
   /** Whether 127.0.0.1:<port> can be bound (webhook port selection); default probes with node. */
   isPortFree?: (port: number) => boolean;

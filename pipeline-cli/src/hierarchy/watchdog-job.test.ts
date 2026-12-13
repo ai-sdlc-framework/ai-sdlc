@@ -29,6 +29,12 @@ let calls: string[][];
 let loaded: boolean;
 const logs: string[] = [];
 
+const install = (
+  deps: HierarchyDeps,
+  platform: NodeJS.Platform,
+): ReturnType<typeof installWatchdogJob> =>
+  installWatchdogJob({ realHome: home, ...deps } as HierarchyDeps, platform);
+
 const mkDeps = (over: Partial<HierarchyDeps> = {}): HierarchyDeps =>
   ({
     boardDir: board,
@@ -61,6 +67,28 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const plistFile = (): string => watchdogPlistPath(home, watchdogLabel(board));
 
+describe('installWatchdogJob refusals (AISDLC-1578)', () => {
+  it('installs nothing when HOME is not under the real home directory', () => {
+    const before = calls.length;
+    expect(installWatchdogJob(mkDeps({ realHome: '/Users/someone-else' }), 'darwin')).toBe(
+      'printed',
+    );
+    expect(calls.length).toBe(before);
+    expect(existsSync(watchdogPlistPath(home, watchdogLabel(board)))).toBe(false);
+    expect(logs.at(-1)).toContain('not under the real home directory');
+  });
+
+  it('installs nothing when the CLI path is not cli-hierarchy', () => {
+    const before = calls.length;
+    expect(install(mkDeps({ binPath: '/x/scripts/bootstrap-smoke-hierarchy.mjs' }), 'darwin')).toBe(
+      'printed',
+    );
+    expect(calls.length).toBe(before);
+    expect(existsSync(watchdogPlistPath(home, watchdogLabel(board)))).toBe(false);
+    expect(logs.at(-1)).toContain('is not cli-hierarchy');
+  });
+});
+
 describe('watchdog launchd job', () => {
   it('labels per project', () => {
     const a = watchdogLabel('/r1/.ai-sdlc/dispatch');
@@ -70,35 +98,35 @@ describe('watchdog launchd job', () => {
 
   it('hands the webhook URL to the job through the plist only, and drops a non-HTTPS one (AISDLC-1528)', () => {
     const env = (u: string) => ({ HOME: home, PATH: '/usr/bin', AI_SDLC_WATCHDOG_WEBHOOK_URL: u });
-    installWatchdogJob(mkDeps({ env: env('https://h.example/x/SECRET') }), 'darwin');
+    install(mkDeps({ env: env('https://h.example/x/SECRET') }), 'darwin');
     expect(readFileSync(plistFile(), 'utf8')).toContain('AI_SDLC_WATCHDOG_WEBHOOK_URL');
-    installWatchdogJob(mkDeps({ env: env('http://h.example/x/SECRET') }), 'darwin');
+    install(mkDeps({ env: env('http://h.example/x/SECRET') }), 'darwin');
     expect(readFileSync(plistFile(), 'utf8')).not.toContain('SECRET');
     expect(logs.join('\n')).not.toContain('SECRET');
   });
 
   it('installs and loads, runs every 30s with an absolute board dir, and a second install changes nothing', () => {
-    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
+    expect(install(mkDeps(), 'darwin')).toBe('installed');
     const body = readFileSync(plistFile(), 'utf8');
     expect(body).toContain('<key>StartInterval</key><integer>30</integer>');
     expect(body).toContain(`<string>${board}</string>`);
     expect(body).toContain('<string>--board-dir</string>');
     expect(calls.some((c) => c[1] === 'bootstrap')).toBe(true);
     calls = [];
-    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('unchanged');
+    expect(install(mkDeps(), 'darwin')).toBe('unchanged');
     expect(calls.every((c) => c[1] === 'print')).toBe(true);
   });
 
   it('rewrites the plist when the CLI path changes', () => {
-    installWatchdogJob(mkDeps(), 'darwin');
-    expect(installWatchdogJob(mkDeps({ binPath: '/y/cli.mjs' }), 'darwin')).toBe('installed');
-    expect(readFileSync(plistFile(), 'utf8')).toContain('/y/cli.mjs');
+    install(mkDeps(), 'darwin');
+    expect(install(mkDeps({ binPath: '/y/cli-hierarchy.mjs' }), 'darwin')).toBe('installed');
+    expect(readFileSync(plistFile(), 'utf8')).toContain('/y/cli-hierarchy.mjs');
   });
 
   it('reloads an unloaded job with an unchanged plist', () => {
-    installWatchdogJob(mkDeps(), 'darwin');
+    install(mkDeps(), 'darwin');
     loaded = false;
-    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
+    expect(install(mkDeps(), 'darwin')).toBe('installed');
   });
 
   it('throws when launchd refuses', () => {
@@ -108,11 +136,11 @@ describe('watchdog launchd job', () => {
           ? { status: 5, stdout: '', stderr: 'denied' }
           : { status: 1, stdout: '', stderr: '' }) as HierarchyDeps['run'],
     });
-    expect(() => installWatchdogJob(deps, 'darwin')).toThrow(/NOT installed/);
+    expect(() => install(deps, 'darwin')).toThrow(/NOT installed/);
   });
 
   it('prints the line to schedule without launchd and touches nothing', () => {
-    expect(installWatchdogJob(mkDeps(), 'linux')).toBe('printed');
+    expect(install(mkDeps(), 'linux')).toBe('printed');
     expect(logs.join('\n')).toContain('watchdog run --board-dir ' + board);
     expect(calls).toEqual([]);
     expect(existsSync(plistFile())).toBe(false);
@@ -126,11 +154,11 @@ describe('watchdog launchd job', () => {
   });
 
   it('rewrites an installed plist that has no WorkingDirectory', () => {
-    installWatchdogJob(mkDeps(), 'darwin');
+    install(mkDeps(), 'darwin');
     const body = readFileSync(plistFile(), 'utf8');
     writeFileSync(plistFile(), body.replace(/\n {2}<key>WorkingDirectory<\/key>.*/, ''));
     calls.length = 0;
-    expect(installWatchdogJob(mkDeps(), 'darwin')).toBe('installed');
+    expect(install(mkDeps(), 'darwin')).toBe('installed');
     expect(readFileSync(plistFile(), 'utf8')).toContain('WorkingDirectory');
   });
 
@@ -139,7 +167,7 @@ describe('watchdog launchd job', () => {
     for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX']) {
       expect(body).not.toContain(k);
     }
-    installWatchdogJob(
+    install(
       mkDeps({ env: { HOME: home, PATH: '/usr/bin', GIT_DIR: '/x', GIT_INDEX_FILE: '/y' } }),
       'darwin',
     );
@@ -147,7 +175,7 @@ describe('watchdog launchd job', () => {
   });
 
   it('down removes it; a single-session down and a restart-style stop leave it', async () => {
-    installWatchdogJob(mkDeps(), 'darwin');
+    install(mkDeps(), 'darwin');
     writeFileSync(
       path.join(board, 'hierarchy.json'),
       JSON.stringify({ schemaVersion: 'v1', sessions: [] }),
@@ -178,7 +206,7 @@ describe('watchdog launchd job', () => {
   it('knows whether the job is installed', () => {
     const deps = mkDeps();
     expect(watchdogJobInstalled(deps)).toBe(false);
-    installWatchdogJob(deps, 'darwin');
+    install(deps, 'darwin');
     expect(watchdogJobInstalled(deps)).toBe(true);
   });
 });
