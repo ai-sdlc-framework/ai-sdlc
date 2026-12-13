@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-12-13T04:41:41.412Z","decisionId":"DEC-0502","chosenOptionId":"opt-a","rationale":"RFC-0065 OQ-8: the operator chose option A. Given by the operator through AskUserQuestion on 2026-12-13 UTC (question text = this record's draft); recorded by ai-sdlc-planner.","by":"operator"}
