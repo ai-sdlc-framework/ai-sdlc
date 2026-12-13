@@ -16,6 +16,7 @@
  */
 
 import { readDecisionEvents, type ReadEventsOpts } from './event-log.js';
+import { supersedeRefusal } from './answer-authority.js';
 import { msRemainingUntil } from './timebox.js';
 import {
   DECISION_PRIORITY_WEIGHTS,
@@ -52,7 +53,11 @@ export function isClosedLifecycle(lifecycle: DecisionLifecycle): boolean {
  * dropped (logged in `decisionLog` only) because it has no base state to
  * mutate.
  */
-function applyEvent(current: Decision | null, event: DecisionEvent): Decision | null {
+function applyEvent(
+  current: Decision | null,
+  event: DecisionEvent,
+  lookup: ReadonlyMap<string, Decision> = new Map(),
+): Decision | null {
   // AISDLC-1501 — a withdrawn decision is immutable: later events are logged only.
   if (current?.status.lifecycle === 'withdrawn' && event.type !== 'decision-opened') {
     return { ...current, decisionLog: [...current.decisionLog, event] };
@@ -237,16 +242,11 @@ function applyEvent(current: Decision | null, event: DecisionEvent): Decision | 
   if (event.type === 'superseded') {
     // AISDLC-1162 — terminal: closed without choosing one of its own options.
     if (current === null) return null;
-    // AISDLC-1405: only the DEC-0091 shape of answer may still be superseded.
-    // AISDLC-1491: so may an imported historical decision, superseded by a later one in its batch.
-    const lc = current.status.lifecycle;
-    if (
-      (lc === 'answered' &&
-        !isUnattributedFallbackAnswer(current) &&
-        current.metadata.source !== 'historical-import') ||
-      lc === 'superseded' ||
-      lc === 'archived'
-    ) {
+    // AISDLC-1405 / AISDLC-1576: a closed decision stays closed; an answered one is superseded
+    // only by a decision answered with at least its authority (the DEC-0091 and imported
+    // historical shapes stay supersedable by any decision).
+    const supBy = lookup.get((event as SupersededEvent).supersededBy) ?? null;
+    if (supersedeRefusal(current, supBy, isUnattributedFallbackAnswer) !== null) {
       return { ...current, decisionLog: [...current.decisionLog, event] };
     }
     const sup = event as SupersededEvent;
@@ -276,6 +276,16 @@ function applyEvent(current: Decision | null, event: DecisionEvent): Decision | 
         answeredOptionId: answered.chosenOptionId,
         answeredBy: event.by ?? null,
         answeredAt: event.ts,
+        // AISDLC-1576: a later answer replaces the earlier one; keep what it replaced.
+        ...(current.status.lifecycle === 'answered' && current.status.answeredOptionId != null
+          ? {
+              replacedAnswer: {
+                optionId: current.status.answeredOptionId,
+                by: current.status.answeredBy ?? null,
+                at: current.status.answeredAt ?? null,
+              },
+            }
+          : {}),
       },
       decisionLog: [...current.decisionLog, event],
     };
@@ -359,7 +369,7 @@ export function foldDecisionEvents(read: DecisionEvent[]): Map<string, Decision>
   const decisions = new Map<string, Decision>();
   for (const event of events) {
     const current = decisions.get(event.decisionId) ?? null;
-    const next = applyEvent(current, event);
+    const next = applyEvent(current, event, decisions);
     if (next !== null) decisions.set(event.decisionId, next);
   }
   return decisions;

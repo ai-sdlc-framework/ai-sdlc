@@ -211,11 +211,16 @@ The `--autonomous-fallback` must be a non-weakening option. `cli-decisions add` 
 The operator keeps every existing catalog command:
 
 ```bash
-node pipeline-cli/bin/cli-decisions.mjs answer DEC-NNNN <other-option> --rationale "<why>"   # override now
+node pipeline-cli/bin/cli-decisions.mjs answer DEC-NNNN <other-option> --by operator --rationale "<why>" --file --pr   # override now
 node pipeline-cli/bin/cli-decisions.mjs extend DEC-NNNN --timebox P3D                         # push a timebox out
 ```
 
 Overriding a class (a) decision that was already applied means undoing what it applied; the digest's reverse line says what that is.
+
+An answer is not final (AISDLC-1576). **Authority order: operator above planner above every other role.** The operator answers with `--by operator` (also `operator:<login>` or an email address); a name containing `planner` is the planner; every other `by` is the lowest rank. Two paths reverse an answered decision, and both work from the parent checkout through `--file --pr`:
+
+1. **A later answer.** `cli-decisions answer DEC-NNNN <other-option> --by operator --rationale "<why>" --file --pr` is accepted when the option differs from the current answer, or when the answerer has more authority than the current answerer. It is refused when the option and the answerer equal the current answer (a double write, `duplicate (decisionId, type) pair`), and when the answerer has less authority than the current answerer (the message names the authority order). A change from a to b and back to a is accepted. The projection keeps the last answer, shows who gave it, and records the answer it replaced; `cli-decisions show` and the operator digest print both.
+2. **Supersede.** `cli-decisions supersede DEC-OLD --by DEC-NEW --reason "<why>" --file` closes an answered decision when DEC-NEW is answered on `origin/main` and its answerer has at least the authority of DEC-OLD's answerer. It stays refused for an archived, withdrawn or already superseded target, and when DEC-NEW is open or was answered with less authority. An unattributed fallback answer (AISDLC-1405) and an imported historical answer stay supersedable by any decision.
 
 ## Closing a decision without an answer: `withdraw` and `supersede` (AISDLC-1501)
 

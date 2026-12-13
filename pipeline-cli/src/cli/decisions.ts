@@ -25,6 +25,13 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
+import {
+  answerAuthority,
+  answerReplacementRefusal,
+  claimedAuthorityRefusal,
+  supersedeRefusal,
+  verifiedAuthority,
+} from '../decisions/answer-authority.js';
 import { fileDecision, fileDecisionBatch, findRemoteLedger } from './file.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
 import {
@@ -326,6 +333,8 @@ export interface AnswerDecisionInput {
   writeRoot?: string;
   /** Accept a decision that has no local record (the `--file` path validates on origin/main). */
   allowMissingDecision?: boolean;
+  /** AISDLC-1576: cap a claimed `by` rank at the verified caller (the CLI sets it). */
+  verifyClaim?: boolean;
   /** Escalation-chain collaborators; defaults to the real ones. */
   chain?: (workDir: string) => ChainDeps;
   /** Replaces the local append (the `--file` path files the event through cli-file). */
@@ -372,6 +381,26 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
   if (decision === null && !input.allowMissingDecision) return refuse(`decision not found: ${id}`);
   if (decision?.status.lifecycle === 'withdrawn') {
     return refuse(`${id} is already withdrawn — refusing to answer.`);
+  }
+  // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039); the CLI opts in.
+  if (input.verifyClaim) {
+    let verified;
+    try {
+      verified = verifiedAuthority(lookupCaller((input.chain ?? createSystemChainDeps)(workDir)));
+    } catch {
+      verified = verifiedAuthority({ caller: null, error: 'identity unavailable' });
+    }
+    const claimRefusal = claimedAuthorityRefusal(String(input.by), verified);
+    if (claimRefusal) return refuse(claimRefusal);
+  }
+  if (decision?.status.lifecycle === 'answered' && decision.status.answeredOptionId) {
+    // AISDLC-1576: a later answer may reverse an earlier one, by the same or higher authority.
+    const reversal = answerReplacementRefusal(
+      id,
+      { optionId: decision.status.answeredOptionId, by: decision.status.answeredBy },
+      { optionId, by: String(input.by) },
+    );
+    if (reversal) return refuse(reversal);
   }
   if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
     return refuse(
@@ -599,6 +628,22 @@ function renderShow(decision: Decision): string {
   const lines: string[] = [];
   lines.push(`${decision.metadata.id} — ${decision.spec.summary}`);
   lines.push(`  lifecycle:   ${decision.status.lifecycle}`);
+  if (decision.status.lifecycle === 'superseded' && decision.status.supersededBy) {
+    lines.push(`  superseded:  superseded -> ${decision.status.supersededBy}`);
+  }
+  if (decision.status.answeredOptionId) {
+    lines.push(
+      `  answer:      ${decision.status.answeredOptionId} by ${decision.status.answeredBy ?? 'unknown'}` +
+        (decision.status.answeredAt ? ` at ${decision.status.answeredAt}` : ''),
+    );
+    const was = decision.status.replacedAnswer;
+    if (was) {
+      lines.push(
+        `  replaced:    this answer replaced ${was.optionId} by ${was.by ?? 'unknown'}` +
+          (was.at ? ` at ${was.at}` : ''),
+      );
+    }
+  }
   lines.push(`  source:      ${decision.metadata.source}`);
   lines.push(`  scope:       ${decision.metadata.scope}`);
   lines.push(`  created:     ${decision.metadata.created}`);
@@ -967,6 +1012,13 @@ const ADD_FILE_NEEDS_PR = 'add --file needs --pr: a filing branch without a PR n
 
 export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
   const chainFor = cliDeps.chain ?? createSystemChainDeps;
+  const callerAuthority = (workDir: string) => {
+    try {
+      return verifiedAuthority(lookupCaller(chainFor(workDir)));
+    } catch {
+      return verifiedAuthority({ caller: null, error: 'identity unavailable' });
+    }
+  };
   // AISDLC-874: writes resolve from the raw --work-dir, not the read root.
   let rawWorkDir = process.cwd();
   const writeRoot = (file = false): string => {
@@ -2561,6 +2613,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           // AISDLC-1161 (AC-2): under --file the decision may exist only on origin/main;
           // fileDecision then validates option and duplicate pair against origin/main.
           allowMissingDecision: Boolean(argv.file),
+          verifyClaim: true,
           chain: chainFor,
           record: (events, files) => {
             const r = recordEvents(argv, workDir, id, events, true, files);
@@ -2793,18 +2846,20 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         if (id === by) fail(`${id} cannot supersede itself (--by equals the target)`);
         const decision = projectDecision(id, { workDir });
         if (decision === null) fail(`decision not found: ${id}`);
-        const lc = decision!.status.lifecycle;
-        // AISDLC-1405: only an unattributed, unreasoned fallback answer (the
-        // DEC-0091 shape) may be closed by a later decision; any other answer stays final.
+        // AISDLC-1405 / AISDLC-1576: closed decisions stay closed; an answered one needs a
+        // superseding decision answered with at least its authority.
+        const supBy = projectDecision(by, { workDir });
+        const refusal = supersedeRefusal(decision!, supBy, isUnattributedFallbackAnswer);
+        if (refusal) fail(refusal);
         if (
-          (lc === 'answered' && !isUnattributedFallbackAnswer(decision!)) ||
-          lc === 'archived' ||
-          lc === 'superseded' ||
-          lc === 'withdrawn'
+          decision!.status.lifecycle === 'answered' &&
+          answerAuthority(decision!.status.answeredBy) > callerAuthority(workDir)
         ) {
-          fail(`${id} is already ${lc} — refusing to supersede.`);
+          fail(
+            `${id} was answered by ${decision!.status.answeredBy ?? 'unknown'}, which outranks the calling session; only that authority can supersede it (authority order: operator above planner above every other role)`,
+          );
         }
-        if (projectDecision(by, { workDir }) === null) fail(`--by decision not found: ${by}`);
+        if (supBy === null) fail(`--by decision not found: ${by}`);
         const evt = makeSupersededEvent({
           decisionId: id,
           supersededBy: by,

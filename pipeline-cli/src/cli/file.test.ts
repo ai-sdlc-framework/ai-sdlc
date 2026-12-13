@@ -970,7 +970,9 @@ describe('cli-file', () => {
     it('refuses a pair already on origin/main', () => {
       commitMain(
         EVENT_LOG_REL,
-        opened({ options: [{ id: 'a' }] }) + ev('DEC-0001', 'operator-answered') + '\n',
+        opened({ options: [{ id: 'a' }] }) +
+          ev('DEC-0001', 'operator-answered', { chosenOptionId: 'a', by: 'planner' }) +
+          '\n',
       );
       expect(() => file([answered('DEC-0001', 'a')])).toThrow(/duplicate/);
     });
@@ -1114,7 +1116,7 @@ describe('cli-file', () => {
         { workDir: repo },
       );
       expect(() =>
-        fileDecision(repo, 'DEC-0001', { taskId: 'X-1', answer: 'opt-b', pr: false }, deps),
+        fileDecision(repo, 'DEC-0001', { taskId: 'X-1', answer: 'opt-a', pr: false }, deps),
       ).toThrow(/duplicate \(decisionId, type\) pair DEC-0001 operator-answered/);
     });
 

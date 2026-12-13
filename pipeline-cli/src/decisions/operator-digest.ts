@@ -162,6 +162,8 @@ export interface DigestAnswered {
   rationale: string;
   answeredAt: string;
   answeredBy: string;
+  /** AISDLC-1576 — the answer this one replaced (a reversal); absent for a first answer. */
+  replaced?: { chosenOptionId: string; answeredBy: string };
   reverse: string;
   /** Detect-and-report notes for the operator; never a block. */
   flags: string[];
@@ -277,6 +279,7 @@ export function buildOperatorDigest(
   const since = Date.parse(sinceIso);
   const opened = new Map<string, DecisionOpenedEvent>();
   const answers = new Map<string, Answer>();
+  const replacedAnswers = new Map<string, Answer>();
   const expiry = new Map<string, string>();
   const supers = new Map<string, { supersededBy: string; reason: string; ts: string }>();
 
@@ -302,6 +305,8 @@ export function buildOperatorDigest(
     } else if (ev.type === 'decision-withdrawn') {
       withdrawals.set(ev.decisionId, ev as DecisionWithdrawnEvent);
     } else if (ev.type === 'operator-answered' || ev.type === 'auto-expired') {
+      const before = answers.get(ev.decisionId);
+      if (before !== undefined) replacedAnswers.set(ev.decisionId, before);
       answers.set(ev.decisionId, ev as Answer);
     }
   }
@@ -337,10 +342,21 @@ export function buildOperatorDigest(
       rationale: oneLine(ans.rationale),
       answeredAt: ans.ts,
       answeredBy: ans.type === 'auto-expired' ? 'auto-expired' : (ans.by ?? 'unknown'),
+      ...(replacedAnswers.has(id)
+        ? {
+            replaced: {
+              chosenOptionId: replacedAnswers.get(id)!.chosenOptionId,
+              answeredBy:
+                replacedAnswers.get(id)!.type === 'auto-expired'
+                  ? 'auto-expired'
+                  : (replacedAnswers.get(id)!.by ?? 'unknown'),
+            },
+          }
+        : {}),
       flags: digestFlags(o, author ?? 'unknown', provenance),
       ...(provenance !== undefined ? { provenance } : {}),
       reverse:
-        `cli-decisions answer ${id} ${alt} --by <who> --rationale "<why>" ` +
+        `cli-decisions answer ${id} ${alt} --by operator --rationale "<why>" --file --pr ` +
         `(then undo what the chosen option applied; ${
           o.reversible === false ? 'marked hard to reverse' : 'reversible'
         })`,
@@ -463,6 +479,11 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
     lines.push(
       `- **${a.decisionId}** (class ${a.decisionClass}) ${a.summary}`,
       `  - chose \`${a.chosenOptionId}\`: ${a.chosenDescription} (by ${a.answeredBy})`,
+      ...(a.replaced !== undefined
+        ? [
+            `  - reversed: replaced \`${a.replaced.chosenOptionId}\` (by ${a.replaced.answeredBy}); current answer by ${a.answeredBy}`,
+          ]
+        : []),
       ...(a.recommendedOptionId !== undefined
         ? [`  - recommended: \`${a.recommendedOptionId}\``]
         : []),

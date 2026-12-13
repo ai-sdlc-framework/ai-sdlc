@@ -35,7 +35,12 @@ import {
   readDecisionEvents,
   resolveEventsDir,
 } from '../decisions/event-log.js';
-import { foldDecisionEvents, isClosedLifecycle } from '../decisions/projection.js';
+import { answerReplacementRefusal, supersedeRefusal } from '../decisions/answer-authority.js';
+import {
+  foldDecisionEvents,
+  isClosedLifecycle,
+  isUnattributedFallbackAnswer,
+} from '../decisions/projection.js';
 import {
   CLOSE_BRANCH_PREFIX,
   FILE_BRANCH_PREFIX,
@@ -203,6 +208,8 @@ export const REPEATABLE_EVENT_TYPES: ReadonlySet<string> = new Set(['routing-cha
 /** Duplicate key: `decisionId|type`, plus `|fromTier>toTier` for a repeatable type. */
 export function pairKey(e: Record<string, unknown>): string {
   const base = `${String(e.decisionId)}|${String(e.type)}`;
+  // AISDLC-1576: an answer is identified by its option and answerer; see `pairCounts`.
+  if (e.type === 'operator-answered') return `${base}|${String(e.chosenOptionId)}|${String(e.by)}`;
   if (!REPEATABLE_EVENT_TYPES.has(String(e.type))) return base;
   return `${base}|${String(e.fromTier)}>${String(e.toTier)}`;
 }
@@ -210,9 +217,19 @@ export function pairKey(e: Record<string, unknown>): string {
 /** Count of each duplicate key (see `pairKey`). */
 export function pairCounts(events: Array<Record<string, unknown>>): Map<string, number> {
   const counts = new Map<string, number>();
+  const lastAnswer = new Map<string, string>();
   for (const e of events) {
     if (typeof e.decisionId !== 'string') continue;
     const key = pairKey(e);
+    if (e.type === 'operator-answered') {
+      // AISDLC-1576: only the same option by the same answerer straight after itself is a
+      // double write; a change of option or answerer, and a change back (a to b to a), is not.
+      const repeat = lastAnswer.get(e.decisionId) === key;
+      lastAnswer.set(e.decisionId, key);
+      if (!repeat) continue;
+      counts.set(key, (counts.get(key) ?? 1) + 1);
+      continue;
+    }
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
@@ -242,7 +259,8 @@ export function assertNoDuplicatePairs(
   for (const [key, n] of pairCounts(events)) {
     if (n < 2) continue;
     const allowed = onMain.get(key) ?? 1;
-    const pretty = key.split('|').join(' ');
+    const parts = key.split('|');
+    const pretty = (parts[1] === 'operator-answered' ? parts.slice(0, 2) : parts).join(' ');
     if (n <= allowed) {
       console.error(
         `warning: ${label}: duplicate (decisionId, type) pair ${pretty} already on origin/main`,
@@ -1052,6 +1070,48 @@ function assertStateAllows(
   }
 }
 
+/**
+ * AISDLC-1576: an answer may replace the current one, unless it has less authority or is the
+ * same option by the same answerer (a double write). `known` holds every event we can see.
+ */
+function assertAnswerAllowed(
+  decisionId: string,
+  known: Array<Record<string, unknown>>,
+  answer: Record<string, unknown>,
+): void {
+  const prior = known.filter((e) => e.decisionId === decisionId && e !== answer);
+  const status = foldDecisionEvents(prior as unknown as DecisionEvent[]).get(decisionId)?.status;
+  if (status?.lifecycle !== 'answered' || !status.answeredOptionId) return;
+  const refusal = answerReplacementRefusal(
+    decisionId,
+    { optionId: status.answeredOptionId, by: status.answeredBy },
+    { optionId: String(answer.chosenOptionId), by: answer.by as string | undefined },
+  );
+  if (refusal) throw new FileRefusal(refusal);
+}
+
+/**
+ * AISDLC-1576: the superseding decision must be answered on origin/main (with at least the
+ * authority of the target's answerer) before it closes an answered target.
+ */
+function assertSupersedeAllowed(
+  decisionId: string,
+  mainEvents: Array<Record<string, unknown>>,
+  localEvents: Array<Record<string, unknown>>,
+  event: Record<string, unknown>,
+): void {
+  const own = localEvents.filter((e) => e.decisionId === decisionId && e !== event);
+  const all = foldDecisionEvents([...mainEvents, ...own] as unknown as DecisionEvent[]);
+  const target = all.get(decisionId);
+  if (!target) return;
+  const refusal = supersedeRefusal(
+    target,
+    all.get(String(event.supersededBy)) ?? null,
+    isUnattributedFallbackAnswer,
+  );
+  if (refusal) throw new FileRefusal(refusal);
+}
+
 export function fileDecision(
   repo: string,
   decisionId: string,
@@ -1123,7 +1183,11 @@ export function fileDecision(
     own.find((e) => e.type === 'decision-opened') ??
     mainEvents.find((e) => e.decisionId === decisionId && e.type === 'decision-opened');
   for (const e of inMemory) {
-    if ((onMainPairs.get(pairKey(e)) ?? 0) > 0) {
+    if (e.type === 'operator-answered') {
+      assertAnswerAllowed(decisionId, [...mainEvents, ...local.events], e);
+    } else if (e.type === 'superseded') {
+      assertSupersedeAllowed(decisionId, mainEvents, local.events, e);
+    } else if ((onMainPairs.get(pairKey(e)) ?? 0) > 0) {
       throw new FileRefusal(`duplicate (decisionId, type) pair ${decisionId} ${String(e.type)}`);
     }
     if (e.type === 'operator-answered' && opened) {
@@ -1142,20 +1206,17 @@ export function fileDecision(
     if (!options.some((o) => o.id === opts.answer)) {
       throw new FileRefusal(`option ${opts.answer} is not an option of ${decisionId}`);
     }
-    if (own.some((e) => e.type === 'operator-answered')) {
-      throw new FileRefusal(`duplicate (decisionId, type) pair ${decisionId} operator-answered`);
-    }
-    lines.push(
-      JSON.stringify({
-        eventVersion: 'v1',
-        type: 'operator-answered',
-        ts: clockNow().toISOString(),
-        decisionId,
-        chosenOptionId: opts.answer,
-        ...(opts.rationale ? { rationale: opts.rationale } : {}),
-        by: 'planner',
-      }),
-    );
+    const answerEvent = {
+      eventVersion: 'v1',
+      type: 'operator-answered',
+      ts: clockNow().toISOString(),
+      decisionId,
+      chosenOptionId: opts.answer,
+      ...(opts.rationale ? { rationale: opts.rationale } : {}),
+      by: 'planner',
+    };
+    assertAnswerAllowed(decisionId, [...mainEvents, ...local.events], answerEvent);
+    lines.push(JSON.stringify(answerEvent));
   }
   const onMainHashes = new Set(
     (mainShow.status === 0 ? parseLogStrict(mainShow.stdout, 'origin/main log').lines : []).map(

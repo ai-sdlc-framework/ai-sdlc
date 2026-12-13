@@ -533,6 +533,78 @@ describe('superseded event (AISDLC-1162)', () => {
     expect(answerThenSupersede(fb, ans)).toBe('answered');
   });
 
+  // AISDLC-1576 — an answer is not final: authority decides what may replace or close it.
+  function answerBy(id: string, by: string, at: string, option = 'opt-a'): void {
+    appendDecisionEvent(
+      makeOperatorAnsweredEvent({
+        decisionId: id,
+        chosenOptionId: option,
+        by,
+        rationale: 'r',
+        now: new Date(at),
+      }),
+      { workDir },
+    );
+  }
+  function supersedeBy(id: string, by: string, at: string): void {
+    appendDecisionEvent(
+      makeSupersededEvent({
+        decisionId: id,
+        supersededBy: by,
+        reason: 'r',
+        now: new Date(at),
+      }),
+      { workDir },
+    );
+  }
+
+  it('AISDLC-1576: a later answer replaces the earlier one and keeps what it replaced', () => {
+    openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z');
+    answerBy('DEC-0001', 'planner', '2026-10-02T00:00:00.000Z', 'opt-a');
+    answerBy('DEC-0001', 'operator', '2026-10-03T00:00:00.000Z', 'opt-b');
+    const s = projectDecision('DEC-0001', { workDir })!.status;
+    expect(s.answeredOptionId).toBe('opt-b');
+    expect(s.answeredBy).toBe('operator');
+    expect(s.replacedAnswer).toEqual({
+      optionId: 'opt-a',
+      by: 'planner',
+      at: '2026-10-02T00:00:00.000Z',
+    });
+  });
+
+  it('AISDLC-1576: an operator-answered decision supersedes a planner-answered one', () => {
+    openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z');
+    openDecision('DEC-0002', 'new', '2026-10-01T00:00:00.000Z');
+    answerBy('DEC-0001', 'planner', '2026-10-02T00:00:00.000Z');
+    answerBy('DEC-0002', 'operator', '2026-10-03T00:00:00.000Z');
+    supersedeBy('DEC-0001', 'DEC-0002', '2026-10-04T00:00:00.000Z');
+    expect(projectDecision('DEC-0001', { workDir })?.status.lifecycle).toBe('superseded');
+  });
+
+  it.each([
+    ['is open', undefined],
+    ['was answered by the planner over an operator answer', 'planner'],
+  ])(
+    'AISDLC-1576: an operator-answered target is not superseded when the new record %s',
+    (_n, by) => {
+      openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z');
+      openDecision('DEC-0002', 'new', '2026-10-01T00:00:00.000Z');
+      answerBy('DEC-0001', 'operator', '2026-10-02T00:00:00.000Z');
+      if (by) answerBy('DEC-0002', by, '2026-10-03T00:00:00.000Z');
+      supersedeBy('DEC-0001', 'DEC-0002', '2026-10-04T00:00:00.000Z');
+      expect(projectDecision('DEC-0001', { workDir })?.status.lifecycle).toBe('answered');
+    },
+  );
+
+  it('AISDLC-1576: a superseded target stays superseded', () => {
+    openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z');
+    openDecision('DEC-0002', 'new', '2026-10-01T00:00:00.000Z');
+    openDecision('DEC-0003', 'newer', '2026-10-01T00:00:00.000Z');
+    supersedeBy('DEC-0001', 'DEC-0002', '2026-10-02T00:00:00.000Z');
+    supersedeBy('DEC-0001', 'DEC-0003', '2026-10-03T00:00:00.000Z');
+    expect(projectDecision('DEC-0001', { workDir })?.status.supersededBy).toBe('DEC-0002');
+  });
+
   it('AISDLC-1405: isUnattributedFallbackAnswer ignores non-answered and auto-expired decisions', () => {
     openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z', 'opt-a');
     expect(isUnattributedFallbackAnswer(projectDecision('DEC-0001', { workDir })!)).toBe(false);

@@ -247,6 +247,8 @@ export interface DecisionStatus {
   answeredBy?: string | null;
   answeredAt?: string | null;
   supersededBy?: string | null;
+  /** AISDLC-1576: the answer a later answer replaced (a reversal), when one did. */
+  replacedAnswer?: { optionId: string; by: string | null; at: string | null };
   routing?: DecisionRouting;
   /** Stage A/B/C scoring output — schema-loose at Phase 1. */
   evaluation?: Record<string, unknown>;
