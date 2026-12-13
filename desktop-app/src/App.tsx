@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { MENU_ENTRIES, type MenuEntry } from './menu.js';
-import type { ProjectRow, ServiceStore } from './service.js';
+import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
+import { ProjectView } from './views/index.js';
 
 function ProjectList(props: {
   projects: ProjectRow[];
@@ -33,7 +34,7 @@ function ProjectList(props: {
   );
 }
 
-function Frame(props: { project: ProjectRow }) {
+function Frame(props: { project: ProjectRow; api: ViewApi }) {
   const [entry, setEntry] = useState<MenuEntry>(MENU_ENTRIES[0]);
   return (
     <div style={{ display: 'flex', gap: '1rem' }}>
@@ -50,6 +51,11 @@ function Frame(props: { project: ProjectRow }) {
       </nav>
       <section aria-label={entry}>
         <h2>{entry}</h2>
+        {props.project.available ? (
+          <ProjectView entry={entry} api={props.api} project={props.project.id} />
+        ) : (
+          <p role="alert">This project is not available: its folder no longer exists.</p>
+        )}
       </section>
     </div>
   );
@@ -75,7 +81,7 @@ export function App({ store }: { store: ServiceStore }) {
       {status.kind !== 'unsupported' && status.kind !== 'not-installed' && (
         <ProjectList projects={snap.projects} selected={selected} onSelect={setSelected} />
       )}
-      {project && <Frame key={project.id} project={project} />}
+      {project && <Frame key={project.id} project={project} api={store.api} />}
     </main>
   );
 }

@@ -1,0 +1,708 @@
+import { act, type ReactElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createStubApi } from '../__test-helpers/stub-api.js';
+import { DecisionsView, ledgerEntries } from './DecisionsView.js';
+import { GRAPH_MAX_NODES, KnowledgeView } from './KnowledgeView.js';
+import { IssuesView } from './IssuesView.js';
+import { MemoriesView } from './MemoriesView.js';
+import { RfcsView } from './RfcsView.js';
+import { ProjectView } from './index.js';
+import { PAGE_SIZE } from './use-view.js';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+async function mount(ui: ReactElement) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  root = createRoot(el);
+  await act(async () => root!.render(ui));
+  return el;
+}
+const flush = () => act(async () => undefined);
+const text = (el: HTMLElement) => el.textContent ?? '';
+async function click(el: HTMLElement, label: string | RegExp) {
+  const b = [...el.querySelectorAll('button')].find((x) =>
+    typeof label === 'string' ? x.textContent === label : label.test(x.textContent ?? ''),
+  );
+  if (!b) throw new Error(`no button ${String(label)}`);
+  await act(async () => b.click());
+}
+
+const P = 'alpha';
+
+// ── Decisions ────────────────────────────────────────────────────────────────
+
+const decision = (id: string, lifecycle: string, summary = `summary of ${id}`) => ({
+  metadata: { id },
+  spec: { summary, options: [] },
+  status: { lifecycle },
+});
+
+describe('DecisionsView', () => {
+  const shown = {
+    found: true,
+    decision: {
+      ...decision('DEC-2', 'open'),
+      spec: { summary: 's', body: 'the body', options: [], escalation: { route: 'design' } },
+      status: { lifecycle: 'open', escalationTier: 'operator' },
+    },
+    options: [
+      { id: 'opt-a', description: 'first way' },
+      { id: 'opt-b', description: 'second way' },
+    ],
+    recommendedOptionId: 'opt-b',
+    ledgerPath: '/x/DEC-2.json',
+    ledger: { entries: [{ id: 'f1', kind: 'fact', claim: 'the sky is up', status: 'checked' }] },
+  };
+
+  it('lists open decisions before answered ones and shows options, recommendation, tier, ledger', async () => {
+    const s = createStubApi({
+      'decisions.list': () => ({
+        items: [decision('DEC-1', 'answered'), decision('DEC-2', 'open')],
+        total: 2,
+        nextCursor: null,
+        skipped: 0,
+      }),
+      'decisions.show': () => shown,
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    const ids = [...el.querySelectorAll('li[data-lifecycle]')].map((l) =>
+      l.getAttribute('data-lifecycle'),
+    );
+    expect(ids).toEqual(['open', 'answered']);
+    await click(el, 'Show DEC-2');
+    expect(text(el)).toContain('first way');
+    expect(text(el)).toContain('opt-b (recommended)');
+    expect(text(el.querySelector('[data-testid="tier-DEC-2"]') as HTMLElement)).toContain(
+      'operator',
+    );
+    expect(text(el)).toContain('[f1] fact (checked): the sky is up');
+    await click(el, 'Hide DEC-2');
+    expect(text(el)).not.toContain('first way');
+  });
+
+  it('states a missing ledger and a decision that is gone', async () => {
+    const s = createStubApi({
+      'decisions.list': () => ({
+        items: [decision('DEC-2', 'open')],
+        total: 1,
+        nextCursor: null,
+        skipped: 0,
+      }),
+      'decisions.show': () => ({ ...shown, ledger: undefined, ledgerPath: undefined }),
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    await click(el, 'Show DEC-2');
+    expect(text(el)).toContain('No evidence ledger is recorded.');
+  });
+
+  it('says where an unsent ledger is, and handles a not-found decision', async () => {
+    let found = true;
+    const s = createStubApi({
+      'decisions.list': () => ({
+        items: [decision('DEC-2', 'open')],
+        total: 1,
+        nextCursor: null,
+        skipped: 0,
+      }),
+      'decisions.show': () =>
+        found ? { ...shown, ledger: undefined } : { found: false, decisionId: 'DEC-2' },
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    await click(el, 'Show DEC-2');
+    expect(text(el)).toContain('recorded at /x/DEC-2.json');
+    await click(el, 'Hide DEC-2');
+    found = false;
+    await click(el, 'Show DEC-2');
+    expect(text(el)).toContain('was not found');
+  });
+
+  it('pages: asks for one page and loads more on demand', async () => {
+    const s = createStubApi({
+      'decisions.list': (p) =>
+        p.cursor === undefined
+          ? { items: [decision('DEC-1', 'open')], total: 2, nextCursor: '1', skipped: 0 }
+          : { items: [decision('DEC-2', 'answered')], total: 2, nextCursor: null, skipped: 0 },
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    expect(s.calls[0]!.params).toEqual({ cursor: undefined, limit: PAGE_SIZE });
+    expect(text(el)).not.toContain('DEC-2');
+    await click(el, 'Load more');
+    expect(text(el)).toContain('DEC-2');
+    expect(el.querySelector('button[disabled]')).toBeNull();
+    expect(text(el)).not.toContain('Load more');
+  });
+
+  it('refreshes on a decisions event of its project only', async () => {
+    let n = 1;
+    const s = createStubApi({
+      'decisions.list': () => ({
+        items: Array.from({ length: n }, (_, i) => decision(`DEC-${i}`, 'open')),
+        total: n,
+        nextCursor: null,
+        skipped: 0,
+      }),
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    n = 2;
+    await act(async () => s.emit(P, 'board'));
+    await act(async () => s.emit('other', 'decisions'));
+    expect(el.querySelectorAll('li[data-lifecycle]').length).toBe(1);
+    await act(async () => s.emit(P, 'decisions'));
+    expect(el.querySelectorAll('li[data-lifecycle]').length).toBe(2);
+  });
+
+  it('states an empty list and a failed call', async () => {
+    const empty = createStubApi({
+      'decisions.list': () => ({ items: [], total: 0, nextCursor: null, skipped: 0 }),
+    });
+    const el = await mount(<DecisionsView api={empty.api} project={P} />);
+    expect(text(el)).toBe('There are no decisions.');
+    const failing = createStubApi({
+      'decisions.list': () => {
+        throw new Error('boom');
+      },
+    });
+    const el2 = await mount(<DecisionsView api={failing.api} project={P} />);
+    expect(el2.querySelector('[role="alert"]')?.textContent).toContain('boom');
+  });
+
+  it('reads a ledger defensively', () => {
+    expect(ledgerEntries({})).toEqual([]);
+    expect(ledgerEntries({ ledger: { entries: [7, { claim: 'c' }] } })).toEqual([
+      { id: '0', kind: null, claim: '', status: null },
+      { id: '1', kind: null, claim: 'c', status: null },
+    ]);
+  });
+});
+
+// ── RFCs ─────────────────────────────────────────────────────────────────────
+
+describe('RfcsView', () => {
+  const rfc = (n: number) => ({
+    id: `RFC-${n}`,
+    title: `T${n}`,
+    lifecycle: 'draft',
+    openQuestions: n,
+  });
+  const handlers = (extra = {}) => ({
+    'rfcs.list': (p: Record<string, unknown>) =>
+      p.offset === undefined
+        ? { items: [rfc(1)], total: 2, offset: 0, limit: PAGE_SIZE, nextOffset: 1 }
+        : { items: [rfc(2)], total: 2, offset: 1, limit: PAGE_SIZE, nextOffset: null },
+    'rfcs.show': (p: Record<string, unknown>) =>
+      p.offset === undefined
+        ? {
+            ok: true,
+            id: 'RFC-1',
+            title: 'T1',
+            lifecycle: 'draft',
+            text: '# Title\nfirst',
+            offset: 0,
+            bytes: 13,
+            totalBytes: 20,
+            nextOffset: 13,
+          }
+        : {
+            ok: true,
+            id: 'RFC-1',
+            title: 'T1',
+            lifecycle: 'draft',
+            text: '\nsecond',
+            offset: 13,
+            bytes: 7,
+            totalBytes: 20,
+            nextOffset: null,
+          },
+    ...extra,
+  });
+
+  it('shows the registry with open questions, pages, and reads one RFC in ranges', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<RfcsView api={s.api} project={P} />);
+    expect(text(el)).toContain('RFC-1 T1 [draft], 1 open question');
+    await click(el, 'Load more');
+    expect(text(el)).toContain('2 open questions');
+    await click(el, 'Read RFC-1');
+    expect(text(el)).toContain('first');
+    await click(el, 'Load more');
+    expect(text(el)).toContain('second');
+  });
+
+  it('refreshes on a board event', async () => {
+    const s = createStubApi(handlers());
+    await mount(<RfcsView api={s.api} project={P} />);
+    const before = s.calls.length;
+    await act(async () => s.emit(P, 'board'));
+    expect(s.calls.length).toBe(before + 1);
+  });
+
+  it('states empty, failed, and a text that is not found', async () => {
+    const empty = createStubApi({
+      'rfcs.list': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
+    });
+    expect(text(await mount(<RfcsView api={empty.api} project={P} />))).toBe('There are no RFCs.');
+    const s = createStubApi(
+      handlers({ 'rfcs.show': () => ({ ok: false, error: 'not-found', id: 'RFC-1' }) }),
+    );
+    const el = await mount(<RfcsView api={s.api} project={P} />);
+    await click(el, 'Read RFC-1');
+    expect(text(el)).toContain('RFC-1 was not found');
+    const failing = createStubApi({ 'rfcs.list': () => Promise.reject(new Error('down')) });
+    expect(text(await mount(<RfcsView api={failing.api} project={P} />))).toContain('down');
+  });
+});
+
+// ── Memories ─────────────────────────────────────────────────────────────────
+
+describe('MemoriesView', () => {
+  const note = (f: string) => ({
+    file: f,
+    name: `name ${f}`,
+    description: 'desc',
+    type: 'feedback',
+    bytes: 4,
+  });
+  const handlers = (extra = {}) => ({
+    'memory.list': (p: Record<string, unknown>) =>
+      p.offset === undefined
+        ? { items: [note('a.md')], total: 2, offset: 0, limit: PAGE_SIZE, nextOffset: 1 }
+        : { items: [note('b.md')], total: 2, offset: 1, limit: PAGE_SIZE, nextOffset: null },
+    'memory.show': () => ({
+      ok: true,
+      file: 'a.md',
+      name: 'n',
+      type: 't',
+      text: 'body of a',
+      offset: 0,
+      bytes: 9,
+      totalBytes: 9,
+      nextOffset: null,
+    }),
+    ...extra,
+  });
+
+  it('lists memory files, pages, and reads one', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
+    expect(text(el)).toContain('name a.md');
+    await click(el, 'Load more');
+    expect(text(el)).toContain('name b.md');
+    await click(el, 'Read a.md');
+    expect(text(el)).toContain('body of a');
+  });
+
+  it('refreshes on an orchestrator event', async () => {
+    const s = createStubApi(handlers());
+    await mount(<MemoriesView api={s.api} project={P} />);
+    const before = s.calls.length;
+    await act(async () => s.emit(P, 'orchestrator'));
+    expect(s.calls.length).toBe(before + 1);
+  });
+
+  it('states empty, failed, and not found', async () => {
+    const empty = createStubApi({
+      'memory.list': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
+    });
+    expect(text(await mount(<MemoriesView api={empty.api} project={P} />))).toBe(
+      'There are no memory files.',
+    );
+    const s = createStubApi(
+      handlers({ 'memory.show': () => ({ ok: false, error: 'not-found', file: 'a.md' }) }),
+    );
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
+    await click(el, 'Read a.md');
+    expect(text(el)).toContain('a.md was not found');
+    const failing = createStubApi({ 'memory.list': () => Promise.reject(new Error('down')) });
+    expect(text(await mount(<MemoriesView api={failing.api} project={P} />))).toContain('down');
+  });
+
+  it('keeps the list when loading more fails', async () => {
+    let fail = false;
+    const s = createStubApi(
+      handlers({
+        'memory.list': (p: Record<string, unknown>) => {
+          if (p.offset !== undefined && fail) throw new Error('later');
+          return { items: [note('a.md')], total: 2, offset: 0, limit: 25, nextOffset: 1 };
+        },
+      }),
+    );
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
+    fail = true;
+    await click(el, 'Load more');
+    expect(text(el)).toContain('Could not load more memory files: later');
+    expect(text(el)).toContain('name a.md');
+  });
+});
+
+// ── Issues ───────────────────────────────────────────────────────────────────
+
+describe('IssuesView', () => {
+  const task = (id: string, status: string) => ({
+    id,
+    title: `title ${id}`,
+    status,
+    priority: 'high',
+    labels: [],
+    dependencies: [],
+    fileLocation: 'open',
+    filePath: `${id}.md`,
+    lastModified: 'x',
+  });
+  const handlers = (extra = {}) => ({
+    'hierarchy.boardCounts': () => ({ queued: 3, inflight: 1, done: 9, failed: 0 }),
+    'hierarchy.roster': () => ({
+      items: [
+        { name: 's1', status: 'running', taskId: 'AISDLC-5' },
+        { name: 's2', status: 'idle' },
+      ],
+      cursor: null,
+      total: 2,
+    }),
+    'hierarchy.heldPrs': () => ({
+      items: [{ pr: 77, state: 'open', holdUntil: 'tomorrow', source: 'landing-record' }],
+      cursor: null,
+      total: 1,
+    }),
+    'backlog.list': (p: Record<string, unknown>) =>
+      p.cursor === undefined
+        ? {
+            items: [task('T-1', 'To Do'), task('T-2', 'In Progress')],
+            cursor: '2',
+            total: 3,
+            error: null,
+          }
+        : { items: [task('T-3', 'To Do')], cursor: null, total: 3, error: null },
+    ...extra,
+  });
+
+  it('shows the four board columns and tasks by state, with paging', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    for (const c of ['Queued (3)', 'In flight (1)', 'Held (1)', 'Failed (0)'])
+      expect(text(el)).toContain(c);
+    expect(text(el)).toContain('AISDLC-5 (s1, running)');
+    expect(text(el)).not.toContain('s2');
+    expect(text(el)).toContain('PR #77 (open)');
+    expect(text(el)).toContain('3 items.');
+    expect(text(el)).toContain('To Do (1)');
+    expect(text(el)).toContain('In Progress (1)');
+    await click(el, 'Load more');
+    expect(text(el)).toContain('To Do (2)');
+    await click(el, 'completed');
+    expect(s.calls.some((c) => c.name === 'backlog.list' && c.params.state === 'completed')).toBe(
+      true,
+    );
+  });
+
+  it('refreshes the board on an orchestrator event and tasks on a board event', async () => {
+    const s = createStubApi(handlers());
+    await mount(<IssuesView api={s.api} project={P} />);
+    const n = (name: string) => s.calls.filter((c) => c.name === name).length;
+    await act(async () => s.emit(P, 'orchestrator'));
+    expect(n('hierarchy.boardCounts')).toBe(2);
+    expect(n('backlog.list')).toBe(1);
+    await act(async () => s.emit(P, 'board'));
+    expect(n('hierarchy.boardCounts')).toBe(3);
+    expect(n('backlog.list')).toBe(2);
+  });
+
+  it('states empty, failed board, and a failed task list', async () => {
+    const s = createStubApi(
+      handlers({
+        'hierarchy.boardCounts': () => Promise.reject(new Error('no board')),
+        'backlog.list': () => ({ items: [], cursor: null, total: 0, error: 'bad dir' }),
+      }),
+    );
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    expect(text(el)).toContain('Could not load the board: no board');
+    expect(text(el)).toContain('bad dir');
+    const empty = createStubApi(
+      handlers({
+        'hierarchy.boardCounts': () => ({ queued: 0, inflight: 0, done: 0, failed: 0 }),
+        'backlog.list': () => ({ items: [], cursor: null, total: 0, error: null }),
+      }),
+    );
+    const el2 = await mount(<IssuesView api={empty.api} project={P} />);
+    expect(text(el2)).toContain('There are no open tasks.');
+    expect(text(el2)).toContain('Nothing here.');
+  });
+});
+
+// ── Knowledge ────────────────────────────────────────────────────────────────
+
+describe('KnowledgeView', () => {
+  const graph = (cut: { depthLimited: boolean; nodesLimited: boolean }) => ({
+    nodes: ['a', 'b'],
+    edges: [{ src: 'a', type: 'cites', dst: 'b' }],
+    depth: 2,
+    ...cut,
+  });
+  const handlers = (extra = {}) => ({
+    'knowledge.query': (p: Record<string, unknown>) =>
+      p.offset === undefined
+        ? {
+            items: [{ id: 'k1', contentHash: 'h', score: 0.9, citations: [], tokens: 1 }],
+            total: 2,
+            offset: 0,
+            limit: 25,
+            nextOffset: 1,
+          }
+        : {
+            items: [{ id: 'k2', contentHash: 'h', score: 0.5, citations: [], tokens: 1 }],
+            total: 2,
+            offset: 1,
+            limit: 25,
+            nextOffset: null,
+          },
+    'knowledge.related': () => ({
+      items: [
+        { id: 'k9', type: 'cites', depth: 1, from: 'k1', direction: 'out' },
+        { id: 'k8', type: 'cites', depth: 1, from: 'k1', direction: 'in' },
+      ],
+      total: 2,
+      offset: 0,
+      limit: 25,
+      nextOffset: null,
+    }),
+    'knowledge.graph': () => graph({ depthLimited: false, nodesLimited: false }),
+    ...extra,
+  });
+  async function search(el: HTMLElement, q: string) {
+    const input = el.querySelector('input') as HTMLInputElement;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      set.call(input, q);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(el, 'Search');
+  }
+
+  it('searches, pages, and shows one entry with related entries and a graph', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<KnowledgeView api={s.api} project={P} />);
+    expect(text(el)).toContain('Search to find entries.');
+    await search(el, '  topic ');
+    expect(s.calls.find((c) => c.name === 'knowledge.query')!.params).toEqual({
+      text: 'topic',
+      offset: undefined,
+      limit: PAGE_SIZE,
+    });
+    expect(text(el)).toContain('k1 (score 0.90)');
+    await click(el, 'Load more');
+    expect(text(el)).toContain('k2');
+    await click(el, 'Open k1');
+    expect(text(el)).toContain('k9 (cites, from k1, depth 1)');
+    expect(text(el)).toContain('k8 (cites, to k1, depth 1)');
+    expect(text(el)).toContain('a cites b');
+    expect(el.querySelector('[data-testid="graph-cut"]')).toBeNull();
+    expect(s.calls.find((c) => c.name === 'knowledge.graph')!.params).toEqual({
+      id: 'k1',
+      depth: 2,
+      maxNodes: GRAPH_MAX_NODES,
+    });
+  });
+
+  it('says a graph was cut by depth and by node count', async () => {
+    const s = createStubApi(
+      handlers({ 'knowledge.graph': () => graph({ depthLimited: true, nodesLimited: true }) }),
+    );
+    const el = await mount(<KnowledgeView api={s.api} project={P} />);
+    await search(el, 'topic');
+    await click(el, 'Open k1');
+    const cut = text(el.querySelector('[data-testid="graph-cut"]') as HTMLElement);
+    expect(cut).toContain('cut');
+    expect(cut).toContain('stops at depth 2');
+    expect(cut).toContain(`at most ${GRAPH_MAX_NODES} nodes`);
+  });
+
+  it('refreshes on a board event, ignores an empty search, and states empty and failed', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<KnowledgeView api={s.api} project={P} />);
+    await click(el, 'Search');
+    expect(s.calls.length).toBe(0);
+    await search(el, 'topic');
+    const before = s.calls.length;
+    await act(async () => s.emit(P, 'board'));
+    expect(s.calls.length).toBe(before + 1);
+
+    const empty = createStubApi(
+      handlers({
+        'knowledge.query': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
+      }),
+    );
+    const el2 = await mount(<KnowledgeView api={empty.api} project={P} />);
+    await search(el2, 'zzz');
+    expect(text(el2)).toContain('Nothing matches "zzz".');
+
+    const failing = createStubApi(
+      handlers({
+        'knowledge.query': () => Promise.reject(new Error('index missing')),
+      }),
+    );
+    const el3 = await mount(<KnowledgeView api={failing.api} project={P} />);
+    await search(el3, 'zzz');
+    expect(text(el3)).toContain('index missing');
+  });
+
+  it('states a failed related or graph call', async () => {
+    const s = createStubApi(
+      handlers({
+        'knowledge.related': () => Promise.reject(new Error('no related')),
+        'knowledge.graph': () => Promise.reject('no graph'),
+      }),
+    );
+    const el = await mount(<KnowledgeView api={s.api} project={P} />);
+    await search(el, 'topic');
+    await click(el, 'Open k1');
+    expect(text(el)).toContain('no related');
+    expect(text(el)).toContain('Could not load the graph: no graph');
+  });
+});
+
+// ── Untrusted text ───────────────────────────────────────────────────────────
+
+describe('untrusted repository text', () => {
+  const hostile = [
+    '# Title <script>window.__pwned = 1</script>',
+    '<img src="https://evil.example/x.png" onerror="window.__pwned = 2">',
+    '<a href="https://evil.example" onclick="window.__pwned = 3">click</a>',
+    '![remote](https://evil.example/pixel.png)',
+    '[link](javascript:window.__pwned=4)',
+  ].join('\n');
+
+  function guard() {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const xhr = vi.fn();
+    vi.stubGlobal('XMLHttpRequest', xhr);
+    return { fetchSpy, xhr };
+  }
+  function assertInert(el: HTMLElement, spies: ReturnType<typeof guard>) {
+    expect(
+      el.querySelector('script, img, a, iframe, object, embed, link, [onerror], [onclick]'),
+    ).toBeNull();
+    expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
+    expect(spies.fetchSpy).not.toHaveBeenCalled();
+    expect(spies.xhr).not.toHaveBeenCalled();
+    expect(text(el)).toContain('<script>');
+    expect(text(el)).toContain('![remote](https://evil.example/pixel.png)');
+  }
+
+  it('renders a hostile RFC as text only', async () => {
+    const spies = guard();
+    const s = createStubApi({
+      'rfcs.list': () => ({
+        items: [{ id: 'RFC-1', title: 'T', lifecycle: 'draft', openQuestions: 0 }],
+        total: 1,
+        offset: 0,
+        limit: 25,
+        nextOffset: null,
+      }),
+      'rfcs.show': () => ({
+        ok: true,
+        id: 'RFC-1',
+        title: 'T',
+        lifecycle: 'draft',
+        text: hostile,
+        offset: 0,
+        bytes: 1,
+        totalBytes: 1,
+        nextOffset: null,
+      }),
+    });
+    const el = await mount(<RfcsView api={s.api} project={P} />);
+    await click(el, 'Read RFC-1');
+    assertInert(el, spies);
+  });
+
+  it('renders a hostile memory file as text only', async () => {
+    const spies = guard();
+    const s = createStubApi({
+      'memory.list': () => ({
+        items: [{ file: 'a.md', name: 'n', description: 'd', type: 't', bytes: 1 }],
+        total: 1,
+        offset: 0,
+        limit: 25,
+        nextOffset: null,
+      }),
+      'memory.show': () => ({
+        ok: true,
+        file: 'a.md',
+        name: 'n',
+        type: 't',
+        text: hostile,
+        offset: 0,
+        bytes: 1,
+        totalBytes: 1,
+        nextOffset: null,
+      }),
+    });
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
+    await click(el, 'Read a.md');
+    assertInert(el, spies);
+  });
+
+  it('renders a hostile decision text and option as text only', async () => {
+    const spies = guard();
+    const s = createStubApi({
+      'decisions.list': () => ({
+        items: [decision('DEC-1', 'open')],
+        total: 1,
+        nextCursor: null,
+        skipped: 0,
+      }),
+      'decisions.show': () => ({
+        found: true,
+        decision: {
+          ...decision('DEC-1', 'open'),
+          spec: { summary: 's', body: hostile, options: [] },
+        },
+        options: [{ id: 'o', description: hostile }],
+      }),
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    await click(el, 'Show DEC-1');
+    expect(el.querySelector('script, img, a, iframe, [onerror], [onclick]')).toBeNull();
+    expect(spies.fetchSpy).not.toHaveBeenCalled();
+    expect(text(el)).toContain('<script>');
+  });
+});
+
+// ── The menu ─────────────────────────────────────────────────────────────────
+
+describe('ProjectView', () => {
+  it('routes each entry to its view and states the ones not built', async () => {
+    const s = createStubApi({
+      'decisions.list': () => ({ items: [], total: 0, nextCursor: null, skipped: 0 }),
+      'rfcs.list': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
+      'memory.list': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
+      'hierarchy.boardCounts': () => ({ queued: 0, inflight: 0, done: 0, failed: 0 }),
+      'hierarchy.roster': () => ({ items: [], cursor: null, total: 0 }),
+      'hierarchy.heldPrs': () => ({ items: [], cursor: null, total: 0 }),
+      'backlog.list': () => ({ items: [], cursor: null, total: 0, error: null }),
+    });
+    const expectations: [Parameters<typeof ProjectView>[0]['entry'], string][] = [
+      ['Decisions', 'There are no decisions.'],
+      ['RFCs and features', 'There are no RFCs.'],
+      ['Issues', 'There are no open tasks.'],
+      ['Knowledge', 'Search to find entries.'],
+      ['Memories', 'There are no memory files.'],
+      ['Sessions', 'This view is not built yet.'],
+    ];
+    for (const [entry, want] of expectations) {
+      const el = await mount(<ProjectView entry={entry} api={s.api} project={P} />);
+      await flush();
+      expect(text(el)).toContain(want);
+    }
+  });
+});

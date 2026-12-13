@@ -3,6 +3,9 @@ import {
   createControlClient,
   majorOf,
   type ControlClient,
+  type CallName,
+  type CallRequest,
+  type CallResponse,
   type ControlEvent,
 } from '@ai-sdlc/control-contract';
 import { openTransport, type SocketFactory } from './ws-transport.js';
@@ -76,6 +79,17 @@ async function pages<T>(
 
 type Part = keyof Counts;
 
+/** What a view needs of the service: a call and the change events. Nothing else reaches it. */
+export interface ViewApi {
+  call<N extends CallName>(
+    name: N,
+    params: CallRequest<N>,
+    project: string,
+  ): Promise<CallResponse<N>>;
+  /** Calls `listener` for every change event, after the sequence check; returns the unsubscribe. */
+  subscribeEvents(listener: (event: ControlEvent) => void): () => void;
+}
+
 /** The connection to the service and what the project list shows, kept current from events. */
 export function createServiceStore(deps: ServiceDeps) {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -83,6 +97,7 @@ export function createServiceStore(deps: ServiceDeps) {
   let snapshot: Snapshot = { status: { kind: 'connecting' }, projects: [] };
   let stopped = true;
   let client: ControlClient | null = null;
+  const eventListeners = new Set<(event: ControlEvent) => void>();
 
   function set(next: Partial<Snapshot>): void {
     snapshot = { ...snapshot, ...next };
@@ -133,6 +148,7 @@ export function createServiceStore(deps: ServiceDeps) {
   }
 
   function onEvent(c: ControlClient, event: ControlEvent, sequence: 'ok' | 'gap'): void {
+    for (const l of eventListeners) l(event);
     const known = snapshot.projects.some((p) => p.id === event.project);
     const work = !known
       ? loadProjects(c)
@@ -219,6 +235,21 @@ export function createServiceStore(deps: ServiceDeps) {
       return () => void listeners.delete(l);
     },
     getSnapshot: (): Snapshot => snapshot,
+    /** The surface the views use: calls on the live connection, and its events. */
+    api: {
+      call<N extends CallName>(
+        name: N,
+        params: CallRequest<N>,
+        project: string,
+      ): Promise<CallResponse<N>> {
+        if (client === null) return Promise.reject(new Error('Not connected to the service.'));
+        return client.call(name, params, project);
+      },
+      subscribeEvents(listener: (event: ControlEvent) => void): () => void {
+        eventListeners.add(listener);
+        return () => void eventListeners.delete(listener);
+      },
+    } satisfies ViewApi,
     /** Starts connecting; resolves when `stop` is called or the service is refused. */
     start(): Promise<void> {
       if (!stopped) return Promise.resolve();
