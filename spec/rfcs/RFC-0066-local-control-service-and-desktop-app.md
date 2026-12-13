@@ -1,8 +1,8 @@
 ---
 id: RFC-0066
 title: Local control service and desktop app, one graphical control pane over the session hierarchy
-status: Draft
-lifecycle: Draft
+status: Ready for Review
+lifecycle: Ready for Review
 author: 'Dominique Legault'
 created: 2026-12-12
 updated: 2026-12-12
@@ -19,8 +19,8 @@ deferredDocsDeadline: 2027-03-31
 
 # RFC-0066: Local control service and desktop app, one graphical control pane over the session hierarchy
 
-**Status:** Draft (v0.1, 2026-12-12). Three choices were made by the operator on 2026-12-12 and are recorded under "Operator direction"; eight Open Questions remain.
-**Lifecycle:** Draft
+**Status:** Ready for Review (v0.2, 2026-12-12): all eight Open Questions resolved by the planner through the decision rubric under DEC-0468 (DEC-0478 to DEC-0485), each with a passing evidence ledger. OQ-1: no native shell in the first version, the service serves an installable web app on loopback. OQ-2: one service per machine as an operating-system job installed by an explicit command. OQ-3: HTTP and JSON under `/v1/`, zod schemas with generated JSON Schema, one server-sent-events stream per client, a one-time link for a browser session. OQ-4: a read-only Sessions view with "open in terminal". OQ-5: a closed set of write actions, the CLI's evidence check kept, a hook rule against executor calls. OQ-6: the terminal UI and `dashboard/` are deleted, each behind its precondition. OQ-7: the open-source service provides nothing for a relay. OQ-8: the existing sender stays the only source of operating-system notices. Three choices made by the operator on 2026-12-12 are recorded under "Operator direction". Not signed off.
+**Lifecycle:** Ready for Review
 **Author:** Dominique Legault
 **Created:** 2026-12-12
 **Updated:** 2026-12-12
@@ -151,8 +151,8 @@ clients, and a relay that brokers a connection but is not in the data path.
 ## Operator direction (2026-12-12)
 
 These were answered by the operator in the planner session and are inputs to this RFC,
-not Open Questions. Each is recorded in the Decision Catalog when the Open Questions are
-walked.
+not Open Questions. They are recorded in the Decision Catalog as DEC-0486 (item 1),
+DEC-0488 (item 2) and DEC-0487 (item 3).
 
 1. **Build our own service and client; do not fork t3code.**
 2. **The desktop app is open source.** It lives in this repository.
@@ -200,7 +200,7 @@ with a cursor and a total, never an unbounded list.
 
 | Subpath | Read calls | Write calls |
 |---|---|---|
-| `./hierarchy` | roster, session status, board counts, held PRs, watchdog summary, pane tail of one session | `up`, `down`, `restart`, `hold`, `resume` |
+| `./hierarchy` | roster, session status, board counts, held PRs, watchdog summary, pane tail of one session | `up`, `down`, `restart`, `hold`, `resume`; two local launches that change no state: open a worktree in the editor, open a session in a terminal (OQ-5) |
 | `./decisions` (exists) | list (paged), show | `answer`, through the same validation as `cli-decisions answer` |
 | `./knowledge` | query, related, graph (bounded by depth and node count) | none |
 | `./backlog` | task list (paged, by state), task show | none |
@@ -220,22 +220,31 @@ One process serves every project registered on the machine.
 - **Projects.** A project is registered by its repository root. The registry is a file
   in the user's configuration directory. Registering is explicit; the service never
   scans the disk.
-- **API.** A typed contract in one package, generated to a schema, covering the seams
+- **API.** A typed contract in one package, written as zod schemas with JSON Schema
+  generated from them, served as HTTP and JSON under `/v1/` (OQ-3), covering the seams
   above. Every list is paged. Every response has a size bound, tested.
-- **Events.** One stream per project, fed by watching the board directory, the decision
+- **Events.** One server-sent-events stream per client, each event naming its project
+  and carrying a sequence number per project (OQ-3), fed by watching the board directory, the decision
   event log and the orchestrator event files. An event names what changed; the client
   re-reads through the API. The stream carries no state of its own.
 - **Writes.** The closed set in the table above. Each write records who made it (the
   local operator) through the same records the CLI writes. The service adds no write
   path that the CLI lacks.
 - **Access.** Loopback only. A client presents a token read from a file only the user
-  can read. Nothing listens on another interface in the open-source service.
-- **Lifecycle.** OQ-2.
+  can read; a browser, which cannot read a file, gets a session cookie through a one-time
+  link printed by `cli-hierarchy service open` (OQ-3). The service refuses a request whose
+  Host header is not its loopback address and a write whose Origin is not its own, and a
+  hook rule refuses calls to its write routes from an executor session (OQ-5). Nothing
+  listens on another interface in the open-source service (OQ-7).
+- **Lifecycle.** An operating-system job, one per machine, installed by an explicit
+  `cli-hierarchy service install`; `cli-hierarchy up` registers the project with an
+  installed service and never installs it (OQ-2).
 
 ### 3. The desktop app
 
 A client of the service and nothing else: it reads no files and runs no commands of its
-own.
+own. In the first version it is a web app that the service serves on loopback, opened in a
+browser or installed from the browser; it has no native shell (OQ-1).
 
 - **Project list** with, per project, the count of items waiting for a person, sessions
   running, and failures.
@@ -253,7 +262,8 @@ own.
     a button that opens it in the editor.
   - *Settings*: the project's configuration, read-only in the first version; start,
     stop and restart of the hierarchy.
-- **Notices.** OQ-8.
+- **Notices.** In-app notices only (a list and a count of waiting items) from the event
+  stream; operating-system notices stay with the existing sender (OQ-8).
 - **Drill-down.** From any failed or held item to its verdict, its escalation file, its
   log tail and its session.
 
@@ -318,12 +328,15 @@ Phases, to be turned into tasks after the Open Questions are resolved:
 
 1. Library seams: export, bound and test the read calls; split `hierarchyStatus`.
 2. Contract package and the service with read calls and the event stream, for one project.
-3. Several projects; the registry; service lifecycle (per OQ-2).
-4. Desktop app with read-only views (shell per OQ-1).
-5. Write actions: answer a decision; start, stop and restart (per OQ-5).
-6. Notices (per OQ-8) and drill-down.
-7. Disposition of `dashboard/` and the terminal UI (per OQ-6); operator runbook and
-   concept page; `doctor` check.
+3. Several projects; the registry; the `cli-hierarchy service install|remove|status`
+   job and its watchdog liveness row (per OQ-2).
+4. The web app with read-only views, served by the service (per OQ-1).
+5. Write actions: the hook rule that refuses executor calls first, then answer a
+   decision; start, stop and restart; hold and resume; the two local launches (per OQ-5).
+6. Notices: the hand-off row for a decision that reaches the operator tier, then in-app
+   notices (per OQ-8); drill-down.
+7. Disposition of the terminal UI and `dashboard/`, each behind its precondition (per
+   OQ-6); operator runbook and concept page; `doctor` check.
 
 ## Assumptions
 
@@ -351,6 +364,17 @@ operator opens it in a browser or installs it as a web app, with a small native 
 only for notices and "open in editor". Bears on signing, auto-update, bundle size, and how
 much of the client a mobile app can reuse.
 
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0478, ledger `.ai-sdlc/decisions/evidence/DEC-0478.json`):** **Option (c), narrowed: no native shell in the
+first version.** The local control service serves the web app on loopback; the operator opens
+it in a browser or installs it from the browser as a web app. Browsers treat
+`http://127.0.0.1` as a secure context, so it installs without a certificate. No native
+helper is needed: "open in editor" and "open in terminal" are calls to the service (OQ-5)
+and notices stay with the existing sender (OQ-8). The first version has no tray icon, no
+auto-update of its own and no signed installer; it is updated with `@ai-sdlc/pipeline-cli`.
+Electron and Tauri both wrap a web app, so the client built here is the one a later shell
+would host. Not decided: a native shell later and the signing account it needs, which is the
+operator's (class c).
+
 ### OQ-2: Where the service runs and who starts it
 
 Open: (a) one service per machine as an operating-system job, installed by
@@ -359,6 +383,17 @@ stopped with that project's hierarchy; (c) started by the desktop app and stoppe
 closes. Also open: its relation to the scheduler reserved as RFC-0057, and whether the
 dispatch module should read through the service instead of the CLI.
 
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0479, ledger `.ai-sdlc/decisions/evidence/DEC-0479.json`):** **Option (a), narrowed: one service per machine, an
+operating-system job installed by an explicit command.** `cli-hierarchy up` does not install
+it; when the job is installed, `up` registers the project with it, and `down` leaves both the
+job and the registration alone. This keeps the service additive and opt-in. The service runs
+no tick, sweep or reconcile, and the dispatch module keeps calling the library seams directly,
+so the control loop never depends on an optional process. The job sets a working directory
+(the user's home directory) and never uses it to find a project. The watchdog gets a liveness
+row for the service. On Linux the installer prints the command to schedule, as the existing
+installers do. Not decided: the scheduler reserved as RFC-0057, and whether a later version
+lets dispatch read through the service.
+
 ### OQ-3: Transport and contract
 
 Open: (a) HTTP with a schema and server-sent events; (b) WebSocket RPC with one typed
@@ -366,12 +401,34 @@ contract, as t3code does; (c) the Model Context Protocol, so agents and the app 
 surface. Also open: how the contract is versioned between a service and a client of
 different releases.
 
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0480, ledger `.ai-sdlc/decisions/evidence/DEC-0480.json`):** **Option (a): HTTP with JSON bodies under a versioned
+path (`/v1/`), the contract written once as zod schemas with JSON Schema generated from them,
+and server-sent events for change notices.** Two refinements over the text above. The stream
+is one per client, each event naming its project, because browsers limit server-sent-event
+connections to 6 per browser and domain when not over HTTP/2. A browser cannot read the token
+file, so `cli-hierarchy service open` prints a link carrying a one-time code, which the
+service exchanges for an HttpOnly, SameSite=Strict session cookie; the service refuses a
+request whose Host header is not its loopback address and a write whose Origin is not its
+own. Versioning: the path carries the major version, changes within `/v1/` are additive
+only, and `GET /v1/meta` returns the service and contract versions; a client refuses a
+service whose major version it does not know. Every event carries a sequence number per
+project, and a client that sees a gap re-reads. The Host, Origin and cookie rules go through
+the security reviewer on the implementing PRs. Not decided: the token's rotation period, and
+any transport for an interactive terminal.
+
 ### OQ-4: How far the Sessions view goes
 
 Open: (a) read-only: recent pane text, refreshed, plus "open in terminal"; (b) an
 interactive terminal attached to the tmux session inside the app; (c) a structured view
 built from session transcripts, not pane text. RFC-0058 forbids typing into a pane as a
 control path; (b) would let a person type, which is a different thing but needs stating.
+
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0481, ledger `.ai-sdlc/decisions/evidence/DEC-0481.json`):** **Option (a): read-only.** The view shows the roster
+with role, state and health, and the recent pane text of one session, refreshed on request
+and on a session event. A button opens that session in a terminal by running
+`cli-hierarchy attach <name>` there. The service sends no keys to any pane, so RFC-0058's
+rule is untouched. Not decided: an in-app terminal and a transcript view, both left to a
+later version.
 
 ### OQ-5: The write actions of the first version
 
@@ -381,12 +438,31 @@ creating or editing a task, closing or merging anything. Also open: whether an a
 given in the app needs the evidence ledger exactly as the CLI does, or whether the app
 shows the ledger and requires only the rationale.
 
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0482, ledger `.ai-sdlc/decisions/evidence/DEC-0482.json`):** **The proposed set, with the CLI's evidence check
+kept.** The closed set is: answer a decision; `up`, `down` and `restart` of a project's
+hierarchy; `hold` and `resume`; and two local launches that change no state (open a worktree
+in the editor, open a session in a terminal). An answer goes through the same function as
+`cli-decisions answer`, so it needs a passing evidence ledger and a rationale exactly as the
+CLI does; the app shows the ledger. Before the answer call ships, a hook rule refuses calls to
+the service's write routes from an executor session. The write routes and the hook rule go
+through the security reviewer on the implementing PRs. Not decided: PR re-entry, settings
+edits and task edits from the app.
+
 ### OQ-6: `dashboard/`, the terminal UI and the tier texts
 
 Open: (a) delete `dashboard/` and the terminal UI once the app has the views that matter;
 (b) keep `dashboard/` as the enterprise analytics surface and move it to the enterprise
 repository; (c) fold its pages into the app. Also open: the amendment to the tier table
 of RFC-0013 and the tier boundary of RFC-0060 that the operator's boundary rule implies.
+
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0483, ledger `.ai-sdlc/decisions/evidence/DEC-0483.json`):** **Option (a), in two gated steps.** The terminal UI is
+deleted once its analytics modules that other code imports have been moved out of
+`pipeline-cli/src/tui/`. `dashboard/` is deleted once the app has the views this RFC lists
+and the enterprise repository has recorded what it does with its
+`@ai-sdlc-enterprise/dashboard` package, which `dashboard/` hosts. RFC-0013 and RFC-0060 each
+get a pointer stating the operator's boundary rule; no tier row is rewritten here. Not
+decided, and the operator's: where the enterprise analytics pages live, and any change to a
+tier row or a price.
 
 ### OQ-7: What the open-source service provides for a relay
 
@@ -396,12 +472,26 @@ or tunnel can use; (c) remote access over a network the operator already has (a 
 network or SSH), documented, with no relay. The hosted relay itself is enterprise by
 operator direction and involves accounts and cost, so its design is the operator's.
 
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0484, ledger `.ai-sdlc/decisions/evidence/DEC-0484.json`):** **Option (a): nothing.** The open-source service has no
+pairing, no scoped remote sessions and no listener beyond loopback. A relay is a local client
+of the same API: an enterprise process on the machine that holds the local token and carries
+the contract outward, so it needs no extension point. Not decided here: the relay, pairing,
+accounts, push delivery and the mobile app.
+
 ### OQ-8: Notices
 
 Open: (a) the app takes over desktop notices from `osascript` and `notify-send` when it
 is running, and the existing path stays as the fallback; (b) both always fire; (c) the
 service owns all notices and the watchdog channel calls it. RFC-0064 OQ-3 requires that a
 notice about the planner does not depend on the planner; the same holds for the service.
+
+**Resolution (2026-12-12, full rubric, planner under DEC-0468; DEC-0485, ledger `.ai-sdlc/decisions/evidence/DEC-0485.json`):** **Option (b), narrowed.** The existing sender stays the
+only source of operating-system notices and never depends on the app or the service. The app
+shows its own in-app notices (a list and a count of waiting items) from the event stream and
+sends no operating-system notice in the first version. One gap is closed first: a decision
+that reaches the operator tier sends no notice today, so a hand-off row is added for it on the
+watchdog channel. Not decided: a notice that opens the item, and notices on a phone
+(enterprise).
 
 ## Sign-Off
 
@@ -416,6 +506,10 @@ notice about the planner does not depend on the planner; the same holds for the 
 
 - 2026-12-12: Draft v0.1 from the operator's direction and two read-only investigations.
   Operator direction recorded: build our own, desktop app open source, relay enterprise.
+- 2026-12-12: v0.2, Ready for Review. All eight Open Questions resolved by the planner
+  through the decision rubric under DEC-0468 (DEC-0478 to DEC-0485), each with a passing
+  evidence ledger; the Proposal and the Implementation Plan are brought in line with them.
+  The three items of operator direction are recorded as DEC-0486, DEC-0488 and DEC-0487. Not signed off.
 
 ## References
 

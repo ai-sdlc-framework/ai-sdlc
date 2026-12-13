@@ -73,6 +73,11 @@ cache; the multi-machine fleet registry; the subscription burn pacer; regional s
 the observability dashboard. Whether the full walkthrough happens in the enterprise repo
 is itself part of OQ-1 and OQ-6 framing.
 
+> **See also RFC-0066 (2026-12-12).** The operator's boundary rule (DEC-0487): a feature is
+> enterprise when it is collaborative across a team, or when it needs server-side resources
+> that cost money. Under it the single-operator local desktop app of RFC-0066 is open source
+> (DEC-0488). The scope lists above are not changed by RFC-0066 (DEC-0483).
+
 ### Three layers
 
 1. **Layer 1, issue state**: state lives with the issue, inside the ticket-system adapter, so it is shared by construction across machines and developers. The scheduler is agnostic to the tracker.

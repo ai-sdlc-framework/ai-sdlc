@@ -941,6 +941,12 @@ This ensures the Community edition is genuinely useful for teams that already ha
 | SIEM audit export | — | — | ✅ |
 | Compliance reporting | — | — | ✅ |
 
+> **See also RFC-0066 (2026-12-12).** The operator's boundary rule (DEC-0487): a feature is
+> enterprise when it is collaborative across a team, or when it needs server-side resources
+> that cost money. Under it the single-operator local desktop app of RFC-0066 is open source
+> (DEC-0488). No row of this table is changed by RFC-0066 (DEC-0483); the "Web dashboard" row
+> describes the team dashboard with trends and reports.
+
 ### SDK Roles in the Orchestrator Model
 
 The SDKs serve concrete purposes in this architecture:
