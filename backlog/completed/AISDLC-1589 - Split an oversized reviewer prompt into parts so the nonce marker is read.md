@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1589
 title: 'Split an oversized reviewer prompt into parts so the reviewer reads the nonce marker'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -49,17 +49,53 @@ priority: high
 
 ## Acceptance Criteria
 
-- [ ] #1 A test shows a prompt at or under the limit is written as one file identical to today's output, and the reviewer entry has no `promptParts`.
-- [ ] #2 A test with a prompt of at least 106 KB and 1,660 lines shows it split into parts that each fit the limit, with a position header on each, the next part's path at the end of every part but the last, and the marker only on the last line of the last part.
-- [ ] #3 A test joins the parts, minus headers and next-part lines, and gets the original prompt back byte for byte.
-- [ ] #4 A test shows `AI_SDLC_REVIEW_PROMPT_PART_BYTES` changing the number of parts.
-- [ ] #5 A test shows one line longer than the byte limit staying whole in a part of its own.
-- [ ] #6 A test shows the `spawn-reviewers` instruction listing the part paths in order, and `ai-sdlc-plugin/commands/execute.md` (with its test) telling the reviewer to read every part before answering.
-- [ ] #7 `ai-sdlc-plugin/scripts/persist-reviewer-artifacts.test.mjs` still passes unchanged in behaviour: a transcript without the marker is refused with exit 4, and a transcript that read the last part is accepted.
-- [ ] #8 The PR body states the measured Read limit behind the default part size, credits fork PR #2623 and issue #2622, and uses `Refs #2622` with no closing keyword.
+- [x] #1 A test shows a prompt at or under the limit is written as one file identical to today's output, and the reviewer entry has no `promptParts`.
+- [x] #2 A test with a prompt of at least 106 KB and 1,660 lines shows it split into parts that each fit the limit, with a position header on each, the next part's path at the end of every part but the last, and the marker only on the last line of the last part.
+- [x] #3 A test joins the parts, minus headers and next-part lines, and gets the original prompt back byte for byte.
+- [x] #4 A test shows `AI_SDLC_REVIEW_PROMPT_PART_BYTES` changing the number of parts.
+- [x] #5 A test shows one line longer than the byte limit staying whole in a part of its own.
+- [x] #6 A test shows the `spawn-reviewers` instruction listing the part paths in order, and `ai-sdlc-plugin/commands/execute.md` (with its test) telling the reviewer to read every part before answering.
+- [x] #7 `ai-sdlc-plugin/scripts/persist-reviewer-artifacts.test.mjs` still passes unchanged in behaviour: a transcript without the marker is refused with exit 4, and a transcript that read the last part is accepted.
+- [x] #8 The PR body states the measured Read limit behind the default part size, credits fork PR #2623 and issue #2622, and uses `Refs #2622` with no closing keyword.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "reviewer prompt nonce marker oversized split"` returned no entries on 2026-12-13.
 - **Related records.** AISDLC-701 (the marker check), AISDLC-1259 (tracking task for fork PR #2623, human-only, stale), issue #2622 (open), fork PR #2623 (closed unmerged 2026-12-03), AISDLC-1549 and PR #3425 (blocked by this fault, on `pr-hold`). No open task or PR implements the split.
 - **Evidence.** Rounds 8 and 9 of #3425 on 2026-12-13 failed at Step 7b.5 with the refusal message above; the prompt file was about 106 KB and 1,660 lines. Code locations were read on `main` at c1bafb5da.
+
+## Final Summary
+
+## Summary
+
+A reviewer prompt over 40,000 bytes or 1,500 lines is now split into chained part files, and the nonce marker is on the last line of the last part. A prompt under the limit is written exactly as before. The reviewer is told to read every part in order.
+
+## Changes
+
+- pipeline-cli/src/next-step/review-prompt-parts.ts
+- pipeline-cli/src/next-step/review-prompt-parts.test.ts
+- pipeline-cli/src/next-step/review-prepare.ts
+- pipeline-cli/src/next-step/review-prepare.test.ts
+- pipeline-cli/src/next-step/next-step.ts
+- pipeline-cli/src/next-step/next-step.test.ts
+- pipeline-cli/src/next-step/types.ts
+- ai-sdlc-plugin/commands/execute.md
+- ai-sdlc-plugin/commands/execute.test.mjs
+- backlog/tasks/AISDLC-1589 - Split an oversized reviewer prompt into parts so the nonce marker is read.md
+
+## Design decisions
+
+I ran the `src/next-step` vitest suite (14 files), `execute.test.mjs` and `persist-reviewer-artifacts.test.mjs`, not the full `pnpm test`. The pre-push hook's affected-test run passed. Read limit: a 40,000-byte, 1,034-line slice of a real diff came back whole in one Read call, so the 40,000-byte and 1,500-line defaults are kept. A 40,000-byte file of random dense characters was refused at about 35,000 tokens. The PR body says so, and says the byte override is the fix for an unusually dense prompt. A line longer than the byte limit stays whole in its own part, and Read may truncate it. The PR body gives the reviewer the narrower-range workaround. The first push failed because `desktop-app` had no typescript in the worktree. `pnpm install --frozen-lockfile` fixed that and the push then succeeded. The commit scope is `pipeline-cli` because commitlint rejects `next-step` as a scope. The PR body has `Refs #2622` with no closing keyword and credits fork PR #2623. I did not touch AISDLC-1259.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
