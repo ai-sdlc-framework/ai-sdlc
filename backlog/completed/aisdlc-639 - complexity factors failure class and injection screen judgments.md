@@ -1,7 +1,8 @@
 ---
 id: AISDLC-639
 title: >-
-  RFC-0049 Group C: complexity.factors, failure.class and triage.injection-screen judgments (tighten-only)
+  RFC-0049 Group C: complexity.factors, failure.class and
+  triage.injection-screen judgments (tighten-only)
 status: Done
 assignee: []
 created_date: '2026-09-30'
@@ -17,11 +18,18 @@ references:
   - spec/rfcs/RFC-0049-system-one-judgment-layer.md
   - reference/src/policy/complexity.ts
   - orchestrator/src/admission-score.ts
-  - pipeline-cli/src/tui/analytics/quality-classifier.ts
   - orchestrator/src/triage.ts
   - orchestrator/src/runners/security-triage.ts
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2026-12-13'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/tui/analytics/quality-classifier.ts
+    resolution: flagged
+drift_checked: '2026-12-13'
 ---
 
 ## Description

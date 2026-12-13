@@ -1,6 +1,6 @@
 ---
 id: AISDLC-1314
-title: 'Shipped commands and config files have a reference page'
+title: Shipped commands and config files have a reference page
 status: Done
 assignee: []
 created_date: '2026-11-18'
@@ -18,7 +18,6 @@ references:
   - pipeline-cli/src/capture/capture-lifecycle.ts
   - pipeline-cli/src/cli/compliance-audit.ts
   - pipeline-cli/src/cli/quality.ts
-  - pipeline-cli/src/tui/analytics/quality-monitoring-config.ts
   - orchestrator/src/sa-scoring/revision-proposal-config.ts
   - orchestrator/src/cli/commands/init-templates.ts
   - spec/schemas/capture-record.v1.schema.json
@@ -29,7 +28,20 @@ references:
   - docs/operations/kpi.md
 priority: medium
 dispatchable: true
-dispatchableReason: 'Operator order of 2026-11-18: "file those docs tasks", after the planner''s audit of completed RFCs against the published documentation. On `main` at b56cecaee each of the four commands prints its help (`node pipeline-cli/bin/cli-<name>.mjs --help`, run 2026-11-18), and a search of `docs/` found no published page that names them or their config files.'
+dispatchableReason: >-
+  Operator order of 2026-11-18: "file those docs tasks", after the planner's
+  audit of completed RFCs against the published documentation. On `main` at
+  b56cecaee each of the four commands prints its help (`node
+  pipeline-cli/bin/cli-<name>.mjs --help`, run 2026-11-18), and a search of
+  `docs/` found no published page that names them or their config files.
+drift_log:
+  - date: '2026-12-13'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/tui/analytics/quality-monitoring-config.ts
+    resolution: flagged
+drift_checked: '2026-12-13'
 ---
 
 ## Description

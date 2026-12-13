@@ -1,6 +1,8 @@
 ---
 id: AISDLC-375
-title: 'test(pipeline-cli): bisect which quality-* test file causes Coverage hang from AISDLC-302'
+title: >-
+  test(pipeline-cli): bisect which quality-* test file causes Coverage hang from
+  AISDLC-302
 status: Done
 assignee: []
 created_date: '2026-05-19'
@@ -11,14 +13,31 @@ labels:
 dependencies: []
 priority: medium
 references:
-  - pipeline-cli/src/tui/analytics/quality-classifier.test.ts
-  - pipeline-cli/src/tui/analytics/quality-metrics.test.ts
   - pipeline-cli/src/tui/analytics/quality-router.test.ts
-  - pipeline-cli/src/tui/analytics/quality-reader.test.ts
   - pipeline-cli/src/tui/analytics/determinism-detector.test.ts
   - pipeline-cli/src/cli/quality-corpus.test.ts
   - pipeline-cli/vitest.config.ts
   - .github/workflows/flaky-tests.yml
+drift_log:
+  - date: '2026-12-13'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/tui/analytics/quality-classifier.test.ts
+    resolution: flagged
+  - date: '2026-12-13'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/tui/analytics/quality-metrics.test.ts
+    resolution: flagged
+  - date: '2026-12-13'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/tui/analytics/quality-reader.test.ts
+    resolution: flagged
+drift_checked: '2026-12-13'
 ---
 
 ## Problem
