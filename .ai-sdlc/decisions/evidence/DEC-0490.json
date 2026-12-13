@@ -1,0 +1,286 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0066#OQ-1",
+  "draftSha256": "5401f39d5d4b25f0076a60940c6e3e0f4d0a697c66d8aa9039b6ea6631ddb87c",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T22:40:32.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 records the operator's direction on 2026-12-12 for a desktop app as the control pane",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 30,
+        "quote": "desktop app, with a partner mobile app later, as the control pane of ai-sdlc"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-1 lists (a) Electron, (b) Tauri, (c) no shell with a web app served by the service",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 362,
+        "quote": "Open: (a) Electron; (b) Tauri; (c) no shell: the service serves a web app and the"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0066 Alternative 5 rules out extending the VS Code extension (VS Code users only, no path to mobile)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 323,
+        "quote": "has no path to mobile."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0066 Sign-Off table has a Design row with no owner name",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 503,
+        "quote": "| Design | | pending | |"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 operator named t3code as inspiration",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 35,
+        "quote": "The operator named `pingdotgg/t3code` as inspiration."
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 defers notices to OQ-8 and the existing sender uses osascript or notify-send, independent of the app",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 71,
+        "quote": "Desktop notices through `osascript` or `notify-send`"
+      }
+    },
+    {
+      "id": "f6b",
+      "kind": "fact",
+      "claim": "Existing desktop notice code runs osascript (not dependent on the app)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall-notice.ts",
+        "line": 72,
+        "quote": "return run('osascript', ["
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "React ^19.3.0 is in dashboard/package.json",
+      "status": "checked",
+      "source": {
+        "file": "dashboard/package.json",
+        "line": 18,
+        "quote": "\"react\": \"^19.3.0\""
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Vite ^8.4.1 is a devDependency of pipeline-cli",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 195,
+        "quote": "\"vite\": \"^8.4.1\""
+      }
+    },
+    {
+      "id": "f8b",
+      "kind": "fact",
+      "claim": "Vitest declares vite as a non-optional peer, so the Vite devDependency is the Vitest peer",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/node_modules/vitest/package.json",
+        "line": 129,
+        "quote": "\"vite\": \"^6.4.0 || ^7.0.0 || ^8.0.0\""
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "No Vite config exists (no Vite app yet); no Cargo.toml or tauri.conf.json; no electron or tauri entry in pnpm-lock.yaml",
+      "status": "checked",
+      "source": {
+        "command": "find . -name 'vite.config*' -not -path '*/node_modules/*'; find . -name Cargo.toml -not -path '*/node_modules/*'; find . -name tauri.conf.json -not -path '*/node_modules/*'; grep -c -i -E 'electron|tauri' pnpm-lock.yaml",
+        "output": "no vite.config, Cargo.toml or tauri.conf.json found; lock grep count: 0",
+        "ranAt": "2026-12-12T22:40:32.000Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "No source file under pipeline-cli/src or orchestrator/src serves static web-app files from a local service (no static-serve helper or html route)",
+      "status": "checked",
+      "source": {
+        "command": "grep -rIl -i -E 'express\\.static|serveStatic|sendFile|text/html' pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks",
+        "output": "only pipeline-cli/src/pipeline/sandbox-runner.ts, whose matches are the syscall names 'sendfile' and 'sendfile64' (lines 812, 995), not a route; the only HTTP listeners are inference-proxy.ts and webhook.ts, neither serving a web app",
+        "ranAt": "2026-12-12T22:50:00.000Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Apple Developer Program costs 99 USD per membership year",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.apple.com/programs/whats-included/",
+        "readAt": "2026-12-12T22:40:32.000Z",
+        "quote": "The Apple Developer Program is 99 USD per membership year, or in local currency where available."
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Documents delivered from a loopback address are secure contexts (127.0.0.0/8 potentially trustworthy)",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts",
+        "readAt": "2026-12-12T22:40:32.000Z",
+        "quote": "Documents are secure contexts when their resources are delivered over an HTTPS connection, or are delivered from a loopback (local) address."
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "Existing project dashboard with React",
+      "status": "checked",
+      "what": "dashboard/package.json (React ^19.3.0)",
+      "exists": {
+        "path": "dashboard/package.json"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "pipeline-cli package, updated via @ai-sdlc/pipeline-cli",
+      "status": "checked",
+      "what": "pipeline-cli/package.json",
+      "exists": {
+        "path": "pipeline-cli/package.json"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "RFC-0066 exists",
+      "status": "checked",
+      "what": "RFC-0066",
+      "exists": {
+        "path": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "An installed web app is enough of a desktop app for the operator; the operator was offered Electron or Tauri twice on 2026-12-12 and named neither",
+      "status": "checked",
+      "restsOn": ["f1", "f2", "f5"],
+      "falsifiedBy": "The operator asking for a native window, tray icon or installer."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A browser tab is easy to lose and cannot show a tray badge; the silent failure is mitigated by the existing notice and a waiting-item count",
+      "status": "checked",
+      "restsOn": ["f6", "f6b"],
+      "falsifiedBy": "The operator missing waiting items despite the existing notice."
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Developer ID certificates for new apps need Apple Developer Program membership",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.apple.com/help/account/certificates/create-developer-id-certificates/",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "once your Developer ID certificate expires, you must be an Apple Developer Program member to get new Developer ID certificates to sign updates and new applications."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "A web app is installable from localhost or 127.0.0.1 without HTTPS",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "it must be served using the `https` protocol, or from a local development environment using `localhost` or `127.0.0.1`"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "Electron: a distributed app should be code signed, and the first step is enrolling in the Apple Developer Program (annual fee)",
+      "status": "checked",
+      "source": {
+        "url": "https://www.electronjs.org/docs/latest/tutorial/code-signing",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "If you are building an Electron app that you intend to package and distribute, it should be code signed."
+      }
+    },
+    {
+      "id": "f15b",
+      "kind": "fact",
+      "claim": "Electron code signing prerequisite: paid Apple Developer Program enrollment",
+      "status": "checked",
+      "source": {
+        "url": "https://www.electronjs.org/docs/latest/tutorial/code-signing",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "Enroll in the Apple Developer Program (requires an annual fee)."
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "Electron auto-update needs an update server or feed",
+      "status": "checked",
+      "source": {
+        "url": "https://www.electronjs.org/docs/latest/tutorial/updates",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "it may be necessary to run your own update server."
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "Tauri requires Rust for development",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/start/prerequisites/",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "Tauri is built with Rust and requires it for development."
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "Tauri uses the OS web view and a Rust-compiled binary",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/concept/architecture/",
+        "readAt": "2026-12-12T22:50:00.000Z",
+        "quote": "They are very small because they use the OS’s webview."
+      }
+    }
+  ]
+}
