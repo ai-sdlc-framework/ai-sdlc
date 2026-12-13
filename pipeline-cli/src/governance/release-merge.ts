@@ -97,6 +97,7 @@ const NODE_PACKAGE_DIRS = [
   'mcp-advisor',
   'pipeline-cli',
   'ai-sdlc-plugin/mcp-server',
+  'desktop-app',
 ];
 const CHANGELOG_DIRS = [
   '',
@@ -109,6 +110,7 @@ const CHANGELOG_DIRS = [
   'sdk-python',
   'sdk-go',
   'ai-sdlc-plugin',
+  'desktop-app',
 ];
 
 /**
@@ -129,6 +131,7 @@ export const RELEASE_FILE_ALLOWLIST: ReadonlySet<string> = new Set([
   '.claude-plugin/marketplace.json',
   'ai-sdlc-plugin/plugin.json',
   'ai-sdlc-plugin/.claude-plugin/plugin.json',
+  'desktop-app/src-tauri/tauri.conf.json',
 ]);
 
 export function isReleaseArtifactPath(path: string): boolean {
@@ -384,7 +387,8 @@ function mutableValueRule(file: string, path: Array<string | number>): RegExp | 
     if (key === 'runtimeDependencies.@ai-sdlc/pipeline-cli') return PIN;
     return null;
   }
-  if (file.endsWith('/package.json')) return key === 'version' ? SEMVER : null;
+  if (file.endsWith('/package.json') || file === 'desktop-app/src-tauri/tauri.conf.json')
+    return key === 'version' ? SEMVER : null;
   return null; // release-please-config.json: nothing may change
 }
 

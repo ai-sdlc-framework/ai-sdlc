@@ -29,6 +29,12 @@ on:
         description: 'Run the npm publish job even when release-please created no new release (recovery for a failed publish).'
         type: boolean
         default: false
+      # AISDLC-1590 recovery: rebuild and re-attach the desktop bundles for an
+      # existing `desktop-app-v<version>` tag, as force_publish does for npm.
+      desktop_app_tag:
+        description: 'Rebuild and re-attach the desktop app bundles for this existing tag (for example desktop-app-v0.1.0). Leave empty to skip.'
+        type: string
+        default: ''
 
 concurrency:
   group: release-${{ github.ref }}
@@ -55,6 +61,8 @@ jobs:
       conformance-runner--release_created: ${{ steps.release.outputs['conformance/runner--release_created'] }}
       sdk-python--release_created: ${{ steps.release.outputs['sdk-python--release_created'] }}
       sdk-python--tag_name: ${{ steps.release.outputs['sdk-python--tag_name'] }}
+      desktop-app--release_created: ${{ steps.release.outputs['desktop-app--release_created'] }}
+      desktop-app--tag_name: ${{ steps.release.outputs['desktop-app--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
@@ -294,6 +302,145 @@ jobs:
           if [ -n "$PR_NUMBER" ]; then
             node pipeline-cli/bin/cli-merge-if-eligible.mjs "$PR_NUMBER" --source-kind release --arm \
               || echo "::warning::Could not arm envelope PR #${PR_NUMBER}; it waits for an operator."
+          fi
+
+  # ── AISDLC-1590: unsigned desktop app bundles on the desktop-app release ──
+  # Three jobs: resolve the tag, build one bundle set per platform with a
+  # read-only token, and attach them from the only job that holds
+  # contents: write. Runs only for this repository on push to main or
+  # workflow_dispatch (never pull_request) and reads no signing secret: the
+  # macOS app is ad-hoc signed (signingIdentity "-") and not notarized.
+  desktop-release:
+    name: Resolve desktop app release tag
+    needs: release-please
+    if: |
+      github.repository == 'ai-sdlc-framework/ai-sdlc' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      (needs.release-please.outputs['desktop-app--release_created'] == 'true' ||
+        (github.event_name == 'workflow_dispatch' && inputs.desktop_app_tag != ''))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Resolve and validate the tag
+        id: tag
+        env:
+          CREATED_TAG: ${{ needs.release-please.outputs['desktop-app--tag_name'] }}
+          INPUT_TAG: ${{ inputs.desktop_app_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$CREATED_TAG}"
+          if ! printf '%s' "$TAG" | grep -Eq '^desktop-app-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::'$TAG' is not a desktop-app-v<version> tag"
+            exit 1
+          fi
+          gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .tag_name >/dev/null
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  desktop-bundle:
+    name: Desktop bundle (${{ matrix.name }})
+    needs: desktop-release
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Apple Silicon
+            os: macos-latest
+            bundles: dmg
+            artifact: desktop-macos-aarch64
+            paths: desktop-app/src-tauri/target/release/bundle/dmg/*.dmg
+          - name: macOS Intel
+            os: macos-15-intel
+            bundles: dmg
+            artifact: desktop-macos-x64
+            paths: desktop-app/src-tauri/target/release/bundle/dmg/*.dmg
+          - name: Windows
+            os: windows-latest
+            bundles: nsis
+            artifact: desktop-windows-x64
+            paths: desktop-app/src-tauri/target/release/bundle/nsis/*.exe
+          - name: Linux
+            os: ubuntu-22.04
+            bundles: appimage,deb
+            artifact: desktop-linux-x64
+            paths: |
+              desktop-app/src-tauri/target/release/bundle/appimage/*.AppImage
+              desktop-app/src-tauri/target/release/bundle/deb/*.deb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.desktop-release.outputs.tag }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install the Linux system libraries Tauri needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Install the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: pnpm install --frozen-lockfile
+      - name: Build the control contract the client imports
+        run: pnpm --filter @ai-sdlc/control-contract build
+      - name: Build the bundles
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+        run: pnpm --filter @ai-sdlc/desktop-app tauri build --bundles "$BUNDLES"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
+          if-no-files-found: error
+
+  desktop-publish:
+    name: Attach desktop bundles to the release
+    needs: [desktop-release, desktop-bundle]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload release assets and edit the release body, nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.desktop-release.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: bundles
+      - name: Checksum and attach the bundles
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.desktop-release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir upload
+          find bundles -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) -exec cp {} upload/ \;
+          [ "$(ls upload | wc -l)" -eq 5 ] || { echo "::error::expected 5 bundles (2 dmg, exe, AppImage, deb)"; ls upload; exit 1; }
+          (cd upload && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          gh release upload "$TAG" upload/* --clobber --repo "$GITHUB_REPOSITORY"
+          # Install notes once (idempotent on a re-run); never the Latest flag.
+          gh release view "$TAG" --json body --jq .body --repo "$GITHUB_REPOSITORY" > body.md
+          if ! grep -q 'desktop-install-notes' body.md; then
+            { cat body.md; echo; cat desktop-app/RELEASE_NOTES.md; } > body.new.md
+            gh release edit "$TAG" --notes-file body.new.md --latest=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release edit "$TAG" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
 
   publish-pypi:

@@ -49,6 +49,13 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(csp).not.toMatch(/'unsafe-eval'|\*(?!:)/);
   });
 
+  it('the bundle is ad-hoc signed on macOS and configures no notarization (AISDLC-1590)', () => {
+    const { bundle } = json('tauri.conf.json');
+    expect(bundle.active).toBe(true);
+    expect(bundle.macOS.signingIdentity).toBe('-');
+    expect(JSON.stringify(bundle)).not.toMatch(/notar|providerShortName/i);
+  });
+
   it('the crate depends on tauri alone: no plugin', () => {
     const cargo = read('Cargo.toml');
     expect(cargo).not.toMatch(/tauri-plugin/);

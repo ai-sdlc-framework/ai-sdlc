@@ -89,6 +89,19 @@
       "release-type": "node",
       "component": "pipeline-cli"
     },
+    "desktop-app": {
+      "release-type": "node",
+      "component": "desktop-app",
+      "include-component-in-tag": true,
+      "make-latest": false,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "src-tauri/tauri.conf.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
     "sdk-python": {
       "release-type": "python",
       "component": "sdk-python",

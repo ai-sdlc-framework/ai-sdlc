@@ -36,3 +36,9 @@ pnpm --filter @ai-sdlc/desktop-app tauri:build
 ```
 
 A development build is unsigned; signing is AISDLC-1573. The terminal, writes, a tray icon and an update feed are out of scope for this version.
+
+## Download an unsigned build
+
+Each `desktop-app-v<version>` GitHub release carries bundles built by `release.yml`: a macOS `.dmg` for Apple Silicon (`aarch64`) and one for Intel (`x64`), a Windows NSIS `.exe`, a Linux `.AppImage` and `.deb`, and `SHA256SUMS.txt`. The release is never marked Latest (the plugin release keeps that flag). The macOS app is ad-hoc signed (`bundle.macOS.signingIdentity` is `-`, [Tauri: ad-hoc signing](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing)) and not notarized; no signing secret is read. Update feeds and a tray icon are out of scope. To rebuild the bundles for an existing tag, run the Release workflow with `desktop_app_tag` set to that tag.
+
+The first-run steps for an unsigned app on each platform, with their sources, are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); the release workflow appends that file to the release body. In short: macOS needs System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine /Applications/AI-SDLC.app`); Windows SmartScreen needs More info, Run anyway; a Linux AppImage needs `chmod +x`. All of them need the control service installed first with `cli-hierarchy service install`. For a user without a repository checkout that works once the control packages are on npm (AISDLC-1574); this release does not wait for that.
