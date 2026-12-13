@@ -16,3 +16,6 @@ dashboard/tsconfig.json
 # Per-event decision files are named by a hash of their exact text (AISDLC-719); reformatting one
 # would make the reader treat it as forged and drop the decision.
 .ai-sdlc/_decisions/events/
+
+# Impeccable design context, committed byte for byte from its interview (AISDLC-1602)
+desktop-app/.impeccable/
