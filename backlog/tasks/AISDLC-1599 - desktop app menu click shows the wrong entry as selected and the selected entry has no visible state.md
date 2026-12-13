@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1599
 title: 'fix(desktop-app): a menu click shows the wrong entry as selected and the selected entry has no visible state'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
