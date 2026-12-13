@@ -624,7 +624,7 @@ describe('token accounting', () => {
         sinks: [{ record: (r) => void recs.push(r) }],
       },
     );
-    expect(out).toEqual({ kind: 'abstain', reason: 'provider-error' });
+    expect(out).toEqual({ kind: 'abstain', reason: 'answer-mismatch' });
     expect(recs[0].called).toBe(true);
     expect(recs[0].inputTokens).toBe(2000);
     expect(recs[0].costUsd).toBeCloseTo((2000 * 0.042) / 1e6, 12);
