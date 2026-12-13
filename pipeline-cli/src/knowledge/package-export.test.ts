@@ -17,6 +17,11 @@ const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf-8')) as 
 
 const RUNTIME_NAMES = [
   'KnowledgeBackendError',
+  'MAX_GRAPH_DEPTH',
+  'MAX_GRAPH_NODES',
+  'knowledgeGraph',
+  'knowledgeQuery',
+  'knowledgeRelated',
   'openKnowledgeStore',
   'registerKnowledgeBackend',
   'WRITE_KINDS',
