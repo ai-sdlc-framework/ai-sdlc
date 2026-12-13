@@ -8,23 +8,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { load } from 'js-yaml';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf-8');
 const json = (p) => JSON.parse(read(p));
-const workflowPath = join(ROOT, '.github', 'workflows', 'release.yml');
-const workflow = JSON.parse(
-  execFileSync(
-    'python3',
-    [
-      '-c',
-      'import sys, yaml, json; print(json.dumps(yaml.safe_load(open(sys.argv[1]))))',
-      workflowPath,
-    ],
-    { encoding: 'utf-8' },
-  ),
-);
+const workflow = load(read('.github/workflows/release.yml'));
 const raw = read('.github/workflows/release.yml');
 const jobs = ['desktop-release', 'desktop-bundle', 'desktop-publish'];
 
@@ -123,7 +112,9 @@ describe('macOS ad-hoc signature, no notarization', () => {
 
   it('configures no notarization or provider', () => {
     assert.doesNotMatch(JSON.stringify(conf), /notar|providerShortName|APPLE_/i);
-    assert.doesNotMatch(raw.split('desktop-release:')[1].split('publish-pypi:')[0], /notar/i);
+    for (const name of jobs) {
+      assert.doesNotMatch(JSON.stringify(workflow.jobs[name]), /notar/i);
+    }
   });
 });
 

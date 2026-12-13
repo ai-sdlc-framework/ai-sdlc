@@ -454,6 +454,8 @@ jobs:
           pnpm --filter @ai-sdlc/desktop-app tauri build --bundles dmg
           B=desktop-app/src-tauri/target/release/bundle
           ls -l "$B"/dmg/*.dmg
+          # AC6 evidence: artifact names and sizes land in the job summary.
+          { echo "### Desktop bundle (macOS)"; for f in "$B"/dmg/*.dmg; do echo "- $(basename "$f"): $(stat -f%z "$f") bytes"; done; } >> "$GITHUB_STEP_SUMMARY"
           # Tauri removes the .app after bundling the dmg, so mount the dmg and verify the app in it.
           MNT="$(mktemp -d)"
           hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$B"/dmg/*.dmg

@@ -431,7 +431,7 @@ jobs:
           set -euo pipefail
           mkdir upload
           find bundles -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) -exec cp {} upload/ \;
-          [ "$(ls upload | wc -l)" -ge 5 ] || { echo "::error::expected 5 bundles (2 dmg, exe, AppImage, deb)"; ls upload; exit 1; }
+          [ "$(ls upload | wc -l)" -eq 5 ] || { echo "::error::expected 5 bundles (2 dmg, exe, AppImage, deb)"; ls upload; exit 1; }
           (cd upload && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release upload "$TAG" upload/* --clobber --repo "$GITHUB_REPOSITORY"
           # Install notes once (idempotent on a re-run); never the Latest flag.
