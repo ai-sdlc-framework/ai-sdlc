@@ -115,7 +115,12 @@ describe('judgmentLiveness (AISDLC-1442)', () => {
     rec({ ts, latencyMs: 154, outcome: { kind: 'abstain', reason: 'shadow' } });
   const hit = (ts: string) => rec({ ts, cacheHit: true, latencyMs: 0 });
   const err = (ts: string) =>
-    rec({ ts, latencyMs: 40, outcome: { kind: 'abstain', reason: 'provider-error' } });
+    rec({
+      ts,
+      latencyMs: 40,
+      outcome: { kind: 'abstain', reason: 'provider-error' },
+      errorKind: 'network',
+    });
 
   it('stays live for a cache hit after a provider call (AISDLC-1553)', () => {
     writeLog('2026-11-26', [
@@ -134,22 +139,23 @@ describe('judgmentLiveness (AISDLC-1442)', () => {
       call('2026-11-26T10:00:00Z'),
       hit('2026-11-26T10:10:00Z'),
       err('2026-11-26T10:20:00Z'),
+      err('2026-11-26T10:21:00Z'),
+      err('2026-11-26T10:22:00Z'),
     ]);
-    expect(judgmentLiveness(dir, NOW)).toEqual({
+    const down = {
       state: 'down',
       since: '2026-11-26T10:20:00Z',
-      reason: 'provider-error',
-    });
+      reason: 'network (3 consecutive, last success 2026-11-26T10:00:00Z)',
+    };
+    expect(judgmentLiveness(dir, NOW)).toEqual(down);
     writeLog('2026-11-26', [
       call('2026-11-26T10:00:00Z'),
       err('2026-11-26T10:20:00Z'),
-      hit('2026-11-26T10:30:00Z'),
+      hit('2026-11-26T10:21:00Z'),
+      err('2026-11-26T10:22:00Z'),
+      err('2026-11-26T10:23:00Z'),
     ]);
-    expect(judgmentLiveness(dir, NOW)).toEqual({
-      state: 'down',
-      since: '2026-11-26T10:20:00Z',
-      reason: 'provider-error',
-    });
+    expect(judgmentLiveness(dir, NOW)).toEqual(down);
   });
 
   it('skips a config record between the call and the failing record for since', () => {
@@ -157,6 +163,8 @@ describe('judgmentLiveness (AISDLC-1442)', () => {
       call('2026-11-26T10:00:00Z'),
       configAct('2026-11-26T10:10:00Z'),
       err('2026-11-26T10:20:00Z'),
+      err('2026-11-26T10:21:00Z'),
+      err('2026-11-26T10:22:00Z'),
     ]);
     expect(judgmentLiveness(dir, NOW)).toMatchObject({ since: '2026-11-26T10:20:00Z' });
   });
@@ -200,5 +208,80 @@ describe('judgmentLiveness (AISDLC-1442)', () => {
     expect(formatStatus(result, NOW.getTime())).toContain(
       'judgment: DOWN since unknown (no judgment records)',
     );
+  });
+
+  describe('provider-error kinds (AISDLC-1597)', () => {
+    const fail = (ts: string, errorKind?: string) =>
+      rec({
+        ts,
+        latencyMs: 20,
+        outcome: { kind: 'abstain', reason: 'provider-error' },
+        ...(errorKind ? { errorKind, errorMessage: 'x' } : {}),
+      });
+    const good = (ts: string) =>
+      rec({ ts, latencyMs: 154, outcome: { kind: 'abstain', reason: 'shadow' } });
+
+    it('replays 2026-12-13 18:28-18:31Z: a success between failures stays live', () => {
+      writeLog('2026-12-13', [
+        fail('2026-12-13T18:28:01Z', 'validation'),
+        fail('2026-12-13T18:30:15.348Z', 'validation'),
+        good('2026-12-13T18:30:15.526Z'),
+        fail('2026-12-13T18:30:15.781Z', 'validation'),
+        fail('2026-12-13T18:30:16Z', 'validation'),
+        fail('2026-12-13T18:30:17Z', 'validation'),
+        fail('2026-12-13T18:30:18Z'),
+        rec({
+          ts: '2026-12-13T18:31:00Z',
+          outcome: { kind: 'abstain', reason: 'answer-mismatch' },
+        }),
+      ]);
+      expect(judgmentLiveness(dir, new Date('2026-12-13T18:32:00Z'))).toEqual({
+        state: 'live',
+        lastCallAt: '2026-12-13T18:30:15.526Z',
+      });
+    });
+
+    it.each(['network', 'auth'])('is DOWN on 3 consecutive %s failures', (kind) => {
+      writeLog('2026-12-13', [
+        good('2026-12-13T17:00:00Z'),
+        fail('2026-12-13T18:00:00Z', kind),
+        fail('2026-12-13T18:01:00Z', kind),
+        fail('2026-12-13T18:02:00Z', kind),
+      ]);
+      const j = judgmentLiveness(dir, new Date('2026-12-13T18:32:00Z'));
+      expect(j).toEqual({
+        state: 'down',
+        since: '2026-12-13T18:00:00Z',
+        reason: `${kind} (3 consecutive, last success 2026-12-13T17:00:00Z)`,
+      });
+    });
+
+    it('stays live below N failures or within the recent-success window', () => {
+      writeLog('2026-12-13', [
+        good('2026-12-13T17:00:00Z'),
+        fail('2026-12-13T18:00:00Z', 'auth'),
+        fail('2026-12-13T18:01:00Z', 'auth'),
+      ]);
+      expect(judgmentLiveness(dir, new Date('2026-12-13T18:32:00Z')).state).toBe('live');
+      writeLog('2026-12-13', [
+        good('2026-12-13T18:30:00Z'),
+        fail('2026-12-13T18:30:10Z', 'auth'),
+        fail('2026-12-13T18:30:11Z', 'auth'),
+        fail('2026-12-13T18:30:12Z', 'auth'),
+      ]);
+      expect(judgmentLiveness(dir, new Date('2026-12-13T18:32:00Z')).state).toBe('live');
+    });
+
+    it('reads old-format provider-error lines without errorKind', () => {
+      writeLog('2026-12-13', [
+        good('2026-12-13T17:00:00Z'),
+        fail('2026-12-13T18:00:00Z'),
+        fail('2026-12-13T18:01:00Z'),
+        fail('2026-12-13T18:02:00Z'),
+      ]);
+      expect(judgmentLiveness(dir, new Date('2026-12-13T18:32:00Z'))).toMatchObject({
+        state: 'down',
+      });
+    });
   });
 });

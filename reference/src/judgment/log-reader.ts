@@ -34,6 +34,16 @@ export interface JudgmentLogEntry {
   downgradeReason: string | null;
   /** Caller id of the thing judged (the question-gate `questionId`), when recorded. */
   subjectId: string | null;
+  /** Kind of the thrown provider error (`provider-error` records); null on older lines. */
+  errorKind: string | null;
+  /** Short scrubbed message of the thrown provider error; null on older lines. */
+  errorMessage: string | null;
+  /** Question ids that failed `answerMatches` (`answer-mismatch` records); null otherwise. */
+  failedQuestionIds: string[] | null;
+  /** Input tokens billed, when recorded. */
+  inputTokens: number | null;
+  /** Output tokens billed, when recorded. */
+  outputTokens: number | null;
 }
 
 export interface ReadJudgmentLogOptions {
@@ -87,6 +97,13 @@ function parseEntry(line: string): JudgmentLogEntry | undefined {
     cacheMissReason: str(raw.cacheMissReason),
     downgradeReason: str(raw.downgradeReason),
     subjectId: str(raw.subjectId),
+    errorKind: str(raw.errorKind),
+    errorMessage: str(raw.errorMessage),
+    failedQuestionIds: Array.isArray(raw.failedQuestionIds)
+      ? raw.failedQuestionIds.filter((x): x is string => typeof x === 'string')
+      : null,
+    inputTokens: typeof raw.inputTokens === 'number' ? raw.inputTokens : null,
+    outputTokens: typeof raw.outputTokens === 'number' ? raw.outputTokens : null,
   };
 }
 

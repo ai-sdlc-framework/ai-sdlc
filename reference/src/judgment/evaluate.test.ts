@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { FakeJudgmentProvider } from './fake-provider.js';
+import { JudgmentProviderError } from './errors.js';
 import {
   evaluateJudgment,
   promotionSatisfies,
@@ -214,13 +215,13 @@ describe('evaluateJudgment', () => {
     });
     expect((await run(makeDef(), cfg(), missing)).outcome).toEqual({
       kind: 'abstain',
-      reason: 'provider-error',
+      reason: 'answer-mismatch',
     });
     const nullish = new FakeJudgmentProvider().script('q1', YES);
     nullish.evaluate = async () => null as never;
     expect((await run(makeDef(), cfg(), nullish)).outcome).toEqual({
       kind: 'abstain',
-      reason: 'provider-error',
+      reason: 'answer-mismatch',
     });
   });
 
@@ -577,10 +578,10 @@ describe('evaluateJudgment hardening', () => {
       ],
     ];
     for (const [name, def, answer] of bad) {
-      it(`abstains provider-error on ${name}`, async () => {
+      it(`abstains answer-mismatch on ${name}`, async () => {
         const p = new FakeJudgmentProvider().script('q1', answer);
         const { outcome } = await run(def, cfg(enforceSpec()), p);
-        expect(outcome).toEqual({ kind: 'abstain', reason: 'provider-error' });
+        expect(outcome).toEqual({ kind: 'abstain', reason: 'answer-mismatch' });
       });
     }
 
@@ -599,6 +600,51 @@ describe('evaluateJudgment hardening', () => {
         confidence: 0.8,
       });
       expect((await run(scoreDef, cfg(enforceSpec()), s)).outcome.kind).toBe('act');
+    });
+  });
+});
+
+describe('failure records (AISDLC-1597)', () => {
+  const KINDS = ['auth', 'validation', 'rate-limited', 'overloaded', 'timeout', 'network'] as const;
+
+  it.each(KINDS)('records errorKind and a bounded errorMessage for %s', async (kind) => {
+    const key = 'sk-' + 'k'.repeat(30);
+    const p = new FakeJudgmentProvider().script('q1', YES);
+    p.evaluate = async () => {
+      throw new JudgmentProviderError(kind, `${kind} failed with ${key} ${'x'.repeat(1000)}`);
+    };
+    const { outcome, records } = await run(makeDef(), cfg(), p, {}, { text: 'STATE-CONTENT' });
+    expect(outcome).toEqual({ kind: 'abstain', reason: 'provider-error' });
+    expect(records[0]).toMatchObject({ errorKind: kind });
+    expect(records[0].errorMessage!.length).toBeLessThanOrEqual(300);
+    const line = JSON.stringify(records[0]);
+    expect(line).not.toContain(key);
+    expect(line).not.toContain('STATE-CONTENT');
+  });
+
+  it('records errorKind unknown for a non-provider error', async () => {
+    const p = new FakeJudgmentProvider().script('q1', YES);
+    p.evaluate = async () => {
+      throw new Error('boom');
+    };
+    const { records } = await run(makeDef(), cfg(), p);
+    expect(records[0]).toMatchObject({ errorKind: 'unknown', errorMessage: 'boom' });
+  });
+
+  it('records answer-mismatch with failing question ids and billed tokens', async () => {
+    const p = new FakeJudgmentProvider().script('q1', YES);
+    p.evaluate = async () => ({
+      answers: {},
+      modelVersion: 'm',
+      usage: { inputTokens: 42, outputTokens: 7 },
+      latencyMs: 5,
+    });
+    const { outcome, records } = await run(makeDef(), cfg(), p);
+    expect(outcome).toEqual({ kind: 'abstain', reason: 'answer-mismatch' });
+    expect(records[0]).toMatchObject({
+      failedQuestionIds: ['q1'],
+      inputTokens: 42,
+      outputTokens: 7,
     });
   });
 });

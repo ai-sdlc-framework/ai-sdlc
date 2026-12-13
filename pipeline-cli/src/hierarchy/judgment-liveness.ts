@@ -12,7 +12,14 @@ import { readJudgmentLog, type JudgmentLogEntry } from '@ai-sdlc/reference';
 /** How far back status reads the log. */
 export const JUDGMENT_LIVENESS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
-const NOT_A_CALL = new Set(['disabled', 'provider-error']);
+const NOT_A_CALL = new Set(['disabled', 'provider-error', 'answer-mismatch']);
+
+/** Consecutive outage-kind failures (with no success since) that report the layer down. */
+export const JUDGMENT_DOWN_CONSECUTIVE_FAILURES = 3;
+/** A provider call this recent keeps the layer live whatever failed after it. */
+export const JUDGMENT_RECENT_SUCCESS_MS = 10 * 60 * 1000;
+/** Error kinds that mean the provider is unreachable; `validation` and others never do. */
+const OUTAGE_KINDS = new Set(['auth', 'network', 'timeout', 'overloaded', 'rate-limited']);
 
 export type JudgmentLiveness =
   { state: 'live'; lastCallAt: string } | { state: 'down'; since: string | null; reason: string };
@@ -39,9 +46,25 @@ export function isProviderCall(e: JudgmentLogEntry): boolean {
   return reason === undefined || !NOT_A_CALL.has(reason);
 }
 
+/** Kind of a `provider-error` record; old lines without `errorKind` count as an outage kind. */
+function providerErrorKind(e: JudgmentLogEntry): string | undefined {
+  if (outcomeReason(e) !== 'provider-error') return undefined;
+  return e.errorKind ?? 'unknown';
+}
+
+/** A record that says nothing about provider reachability. */
+function isNeutral(e: JudgmentLogEntry): boolean {
+  if (decidedByConfig(e) || e.cacheHit) return true;
+  if (outcomeReason(e) === 'answer-mismatch') return true;
+  const kind = providerErrorKind(e);
+  return kind !== undefined && kind !== 'unknown' && !OUTAGE_KINDS.has(kind);
+}
+
 function whyNotLive(e: JudgmentLogEntry): string {
   if (decidedByConfig(e)) return 'config decisions only';
   if (e.cacheHit) return 'cache hits only';
+  const kind = providerErrorKind(e);
+  if (kind !== undefined && kind !== 'unknown') return `provider-error: ${kind}`;
   return outcomeReason(e) ?? 'no provider call';
 }
 
@@ -71,8 +94,24 @@ export function judgmentLiveness(artifactsDir: string, now: Date): JudgmentLiven
   }
   if (lastCall >= 0) {
     // After a provider call a cache hit is no evidence against the provider (AISDLC-1553).
-    const failing = entries.slice(lastCall + 1).filter((e) => !decidedByConfig(e) && !e.cacheHit);
-    if (failing.length === 0) return { state: 'live', lastCallAt: entries[lastCall]!.ts };
+    const lastCallAt = entries[lastCall]!.ts;
+    const failing = entries.slice(lastCall + 1).filter((e) => !isNeutral(e));
+    if (failing.length === 0) return { state: 'live', lastCallAt };
+    const outage = failing.filter((e) => providerErrorKind(e) !== undefined);
+    if (outage.length === failing.length) {
+      // Only provider failures follow the last success: a rejected request or a short run of
+      // failures is not an outage, so down needs N of them and no recent success (AISDLC-1597).
+      const recent = now.getTime() - Date.parse(lastCallAt) <= JUDGMENT_RECENT_SUCCESS_MS;
+      if (recent || failing.length < JUDGMENT_DOWN_CONSECUTIVE_FAILURES) {
+        return { state: 'live', lastCallAt };
+      }
+      const kind = providerErrorKind(failing.at(-1)!)!;
+      return {
+        state: 'down',
+        since: failing[0]!.ts,
+        reason: `${kind} (${failing.length} consecutive, last success ${lastCallAt.replace(/\.\d+Z$/, 'Z')})`,
+      };
+    }
     return { state: 'down', since: failing[0]!.ts, reason: whyNotLive(failing.at(-1)!) };
   }
   const nonConfig = entries.filter((e) => !decidedByConfig(e));

@@ -88,4 +88,33 @@ describe('readJudgmentLog', () => {
     expect(r.entries).toHaveLength(0);
     expect(r.skippedFiles.sort()).toEqual(['log-2026-10-03.jsonl', 'log-2026-10-04.jsonl']);
   });
+
+  it('reads new failure fields and old lines without them (AISDLC-1597)', () => {
+    writeFileSync(
+      join(dir, '_judgment', 'log-2026-10-02.jsonl'),
+      [
+        line({
+          errorKind: 'auth',
+          errorMessage: 'nope',
+          outcome: { kind: 'abstain', reason: 'provider-error' },
+        }),
+        line({ failedQuestionIds: ['q1', 7], inputTokens: 5, outputTokens: 2 }),
+        line(),
+      ].join('\n') + '\n',
+    );
+    const { entries, malformedLines } = readJudgmentLog(dir);
+    expect(malformedLines).toBe(0);
+    expect(entries[0]).toMatchObject({ errorKind: 'auth', errorMessage: 'nope' });
+    expect(entries[1]).toMatchObject({
+      failedQuestionIds: ['q1'],
+      inputTokens: 5,
+      outputTokens: 2,
+    });
+    expect(entries[2]).toMatchObject({
+      errorKind: null,
+      errorMessage: null,
+      failedQuestionIds: null,
+      inputTokens: null,
+    });
+  });
 });

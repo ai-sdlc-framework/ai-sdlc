@@ -66,7 +66,29 @@ export interface JudgmentEvaluationRecord {
   subjectId?: string;
   /** Set when a provider was configured but could not be used. */
   providerUnavailableReason?: string;
+  /** `provider-error` only: the thrown error's kind (`auth`, `network`, ...), or `unknown`. */
+  errorKind?: string;
+  /** `provider-error` only: the thrown message, secret-scrubbed, at most 300 characters. */
+  errorMessage?: string;
+  /** `answer-mismatch` only: ids of the questions whose answer failed `answerMatches`. */
+  failedQuestionIds?: string[];
   taskId?: string;
+}
+
+const ERROR_MESSAGE_MAX = 300;
+
+/** A short, key-free description of a thrown provider error. Never includes request or state. */
+function describeProviderError(err: unknown): { errorKind: string; errorMessage: string } {
+  const kind = (err as { kind?: unknown } | null)?.kind;
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const scrubbed = raw
+    .replace(/\b(sk|key|tok|ghp|xox[a-z])[-_][A-Za-z0-9_-]{8,}/g, '[redacted]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return {
+    errorKind: typeof kind === 'string' && kind !== '' ? kind : 'unknown',
+    errorMessage: scrubbed.slice(0, ERROR_MESSAGE_MAX),
+  };
 }
 
 export interface JudgmentSink {
@@ -503,7 +525,8 @@ export async function evaluateJudgment<I, D>(
           provider.evaluate({ state, questions, consumerLabel: rec.consumerLabel }),
           config.defaults.timeoutMs,
         );
-      } catch {
+      } catch (err) {
+        Object.assign(rec, describeProviderError(err));
         return await abstain('provider-error');
       }
       // A billed call is recorded even when its answers turn out unusable.
@@ -514,12 +537,16 @@ export async function evaluateJudgment<I, D>(
           ? null
           : (rec.inputTokens * provider.capabilities.inputCostPer1MTokens) / 1_000_000;
       if (typeof response?.modelVersion === 'string') rec.modelVersion = response.modelVersion;
-      if (
-        !response ||
-        !response.answers ||
-        Object.keys(questions).some((id) => !answerMatches(questions[id], response?.answers[id]))
-      ) {
-        return await abstain('provider-error');
+      if (!response || !response.answers) {
+        rec.failedQuestionIds = Object.keys(questions);
+        return await abstain('answer-mismatch');
+      }
+      const failedIds = Object.keys(questions).filter(
+        (id) => !answerMatches(questions[id], response?.answers[id]),
+      );
+      if (failedIds.length > 0) {
+        rec.failedQuestionIds = failedIds;
+        return await abstain('answer-mismatch');
       }
       if (ctx.cache && cacheKey && response.modelVersion === model) {
         ctx.cache.put(cacheKey, { modelVersion: response.modelVersion, answers: response.answers });
