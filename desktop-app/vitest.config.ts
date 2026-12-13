@@ -11,13 +11,7 @@ export default defineConfig({
       reporter: ['text', 'json-summary', 'json'],
       reportsDirectory: './coverage',
       include: ['src/**/*.ts', 'src/**/*.tsx'],
-      exclude: [
-        'src/**/*.test.ts',
-        'src/**/*.test.tsx',
-        'src/main.tsx',
-        'src/token.ts',
-        'src/__test-helpers/**',
-      ],
+      exclude: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'src/__test-helpers/**'],
       thresholds: {
         lines: 90,
       },
