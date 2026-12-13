@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1596
 title: 'Do not claim a task whose files overlap an inflight task, and warn the planner at filing time'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
