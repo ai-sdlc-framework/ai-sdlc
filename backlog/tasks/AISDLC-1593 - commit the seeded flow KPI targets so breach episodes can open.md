@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1593
 title: 'Commit the seeded flow KPI targets so breach episodes can open'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

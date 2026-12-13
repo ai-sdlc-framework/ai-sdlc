@@ -1,0 +1,29 @@
+# Flow KPI targets (RFC-0063). Seeded once on 2026-12-13 by `cli-kpi seed-targets`.
+# Nothing re-derives these: change a target by a committed edit. See docs/operations/kpi.md.
+apiVersion: ai-sdlc.io/v1alpha1
+kind: KpiConfig
+metadata:
+  name: kpi
+spec:
+  time-to-land:
+    target: 4.07
+    window: 7d
+    owner: operator-dispatch
+    breachAfter: 24h
+  open-task-prs:
+    target:
+      count: 8
+      oldestAgeHours: 141.76
+    window: 24h
+    owner: operator-dispatch
+    breachAfter: 24h
+  landing-ratio:
+    target: 1
+    window: 3d
+    owner: operator-dispatch
+    breachAfter: 48h
+  closed-unmerged:
+    target: 0
+    window: 7d
+    owner: planner
+    breachAfter: 24h
