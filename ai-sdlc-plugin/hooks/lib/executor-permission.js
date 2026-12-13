@@ -312,7 +312,8 @@ function analyzeRemoval(command, env) {
         continue;
       }
       for (const op of operands) {
-        if (op.text.includes('\n')) {
+        // zsh expands a leading `=cmd` to the path of cmd, which the static check cannot see.
+        if (op.text.includes('\n') || op.text.startsWith('=')) {
           confined = false;
           continue;
         }

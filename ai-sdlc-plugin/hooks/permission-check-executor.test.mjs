@@ -276,6 +276,9 @@ describe('executor rm hardening (AISDLC-1549 round 8)', () => {
   it('still returns null for a heredoc without any removal', () => {
     assert.equal(analyzeRemoval(`cat > /tmp/x.sh <<'EOF'\necho hi\nEOF`, env()), null);
   });
+  it('denies a zsh =cmd expansion operand in an rm command', () => {
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/* =node', env()), { ok: false });
+  });
   it('denies a redirect word inside an rm segment', () => {
     assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a > /etc/x', env()), { ok: false });
     assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a 2>&1', env()), { ok: false });
