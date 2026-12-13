@@ -384,3 +384,17 @@ export {
   type SchedulerPlugin,
   type SchedulerTickContext,
 } from './scheduler-hook.js';
+
+// RFC-0066 phase 1 (AISDLC-1554): the read seam, also published as `@ai-sdlc/pipeline-cli/hierarchy`.
+export {
+  readBoardCounts,
+  readHeldPrs,
+  readPaneTail,
+  readRoster as readRosterPage,
+  readSessionStatus,
+  readWatchdogSummary,
+  type Page,
+  type PageOptions,
+  type ReadTarget,
+} from './read.js';
+export { readHierarchyStatus, repairHierarchy } from './status.js';

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1554
 title: 'hierarchy read seam and a status read that never writes (RFC-0066 phase 1)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

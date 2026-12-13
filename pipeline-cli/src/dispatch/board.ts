@@ -87,12 +87,29 @@ export const TASK_ID_RE = /^[A-Z][A-Z0-9-]*-[0-9]+(\.[0-9]+)*$/;
 /** Default heartbeat-stale threshold in milliseconds (RFC-0041 OQ-3 — 30 min). */
 export const DEFAULT_HEARTBEAT_STALE_MS = 30 * 60 * 1000;
 
+let boardWritesOff = false;
+
+/**
+ * Run a read with {@link ensureBoardDirs} turned into a no-op, so reading a board creates no
+ * directory (RFC-0066). Synchronous only; the flag is restored when `fn` returns or throws.
+ */
+export function withoutBoardWrites<T>(fn: () => T): T {
+  const prior = boardWritesOff;
+  boardWritesOff = true;
+  try {
+    return fn();
+  } finally {
+    boardWritesOff = prior;
+  }
+}
+
 /**
  * Ensure all four board subdirectories exist. Cheap to call on every
  * Conductor/Worker invocation — `mkdirSync` with `recursive: true` is
  * idempotent.
  */
 export function ensureBoardDirs(boardDir: string): void {
+  if (boardWritesOff) return;
   for (const sub of BOARD_SUBDIRS) {
     mkdirSync(path.join(boardDir, sub), { recursive: true });
   }
