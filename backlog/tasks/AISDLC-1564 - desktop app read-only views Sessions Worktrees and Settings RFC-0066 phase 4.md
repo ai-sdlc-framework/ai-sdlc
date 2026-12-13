@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1564
 title: 'desktop app read-only views: Sessions, Worktrees and Settings (RFC-0066 phase 4)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
