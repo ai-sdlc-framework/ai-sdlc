@@ -1010,6 +1010,9 @@ export interface DecisionsCliDeps {
 /** AISDLC-1388: refusal for `add --file` without `--pr`. */
 const ADD_FILE_NEEDS_PR = 'add --file needs --pr: a filing branch without a PR never lands';
 
+/** AISDLC-1579: refusal for `answer --file` without `--pr`. */
+const ANSWER_FILE_NEEDS_PR = 'answer --file needs --pr: a filing branch without a PR never lands';
+
 export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
   const chainFor = cliDeps.chain ?? createSystemChainDeps;
   const callerAuthority = (workDir: string) => {
@@ -2599,6 +2602,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        // AISDLC-1579: a filing branch without a PR never lands; refuse before any push.
+        if (argv.file && !argv.pr) fail(ANSWER_FILE_NEEDS_PR);
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const optionId = String(argv.optionId);

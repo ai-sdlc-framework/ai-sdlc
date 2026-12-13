@@ -9,6 +9,7 @@
  * through the docs lane (`--source-kind docs`); no replacement PR is opened.
  *
  *   cli-file task --close <id> --reason <text> [--superseded-by <id>] [--pr]
+ *   cli-file task <path>... --check   (validate only; nothing created or pushed, AISDLC-1579)
  *   cli-file task <path> [--pr] [--no-brief] [--fixes-pr <n>]
  *   cli-file decision <DEC-NNNN> --task-id <ID> [--answer <option>] [--rationale <t>] [--pr]
  *   cli-file rebase <id> [--pr]
@@ -78,6 +79,19 @@ export interface FileDeps {
   /** Returns an error string, or null when clean. */
   drift(taskId: string, cwd: string): string | null;
   dor(taskFile: string, cwd: string): string | null;
+  /**
+   * Test seam only (AISDLC-1579): lets `publish` push without opening a PR. No production
+   * dependency sets it, so a filing without `--pr` is refused before anything is written.
+   */
+  pushWithoutPr?: boolean;
+}
+
+/** AISDLC-1579: the one refusal for a filing without `--pr`; nothing has been written yet. */
+export const FILE_NEEDS_PR =
+  'a filing without --pr pushes a branch that never lands: pass --pr to file it, or --check to validate a task draft only';
+
+function requirePr(deps: FileDeps, pr: boolean): void {
+  if (!pr && deps.pushWithoutPr !== true) throw new FileRefusal(FILE_NEEDS_PR);
 }
 
 export class FileRefusal extends Error {}
@@ -306,6 +320,7 @@ function publish(
   deps: FileDeps,
   p: Publish,
 ): { branch: string; prUrl: string | null; armed?: boolean } {
+  requirePr(deps, p.pr);
   git(deps, p.repo, 'fetch', 'origin', 'main');
   const wt = join(p.repo, '.worktrees', p.worktreeDir);
   const base = p.onto ? `origin/${p.onto.branch}` : 'origin/main';
@@ -1491,14 +1506,26 @@ export async function runFileCli(
       return undefined;
     }
   };
+  // AISDLC-1579: refuse before any git command, naming both flags; true when refused.
+  const refusedWithoutPr = (pr: boolean): boolean =>
+    guard(() => {
+      requirePr(deps, pr);
+      return true;
+    }) !== true;
   await yargs(argv)
     .scriptName('cli-file')
     .command(
-      'task [path]',
-      'validate and file a backlog task, or close one with --close',
+      'task [path..]',
+      'validate and file a backlog task (--pr opens the filing PR; --check only validates), or close one with --close',
       (y) =>
         y
-          .positional('path', { type: 'string' })
+          .positional('path', { type: 'string', array: true })
+          .option('check', {
+            type: 'boolean',
+            default: false,
+            describe:
+              'validate the task draft(s) only (ASCII name, id on origin/main, backlog-drift, DoR): no worktree, branch, commit or push; several paths allowed; exit 1 when any fails',
+          })
           .option('close', {
             type: 'string',
             describe:
@@ -1509,7 +1536,12 @@ export async function runFileCli(
             type: 'string',
             describe: 'with --close: id of the task that supersedes it',
           })
-          .option('pr', { type: 'boolean', default: false })
+          .option('pr', {
+            type: 'boolean',
+            default: false,
+            describe:
+              'push the filing branch and open its PR; without it (or --check) nothing is filed',
+          })
           .option('update', {
             type: 'boolean',
             default: false,
@@ -1527,6 +1559,30 @@ export async function runFileCli(
             describe: 'write a one-task dispatch brief with --pr; --no-brief skips it',
           }),
       async (a) => {
+        const paths = (a.path as string[] | undefined) ?? [];
+        if (a.check === true && a.close === undefined) {
+          if (paths.length === 0) {
+            process.stderr.write('[cli-file] error: task --check needs at least one <path>\n');
+            code = 2;
+            return;
+          }
+          const failed: string[] = [];
+          for (const path of paths) {
+            try {
+              const v = validateTaskFile(repo, path, deps, a.update === true);
+              process.stdout.write(`[cli-file] check ok: ${v.id} (${path})\n`);
+            } catch (err) {
+              failed.push(path);
+              process.stderr.write(`[cli-file] check failed: ${path}: ${(err as Error).message}\n`);
+            }
+          }
+          if (failed.length > 0) {
+            process.stderr.write(`[cli-file] check failed for: ${failed.join(', ')}\n`);
+            code = 1;
+          }
+          return;
+        }
+        if (refusedWithoutPr(a.pr as boolean)) return;
         if (a.close !== undefined) {
           const c = guard(() =>
             closeTask(
@@ -1543,15 +1599,17 @@ export async function runFileCli(
           if (c) report(c);
           return;
         }
-        if (a.path === undefined) {
-          process.stderr.write('[cli-file] error: task needs a <path> (or --close <id>)\n');
+        if (paths.length !== 1) {
+          process.stderr.write(
+            '[cli-file] error: task needs one <path> (or --close <id>; --check takes several)\n',
+          );
           code = 2;
           return;
         }
         const r = guard(() =>
           fileTask(
             repo,
-            a.path as string,
+            paths[0] as string,
             {
               pr: a.pr as boolean,
               brief: a.brief as boolean,
@@ -1575,6 +1633,7 @@ export async function runFileCli(
           .option('rationale', { type: 'string' })
           .option('pr', { type: 'boolean', default: false }),
       async (a) => {
+        if (refusedWithoutPr(a.pr as boolean)) return;
         const r = guard(() =>
           fileDecision(
             repo,
@@ -1603,6 +1662,7 @@ export async function runFileCli(
           })
           .option('pr', { type: 'boolean', default: false }),
       async (a) => {
+        if (refusedWithoutPr(a.pr as boolean)) return;
         const r = guard(() =>
           fileRebase(
             repo,
@@ -1631,7 +1691,8 @@ export async function runFileCli(
           .option('pr', {
             type: 'boolean',
             default: false,
-            describe: 'open the filing PR (and write the dispatch brief)',
+            describe:
+              'push the filing branch and open its PR (and write the dispatch brief); required',
           })
           .option('brief', {
             type: 'boolean',
@@ -1639,6 +1700,7 @@ export async function runFileCli(
             describe: 'write a one-task dispatch brief with --pr; --no-brief skips it',
           }),
       async (a) => {
+        if (refusedWithoutPr(a.pr as boolean)) return;
         const r = guard(() => {
           const draft = writeAdoptDraft(
             repo,
