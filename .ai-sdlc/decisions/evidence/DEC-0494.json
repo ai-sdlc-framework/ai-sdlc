@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0066-terminal-attachment",
+  "draftSha256": "b04311f71e26b3df930fb889534eeb4d43250f44776ea2947315e93667315ddc",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T02:18:45Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 OQ-4 was answered as option (b), an interactive terminal attached to the tmux session inside the app, by DEC-0492",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 444,
+        "quote": "interactive terminal attached to the tmux session inside the app; (c) a structured view"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "DEC-0492 is the record of the OQ-4 resolution",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0492"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The OQ-4 resolution leaves open how the service attaches to the tmux session, and leaves a transcript view to a later version",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 458,
+        "quote": "reviewer on the implementing PRs. Not decided: how the service attaches to the tmux"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The OQ-4 resolution sends the terminal's routes through the security reviewer on the implementing PRs",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 457,
+        "quote": "an event, because a pane can show secrets. The terminal's routes go through the security"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0066 states the desktop app runs no commands of its own",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 251,
+        "quote": "A client of the service: it runs no commands of its own, and the only file it reads is the"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0066 states nothing in the API assumes the client is on the same machine as the files",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 280,
+        "quote": "the client is on the same machine as the files. A client gets everything through calls"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "RFC-0066 phase 6 is the in-app terminal: the service's attachment to a tmux session",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 346,
+        "quote": "6. The in-app terminal: the service's attachment to a tmux session, terminal input under"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0066 phase 5 holds the write actions and the hook rule that refuses executor calls",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 344,
+        "quote": "5. Write actions: the hook rule that refuses executor calls first, then answer a"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "No workspace package.json depends on node-pty",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl node-pty --include=package.json . | grep -v node_modules | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-13T02:11:06Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "dashboard/package.json depends on better-sqlite3, a native addon",
+      "status": "checked",
+      "source": {
+        "file": "dashboard/package.json",
+        "line": 16,
+        "quote": "\"better-sqlite3\": \"^13.2.0\","
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "hierarchy/tmux.ts reads a pane with capture-pane",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/tmux.ts",
+        "line": 172,
+        "quote": "const r = tmuxRun(run, ['capture-pane', '-p', '-t', target]);"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "hierarchy/attach.ts attaches a person's own terminal with attach-session or switch-client, the target from the checked roster",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/attach.ts",
+        "line": 47,
+        "quote": "const mode = insideTmux(deps.env) ? 'switch-client' : 'attach-session';"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "attach.ts takes the session name from the roster entry (entry.tmuxSession)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/attach.ts",
+        "line": 48,
+        "quote": "return deps.attach([mode, '-t', `=${entry.tmuxSession}`]);"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "no-send-keys.test.ts restricts send-keys to an allowlist of files",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/no-send-keys.test.ts",
+        "line": 15,
+        "quote": "const ALLOWED = new Set(['tmux.ts', 'brief-notify.ts']);"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "node-pty describes itself as forkpty(3) bindings for Node.js",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/microsoft/node-pty",
+        "readAt": "2026-12-13T02:11:06Z",
+        "quote": "`forkpty(3)` bindings for node.js."
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "tmux control mode is started with -C and reports pane output as %output notifications",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/tmux/tmux/wiki/Control-Mode",
+        "readAt": "2026-12-13T02:11:06Z",
+        "quote": "The `-C` flag to tmux starts a client in control mode."
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "role-tool-policy.js declares the executor role's refused tools (only executor has defaults)",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 31,
+        "quote": "* Only the executor role has defaults. Every role is matched ONLY on a positive"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "tmux sizes a window from its attached clients (window-size option: largest, smallest or latest client activity), so attaching a new client can change the window size the agent runs in",
+      "status": "checked",
+      "source": {
+        "command": "tmux -V; man tmux | col -b | grep -n -A12 \"^     window-size\"",
+        "output": "tmux 3.6b\n2769:     window-size largest | smallest | manual | latest\n2770-\t     Configure how tmux determines the window size.  If set to\n2771-\t     largest, the size of the largest attached session is used; if\n2772-\t     smallest, the size of the smallest.  If manual, the size of a new\n2773-\t     window is set from the default-size option and windows are\n2774-\t     resized automatically.  With latest, tmux uses the size of the\n2775-\t     client that had the most recent activity.",
+        "ranAt": "2026-12-13T02:15:44Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "mcp-advisor/orchestrator/pipeline-cli depend on better-sqlite3: mcp-advisor",
+      "status": "checked",
+      "source": {
+        "file": "mcp-advisor/package.json",
+        "line": 42,
+        "quote": "\"better-sqlite3\": \"^13.2.0\","
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "mcp-advisor/orchestrator/pipeline-cli depend on better-sqlite3: orchestrator",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/package.json",
+        "line": 61,
+        "quote": "\"better-sqlite3\": \"^13.2.0\","
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "mcp-advisor/orchestrator/pipeline-cli depend on better-sqlite3: pipeline-cli",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 175,
+        "quote": "\"better-sqlite3\": \"^13.2.0\","
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "roster module the session name is read from",
+      "status": "checked",
+      "what": "roster",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/roster.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "attach.ts as the existing tmux attach",
+      "status": "checked",
+      "what": "attach",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/attach.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "executor rule file",
+      "status": "checked",
+      "what": "role-tool-policy",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A prebuilt or locally compiled node-pty loads on the machines where the service is installed",
+      "status": "checked",
+      "restsOn": ["f10", "f19", "f20", "f21", "f15"],
+      "falsifiedBy": "An install of the service package where node-pty fails to load"
+    }
+  ]
+}
