@@ -454,8 +454,12 @@ jobs:
           pnpm --filter @ai-sdlc/desktop-app tauri build --bundles dmg
           B=desktop-app/src-tauri/target/release/bundle
           ls -l "$B"/dmg/*.dmg
-          codesign -dv --verbose=4 "$B"/macos/AI-SDLC.app 2>&1 | grep -E "Signature=adhoc|flags="
-          codesign -dv "$B"/macos/AI-SDLC.app 2>&1 | grep -q "Signature=adhoc"
+          # Tauri removes the .app after bundling the dmg, so mount the dmg and verify the app in it.
+          MNT="$(mktemp -d)"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$B"/dmg/*.dmg
+          trap 'hdiutil detach "$MNT" -force || true' EXIT
+          codesign -dv --verbose=4 "$MNT"/AI-SDLC.app 2>&1 | grep -E "Signature=adhoc|flags="
+          codesign -dv "$MNT"/AI-SDLC.app 2>&1 | grep -q "Signature=adhoc"
       - name: Test the Rust core
         run: cargo test --manifest-path desktop-app/src-tauri/Cargo.toml
 
