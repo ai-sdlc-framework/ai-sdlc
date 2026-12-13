@@ -64,7 +64,7 @@
  *   - Severity is computed inline per §7 composite rubric.
  */
 
-import type { FailureSignal } from '../../orchestrator/playbook/types.js';
+import type { FailureSignal } from '../orchestrator/playbook/types.js';
 import {
   resolveClassifierConfidenceThresholds,
   type ClassifierConfidenceConfig,

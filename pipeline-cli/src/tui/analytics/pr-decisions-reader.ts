@@ -7,9 +7,9 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 
-import { prDecisionsPath } from './paths.js';
-import { classifyFsError } from '../sources/types.js';
-import type { SourceErrorKind } from '../sources/types.js';
+import { prDecisionsPath } from '../../quality/paths.js';
+import { classifyFsError } from '../../quality/source-types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
 import type { PrDecisionRecord } from './pr-decisions-writer.js';
 
 export interface ReadPrDecisionsOpts {

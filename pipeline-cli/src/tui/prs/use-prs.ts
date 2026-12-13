@@ -310,7 +310,7 @@ export interface UsePrsState {
    * detail view can render the ASCII chain tree without recomputing.
    */
   graph: PrChainGraph;
-  error: import('../sources/types.js').SourceErrorKind | null;
+  error: import('../../quality/source-types.js').SourceErrorKind | null;
   lastFetched: Date | null;
   invalidate: () => void;
   /** Raw PR list (post-fetch, pre-sort) — exposed for `sortPrRows` consumers. */

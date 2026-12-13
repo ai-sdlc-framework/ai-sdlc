@@ -58,7 +58,7 @@ import type {
   FailureClass,
   FailureSignal,
   FrameworkSubclass,
-} from './quality-classifier.js';
+} from '../../quality/quality-classifier.js';
 
 // ── Corpus segregation ───────────────────────────────────────────────────
 

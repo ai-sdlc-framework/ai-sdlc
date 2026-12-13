@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { appendJsonlRecord } from './jsonl-append.js';
-import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;
 

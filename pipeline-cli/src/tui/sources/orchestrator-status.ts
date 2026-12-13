@@ -27,7 +27,7 @@ import {
   type OrchestratorConfig,
   type OrchestratorStatus,
 } from '../../orchestrator/index.js';
-import type { SourceErrorKind, SourceState } from './types.js';
+import type { SourceErrorKind, SourceState } from '../../quality/source-types.js';
 
 /** Default poll cadence (10s per RFC §6.2). */
 export const ORCHESTRATOR_STATUS_POLL_INTERVAL_MS = 10_000;

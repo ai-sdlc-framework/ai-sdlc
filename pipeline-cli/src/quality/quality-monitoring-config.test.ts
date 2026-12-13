@@ -30,7 +30,7 @@ import {
   type QualityMonitoringConfig,
   type VendorNamespaceEnforce,
 } from './quality-monitoring-config.js';
-import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 // Helper: build a complete QualityMonitoringConfig from a partial; tests
 // only override the bits they care about. Phase 5 added required fields

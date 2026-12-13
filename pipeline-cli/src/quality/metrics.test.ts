@@ -13,8 +13,8 @@ import {
   STALE_CLARIFICATION_THRESHOLD_MS,
 } from './metrics.js';
 import { NEEDS_CLARIFICATION_STATUS, type DecisionRecord } from './decisions-writer.js';
-import type { BacklogTask } from '../sources/backlog-walker.js';
-import type { OrchestratorEvent } from '../../orchestrator/events.js';
+import type { BacklogTask } from '../tui/sources/backlog-walker.js';
+import type { OrchestratorEvent } from '../orchestrator/events.js';
 import type { ReliabilityTrend } from './quality-reader.js';
 
 const NOW = new Date('2026-05-15T12:00:00.000Z');

@@ -15,7 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import { useEffect, useRef, useState } from 'react';
 
-import type { SourceErrorKind, SourceState } from './types.js';
+import type { SourceErrorKind, SourceState } from '../../quality/source-types.js';
 
 /** Default TTL — 60s per RFC §6.2. */
 export const GH_PR_CACHE_TTL_MS = 60_000;

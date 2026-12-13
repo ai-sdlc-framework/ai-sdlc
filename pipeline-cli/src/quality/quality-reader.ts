@@ -19,7 +19,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { resolveArtifactsDir } from '../sources/types.js';
+import { resolveArtifactsDir } from './source-types.js';
 
 export const FRAMEWORK_QUALITY_DIRNAME = '_quality';
 export const FRAMEWORK_QUALITY_CAPTURES_FILE = 'captures.jsonl';

@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { FRAMEWORK_COVERAGE_GAP_SOURCE, recordFrameworkCoverageGap } from './coverage-gap.js';
-import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;
 let artifactsDir: string;

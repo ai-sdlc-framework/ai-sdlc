@@ -27,7 +27,7 @@ import {
 } from './use-prs.js';
 import { buildPrChainTree, type PrChainGraph } from './critical-path.js';
 import type { GhPrSummary } from '../sources/gh-pr-cache.js';
-import type { SourceErrorKind } from '../sources/types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
 import { execFileSync } from 'node:child_process';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

@@ -131,7 +131,7 @@ export function buildCriticalPathRows(records: SnapshotRecord[]): CriticalPathRo
 export interface UseCriticalPathState {
   rows: CriticalPathRow[];
   allRecords: SnapshotRecord[];
-  error: import('../sources/types.js').SourceErrorKind | null;
+  error: import('../../quality/source-types.js').SourceErrorKind | null;
   lastFetched: Date | null;
   refresh: () => void;
 }

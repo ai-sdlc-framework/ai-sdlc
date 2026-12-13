@@ -8,8 +8,8 @@ import { render, cleanup } from 'ink-testing-library';
 import { Text } from 'ink';
 
 import { useAnalytics } from './use-analytics.js';
-import { NEEDS_CLARIFICATION_STATUS, type DecisionRecord } from './decisions-writer.js';
-import type { ReliabilityTrend } from './quality-reader.js';
+import { NEEDS_CLARIFICATION_STATUS, type DecisionRecord } from '../../quality/decisions-writer.js';
+import type { ReliabilityTrend } from '../../quality/quality-reader.js';
 import type { BacklogTask } from '../sources/backlog-walker.js';
 
 afterEach(() => cleanup());

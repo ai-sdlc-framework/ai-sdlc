@@ -14,7 +14,7 @@
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-import type { PipelineLogger } from '../../types.js';
+import type { PipelineLogger } from '../types.js';
 
 export interface AppendJsonlOpts {
   /** Optional logger — surfaces best-effort write failures. */

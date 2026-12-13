@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { writeInteraction, type InteractionRecord } from './interactions-writer.js';
-import { interactionsPath } from './paths.js';
+import { interactionsPath } from '../../quality/paths.js';
 import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;

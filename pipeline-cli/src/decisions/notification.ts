@@ -32,8 +32,8 @@ import { join } from 'node:path';
 
 import type { Decision } from './decision-record.js';
 import type { NotificationConfig } from './decisions-config.js';
-import { appendJsonlRecord } from '../tui/analytics/jsonl-append.js';
-import { resolveArtifactsDir } from '../tui/sources/types.js';
+import { appendJsonlRecord } from '../quality/jsonl-append.js';
+import { resolveArtifactsDir } from '../quality/source-types.js';
 
 // ── Notification record schema ────────────────────────────────────────────────
 

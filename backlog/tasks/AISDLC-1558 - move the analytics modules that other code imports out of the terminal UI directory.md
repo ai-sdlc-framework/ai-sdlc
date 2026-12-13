@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1558
 title: 'move the analytics modules that other code imports out of the terminal UI directory'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

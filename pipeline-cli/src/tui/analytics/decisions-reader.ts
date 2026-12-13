@@ -8,10 +8,10 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 
-import { decisionsPath } from './paths.js';
-import { classifyFsError } from '../sources/types.js';
-import type { SourceErrorKind } from '../sources/types.js';
-import type { DecisionRecord } from './decisions-writer.js';
+import { decisionsPath } from '../../quality/paths.js';
+import { classifyFsError } from '../../quality/source-types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
+import type { DecisionRecord } from '../../quality/decisions-writer.js';
 
 export interface ReadDecisionsOpts {
   /** Override the artifacts directory. */

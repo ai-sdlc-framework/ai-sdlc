@@ -39,12 +39,12 @@ import {
   parseSeverityWeightFlag,
   resolveSeverityWeights,
   type SeverityWeightsConfig,
-} from '../tui/analytics/quality-monitoring-config.js';
+} from '../quality/quality-monitoring-config.js';
 import {
   UpstreamReportError,
   buildUpstreamReport,
   openInBrowser,
-} from '../tui/analytics/upstream-reporter.js';
+} from '../quality/upstream-reporter.js';
 
 // ── Output helpers ────────────────────────────────────────────────────
 

@@ -24,12 +24,12 @@ import {
   resolveCodeownersAssignee,
   routeFrameworkBug,
 } from './quality-router.js';
-import type { FrameworkBugCaptureRecord } from './quality-classifier.js';
+import type { FrameworkBugCaptureRecord } from '../../quality/quality-classifier.js';
 import {
   QUALITY_MONITORING_CONFIG_DEFAULTS,
   type FrameworkBugAttributionConfig,
   type QualityMonitoringConfig,
-} from './quality-monitoring-config.js';
+} from '../../quality/quality-monitoring-config.js';
 import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
 
 // Helper: a fresh, complete config the test can mutate without aliasing

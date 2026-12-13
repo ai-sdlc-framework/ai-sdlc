@@ -113,11 +113,11 @@ import { rollbackDispatch, type RollbackResult } from './rollback.js';
 // to UnknownFailureMode, the framework has hit a `framework-coverage-gap`.
 // Record an RFC-0024 capture (`triage: tbd`) so the operator triages via the
 // standard RFC-0024 rubric; auto-quarantine is delegated to `maybeRollback()`.
-import { recordFrameworkCoverageGap } from '../tui/analytics/coverage-gap.js';
-import { loadQualityMonitoringConfig } from '../tui/analytics/quality-monitoring-config.js';
+import { recordFrameworkCoverageGap } from '../quality/coverage-gap.js';
+import { loadQualityMonitoringConfig } from '../quality/quality-monitoring-config.js';
 import { buildJudgmentContext } from '../judgment/context.js';
 import { attachAdvisoryFailureClass } from '../judgment/failure-class.js';
-import type { FailureClass } from '../tui/analytics/quality-classifier.js';
+import type { FailureClass } from '../quality/quality-classifier.js';
 import type { EvaluateJudgmentContext } from '@ai-sdlc/reference';
 import {
   countCheckpointCommits,

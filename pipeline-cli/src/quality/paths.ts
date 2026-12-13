@@ -13,7 +13,7 @@
 
 import { join } from 'node:path';
 
-import { resolveArtifactsDir } from '../sources/types.js';
+import { resolveArtifactsDir } from './source-types.js';
 
 /** Directory holding all `_operator/*.jsonl` streams. */
 export function operatorDirPath(artifactsDir?: string): string {

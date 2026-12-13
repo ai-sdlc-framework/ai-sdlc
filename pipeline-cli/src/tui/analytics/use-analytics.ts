@@ -15,13 +15,13 @@ import { useEffect, useState } from 'react';
 import type { OrchestratorEvent } from '../../orchestrator/events.js';
 import type { BacklogTask } from '../sources/backlog-walker.js';
 import { readDecisions, type ReadDecisionsResult } from './decisions-reader.js';
-import { readReliabilityTrend, type ReliabilityTrend } from './quality-reader.js';
+import { readReliabilityTrend, type ReliabilityTrend } from '../../quality/quality-reader.js';
 import {
   computeOperatorMetrics,
   computePipelineMetrics,
   type OperatorMetrics,
   type PipelineMetrics,
-} from './metrics.js';
+} from '../../quality/metrics.js';
 
 /** Default poll cadence for the analytics readers (matches RFC §6.2 events tail). */
 export const ANALYTICS_POLL_INTERVAL_MS = 5_000;

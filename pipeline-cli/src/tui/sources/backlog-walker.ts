@@ -19,8 +19,8 @@ import { join } from 'node:path';
 import { useEffect, useRef, useState } from 'react';
 import { load as loadYaml } from '../../util/yaml.js';
 
-import { classifyFsError } from './types.js';
-import type { SourceErrorKind, SourceState } from './types.js';
+import { classifyFsError } from '../../quality/source-types.js';
+import type { SourceErrorKind, SourceState } from '../../quality/source-types.js';
 
 /** Default poll cadence (30s per RFC §6.2). */
 export const BACKLOG_WALKER_POLL_INTERVAL_MS = 30_000;

@@ -17,9 +17,9 @@
  * @module tui/analytics/tui-events-writer
  */
 
-import { appendJsonlRecord, type AppendJsonlOpts } from './jsonl-append.js';
-import { tuiEventsPath } from './paths.js';
-import { isTelemetryEnabled } from './feature-flag.js';
+import { appendJsonlRecord, type AppendJsonlOpts } from '../../quality/jsonl-append.js';
+import { tuiEventsPath } from '../../quality/paths.js';
+import { isTelemetryEnabled } from '../../quality/feature-flag.js';
 
 export interface WriteTuiCaptureFiledOpts extends AppendJsonlOpts {
   /** Override the artifacts directory (tests). */

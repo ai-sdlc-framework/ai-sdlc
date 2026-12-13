@@ -28,15 +28,15 @@
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
-import { readReliabilityTrend, type ReliabilityTrend } from '../tui/analytics/quality-reader.js';
+import { readReliabilityTrend, type ReliabilityTrend } from '../quality/quality-reader.js';
 import {
   computeQualityMetrics,
   type QualityMetrics,
   formatMttr,
   formatCoverageRate,
   formatRecurrenceEntry,
-} from '../tui/analytics/quality-metrics.js';
-import { formatReliabilityTrend } from '../tui/analytics/metrics.js';
+} from '../quality/quality-metrics.js';
+import { formatReliabilityTrend } from '../quality/metrics.js';
 import {
   classifyClosedUnmerged,
   fetchClosedUnmergedPrs,

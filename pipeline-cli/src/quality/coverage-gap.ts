@@ -30,8 +30,8 @@
  * @module tui/analytics/coverage-gap
  */
 
-import { writeCapture } from '../../capture/capture-writer.js';
-import type { CaptureRecord } from '../../capture/capture-record.js';
+import { writeCapture } from '../capture/capture-writer.js';
+import type { CaptureRecord } from '../capture/capture-record.js';
 import {
   DEFAULT_COVERAGE_GAP_AUTO_QUARANTINE,
   DEFAULT_COVERAGE_GAP_FILE_CAPTURE,

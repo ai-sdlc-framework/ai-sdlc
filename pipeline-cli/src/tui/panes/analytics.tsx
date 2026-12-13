@@ -26,7 +26,7 @@ import {
   formatReliabilityTrend,
   type OperatorMetrics,
   type PipelineMetrics,
-} from '../analytics/metrics.js';
+} from '../../quality/metrics.js';
 
 export const ANALYTICS_OPERATOR_HEADING = '👥 OPERATOR THROUGHPUT';
 export const ANALYTICS_PIPELINE_HEADING = '⚙ PIPELINE THROUGHPUT (LAST 24H)';

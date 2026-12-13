@@ -58,7 +58,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
-import { resolveArtifactsDir } from '../sources/types.js';
+import { resolveArtifactsDir } from '../../quality/source-types.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
 
