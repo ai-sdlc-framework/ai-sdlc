@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1549
 title: "Executor permission prompts are answered by a hook and never wait for a human"
-status: To Do
+status: Done
 priority: high
 labels:
   - fix
@@ -62,18 +62,18 @@ The `;` after `cd ... && find` is a real hazard. Executor panes start at the mai
 
 ## Acceptance Criteria
 
-- [ ] #1 Before coding, confirm from the Claude Code docs or a local reproduction that a PermissionRequest hook fires for a dangerous-rm prompt in `bypassPermissions` mode, including a prompt raised inside a background subagent. Record the finding in the PR body. If it does not fire for either case, stop and escalate to the planner with the evidence; do not ship a workaround.
-- [ ] #2 With `AI_SDLC_HIERARCHY_ROLE=executor`, the 1539.7 command shape (`mkdir -p /tmp/q && cd /tmp/q && rm -rf *`) is allowed (test).
-- [ ] #3 These are denied, each with the rewrite message (one test each): `rm -rf *` in the worktree's parent; `cd /tmp; rm -rf *` (the `cd` is not joined with `&&`); `rm -rf /tmp/*` (temp root); `rm -rf ~`; and a target that cannot be resolved (for example `rm -rf "$X"`).
-- [ ] #4 `rm` of explicit paths inside the task worktree is allowed (test).
-- [ ] #5 Any other permission request in the executor role is denied with the generic message and logged to the board audit directory (test).
-- [ ] #6 With no role or a non-executor role, the hook's behaviour is unchanged, including the `gh pr merge` deny (regression tests).
-- [ ] #7 `cli-hierarchy status` shows `blocked on permission prompt` for a pane fixture showing a Claude Code permission dialog, and no longer counts that pane as idle (test).
-- [ ] #9 The ARC-447 command shape (`cd <worktree> && find X; rmdir X/* X`) is denied with the rewrite message, because the `cd` is not joined to the `rmdir` with `&&`. `rmdir <worktree>/X/a <worktree>/X` is allowed (tests).
-- [ ] #10 The hook ships in the plugin (`ai-sdlc-plugin/.claude-plugin/plugin.json`), so an adopter's executors get it with no repo-local settings (test or manifest check).
-- [ ] #11 The prevention rule is defined once in `prompt-rules.js` and appears in the rendered developer prompt (the existing prompt-rules render test is extended).
-- [ ] #12 The status backstop's pane fixture uses the real dialog text above ("Do you want to proceed?" / "❯ 1. Yes").
-- [ ] #8 `docs/operations/cli-hierarchy.md` describes the executor auto-answer rules and the backstop.
+- [x] #1 Before coding, confirm from the Claude Code docs or a local reproduction that a PermissionRequest hook fires for a dangerous-rm prompt in `bypassPermissions` mode, including a prompt raised inside a background subagent. Record the finding in the PR body. If it does not fire for either case, stop and escalate to the planner with the evidence; do not ship a workaround.
+- [x] #2 With `AI_SDLC_HIERARCHY_ROLE=executor`, the 1539.7 command shape (`mkdir -p /tmp/q && cd /tmp/q && rm -rf *`) is allowed (test).
+- [x] #3 These are denied, each with the rewrite message (one test each): `rm -rf *` in the worktree's parent; `cd /tmp; rm -rf *` (the `cd` is not joined with `&&`); `rm -rf /tmp/*` (temp root); `rm -rf ~`; and a target that cannot be resolved (for example `rm -rf "$X"`).
+- [x] #4 `rm` of explicit paths inside the task worktree is allowed (test).
+- [x] #5 Any other permission request in the executor role is denied with the generic message and logged to the board audit directory (test).
+- [x] #6 With no role or a non-executor role, the hook's behaviour is unchanged, including the `gh pr merge` deny (regression tests).
+- [x] #7 `cli-hierarchy status` shows `blocked on permission prompt` for a pane fixture showing a Claude Code permission dialog, and no longer counts that pane as idle (test).
+- [x] #9 The ARC-447 command shape (`cd <worktree> && find X; rmdir X/* X`) is denied with the rewrite message, because the `cd` is not joined to the `rmdir` with `&&`. `rmdir <worktree>/X/a <worktree>/X` is allowed (tests).
+- [x] #10 The hook ships in the plugin (`ai-sdlc-plugin/.claude-plugin/plugin.json`), so an adopter's executors get it with no repo-local settings (test or manifest check).
+- [x] #11 The prevention rule is defined once in `prompt-rules.js` and appears in the rendered developer prompt (the existing prompt-rules render test is extended).
+- [x] #12 The status backstop's pane fixture uses the real dialog text above ("Do you want to proceed?" / "❯ 1. Yes").
+- [x] #8 `docs/operations/cli-hierarchy.md` describes the executor auto-answer rules and the backstop.
 
 ## Context
 
@@ -84,3 +84,31 @@ The `;` after `cd ... && find` is a real hazard. Executor panes start at the mai
   - AISDLC-664.5: executors get no `--settings`.
   - DEC-0392 and AISDLC-1416: no reaping by heartbeat age.
 - **Evidence.** The planner session's Explore report of 2026-12-10 found no other prompt-length waits in 1,335 executor sessions, judged by tool latency against timeout. It also found 3 AskUserQuestion calls in executor sessions.
+
+## Final Summary
+
+## Summary
+
+Fixed the heredoc bypass in the executor rm check. `splitSegments` now sets a `hasHeredoc` flag. `analyzeRemoval` denies when a heredoc is present and either an rm was seen or the quote- and escape-stripped text contains rm or rmdir. This covers `r\m`, `r''m` and `"r"m` with a `<<E\OF` delimiter, including the case where the rm sits only inside the skipped body.
+
+## Changes
+
+- ai-sdlc-plugin/hooks/lib/executor-permission.js
+- ai-sdlc-plugin/hooks/permission-check-executor.test.mjs
+
+## Design decisions
+
+Resumed round: commit only, no rebase or push. The PR already exists. I added a test for the three obfuscated forms with a `<<E\OF` delimiter, covering both a visible and a hidden-only rm. The run of the four verification commands passed before the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
