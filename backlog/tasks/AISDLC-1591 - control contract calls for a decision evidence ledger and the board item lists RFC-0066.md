@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1591
 title: 'Control contract calls for a decision''s evidence ledger and the board item lists (RFC-0066)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
