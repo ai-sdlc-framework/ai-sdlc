@@ -105,8 +105,9 @@ function taskWorktree(cwd, projectDir) {
   // The executor's task env wins over any `/.worktrees/<x>` in the payload cwd.
   const id = process.env.AI_SDLC_ACTIVE_TASK_ID || process.env.AI_SDLC_EXECUTOR_TASK;
   if (id) return join(projectDir, '.worktrees', id.toLowerCase());
-  const m = /^(.*?\/\.worktrees\/[^/]+)(\/|$)/.exec(cwd || '');
-  return m ? m[1] : null;
+  // No task env: the payload cwd is not trusted to name the worktree (it could be a sibling task's).
+  void cwd;
+  return null;
 }
 
 function realOr(p) {

@@ -232,6 +232,11 @@ function resolvePath(word, cwd, home) {
  * @param {{cwd: string|null, worktree: string|null, tempDirs: string[], scratch: string|null, home: string}} env
  */
 function analyzeRemoval(command, env) {
+  // A heredoc delimiter the hook tokenizes differently from the shell hides body lines the shell
+  // runs (<<"E"OF, <<E\\OF): deny any rm-bearing command that holds a heredoc (AISDLC-1549).
+  if (/<<(?!<)/.test(command) && /(^|[^A-Za-z0-9_-])(rm|rmdir)([^A-Za-z0-9_-]|$)/.test(command)) {
+    return { ok: false };
+  }
   const segments = splitSegments(command);
   const commentSeen = segments.hasComment === true;
   const homeDir = env.home || homedir();
@@ -298,6 +303,11 @@ function analyzeRemoval(command, env) {
         operands.push(w);
       }
       if (operands.length === 0) {
+        confined = false;
+        continue;
+      }
+      // A redirect word in an rm segment can write or read outside the confined targets: deny.
+      if (seg.words.slice(k + 1).some((w) => /[<>]/.test(w.text))) {
         confined = false;
         continue;
       }

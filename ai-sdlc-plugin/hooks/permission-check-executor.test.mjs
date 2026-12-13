@@ -34,7 +34,11 @@ function run(payload, role = 'executor', extraEnv = {}) {
   delete env.AI_SDLC_ACTIVE_TASK_ID;
   delete env.AI_SDLC_EXECUTOR_TASK;
   if (role !== null) env.AI_SDLC_HIERARCHY_ROLE = role;
-  Object.assign(env, extraEnv);
+  env.AI_SDLC_ACTIVE_TASK_ID = 'AISDLC-1';
+  for (const [k, v] of Object.entries(extraEnv)) {
+    if (v === null) delete env[k];
+    else env[k] = v;
+  }
   const out = execFileSync('node', [hookScript], {
     input: JSON.stringify(payload),
     encoding: 'utf-8',
@@ -250,11 +254,31 @@ describe('executor rm hardening (round 3)', () => {
     const other = join(project, '.worktrees', 'other');
     mkdirSync(other, { recursive: true });
     const cmd = `rm -rf ${other}/x`;
-    assert.equal(run(bash(cmd, other)).permissionDecision, 'allow');
+    // No task env: the payload cwd does not name a worktree, so the sibling's path is not confined.
+    const noEnv = run(bash(cmd, other), 'executor', { AI_SDLC_ACTIVE_TASK_ID: null });
+    assert.equal(noEnv.permissionDecision, 'deny');
+    assert.match(noEnv.permissionDecisionReason, REWRITE);
     const r = run(bash(cmd, other), 'executor', { AI_SDLC_ACTIVE_TASK_ID: 'AISDLC-1' });
     assert.equal(r.permissionDecision, 'deny');
     const r2 = run(bash(cmd, other), 'executor', { AI_SDLC_EXECUTOR_TASK: 'AISDLC-1' });
     assert.equal(r2.permissionDecision, 'deny');
+  });
+});
+
+describe('executor rm hardening (AISDLC-1549 round 8)', () => {
+  const env = () => ({ cwd: worktree, worktree, tempDirs: ['/tmp'], scratch: null, home: '/h' });
+  it('denies an rm-bearing command with a partly quoted heredoc delimiter', () => {
+    const quoted = `rm -rf /tmp/q/a <<"E"OF\nx\nE\nrm -rf ~\nOF`;
+    assert.deepEqual(analyzeRemoval(quoted, env()), { ok: false });
+    const escaped = `rm -rf /tmp/q/a <<E\\OF\nx\nE\nrm -rf ~\nEOF`;
+    assert.deepEqual(analyzeRemoval(escaped, env()), { ok: false });
+  });
+  it('still returns null for a heredoc without any removal', () => {
+    assert.equal(analyzeRemoval(`cat > /tmp/x.sh <<'EOF'\necho hi\nEOF`, env()), null);
+  });
+  it('denies a redirect word inside an rm segment', () => {
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a > /etc/x', env()), { ok: false });
+    assert.deepEqual(analyzeRemoval('rm -rf /tmp/q/a 2>&1', env()), { ok: false });
   });
 });
 
@@ -277,16 +301,18 @@ describe('executor rmdir and heredoc parsing', () => {
     assert.equal(r.permissionDecision, 'deny');
     assert.match(r.permissionDecisionReason, REWRITE);
   });
-  it('skips heredoc bodies whose delimiter has dots, dashes or quotes', () => {
+  it('denies any rm-bearing command with a heredoc, whatever the delimiter', () => {
     const e = { cwd: '/w/t', worktree: '/w/t', tempDirs: ['/tmp'], scratch: null, home: '/h' };
     for (const tag of ["'END.TXT'", '"EOF-1"', 'EOF-2', 'a.b']) {
       const bare = tag.replace(/['"]/g, '');
       const cmd = `rm -rf /w/t/dist <<${tag}\nrm -rf /\n${bare}`;
-      assert.equal(analyzeRemoval(cmd, e).ok, true, tag);
+      assert.equal(analyzeRemoval(cmd, e).ok, false, tag);
     }
   });
   it('with no task env and a cwd outside any worktree, nothing outside temp is allowed', () => {
-    const r = run(bash(`rm -rf ${worktree}/dist`, project));
+    const r = run(bash(`rm -rf ${worktree}/dist`, project), 'executor', {
+      AI_SDLC_ACTIVE_TASK_ID: null,
+    });
     assert.equal(r.permissionDecision, 'deny');
     assert.match(r.permissionDecisionReason, REWRITE);
   });
