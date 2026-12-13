@@ -77,6 +77,31 @@ describe('App', () => {
     expect(el.querySelector('section h2')?.textContent).toBe('Sessions');
   });
 
+  it('marks only the clicked menu entry as the current page', async () => {
+    const fake = new FakeService();
+    fake.projects = [{ id: 'alpha', decisions: [], sessions: [], failed: 0 }];
+    const { el } = await mount(fake);
+    await vi.waitFor(() =>
+      expect(el.querySelector('[aria-label="Projects"] button')).not.toBeNull(),
+    );
+    const projectButton = el.querySelector('[aria-label="Projects"] button') as HTMLButtonElement;
+    await act(async () => {
+      projectButton.click();
+    });
+    expect(projectButton.getAttribute('aria-pressed')).toBe('true');
+    for (const [i, name] of MENU_ENTRIES.entries()) {
+      await act(async () => {
+        (el.querySelectorAll('nav li button')[i] as HTMLButtonElement).click();
+      });
+      const current = [...el.querySelectorAll('nav li button')].filter((b) =>
+        b.hasAttribute('aria-current'),
+      );
+      expect(current.map((b) => b.textContent)).toEqual([name]);
+      expect(current[0]!.getAttribute('aria-current')).toBe('page');
+      expect(el.querySelector('section h2')?.textContent).toBe(name);
+    }
+  });
+
   it('says so when no project is registered', async () => {
     const fake = new FakeService();
     const { el } = await mount(fake);
