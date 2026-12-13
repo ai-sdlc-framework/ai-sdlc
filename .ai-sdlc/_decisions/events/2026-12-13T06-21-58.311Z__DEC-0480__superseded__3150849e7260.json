@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"superseded","ts":"2026-12-13T06:21:58.311Z","decisionId":"DEC-0480","supersededBy":"DEC-0491","reason":"The operator answered the same RFC-0066 question in DEC-0491 (opt-b) after the planner answered DEC-0480; the operator's answer is the higher authority (AISDLC-1576 AC 9).","by":"ai-sdlc-planner"}
