@@ -111,7 +111,9 @@ export function doctorProblems(report, registryIds) {
  * AISDLC-1578: `up` must have asked the faked launchd for the watchdog job under the sandbox home, and no
  * other launchd write. Returns the problems, empty when the recorded calls are as expected.
  */
-export function launchctlProblems(lines, home) {
+export function launchctlProblems(lines, home, platform = process.platform) {
+  // Off macOS `up` only prints the schedule line and never calls launchctl.
+  if (platform !== 'darwin') return [];
   const calls = lines.filter((l) => l.startsWith('launchctl-call: ')).map((l) => l.slice(16));
   const plist = `${home}/Library/LaunchAgents/com.ai-sdlc.watchdog.`;
   const boot = calls.filter((c) => c.startsWith('bootstrap '));

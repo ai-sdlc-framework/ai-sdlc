@@ -44,17 +44,24 @@ describe('launchctlProblems (AISDLC-1578)', () => {
       launchctlProblems(
         ['launchctl-call: print gui/501/x', `launchctl-call: bootstrap gui/501 ${plist}`],
         '/sb/home',
+        'darwin',
       ),
       [],
     );
   });
   it('names a missing or misplaced bootstrap', () => {
-    assert.equal(launchctlProblems([], '/sb/home').length, 1);
+    assert.equal(launchctlProblems([], '/sb/home', 'darwin').length, 1);
     assert.equal(
-      launchctlProblems(['launchctl-call: bootstrap gui/501 /elsewhere/x.plist'], '/sb/home')
-        .length,
+      launchctlProblems(
+        ['launchctl-call: bootstrap gui/501 /elsewhere/x.plist'],
+        '/sb/home',
+        'darwin',
+      ).length,
       1,
     );
+  });
+  it('expects no launchctl call off macOS', () => {
+    assert.deepEqual(launchctlProblems([], '/sb/home', 'linux'), []);
   });
 });
 
