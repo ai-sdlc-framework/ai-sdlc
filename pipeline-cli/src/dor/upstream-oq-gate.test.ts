@@ -818,27 +818,11 @@ describe('open-question counting rule (AISDLC-1320)', () => {
       }
     });
 
-    it('per-file counts match the recorded list', () => {
+    it('per-file counts match spec/rfcs/open-question-counts.json (AISDLC-1580)', () => {
       const actual: Record<string, number> = {};
       for (const f of files) if (count(f) > 0) actual[f] = count(f);
-      expect(actual).toEqual(EXPECTED_OPEN_COUNTS);
+      const recorded = JSON.parse(readFileSync(join(dir, 'open-question-counts.json'), 'utf8'));
+      expect(actual).toEqual(recorded);
     });
   });
 });
-
-// Counts before AISDLC-1320 minus RFC-0009 and RFC-0035 (now zero). RFC-0012 is
-// the Implemented RFC whose four questions carry only a check mark.
-const EXPECTED_OPEN_COUNTS: Record<string, number> = {
-  'RFC-0001-template.md': 2,
-  'RFC-0012-two-tier-pipeline-architecture.md': 4,
-  'RFC-0026-exploration-workstream-pattern.md': 12,
-  'RFC-0027-design-coherence-drift-detection.md': 10,
-  'RFC-0036-spec-kit-bridge-adopter-authoring.md': 2,
-  'RFC-0037-adopter-project-context-inheritance.md': 4,
-  'RFC-0038-adopter-defined-reviewer-extension-point.md': 9,
-  'RFC-0039-adopter-defined-pipeline-gate-extension.md': 8,
-  'RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md': 4,
-  'RFC-0044-worktree-head-parent-serialization.md': 4,
-  'RFC-0060-distributed-llm-worker-scheduler.md': 10,
-  'RFC-0065-native-tracker-issue-execution.md': 8,
-};

@@ -2790,6 +2790,20 @@ describe('runMergeIfEligible - docs lane (AISDLC-878)', () => {
     ).toMatch(/scripts\/x\.sh/);
     expect(docsLanePathRefusal([{ path: 'docs/../src/x.ts', status: 'added' }])).toMatch(/\.\./);
   });
+
+  it('docsLanePathRefusal accepts an RFC plus the open-question count file (AISDLC-1580)', () => {
+    const rfc = {
+      path: 'spec/rfcs/RFC-0065-native-tracker-issue-execution.md',
+      status: 'modified' as const,
+    };
+    const counts = { path: 'spec/rfcs/open-question-counts.json', status: 'modified' as const };
+    expect(docsLanePathRefusal([rfc, counts])).toBeNull();
+    const test = {
+      path: 'pipeline-cli/src/dor/upstream-oq-gate.test.ts',
+      status: 'modified' as const,
+    };
+    expect(docsLanePathRefusal([rfc, counts, test])).toMatch(/upstream-oq-gate\.test\.ts/);
+  });
 });
 
 describe('runMergeIfEligible — arm reports what GitHub shows (AISDLC-1009)', () => {
