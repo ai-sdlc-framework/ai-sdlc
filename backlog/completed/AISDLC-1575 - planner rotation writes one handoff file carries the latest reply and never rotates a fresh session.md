@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1575
 title: 'Planner rotation writes one handoff file, carries the latest reply and never rotates a fresh session'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -48,17 +48,54 @@ Operator request 2026-12-13: file a fix task for the three faults seen in the pl
 
 ## Acceptance Criteria
 
-- [ ] #1 Before coding, the causes of fault 2 and fault 3 are established from the hook's own log and a reproduction, and named in the PR body. If one cannot be reproduced, the PR says so and adds the log line that would show it next time.
-- [ ] #2 A test sets the clock to 23:59:50Z, runs the handoff routine across midnight and shows the prompt, the session's edit and `handoff write` all use the same path.
-- [ ] #3 A test shows the proof refusing when the `## RESUME HERE` block was rewritten in another handoff file than the one `handoff write` produced, with a message naming both paths.
-- [ ] #4 A test shows `handoff read` warning when another date's planner handoff file holds a newer `## RESUME HERE` block.
-- [ ] #5 A test with a long turn holding several assistant replies shows `last-reply:` carrying the last one; a test with an unreadable transcript shows `last-reply:` omitted.
-- [ ] #6 A test fires the rotation trigger three times within one second and counts one submitted handoff prompt.
-- [ ] #7 A test clears a session whose last measure was above the threshold, ends one turn at 65k tokens in the new session, and shows no handoff prompt.
-- [ ] #8 `docs/operations/cli-hierarchy.md` ("Rotation and the handoff routine") states the one-path rule and that rotation state does not survive a clear.
+- [x] #1 Before coding, the causes of fault 2 and fault 3 are established from the hook's own log and a reproduction, and named in the PR body. If one cannot be reproduced, the PR says so and adds the log line that would show it next time.
+- [x] #2 A test sets the clock to 23:59:50Z, runs the handoff routine across midnight and shows the prompt, the session's edit and `handoff write` all use the same path.
+- [x] #3 A test shows the proof refusing when the `## RESUME HERE` block was rewritten in another handoff file than the one `handoff write` produced, with a message naming both paths.
+- [x] #4 A test shows `handoff read` warning when another date's planner handoff file holds a newer `## RESUME HERE` block.
+- [x] #5 A test with a long turn holding several assistant replies shows `last-reply:` carrying the last one; a test with an unreadable transcript shows `last-reply:` omitted.
+- [x] #6 A test fires the rotation trigger three times within one second and counts one submitted handoff prompt.
+- [x] #7 A test clears a session whose last measure was above the threshold, ends one turn at 65k tokens in the new session, and shows no handoff prompt.
+- [x] #8 `docs/operations/cli-hierarchy.md` ("Rotation and the handoff routine") states the one-path rule and that rotation state does not survive a clear.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "handoff rotation"` and `cli-context query "planner context rotation handoff routine resume block"` returned no entries on 2026-12-13.
 - **Related records.** AISDLC-1036, AISDLC-1048, AISDLC-1100, AISDLC-1159 and AISDLC-1466 (earlier rotation and handoff work, all completed). No open task or PR covers these faults.
 - **Evidence.** Planner transcripts `d00b4afa` and `e953f4bb` (2026-12-13), `.ai-sdlc/dispatch/log/rotations.jsonl` entries at 01:37:17.690Z and 01:39:06.607Z, and the planner's report to the operator at 01:42:44Z in transcript `663f8a0c-bb9c-42fd-b6cc-4a5f5258ec97`.
+
+## Final Summary
+
+## Summary
+
+A planner rotation now decides one handoff path (`handoff mark`), names it in the prompt and pins `handoff write --pin` to it. The carried reply is re-read at rotation time and omitted if unreadable. A rotation that is already starting ignores further triggers, and a clear resets rotation state. The proof refuses a stray handoff file, and `handoff read` warns when another day's file holds a newer RESUME HERE block. The docs are updated.
+
+## Changes
+
+- ai-sdlc-plugin/hooks/hierarchy/executor.ts
+- ai-sdlc-plugin/hooks/hierarchy/planner.ts
+- ai-sdlc-plugin/mods/tests/hierarchy.test.ts
+- pipeline-cli/src/cli/hierarchy.ts
+- pipeline-cli/src/cli/hierarchy.test.ts
+- pipeline-cli/src/hierarchy/handoff.ts
+- pipeline-cli/src/hierarchy/handoff-proof.ts
+- pipeline-cli/src/hierarchy/rotate-request.ts
+- pipeline-cli/src/hierarchy/index.ts
+- pipeline-cli/src/hierarchy/handoff-rotation-path.test.ts
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+AC-1 is only partly established. The midnight path fault and the duplicate prompts are reproduced by tests. The duplicate-prompt tests fail when the new guard is removed. The 61-second rotation is most likely a late duplicate rotation that set `handoffTurnPending` after the clear. That is inferred and not proven against the live log. The stale reply is suspected to come from the 1 MB transcript read window plus `restoreLastReply` keeping the old stored line. That is also not proven. The PR body says so and lists the new log lines that would show each cause next time. `HOOKS_MODULE_BUILD` is bumped to 4. The backlog claim edit (status In Progress) is folded into the single commit, because commitlint rejects the `backlog` scope.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
