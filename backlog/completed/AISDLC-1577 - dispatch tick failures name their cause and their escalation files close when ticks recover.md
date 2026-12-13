@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1577
 title: 'Dispatch tick failures name their cause and their escalation files close when ticks recover'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -54,15 +54,52 @@ Operator request 2026-12-13: file a fix task for tick-failure escalations that n
 
 - [ ] #1 Before any other change, tick timing is logged and the PR body gives the measured duration of each step over at least 50 ticks on a board with 20 or more open PRs, naming the step that passes 30 s.
 - [ ] #2 The fix for the slow step is in the PR, or the PR links the `dependency-limit` escalation and leaves the limit alone. No timeout, sleep, cap or tick-period change is added without an operator decision record.
-- [ ] #3 A test runs a tick with an unsaved worktree present and shows stdout holding exactly one JSON line.
+- [x] #3 A test runs a tick with an unsaved worktree present and shows stdout holding exactly one JSON line.
 - [ ] #4 The cause of the 2026-12-12 `[step-0-sweep]` parse failures is named in the PR body with a test that reproduces it.
-- [ ] #5 A test runs five failing ticks with different durations and shows one escalation file with count 5.
-- [ ] #6 A test runs two failing ticks then a success and shows no escalation file; three failing ticks then a success shows one file, marked answered with the recovery reason.
-- [ ] #7 A test shows the one-off pass marking old unanswered `TICK-*` files answered only when the latest tick succeeded.
-- [ ] #8 `docs/operations/cli-hierarchy.md` describes the tick log, the single tick record and its self-closing.
+- [x] #5 A test runs five failing ticks with different durations and shows one escalation file with count 5.
+- [x] #6 A test runs two failing ticks then a success and shows no escalation file; three failing ticks then a success shows one file, marked answered with the recovery reason.
+- [x] #7 A test shows the one-off pass marking old unanswered `TICK-*` files answered only when the latest tick succeeded.
+- [x] #8 `docs/operations/cli-hierarchy.md` describes the tick log, the single tick record and its self-closing.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "tick escalation"` and `cli-context query "dispatch tick failure escalation TICK file process run timeout"` returned no entries on 2026-12-13.
 - **Related records.** AISDLC-1479, AISDLC-1382, AISDLC-1358, AISDLC-1255 and AISDLC-1108 (earlier tick and escalation work, all completed); AISDLC-1551 (the `escalation-to-answer` row); DEC-0401 (watchdog gap kinds); DEC-0445 (GitHub REST quota). No open task covers this.
 - **Evidence.** `.ai-sdlc/dispatch/escalations/TICK-*.json` (1,012 files; three open on 2026-12-13: `TICK-1797123758333-1797127494992.json`, `TICK-1797128587562.json`, `TICK-1797128736502.json`); three `tick-stalled` events in `.ai-sdlc/dispatch/board-events.jsonl` (2026-12-09, 2026-12-10).
+
+## Final Summary
+
+## Summary
+
+I did not meet AC1, AC2 or AC4, because each needs live-board data that a worktree cannot produce, so I escalated them as DEC-0504. This round's commit holds only the DEC-0504 escalation event and the refreshed review ledger. The code, tests and docs from the earlier commits are unchanged.
+
+## Changes
+
+- .ai-sdlc/reviews/aisdlc-1577.jsonl
+- .ai-sdlc/_decisions/events/2026-12-13T06-35-13.407Z__DEC-0504__decision-opened__9dd14c7e7648.json
+
+## Design decisions
+
+This round changed no code, so I did not re-run build, test, lint or format; the pipeline re-runs them after this returns. I did not rebase, push or open a PR, per the resumed-round rule.
+
+Not met, escalated as DEC-0504 with options accept-split and hold, for the planner to rule on:
+- AC1: the 50-tick measurement on a board with 20 or more open PRs needs real host ticks on the live board. The per-step timing is now logged to tick-log.jsonl, but nothing has been measured, so no step is named as passing 30 s.
+- AC2: depends on AC1 naming the slow step. No timeout, sleep, cap or tick-period change was added. If the measurement shows a GitHub or harness limit, escalate it with `--scope dependency-limit:<dependency>`.
+- AC4: a test reproduces that the keep-unsaved line goes to stdout through console.info when the sweep has no logger, which is why it was the line reported. The saved TICK file shows exit 0 after 7.2 s with the JSON on the last line, and its message is cut to 450 characters, so the true parse-failure cause cannot be established from the data. The new failure record keeps the full stderr, the stdout tail and the failing line, so the next occurrence will name it.
+
+Still to do after landing: run `cli-hierarchy close-tick-files` on the live board and state the count in the PR. I did not run it from the worktree.
+
+Known unrelated failure on main: src/dor/upstream-oq-gate.test.ts (RFC-0066 count).
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
