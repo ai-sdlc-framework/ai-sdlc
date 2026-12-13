@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1597
 title: 'Record why a judgment call failed, and report the judgment layer down only when no call succeeds'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
