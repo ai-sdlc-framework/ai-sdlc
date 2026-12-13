@@ -17,6 +17,7 @@ references:
   - .github/workflows/ai-sdlc-gate.yml
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
 priority: high
+dispatchable: false
 ---
 
 ## Description
@@ -34,6 +35,8 @@ Impeccable 4.9.2 is installed as a Claude Code plugin at user scope on the opera
 5. **Gallery export.** Re-run the AISDLC-1600 gallery export after the fixes so the planner's mockup is built from the corrected system.
 
 **Out of scope.** Enabling Impeccable's automatic design hook (its SessionStart and PostToolUse `Edit|Write` hooks) at project level: that is a settings change for the operator, not for this task; a developer session that has the plugin loaded may use its commands. Live mode (it injects a picker into a dev server; never into the Tauri build). New views or behaviour; the feature tasks AISDLC-1565, 1566 and 1568 (held for the mockup walkthrough).
+
+**Held (planner, 2026-12-13).** `dispatchable: false`: Impeccable's `init` and `document` are interviews that stop and ask the user (version 4.9.2 `reference/init.md` step 3, `reference/document.md` step 3), so an executor cannot run them. The operator chose to run both in the planner session after AISDLC-1600 lands. The planner then narrows scope item 1 to committing those two files as given and sets the task dispatchable again.
 
 ## Acceptance Criteria
 
