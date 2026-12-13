@@ -1061,7 +1061,7 @@ export const CLASSIFIER_TEMPLATES: FeatureTemplateSet = {
  *   - OQ-10 vendor-namespace enforcement (strict by default)
  *
  * All values are commented-out so the file is documentation-as-data: the
- * defaults inside `pipeline-cli/src/tui/analytics/quality-monitoring-config.ts`
+ * defaults inside `pipeline-cli/src/quality/quality-monitoring-config.ts`
  * remain the source of truth, but operators get a complete cribsheet of
  * what they can tune by un-commenting and editing.
  */

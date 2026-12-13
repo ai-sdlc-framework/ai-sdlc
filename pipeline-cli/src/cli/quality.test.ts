@@ -12,13 +12,13 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildQualityCli, runReportUpstream, runSeverityWeights } from './quality.js';
-import { UpstreamReportError } from '../tui/analytics/upstream-reporter.js';
+import { UpstreamReportError } from '../quality/upstream-reporter.js';
 import {
   FRAMEWORK_QUALITY_CAPTURES_FILE,
   FRAMEWORK_QUALITY_DIRNAME,
-} from '../tui/analytics/quality-reader.js';
-import type { FrameworkBugCaptureRecord } from '../tui/analytics/quality-classifier.js';
-import { buildCaptureId } from '../tui/analytics/upstream-reporter.js';
+} from '../quality/quality-reader.js';
+import type { FrameworkBugCaptureRecord } from '../quality/quality-classifier.js';
+import { buildCaptureId } from '../quality/upstream-reporter.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;

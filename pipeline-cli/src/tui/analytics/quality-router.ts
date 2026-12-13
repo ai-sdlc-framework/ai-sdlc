@@ -42,15 +42,18 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { FrameworkBugCaptureRecord } from './quality-classifier.js';
-import { FRAMEWORK_QUALITY_DIRNAME, FRAMEWORK_QUALITY_CAPTURES_FILE } from './quality-reader.js';
-import { resolveArtifactsDir } from '../sources/types.js';
-import type { CompositeSeverity } from './quality-classifier.js';
+import type { FrameworkBugCaptureRecord } from '../../quality/quality-classifier.js';
+import {
+  FRAMEWORK_QUALITY_DIRNAME,
+  FRAMEWORK_QUALITY_CAPTURES_FILE,
+} from '../../quality/quality-reader.js';
+import { resolveArtifactsDir } from '../../quality/source-types.js';
+import type { CompositeSeverity } from '../../quality/quality-classifier.js';
 import {
   loadQualityMonitoringConfig,
   type FrameworkBugAttributionConfig,
   type QualityMonitoringConfig,
-} from './quality-monitoring-config.js';
+} from '../../quality/quality-monitoring-config.js';
 
 // ── Feature flag ──────────────────────────────────────────────────────
 

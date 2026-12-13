@@ -25,8 +25,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { eventsDirPath, eventsFilePath } from '../../orchestrator/events.js';
 import type { OrchestratorEvent } from '../../orchestrator/events.js';
-import { classifyFsError, resolveArtifactsDir } from './types.js';
-import type { SourceErrorKind, SourceState } from './types.js';
+import { classifyFsError, resolveArtifactsDir } from '../../quality/source-types.js';
+import type { SourceErrorKind, SourceState } from '../../quality/source-types.js';
 
 /** Default poll cadence (5s per RFC §6.2). */
 export const EVENTS_POLL_INTERVAL_MS = 5_000;

@@ -63,12 +63,12 @@ import {
   loadDecisionsConfig,
   resolveDecisionsConfig,
 } from '../../decisions/index.js';
-import { resolveArtifactsDir } from '../sources/types.js';
+import { resolveArtifactsDir } from '../../quality/source-types.js';
 import {
   DEFAULT_OPERATOR_TIME_COST_AFK_MINUTES,
   loadQualityMonitoringConfig,
   type OperatorTimeCostConfig,
-} from './quality-monitoring-config.js';
+} from '../../quality/quality-monitoring-config.js';
 
 // ── Types ─────────────────────────────────────────────────────────────
 

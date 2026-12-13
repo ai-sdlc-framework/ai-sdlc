@@ -14,8 +14,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { SourceErrorKind } from '../sources/types.js';
-import { classifyFsError } from '../sources/types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
+import { classifyFsError } from '../../quality/source-types.js';
 
 export interface ConfigFile {
   /** Display name (basename only, e.g. `pipeline.yaml`). */

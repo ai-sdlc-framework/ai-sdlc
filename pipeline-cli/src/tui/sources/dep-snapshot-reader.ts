@@ -17,8 +17,8 @@ import { readFileSync } from 'node:fs';
 import { useCallback, useRef, useState } from 'react';
 
 import { inspectSnapshots, type SnapshotRecord, type SnapshotTag } from '../../deps/snapshot.js';
-import { classifyFsError } from './types.js';
-import type { SourceErrorKind, SourceState } from './types.js';
+import { classifyFsError } from '../../quality/source-types.js';
+import type { SourceErrorKind, SourceState } from '../../quality/source-types.js';
 
 export interface DepSnapshot {
   /** Absolute path of the file read. */

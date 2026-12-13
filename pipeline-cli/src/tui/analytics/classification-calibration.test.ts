@@ -26,7 +26,7 @@ import {
   classifyFailure,
   DEFAULT_CLASSIFIER_CONFIDENCE_THRESHOLDS,
   type FailureSignal,
-} from './quality-classifier.js';
+} from '../../quality/quality-classifier.js';
 import {
   QUALITY_CLASSIFICATION_CORPUS_DIR_NAME,
   QUALITY_CLASSIFICATION_TASK_TYPE,

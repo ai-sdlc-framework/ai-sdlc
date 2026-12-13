@@ -35,7 +35,7 @@ import { spawn } from 'node:child_process';
 
 import type { FrameworkBugCaptureRecord } from './quality-classifier.js';
 import { FRAMEWORK_QUALITY_DIRNAME, FRAMEWORK_QUALITY_CAPTURES_FILE } from './quality-reader.js';
-import { resolveArtifactsDir } from '../sources/types.js';
+import { resolveArtifactsDir } from './source-types.js';
 import { DEFAULT_UPSTREAM_TEMPLATE_PATH } from './quality-monitoring-config.js';
 
 // ── Constants ─────────────────────────────────────────────────────────

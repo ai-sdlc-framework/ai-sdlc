@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { writeTuiCaptureFiled } from './tui-events-writer.js';
-import * as jsonlAppend from './jsonl-append.js';
+import * as jsonlAppend from '../../quality/jsonl-append.js';
 
 describe('writeTuiCaptureFiled', () => {
   it('appends a TuiCaptureFiled record when telemetry is enabled', () => {

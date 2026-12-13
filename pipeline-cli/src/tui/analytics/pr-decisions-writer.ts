@@ -27,9 +27,9 @@
  * pays for itself; the schema leaves room for extension.
  */
 
-import { appendJsonlRecord, type AppendJsonlOpts } from './jsonl-append.js';
-import { prDecisionsPath } from './paths.js';
-import { isTelemetryEnabled } from './feature-flag.js';
+import { appendJsonlRecord, type AppendJsonlOpts } from '../../quality/jsonl-append.js';
+import { prDecisionsPath } from '../../quality/paths.js';
+import { isTelemetryEnabled } from '../../quality/feature-flag.js';
 import type { GhPrSummary } from '../sources/gh-pr-cache.js';
 
 /** ReviewDecision string representing "operator MUST act before this PR moves". */

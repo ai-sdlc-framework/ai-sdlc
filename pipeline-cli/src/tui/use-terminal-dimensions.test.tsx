@@ -13,7 +13,7 @@ import { render, cleanup } from 'ink-testing-library';
 import { Text } from 'ink';
 import { useTerminalDimensions } from './use-terminal-dimensions.js';
 import { App } from './app.js';
-import { TUI_TELEMETRY_FLAG } from './analytics/feature-flag.js';
+import { TUI_TELEMETRY_FLAG } from '../quality/feature-flag.js';
 
 // AISDLC-819: App mounts the PR hooks, which run a real synchronous `gh pr list`
 // (10+ s against this repo's open-PR set). Stub child_process so the render is hermetic.

@@ -5,7 +5,7 @@
  * Each source module exposes a pure fetcher (testable without React) and
  * a React hook (`useEvents`, `useGhPrs`, `useDepSnapshot`,
  * `useOrchestratorStatus`, `useBacklogTasks`) consumer panes (Phases 3-6)
- * import directly. The uniform `SourceState<T>` shape lives in `./types.js`.
+ * import directly. The uniform `SourceState<T>` shape lives in `../../quality/source-types.js`.
  */
 
 export {
@@ -70,4 +70,4 @@ export {
   resolveArtifactsDir,
   type SourceErrorKind,
   type SourceState,
-} from './types.js';
+} from '../../quality/source-types.js';

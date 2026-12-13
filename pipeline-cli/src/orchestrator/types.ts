@@ -547,7 +547,7 @@ export interface TaskDispatchOutcome {
    * Advisory failure class for an unmatched failure. Informational only: no retry,
    * recovery or routing is derived from it.
    */
-  advisoryFailureClass?: import('../tui/analytics/quality-classifier.js').FailureClass;
+  advisoryFailureClass?: import('../quality/quality-classifier.js').FailureClass;
   /**
    * AISDLC-229 — populated when the `ai-sdlc-pipeline execute` umbrella ran to
    * completion (success or failure). `undefined` when the orchestrator short-

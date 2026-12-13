@@ -24,7 +24,7 @@ node pipeline-cli/bin/cli-quality.mjs report-upstream <bug-id> --print
 
 ## `.ai-sdlc/quality-monitoring.yaml`
 
-Read by `loadQualityMonitoringConfig` (`pipeline-cli/src/tui/analytics/quality-monitoring-config.ts`). A missing or unreadable file yields the defaults. The parser is line-based and ignores unknown keys. All keys sit under `quality:`.
+Read by `loadQualityMonitoringConfig` (`pipeline-cli/src/quality/quality-monitoring-config.ts`). A missing or unreadable file yields the defaults. The parser is line-based and ignores unknown keys. All keys sit under `quality:`.
 
 ```yaml
 quality:

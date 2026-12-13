@@ -26,7 +26,7 @@ import {
   type FetchGhPrsResult,
   type GhPrSummary,
 } from '../sources/gh-pr-cache.js';
-import type { SourceErrorKind } from '../sources/types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
 import {
   detectBlockers,
   readTaskBody,

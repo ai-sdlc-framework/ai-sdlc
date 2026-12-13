@@ -3,9 +3,14 @@
  * (RFC-0023 §10 / AISDLC-178.6).
  */
 
-export { isTelemetryEnabled, TUI_TELEMETRY_FLAG } from './feature-flag.js';
+export { isTelemetryEnabled, TUI_TELEMETRY_FLAG } from '../../quality/feature-flag.js';
 
-export { decisionsPath, prDecisionsPath, interactionsPath, operatorDirPath } from './paths.js';
+export {
+  decisionsPath,
+  prDecisionsPath,
+  interactionsPath,
+  operatorDirPath,
+} from '../../quality/paths.js';
 
 export {
   writeDecision,
@@ -14,7 +19,7 @@ export {
   type DecisionRecord,
   type DecisionsTrackerOpts,
   type WriteDecisionOpts,
-} from './decisions-writer.js';
+} from '../../quality/decisions-writer.js';
 
 export {
   writePrDecision,
@@ -51,7 +56,7 @@ export {
   FRAMEWORK_QUALITY_CAPTURES_FILE,
   type ReadReliabilityTrendOpts,
   type ReliabilityTrend,
-} from './quality-reader.js';
+} from '../../quality/quality-reader.js';
 
 export {
   computeOperatorMetrics,
@@ -64,7 +69,7 @@ export {
   type ComputePipelineMetricsOpts,
   type OperatorMetrics,
   type PipelineMetrics,
-} from './metrics.js';
+} from '../../quality/metrics.js';
 
 // ── RFC-0025 Framework Quality Monitoring — Phase 1 substrate + Phase 3 ─
 // Phase 1: Salvaged from closed PR #481 (AISDLC-270). Misaligned
@@ -93,7 +98,7 @@ export {
   type CompositeSeverity,
   type ClassificationContext,
   type ConfidenceBucket,
-} from './quality-classifier.js';
+} from '../../quality/quality-classifier.js';
 
 // ── RFC-0025 OQ-1 calibration loop — Phase 2 (AISDLC-303) ────────────
 // Composes with the AISDLC-321 substrate's polarity model (pending →
@@ -139,7 +144,7 @@ export {
   type RecurrenceByWindow,
   type MttdV2Substrate,
   type ComputeQualityMetricsOpts,
-} from './quality-metrics.js';
+} from '../../quality/quality-metrics.js';
 
 // ── RFC-0025 Quality Monitoring Config — Phase 3 + Phase 6 ──────────
 // Per-org configurable recurrence windows + Phase 6 (AISDLC-307)
@@ -175,7 +180,7 @@ export {
   type OperatorTimeCostConfig,
   type ClassifierConfig,
   type ClassifierConfidenceConfig,
-} from './quality-monitoring-config.js';
+} from '../../quality/quality-monitoring-config.js';
 
 // ── RFC-0025 §13 OQ-5 Upstream Reporting — Phase 6 (AISDLC-307) ─────
 // Operator-initiated, pre-filled GitHub issue for framework-bug
@@ -197,7 +202,7 @@ export {
   type OpenInBrowserOpts,
   type RenderIssueBodyOpts,
   type UpstreamReport,
-} from './upstream-reporter.js';
+} from '../../quality/upstream-reporter.js';
 
 export {
   shouldSampleDeterminism,
@@ -227,7 +232,7 @@ export {
   FRAMEWORK_COVERAGE_GAP_SOURCE,
   type RecordCoverageGapOpts,
   type RecordCoverageGapResult,
-} from './coverage-gap.js';
+} from '../../quality/coverage-gap.js';
 
 // ── RFC-0025 §7.1 OQ-9 Operator-time-cost — Phase 5 (AISDLC-306) ────
 // Instrumented from RFC-0015 events.jsonl substrate. AFK-filtered active

@@ -6,7 +6,7 @@ import {
   resolveJudgmentConfig,
   type EvaluateJudgmentContext,
 } from '@ai-sdlc/reference';
-import { classifyFailure } from '../tui/analytics/quality-classifier.js';
+import { classifyFailure } from '../quality/quality-classifier.js';
 import {
   FAILURE_CLASS_ID,
   attachAdvisoryFailureClass,

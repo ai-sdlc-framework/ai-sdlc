@@ -13,7 +13,7 @@ import {
   writePrDecision,
   type PrDecisionRecord,
 } from './pr-decisions-writer.js';
-import { prDecisionsPath } from './paths.js';
+import { prDecisionsPath } from '../../quality/paths.js';
 import type { GhPrSummary } from '../sources/gh-pr-cache.js';
 import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
 

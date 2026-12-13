@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildBanner, printBanner } from './banner.js';
-import { TUI_TELEMETRY_FLAG } from './analytics/feature-flag.js';
+import { TUI_TELEMETRY_FLAG } from '../quality/feature-flag.js';
 
 describe('buildBanner', () => {
   it('discloses the telemetry path when enabled (default)', () => {

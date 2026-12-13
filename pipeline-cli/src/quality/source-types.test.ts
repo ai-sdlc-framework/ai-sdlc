@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { classifyFsError, resolveArtifactsDir } from './types.js';
+import { classifyFsError, resolveArtifactsDir } from './source-types.js';
 
 let savedEnv: NodeJS.ProcessEnv;
 

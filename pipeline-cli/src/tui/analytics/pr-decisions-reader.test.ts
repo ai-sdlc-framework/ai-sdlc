@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readPrDecisions } from './pr-decisions-reader.js';
-import { prDecisionsPath, operatorDirPath } from './paths.js';
+import { prDecisionsPath, operatorDirPath } from '../../quality/paths.js';
 import type { PrDecisionRecord } from './pr-decisions-writer.js';
 import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
 

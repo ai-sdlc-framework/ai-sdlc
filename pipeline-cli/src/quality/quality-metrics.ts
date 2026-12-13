@@ -53,7 +53,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { resolveArtifactsDir } from '../sources/types.js';
+import { resolveArtifactsDir } from './source-types.js';
 import { FRAMEWORK_QUALITY_CAPTURES_FILE, FRAMEWORK_QUALITY_DIRNAME } from './quality-reader.js';
 import {
   DEFAULT_RECURRENCE_WINDOWS,

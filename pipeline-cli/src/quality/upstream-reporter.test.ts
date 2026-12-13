@@ -31,7 +31,7 @@ import {
 } from './upstream-reporter.js';
 import type { FrameworkBugCaptureRecord } from './quality-classifier.js';
 import { FRAMEWORK_QUALITY_CAPTURES_FILE, FRAMEWORK_QUALITY_DIRNAME } from './quality-reader.js';
-import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;
 let artifactsDir: string;

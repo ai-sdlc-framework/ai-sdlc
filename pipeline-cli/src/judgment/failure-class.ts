@@ -21,7 +21,7 @@ import {
   type ClassificationResult,
   type FailureClass,
   type FailureSignal,
-} from '../tui/analytics/quality-classifier.js';
+} from '../quality/quality-classifier.js';
 import type { FailureMode } from '../orchestrator/playbook/types.js';
 
 export const FAILURE_CLASS_ID = 'failure.class';

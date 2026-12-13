@@ -15,8 +15,8 @@ import {
   ANALYTICS_PIPELINE_HEADING,
   ANALYTICS_SECTION_DIVIDER,
 } from './analytics.js';
-import { NEEDS_CLARIFICATION_STATUS, type DecisionRecord } from '../analytics/decisions-writer.js';
-import type { ReliabilityTrend } from '../analytics/quality-reader.js';
+import { NEEDS_CLARIFICATION_STATUS, type DecisionRecord } from '../../quality/decisions-writer.js';
+import type { ReliabilityTrend } from '../../quality/quality-reader.js';
 import type { OrchestratorEvent } from '../../orchestrator/events.js';
 import type { BacklogTask } from '../sources/backlog-walker.js';
 

@@ -20,7 +20,7 @@
  * ## Usage
  *
  * ```ts
- * import { renderAtWidth } from '../__test-helpers/render-at-width.js';
+ * import { renderAtWidth } from './render-at-width.js';
  *
  * it('renders at 80 cols without overflow', () => {
  *   const { assertNoOverflow, lastFrame } = renderAtWidth(<MyPane />, 80);
@@ -32,7 +32,7 @@
  * Always call `cleanup()` in `afterEach`:
  *
  * ```ts
- * import { cleanup } from '../__test-helpers/render-at-width.js';
+ * import { cleanup } from './render-at-width.js';
  * afterEach(() => cleanup());
  * ```
  *

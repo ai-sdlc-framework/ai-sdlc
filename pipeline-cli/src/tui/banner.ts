@@ -12,8 +12,8 @@
  * opt-out actually took effect.
  */
 
-import { interactionsPath } from './analytics/paths.js';
-import { isTelemetryEnabled, TUI_TELEMETRY_FLAG } from './analytics/feature-flag.js';
+import { interactionsPath } from '../quality/paths.js';
+import { isTelemetryEnabled, TUI_TELEMETRY_FLAG } from '../quality/feature-flag.js';
 
 export interface BannerOpts {
   /** Override the artifacts directory (tests). */

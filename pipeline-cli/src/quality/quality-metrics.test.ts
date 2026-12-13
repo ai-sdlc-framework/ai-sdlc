@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { computeQualityMetrics } from './quality-metrics.js';
-import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;
 const NOW = new Date('2026-05-15T00:00:00.000Z');

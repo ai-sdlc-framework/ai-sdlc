@@ -18,7 +18,7 @@ import { Box, Text, useInput } from 'ink';
 import type { CriticalPathRow } from './use-critical-path.js';
 import { buildAsciiDepTree } from './use-critical-path.js';
 import type { SnapshotRecord } from '../../deps/snapshot.js';
-import type { SourceErrorKind } from '../sources/types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 

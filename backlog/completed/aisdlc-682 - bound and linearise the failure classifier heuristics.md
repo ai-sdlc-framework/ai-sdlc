@@ -1,7 +1,8 @@
 ---
 id: AISDLC-682
 title: >-
-  Failure classifier heuristics: bound the input length and remove polynomial regular expressions (CodeQL high)
+  Failure classifier heuristics: bound the input length and remove polynomial
+  regular expressions (CodeQL high)
 status: Done
 assignee:
   - dispatch-executor-beta
@@ -12,10 +13,17 @@ labels:
   - rfc-0025
 dependencies: []
 references:
-  - pipeline-cli/src/tui/analytics/quality-classifier.ts
   - spec/rfcs/RFC-0025-framework-quality-monitoring.md
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2026-12-13'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      pipeline-cli/src/tui/analytics/quality-classifier.ts
+    resolution: flagged
+drift_checked: '2026-12-13'
 ---
 
 ## Description

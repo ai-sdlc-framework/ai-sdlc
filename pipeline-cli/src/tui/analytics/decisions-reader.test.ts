@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { readDecisions } from './decisions-reader.js';
-import { decisionsPath, operatorDirPath } from './paths.js';
-import type { DecisionRecord } from './decisions-writer.js';
+import { decisionsPath, operatorDirPath } from '../../quality/paths.js';
+import type { DecisionRecord } from '../../quality/decisions-writer.js';
 import { removeFixtureDir } from '../../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;

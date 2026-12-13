@@ -12,9 +12,9 @@
  * if/when this stream ever ships offsite.
  */
 
-import { appendJsonlRecord, type AppendJsonlOpts } from './jsonl-append.js';
-import { interactionsPath } from './paths.js';
-import { isTelemetryEnabled } from './feature-flag.js';
+import { appendJsonlRecord, type AppendJsonlOpts } from '../../quality/jsonl-append.js';
+import { interactionsPath } from '../../quality/paths.js';
+import { isTelemetryEnabled } from '../../quality/feature-flag.js';
 
 /** The interaction kinds the writer recognizes. Open-ended on purpose. */
 export type InteractionKind =

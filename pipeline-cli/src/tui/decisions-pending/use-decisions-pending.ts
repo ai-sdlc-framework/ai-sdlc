@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { listDecisions } from '../../decisions/projection.js';
 import type { ReadEventsOpts } from '../../decisions/event-log.js';
 import type { Decision } from '../../decisions/decision-record.js';
-import type { SourceErrorKind } from '../sources/types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
 import { useRefreshNonce } from '../modes/router.js';
 
 // ── Poll interval ─────────────────────────────────────────────────────────────

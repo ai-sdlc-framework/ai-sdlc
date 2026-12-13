@@ -33,7 +33,7 @@ import {
 import { highlightYaml, type Token, type TokenKind } from './highlight.js';
 import { launchEditor, type LaunchEditorOpts, type LaunchEditorResult } from './editor-handoff.js';
 import { loadReferenceSchemaValidator } from './reference-validator.js';
-import type { SourceErrorKind } from '../sources/types.js';
+import type { SourceErrorKind } from '../../quality/source-types.js';
 
 // ── Color map for syntax tokens ──────────────────────────────────────────────
 

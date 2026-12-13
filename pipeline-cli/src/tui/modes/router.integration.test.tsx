@@ -12,7 +12,7 @@ import { render, cleanup } from 'ink-testing-library';
 import { Box, Text } from 'ink';
 
 import { ModeRouter } from './router.js';
-import { TUI_TELEMETRY_FLAG } from '../analytics/feature-flag.js';
+import { TUI_TELEMETRY_FLAG } from '../../quality/feature-flag.js';
 
 // AISDLC-178.6 — the router now logs every mode transition to
 // `_operator/interactions.jsonl`. Suppress those writes here so the
