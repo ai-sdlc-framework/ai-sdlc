@@ -141,6 +141,8 @@ beforeAll(async () => {
     mkdirSync(dir);
     const rec = path.join(fx.root, '.git', 'worktrees', `w${i}`);
     mkdirSync(rec, { recursive: true });
+    // git's own gc prunes a record whose gitdir target is missing; give it a real one.
+    writeFileSync(path.join(dir, '.git'), `gitdir: ${rec}\n`);
     writeFileSync(path.join(rec, 'gitdir'), `${path.join(dir, '.git')}\n`);
     writeFileSync(path.join(rec, 'HEAD'), `ref: refs/heads/b${i}\n`);
   }
