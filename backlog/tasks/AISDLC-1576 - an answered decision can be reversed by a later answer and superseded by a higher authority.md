@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1576
 title: 'An answered decision can be reversed by a later answer and superseded by a higher authority'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
