@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The main window may call the one command the core exposes: read the service token. No shell, no file-system access, no remote origin.",
+  "windows": ["main"],
+  "permissions": ["allow-read-token"]
+}

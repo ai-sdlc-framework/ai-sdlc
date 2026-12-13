@@ -47,6 +47,12 @@ gates:
     owner: engineering
     property: pipeline-cli tests on macOS (case-insensitive filesystem like the executors); runs only on the release-please PR and is skipped on every other PR, so a runner shortage blocks a release (re-run it), never a regular PR (DEC-0472)
     decision: DEC-0472
+  - id: gate-job:desktop-app
+    surface: pr-ready-job
+    origin: AISDLC-1562
+    owner: engineering
+    property: builds the unsigned Tauri desktop app on macOS and runs the web client tests, only when desktop-app/ or control-contract/ changes; every other PR skips the job and installs no Rust toolchain (RFC-0066 phase 4; the shell choice is DEC-0490)
+    decision: DEC-0490
   - id: gate-job:integration
     surface: pr-ready-job
     origin: AISDLC-727, AISDLC-400

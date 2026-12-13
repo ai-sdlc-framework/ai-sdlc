@@ -12,3 +12,4 @@ packages:
   - vscode-hierarchy
   - control-contract
   - control-service
+  - desktop-app

@@ -1,0 +1,235 @@
+import {
+  UnsupportedContractError,
+  createControlClient,
+  majorOf,
+  type ControlClient,
+  type ControlEvent,
+} from '@ai-sdlc/control-contract';
+import { openTransport, type SocketFactory } from './ws-transport.js';
+
+export const INSTALL_HINT = 'cli-hierarchy service install';
+
+export interface Counts {
+  /** Decisions waiting for a person. */
+  waiting: number;
+  /** Sessions running. */
+  running: number;
+  /** Failed items on the board. */
+  failed: number;
+}
+
+export interface ProjectRow {
+  id: string;
+  root: string;
+  available: boolean;
+  counts: Counts | null;
+}
+
+export type Status =
+  | { kind: 'connecting' }
+  | { kind: 'connected'; serviceVersion: string; contractVersion: string }
+  | { kind: 'not-installed'; message: string }
+  | { kind: 'unsupported'; message: string }
+  | { kind: 'reconnecting'; message: string };
+
+export interface Snapshot {
+  status: Status;
+  projects: ProjectRow[];
+}
+
+export interface ServiceDeps {
+  readToken: () => Promise<string>;
+  socketFactory?: SocketFactory;
+  url?: string;
+  /** Waits before the next connection attempt. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const RETRY_MS = 2000;
+const PAGE_LIMIT = 200;
+const MAX_PAGES = 50;
+
+/** The message for a service whose contract major differs from the one this app knows. */
+export function unsupportedMessage(e: UnsupportedContractError): string {
+  const serviceMajor = majorOf(e.serviceContractVersion);
+  const older = serviceMajor !== null && serviceMajor < e.clientMajor;
+  return older
+    ? `The service is older than this app: it speaks contract ${e.serviceContractVersion}, this app knows major version ${e.clientMajor}. Update the service, then run ${INSTALL_HINT}.`
+    : `This app is older than the service: the service speaks contract ${e.serviceContractVersion}, this app knows major version ${e.clientMajor}. Update the app.`;
+}
+
+const notInstalledMessage = `The local service is not installed or is not answering. Install it with: ${INSTALL_HINT}`;
+
+async function pages<T>(
+  fetchPage: (cursor?: string) => Promise<{ items: T[]; next: string | null }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const page = await fetchPage(cursor);
+    all.push(...page.items);
+    if (page.next === null) break;
+    cursor = page.next;
+  }
+  return all;
+}
+
+type Part = keyof Counts;
+
+/** The connection to the service and what the project list shows, kept current from events. */
+export function createServiceStore(deps: ServiceDeps) {
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const listeners = new Set<() => void>();
+  let snapshot: Snapshot = { status: { kind: 'connecting' }, projects: [] };
+  let stopped = true;
+  let client: ControlClient | null = null;
+
+  function set(next: Partial<Snapshot>): void {
+    snapshot = { ...snapshot, ...next };
+    for (const l of listeners) l();
+  }
+
+  async function count(c: ControlClient, project: string, part: Part): Promise<number> {
+    if (part === 'waiting') {
+      const items = await pages(async (cursor) => {
+        const r = await c.call('decisions.list', { cursor, limit: PAGE_LIMIT }, project);
+        return { items: r.items, next: r.nextCursor };
+      });
+      return items.filter((d) => d.status.lifecycle === 'open').length;
+    }
+    if (part === 'running') {
+      const items = await pages(async (cursor) => {
+        const r = await c.call('hierarchy.roster', { cursor, limit: PAGE_LIMIT }, project);
+        return { items: r.items, next: r.cursor };
+      });
+      return items.filter((s) => s.status === 'running').length;
+    }
+    return (await c.call('hierarchy.boardCounts', {}, project)).failed;
+  }
+
+  async function refresh(c: ControlClient, project: string, parts: Part[]): Promise<void> {
+    const values = await Promise.all(parts.map((p) => count(c, project, p)));
+    if (c !== client) return;
+    const patch: Partial<Counts> = {};
+    parts.forEach((p, i) => (patch[p] = values[i]));
+    set({
+      projects: snapshot.projects.map((p) =>
+        p.id === project
+          ? { ...p, counts: { waiting: 0, running: 0, failed: 0, ...p.counts, ...patch } }
+          : p,
+      ),
+    });
+  }
+
+  const ALL: Part[] = ['waiting', 'running', 'failed'];
+
+  async function loadProjects(c: ControlClient): Promise<void> {
+    const { projects } = await c.call('projects.list', {});
+    const known = new Map(snapshot.projects.map((p) => [p.id, p]));
+    set({
+      projects: projects.map((p) => ({ ...p, counts: known.get(p.id)?.counts ?? null })),
+    });
+    await Promise.all(projects.filter((p) => p.available).map((p) => refresh(c, p.id, ALL)));
+  }
+
+  function onEvent(c: ControlClient, event: ControlEvent, sequence: 'ok' | 'gap'): void {
+    const known = snapshot.projects.some((p) => p.id === event.project);
+    const work = !known
+      ? loadProjects(c)
+      : refresh(
+          c,
+          event.project,
+          sequence === 'gap'
+            ? ALL
+            : event.source === 'decisions'
+              ? ['waiting']
+              : event.source === 'board'
+                ? ['failed']
+                : ['running', 'failed'],
+        );
+    // A failed re-read keeps the last counts; the next event or reconnect reads again.
+    work.catch(() => undefined);
+  }
+
+  /** One connection: resolves when it ends. */
+  async function session(): Promise<void> {
+    let token: string;
+    try {
+      token = await deps.readToken();
+    } catch {
+      set({ status: { kind: 'not-installed', message: notInstalledMessage } });
+      return;
+    }
+    let transport;
+    try {
+      transport = await openTransport(token, deps.socketFactory, deps.url);
+    } catch {
+      set({ status: { kind: 'not-installed', message: notInstalledMessage } });
+      return;
+    }
+    let ended: () => void = () => undefined;
+    const closed = new Promise<void>((r) => (ended = r));
+    transport.onClose(() => ended());
+    const c: ControlClient = createControlClient(transport, {
+      onEvent: (e, s) => onEvent(c, e, s),
+    });
+    client = c;
+    try {
+      const meta = await c.connect();
+      set({
+        status: {
+          kind: 'connected',
+          serviceVersion: meta.serviceVersion,
+          contractVersion: meta.contractVersion,
+        },
+      });
+      await loadProjects(c);
+    } catch (e) {
+      if (e instanceof UnsupportedContractError) {
+        set({ status: { kind: 'unsupported', message: unsupportedMessage(e) }, projects: [] });
+        c.close();
+        stopped = true;
+        return;
+      }
+      transport.close();
+    }
+    await closed;
+    if (client === c) client = null;
+    if (!stopped) {
+      set({
+        status: {
+          kind: 'reconnecting',
+          message: 'The connection to the service ended. Reconnecting.',
+        },
+      });
+    }
+  }
+
+  async function run(): Promise<void> {
+    while (!stopped) {
+      await session();
+      if (stopped) break;
+      await sleep(RETRY_MS);
+    }
+  }
+
+  return {
+    subscribe(l: () => void): () => void {
+      listeners.add(l);
+      return () => void listeners.delete(l);
+    },
+    getSnapshot: (): Snapshot => snapshot,
+    /** Starts connecting; resolves when `stop` is called or the service is refused. */
+    start(): Promise<void> {
+      if (!stopped) return Promise.resolve();
+      stopped = false;
+      return run();
+    },
+    stop(): void {
+      stopped = true;
+      client?.close();
+    },
+  };
+}
+
+export type ServiceStore = ReturnType<typeof createServiceStore>;

@@ -1,0 +1,17 @@
+[package]
+name = "ai-sdlc-desktop"
+version = "0.0.0"
+description = "RFC-0066 desktop app shell: hosts the web client and hands it the service token"
+edition = "2021"
+publish = false
+
+[lib]
+name = "ai_sdlc_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+# No plugins: no shell, no file-system, no opener, no http. The core has one command.
+[dependencies]
+tauri = { version = "2", features = [] }
