@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0461",
+  "draftSha256": "4792ce2b335ec2e7adfce5a9ccec869d63e558c157777c5afe36d8d00da10b15",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-01T02:37:08Z",
+  "entries": [
+    {
+      "id": "change-landed",
+      "claim": "The agent-role.yaml maxFilesPerChange removal landed on main as PR #3216 (AISDLC-1478)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline origin/main --grep=AISDLC-1478 -1",
+        "output": "c8be19cd5 chore(config): drop maxFilesPerChange from agent-role.yaml (AISDLC-1478) (#3216)",
+        "ranAt": "2026-12-01T02:37:08Z"
+      }
+    },
+    {
+      "id": "parent-clean",
+      "claim": "The parent checkout agent-role.yaml has no diff against origin/main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git diff --stat origin/main -- .ai-sdlc/agent-role.yaml | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-01T02:37:08Z"
+      }
+    },
+    {
+      "id": "task-landed",
+      "claim": "AISDLC-1471 landed on main as PR #3203",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline origin/main --grep=AISDLC-1471 -1",
+        "output": "f491b445e fix(pipeline-cli): coverage gate reuses step 7 changed paths (AISDLC-1471) (#3203)",
+        "ranAt": "2026-12-01T02:37:08Z"
+      }
+    },
+    {
+      "id": "task-1478",
+      "claim": "AISDLC-1478 is a task on main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1478"
+      }
+    }
+  ]
+}
