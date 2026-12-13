@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0066-operator-confirmations",
+  "draftSha256": "a31bf7a4a158ab041cb30b99d6a39f7568e40966dc82a4ecf64b2024bac05f40",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-12T23:30:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0066 Status says all eight Open Questions were resolved by the planner (DEC-0478 to DEC-0485) and the RFC is Ready for Review",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 22,
+        "quote": "**Status:** Ready for Review (v0.2, 2026-12-12): all eight Open Questions resolved by the planner through the decision rubric under DEC-0468 (DEC-0478 to DEC-0485)"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "OQ-2 Resolution cites DEC-0479 and names one service per machine as an OS job installed by an explicit command",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 386,
+        "quote": "planner under DEC-0468; DEC-0479, ledger `.ai-sdlc/decisions/evidence/DEC-0479.json`):** **Option (a), narrowed: one service per machine, an"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "OQ-5 Resolution cites DEC-0482 and keeps the CLI's evidence check (closed set)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 441,
+        "quote": "planner under DEC-0468; DEC-0482, ledger `.ai-sdlc/decisions/evidence/DEC-0482.json`):** **The proposed set, with the CLI's evidence check"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "OQ-6 Resolution cites DEC-0483 and is option (a) in two gated steps (delete terminal UI and dashboard)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 458,
+        "quote": "planner under DEC-0468; DEC-0483, ledger `.ai-sdlc/decisions/evidence/DEC-0483.json`):** **Option (a), in two gated steps.** The terminal UI is"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "OQ-7 Resolution cites DEC-0484 and provides nothing for a relay",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 475,
+        "quote": "planner under DEC-0468; DEC-0484, ledger `.ai-sdlc/decisions/evidence/DEC-0484.json`):** **Option (a): nothing.** The open-source service has no"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "OQ-8 Resolution cites DEC-0485 and is option (b): existing sender stays the only source of OS notices",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 488,
+        "quote": "planner under DEC-0468; DEC-0485, ledger `.ai-sdlc/decisions/evidence/DEC-0485.json`):** **Option (b), narrowed.** The existing sender stays the"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "OQ-8 Resolution says the app adds in-app notices only (Status line: existing sender stays the only source of OS notices)",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 22,
+        "quote": "OQ-8: the existing sender stays the only source of operating-system notices."
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "DEC-0479 record exists (cli-decisions show DEC-0479 prints it, lifecycle answered)",
+      "what": "DEC-0479",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0479.json"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "DEC-0482 record exists (cli-decisions show DEC-0482 prints it, lifecycle answered)",
+      "what": "DEC-0482",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0482.json"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "DEC-0483 record exists (cli-decisions show DEC-0483 prints it, lifecycle answered)",
+      "what": "DEC-0483",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0483.json"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "DEC-0484 record exists (cli-decisions show DEC-0484 prints it, lifecycle answered)",
+      "what": "DEC-0484",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0484.json"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "DEC-0485 record exists (cli-decisions show DEC-0485 prints it, lifecycle answered)",
+      "what": "DEC-0485",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0485.json"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The five resolutions in the RFC are the options the operator picked",
+      "status": "checked",
+      "restsOn": ["f1", "f2", "f3", "f4", "f5", "f6"],
+      "falsifiedBy": "A Resolution block that names a different option from the one the operator picked."
+    }
+  ]
+}
