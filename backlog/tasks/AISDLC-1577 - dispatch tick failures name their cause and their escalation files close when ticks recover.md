@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1577
 title: 'Dispatch tick failures name their cause and their escalation files close when ticks recover'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

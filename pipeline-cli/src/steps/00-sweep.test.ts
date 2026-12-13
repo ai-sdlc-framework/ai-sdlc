@@ -6,7 +6,7 @@
  * worktree) plus an on-disk cache of landed/closed branches.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
@@ -622,6 +622,27 @@ describe('unsaved work is never swept (AISDLC-1519)', () => {
       });
     }
   }
+
+  // AISDLC-1577: with no logger the sweep prints on stdout; a tick whose stdout is parsed as JSON saw this line first.
+  it('without a logger the keep-unsaved line goes to console.info (the 2026-12-12 stdout noise)', async () => {
+    mkdirSync(join(tmp, '.git'));
+    mk('aisdlc-1542');
+    age('aisdlc-1542', 7);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      const fake = wtRunner([], undefined, (f) => dirty(f));
+      await sweepMergedWorktrees({
+        workDir: tmp,
+        boardDir: join(tmp, 'board'),
+        runner: fake.toRunner(),
+      });
+      expect(info.mock.calls.map((c) => String(c[0])).join('\n')).toMatch(
+        /^\[step-0-sweep\] ai-sdlc\/aisdlc-1542: keep-unsaved at .*aisdlc-1542; not removed$/m,
+      );
+    } finally {
+      info.mockRestore();
+    }
+  });
 
   it('git failing to say counts as unsaved', async () => {
     mk('w');

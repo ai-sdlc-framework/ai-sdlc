@@ -124,6 +124,11 @@ function setup(
             stderr: 'boom',
           };
         if (sub === 'status') return { exitCode: 0, stdout: JSON.stringify(opts.status ?? STATUS) };
+        if (sub === 'tick-failure')
+          return {
+            exitCode: 0,
+            stdout: '{"count":3,"opened":true,"file":"/b/escalations/TICK-1.json"}',
+          };
         if (sub === 'escalation-file')
           return { exitCode: 0, stdout: '{"file":"/b/escalations/x.json"}' };
         return { exitCode: 0, stdout: '[]' };
@@ -322,7 +327,7 @@ describe('dispatch host (AISDLC-1035)', () => {
     await s.start();
     s.setTick(undefined);
     await s.timer();
-    expect(s.runs.some((a) => a[1] === 'escalation-file' && a.includes('TICK'))).toBe(true);
+    expect(s.runs.some((a) => a[1] === 'tick-failure')).toBe(true);
     s.runs.length = 0;
     await s.receive('executor-alpha', 'what is AISDLC-3 doing');
     expect(s.runs.some((a) => a[1] === 'escalation-file' && a.includes('AISDLC-3'))).toBe(true);
@@ -333,8 +338,8 @@ describe('dispatch host (AISDLC-1035)', () => {
     await s.start();
     s.setTick(undefined);
     await s.timer();
-    const msg = (argv: string[]) => argv[argv.indexOf('--message') + 1];
-    const empty = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'))!;
+    const msg = (argv: string[]) => JSON.parse(argv[argv.indexOf('--cause') + 1]).message as string;
+    const empty = s.runs.find((a) => a[1] === 'tick-failure')!;
     expect(msg(empty)).toMatch(
       /^cli-hierarchy tick did not return a result: no output \(exit code 0, after \d+\.\ds\)$/,
     );
@@ -344,13 +349,13 @@ describe('dispatch host (AISDLC-1035)', () => {
       a[2] === 'tick' ? { exitCode: null, signal: 'SIGKILL', stdout: '', stderr: '' } : run(a),
     );
     await s.timer();
-    const killed = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'));
-    expect(killed).toBeUndefined(); // same failure text as the last one: not escalated again
+    const killed = s.runs.find((a) => a[1] === 'tick-failure');
+    expect(msg(killed!)).toMatch(/signal SIGKILL, after/); // every failure is reported; the CLI keeps one record
     s.$.process.run = vi.fn(async (a: string[]) =>
       a[2] === 'tick' ? { exitCode: null, signal: 'SIGKILL', stdout: '', stderr: 'oom' } : run(a),
     );
     await s.timer();
-    const oom = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'))!;
+    const oom = s.runs.filter((a) => a[1] === 'tick-failure').at(-1)!;
     expect(msg(oom)).toMatch(/: oom \(signal SIGKILL, after \d+\.\ds\)$/);
   });
 
@@ -364,8 +369,8 @@ describe('dispatch host (AISDLC-1035)', () => {
     });
     s.runs.length = 0;
     await s.timer();
-    const msg = (argv: string[]) => argv[argv.indexOf('--message') + 1];
-    const esc = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'))!;
+    const msg = (argv: string[]) => JSON.parse(argv[argv.indexOf('--cause') + 1]).message as string;
+    const esc = s.runs.find((a) => a[1] === 'tick-failure')!;
     expect(msg(esc)).toMatch(
       /^cli-hierarchy tick did not return a result: process run rejected: timed out after 30000ms \(after \d+\.\ds\)$/,
     );
@@ -389,8 +394,8 @@ describe('dispatch host (AISDLC-1035)', () => {
     );
     s.runs.length = 0;
     await s.timer();
-    const msg = (argv: string[]) => argv[argv.indexOf('--message') + 1];
-    const esc = s.runs.find((a) => a[1] === 'escalation-file' && a.includes('TICK'))!;
+    const msg = (argv: string[]) => JSON.parse(argv[argv.indexOf('--cause') + 1]).message as string;
+    const esc = s.runs.find((a) => a[1] === 'tick-failure')!;
     expect(msg(esc)).toMatch(
       /^cli-hierarchy tick did not return a result: no output \(exit code 1, after \d+\.\ds\)$/,
     );
@@ -444,7 +449,26 @@ describe('dispatch host (AISDLC-1035)', () => {
     await s.timer();
     await s.timer();
     await s.timer();
-    expect(s.runs.filter((a) => a[1] === 'escalation-file')).toHaveLength(1);
+    // AISDLC-1577: each failure goes to the one record (the CLI opens the file at the third), never to a file per failure.
+    expect(s.runs.filter((a) => a[1] === 'tick-failure')).toHaveLength(3);
+    expect(s.runs.filter((a) => a[1] === 'escalation-file')).toHaveLength(0);
+  });
+
+  it('sends the full stderr, the stdout tail and the line the parse failed on (AISDLC-1577)', async () => {
+    const s = setup();
+    await s.start();
+    const run = s.$.process.run;
+    const stdout = `[step-0-sweep] x: keep-unsaved at /w; not removed\n${'y'.repeat(3000)}\nnot json`;
+    s.$.process.run = vi.fn(async (a: string[]) =>
+      a[2] === 'tick' ? { exitCode: 0, stdout, stderr: 'warn one\nwarn two' } : run(a),
+    );
+    s.runs.length = 0;
+    await s.timer();
+    const call = s.runs.find((a) => a[1] === 'tick-failure')!;
+    const cause = JSON.parse(call[call.indexOf('--cause') + 1]);
+    expect(cause.stderr).toBe('warn one\nwarn two');
+    expect(cause.stdoutTail).toHaveLength(2000);
+    expect(cause.parseFailedLine).toBe('not json');
   });
 
   describe('reconcile cadence follows webhook health (AISDLC-1379)', () => {

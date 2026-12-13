@@ -108,8 +108,6 @@ export interface DispatchState {
   uiOpened?: boolean;
   /** Last blockers text sent to the planner; a changed list is announced once. */
   lastBlockers: string;
-  /** Text of the last tick failure escalated; the same failure is escalated once, not on every timer fire. */
-  lastTickFailure: string;
   /** AISDLC-1514: the refusal line of the last tick, how many ticks in a row repeated it, and whether the planner was told. */
   refusal?: { line: string; count: number; told: boolean };
   /** AISDLC-1550: true once the planner was told `status --json` could not be parsed; cleared by the next good parse. */
@@ -144,7 +142,6 @@ export function newDispatchState(options?: DispatchOptions): DispatchState {
     plannerName: options?.plannerName ?? 'planner',
     ...(options?.boardDir ? { boardDir: options.boardDir } : {}),
     lastBlockers: '',
-    lastTickFailure: '',
     ticking: false,
   };
 }
@@ -592,6 +589,29 @@ export async function escalate(
   );
 }
 
+/** AISDLC-1577: hand a failed tick to `cli-hierarchy tick-failure`; the planner hears of the one record when it opens. */
+async function reportTickFailure(
+  p: DispatchPorts,
+  state: DispatchState,
+  cause: Record<string, unknown>,
+): Promise<void> {
+  const r = await runCli(p, HIERARCHY_BIN, [
+    'tick-failure',
+    '--cause',
+    JSON.stringify(cause),
+    ...(await boardArgs(p, state)),
+  ]);
+  const out = parseJson(r.stdout) as Any;
+  if (out?.opened) {
+    note(state, `escalated TICK to ${state.plannerName}`);
+    await tellPlanner(
+      p,
+      state,
+      `dispatch ticks are failing (${out.count} in a row): ${String(cause.message).slice(0, 300)}. Record: ${out.file}`,
+    );
+  }
+}
+
 /** AISDLC-1358: the heartbeat reports the last tick result; `loaded` only after a tick returned one. */
 async function recordHealth(
   p: DispatchPorts,
@@ -687,19 +707,21 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
       const failure = rejected
         ? `cli-hierarchy tick did not return a result: ${rejected}`.slice(0, 450)
         : `cli-hierarchy tick did not return a result: ${output}`.slice(0, 450);
-      if (failure !== state.lastTickFailure) {
-        state.lastTickFailure = failure;
-        await escalate(
-          p,
-          state,
-          'TICK',
-          rejected ? `${failure} (after ${took}s)` : `${failure} (${ended}, after ${took}s)`,
-        );
-      }
+      // AISDLC-1577: consecutive failures share one record (opened at the third); the cause is kept whole.
+      const lines = r.stdout.split('\n').filter((l) => l.trim());
+      await reportTickFailure(p, state, {
+        message: rejected ? `${failure} (after ${took}s)` : `${failure} (${ended}, after ${took}s)`,
+        stderr: r.stderr,
+        stdoutTail: r.stdout.slice(-2000),
+        ...(r.ok && lines.length
+          ? { parseFailedLine: (lines.at(-1) as string).slice(0, 500) }
+          : {}),
+        durationSec: took,
+        ended,
+      });
       await refreshPane(p, state);
       return;
     }
-    state.lastTickFailure = '';
     state.refusal = undefined;
     await recordHealth(p, state, { state: 'loaded' });
     state.blockers = Array.isArray(result.blockers) ? result.blockers.map(String) : [];

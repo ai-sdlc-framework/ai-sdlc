@@ -301,6 +301,13 @@ import { createSnapshotRunner, readRefusalReason } from '../hierarchy/pr-snapsho
 import { resolvePlannerModel } from '../hierarchy/model-fallback.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
+import { createTickTimer, runningTickStep } from '../hierarchy/tick-log.js';
+import {
+  closeStaleTickFiles,
+  recordTickFailure,
+  recordTickRecovered,
+  type TickFailureCause,
+} from '../hierarchy/tick-failures.js';
 import { runParentUpkeep, type ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
 import { sweepDue, sweepMergedWorktrees } from '../steps/00-sweep.js';
 import { PluginScriptsNotFoundError, resolvePluginScriptsDir } from './next-step.js';
@@ -345,6 +352,8 @@ Commands:
   gh-usage   Per-token GitHub calls/h, lowest quota and rate-limit errors (gh-usage report [--since 7d] [--ledger <paths>] [--json])
   timings    p50, p95 and max per command, pre-push gate and wait, plus the slowest spans (timings [--since 7d] [--top <n>] [--json])
   tick       One wake-up of the dispatch loop (ingest, verdict watch, playbook, reports)
+  tick-failure  Record a failed tick in the one open record (tick-failure --cause <json>); the dispatch module calls it
+  close-tick-files  Mark old unanswered TICK-* escalation files answered when the latest tick succeeded
   escalation-file  Write a board file for the planner: failure record, log tail, PR check summary
   route-decision  Record that a decision was routed to a tier
   demo       Regenerate the terminal demo clip from a scenario: demo [run|cut|render]
@@ -1627,6 +1636,31 @@ export async function runHierarchyCli(
         else process.stdout.write(formatTimingsReport(report));
         return 0;
       }
+      case 'tick-failure': {
+        // AISDLC-1577: the dispatch module reports a failed tick; consecutive failures share one record.
+        const raw = flags.cause;
+        let cause: TickFailureCause;
+        try {
+          cause = JSON.parse(raw && raw !== 'true' ? raw : '') as TickFailureCause;
+          if (typeof cause.message !== 'string') throw new Error('no message');
+        } catch {
+          process.stderr.write(
+            'cli-hierarchy tick-failure: --cause <json with message> is required\n',
+          );
+          return 2;
+        }
+        const step = runningTickStep(deps.boardDir);
+        deps.log(
+          JSON.stringify(
+            recordTickFailure(deps.boardDir, { ...cause, ...(step ? { step } : {}) }, deps.now()),
+          ),
+        );
+        return 0;
+      }
+      case 'close-tick-files': {
+        deps.log(JSON.stringify(closeStaleTickFiles(deps.boardDir, deps.now())));
+        return 0;
+      }
       case 'escalation-file': {
         const taskId = flags['task-id'];
         const message = flags.message;
@@ -1744,391 +1778,421 @@ export async function runHierarchyCli(
         const wakeGh = createSnapshotRunner(extras.ghRun ?? deps.run, { boardDir: deps.boardDir });
         // AISDLC-1440: cached reads are shared with the reconcile child and later ticks.
         useGhReadCacheDir(deps.boardDir);
-        const result = await runDispatchTick({
-          boardDir: deps.boardDir,
-          workerId: worker,
-          ...(byScheduler ? { tickedBy: 'scheduler' as const } : {}),
-          openPrNumbers: () => {
-            const r = wakeGh(
-              'gh',
-              ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number'],
-              { cwd: repoRoot },
-            );
-            if (r?.status !== 0) return undefined;
-            try {
-              const list = JSON.parse(r.stdout) as { number: number }[];
-              // A full page may hide open PRs past the limit; skip the closed-PR prune.
-              if (list.length >= 200) return undefined;
-              return new Set(list.map((x) => x.number));
-            } catch {
-              return undefined;
-            }
-          },
-          now: deps.now,
-          heldTriage: {
-            repoDir: repoRoot,
-            notify: createPlannerNotifier(
-              deps.boardDir,
-              deps.run,
-              extras.sendBrief,
-              extras.sendSocket,
-            ),
-          },
-          loopCanary: { workDir: repoRoot, baseSha: () => quietBaseSha(repoRoot) },
-          schedulerHook: { workDir: repoRoot },
-          enqueue:
-            extras.enqueue ??
-            ((entries) =>
-              enqueueTasks(deps.boardDir, entries, {
-                baseSha: resolveBaseSha(repoRoot),
-                dispatchedBy: worker,
-                resolveTaskFile: (id) => findTaskFileRelative(id, repoRoot),
-                workDir: repoRoot,
-              })),
-          // AISDLC-1465: the executor's hooks module rotates itself; nothing is typed into its pane.
-          clear: async (o) => {
-            try {
-              requestRotate(deps, o.executor);
-              return { ok: true };
-            } catch (err) {
-              return { ok: false, reason: (err as Error).message };
-            }
-          },
-          playbook: (verdict) => runPlaybook(verdict, playbookDeps(retryLimit)),
-          operational,
-          stall: {
-            hasLiveNextStep: (name) => {
-              const entry = readRosterChecked(deps.boardDir).roster.sessions.find(
-                (e) => e.name === name,
+        // AISDLC-1577: one log line per tick with the duration of each step.
+        const timer = createTickTimer(deps.boardDir, () => deps.now().getTime());
+        let tickExit = 1;
+        try {
+          const result = await runDispatchTick({
+            boardDir: deps.boardDir,
+            workerId: worker,
+            ...(byScheduler ? { tickedBy: 'scheduler' as const } : {}),
+            openPrNumbers: () => {
+              const r = wakeGh(
+                'gh',
+                ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number'],
+                { cwd: repoRoot },
               );
-              return (
-                entry !== undefined &&
-                paneHasLiveNextStep(
-                  deps.run,
-                  paneInfo(deps.run, entry.tmuxSession, entry.tmuxWindow).panePid,
-                )
-              );
+              if (r?.status !== 0) return undefined;
+              try {
+                const list = JSON.parse(r.stdout) as { number: number }[];
+                // A full page may hide open PRs past the limit; skip the closed-PR prune.
+                if (list.length >= 200) return undefined;
+                return new Set(list.map((x) => x.number));
+              } catch {
+                return undefined;
+              }
             },
-            onSpared: (o) => emit({ type: 'StallSpared', ...o }),
-            findPr: (id) => findOpenPrNumber(extras.ghRun ?? deps.run, repoRoot, id),
-          },
-          parentHead: () => readParentHead(repoRoot),
-          sessions: () =>
-            hierarchyStatus(deps, { rosterOnly: true }).rows.map((r) => ({
-              name: r.entry.name,
-              role: r.entry.role,
-              // AISDLC-1448: an unanswered AskUserQuestion is busy, never idle.
-              state:
-                r.overThreshold &&
-                r.state !== 'busy' &&
-                r.entry.role !== 'operator-dispatch' &&
-                pendingOperatorQuestion(
-                  resolveTranscriptSource(deps, r.entry.role, r.entry.name).file,
+            now: deps.now,
+            heldTriage: {
+              repoDir: repoRoot,
+              notify: createPlannerNotifier(
+                deps.boardDir,
+                deps.run,
+                extras.sendBrief,
+                extras.sendSocket,
+              ),
+            },
+            loopCanary: { workDir: repoRoot, baseSha: () => quietBaseSha(repoRoot) },
+            schedulerHook: { workDir: repoRoot },
+            enqueue:
+              extras.enqueue ??
+              ((entries) =>
+                enqueueTasks(deps.boardDir, entries, {
+                  baseSha: resolveBaseSha(repoRoot),
+                  dispatchedBy: worker,
+                  resolveTaskFile: (id) => findTaskFileRelative(id, repoRoot),
+                  workDir: repoRoot,
+                })),
+            // AISDLC-1465: the executor's hooks module rotates itself; nothing is typed into its pane.
+            clear: async (o) => {
+              try {
+                requestRotate(deps, o.executor);
+                return { ok: true };
+              } catch (err) {
+                return { ok: false, reason: (err as Error).message };
+              }
+            },
+            playbook: (verdict) => runPlaybook(verdict, playbookDeps(retryLimit)),
+            operational,
+            stall: {
+              hasLiveNextStep: (name) => {
+                const entry = readRosterChecked(deps.boardDir).roster.sessions.find(
+                  (e) => e.name === name,
+                );
+                return (
+                  entry !== undefined &&
+                  paneHasLiveNextStep(
+                    deps.run,
+                    paneInfo(deps.run, entry.tmuxSession, entry.tmuxWindow).panePid,
+                  )
+                );
+              },
+              onSpared: (o) => emit({ type: 'StallSpared', ...o }),
+              findPr: (id) => findOpenPrNumber(extras.ghRun ?? deps.run, repoRoot, id),
+            },
+            parentHead: () => readParentHead(repoRoot),
+            sessions: () =>
+              hierarchyStatus(deps, { rosterOnly: true }).rows.map((r) => ({
+                name: r.entry.name,
+                role: r.entry.role,
+                // AISDLC-1448: an unanswered AskUserQuestion is busy, never idle.
+                state:
+                  r.overThreshold &&
+                  r.state !== 'busy' &&
+                  r.entry.role !== 'operator-dispatch' &&
+                  pendingOperatorQuestion(
+                    resolveTranscriptSource(deps, r.entry.role, r.entry.name).file,
+                  )
+                    ? 'busy'
+                    : r.state,
+                ...(r.inflightTask ? { inflightTask: r.inflightTask } : {}),
+                ...(r.overThreshold ? { overThreshold: true } : {}),
+              })),
+            restartSession: async (name) => {
+              try {
+                await hierarchyRestart({ session: name, lockHolder: worker }, deps);
+                return { ok: true };
+              } catch (err) {
+                return { ok: false, reason: (err as Error).message };
+              }
+            },
+            // AISDLC-1150: ask the session's module to rotate before any hard restart.
+            requestRotate: async (name) => {
+              try {
+                requestRotate(deps, name);
+                return { ok: true };
+              } catch (err) {
+                return { ok: false, reason: (err as Error).message };
+              }
+            },
+            escalateRotation: (name) => escalateRotation(deps, repoRoot, name),
+            idleExecutors: () =>
+              hierarchyStatus(deps, { rosterOnly: true })
+                .rows.filter(
+                  (r) => r.entry.role === 'executor' && r.state === 'idle' && !r.inflightTask,
                 )
-                  ? 'busy'
-                  : r.state,
-              ...(r.inflightTask ? { inflightTask: r.inflightTask } : {}),
-              ...(r.overThreshold ? { overThreshold: true } : {}),
-            })),
-          restartSession: async (name) => {
-            try {
-              await hierarchyRestart({ session: name, lockHolder: worker }, deps);
-              return { ok: true };
-            } catch (err) {
-              return { ok: false, reason: (err as Error).message };
-            }
-          },
-          // AISDLC-1150: ask the session's module to rotate before any hard restart.
-          requestRotate: async (name) => {
-            try {
-              requestRotate(deps, name);
-              return { ok: true };
-            } catch (err) {
-              return { ok: false, reason: (err as Error).message };
-            }
-          },
-          escalateRotation: (name) => escalateRotation(deps, repoRoot, name),
-          idleExecutors: () =>
-            hierarchyStatus(deps, { rosterOnly: true })
-              .rows.filter(
-                (r) => r.entry.role === 'executor' && r.state === 'idle' && !r.inflightTask,
-              )
-              .map((r) => r.entry.name),
-          usage: usageDepsOf(extras.usage, deps.now),
-          // RFC-0059: one executor per eligible claim, downed on its verdict.
-          // AI_SDLC_EPHEMERAL_EXECUTORS=0 keeps standing executors only.
-          ...(deps.env.AI_SDLC_EPHEMERAL_EXECUTORS === '0'
-            ? {}
-            : {
-                ephemeral: {
-                  down: async (name: string) => {
-                    const r = await hierarchyDown({ role: name }, deps);
-                    const refusal = r.refused.find((x) => x.name === name);
-                    return refusal ? { ok: false, reason: refusal.reason } : { ok: true };
+                .map((r) => r.entry.name),
+            usage: usageDepsOf(extras.usage, deps.now),
+            // RFC-0059: one executor per eligible claim, downed on its verdict.
+            // AI_SDLC_EPHEMERAL_EXECUTORS=0 keeps standing executors only.
+            ...(deps.env.AI_SDLC_EPHEMERAL_EXECUTORS === '0'
+              ? {}
+              : {
+                  ephemeral: {
+                    down: async (name: string) => {
+                      const r = await hierarchyDown({ role: name }, deps);
+                      const refusal = r.refused.find((x) => x.name === name);
+                      return refusal ? { ok: false, reason: refusal.reason } : { ok: true };
+                    },
+                    spawn: async (taskId: string) => {
+                      await hierarchySpawn({ taskId }, deps);
+                    },
+                    reapOrphans: () => reapOrphanExecutorSessions(deps),
+                    // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
+                    sessionGone: (entry) => executorSessionGone(deps, entry),
+                    // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.
+                    cap: (live) =>
+                      executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {
+                        resources: deps.resources(),
+                        live: live ?? 0,
+                      }).cap,
                   },
-                  spawn: async (taskId: string) => {
-                    await hierarchySpawn({ taskId }, deps);
-                  },
-                  reapOrphans: () => reapOrphanExecutorSessions(deps),
-                  // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
-                  sessionGone: (entry) => executorSessionGone(deps, entry),
-                  // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.
-                  cap: (live) =>
-                    executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {
-                      resources: deps.resources(),
-                      live: live ?? 0,
-                    }).cap,
-                },
+                }),
+            // AISDLC-1243: a failed verdict whose task landed anyway is retired.
+            completedOnMain: extras.completedOnMain ?? (() => completedTaskIdsOnMain(repoRoot)),
+            // AISDLC-1130: once a day the board is tarred under ~/.ai-sdlc/board-backups/.
+            boardBackup:
+              extras.boardBackup ??
+              (() => {
+                backupBoard(deps.boardDir, backupDirFor(repoRoot), deps.now());
               }),
-          // AISDLC-1243: a failed verdict whose task landed anyway is retired.
-          completedOnMain: extras.completedOnMain ?? (() => completedTaskIdsOnMain(repoRoot)),
-          // AISDLC-1130: once a day the board is tarred under ~/.ai-sdlc/board-backups/.
-          boardBackup:
-            extras.boardBackup ??
-            (() => {
-              backupBoard(deps.boardDir, backupDirFor(repoRoot), deps.now());
-            }),
-          // AISDLC-1442: RFC-0049 section 9.3 runs on the live dispatch path, once per tick.
-          capabilityLiveness:
-            extras.capabilityLiveness ??
-            (() => {
-              runCapabilityLiveness({
-                workDir: repoRoot,
-                artifactsDir: resolveArtifactsDir(repoRoot),
-                emit: (event) => emit(event as HierarchyEvent),
-                nextId: () => nextDecisionIdDurable({ workDir: repoRoot }),
-                persist: () => persistDecisionLog({ workDir: repoRoot }),
+            // AISDLC-1442: RFC-0049 section 9.3 runs on the live dispatch path, once per tick.
+            capabilityLiveness:
+              extras.capabilityLiveness ??
+              (() => {
+                runCapabilityLiveness({
+                  workDir: repoRoot,
+                  artifactsDir: resolveArtifactsDir(repoRoot),
+                  emit: (event) => emit(event as HierarchyEvent),
+                  nextId: () => nextDecisionIdDurable({ workDir: repoRoot }),
+                  persist: () => persistDecisionLog({ workDir: repoRoot }),
+                });
+              }),
+            // AISDLC-1446 (RFC-0049 OQ-9): deliver the digest of questions settled without the operator.
+            operatorDigest:
+              extras.operatorDigest ??
+              (() => {
+                const windowResetsAt = readUsage(deps.boardDir).sample?.fiveHour?.resetsAt;
+                runDigestProducer({
+                  workDir: repoRoot,
+                  boardDir: deps.boardDir,
+                  now: deps.now(),
+                  ...(windowResetsAt ? { windowResetsAt } : {}),
+                  channels: {
+                    pane: createPlannerNotifier(
+                      deps.boardDir,
+                      deps.run,
+                      extras.sendBrief,
+                      extras.sendSocket,
+                    ),
+                    notify: notifyChannel((cmd, args) => deps.run(cmd, args)),
+                  },
+                });
+              }),
+            // AISDLC-1122: every tick ingests what is new; detached, so the tick never waits.
+            usageIngest:
+              extras.usageIngest ??
+              (() => {
+                // AISDLC-1191: spaced against the Stop hook and single-instance (see usage/launch.ts).
+                launchUsageIngestDetached(usageIngestOptions(repoRoot));
+              }),
+            // AISDLC-981: the tick owns the parent; the open-PR list is the wake's snapshot.
+            parentUpkeep: timer.timed(
+              'parentUpkeep',
+              extras.parentUpkeep ??
+                (async () => {
+                  // AISDLC-1108: sweep every N ticks (hierarchy.worktrees.sweepEveryTicks, default 1).
+                  const wtConfig = loadPrLifecycleConfig(repoRoot).hierarchy.worktrees;
+                  const skipSweep = !sweepDue(repoRoot, wtConfig.sweepEveryTicks);
+                  const open = new Set<string>();
+                  const listed = wakeGh(
+                    'gh',
+                    [
+                      'pr',
+                      'list',
+                      '--state',
+                      'open',
+                      '--limit',
+                      '100',
+                      '--json',
+                      'number,headRefName',
+                    ],
+                    { cwd: repoRoot },
+                  );
+                  try {
+                    const rows = listed.status === 0 ? JSON.parse(listed.stdout) : [];
+                    for (const r of rows as { headRefName?: string }[]) {
+                      if (r.headRefName) open.add(r.headRefName);
+                    }
+                  } catch {
+                    /* unreadable list: the sweep asks gh for every branch */
+                  }
+                  let pluginScriptsDir = '';
+                  let exists: (p: string) => boolean = existsSync;
+                  try {
+                    pluginScriptsDir = resolvePluginScriptsDir(deps.env, repoRoot);
+                  } catch (err) {
+                    if (!(err instanceof PluginScriptsNotFoundError)) throw err;
+                    exists = () => false;
+                    if (!pluginScriptsWarned) {
+                      pluginScriptsWarned = true;
+                      deps.log(
+                        `warning: parent upkeep skipped the orchestrator-state check: ${err.message}`,
+                      );
+                    }
+                  }
+                  return runParentUpkeep({
+                    workDir: repoRoot,
+                    runner: defaultRunner,
+                    pluginScriptsDir,
+                    exists,
+                    knownOpenBranches: open,
+                    worktreeConfig: wtConfig,
+                    skipSweep,
+                    // AISDLC-1577: upkeep lines go to the tick log; stdout holds the JSON result only.
+                    logger: { info: timer.note, warn: timer.note },
+                  });
+                }),
+            ),
+            // AISDLC-1440: the ledger's latest reading; the tick never polls `gh api rate_limit`.
+            quota: () => ledgerQuota(readGhCallsTail(ghCallsPath(deps.boardDir)), deps.now()),
+            quotaFloor: parseQuotaFloor(process.env.AI_SDLC_GH_QUOTA_FLOOR),
+            listPrs: timer.timed('listPrs', () =>
+              fetchHumanAttentionPrs(wakeGh, repoRoot, deps.boardDir),
+            ),
+            listAllPrs: timer.timed('listAllPrs', () => fetchClosedUnmergedPrs(wakeGh, repoRoot)),
+            markReady: timer.timed('markReady', () =>
+              markReadyAfterCodeql(wakeGh, repoRoot, {
+                hasCodeql: codeqlRunsOnPullRequests(repoRoot),
+              }),
+            ),
+            landEligible: timer.timed(
+              'landEligible',
+              extras.landEligible ??
+                (() =>
+                  landEligiblePrs({
+                    boardDir: deps.boardDir,
+                    repoRoot,
+                    run: wakeGh,
+                    mergeAuthors: readMergeAuthors(
+                      repoRoot,
+                      (y) => resolveGovernanceFromYaml(y).mergeAuthors,
+                    ),
+                    land: createLander({ repoRoot }),
+                  })),
+            ),
+            // AISDLC-1189: one reconcile pass before the spawn step, so repairs queue ahead of new tasks.
+            reconcileNow: timer.timed(
+              'reconcileNow',
+              extras.reconcileNow ??
+                (() => reconcileBeforeSpawn(deps.run, deps.boardDir, repoRoot, deps.log)),
+            ),
+            // AISDLC-1023: a red pipeline canary files its hotfix through cli-file.
+            fileHotfix: ({ sha, detail }) => {
+              const id = hotfixTaskId(sha);
+              const dir = path.join(deps.boardDir, 'hotfix');
+              mkdirSync(dir, { recursive: true });
+              const file = path.join(
+                dir,
+                `${id.toLowerCase()} - pipeline canary red at ${sha.slice(0, 8)}.md`,
+              );
+              writeFileSync(file, hotfixTaskMarkdown(id, sha, detail), 'utf-8');
+              const bin = fileURLToPath(new URL('../../bin/cli-file.mjs', import.meta.url));
+              const r = (extras.ghRun ?? deps.run)(process.execPath, [bin, 'task', file, '--pr'], {
+                cwd: repoRoot,
               });
-            }),
-          // AISDLC-1446 (RFC-0049 OQ-9): deliver the digest of questions settled without the operator.
-          operatorDigest:
-            extras.operatorDigest ??
-            (() => {
-              const windowResetsAt = readUsage(deps.boardDir).sample?.fiveHour?.resetsAt;
-              runDigestProducer({
-                workDir: repoRoot,
-                boardDir: deps.boardDir,
-                now: deps.now(),
-                ...(windowResetsAt ? { windowResetsAt } : {}),
-                channels: {
-                  pane: createPlannerNotifier(
+              if (r?.status !== 0) {
+                throw new Error(`cli-file task failed: ${(r?.stderr ?? '').trim() || 'no output'}`);
+              }
+              return id;
+            },
+            recordTick: (marker) => emit({ type: 'DispatchTick', ...marker }),
+            watchdogExpected: () => watchdogJobInstalled(deps),
+            webhookHealth: {
+              health: () => {
+                if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return undefined;
+                trackPrActivity(deps.boardDir, deps.now());
+                return webhookHealth(deps);
+              },
+              notify: stallChannelNotifier(deps.boardDir, deps.run, deps.now),
+              repair: makeWebhookRepair(deps),
+              ...(isDecisionCatalogEnabled() ? catalogWebhookEscalation(repoRoot) : {}),
+            },
+            ...(isDecisionCatalogEnabled()
+              ? {
+                  kpiEpisodes: { workDir: repoRoot },
+                  kpiPlannerNotify: createPlannerNotifier(
                     deps.boardDir,
                     deps.run,
                     extras.sendBrief,
                     extras.sendSocket,
                   ),
-                  notify: notifyChannel((cmd, args) => deps.run(cmd, args)),
-                },
-              });
-            }),
-          // AISDLC-1122: every tick ingests what is new; detached, so the tick never waits.
-          usageIngest:
-            extras.usageIngest ??
-            (() => {
-              // AISDLC-1191: spaced against the Stop hook and single-instance (see usage/launch.ts).
-              launchUsageIngestDetached(usageIngestOptions(repoRoot));
-            }),
-          // AISDLC-981: the tick owns the parent; the open-PR list is the wake's snapshot.
-          parentUpkeep:
-            extras.parentUpkeep ??
-            (async () => {
-              // AISDLC-1108: sweep every N ticks (hierarchy.worktrees.sweepEveryTicks, default 1).
-              const wtConfig = loadPrLifecycleConfig(repoRoot).hierarchy.worktrees;
-              const skipSweep = !sweepDue(repoRoot, wtConfig.sweepEveryTicks);
-              const open = new Set<string>();
-              const listed = wakeGh(
-                'gh',
-                ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,headRefName'],
-                { cwd: repoRoot },
-              );
-              try {
-                const rows = listed.status === 0 ? JSON.parse(listed.stdout) : [];
-                for (const r of rows as { headRefName?: string }[]) {
-                  if (r.headRefName) open.add(r.headRefName);
+                  kpiNotify: (notice: { key: string; text: string }) =>
+                    sendNotice(deps.boardDir, notice, {
+                      run: deps.run,
+                      now: deps.now(),
+                      env: deps.env,
+                    }),
                 }
-              } catch {
-                /* unreadable list: the sweep asks gh for every branch */
-              }
-              let pluginScriptsDir = '';
-              let exists: (p: string) => boolean = existsSync;
-              try {
-                pluginScriptsDir = resolvePluginScriptsDir(deps.env, repoRoot);
-              } catch (err) {
-                if (!(err instanceof PluginScriptsNotFoundError)) throw err;
-                exists = () => false;
-                if (!pluginScriptsWarned) {
-                  pluginScriptsWarned = true;
-                  deps.log(
-                    `warning: parent upkeep skipped the orchestrator-state check: ${err.message}`,
-                  );
+              : {}),
+            ...(isDecisionCatalogEnabled()
+              ? {
+                  reviewTurnBudget: () =>
+                    reviewTurnBudget({
+                      budget:
+                        extras.turnBudget?.budget ??
+                        loadUsageConfig({ workDir: repoRoot }).dispatchTurnsPerTickBudget,
+                      ticks:
+                        extras.turnBudget?.ticks ??
+                        (() =>
+                          loadDispatchTicks({
+                            repoRoot,
+                            artifactsDir: resolveArtifactsDir(repoRoot),
+                          })),
+                      hasOpenDecision:
+                        extras.turnBudget?.hasOpenDecision ??
+                        (() => hasOpenTurnBudgetDecision(repoRoot)),
+                      fileDecision:
+                        extras.turnBudget?.fileDecision ??
+                        ((input) => fileTurnBudgetDecision(repoRoot, input)),
+                    }),
                 }
-              }
-              return runParentUpkeep({
-                workDir: repoRoot,
-                runner: defaultRunner,
-                pluginScriptsDir,
-                exists,
-                knownOpenBranches: open,
-                worktreeConfig: wtConfig,
-                skipSweep,
-              });
-            }),
-          // AISDLC-1440: the ledger's latest reading; the tick never polls `gh api rate_limit`.
-          quota: () => ledgerQuota(readGhCallsTail(ghCallsPath(deps.boardDir)), deps.now()),
-          quotaFloor: parseQuotaFloor(process.env.AI_SDLC_GH_QUOTA_FLOOR),
-          listPrs: () => fetchHumanAttentionPrs(wakeGh, repoRoot, deps.boardDir),
-          listAllPrs: () => fetchClosedUnmergedPrs(wakeGh, repoRoot),
-          markReady: () =>
-            markReadyAfterCodeql(wakeGh, repoRoot, {
-              hasCodeql: codeqlRunsOnPullRequests(repoRoot),
-            }),
-          landEligible:
-            extras.landEligible ??
-            (() =>
-              landEligiblePrs({
-                boardDir: deps.boardDir,
-                repoRoot,
-                run: wakeGh,
-                mergeAuthors: readMergeAuthors(
-                  repoRoot,
-                  (y) => resolveGovernanceFromYaml(y).mergeAuthors,
-                ),
-                land: createLander({ repoRoot }),
-              })),
-          // AISDLC-1189: one reconcile pass before the spawn step, so repairs queue ahead of new tasks.
-          reconcileNow:
-            extras.reconcileNow ??
-            (() => reconcileBeforeSpawn(deps.run, deps.boardDir, repoRoot, deps.log)),
-          // AISDLC-1023: a red pipeline canary files its hotfix through cli-file.
-          fileHotfix: ({ sha, detail }) => {
-            const id = hotfixTaskId(sha);
-            const dir = path.join(deps.boardDir, 'hotfix');
-            mkdirSync(dir, { recursive: true });
-            const file = path.join(
-              dir,
-              `${id.toLowerCase()} - pipeline canary red at ${sha.slice(0, 8)}.md`,
-            );
-            writeFileSync(file, hotfixTaskMarkdown(id, sha, detail), 'utf-8');
-            const bin = fileURLToPath(new URL('../../bin/cli-file.mjs', import.meta.url));
-            const r = (extras.ghRun ?? deps.run)(process.execPath, [bin, 'task', file, '--pr'], {
-              cwd: repoRoot,
-            });
-            if (r?.status !== 0) {
-              throw new Error(`cli-file task failed: ${(r?.stderr ?? '').trim() || 'no output'}`);
-            }
-            return id;
-          },
-          recordTick: (marker) => emit({ type: 'DispatchTick', ...marker }),
-          watchdogExpected: () => watchdogJobInstalled(deps),
-          webhookHealth: {
-            health: () => {
-              if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return undefined;
-              trackPrActivity(deps.boardDir, deps.now());
-              return webhookHealth(deps);
-            },
-            notify: stallChannelNotifier(deps.boardDir, deps.run, deps.now),
-            repair: makeWebhookRepair(deps),
-            ...(isDecisionCatalogEnabled() ? catalogWebhookEscalation(repoRoot) : {}),
-          },
-          ...(isDecisionCatalogEnabled()
-            ? {
-                kpiEpisodes: { workDir: repoRoot },
-                kpiPlannerNotify: createPlannerNotifier(
-                  deps.boardDir,
+              : {}),
+            stuckPr: {
+              fileDecision: (r) =>
+                isDecisionCatalogEnabled()
+                  ? fileStuckPrDecision(
+                      repoRoot,
+                      buildStuckPrDecision(r, resolveStuckTimeboxHours(deps.boardDir)),
+                      deps.now(),
+                    )
+                  : '',
+              notify: (r) =>
+                desktopNotice(
                   deps.run,
-                  extras.sendBrief,
-                  extras.sendSocket,
+                  `PR #${r.pr} (${r.taskId}) is stuck after a failed verdict (${r.cause}) with no repair, decision or delivery`,
                 ),
-                kpiNotify: (notice: { key: string; text: string }) =>
-                  sendNotice(deps.boardDir, notice, {
-                    run: deps.run,
-                    now: deps.now(),
-                    env: deps.env,
-                  }),
-              }
-            : {}),
-          ...(isDecisionCatalogEnabled()
-            ? {
-                reviewTurnBudget: () =>
-                  reviewTurnBudget({
-                    budget:
-                      extras.turnBudget?.budget ??
-                      loadUsageConfig({ workDir: repoRoot }).dispatchTurnsPerTickBudget,
-                    ticks:
-                      extras.turnBudget?.ticks ??
-                      (() =>
-                        loadDispatchTicks({
-                          repoRoot,
-                          artifactsDir: resolveArtifactsDir(repoRoot),
-                        })),
-                    hasOpenDecision:
-                      extras.turnBudget?.hasOpenDecision ??
-                      (() => hasOpenTurnBudgetDecision(repoRoot)),
-                    fileDecision:
-                      extras.turnBudget?.fileDecision ??
-                      ((input) => fileTurnBudgetDecision(repoRoot, input)),
-                  }),
-              }
-            : {}),
-          stuckPr: {
-            fileDecision: (r) =>
+            },
+            promoteExpired: () =>
               isDecisionCatalogEnabled()
-                ? fileStuckPrDecision(
-                    repoRoot,
-                    buildStuckPrDecision(r, resolveStuckTimeboxHours(deps.boardDir)),
-                    deps.now(),
+                ? promoteExpiredDecisions(
+                    () => ({
+                      boardDir: deps.boardDir,
+                      identity: extras.identity ?? createSystemIdentity(deps.boardDir),
+                      sessions: () => readRosterChecked(deps.boardDir).roster.sessions,
+                      send: extras.sendBrief ?? createTmuxBriefSender(deps.run),
+                      emit,
+                    }),
+                    { workDir: repoRoot, persist: () => persistDecisionLog({ workDir: repoRoot }) },
                   )
-                : '',
-            notify: (r) =>
-              desktopNotice(
-                deps.run,
-                `PR #${r.pr} (${r.taskId}) is stuck after a failed verdict (${r.cause}) with no repair, decision or delivery`,
-              ),
-          },
-          promoteExpired: () =>
-            isDecisionCatalogEnabled()
-              ? promoteExpiredDecisions(
-                  () => ({
-                    boardDir: deps.boardDir,
-                    identity: extras.identity ?? createSystemIdentity(deps.boardDir),
-                    sessions: () => readRosterChecked(deps.boardDir).roster.sessions,
-                    send: extras.sendBrief ?? createTmuxBriefSender(deps.run),
-                    emit,
-                  }),
-                  { workDir: repoRoot, persist: () => persistDecisionLog({ workDir: repoRoot }) },
+                : [],
+            ...(reportEveryMs === undefined ? {} : { reportEveryMs }),
+          });
+          const planner = readRosterChecked(deps.boardDir).roster.sessions.find(
+            (e) => e.role === 'planner' && e.status === 'running',
+          );
+          deps.log(
+            JSON.stringify({
+              ...result,
+              holdLifted: result.holdLifted === true,
+              eligibleQueued: result.held ? [] : peekQueueOrder(deps.boardDir).map((e) => e.taskId),
+              idleExecutors: hierarchyStatus(deps, { rosterOnly: true })
+                .rows.filter(
+                  // AISDLC-1543: a dynamic executor serves its own task only; never wake it for another.
+                  (r) =>
+                    r.entry.role === 'executor' &&
+                    r.entry.taskId === undefined &&
+                    r.state === 'idle' &&
+                    !r.inflightTask,
                 )
-              : [],
-          ...(reportEveryMs === undefined ? {} : { reportEveryMs }),
-        });
-        const planner = readRosterChecked(deps.boardDir).roster.sessions.find(
-          (e) => e.role === 'planner' && e.status === 'running',
-        );
-        deps.log(
-          JSON.stringify({
-            ...result,
-            holdLifted: result.holdLifted === true,
-            eligibleQueued: result.held ? [] : peekQueueOrder(deps.boardDir).map((e) => e.taskId),
-            idleExecutors: hierarchyStatus(deps, { rosterOnly: true })
-              .rows.filter(
-                // AISDLC-1543: a dynamic executor serves its own task only; never wake it for another.
-                (r) =>
-                  r.entry.role === 'executor' &&
-                  r.entry.taskId === undefined &&
-                  r.state === 'idle' &&
-                  !r.inflightTask,
-              )
-              .map((r) => r.entry.name),
-            // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
-            rotateRequests: readRotateRequests(deps.boardDir),
-            // AISDLC-1446: queued peer messages (a digest veto) the module delivers through $.session.send.
-            messageRequests: settleMessageRequests(deps.boardDir),
-            webhookGate: webhookGate(deps),
-            identity: { name: worker, planner: planner?.name ?? '' },
-            handoff: dispatchHandoff(deps, worker),
-            selfClear: selfClearAvailability(deps.env),
-          }),
-        );
-        return 0;
+                .map((r) => r.entry.name),
+              // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
+              rotateRequests: readRotateRequests(deps.boardDir),
+              // AISDLC-1446: queued peer messages (a digest veto) the module delivers through $.session.send.
+              messageRequests: settleMessageRequests(deps.boardDir),
+              webhookGate: webhookGate(deps),
+              identity: { name: worker, planner: planner?.name ?? '' },
+              handoff: dispatchHandoff(deps, worker),
+              selfClear: selfClearAvailability(deps.env),
+            }),
+          );
+          // AISDLC-1577: the first good tick closes the open "ticks are failing" record.
+          recordTickRecovered(deps.boardDir, deps.now());
+          tickExit = 0;
+          return 0;
+        } finally {
+          timer.finish(tickExit);
+        }
       }
       case 'executor-start': {
         const startWait = intFlag(flags, 'wait');
