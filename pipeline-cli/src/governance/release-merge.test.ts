@@ -846,12 +846,26 @@ describe('allowlist and helpers', () => {
       'ai-sdlc-plugin/.claude-plugin/plugin.json',
       'ai-sdlc-plugin/mcp-server/package.json',
       'orchestrator/package.json',
+      'desktop-app/package.json',
+      'desktop-app/CHANGELOG.md',
+      'desktop-app/src-tauri/tauri.conf.json',
     ]) {
       expect(isReleaseArtifactPath(p)).toBe(true);
     }
     for (const p of ['pipeline-cli/src/x.ts', 'package.json', '.github/workflows/release.yml']) {
       expect(isReleaseArtifactPath(p)).toBe(false);
     }
+  });
+
+  it('desktop-app tauri.conf.json may change only its version (AISDLC-1590)', () => {
+    const f = 'desktop-app/src-tauri/tauri.conf.json';
+    const base = JSON.stringify({ productName: 'AI-SDLC', version: '0.0.0' });
+    expect(
+      jsonContentRefusal(f, base, JSON.stringify({ productName: 'AI-SDLC', version: '0.1.0' })),
+    ).toBeNull();
+    expect(
+      jsonContentRefusal(f, base, JSON.stringify({ productName: 'x', version: '0.1.0' })),
+    ).not.toBeNull();
   });
 
   it('a rename out of a non-allowlisted path is refused via previousPath', () => {
