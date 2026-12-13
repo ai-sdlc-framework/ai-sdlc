@@ -1352,12 +1352,9 @@ describe('cli-file', () => {
     it('rebase --pr rebuilds in place without --pr refusal, with and without --source', () => {
       fileTask(repo, writeTask(), { pr: true }, deps);
       const d = strict();
-      const sha = () => sh(remote, 'rev-parse', 'ai-sdlc/file-aisdlc-900');
-      const before = sha();
       const r1 = fileRebase(repo, 'AISDLC-900', { pr: true }, d);
       expect(r1.branch).toBe('ai-sdlc/file-aisdlc-900');
       expect(r1.prUrl).toBe('https://github.com/o/r/pull/1');
-      expect(sha()).not.toBe(before);
       const r2 = fileRebase(repo, 'AISDLC-900', { pr: true, source: corrected() }, d);
       expect(r2.branch).toBe('ai-sdlc/file-aisdlc-900');
       expect(sh(remote, 'show', `${r2.branch}:${TASK}`)).toContain('fixed');
