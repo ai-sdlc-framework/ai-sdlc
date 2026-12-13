@@ -35,6 +35,12 @@ import {
 import path from 'node:path';
 
 import { buildDependencyGraph } from '../deps/dependency-graph.js';
+import {
+  makeOverlapCheck,
+  renderPaths,
+  type InflightRef,
+  type OverlapHold,
+} from './file-overlap.js';
 import { activeClaimFloor, PRIORITY_RANK } from '../hierarchy/budget.js';
 import { buildRankKeys, compareRankKeys, readRankingMode, shadowLine } from './ranking.js';
 
@@ -299,6 +305,11 @@ export interface EligibilityContext {
   onBoardTaskIds: ReadonlySet<string>;
   /** Sequence groups that currently have an inflight manifest, with the holder. */
   busyGroups: ReadonlyMap<string, string>;
+  /**
+   * AISDLC-1596: the inflight task whose file set overlaps the candidate's, with the shared paths.
+   * Absent when the repo root is unknown or nothing is inflight.
+   */
+  overlapHold?: (taskId: string) => OverlapHold | undefined;
 }
 
 /** Read the board facts the eligibility rules need. */
@@ -346,6 +357,7 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
     onBoardTaskIds.add(id);
   }
   const busyGroups = new Map<string, string>();
+  const inflightRefs: InflightRef[] = [];
   const inflightDir = path.join(boardDir, 'inflight');
   for (const entry of safeReaddir(inflightDir)) {
     if (!entry.endsWith(MANIFEST_SUFFIX)) continue;
@@ -353,8 +365,18 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
     if (manifest?.sequenceGroup) {
       busyGroups.set(manifest.sequenceGroup, manifest.taskId);
     }
+    if (manifest && typeof manifest.taskId === 'string') {
+      inflightRefs.push({
+        taskId: manifest.taskId,
+        worktree: manifest.worktree,
+        baseSha: manifest.baseSha,
+      });
+    }
   }
+  const overlapHold =
+    root && inflightRefs.length > 0 ? makeOverlapCheck(boardDir, root, inflightRefs) : undefined;
   return {
+    ...(overlapHold ? { overlapHold } : {}),
     doneTaskIds,
     deliveredTaskIds,
     ...(isDoneOnMain ? { isDoneOnMain } : {}),
@@ -376,7 +398,7 @@ export function repoRootOfBoard(boardDir: string): string | undefined {
 
 /**
  * Apply the ordering rules to one queued manifest: a decision blocker, an
- * unmet `after`, a planner ruling with an unmet `--until`, or a busy `sequenceGroup` each hold it back. A manifest
+ * unmet `after`, a planner ruling with an unmet `--until`, or a busy `sequenceGroup`, or a file overlap with an inflight task (AISDLC-1596) each hold it back. A manifest
  * without the ordering fields is always eligible (as before).
  */
 export function checkEligibility(manifest: DispatchManifest, ctx: EligibilityContext): Eligibility {
@@ -410,6 +432,13 @@ export function checkEligibility(manifest: DispatchManifest, ctx: EligibilityCon
         reason: `sequence group '${manifest.sequenceGroup}' is busy (${holder} is inflight)`,
       };
     }
+  }
+  const hold = ctx.overlapHold?.(manifest.taskId);
+  if (hold) {
+    return {
+      eligible: false,
+      reason: `overlaps inflight ${hold.taskId} on ${renderPaths(hold.paths)}`,
+    };
   }
   return { eligible: true };
 }
