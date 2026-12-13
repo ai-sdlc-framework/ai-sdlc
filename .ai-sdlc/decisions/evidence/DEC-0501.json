@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0065#OQ-7",
+  "draftSha256": "8405258e4d8bc2c2459c15a8933dae93be2d765be3b378974f93311033657f1b",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-13T03:33:31Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "retire-landed: a backlog task whose file is not under backlog/completed/ on main has not landed, whatever the landing record says.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/retire-landed.ts",
+        "line": 49,
+        "quote": "* True when main is readable and the task's file is not under `backlog/completed/` (AISDLC-1381,"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "retire-landed doc: the task has not landed, whatever the landing record says.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/retire-landed.ts",
+        "line": 50,
+        "quote": "* AISDLC-1428): the task has not landed, whatever the landing record says. A filing PR record that"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The reconciler keeps one landing/<pr>.json record per pull request.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 6,
+        "quote": "* involved: this module lists open PRs, classifies each with `pr-state.ts`, keeps one"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The reconciler's record file name is landing/<pr>.json (second half of the sentence).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 7,
+        "quote": "* `landing/<pr>.json` record per PR (owner, state, action, history) and runs the one"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The GitHub issue path writes Closes #N into the pull request.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/11-push-and-pr.ts",
+        "line": 176,
+        "quote": "const closesHeader = isGhIssue ? `Closes #${opts.issueNumber}\\n\\n` : '';"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "When a backlog-task PR lands, issues named by Refs #N get a comment and the issue stays open.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/landed-issue-comments.ts",
+        "line": 2,
+        "quote": "* AISDLC-1397 \u2014 when a backlog-task PR lands, tell each issue it refers to (`Refs #N` lines of"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "landed-issue-comments: the issue stays open, a human closes it.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/landed-issue-comments.ts",
+        "line": 3,
+        "quote": "* the PR body) which PR and merge sha landed. The issue stays open: a human closes it."
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The reference IssueTracker interface has transitionIssue.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 67,
+        "quote": "transitionIssue(id: string, transition: string): Promise<Issue>;"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The reference IssueTracker interface has addComment.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/adapters/interfaces.ts",
+        "line": 68,
+        "quote": "addComment(id: string, body: string): Promise<void>;"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "DEC-0445 exists and is open.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0445"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "DEC-0445 is open and records that the shared GitHub REST token (5000/h) ran out on 2026-11-27, with this repository's sessions at about 1030 calls/h.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0445 | sed -n 1,3p",
+        "output": "DEC-0445 \u2014 GitHub core REST quota (5000/h, shared user token) exhausted at ~06:37Z 2026-11-27 (HTTP 403 ...). This repo's sessions account for ~1030 calls/h (dispatch 853, planner 98, executors ~80); ~4000 are unattributed (other repos' hierarchies on the same token ...)\n  lifecycle:   open",
+        "ranAt": "2026-12-13T03:33:31Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0065 section 2 has a write-back half.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 182,
+        "quote": "- **Write back:** record the claim, link the pull request, and mark the issue done or"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0065 section 5: the landed check stops assuming a backlog file (OQ-7).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 209,
+        "quote": "- Eligibility, dependency order and the landed check stop assuming a backlog file (OQ-7,"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "RFC-0065 OQ-4 option (b)/(a): snapshot file lands on main (option a in the RFC's own lettering).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 340,
+        "quote": "Open: where the file lives; whether it (a) lands on `main` with the pull request as the"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "RFC-0065 implementation phase 4 is the landed check, reconciler and merge gate for a tracker work item.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 286,
+        "quote": "4. Landed check, reconciler and merge gate for a tracker work item (per OQ-6, OQ-7)."
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "RFC-0065 implementation phase 2 is the adapter contract.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 284,
+        "quote": "2. The adapter contract; move the GitHub issue fetch out of `dogfood/` behind it."
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The landed check for tracker items and the write-back do not exist yet in source.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'trackerWriteBack|writeBackTracker|tracker-landed|trackerLanded|workItemLanded' pipeline-cli/src orchestrator/src reference/src ai-sdlc-plugin/hooks",
+        "output": "(no output; exit status 1)",
+        "ranAt": "2026-12-13T03:32:57Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "Nothing in pipeline-cli references IssueTracker today, so no tracker write-back call is made from pipeline-cli.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn 'IssueTracker' pipeline-cli/src --include='*.ts' -l | head -3",
+        "output": "(no output)",
+        "ranAt": "2026-12-13T03:32:57Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "retire-landed.ts exists.",
+      "status": "checked",
+      "source": {
+        "command": "ls pipeline-cli/src/dispatch/retire-landed.ts",
+        "output": "pipeline-cli/src/dispatch/retire-landed.ts",
+        "ranAt": "2026-12-13T03:32:57Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "RFC-0065 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "RFC-0065"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Adopters want the agent to comment and not to move issues between states, leaving state to their tracker's own integration with the code host.",
+      "status": "checked",
+      "restsOn": ["f8", "f9", "f12"],
+      "falsifiedBy": "An adopter with no such tracker integration whose issues stay 'in progress' after landing; a configured transition on landing would then be added."
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "RFC-0065 does not cover a dependency waiting on work in another repository (no mention of another/other/sibling/cross repository).",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -i 'another repo\\|other repo\\|cross-repo\\|sibling\\|multi-repo' spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "output": "(no output; exit status 1)",
+        "ranAt": "2026-12-13T03:33:31Z"
+      }
+    }
+  ]
+}
