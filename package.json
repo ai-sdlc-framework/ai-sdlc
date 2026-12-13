@@ -85,7 +85,7 @@
     "test:substrate-contract-conformance": "node --import ./vitest.git-env.setup.mjs --test scripts/check-substrate-contract.conformance.test.mjs",
     "test:pr-governance-gate": "node --import ./vitest.git-env.setup.mjs --test scripts/check-pr-governance.test.mjs",
     "test:parent-on-main-hook": "node --import ./vitest.git-env.setup.mjs --test ai-sdlc-plugin/hooks/parent-on-main.test.mjs",
-    "rfc:check": "node scripts/check-rfc-docs.mjs && node scripts/check-rfc-registry.mjs && node scripts/check-completed-status.mjs",
+    "rfc:check": "node scripts/check-rfc-docs.mjs && node scripts/check-rfc-registry.mjs && node scripts/check-rfc-oq-counts.mjs && node scripts/check-completed-status.mjs",
     "rfc:test": "node --import ./vitest.git-env.setup.mjs --test scripts/check-rfc-docs.test.mjs && node --import ./vitest.git-env.setup.mjs --test scripts/check-rfc-lifecycle-transitions.test.mjs && node --import ./vitest.git-env.setup.mjs --test scripts/check-rfc-registry.test.mjs",
     "rfc:lifecycle-check": "node scripts/check-rfc-lifecycle-transitions.mjs",
     "supervisor:start": "node pipeline-cli/bin/cli-dispatch-supervisor.mjs start",
