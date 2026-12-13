@@ -31,3 +31,13 @@ export {
   type WriteOptions,
   type WriteResult,
 } from './knowledge-store.js';
+export {
+  knowledgeGraph,
+  knowledgeQuery,
+  knowledgeRelated,
+  MAX_GRAPH_DEPTH,
+  MAX_GRAPH_NODES,
+  type BoundedGraph,
+  type KnowledgeGraphRequest,
+  type KnowledgeQueryRequest,
+} from './read-seam.js';

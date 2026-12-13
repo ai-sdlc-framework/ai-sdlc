@@ -156,6 +156,14 @@
       "types": "./dist/hierarchy/watchdog-job.d.ts",
       "import": "./dist/hierarchy/watchdog-job.js"
     },
+    "./rfcs": {
+      "types": "./dist/read-seam/rfcs.d.ts",
+      "import": "./dist/read-seam/rfcs.js"
+    },
+    "./memory": {
+      "types": "./dist/read-seam/memory.d.ts",
+      "import": "./dist/read-seam/memory.js"
+    },
     "./memory-dir": {
       "types": "./dist/memory-dream/resolve-dir.d.ts",
       "import": "./dist/memory-dream/resolve-dir.js"

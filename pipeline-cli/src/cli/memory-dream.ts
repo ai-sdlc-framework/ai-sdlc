@@ -20,6 +20,7 @@ import { recoverFromTranscripts } from '../memory-dream/recover.js';
 import { applyDream, undoDream } from '../memory-dream/apply.js';
 import { DEFAULT_BUDGETS, type Budgets } from '../memory-dream/build-output.js';
 import { ClaudeSynthesizer } from '../memory-dream/claude-synthesizer.js';
+import { listMemory, showMemory } from '../read-seam/memory.js';
 import { projectSlug, resolveMemoryDir } from '../memory-dream/resolve-dir.js';
 import { type RunResult, runDream } from '../memory-dream/run.js';
 import type { Synthesizer } from '../memory-dream/synthesis.js';
@@ -268,6 +269,40 @@ export async function runMemoryDreamCli(): Promise<void> {
       'Copy the memory folder to ~/.ai-sdlc/memory-backups/<repo-id>/<date>/ (daily, keeps 14)',
       (y) => y.option('dir', { type: 'string' }).option('project-dir', { type: 'string' }),
       (argv) => cmdBackup(argv as { dir?: string; projectDir?: string }, { out }),
+    )
+    .command(
+      'list',
+      'List the memory notes, one page (read-only, RFC-0066 read seam)',
+      (y) =>
+        y
+          .option('project-dir', { type: 'string' })
+          .option('offset', { type: 'number' })
+          .option('limit', { type: 'number' }),
+      (argv) => {
+        const page = listMemory(resolve(argv['project-dir'] ?? process.cwd()), {
+          offset: argv.offset,
+          limit: argv.limit,
+        });
+        out(JSON.stringify(page, null, 2));
+      },
+    )
+    .command(
+      'show <file>',
+      'Print one memory note as a bounded byte range (read-only, RFC-0066 read seam)',
+      (y) =>
+        y
+          .positional('file', { type: 'string', demandOption: true })
+          .option('project-dir', { type: 'string' })
+          .option('offset', { type: 'number' })
+          .option('max-bytes', { type: 'number' }),
+      (argv) => {
+        const r = showMemory(resolve(argv['project-dir'] ?? process.cwd()), String(argv.file), {
+          offset: argv.offset,
+          maxBytes: argv['max-bytes'],
+        });
+        out(JSON.stringify(r, null, 2));
+        if (!r.ok) process.exitCode = 1;
+      },
     )
     .demandCommand(1)
     .strict()

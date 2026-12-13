@@ -57,6 +57,7 @@ import {
   type Decision,
   type DecisionLifecycle,
 } from '../decisions/index.js';
+import { showRfc } from '../read-seam/rfcs.js';
 import { extractRfcLifecycle } from '../dor/upstream-oq-gate.js';
 import { loadAdopterAuthoringConfig } from '../import-spec/config.js';
 
@@ -728,6 +729,33 @@ export function buildRfcCli(): Argv {
             emit({ ok: false, error: msg });
           }
           process.exit(1);
+        }
+      },
+    )
+    .command(
+      'show <id>',
+      'Print one RFC by id as a bounded byte range (RFC-0066 read seam, AISDLC-1556).',
+      (y) =>
+        y
+          .positional('id', {
+            type: 'string',
+            demandOption: true,
+            describe: 'RFC id, e.g. RFC-0066.',
+          })
+          .option('offset', { type: 'number', default: 0, describe: 'Byte offset to start at.' })
+          .option('max-bytes', { type: 'number', describe: 'Maximum bytes returned (capped).' }),
+      (argv) => {
+        const r = showRfc(String(argv['work-dir']), String(argv.id), {
+          offset: Number(argv.offset),
+          maxBytes: typeof argv['max-bytes'] === 'number' ? argv['max-bytes'] : undefined,
+        });
+        if (!r.ok) {
+          warnToStderr(`RFC not found: ${r.id}`);
+          process.exit(1);
+        }
+        process.stdout.write(r.text);
+        if (r.nextOffset !== null) {
+          warnToStderr(`[truncated at byte ${r.nextOffset} of ${r.totalBytes}; use --offset]`);
         }
       },
     )
