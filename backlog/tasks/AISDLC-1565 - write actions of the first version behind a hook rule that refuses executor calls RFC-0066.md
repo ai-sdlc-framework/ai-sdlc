@@ -16,6 +16,7 @@ dependencies:
   - AISDLC-1561
   - AISDLC-1563
   - AISDLC-1564
+  - AISDLC-1591
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
   - ai-sdlc-plugin/hooks/enforce-role-tools.js
