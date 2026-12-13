@@ -29,6 +29,12 @@ export interface LandPrepOptions {
   runner?: Runner;
   /** Environment to inspect for hook skips; defaults to `process.env`. */
   env?: NodeJS.ProcessEnv;
+  /**
+   * AISDLC-1595: set for a task PR. A rebased head is then pushed only when this callback names
+   * the earlier verdict it carries forward (a clean replay); a changed patch is not pushed, since
+   * the gate on its head could not pass without a review round and an atomic verdict push.
+   */
+  carryForward?: (headSha: string) => Promise<{ from: string } | null>;
 }
 
 export interface LandPrepResult {
@@ -41,6 +47,10 @@ export interface LandPrepResult {
   /** Mechanically resolved files. */
   resolvedFiles: string[];
   reason?: string;
+  /** AISDLC-1595: the rebase changed the patch of a task PR; nothing was pushed, a review round is due. */
+  reviewRequired?: boolean;
+  /** AISDLC-1595: the earlier verdict head a pushed task-PR rebase carries forward. */
+  carriedFrom?: string;
   /** AISDLC-1382: the PR had already merged; nothing was rebased or pushed. */
   alreadyMerged?: { mergeSha: string; prUrl?: string };
 }
@@ -103,6 +113,25 @@ export async function landPrep(opts: LandPrepOptions): Promise<LandPrepResult> {
   const base = { rebased, resolvedFiles: rebase.resolvedFiles };
   if (opts.push === false) return { ok: true, pushed: false, conflictingFiles: [], ...base };
 
+  // AISDLC-1595: a task PR head reaches the remote only with its verdict. A clean replay carries
+  // the earlier one (checkHeadVerdict accepts `ok-carried`); a changed patch needs the executor's
+  // review round and its single atomic branch-plus-verdict push, so nothing is pushed here.
+  let carriedFrom: string | undefined;
+  if (opts.carryForward && rebased) {
+    const carried = await opts.carryForward(afterRebase);
+    if (!carried) {
+      return {
+        ok: true,
+        pushed: false,
+        conflictingFiles: [],
+        ...base,
+        reviewRequired: true,
+        reason: 'the rebase changed the patch: needs a review round before its one push',
+      };
+    }
+    carriedFrom = carried.from;
+  }
+
   const leaseSha = remote.code === 0 ? remote.stdout.trim() : '';
   if (!leaseSha) {
     return fail(
@@ -132,7 +161,13 @@ export async function landPrep(opts: LandPrepOptions): Promise<LandPrepResult> {
   if (result.code !== 0) {
     return fail(`git push failed: ${result.stderr.trim() || result.stdout.trim()}`, base);
   }
-  return { ok: true, pushed: true, conflictingFiles: [], ...base };
+  return {
+    ok: true,
+    pushed: true,
+    conflictingFiles: [],
+    ...base,
+    ...(carriedFrom ? { carriedFrom } : {}),
+  };
 }
 
 // ── Guarded ready flip ───────────────────────────────────────────────────────

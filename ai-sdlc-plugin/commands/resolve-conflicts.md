@@ -183,4 +183,7 @@ Print a tight summary:
 - **Never deletes the worktree on escalation.** The worktree is left
   in a clean state so the operator can inspect.
 - **Never force-pushes from the slash body itself.** The agent owns
-  the force-push (with `--force-with-lease`).
+  the force-push (with `--force-with-lease`) for docs, decision and deps PRs only.
+  A task PR is never pushed from this path (AISDLC-1595): the agent queues the
+  conflict round (`cli-dispatch reenter <pr> --executor-round`) and the ship step
+  pushes the resolved head once, atomically with its verdict ref.

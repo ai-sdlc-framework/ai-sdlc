@@ -162,9 +162,21 @@ function prFromVerdicts(boardDir: string, taskId: string): number | undefined {
  * rebases, resolves mechanical conflicts, verifies, re-signs and lease-pushes.
  */
 const CONFLICT_ROUND =
-  'run the ci-conflict-resolver step in this resume: rebase onto origin/main, resolve mechanical ' +
-  'conflicts (lockfile, prettier, CHANGELOG), verify, re-sign, lease-push. On a semantic conflict ' +
-  '(modify-vs-delete) run git rebase --abort, leave the PR untouched, cli-decisions escalate naming the files';
+  'run the conflict round in this resume: rebase onto origin/main, resolve mechanical conflicts, ' +
+  'verify, review only if the patch changed (a clean replay carries its verdict), then one atomic ' +
+  'branch-plus-verdict push, never a bare push. On a semantic conflict ' +
+  'run git rebase --abort, leave the PR untouched, cli-decisions escalate naming the files';
+
+/** AISDLC-1595: an executor is running the task: its manifest is inflight and nothing is done or failed yet. */
+function holdsLiveClaim(boardDir: string, taskId: string): boolean {
+  const at = (...p: string[]) => path.join(boardDir, ...p);
+  return (
+    existsSync(at('inflight', `${taskId}.dispatch.json`)) &&
+    !existsSync(at('done', `${taskId}.verdict.json`)) &&
+    !existsSync(at('done', `${taskId}.completed.json`)) &&
+    !existsSync(at('failed', `${taskId}.verdict.json`))
+  );
+}
 
 /** Collapse to one prose line; resume notes never start like a command. */
 function proseLine(text: string): string {
@@ -354,6 +366,19 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
     }
     recordGuard(deps.boardDir, pr, entry);
     return { kind: 'machine', pr, state: c.state, action: route };
+  }
+
+  // AISDLC-1595: a live executor holds the claim, so no manifest can be queued; its own step
+  // 10.5 rebase and atomic ship carry the conflict, and the guard records that it was handed over.
+  if (c.state === 'behind-or-dirty' && holdsLiveClaim(deps.boardDir, taskId)) {
+    recordGuard(deps.boardDir, pr, entry);
+    return {
+      kind: 'machine',
+      pr,
+      state: c.state,
+      action: 'in-session',
+      note: 'the live executor holds the claim; it rebases and ships the conflict in its own session',
+    };
   }
 
   const failedChecks = checks.filter((k) => k.conclusion === 'failure');

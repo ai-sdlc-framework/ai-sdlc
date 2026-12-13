@@ -185,3 +185,55 @@ describe('buildPrCli', () => {
     process.exitCode = prev;
   });
 });
+
+describe('runLandPrep task PR gating (AISDLC-1595)', () => {
+  beforeEach(() => {
+    landPrep.mockReset();
+    flipReady.mockReset();
+  });
+
+  it('passes a carry-forward for a task branch and none for another branch', async () => {
+    landPrep.mockResolvedValue(prepOk);
+    const run = (branch: string) =>
+      runLandPrep({
+        pr: 5,
+        flip: false,
+        worktree: '/w',
+        runner: runnerFor(branch, branch),
+        out: () => {},
+      });
+    await run('ai-sdlc/aisdlc-1595-x');
+    expect(landPrep.mock.calls[0]![0].carryForward).toBeTypeOf('function');
+    await run('feat/x');
+    expect(landPrep.mock.calls[1]![0].carryForward).toBeUndefined();
+  });
+
+  it('the task carry-forward resolves the merge base, and declines without one', async () => {
+    landPrep.mockResolvedValue(prepOk);
+    await runLandPrep({
+      pr: 5,
+      flip: false,
+      worktree: '/w',
+      runner: async (_c, args) =>
+        args[0] === 'merge-base' ? { stdout: '', stderr: '', code: 1 } : ok('ai-sdlc/aisdlc-9-x\n'),
+      out: () => {},
+    });
+    const carry = landPrep.mock.calls[0]![0].carryForward as (h: string) => Promise<unknown>;
+    expect(await carry('abc')).toBeNull();
+  });
+
+  it('exits 1 and says nothing was pushed when a review round is due', async () => {
+    landPrep.mockResolvedValue({ ...prepOk, pushed: false, reviewRequired: true });
+    const lines: string[] = [];
+    const code = await runLandPrep({
+      pr: 5,
+      flip: true,
+      worktree: '/w',
+      runner: runnerFor('ai-sdlc/aisdlc-9-x', 'ai-sdlc/aisdlc-9-x'),
+      out: (l) => lines.push(l),
+    });
+    expect(code).toBe(1);
+    expect(lines.join('\n')).toContain('not pushed');
+    expect(flipReady).not.toHaveBeenCalled();
+  });
+});

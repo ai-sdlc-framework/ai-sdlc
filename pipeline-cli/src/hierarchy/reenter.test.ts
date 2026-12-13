@@ -654,8 +654,8 @@ describe('AISDLC-1454: a conflicted PR exhausting land-prep goes back to an exec
         ? { ran: false, failed: true, note: 'not in done/' }
         : { ran: true, failed: true };
     const opts = { boardDir: board, execute, now: () => new Date('2026-10-15T10:00:00.000Z') };
-    reconcile([pr({ mergeStateStatus: 'DIRTY' })], opts);
-    const second = reconcile([pr({ mergeStateStatus: 'DIRTY' })], opts);
+    reconcile([pr({ mergeStateStatus: 'BEHIND' })], opts);
+    const second = reconcile([pr({ mergeStateStatus: 'BEHIND' })], opts);
     const note = second.acted.find((a) => a.action === 'route-to-planner')?.note ?? '';
     expect(note).toContain('planner decision needed');
     expect(note).toContain('not in done/');
@@ -687,5 +687,19 @@ describe('AISDLC-1454: a conflicted PR exhausting land-prep goes back to an exec
     expect(() => attachPlannerNote(board, TASK, '   ')).toThrow(/needs text/);
     expect(() => attachPlannerNote(board, TASK, 'git push --force')).toThrow(/prose/);
     expect(() => attachPlannerNote(board, TASK, 'x'.repeat(4001))).toThrow(/at most/);
+  });
+});
+
+describe('AISDLC-1595: a conflict under a live executor claim is handed over in-session', () => {
+  it('queues no manifest and records the guard entry', () => {
+    writeManifest(board, manifest());
+    claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' });
+    const r = reenter(
+      { target: '7', executorRound: true },
+      deps(gh({ merge: 'DIRTY', checks: [] })),
+    );
+    expect(r).toMatchObject({ kind: 'machine', action: 'in-session', state: 'behind-or-dirty' });
+    expect(queued()).toEqual([]);
+    expect(calls.some((c) => c.args.includes('update-branch'))).toBe(false);
   });
 });
