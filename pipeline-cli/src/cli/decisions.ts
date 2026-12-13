@@ -333,6 +333,8 @@ export interface AnswerDecisionInput {
   writeRoot?: string;
   /** Accept a decision that has no local record (the `--file` path validates on origin/main). */
   allowMissingDecision?: boolean;
+  /** AISDLC-1576: cap a claimed `by` rank at the verified caller (the CLI sets it). */
+  verifyClaim?: boolean;
   /** Escalation-chain collaborators; defaults to the real ones. */
   chain?: (workDir: string) => ChainDeps;
   /** Replaces the local append (the `--file` path files the event through cli-file). */
@@ -375,19 +377,21 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
         '\n[cli-decisions] answer: refusing to mutate the event log while the flag is off.',
     );
   }
-  // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039).
-  let verified;
-  try {
-    verified = verifiedAuthority(lookupCaller((input.chain ?? createSystemChainDeps)(workDir)));
-  } catch {
-    verified = verifiedAuthority({ caller: null, error: 'identity unavailable' });
-  }
-  const claimRefusal = claimedAuthorityRefusal(String(input.by), verified);
-  if (claimRefusal) return refuse(claimRefusal);
   const decision = projectDecision(id, { workDir });
   if (decision === null && !input.allowMissingDecision) return refuse(`decision not found: ${id}`);
   if (decision?.status.lifecycle === 'withdrawn') {
     return refuse(`${id} is already withdrawn — refusing to answer.`);
+  }
+  // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039); the CLI opts in.
+  if (input.verifyClaim) {
+    let verified;
+    try {
+      verified = verifiedAuthority(lookupCaller((input.chain ?? createSystemChainDeps)(workDir)));
+    } catch {
+      verified = verifiedAuthority({ caller: null, error: 'identity unavailable' });
+    }
+    const claimRefusal = claimedAuthorityRefusal(String(input.by), verified);
+    if (claimRefusal) return refuse(claimRefusal);
   }
   if (decision?.status.lifecycle === 'answered' && decision.status.answeredOptionId) {
     // AISDLC-1576: a later answer may reverse an earlier one, by the same or higher authority.
@@ -2609,6 +2613,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           // AISDLC-1161 (AC-2): under --file the decision may exist only on origin/main;
           // fileDecision then validates option and duplicate pair against origin/main.
           allowMissingDecision: Boolean(argv.file),
+          verifyClaim: true,
           chain: chainFor,
           record: (events, files) => {
             const r = recordEvents(argv, workDir, id, events, true, files);

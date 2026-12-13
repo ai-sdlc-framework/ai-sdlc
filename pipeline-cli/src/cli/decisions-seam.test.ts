@@ -110,8 +110,8 @@ describe('answerDecision', () => {
   it('writes the same event as the CLI handler on equal fixtures', async () => {
     const viaCli = await fixture();
     const viaFn = await fixture();
-    await cli(viaCli, 'answer', 'DEC-0001', 'a', '--by', 'op@test', '--rationale', 'because');
-    const r = answerDecision({ projectRoot: viaFn, ...ANSWER });
+    await cli(viaCli, 'answer', 'DEC-0001', 'a', '--by', 'session-x', '--rationale', 'because');
+    const r = answerDecision({ projectRoot: viaFn, ...ANSWER, by: 'session-x' });
     expect(r.ok).toBe(true);
     const cliEvents = answeredEvents(viaCli);
     expect(cliEvents).toHaveLength(1);
