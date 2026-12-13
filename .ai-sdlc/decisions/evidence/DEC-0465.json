@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0465",
+  "draftSha256": "e4a6ba1daa00b851307ab4a9571f5b69d0d721949c6699f79522adbbc5e25781",
+  "researchedBy": "ai-sdlc-planner",
+  "researchedAt": "2026-12-01T01:42:09Z",
+  "entries": [
+    {
+      "id": "rotated-after-open",
+      "claim": "ai-sdlc-executor-aisdlc-1486 rotated with handoff ok and clear ok after DEC-0465 opened at 01:10:47Z",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "cli-hierarchy status | grep \"last rotation of ai-sdlc-executor-aisdlc-1486\"",
+        "output": "last rotation of ai-sdlc-executor-aisdlc-1486: 2026-12-01T01:41:06.612Z tokens 122738, handoff ok, clear ok, fallback none",
+        "ranAt": "2026-12-01T01:42:09Z"
+      }
+    },
+    {
+      "id": "prior-moot",
+      "claim": "DEC-0457 is the same kind of rotation alarm, answered as moot",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0457"
+      }
+    }
+  ]
+}
