@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1590
 title: 'Downloadable unsigned desktop app builds for macOS, Windows and Linux on a GitHub release'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

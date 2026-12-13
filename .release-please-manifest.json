@@ -5,6 +5,7 @@
   "orchestrator": "0.52.0",
   "mcp-advisor": "0.52.0",
   "pipeline-cli": "0.52.0",
+  "desktop-app": "0.0.0",
   "sdk-python": "0.7.0",
   "sdk-go": "0.13.0",
   "ai-sdlc-plugin": "0.52.0"
