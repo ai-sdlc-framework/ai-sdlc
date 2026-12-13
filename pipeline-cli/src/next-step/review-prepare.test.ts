@@ -103,6 +103,44 @@ beforeEach(() => {
 });
 afterEach(() => h.cleanup());
 
+describe('oversized reviewer prompt (AISDLC-1589)', () => {
+  it('writes one file with no promptParts for a small diff, and parts for a large one', async () => {
+    script();
+    const small = await prepareReview(h.ctx, state, 1);
+    if (small.kind !== 'spawn') throw new Error('expected spawn');
+    for (const s of small.review.spawned) {
+      expect(s.promptParts).toBeUndefined();
+      expect(s.promptFile).toMatch(/review-r1-[a-z-]+\.md$/);
+    }
+
+    h.cleanup();
+    h = makeHarness();
+    state = makeState(h.root, { developer: null });
+    const bigDiff =
+      'diff --git a/src/a.ts b/src/a.ts\n' +
+      Array.from({ length: 1800 }, (_, i) => `+const v${i} = '${'q'.repeat(60)}';`).join('\n') +
+      '\n';
+    script({ diff: bigDiff });
+    const big = await prepareReview(h.ctx, state, 1);
+    if (big.kind !== 'spawn') throw new Error('expected spawn');
+    for (const s of big.review.spawned) {
+      const parts = s.promptParts!;
+      expect(parts.length).toBeGreaterThan(1);
+      expect(s.promptFile).toBe(parts[0]);
+      expect(
+        readFileSync(parts[parts.length - 1], 'utf8')
+          .trimEnd()
+          .endsWith(MARKER),
+      ).toBe(true);
+      expect(readFileSync(parts[0], 'utf8')).not.toContain(MARKER);
+      const boot = bootstrapPromptFor(s.promptFile, parts);
+      parts.forEach((p) => expect(boot).toContain(p));
+      expect(boot.indexOf(parts[0])).toBeLessThan(boot.indexOf(parts[1]));
+      expect(boot).not.toContain(MARKER);
+    }
+  });
+});
+
 describe('pure helpers', () => {
   it('routes code and test review to the Codex variants unless forced to Claude', () => {
     expect(resolveReviewerAgent('code-reviewer', {})).toBe('code-reviewer-codex');

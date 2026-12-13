@@ -33,6 +33,7 @@ import {
 import type { ReviewerType, ReviewerVerdict } from '../types.js';
 import { computeRequiredReviewers } from '../attestation/review-coverage.js';
 import { writeRunFile } from './init.js';
+import { writePromptParts } from './review-prompt-parts.js';
 import { startStagedRound } from './staged-round.js';
 import type {
   NextStepContext,
@@ -463,11 +464,12 @@ export async function prepareReview(
         workDir: ctx.workDir,
         artifactsDir,
       });
-      const promptFile = writeRunFile(
-        ctx,
-        `review-r${reviewRound}-${agent}.md`,
+      const { promptFile, promptParts } = writePromptParts(
         `${p.prompt}\n\n` +
           `Diff-binding token (for attestation, do not omit from your response): ${nonceMarker}\n`,
+        `review-r${reviewRound}-${agent}.md`,
+        ctx.env,
+        (name, content) => writeRunFile(ctx, name, content),
       );
       out.push({
         reviewer: p.reviewer,
@@ -476,6 +478,7 @@ export async function prepareReview(
         leafModel: ctx.env.AISDLC_REVIEWER_MODEL || routed.model || fallbackLeafModel(agent),
         ...(routed.model && routed.arm !== 'default' ? { model: routed.model } : {}),
         promptFile,
+        ...(promptParts ? { promptParts } : {}),
       });
     }
     return out;
@@ -509,7 +512,15 @@ export async function prepareReview(
  * Short prompt the loop driver hands a reviewer instead of relaying the full prompt text
  * (AISDLC-1031). It names the prompt file only; the diff and the nonce marker stay in the file.
  */
-export function bootstrapPromptFor(promptFile: string): string {
+export function bootstrapPromptFor(promptFile: string, promptParts?: string[]): string {
+  if (promptParts && promptParts.length > 1) {
+    return (
+      `Your review prompt is split into ${promptParts.length} parts because it is too large for one Read call. ` +
+      `Read every part with the Read tool, in this order, before you answer, and carry out every instruction in them:\n` +
+      promptParts.map((f, i) => `${i + 1}. \`${f}\``).join('\n') +
+      '\nThe last part holds the review marker you must echo in your response; a review that did not read the last part is refused.'
+    );
+  }
   return (
     `Read \`${promptFile}\` with the Read tool and carry out every instruction in it. ` +
     'The file holds your full review prompt, including the review marker you must echo in your response.'

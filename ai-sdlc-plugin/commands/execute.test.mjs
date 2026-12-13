@@ -173,6 +173,11 @@ describe('/ai-sdlc execute body is a thin next-step loop (AISDLC-762)', () => {
     assert.match(cmdBody, /never read and relay the file contents/);
   });
 
+  it('tells the reviewer to read every part of a split prompt before answering (AISDLC-1589)', () => {
+    assert.match(cmdBody, /`promptParts`/);
+    assert.match(cmdBody, /MUST read every part in order before answering/);
+  });
+
   it('drives the pipeline through `next-step` with --task, --state and --fresh', () => {
     assert.match(cmdBody, /execute-next-step\.sh" "\$ARGUMENTS"/);
     const run = readFileSync(join(__dirname, '..', 'scripts', 'execute-next-step.sh'), 'utf-8');

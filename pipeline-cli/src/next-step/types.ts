@@ -46,6 +46,8 @@ export interface SpawnedReviewer {
   model?: string;
   /** File holding the full reviewer prompt, nonce marker included. */
   promptFile: string;
+  /** Ordered part files when the prompt was split (AISDLC-1589); `promptFile` is the first. Absent for a single file. */
+  promptParts?: string[];
 }
 
 /** The two agents of the staged review that run a model beside the probe executors (RFC-0052). */
@@ -201,6 +203,8 @@ export interface SpawnReviewersInstruction {
     /** Registered subagent type to pass to the Agent tool (`ai-sdlc:<agent>`); report `agent` stays the bare name (AISDLC-1369). */
     subagentType: string;
     promptFile: string;
+    /** Ordered part paths of a split prompt; the reviewer reads every one before answering (AISDLC-1589). */
+    promptParts?: string[];
     /** Short prompt to pass as the Agent `prompt`; it names `promptFile` for the reviewer to read. */
     bootstrapPrompt: string;
     model?: string;
