@@ -37,19 +37,23 @@ function ProjectList(props: {
 function Frame(props: { project: ProjectRow; api: ViewApi }) {
   const [entry, setEntry] = useState<MenuEntry>(MENU_ENTRIES[0]);
   return (
-    <div style={{ display: 'flex', gap: '1rem' }}>
+    <div className="frame">
       <nav aria-label={`Menu of ${props.project.id}`}>
         <ul>
           {MENU_ENTRIES.map((e) => (
             <li key={e}>
-              <button type="button" aria-current={e === entry} onClick={() => setEntry(e)}>
+              <button
+                type="button"
+                aria-current={e === entry ? 'page' : undefined}
+                onClick={() => setEntry(e)}
+              >
                 {e}
               </button>
             </li>
           ))}
         </ul>
       </nav>
-      <section aria-label={entry}>
+      <section className="content" aria-label={entry}>
         <h2>{entry}</h2>
         {props.project.available ? (
           <ProjectView entry={entry} api={props.api} project={props.project.id} />
