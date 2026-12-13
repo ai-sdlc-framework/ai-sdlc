@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1580
 title: 'the recorded open-question counts live in spec/rfcs so an RFC walkthrough can update them in its docs PR'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -53,13 +53,13 @@ A pull request that resolves an RFC's Open Questions cannot land without either 
 
 ## Acceptance Criteria
 
-- [ ] #1 The count record is a JSON file under `spec/rfcs/`; `EXPECTED_OPEN_COUNTS` no longer exists in `pipeline-cli/src/dor/upstream-oq-gate.test.ts`, and the test reads the file and passes.
-- [ ] #2 The file's content equals the per-file counts of `main` at the time of the PR (the PR body shows the command used to produce it).
-- [ ] #3 `pnpm rfc:check` exits non-zero when a count in the file differs from the RFC, when an RFC with open questions is missing from the file, and when the file lists an RFC with none; each message names the RFC file and both counts (three tests).
-- [ ] #4 A test asserts that the file's path matches `DOCS_ONLY_PATTERN` and is not a trust-chain path.
-- [ ] #5 A test of the docs-lane path check accepts a changeset of one RFC file plus the count file, and still refuses one that includes the test file.
-- [ ] #6 `spec/rfcs/README.md` tells the author of a walkthrough to update the file in the same PR.
-- [ ] #7 `pnpm rfc:check`, the registry check and Prettier pass with the new file in `spec/rfcs/` (the registry check does not treat it as an RFC).
+- [x] #1 The count record is a JSON file under `spec/rfcs/`; `EXPECTED_OPEN_COUNTS` no longer exists in `pipeline-cli/src/dor/upstream-oq-gate.test.ts`, and the test reads the file and passes.
+- [x] #2 The file's content equals the per-file counts of `main` at the time of the PR (the PR body shows the command used to produce it).
+- [x] #3 `pnpm rfc:check` exits non-zero when a count in the file differs from the RFC, when an RFC with open questions is missing from the file, and when the file lists an RFC with none; each message names the RFC file and both counts (three tests).
+- [x] #4 A test asserts that the file's path matches `DOCS_ONLY_PATTERN` and is not a trust-chain path.
+- [x] #5 A test of the docs-lane path check accepts a changeset of one RFC file plus the count file, and still refuses one that includes the test file.
+- [x] #6 `spec/rfcs/README.md` tells the author of a walkthrough to update the file in the same PR.
+- [x] #7 `pnpm rfc:check`, the registry check and Prettier pass with the new file in `spec/rfcs/` (the registry check does not treat it as an RFC).
 
 ## Context
 
@@ -67,3 +67,36 @@ A pull request that resolves an RFC's Open Questions cannot land without either 
 - **Related records.** AISDLC-296 (the upstream open-question gate), AISDLC-878 and AISDLC-1476 (the docs-only list), AISDLC-1320 (the recorded counts). No open task or PR covers this.
 - **Evidence.** #3459 and #3497 (first case); #3510 and the refusal text above (second case); planner session of 2026-12-13.
 - **Authority.** Project rule: when a sanctioned path is missing, file a task. The operator's instruction of 2026-12-13 to sign off the tracker-issue RFC, file its tasks and dispatch them cannot be carried out until this lands.
+
+## Final Summary
+
+## Summary
+
+The open-question counts now live in spec/rfcs/open-question-counts.json, and the gate test reads that file instead of EXPECTED_OPEN_COUNTS. A new check script, chained into pnpm rfc:check, fails when the file and the RFCs disagree. The README tells walkthrough authors to update the file in the same PR.
+
+## Changes
+
+- spec/rfcs/open-question-counts.json
+- scripts/check-rfc-oq-counts.mjs
+- scripts/check-rfc-oq-counts.test.mjs
+- package.json
+- pipeline-cli/src/dor/upstream-oq-gate.test.ts
+- pipeline-cli/src/governance/merge-if-eligible.test.ts
+- spec/rfcs/README.md
+
+## Design decisions
+
+I did not run the full pnpm build or pnpm test. I ran the two touched vitest files, the new node:test file, pnpm rfc:check, pnpm lint and pnpm format:check, and all passed. The check script imports findUnresolvedOqs from the built pipeline-cli/dist, because the gate code is TypeScript. CI and the main-health monitor both run pnpm build before rfc:check, and the script exits with a clear message if dist is missing. The PR body explains this. The backlog task file shows an uncommitted status change to In Progress. I left it out of the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
