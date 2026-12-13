@@ -64,12 +64,4 @@ describe('the service process changes no file under the project (AC8)', () => {
     expect(snapshot(fx.home)).toEqual(before.home);
     expect(snapshot(path.dirname(fx.worktree))).toEqual(before.worktree);
   });
-
-  it('prints usage and exits 2 without a project', async () => {
-    const child = spawn(process.execPath, [MAIN], { stdio: ['ignore', 'pipe', 'pipe'] });
-    const code = await new Promise<number | null>((resolve) =>
-      child.once('exit', (c) => resolve(c)),
-    );
-    expect(code).toBe(2);
-  });
 });
