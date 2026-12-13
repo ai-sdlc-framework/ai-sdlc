@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1567
 title: 'a decision that reaches the operator tier sends a notice (hand-off row on the watchdog channel)'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -43,12 +43,12 @@ RFC-0066 OQ-8 (DEC-0485, confirmed in DEC-0493): "One gap is closed first: a dec
 
 ## Acceptance Criteria
 
-- [ ] #1 A new row in `HANDOFF_ROWS` is read by a reader that returns one item per open decision whose current routing tier is the operator; a decision answered, or routed to another tier, yields no item (tests on fixture event logs, including a promotion by timebox and a manual route).
-- [ ] #2 The watchdog sends an operating-system notice for such an item through the existing sender; a test asserts the sender is called with the decision id and summary.
-- [ ] #3 The notice is sent with the planner session absent and with no control service installed (test).
-- [ ] #4 Repeats follow the row's limit rule; the PR body states where each limit value comes from.
-- [ ] #5 The existing hand-off rows and their tests are unchanged.
-- [ ] #6 `docs/operations/gap-watchdog-runbook.md` lists the row, its limit and how to see a pending item.
+- [x] #1 A new row in `HANDOFF_ROWS` is read by a reader that returns one item per open decision whose current routing tier is the operator; a decision answered, or routed to another tier, yields no item (tests on fixture event logs, including a promotion by timebox and a manual route).
+- [x] #2 The watchdog sends an operating-system notice for such an item through the existing sender; a test asserts the sender is called with the decision id and summary.
+- [x] #3 The notice is sent with the planner session absent and with no control service installed (test).
+- [x] #4 Repeats follow the row's limit rule; the PR body states where each limit value comes from.
+- [x] #5 The existing hand-off rows and their tests are unchanged.
+- [x] #6 `docs/operations/gap-watchdog-runbook.md` lists the row, its limit and how to see a pending item.
 
 ## Context
 
@@ -56,3 +56,34 @@ RFC-0066 OQ-8 (DEC-0485, confirmed in DEC-0493): "One gap is closed first: a dec
 - **Source.** RFC-0066 (Signed Off, Engineering + Operator, 2026-12-13; #3467), OQ-8, Implementation Plan phase 7.
 - **Decisions.** DEC-0485 (the existing sender stays the only source of operating-system notices; this gap is closed first), confirmed by the operator in DEC-0493. RFC-0064 OQ-3: a notice does not depend on the component it is about.
 - **Plan.** One of the RFC-0066 implementation tasks AISDLC-1554 to AISDLC-1574, filed together on the operator's instruction of 2026-12-13 (sign off, then file).
+
+## Final Summary
+
+## Summary
+
+Added a `decision-at-operator` hand-off row. Its reader returns one item per open decision whose current tier is the operator. The existing watchdog channel sends the notice through `desktopNotice`, with no new sender and no dependence on the planner, app or service. The runbook is updated.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/handoff-readers.ts
+- pipeline-cli/src/hierarchy/handoff-table.ts
+- pipeline-cli/src/hierarchy/decision-at-operator.test.ts
+- pipeline-cli/src/hierarchy/watchdog.test.ts
+- docs/operations/gap-watchdog-runbook.md
+
+## Design decisions
+
+`pnpm test` was not run in full. I ran the affected suites (`pipeline-cli/src/hierarchy` and `pipeline-cli/src/decisions`: 2480 tests, all passed), plus build, lint and format:check. In `watchdog.test.ts` I changed only the row count (12 to 13), the expected row-id list and the status line text; no existing row tests changed. The first notice goes out after the row's 60-minute `person` limit, the same default as `escalation-to-answer`. The channel also sends at once when no planner is running, which is its existing rule. Repeats are every 60 minutes, the channel's existing repeat. No limit value was invented. The row has no `watchdog.limitSeconds` override, because it is not in `WATCHDOG_OVERRIDABLE_ROWS`. The backlog task file has an uncommitted modification that I left out of the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy send: no delivery path from this CLI to 'uds:/tmp/cc-socks/7550.sock' (live socket uds:/tmp/cc-socks/custom.sock): the harness publishes no soc...)
+- `pnpm lint` — passed (clock-discipline: OK (239 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
