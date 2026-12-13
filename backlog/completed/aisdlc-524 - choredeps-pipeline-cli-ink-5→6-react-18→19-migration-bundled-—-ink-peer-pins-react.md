@@ -13,7 +13,6 @@ labels:
 dependencies: []
 references:
   - pipeline-cli/package.json
-  - pipeline-cli/src/tui
 priority: medium
 ---
 

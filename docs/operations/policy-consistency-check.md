@@ -1,6 +1,6 @@
 # Bounded policy consistency check
 
-RFC-0062 OQ-6 (DEC-0390, AISDLC-1215). Config validation (`pipeline-cli/src/tui/config-browser/validator.ts`, logic in `policy-consistency.ts`) catches contradictory policy rules. It adds no dependency: no SAT or SMT solver.
+RFC-0062 OQ-6 (DEC-0390, AISDLC-1215). Config validation (`the config validator`, logic in `policy-consistency.ts`) catches contradictory policy rules. It adds no dependency: no SAT or SMT solver.
 
 ## Checks
 

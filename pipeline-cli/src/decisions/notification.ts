@@ -17,12 +17,6 @@
  * notification failures are logged to stderr; the resolution is NOT
  * rolled back.
  *
- * AC#5 — Composes with `TuiCaptureFiled` aggregator (no duplicate aggregator):
- *   After resolution the caller MUST also call `writeTuiCaptureFiled()` from
- *   `tui/analytics/tui-events-writer.ts` so the corpus aggregator counts the
- *   resolve as a capture filed in the session. This module does NOT do that
- *   call itself (separation of concerns: the pane wires it).
- *
  * @module decisions/notification
  */
 

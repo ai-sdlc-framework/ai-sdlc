@@ -1505,7 +1505,7 @@ cli-hierarchy timings
 cli-hierarchy timings --since 24h --top 20
 ```
 
-A command still running after the slow threshold (`AI_SDLC_SLOW_SPAN_SECONDS`, default 120; `0` turns the notice off) prints `[ai-sdlc-timing] <command> still running after <elapsed>; current span: <span> (<elapsed>)` to stderr, then again every 60 seconds; the current span is the innermost one, such as a verify-slot wait. Commands that run until stopped by design (`cli-tui`, `cli-dispatch-supervisor`, `cli-hierarchy attach`, `executor-start` and `webhook`) get no notice. `status` lists the spans over the threshold that ended in the last hour (`slowSpans` in `--json`), and nothing when there are none.
+A command still running after the slow threshold (`AI_SDLC_SLOW_SPAN_SECONDS`, default 120; `0` turns the notice off) prints `[ai-sdlc-timing] <command> still running after <elapsed>; current span: <span> (<elapsed>)` to stderr, then again every 60 seconds; the current span is the innermost one, such as a verify-slot wait. Commands that run until stopped by design (`cli-dispatch-supervisor`, `cli-hierarchy attach`, `executor-start` and `webhook`) get no notice. `status` lists the spans over the threshold that ended in the last hour (`slowSpans` in `--json`), and nothing when there are none.
 
 ### `hold`
 

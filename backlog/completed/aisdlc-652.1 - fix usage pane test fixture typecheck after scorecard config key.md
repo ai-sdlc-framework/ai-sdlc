@@ -13,7 +13,6 @@ labels:
 dependencies:
   - AISDLC-652
 references:
-  - pipeline-cli/src/usage/pane-data.test.ts
   - pipeline-cli/src/usage/usage-config.ts
 priority: high
 dispatchable: true

@@ -12,9 +12,6 @@ labels:
   - tui
 dependencies: []
 references:
-  - pipeline-cli/src/tui/sources/events-tail.test.ts
-  - pipeline-cli/src/tui/sources/backlog-walker.test.ts
-  - pipeline-cli/src/tui/sources/gh-pr-cache.test.ts
   - spec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md
 priority: medium
 ---

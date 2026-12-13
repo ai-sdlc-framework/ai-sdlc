@@ -13,8 +13,6 @@ labels:
 dependencies: []
 priority: medium
 references:
-  - pipeline-cli/src/tui/analytics/quality-router.test.ts
-  - pipeline-cli/src/tui/analytics/determinism-detector.test.ts
   - pipeline-cli/src/cli/quality-corpus.test.ts
   - pipeline-cli/vitest.config.ts
   - .github/workflows/flaky-tests.yml

@@ -11,10 +11,6 @@ labels:
 dependencies: []
 priority: low
 references:
-  - pipeline-cli/src/tui/critical-path/pane.tsx
-  - pipeline-cli/src/tui/panes/analytics.tsx
-  - pipeline-cli/src/tui/app.tsx
-  - pipeline-cli/src/tui/__test-helpers/pane-width-snapshot.test.tsx
 ---
 
 ## Bug

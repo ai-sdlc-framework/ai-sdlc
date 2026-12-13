@@ -16,7 +16,6 @@ dependencies:
   - AISDLC-671
 references:
   - docs/operations/cli-hierarchy.md
-  - pipeline-cli/bin/cli-tui.mjs
   - pipeline-cli/bin/cli-hierarchy.mjs
   - ai-sdlc-plugin/commands/planner.md
   - ai-sdlc-plugin/commands/operator-dispatch.md

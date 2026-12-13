@@ -13,9 +13,6 @@ dependencies:
   - AISDLC-651
 references:
   - spec/rfcs/RFC-0050-usage-ledger-and-model-routing.md
-  - pipeline-cli/src/tui/app.tsx
-  - pipeline-cli/src/tui/panes/analytics.tsx
-  - pipeline-cli/src/tui/keymap.ts
 priority: low
 dispatchable: true
 ---

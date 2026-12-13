@@ -7,8 +7,7 @@
 ## In tests
 
 - Pipeline-cli: `withFixedClock(iso, fn)` from `pipeline-cli/src/__test-helpers/with-fixed-clock.ts` fixes both the `clock.ts` seam and `Date` (via `vi.useFakeTimers({ now, toFake: ['Date'] })`), and restores both afterwards. Only `Date` is faked, so real file I/O and timers keep working.
-- Elsewhere: `vi.useFakeTimers({ now: new Date(iso) })`, or pass the code's `now` dependency (for example `loadUsagePaneData({ now: () => NOW })`).
-- Worked example: `pipeline-cli/src/tui/panes/usage.test.tsx` (bad-ledger-line test) and `pipeline-cli/src/usage/pane-data.test.ts`.
+- Elsewhere: `vi.useFakeTimers({ now: new Date(iso) })`, or pass the code's `now` dependency.
 
 ## In source
 

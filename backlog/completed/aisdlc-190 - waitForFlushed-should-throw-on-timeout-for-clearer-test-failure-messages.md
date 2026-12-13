@@ -13,11 +13,6 @@ labels:
   - reviewer-finding
 dependencies: []
 references:
-  - pipeline-cli/src/tui/sources/events-tail.test.ts
-  - pipeline-cli/src/tui/sources/backlog-walker.test.ts
-  - pipeline-cli/src/tui/sources/gh-pr-cache.test.ts
-  - pipeline-cli/src/tui/sources/dep-snapshot-reader.test.ts
-  - pipeline-cli/src/tui/sources/orchestrator-status.test.ts
 priority: low
 ---
 

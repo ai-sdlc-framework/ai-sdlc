@@ -14,8 +14,6 @@ labels:
 dependencies: []
 priority: medium
 references:
-  - pipeline-cli/src/tui/prs/pane.tsx
-  - pipeline-cli/src/tui/app.tsx
 ---
 
 ## Description

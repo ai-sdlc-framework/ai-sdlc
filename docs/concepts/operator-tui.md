@@ -1,10 +1,11 @@
 ---
-title: "Operator TUI (retired)"
-description: "The operator terminal UI is retired; no further investment, a web dashboard RFC follows."
+title: "Operator TUI (removed)"
+description: "The operator terminal UI was removed; use cli-hierarchy status."
 ---
 
-The operator TUI (RFC-0023) is retired by operator decision on 2026-10-13: no further investment, and a web dashboard RFC follows. The decision is recorded in the completed task [AISDLC-891](https://github.com/ai-sdlc-framework/ai-sdlc/blob/main/backlog/completed/AISDLC-891%20-%20delete%20the%20completed%20promotion%20runbooks%20and%20the%20retired%20orchestrator%20conductor%20and%20tui%20runbooks%20from%20docs%20operations.md).
+The operator terminal UI (RFC-0023) was retired on 2026-10-13 and removed in AISDLC-1569, under [RFC-0066](https://github.com/ai-sdlc-framework/ai-sdlc/blob/main/spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md). `cli-tui`, `cli-tui-corpus` and the `AI_SDLC_TUI` flag no longer exist.
 
-- `pipeline-cli/bin/cli-tui.mjs` still ships, but the TUI is retired: it runs only with `AI_SDLC_TUI` set and is unsupported.
-- For pipeline status and open decisions use `cli-status` and `cli-decisions`, or the [session hierarchy](./session-hierarchy.md) planner session.
+- For the roster, tasks and sessions run `cli-hierarchy status`.
+- For open decisions use `cli-decisions`, or the [session hierarchy](./session-hierarchy.md) planner session.
+- The desktop app of RFC-0066 replaces the terminal dashboard once it ships.
 - Original design: [RFC-0023](https://github.com/ai-sdlc-framework/ai-sdlc/blob/main/spec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md).

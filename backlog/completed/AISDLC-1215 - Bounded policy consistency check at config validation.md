@@ -12,7 +12,6 @@ labels:
 dependencies: []
 references:
   - spec/rfcs/RFC-0062-algorithm-improvement-directions.md
-  - pipeline-cli/src/tui/config-browser/validator.ts
   - pipeline-cli/src/hierarchy/operational.ts
   - .ai-sdlc/review-policy.md
 priority: medium

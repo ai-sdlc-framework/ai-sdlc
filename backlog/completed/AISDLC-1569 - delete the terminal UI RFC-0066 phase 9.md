@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1569
 title: 'delete the terminal UI (RFC-0066 phase 9)'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -14,8 +14,6 @@ dependencies:
   - AISDLC-1558
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
-  - pipeline-cli/bin/cli-tui.mjs
-  - pipeline-cli/bin/cli-tui-corpus.mjs
   - pipeline-cli/package.json
   - docs/concepts/operator-tui.md
 priority: low
@@ -37,12 +35,12 @@ RFC-0066 OQ-6 (DEC-0483, confirmed in DEC-0493): "The terminal UI is deleted onc
 
 ## Acceptance Criteria
 
-- [ ] #1 The precondition search is in the PR body with empty output.
-- [ ] #2 `pipeline-cli/src/tui/` and the two bin files do not exist; `pipeline-cli/package.json` has no `bin` entry for them and no dependency that only they used (the PR body lists each removed dependency and the search that shows no other importer).
-- [ ] #3 `pnpm build`, `pnpm test`, `pnpm lint` and `pnpm dark-code:check` pass; the dark-code baseline does not grow.
-- [ ] #4 No file under `docs/`, `ai-sdlc-plugin/` or `backlog/tasks/` tells a reader to run the terminal UI (grep in the PR body); `backlog-drift` passes.
-- [ ] #5 RFC-0013 carries the pointer and no changed tier row; `pnpm rfc:check` passes.
-- [ ] #6 The PR body states what was done with `cli-tui-corpus` and why.
+- [x] #1 The precondition search is in the PR body with empty output.
+- [x] #2 `pipeline-cli/src/tui/` and the two bin files do not exist; `pipeline-cli/package.json` has no `bin` entry for them and no dependency that only they used (the PR body lists each removed dependency and the search that shows no other importer).
+- [x] #3 `pnpm build`, `pnpm test`, `pnpm lint` and `pnpm dark-code:check` pass; the dark-code baseline does not grow.
+- [x] #4 No file under `docs/`, `ai-sdlc-plugin/` or `backlog/tasks/` tells a reader to run the terminal UI (grep in the PR body); `backlog-drift` passes.
+- [x] #5 RFC-0013 carries the pointer and no changed tier row; `pnpm rfc:check` passes.
+- [x] #6 The PR body states what was done with `cli-tui-corpus` and why.
 
 ## Context
 
@@ -50,3 +48,39 @@ RFC-0066 OQ-6 (DEC-0483, confirmed in DEC-0493): "The terminal UI is deleted onc
 - **Source.** RFC-0066 (Signed Off, Engineering + Operator, 2026-12-13; #3467), OQ-6, Implementation Plan phase 9.
 - **Decisions.** DEC-0483 (delete, behind its precondition), confirmed by the operator in DEC-0493; DEC-0487 (the boundary rule). No tier row or price changes: those are the operator's.
 - **Plan.** One of the RFC-0066 implementation tasks AISDLC-1554 to AISDLC-1574, filed together on the operator's instruction of 2026-12-13 (sign off, then file).
+
+## Final Summary
+
+## Summary
+
+Deleted the terminal UI: `pipeline-cli/src/tui/`, both bin files and their `bin` entries, the root `tui` script, and the `ink`, `react`, `@types/react`, `ink-testing-library` and `string-width` dependencies. Docs, RFC-0013 pointer, baselines and backlog references are updated. The tui import-boundary test, `usage/pane-data.ts` and its test are also deleted. The draft PR is open.
+
+## Changes
+
+- pipeline-cli/src/tui (deleted)
+- pipeline-cli/bin/cli-tui.mjs (deleted)
+- pipeline-cli/bin/cli-tui-corpus.mjs (deleted)
+- pipeline-cli/package.json
+- package.json
+- pnpm-lock.yaml
+- docs/concepts/operator-tui.md
+- spec/rfcs/RFC-0013-product-first-implementation-strategy.md
+- .ai-sdlc/dark-code-baseline.json
+- scripts/clock-baseline.json
+
+## Design decisions
+
+cli-tui-corpus was deleted: it only aggregated `_tui/events.jsonl`, which only the terminal UI wrote, and no script, workflow or doc outside the terminal UI told anyone to run it. `usage/pane-data.ts` and its test were deleted so the dark-code baseline would not grow. The `AI_SDLC_TUI_TELEMETRY` flag stays in `src/quality/feature-flag.ts` because `decisions-writer.ts` still reads it. I left `ai-sdlc-plugin/mcp-server/npm-shrinkwrap.json` alone, since it pins a published version. I ran the verification commands plus `pnpm dark-code:check`, `pnpm rfc:check` and `npx backlog-drift check` before the commit; all passed.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

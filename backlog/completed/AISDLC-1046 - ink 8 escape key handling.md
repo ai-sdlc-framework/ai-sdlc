@@ -10,10 +10,6 @@ labels:
 dependencies: []
 references:
   - pipeline-cli/package.json
-  - pipeline-cli/src/tui/panes/blockers.tsx
-  - pipeline-cli/src/tui/prs/pane.tsx
-  - pipeline-cli/src/tui/critical-path/pane.tsx
-  - pipeline-cli/src/tui/config-browser/pane.tsx
   - pnpm-lock.yaml
 priority: low
 dispatchable: true

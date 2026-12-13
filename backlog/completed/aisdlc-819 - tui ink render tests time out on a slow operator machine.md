@@ -12,8 +12,6 @@ labels:
 dependencies: []
 references:
   - pipeline-cli/vitest.config.ts
-  - pipeline-cli/src/tui/app.test.tsx
-  - pipeline-cli/src/tui/use-terminal-dimensions.test.tsx
 priority: critical
 dispatchable: true
 ---

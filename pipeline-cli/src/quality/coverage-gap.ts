@@ -27,7 +27,7 @@
  *   - `quality.coverage-gap.autoQuarantine` (default `true`)
  *   - `quality.coverage-gap.fileCapture`    (default `true`)
  *
- * @module tui/analytics/coverage-gap
+ * @module quality/coverage-gap
  */
 
 import { writeCapture } from '../capture/capture-writer.js';

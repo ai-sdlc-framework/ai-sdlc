@@ -11,7 +11,6 @@ labels:
 dependencies: []
 references:
   - spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md
-  - pipeline-cli/src/tui/sources/backlog-walker.ts
   - pipeline-cli/src/labels/task-file.ts
   - pipeline-cli/src/steps/00-sweep.ts
   - pipeline-cli/src/hierarchy/status.ts
