@@ -273,6 +273,14 @@ describe('executor rm hardening (AISDLC-1549 round 8)', () => {
     const escaped = `rm -rf /tmp/q/a <<E\\OF\nx\nE\nrm -rf ~\nEOF`;
     assert.deepEqual(analyzeRemoval(escaped, env()), { ok: false });
   });
+  it('denies obfuscated rm words alongside a <<E\\OF heredoc delimiter', () => {
+    for (const word of ['r\\m', "r''m", '"r"m']) {
+      const cmd = `true <<E\\OF\nEOF\n${word} -rf ~\nE\\OF\n${word} -rf /tmp/q/a`;
+      assert.deepEqual(analyzeRemoval(cmd, env()), { ok: false }, word);
+      const hidden = `true <<E\\OF\nEOF\n${word} -rf ~\nE\\OF`;
+      assert.deepEqual(analyzeRemoval(hidden, env()), { ok: false }, `hidden ${word}`);
+    }
+  });
   it('still returns null for a heredoc without any removal', () => {
     assert.equal(analyzeRemoval(`cat > /tmp/x.sh <<'EOF'\necho hi\nEOF`, env()), null);
   });

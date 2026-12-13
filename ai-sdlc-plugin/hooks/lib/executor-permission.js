@@ -37,6 +37,7 @@ function splitSegments(command) {
   let dynamic = false;
   const heredocs = [];
   let hasComment = false;
+  let hasHeredoc = false;
   const push = () => {
     if (has) words.push({ text: cur, dynamic });
     cur = '';
@@ -106,6 +107,7 @@ function splitSegments(command) {
     if (c === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
       const m = /^<<-?\s*(?:'([^'\n]+)'|"([^"\n]+)"|([^\s;&|<>()'"]+))/.exec(command.slice(i));
       if (m) {
+        hasHeredoc = true;
         heredocs.push(m[1] ?? m[2] ?? m[3]);
         i += m[0].length;
         continue;
@@ -168,6 +170,7 @@ function splitSegments(command) {
   }
   endSegment('');
   segments.hasComment = hasComment;
+  segments.hasHeredoc = hasHeredoc;
   return segments;
 }
 
@@ -372,6 +375,12 @@ function analyzeRemoval(command, env) {
     // Any other command (or a redirect) is not covered by the rm decision: deny the whole chain.
     const redirects = seg.words.some((w) => /[<>]/.test(w.text));
     if (hidden || redirects || !SAFE_COMMANDS.has(name)) confined = false;
+  }
+  // A heredoc delimiter the hook reads differently from the shell hides body lines the shell runs;
+  // quoting or escaping can also hide the rm word from a raw-text test (r\\m, r''m, "r"m).
+  if (segments.hasHeredoc === true) {
+    const bare = command.replace(/[\\'"]/g, '');
+    if (sawRm || /(^|[^A-Za-z0-9_-])(rm|rmdir)([^A-Za-z0-9_-]|$)/.test(bare)) return { ok: false };
   }
   if (!sawRm) return null;
   return { ok: confined && !commentSeen };
