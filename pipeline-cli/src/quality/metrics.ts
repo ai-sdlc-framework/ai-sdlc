@@ -16,7 +16,7 @@
  */
 
 import type { OrchestratorEvent } from '../orchestrator/events.js';
-import type { BacklogTask } from '../tui/sources/backlog-walker.js';
+import type { BacklogTask } from '../backlog/index.js';
 import type { DecisionRecord } from './decisions-writer.js';
 import { NEEDS_CLARIFICATION_STATUS } from './decisions-writer.js';
 import type { ReliabilityTrend } from './quality-reader.js';

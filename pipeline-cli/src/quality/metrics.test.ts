@@ -13,7 +13,7 @@ import {
   STALE_CLARIFICATION_THRESHOLD_MS,
 } from './metrics.js';
 import { NEEDS_CLARIFICATION_STATUS, type DecisionRecord } from './decisions-writer.js';
-import type { BacklogTask } from '../tui/sources/backlog-walker.js';
+import type { BacklogTask } from '../backlog/index.js';
 import type { OrchestratorEvent } from '../orchestrator/events.js';
 import type { ReliabilityTrend } from './quality-reader.js';
 

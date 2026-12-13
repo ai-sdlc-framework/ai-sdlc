@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1557
 title: 'backlog and worktree read seams (RFC-0066 phase 1)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

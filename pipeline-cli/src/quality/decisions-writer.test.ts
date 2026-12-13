@@ -14,7 +14,7 @@ import {
   type DecisionRecord,
 } from './decisions-writer.js';
 import { decisionsPath } from './paths.js';
-import type { BacklogTask } from '../tui/sources/backlog-walker.js';
+import type { BacklogTask } from '../backlog/index.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workdir: string;

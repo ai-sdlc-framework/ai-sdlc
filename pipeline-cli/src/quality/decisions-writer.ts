@@ -28,7 +28,7 @@
 import { appendJsonlRecord, type AppendJsonlOpts } from './jsonl-append.js';
 import { decisionsPath } from './paths.js';
 import { isTelemetryEnabled } from './feature-flag.js';
-import type { BacklogTask } from '../tui/sources/backlog-walker.js';
+import type { BacklogTask } from '../backlog/index.js';
 
 /** Status string the heuristic recognizes as "operator owes a decision". */
 export const NEEDS_CLARIFICATION_STATUS = 'Needs Clarification';
