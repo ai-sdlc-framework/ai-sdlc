@@ -25,6 +25,7 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
+import { answerReplacementRefusal, supersedeRefusal } from '../decisions/answer-authority.js';
 import { fileDecision, fileDecisionBatch, findRemoteLedger } from './file.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
 import {
@@ -373,6 +374,15 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
   if (decision?.status.lifecycle === 'withdrawn') {
     return refuse(`${id} is already withdrawn — refusing to answer.`);
   }
+  if (decision?.status.lifecycle === 'answered' && decision.status.answeredOptionId) {
+    // AISDLC-1576: a later answer may reverse an earlier one, by the same or higher authority.
+    const reversal = answerReplacementRefusal(
+      id,
+      { optionId: decision.status.answeredOptionId, by: decision.status.answeredBy },
+      { optionId, by: String(input.by) },
+    );
+    if (reversal) return refuse(reversal);
+  }
   if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
     return refuse(
       `optionId "${optionId}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
@@ -599,6 +609,22 @@ function renderShow(decision: Decision): string {
   const lines: string[] = [];
   lines.push(`${decision.metadata.id} — ${decision.spec.summary}`);
   lines.push(`  lifecycle:   ${decision.status.lifecycle}`);
+  if (decision.status.lifecycle === 'superseded' && decision.status.supersededBy) {
+    lines.push(`  superseded:  superseded -> ${decision.status.supersededBy}`);
+  }
+  if (decision.status.answeredOptionId) {
+    lines.push(
+      `  answer:      ${decision.status.answeredOptionId} by ${decision.status.answeredBy ?? 'unknown'}` +
+        (decision.status.answeredAt ? ` at ${decision.status.answeredAt}` : ''),
+    );
+    const was = decision.status.replacedAnswer;
+    if (was) {
+      lines.push(
+        `  replaced:    this answer replaced ${was.optionId} by ${was.by ?? 'unknown'}` +
+          (was.at ? ` at ${was.at}` : ''),
+      );
+    }
+  }
   lines.push(`  source:      ${decision.metadata.source}`);
   lines.push(`  scope:       ${decision.metadata.scope}`);
   lines.push(`  created:     ${decision.metadata.created}`);
@@ -2793,18 +2819,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         if (id === by) fail(`${id} cannot supersede itself (--by equals the target)`);
         const decision = projectDecision(id, { workDir });
         if (decision === null) fail(`decision not found: ${id}`);
-        const lc = decision!.status.lifecycle;
-        // AISDLC-1405: only an unattributed, unreasoned fallback answer (the
-        // DEC-0091 shape) may be closed by a later decision; any other answer stays final.
-        if (
-          (lc === 'answered' && !isUnattributedFallbackAnswer(decision!)) ||
-          lc === 'archived' ||
-          lc === 'superseded' ||
-          lc === 'withdrawn'
-        ) {
-          fail(`${id} is already ${lc} — refusing to supersede.`);
-        }
-        if (projectDecision(by, { workDir }) === null) fail(`--by decision not found: ${by}`);
+        // AISDLC-1405 / AISDLC-1576: closed decisions stay closed; an answered one needs a
+        // superseding decision answered with at least its authority.
+        const supBy = projectDecision(by, { workDir });
+        const refusal = supersedeRefusal(decision!, supBy, isUnattributedFallbackAnswer);
+        if (refusal) fail(refusal);
+        if (supBy === null) fail(`--by decision not found: ${by}`);
         const evt = makeSupersededEvent({
           decisionId: id,
           supersededBy: by,

@@ -19,7 +19,15 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildDecisionsCli } from './decisions.js';
-import { makeDecisionOpenedEvent, appendDecisionEvent } from '../decisions/event-log.js';
+import {
+  makeDecisionOpenedEvent,
+  makeOperatorAnsweredEvent,
+  appendDecisionEvent,
+  readDecisionEvents,
+} from '../decisions/event-log.js';
+import { foldDecisionEvents } from '../decisions/projection.js';
+import { buildOperatorDigest } from '../decisions/operator-digest.js';
+import type { DecisionEvent } from '../decisions/decision-record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { withEvidence, writePassingLedger } from '../__test-helpers/evidence-ledger-fixture.js';
 
@@ -508,6 +516,187 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       await expect(
         run('answer', 'DEC-0001', 'opt-a', '--by', 'op@test', '--rationale', 'r'),
       ).rejects.toThrow('process.exit(1)');
+    },
+    T,
+  );
+});
+
+describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
+  const minutesAgo = (m: number): Date => new Date(Date.now() - m * 60_000);
+  /** DEC-0001..0003 opened on main; `answers` are filed on main too. */
+  function seedMain(answers: Array<[string, string, string, number]>): void {
+    for (const decisionId of ['DEC-0001', 'DEC-0002', 'DEC-0003']) {
+      appendDecisionEvent(
+        makeDecisionOpenedEvent({
+          by: 'test-author',
+          decisionId,
+          source: 'ad-hoc',
+          scope: 'workspace',
+          summary: 's',
+          options: [
+            { id: 'opt-a', description: 'a' },
+            { id: 'opt-b', description: 'b' },
+          ],
+          now: minutesAgo(100),
+        } as Parameters<typeof makeDecisionOpenedEvent>[0]),
+        { workDir: parent },
+      );
+    }
+    for (const [decisionId, chosenOptionId, by, ago] of answers) {
+      appendDecisionEvent(
+        makeOperatorAnsweredEvent({
+          decisionId,
+          chosenOptionId,
+          by,
+          rationale: 'r',
+          now: minutesAgo(ago),
+        }),
+        { workDir: parent },
+      );
+    }
+    git(parent, 'add', '.');
+    git(parent, 'commit', '-m', 'seed');
+    git(parent, 'push', 'origin', 'HEAD:main');
+  }
+  /** The decision as projected from a filing branch's events plus main's. */
+  function projectBranch(branch: string, id: string) {
+    const files = (ref: string) =>
+      git(parent, 'ls-tree', '--name-only', `${ref}:${EVENTS}/`).split('\n').filter(Boolean);
+    const events = [...new Set([...files('origin/main'), ...files(`origin/${branch}`)])].map(
+      (f) => {
+        const ref = files('origin/main').includes(f) ? 'origin/main' : `origin/${branch}`;
+        return JSON.parse(git(parent, 'show', `${ref}:${EVENTS}/${f}`)) as DecisionEvent;
+      },
+    );
+    return foldDecisionEvents(events).get(id)!;
+  }
+  const answer = (id: string, opt: string, by: string) => [
+    'answer',
+    id,
+    opt,
+    '--by',
+    by,
+    '--rationale',
+    'r',
+    '--file',
+    '--pr',
+  ];
+
+  it(
+    'AC-1: an operator answer with another option reverses a planner answer',
+    async () => {
+      seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);
+      await run(...answer('DEC-0001', 'opt-b', 'operator'));
+      git(parent, 'fetch', 'origin');
+      const d = projectBranch(remoteBranch('ai-sdlc/file-dec-0001-answer-'), 'DEC-0001');
+      expect(d.status.answeredOptionId).toBe('opt-b');
+      expect(d.status.answeredBy).toBe('operator');
+      expect(d.status.replacedAnswer?.optionId).toBe('opt-a');
+      expect(d.status.replacedAnswer?.by).toBe('planner');
+    },
+    T,
+  );
+
+  it(
+    'AC-2: the same option by the same answerer is refused as a duplicate',
+    async () => {
+      seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);
+      await expect(run(...answer('DEC-0001', 'opt-a', 'planner'))).rejects.toThrow(
+        'process.exit(1)',
+      );
+      expect(errs.join('')).toContain(
+        'duplicate (decisionId, type) pair DEC-0001 operator-answered',
+      );
+    },
+    T,
+  );
+
+  it(
+    'AC-3: a planner answer on an operator-answered decision is refused, naming the authority rule',
+    async () => {
+      seedMain([['DEC-0001', 'opt-a', 'operator', 50]]);
+      await expect(run(...answer('DEC-0001', 'opt-b', 'planner'))).rejects.toThrow(
+        'process.exit(1)',
+      );
+      expect(errs.join('')).toContain(
+        'authority order: operator above planner above every other role',
+      );
+    },
+    T,
+  );
+
+  it(
+    'AC-4: an operator answer a, then b, then a again is accepted',
+    async () => {
+      seedMain([
+        ['DEC-0001', 'opt-a', 'operator', 60],
+        ['DEC-0001', 'opt-b', 'operator', 50],
+      ]);
+      await run(...answer('DEC-0001', 'opt-a', 'operator'));
+      git(parent, 'fetch', 'origin');
+      const d = projectBranch(remoteBranch('ai-sdlc/file-dec-0001-answer-'), 'DEC-0001');
+      expect(d.status.answeredOptionId).toBe('opt-a');
+      expect(d.status.replacedAnswer?.optionId).toBe('opt-b');
+    },
+    T,
+  );
+
+  it(
+    'AC-5: supersede of a planner-answered target needs an answered record of at least its authority',
+    async () => {
+      seedMain([
+        ['DEC-0001', 'opt-a', 'planner', 50],
+        ['DEC-0002', 'opt-b', 'operator', 40],
+        ['DEC-0003', 'opt-a', 'planner', 30],
+      ]);
+      const sup = (id: string, by: string) => [
+        'supersede',
+        id,
+        '--by',
+        by,
+        '--reason',
+        'overruled',
+        '--file',
+      ];
+      await run(...sup('DEC-0001', 'DEC-0002'));
+      git(parent, 'fetch', 'origin');
+      expect(remoteFiles(remoteBranch('ai-sdlc/file-dec-0001-superseded-')).join('\n')).toContain(
+        'superseded',
+      );
+      // an operator-answered target is not superseded by a planner-answered record
+      await expect(run(...sup('DEC-0002', 'DEC-0003'))).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('has less authority');
+    },
+    T,
+  );
+
+  it(
+    'AC-5: supersede refuses an answered target when the superseding record is open',
+    async () => {
+      seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);
+      await expect(
+        run('supersede', 'DEC-0001', '--by', 'DEC-0002', '--reason', 'x', '--file'),
+      ).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('must be answered first');
+    },
+    T,
+  );
+
+  it(
+    'AC-7: the reverse command the digest prints for a planner decision is accepted',
+    async () => {
+      seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);
+      const digest = buildOperatorDigest(
+        readDecisionEvents({ workDir: parent }).events,
+        '1970-01-01T00:00:00Z',
+      );
+      const printed = digest.answered.find((a) => a.decisionId === 'DEC-0001')!.reverse;
+      const command = printed.slice(0, printed.indexOf(' (then'));
+      expect(command.startsWith('cli-decisions ')).toBe(true);
+      await run(...command.replace('cli-decisions ', '').replace('"<why>"', 'why').split(' '));
+      git(parent, 'fetch', 'origin');
+      const d = projectBranch(remoteBranch('ai-sdlc/file-dec-0001-answer-'), 'DEC-0001');
+      expect(d.status.answeredOptionId).toBe('opt-b');
     },
     T,
   );
