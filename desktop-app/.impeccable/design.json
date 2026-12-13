@@ -1,0 +1,609 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-13T22:14:35.202Z",
+  "title": "Design System: AI-SDLC Desktop",
+  "extensions": {
+    "colorMeta": {
+      "signal-indigo-light": {
+        "role": "primary",
+        "displayName": "Signal Indigo (light)",
+        "canonical": "oklch(46.6% 0.194 270)",
+        "tonalRamp": [
+          "#03032e",
+          "#131c5f",
+          "#27368f",
+          "#3f55c8",
+          "#5f7bee",
+          "#89a5ff",
+          "#b2caff",
+          "#d8ecff"
+        ]
+      },
+      "paper-gray-bg-light": {
+        "role": "neutral",
+        "displayName": "Paper Gray (light)",
+        "canonical": "oklch(97.4% 0.003 286)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262627",
+          "#424243",
+          "#636365",
+          "#868687",
+          "#aaaaac",
+          "#cdcdcf",
+          "#eeeeef"
+        ]
+      },
+      "paper-surface-light": {
+        "role": "neutral",
+        "displayName": "Paper surface (light)",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#424242",
+          "#636363",
+          "#868686",
+          "#ababab",
+          "#cecece",
+          "#eeeeee"
+        ]
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Ink (light)",
+        "canonical": "oklch(20.5% 0.006 271)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#414245",
+          "#626367",
+          "#85868a",
+          "#aaabae",
+          "#cdced0",
+          "#eeeef0"
+        ]
+      },
+      "ink-muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Ink (light)",
+        "canonical": "oklch(44.0% 0.013 275)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#25262a",
+          "#414248",
+          "#61636b",
+          "#84868e",
+          "#a9aab1",
+          "#cccdd3",
+          "#edeef2"
+        ]
+      },
+      "divider-light": {
+        "role": "neutral",
+        "displayName": "Divider (light)",
+        "canonical": "oklch(88.9% 0.006 275)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#424245",
+          "#626366",
+          "#858689",
+          "#aaabad",
+          "#cdcdd0",
+          "#eeeef0"
+        ]
+      },
+      "control-edge-light": {
+        "role": "neutral",
+        "displayName": "Control Edge (light)",
+        "canonical": "oklch(57.1% 0.014 281)",
+        "tonalRamp": [
+          "#0b0b0e",
+          "#26262b",
+          "#414248",
+          "#62636b",
+          "#84858e",
+          "#a9aab1",
+          "#cccdd3",
+          "#edeef3"
+        ]
+      },
+      "danger-light": {
+        "role": "secondary",
+        "displayName": "Danger Red (light)",
+        "canonical": "oklch(50.1% 0.178 29)",
+        "tonalRamp": [
+          "#230000",
+          "#4f0202",
+          "#7b1611",
+          "#ae2e25",
+          "#d6584b",
+          "#f2897b",
+          "#ffb4a7",
+          "#ffdbd1"
+        ]
+      },
+      "waiting-solid-light": {
+        "role": "tertiary",
+        "displayName": "Waiting amber (light)",
+        "canonical": "oklch(56.3% 0.128 64)",
+        "tonalRamp": [
+          "#1a0400",
+          "#3f1b00",
+          "#653400",
+          "#915100",
+          "#b67632",
+          "#d59e6b",
+          "#f1c49c",
+          "#ffe7c8"
+        ]
+      },
+      "running-solid-light": {
+        "role": "tertiary",
+        "displayName": "Running blue (light)",
+        "canonical": "oklch(53.8% 0.151 253)",
+        "tonalRamp": [
+          "#000a26",
+          "#002651",
+          "#02427d",
+          "#1664b0",
+          "#4389d5",
+          "#77afef",
+          "#a5d2ff",
+          "#d0f2ff"
+        ]
+      },
+      "held-solid-light": {
+        "role": "tertiary",
+        "displayName": "Held violet (light)",
+        "canonical": "oklch(54.4% 0.181 295)",
+        "tonalRamp": [
+          "#0f0128",
+          "#2c1455",
+          "#4a2c82",
+          "#6c48b7",
+          "#8e6edd",
+          "#b199f6",
+          "#d2c0ff",
+          "#f1e5ff"
+        ]
+      },
+      "failed-solid-light": {
+        "role": "tertiary",
+        "displayName": "Failed red (light)",
+        "canonical": "oklch(53.9% 0.194 27)",
+        "tonalRamp": [
+          "#250000",
+          "#520001",
+          "#7f0a0f",
+          "#b32323",
+          "#db5149",
+          "#f8857a",
+          "#ffb1a6",
+          "#ffd9d0"
+        ]
+      },
+      "done-solid-light": {
+        "role": "tertiary",
+        "displayName": "Done green (light)",
+        "canonical": "oklch(55.8% 0.146 149)",
+        "tonalRamp": [
+          "#001200",
+          "#003109",
+          "#00511c",
+          "#127733",
+          "#449b57",
+          "#7abe85",
+          "#a8deaf",
+          "#d2fbd7"
+        ]
+      },
+      "signal-indigo-dark": {
+        "role": "primary",
+        "displayName": "Signal Indigo (dark)",
+        "canonical": "oklch(72.0% 0.146 275)",
+        "tonalRamp": [
+          "#060625",
+          "#1c2051",
+          "#333a7c",
+          "#4f59af",
+          "#707ed5",
+          "#97a5ee",
+          "#bdcaff",
+          "#e2ecff"
+        ]
+      },
+      "graphite-bg-dark": {
+        "role": "neutral",
+        "displayName": "Graphite (dark)",
+        "canonical": "oklch(17.3% 0.004 264)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#414244",
+          "#626366",
+          "#858689",
+          "#aaabad",
+          "#cdcecf",
+          "#eeeef0"
+        ]
+      },
+      "graphite-surface-dark": {
+        "role": "neutral",
+        "displayName": "Graphite surface (dark)",
+        "canonical": "oklch(20.9% 0.006 271)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#414245",
+          "#626367",
+          "#85868a",
+          "#aaabae",
+          "#cdced0",
+          "#eeeef0"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ink (dark)",
+        "canonical": "oklch(94.4% 0.004 286)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#262628",
+          "#424244",
+          "#636365",
+          "#868688",
+          "#aaaaac",
+          "#cdcdcf",
+          "#eeeeef"
+        ]
+      },
+      "ink-muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Ink (dark)",
+        "canonical": "oklch(71.7% 0.015 277)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#25262b",
+          "#414248",
+          "#61636b",
+          "#84868e",
+          "#a9aab2",
+          "#cccdd3",
+          "#edeef3"
+        ]
+      },
+      "divider-dark": {
+        "role": "neutral",
+        "displayName": "Divider (dark)",
+        "canonical": "oklch(30.2% 0.011 271)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#25262a",
+          "#414247",
+          "#616369",
+          "#84868c",
+          "#a9abb0",
+          "#ccced2",
+          "#edeef2"
+        ]
+      },
+      "control-edge-dark": {
+        "role": "neutral",
+        "displayName": "Control Edge (dark)",
+        "canonical": "oklch(59.8% 0.015 277)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#25262b",
+          "#414249",
+          "#61636c",
+          "#84868f",
+          "#a9aab2",
+          "#cccdd4",
+          "#edeef3"
+        ]
+      },
+      "danger-dark": {
+        "role": "secondary",
+        "displayName": "Danger Red (dark)",
+        "canonical": "oklch(75.9% 0.144 26)",
+        "tonalRamp": [
+          "#1f0001",
+          "#480f0e",
+          "#712521",
+          "#a13e39",
+          "#c8645c",
+          "#e69088",
+          "#ffb9b1",
+          "#ffdfd9"
+        ]
+      },
+      "waiting-solid-dark": {
+        "role": "tertiary",
+        "displayName": "Waiting amber (dark)",
+        "canonical": "oklch(74.9% 0.142 76)",
+        "tonalRamp": [
+          "#190500",
+          "#3d1e00",
+          "#623700",
+          "#8d5600",
+          "#b17a08",
+          "#d0a25b",
+          "#edc791",
+          "#ffeac0"
+        ]
+      },
+      "running-solid-dark": {
+        "role": "tertiary",
+        "displayName": "Running blue (dark)",
+        "canonical": "oklch(68.9% 0.144 249)",
+        "tonalRamp": [
+          "#000a24",
+          "#00274f",
+          "#00447a",
+          "#0b66ac",
+          "#3f8bd1",
+          "#75b0eb",
+          "#a4d3ff",
+          "#cff3ff"
+        ]
+      },
+      "held-solid-dark": {
+        "role": "tertiary",
+        "displayName": "Held violet (dark)",
+        "canonical": "oklch(67.1% 0.168 296)",
+        "tonalRamp": [
+          "#0f0226",
+          "#2c1651",
+          "#4a2e7d",
+          "#6d4ab1",
+          "#8f70d6",
+          "#b29af0",
+          "#d3c1ff",
+          "#f2e5ff"
+        ]
+      },
+      "failed-solid-dark": {
+        "role": "tertiary",
+        "displayName": "Failed red (dark)",
+        "canonical": "oklch(69.6% 0.194 24)",
+        "tonalRamp": [
+          "#250000",
+          "#520005",
+          "#7f0817",
+          "#b3212c",
+          "#dc5050",
+          "#f8847f",
+          "#ffb0aa",
+          "#ffd9d3"
+        ]
+      },
+      "done-solid-dark": {
+        "role": "tertiary",
+        "displayName": "Done green (dark)",
+        "canonical": "oklch(71.7% 0.167 151)",
+        "tonalRamp": [
+          "#001200",
+          "#003306",
+          "#005418",
+          "#007a2e",
+          "#2a9f54",
+          "#6dc182",
+          "#9fe0ad",
+          "#ccfdd5"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The heading of a view."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headings, dialog titles, the app name."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else; buttons at weight 500."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase table headers and sidebar column headings."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Ids, code, logs and diffs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 2px rgb(22 23 26 / 8%)",
+        "purpose": "Resting: a card. Dark theme: 0 1px 2px rgb(0 0 0 / 40%)."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 12px rgb(22 23 26 / 12%)",
+        "purpose": "Popover: menus and tooltips. Dark theme: 0 4px 12px rgb(0 0 0 / 50%)."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 12px 32px rgb(22 23 26 / 20%)",
+        "purpose": "Modal: a dialog over the scrim. Dark theme: 0 12px 32px rgb(0 0 0 / 60%)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "motion-fast",
+        "value": "100ms",
+        "purpose": "Hover and state changes of controls."
+      },
+      {
+        "name": "motion-base",
+        "value": "180ms",
+        "purpose": "The longest state transition."
+      },
+      {
+        "name": "motion-spin",
+        "value": "900ms",
+        "purpose": "One turn of the loading spinner."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "The one easing curve."
+      }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action of a view or dialog.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Answer</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--size-control);padding:var(--space-1) var(--space-3);border:var(--border-width) solid transparent;border-radius:var(--radius-md);font:var(--font-weight-medium) var(--font-size-md)/var(--line-height-tight) var(--font-sans);white-space:nowrap;cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)} .ds-btn:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus);outline-offset:var(--focus-ring-offset)} .ds-btn-primary{background:var(--color-accent);color:var(--color-on-accent)} .ds-btn-primary:hover{background:var(--color-accent-hover)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A standard action; also a toggle when pressed.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Restart</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--size-control);padding:var(--space-1) var(--space-3);border:var(--border-width) solid transparent;border-radius:var(--radius-md);font:var(--font-weight-medium) var(--font-size-md)/var(--line-height-tight) var(--font-sans);white-space:nowrap;cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)} .ds-btn:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus);outline-offset:var(--focus-ring-offset)} .ds-btn-secondary{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text)} .ds-btn-secondary:hover{background:var(--color-surface-hover)}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Toolbar and row actions.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">Open in editor</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--size-control);padding:var(--space-1) var(--space-3);border:var(--border-width) solid transparent;border-radius:var(--radius-md);font:var(--font-weight-medium) var(--font-size-md)/var(--line-height-tight) var(--font-sans);white-space:nowrap;cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)} .ds-btn:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus);outline-offset:var(--focus-ring-offset)} .ds-btn-ghost{background:transparent;color:var(--color-text)} .ds-btn-ghost:hover{background:var(--color-surface-hover)}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "A destructive action only.",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Down</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--size-control);padding:var(--space-1) var(--space-3);border:var(--border-width) solid transparent;border-radius:var(--radius-md);font:var(--font-weight-medium) var(--font-size-md)/var(--line-height-tight) var(--font-sans);white-space:nowrap;cursor:pointer;transition:background var(--motion-fast) var(--ease-standard),border-color var(--motion-fast) var(--ease-standard)} .ds-btn:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus);outline-offset:var(--focus-ring-offset)} .ds-btn-danger{background:var(--color-danger);color:var(--color-on-danger)} .ds-btn-danger:hover{background:var(--color-danger-hover)}"
+    },
+    {
+      "name": "Status Badge: waiting",
+      "kind": "chip",
+      "refersTo": "status-badge-waiting",
+      "description": "The waiting state as a dot and a word.",
+      "html": "<span class=\"ds-badge-waiting\"><span class=\"ds-badge-waiting-dot\"></span>waiting</span>",
+      "css": ".ds-badge-waiting{display:inline-flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--status-waiting-bg);color:var(--status-waiting-fg);font:var(--font-weight-medium) var(--font-size-xs)/var(--line-height-normal) var(--font-sans);white-space:nowrap} .ds-badge-waiting-dot{width:var(--size-dot);height:var(--size-dot);border-radius:var(--radius-pill);background:var(--status-waiting-solid)}"
+    },
+    {
+      "name": "Status Badge: failed",
+      "kind": "chip",
+      "description": "The failed state as a dot and a word.",
+      "html": "<span class=\"ds-badge-failed\"><span class=\"ds-badge-failed-dot\"></span>failed</span>",
+      "css": ".ds-badge-failed{display:inline-flex;align-items:center;gap:var(--space-1);padding:0 var(--space-2);border-radius:var(--radius-pill);background:var(--status-failed-bg);color:var(--status-failed-fg);font:var(--font-weight-medium) var(--font-size-xs)/var(--line-height-normal) var(--font-sans);white-space:nowrap} .ds-badge-failed-dot{width:var(--size-dot);height:var(--size-dot);border-radius:var(--radius-pill);background:var(--status-failed-solid)}"
+    },
+    {
+      "name": "Menu Item",
+      "kind": "nav",
+      "refersTo": "menu-item",
+      "description": "An entry of the project sidebar or the per-project menu; the second is selected.",
+      "html": "<div class=\"ds-menu\"><button class=\"ds-menu-item\">Decisions</button><button class=\"ds-menu-item ds-menu-item-selected\" aria-current=\"page\">Sessions</button></div>",
+      "css": ".ds-menu{display:flex;flex-direction:column;width:var(--size-sidebar);padding:var(--space-3);background:var(--color-surface)} .ds-menu-item{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--size-row);padding:var(--space-1) var(--space-3);border:var(--border-width) solid transparent;border-radius:var(--radius-md);background:transparent;color:var(--color-text);font:var(--font-size-md)/var(--line-height-normal) var(--font-sans);text-align:left;cursor:pointer} .ds-menu-item:hover{background:var(--color-surface-hover)} .ds-menu-item:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus);outline-offset:var(--focus-ring-offset)} .ds-menu-item-selected,.ds-menu-item-selected:hover{background:var(--color-surface-selected);border-color:var(--color-accent);font-weight:var(--font-weight-semibold)}"
+    },
+    {
+      "name": "List Row",
+      "kind": "custom",
+      "refersTo": "list-row",
+      "description": "The signature pattern: a dense row with a monospace id, a title, metadata and a status.",
+      "html": "<div class=\"ds-list\"><div class=\"ds-list-row\"><span class=\"ds-list-id\">DEC-0000</span><span>Sample decision title</span><span class=\"ds-list-meta\">sample, 12m</span></div><div class=\"ds-list-row\"><span class=\"ds-list-id\">TASK-0000</span><span>Sample task title</span><span class=\"ds-list-meta\">sample, 3h</span></div></div>",
+      "css": ".ds-list{display:flex;flex-direction:column;border:var(--border-width) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);color:var(--color-text);font:var(--font-size-md)/var(--line-height-normal) var(--font-sans)} .ds-list-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);min-height:var(--size-row);padding:var(--space-1) var(--space-3);border-bottom:var(--border-width) solid var(--color-border)} .ds-list-row:last-child{border-bottom:0} .ds-list-row:hover{background:var(--color-surface-hover)} .ds-list-id{font-family:var(--font-mono);font-size:var(--font-size-sm);white-space:nowrap} .ds-list-meta{color:var(--color-text-muted)}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "A single-line text input.",
+      "html": "<input class=\"ds-field\" placeholder=\"Filter\">",
+      "css": ".ds-field{min-height:var(--size-control);min-width:var(--size-column);padding:var(--space-1) var(--space-3);border:var(--border-width) solid var(--color-border-strong);border-radius:var(--radius-md);background:var(--color-surface);color:var(--color-text);font:var(--font-size-md)/var(--line-height-normal) var(--font-sans)} .ds-field:focus-visible{outline:var(--focus-ring-width) solid var(--color-focus);outline-offset:var(--focus-ring-offset)}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A bordered panel for one bounded subject.",
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\">Sample card</h3><p class=\"ds-card-body\">Sample content.</p></section>",
+      "css": ".ds-card{padding:var(--space-3) var(--space-4);border:var(--border-width) solid var(--color-border);border-radius:var(--radius-lg);background:var(--color-surface);color:var(--color-text);box-shadow:var(--shadow-sm);font:var(--font-size-md)/var(--line-height-normal) var(--font-sans)} .ds-card-title{margin:0 0 var(--space-2);font-size:var(--font-size-lg);font-weight:var(--font-weight-semibold);line-height:var(--line-height-tight)} .ds-card-body{margin:0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Control Room",
+    "overview": "Many things are in view at once, and the one that needs a person stands out. The window is a wall of readouts: projects on the left, one project's menu beside them, dense rows of state in the content pane. The operator glances at it between other work and knows in a second whether anything waits.\n\nThe voice is quiet, exact and dense. Nothing is on screen that is not state or an action. Color means status and never decoration: a tint of amber, blue, violet, red or green is a claim about an item, so no surface carries one for looks. The single accent, Signal Indigo, marks the primary action, the selection and the focus ring, and nothing else.\n\nThis system rejects the marketing-style SaaS dashboard: large metric cards, gradients, hero numbers and decorative charts. A figure here sits in a row next to its id and its age, at body size.",
+    "keyCharacteristics": [
+      "Compact: controls and rows are 2rem high; body text is 0.875rem.",
+      "Flat: 1px borders separate surfaces; a shadow means the thing floats.",
+      "Two themes with the same structure, Paper Gray (light) and Graphite (dark), following the operating system with a manual override.",
+      "Five status colors, each always shown as a dot and a word together.",
+      "Keyboard first: every interactive element shows a 2px Signal Indigo focus ring.",
+      "System fonts only; monospace for ids, code and logs."
+    ],
+    "rules": [
+      {
+        "name": "The Status-Only Rule",
+        "body": "Amber, blue, violet, red and green appear only where they state the condition of something: a status badge, the connection light, an error block (Failed), a notice (Waiting), and the added, removed and hunk lines of a diff (Done, Failed, Running). No heading, icon, chart or plain background uses them for emphasis.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Accent Rule",
+        "body": "Signal Indigo is the only non-status hue. A second accent is not added; emphasis comes from weight, position and the selected tint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dot-and-Word Rule",
+        "body": "A status is never shown by color alone: the badge carries a dot and the state word.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ids-in-Mono Rule",
+        "body": "An identifier the operator could type into the CLI (a task id, a decision id, a branch, a command) is set in monospace.",
+        "section": "typography"
+      },
+      {
+        "name": "The Muted-not-Italic Rule",
+        "body": "Emphasis by `em` renders as Muted Ink in upright type; italics are not used.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rows-before-Cards Rule",
+        "body": "A collection is a list or a table of 2rem rows. A card holds one bounded subject (a detail, a group of settings), not one item of a collection.",
+        "section": "layout"
+      },
+      {
+        "name": "The Floats-Only Rule",
+        "body": "A visible shadow means the element sits above the page and will go away: a menu, a tooltip, a dialog. Nothing in the page flow gains a shadow on hover or selection.",
+        "section": "elevation-depth"
+      }
+    ],
+    "dos": [
+      "Do take every color, size, space, radius, shadow and duration from `tokens.css`; the test `tokens.test.ts` fails a literal value in any other stylesheet and an inline `style`.",
+      "Do show a collection as 2rem rows with the id in monospace first.",
+      "Do show a status as a dot and a word, in one of the five states.",
+      "Do keep one primary button per view or dialog.",
+      "Do give every interactive element the 2px Signal Indigo focus ring, and build overlays on the Radix primitives already wrapped in `Overlays.tsx`.",
+      "Do add the contrast pairs of a new color token to `tokens.test.ts`, for both themes.",
+      "Do keep both themes structurally identical; only the color and shadow values differ."
+    ],
+    "donts": [
+      "Don't build a marketing-style SaaS dashboard: no large metric cards, gradients, hero numbers or decorative charts.",
+      "Don't use a status color for decoration or emphasis, or Danger Red for a failed state.",
+      "Don't add a second accent hue.",
+      "Don't put a shadow on anything in the page flow, or add one on hover.",
+      "Don't load a font, an icon font or any remote asset; the content-security policy forbids it.",
+      "Don't animate a state change for longer than 180ms or with a bounce; the loading spinner is the only continuous motion. Under reduced motion nothing animates.",
+      "Don't use italics, or uppercase outside Labels."
+    ]
+  }
+}
