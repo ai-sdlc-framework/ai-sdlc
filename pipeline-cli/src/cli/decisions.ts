@@ -25,7 +25,13 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
-import { answerReplacementRefusal, supersedeRefusal } from '../decisions/answer-authority.js';
+import {
+  answerAuthority,
+  answerReplacementRefusal,
+  claimedAuthorityRefusal,
+  supersedeRefusal,
+  verifiedAuthority,
+} from '../decisions/answer-authority.js';
 import { fileDecision, fileDecisionBatch, findRemoteLedger } from './file.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
 import {
@@ -369,6 +375,15 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
         '\n[cli-decisions] answer: refusing to mutate the event log while the flag is off.',
     );
   }
+  // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039).
+  let verified;
+  try {
+    verified = verifiedAuthority(lookupCaller((input.chain ?? createSystemChainDeps)(workDir)));
+  } catch {
+    verified = verifiedAuthority({ caller: null, error: 'identity unavailable' });
+  }
+  const claimRefusal = claimedAuthorityRefusal(String(input.by), verified);
+  if (claimRefusal) return refuse(claimRefusal);
   const decision = projectDecision(id, { workDir });
   if (decision === null && !input.allowMissingDecision) return refuse(`decision not found: ${id}`);
   if (decision?.status.lifecycle === 'withdrawn') {
@@ -993,6 +1008,13 @@ const ADD_FILE_NEEDS_PR = 'add --file needs --pr: a filing branch without a PR n
 
 export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
   const chainFor = cliDeps.chain ?? createSystemChainDeps;
+  const callerAuthority = (workDir: string) => {
+    try {
+      return verifiedAuthority(lookupCaller(chainFor(workDir)));
+    } catch {
+      return verifiedAuthority({ caller: null, error: 'identity unavailable' });
+    }
+  };
   // AISDLC-874: writes resolve from the raw --work-dir, not the read root.
   let rawWorkDir = process.cwd();
   const writeRoot = (file = false): string => {
@@ -2824,6 +2846,14 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const supBy = projectDecision(by, { workDir });
         const refusal = supersedeRefusal(decision!, supBy, isUnattributedFallbackAnswer);
         if (refusal) fail(refusal);
+        if (
+          decision!.status.lifecycle === 'answered' &&
+          answerAuthority(decision!.status.answeredBy) > callerAuthority(workDir)
+        ) {
+          fail(
+            `${id} was answered by ${decision!.status.answeredBy ?? 'unknown'}, which outranks the calling session; only that authority can supersede it (authority order: operator above planner above every other role)`,
+          );
+        }
         if (supBy === null) fail(`--by decision not found: ${by}`);
         const evt = makeSupersededEvent({
           decisionId: id,

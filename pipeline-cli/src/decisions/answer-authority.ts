@@ -18,9 +18,38 @@ export type AnswerAuthority = 0 | 1 | 2;
 export function answerAuthority(by: string | null | undefined): AnswerAuthority {
   const who = (by ?? '').trim().toLowerCase();
   if (who === '') return 0;
-  if (who === 'operator' || /^operator[\s:(]/.test(who) || /^[^\s@]+@[^\s@]+$/.test(who)) return 2;
+  if (who === 'operator' || /^operator[\s:(]/.test(who)) return 2;
   if (who.includes('planner')) return 1;
+  if (/^[^\s@]+@[^\s@]+$/.test(who)) return 2;
   return 0;
+}
+
+/**
+ * Authority the calling process can prove (DEC-0039: authority comes from the repository, not a
+ * free-text `--by`). A caller that is not a running roster session is the operator at a terminal;
+ * the planner session is the planner; every other session, and an identity that cannot be
+ * resolved, is lowest.
+ */
+export function verifiedAuthority(lookup: {
+  caller: { name: string; role: string } | null;
+  error?: string;
+}): AnswerAuthority {
+  if (lookup.error !== undefined) return 0;
+  if (lookup.caller === null) return 2;
+  return lookup.caller.role === 'planner' ? 1 : 0;
+}
+
+/** Refusal text when a claimed `by` outranks the verified caller, or null. */
+export function claimedAuthorityRefusal(
+  by: string | null | undefined,
+  verified: AnswerAuthority,
+): string | null {
+  const claimed = answerAuthority(by);
+  if (claimed <= verified) return null;
+  return (
+    `--by ${by ?? ''} claims ${AUTHORITY_NAME[claimed]} authority but the calling session is verified as ` +
+    `${AUTHORITY_NAME[verified]} only (${AUTHORITY_RULE}); an operator answer is recorded from a terminal outside the session roster`
+  );
 }
 
 const AUTHORITY_NAME = ['other role', 'planner', 'operator'] as const;

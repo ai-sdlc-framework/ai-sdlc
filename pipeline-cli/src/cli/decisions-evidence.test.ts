@@ -3,7 +3,7 @@
  * in-process, as decisions.test.ts does.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +11,19 @@ import { join } from 'node:path';
 import { buildDecisionsCli } from './decisions.js';
 import { draftSha256 } from '../decisions/evidence-ledger.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+
+// AISDLC-1576: answering checks the caller's verified authority; the test process must read as
+// an operator terminal, not as a descendant of a live roster session.
+vi.mock('../decisions/escalation-chain.js', async (orig) => {
+  const real = await orig<typeof import('../decisions/escalation-chain.js')>();
+  return {
+    ...real,
+    createSystemChainDeps: (workDir: string) => ({
+      ...real.createSystemChainDeps(workDir),
+      identity: { readSessions: () => [], parentPid: () => null, comm: () => '', startPid: 0 },
+    }),
+  };
+});
 
 let tmp: string;
 let out: string[];

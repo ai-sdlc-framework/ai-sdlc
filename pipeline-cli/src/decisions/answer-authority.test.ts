@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { answerAuthority, answerReplacementRefusal, supersedeRefusal } from './answer-authority.js';
+import {
+  answerAuthority,
+  answerReplacementRefusal,
+  claimedAuthorityRefusal,
+  supersedeRefusal,
+  verifiedAuthority,
+} from './answer-authority.js';
 import type { Decision } from './decision-record.js';
 
 const decision = (
@@ -96,5 +102,24 @@ describe('supersedeRefusal (AISDLC-1576)', () => {
         never,
       ),
     ).toMatch(/less authority/);
+  });
+});
+
+describe('verified caller authority (DEC-0039)', () => {
+  it('maps the caller to a rank', () => {
+    expect(verifiedAuthority({ caller: null })).toBe(2);
+    expect(verifiedAuthority({ caller: { name: 'p', role: 'planner' } })).toBe(1);
+    expect(verifiedAuthority({ caller: { name: 'd', role: 'operator-dispatch' } })).toBe(0);
+    expect(verifiedAuthority({ caller: null, error: 'boom' })).toBe(0);
+  });
+  it('refuses a claimed by that outranks the caller', () => {
+    expect(claimedAuthorityRefusal('operator', 1)).toMatch(/claims operator authority/);
+    expect(claimedAuthorityRefusal('me@x.com', 0)).toMatch(/verified as other role/);
+    expect(claimedAuthorityRefusal('operator', 2)).toBeNull();
+    expect(claimedAuthorityRefusal('planner', 1)).toBeNull();
+    expect(claimedAuthorityRefusal(undefined, 0)).toBeNull();
+  });
+  it('ranks a planner name containing an address as planner', () => {
+    expect(answerAuthority('planner@x.com')).toBe(1);
   });
 });

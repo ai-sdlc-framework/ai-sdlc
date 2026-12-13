@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDecisionsCli } from './decisions.js';
 import {
@@ -30,6 +30,19 @@ import { buildOperatorDigest } from '../decisions/operator-digest.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { withEvidence, writePassingLedger } from '../__test-helpers/evidence-ledger-fixture.js';
+
+// AISDLC-1576: answering checks the caller's verified authority; the test process must read as
+// an operator terminal, not as a descendant of a live roster session.
+vi.mock('../decisions/escalation-chain.js', async (orig) => {
+  const real = await orig<typeof import('../decisions/escalation-chain.js')>();
+  return {
+    ...real,
+    createSystemChainDeps: (workDir: string) => ({
+      ...real.createSystemChainDeps(workDir),
+      identity: { readSessions: () => [], parentPid: () => null, comm: () => '', startPid: 0 },
+    }),
+  };
+});
 
 const T = 60_000;
 const git = (cwd: string, ...args: string[]): string =>
