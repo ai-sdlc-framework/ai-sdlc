@@ -5,6 +5,7 @@ import type { Fixture } from './fixture.js';
 export function requestsFor(fx: Fixture): { [N in CallName]: CallRequest<N> } {
   return {
     meta: {},
+    'projects.list': {},
     'hierarchy.roster': {},
     'hierarchy.status': {},
     'hierarchy.boardCounts': {},

@@ -1,0 +1,239 @@
+/**
+ * The local control service as an operating-system job (RFC-0066 phase 3, AISDLC-1561). One launchd agent
+ * per machine runs `@ai-sdlc/control-service` for every registered project. `cli-hierarchy service install`
+ * writes and loads it, `remove` unloads it and leaves the registry, `status` reads it back. `up` registers
+ * the project with it when it is installed and never installs it. The job's working directory is the user's
+ * home directory; nothing uses it to find a project.
+ *
+ * `@ai-sdlc/control-service` is found by resolving it; pipeline-cli has no dependency on it.
+ */
+
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+
+import { repoRootOfBoard } from '../dispatch/board.js';
+import {
+  CONTROL_SERVICE_LABEL,
+  SERVICE_LOG_FILE,
+  controlConfigDir,
+  controlServiceJobInstalled,
+  controlServicePlistPath,
+  projectAvailable,
+  readRegistry,
+  readServiceState,
+  registerProject,
+  registryFilePath,
+  serviceStateFilePath,
+} from './control-registry.js';
+import type { HierarchyDeps } from './types.js';
+
+export const CONTROL_SERVICE_PACKAGE = '@ai-sdlc/control-service';
+
+const uid = (): number => (typeof process.getuid === 'function' ? process.getuid() : 0);
+const xml = (s: string): string =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const homeOf = (deps: Pick<HierarchyDeps, 'env'>): string => deps.env.HOME || os.homedir();
+
+/** The service entry point (`dist/main.js`), or undefined when the package cannot be resolved. */
+export function resolveControlServiceMain(): string | undefined {
+  try {
+    const entry = createRequire(import.meta.url).resolve(CONTROL_SERVICE_PACKAGE);
+    return path.join(path.dirname(entry), 'main.js');
+  } catch {
+    return undefined;
+  }
+}
+
+/** The argv of the job: the real node, the service entry and the absolute registry file. */
+export function controlServiceArgs(nodePath: string, mainPath: string, registry: string): string[] {
+  return [nodePath, mainPath, '--registry', registry];
+}
+
+export function renderControlServicePlist(
+  args: string[],
+  logPath: string,
+  envPath: string,
+  home: string,
+): string {
+  const argv = args.map((a) => `    <string>${xml(a)}</string>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>${CONTROL_SERVICE_LABEL}</string>
+  <key>ProgramArguments</key>
+  <array>
+${argv}
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>${xml(envPath)}</string></dict>
+  <key>WorkingDirectory</key><string>${xml(home)}</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>${xml(logPath)}</string>
+  <key>StandardErrorPath</key><string>${xml(logPath)}</string>
+</dict>
+</plist>
+`;
+}
+
+/** The line to schedule on a platform without launchd. */
+export function controlServiceScheduleLine(args: string[]): string {
+  return `no launchd here: run the control service under your own supervisor (systemd user unit, a login script):\n  ${args.join(' ')}`;
+}
+
+export type ControlServiceInstall = 'installed' | 'unchanged' | 'printed';
+
+/** What `service install` needs besides the hierarchy deps; injected by tests. */
+export interface ServiceJobOptions {
+  platform?: NodeJS.Platform;
+  /** Replaces resolving `@ai-sdlc/control-service`. */
+  resolveMain?: () => string | undefined;
+}
+
+const isLoaded = (deps: HierarchyDeps): boolean => {
+  try {
+    return (
+      deps.run('launchctl', ['print', `gui/${uid()}/${CONTROL_SERVICE_LABEL}`], {
+        cwd: homeOf(deps),
+      })?.status === 0
+    );
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Install and load the job. Writes nothing when the service package cannot be resolved.
+ * @throws when the package is not installed or launchd refuses the job.
+ */
+export function installControlServiceJob(
+  deps: HierarchyDeps,
+  opts: ServiceJobOptions = {},
+): ControlServiceInstall {
+  const platform = opts.platform ?? process.platform;
+  const main = (opts.resolveMain ?? resolveControlServiceMain)();
+  if (!main) {
+    throw new Error(
+      `${CONTROL_SERVICE_PACKAGE} is not installed: nothing was written. Install the package, then run \`cli-hierarchy service install\` again.`,
+    );
+  }
+  const home = homeOf(deps);
+  const configDir = controlConfigDir(deps.env, home);
+  const args = controlServiceArgs(process.execPath, main, registryFilePath(configDir));
+  if (platform !== 'darwin') {
+    deps.log(controlServiceScheduleLine(args));
+    return 'printed';
+  }
+  const body = renderControlServicePlist(
+    args,
+    path.join(configDir, SERVICE_LOG_FILE),
+    deps.env.PATH || '/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin',
+    home,
+  );
+  const plist = controlServicePlistPath(home);
+  let existing: string | undefined;
+  try {
+    existing = readFileSync(plist, 'utf-8');
+  } catch {
+    /* not installed */
+  }
+  if (existing === body && isLoaded(deps)) return 'unchanged';
+  mkdirSync(path.dirname(plist), { recursive: true });
+  mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  writeFileSync(plist, body, { mode: 0o600 });
+  chmodSync(plist, 0o600);
+  const dom = `gui/${uid()}/${CONTROL_SERVICE_LABEL}`;
+  deps.run('launchctl', ['bootout', dom], { cwd: home });
+  const r = deps.run('launchctl', ['bootstrap', `gui/${uid()}`, plist], { cwd: home });
+  if (r?.status !== 0) {
+    throw new Error(
+      `launchctl bootstrap failed, the control service job is NOT installed:\n${(r?.stderr ?? '').trim()}\nplist: ${plist}`,
+    );
+  }
+  deps.log(`control service job ${CONTROL_SERVICE_LABEL} loaded`);
+  return 'installed';
+}
+
+/** Unload the job and delete its plist; the registry stays. Returns whether a plist was there. */
+export function removeControlServiceJob(deps: HierarchyDeps): boolean {
+  const home = homeOf(deps);
+  const had = controlServiceJobInstalled(deps.env);
+  deps.run('launchctl', ['bootout', `gui/${uid()}/${CONTROL_SERVICE_LABEL}`], { cwd: home });
+  rmSync(controlServicePlistPath(home), { force: true });
+  return had;
+}
+
+/**
+ * `up` registers the project when the job is installed; without it nothing is written and nothing is
+ * installed. Returns whether the project was added.
+ */
+export function registerWithService(deps: HierarchyDeps): boolean {
+  if (!controlServiceJobInstalled(deps.env)) return false;
+  const root = repoRootOfBoard(deps.boardDir) ?? deps.cwd;
+  const added = registerProject(registryFilePath(controlConfigDir(deps.env, homeOf(deps))), root);
+  if (added) deps.log(`registered ${root} with the control service`);
+  return added;
+}
+
+export interface ControlServiceStatus {
+  installed: boolean;
+  answering: boolean;
+  serviceVersion?: string;
+  contractVersion?: string;
+  projects: { root: string; available: boolean }[];
+}
+
+/** Whether something accepts a connection on the loopback port. */
+export function probeLoopback(port: number, timeoutMs = 1000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: '127.0.0.1' });
+    const done = (ok: boolean): void => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  });
+}
+
+/** Installed or not, answering or not, versions and registered projects. */
+export async function controlServiceStatus(
+  deps: Pick<HierarchyDeps, 'env'>,
+  probe: (port: number) => Promise<boolean> = probeLoopback,
+): Promise<ControlServiceStatus> {
+  const configDir = controlConfigDir(deps.env, homeOf(deps));
+  const state = readServiceState(serviceStateFilePath(configDir));
+  const answering = state ? await probe(state.port) : false;
+  return {
+    installed: controlServiceJobInstalled(deps.env),
+    answering,
+    ...(answering && state
+      ? { serviceVersion: state.serviceVersion, contractVersion: state.contractVersion }
+      : {}),
+    projects: readRegistry(registryFilePath(configDir)).map((root) => ({
+      root,
+      available: projectAvailable(root),
+    })),
+  };
+}
+
+/** The status as lines for the terminal. */
+export function formatControlServiceStatus(s: ControlServiceStatus): string[] {
+  const lines = [
+    `job: ${s.installed ? 'installed' : 'not installed'}`,
+    `service: ${s.answering ? 'answering' : 'not answering'}`,
+  ];
+  if (s.serviceVersion) {
+    lines.push(`versions: service ${s.serviceVersion}, contract ${s.contractVersion}`);
+  }
+  lines.push(`projects: ${s.projects.length}`);
+  for (const p of s.projects) lines.push(`  ${p.root}${p.available ? '' : ' (unavailable)'}`);
+  return lines;
+}

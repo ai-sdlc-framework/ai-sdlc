@@ -1,9 +1,16 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { readFileSync, realpathSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
+import {
+  SERVICE_STATE_FILE,
+  readRegistry,
+  removeServiceState,
+  writeServiceState,
+} from '@ai-sdlc/pipeline-cli/control-registry';
 import {
   CONTRACT_VERSION,
   DEFAULT_PORT,
@@ -17,16 +24,22 @@ import {
   type ErrorCode,
   type EventSource,
 } from '@ai-sdlc/control-contract';
+import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
-import { handlers, type HandlerContext } from './handlers.js';
+import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
-import { startWatcher } from './watcher.js';
+import { startWatcher, type Watcher } from './watcher.js';
 
 export interface ControlServiceOptions {
-  /** The project the service serves, by its root. */
-  projectRoot: string;
-  /** The name events carry; defaults to the root's directory name. */
+  /** A project the service serves, by its root, besides the registered ones. */
+  projectRoot?: string;
+  /** The name events carry for `projectRoot`; defaults to the root's directory name. */
   projectId?: string;
+  /**
+   * The project registry (a file listing project roots). Read at every request, so a project
+   * registered while the service runs is served from its next call. The service never scans the disk.
+   */
+  registryFile?: string;
   /** 0 picks a free port. Default {@link DEFAULT_PORT}. */
   port?: number;
   /** Where the token is written. Default: the user's configuration directory. */
@@ -43,14 +56,29 @@ export interface ControlServiceOptions {
   home?: string;
 }
 
+export interface ServedProject {
+  id: string;
+  root: string;
+  available: boolean;
+}
+
+interface Served extends ServedProject {
+  ctx?: HandlerContext;
+  seq: number;
+  watcher?: Watcher;
+}
+
 export interface ControlService {
   /** The loopback address the server is bound to, as the socket reports it. */
   address: { address: string; port: number };
   token: string;
   tokenFile: string;
+  /** The name of the first project served, or '' when there is none. */
   projectId: string;
-  /** The sequence number of the last event sent; 0 before the first. */
-  lastSeq(): number;
+  /** The sequence number of the last event sent for a project (default: the first); 0 before the first. */
+  lastSeq(project?: string): number;
+  /** The projects served now, available or not. */
+  projects(): ServedProject[];
   close(): Promise<void>;
 }
 
@@ -71,27 +99,115 @@ function refuse(socket: Duplex, status: number, text: string): void {
 }
 
 /**
- * Starts the service for one project. It listens on the loopback address only; a new token is
- * generated and written (mode 0600) at every start; every connection passes `authorize` before
- * it is upgraded; no call changes state.
+ * Starts the service for the projects it is given: `projectRoot` and every root of the registry. It
+ * listens on the loopback address only; a new token is generated and written (mode 0600) at every
+ * start; every connection passes `authorize` before it is upgraded; no call changes state. Every call
+ * and every event names its project; a project's events are numbered by its own sequence.
  */
 export async function startControlService(opts: ControlServiceOptions): Promise<ControlService> {
-  const projectRoot = realpathSync(path.resolve(opts.projectRoot));
-  const projectId = opts.projectId ?? path.basename(projectRoot);
   const tokenFile = opts.tokenFile ?? defaultTokenFile();
   const token = generateToken();
-
-  const ctx: HandlerContext = {
-    projectRoot,
-    projectId,
-    serviceVersion: serviceVersion(),
-    contractVersion: CONTRACT_VERSION,
-    run: opts.run,
-    git: opts.git,
-    home: opts.home,
-  };
+  const version = serviceVersion();
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   let boundPort = 0;
+  let closing = false;
+
+  const served = new Map<string, Served>();
+
+  function canonical(root: string): string {
+    const abs = path.resolve(root);
+    try {
+      return realpathSync(abs);
+    } catch {
+      return abs;
+    }
+  }
+
+  function baseName(root: string): string {
+    return path.basename(root) || root;
+  }
+
+  /** Brings the served set in line with the registry: starts, stops and renames nothing else. */
+  function sync(): void {
+    if (closing) return;
+    const wanted: { root: string; id?: string }[] = [];
+    if (opts.projectRoot) wanted.push({ root: canonical(opts.projectRoot), id: opts.projectId });
+    if (opts.registryFile) {
+      for (const r of readRegistry(opts.registryFile)) {
+        const root = canonical(r);
+        if (!wanted.some((w) => w.root === root)) wanted.push({ root });
+      }
+    }
+    const taken = new Set<string>();
+    const ids = new Map<string, string>();
+    for (const w of wanted) {
+      let id = w.id ?? baseName(w.root);
+      if (taken.has(id))
+        id = `${id}-${createHash('sha1').update(w.root).digest('hex').slice(0, 8)}`;
+      taken.add(id);
+      ids.set(w.root, id);
+    }
+    for (const [root, p] of served) {
+      if (!ids.has(root)) {
+        p.watcher?.close();
+        served.delete(root);
+      }
+    }
+    for (const w of wanted) {
+      const id = ids.get(w.root)!;
+      const available = existsSync(w.root);
+      let p = served.get(w.root);
+      if (!p) {
+        p = { id, root: w.root, available, seq: 0 };
+        served.set(w.root, p);
+      }
+      p.id = id;
+      p.available = available;
+      if (!available) {
+        p.watcher?.close();
+        p.watcher = undefined;
+        p.ctx = undefined;
+        continue;
+      }
+      p.ctx = {
+        projectRoot: w.root,
+        projectId: id,
+        serviceVersion: version,
+        contractVersion: CONTRACT_VERSION,
+        run: opts.run,
+        git: opts.git,
+        home: opts.home,
+      };
+      if (!p.watcher) p.watcher = watchProject(p);
+    }
+  }
+
+  /** Events: one per burst of changes under a source, numbered per project. */
+  function watchProject(p: Served): Watcher {
+    return startWatcher({
+      debounceMs: opts.debounceMs,
+      onChange: (source: EventSource) => {
+        p.seq += 1;
+        const event: ControlEvent = { type: 'changed', project: p.id, seq: p.seq, source };
+        const text = JSON.stringify({ kind: 'event', event });
+        for (const ws of wss.clients) {
+          // A client that cannot keep up misses this event; its next one shows the gap.
+          if (ws.readyState === ws.OPEN && ws.bufferedAmount <= maxBuffered) ws.send(text);
+        }
+      },
+      targets: [
+        { source: 'board', dir: path.join(p.root, '.ai-sdlc', 'dispatch') },
+        { source: 'decisions', dir: path.join(p.root, '.ai-sdlc', '_decisions') },
+        {
+          source: 'orchestrator',
+          dir: path.resolve(p.root, process.env.ARTIFACTS_DIR ?? 'artifacts', '_orchestrator'),
+        },
+      ],
+    });
+  }
+
+  const listed = (): ServedProject[] =>
+    [...served.values()].map(({ id, root, available }) => ({ id, root, available }));
 
   const http: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     // No route serves anything: a request that passes the gate is told to use the WebSocket.
@@ -121,6 +237,28 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     reply(ws, { kind: 'response', id, ok: false, error: { code, message } });
   }
 
+  /** The project a call is for: the one it names, or the only one there is. */
+  function projectFor(named: string | undefined): Served | { code: ErrorCode; message: string } {
+    const all = [...served.values()];
+    let p: Served | undefined;
+    if (named === undefined) {
+      if (all.length !== 1) {
+        return {
+          code: 'bad-request',
+          message: all.length === 0 ? 'no project is registered' : 'name the project of the call',
+        };
+      }
+      p = all[0];
+    } else {
+      p = all.find((x) => x.id === named);
+      if (!p) return { code: 'unknown-project', message: `no project named ${named}` };
+    }
+    if (!p?.available || !p.ctx) {
+      return { code: 'project-unavailable', message: `the root of ${p?.id} no longer exists` };
+    }
+    return p;
+  }
+
   wss.on('connection', (ws) => {
     // An oversized or malformed frame closes the socket (ws sends the close code); nothing else.
     ws.on('error', () => ws.terminate());
@@ -134,16 +272,29 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       }
       const frame = requestFrame.safeParse(raw);
       if (!frame.success) return fail(ws, null, 'bad-request', 'not a request frame');
-      const { id, call, params } = frame.data;
+      const { id, call, params, project } = frame.data;
       if (!isCallName(call)) return fail(ws, id, 'unknown-call', `no call named ${call}`);
       const parsed = calls[call].request.safeParse(params ?? {});
       if (!parsed.success) {
         return fail(ws, id, 'invalid-params', parsed.error.issues.map((i) => i.message).join('; '));
       }
+      sync();
       let result: unknown;
       try {
-        const handler = handlers[call] as (p: unknown, c: HandlerContext) => unknown;
-        result = handler(parsed.data, ctx);
+        if (call === 'projects.list') {
+          result = { projects: listed() };
+        } else if (call === 'meta' && project === undefined && served.size !== 1) {
+          // No project to name: the versions only.
+          result = { serviceVersion: version, contractVersion: CONTRACT_VERSION, project: '' };
+        } else {
+          const target = projectFor(project);
+          if ('code' in target) return fail(ws, id, target.code, target.message);
+          const handler = handlers[call as ProjectCallName] as (
+            p: unknown,
+            c: HandlerContext,
+          ) => unknown;
+          result = handler(parsed.data, target.ctx!);
+        }
       } catch (err) {
         return fail(ws, id, 'failed', err instanceof Error ? err.message : String(err));
       }
@@ -163,28 +314,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     });
   });
 
-  // Events: one per burst of changes under a source, numbered per project.
-  let seq = 0;
-  const watcher = startWatcher({
-    debounceMs: opts.debounceMs,
-    onChange: (source: EventSource) => {
-      seq += 1;
-      const event: ControlEvent = { type: 'changed', project: projectId, seq, source };
-      const text = JSON.stringify({ kind: 'event', event });
-      for (const ws of wss.clients) {
-        // A client that cannot keep up misses this event; its next one shows the gap.
-        if (ws.readyState === ws.OPEN && ws.bufferedAmount <= maxBuffered) ws.send(text);
-      }
-    },
-    targets: [
-      { source: 'board', dir: path.join(projectRoot, '.ai-sdlc', 'dispatch') },
-      { source: 'decisions', dir: path.join(projectRoot, '.ai-sdlc', '_decisions') },
-      {
-        source: 'orchestrator',
-        dir: path.resolve(projectRoot, process.env.ARTIFACTS_DIR ?? 'artifacts', '_orchestrator'),
-      },
-    ],
-  });
+  sync();
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -192,7 +322,8 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       http.listen(opts.port ?? DEFAULT_PORT, LOOPBACK_ADDRESS, () => resolve());
     });
   } catch (err) {
-    watcher.close();
+    closing = true;
+    for (const p of served.values()) p.watcher?.close();
     wss.close();
     throw err;
   }
@@ -200,15 +331,35 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   boundPort = address.port;
   // The token is published only once the service is listening.
   writeTokenFile(tokenFile, token);
+  // So a reader that never connects (the watchdog) can tell the service is up.
+  const stateFile = path.join(path.dirname(tokenFile), SERVICE_STATE_FILE);
+  writeServiceState(stateFile, {
+    pid: process.pid,
+    port: address.port,
+    serviceVersion: version,
+    contractVersion: CONTRACT_VERSION,
+    startedAt: now().toISOString(),
+  });
 
   return {
     address: { address: address.address, port: address.port },
     token,
     tokenFile,
-    projectId,
-    lastSeq: () => seq,
+    get projectId() {
+      return [...served.values()][0]?.id ?? '';
+    },
+    lastSeq: (project) => {
+      const all = [...served.values()];
+      return (project === undefined ? all[0] : all.find((p) => p.id === project))?.seq ?? 0;
+    },
+    projects: () => {
+      sync();
+      return listed();
+    },
     close: async () => {
-      watcher.close();
+      closing = true;
+      removeServiceState(stateFile);
+      for (const p of served.values()) p.watcher?.close();
       for (const ws of wss.clients) ws.terminate();
       wss.close();
       http.closeAllConnections();

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1561
 title: 'several projects, the project registry and the service as an operating-system job (RFC-0066 phase 3)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

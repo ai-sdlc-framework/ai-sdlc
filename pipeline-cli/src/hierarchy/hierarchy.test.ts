@@ -388,6 +388,47 @@ function legacyEntry(name: string, role: 'planner' | 'operator-dispatch' | 'exec
   });
 }
 
+describe('up registers the project with the control service (AISDLC-1561)', () => {
+  const home = (): string => path.join(boardDir, 'home');
+  const registryFile = (): string => path.join(home(), '.config', 'ai-sdlc', 'projects.json');
+  const installJob = (): void => {
+    const plist = path.join(home(), 'Library', 'LaunchAgents', 'com.ai-sdlc.control-service.plist');
+    mkdirSync(path.dirname(plist), { recursive: true });
+    writeFileSync(plist, '<plist/>');
+  };
+
+  it('adds the project to the registry when the job is installed', async () => {
+    deps.env = { HOME: home() };
+    installJob();
+    await hierarchyUp({ ...baseOpts, executors: 1 }, deps);
+    const roots = JSON.parse(readFileSync(registryFile(), 'utf8')).projects.map(
+      (p: { root: string }) => p.root,
+    );
+    expect(roots).toEqual([deps.cwd]);
+  });
+
+  it('writes no registry entry and installs nothing without the job', async () => {
+    deps.env = { HOME: home() };
+    await hierarchyUp({ ...baseOpts, executors: 1 }, deps);
+    expect(existsSync(registryFile())).toBe(false);
+    expect(
+      existsSync(path.join(home(), 'Library', 'LaunchAgents', 'com.ai-sdlc.control-service.plist')),
+    ).toBe(false);
+  });
+
+  it('down leaves the job and the registration alone', async () => {
+    deps.env = { HOME: home() };
+    installJob();
+    await hierarchyUp({ ...baseOpts, executors: 1 }, deps);
+    const before = readFileSync(registryFile(), 'utf8');
+    await hierarchyDown({}, deps);
+    expect(readFileSync(registryFile(), 'utf8')).toBe(before);
+    expect(
+      existsSync(path.join(home(), 'Library', 'LaunchAgents', 'com.ai-sdlc.control-service.plist')),
+    ).toBe(true);
+  });
+});
+
 describe('formatStatus MODULE column (AISDLC-1358)', () => {
   it('prints failing: <reason>', () => {
     const lines = formatStatus({

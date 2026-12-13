@@ -12,6 +12,12 @@ import path from 'node:path';
 import { budgetStatus } from './budget.js';
 import { parseBrief } from './brief-format.js';
 import { readLoopState } from './dispatch-loop.js';
+import {
+  controlConfigDir,
+  controlServiceJobInstalled,
+  readServiceState,
+  serviceStateFilePath,
+} from './control-registry.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
@@ -470,7 +476,7 @@ export function readWorktreeToRemoval(ctx: WatchdogContext): PendingItem[] {
   return [{ id: 'worktree-sweep', since: null, detail: `${r.eligible} eligible and not removed` }];
 }
 
-/** Component liveness: host tick, scheduler pid, webhook, judgment records, executor cap. */
+/** Component liveness: host tick, scheduler pid, webhook, judgment records, executor cap, control service. */
 export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
   const out: PendingItem[] = [];
   const lastTick = readLoopState(ctx.boardDir).lastTickAt;
@@ -508,6 +514,20 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
       since: null,
       detail: `cap 0 with ${queued} queued (limited by ${cap.winner})`,
     });
+  }
+
+  // AISDLC-1561: the control service, only when its job is installed. Read from its state file and the
+  // pid, never over a connection: the watchdog does not depend on the service (RFC-0064).
+  const home = ctx.env['HOME'];
+  if (home && controlServiceJobInstalled(ctx.env)) {
+    const state = readServiceState(serviceStateFilePath(controlConfigDir(ctx.env, home)));
+    if (!state || !ctx.isAlive(state.pid)) {
+      out.push({
+        id: 'control-service',
+        since: state?.startedAt ?? null,
+        detail: 'the control service job is installed and the service is not answering',
+      });
+    }
   }
   return out;
 }

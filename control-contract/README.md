@@ -20,16 +20,17 @@ client does not know.
 
 All calls are reads; none changes state. A list is paged and every response is bounded.
 
-| Group | Calls |
-|---|---|
-| meta | `meta` |
+| Group     | Calls                                                                                                                            |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| meta      | `meta`                                                                                                                           |
+| projects  | `projects.list`                                                                                                                  |
 | hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail` |
-| decisions | `decisions.list`, `decisions.show` |
-| knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph` |
-| backlog | `backlog.list`, `backlog.show` |
-| worktrees | `worktrees.list`, `worktrees.diffSummary`, `worktrees.fileDiff` |
-| rfcs | `rfcs.list`, `rfcs.show` |
-| memory | `memory.list`, `memory.show` |
+| decisions | `decisions.list`, `decisions.show`                                                                                               |
+| knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph`                                                                        |
+| backlog   | `backlog.list`, `backlog.show`                                                                                                   |
+| worktrees | `worktrees.list`, `worktrees.diffSummary`, `worktrees.fileDiff`                                                                  |
+| rfcs      | `rfcs.list`, `rfcs.show`                                                                                                         |
+| memory    | `memory.list`, `memory.show`                                                                                                     |
 
 ## Events
 
