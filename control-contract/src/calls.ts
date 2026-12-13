@@ -102,6 +102,29 @@ const backlogTask = z.looseObject({
   lastModified: z.string(),
 });
 
+const boardItem = z.object({
+  taskId: z.string(),
+  state: z.enum(['queued', 'inflight', 'done', 'failed']),
+  title: z.string().optional(),
+  held: z.boolean().optional(),
+  heldReason: z.string().optional(),
+  waitsOn: z.array(z.string()).optional(),
+  executor: z.string().optional(),
+  outcome: z.string().optional(),
+  notes: z.string().optional(),
+  prUrl: z.string().optional(),
+  completedAt: z.string().optional(),
+});
+
+const evidenceClaim = z.object({
+  id: z.string(),
+  kind: z.string(),
+  claim: z.string(),
+  source: z.unknown(),
+  result: z.enum(['passed', 'failed']),
+  failure: z.string().optional(),
+});
+
 const worktreeEntry = z.object({
   path: z.string(),
   branch: z.string().nullable(),
@@ -193,6 +216,13 @@ export const calls = {
     request: z.object({}),
     response: z.object({ queued: count, inflight: count, done: count, failed: count }),
   },
+  'hierarchy.boardItems': {
+    request: z.object({
+      state: z.enum(['queued', 'inflight', 'done', 'failed']).optional(),
+      ...cursorRequest,
+    }),
+    response: cursorPage(boardItem),
+  },
   'hierarchy.heldPrs': {
     request: z.object(cursorRequest),
     response: cursorPage(heldPr),
@@ -231,6 +261,23 @@ export const calls = {
         ledgerPath: z.string().optional(),
       }),
       z.object({ found: z.literal(false), decisionId: z.string() }),
+    ]),
+  },
+
+  'decisions.evidence': {
+    request: z.object({ decisionId: nonEmpty }),
+    response: z.discriminatedUnion('status', [
+      z.object({
+        status: z.literal('ledger'),
+        decisionId: z.string(),
+        ok: z.boolean(),
+        researchedBy: z.string().optional(),
+        researchedAt: z.string().optional(),
+        claims: z.array(evidenceClaim),
+        failures: z.array(z.object({ entry: z.string(), reason: z.string() })),
+      }),
+      z.object({ status: z.literal('no-ledger'), decisionId: z.string() }),
+      z.object({ status: z.literal('malformed'), decisionId: z.string(), message: z.string() }),
     ]),
   },
 

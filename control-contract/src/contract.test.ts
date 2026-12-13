@@ -63,9 +63,11 @@ describe('the contract', () => {
         'backlog.list',
         'backlog.show',
         'config.files',
+        'decisions.evidence',
         'decisions.list',
         'decisions.show',
         'hierarchy.boardCounts',
+        'hierarchy.boardItems',
         'hierarchy.heldPrs',
         'hierarchy.paneTail',
         'hierarchy.roster',
@@ -88,6 +90,11 @@ describe('the contract', () => {
     expect(isCallName('meta')).toBe(true);
     expect(isCallName('toString')).toBe(false);
     expect(isCallName('decisions.answer')).toBe(false);
+  });
+
+  it('raised the minor version for the added calls and left the major alone (AC4)', () => {
+    expect(CONTRACT_VERSION).toBe('1.1.0');
+    expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 
   it('carries a major version and reads it from a version string', () => {
@@ -153,7 +160,7 @@ describe('the contract', () => {
 
 describe('the client helper refuses a service whose major version it does not know (AC7)', () => {
   it('connects to the same major version, whatever the minor and patch', async () => {
-    for (const v of [CONTRACT_VERSION, `${CONTRACT_MAJOR}.7.3`]) {
+    for (const v of [CONTRACT_VERSION, `${CONTRACT_MAJOR}.0.0`, `${CONTRACT_MAJOR}.7.3`]) {
       const svc = fakeService((r) => ok(r.id, meta(v)));
       await expect(createControlClient(svc.transport).connect()).resolves.toMatchObject({
         contractVersion: v,

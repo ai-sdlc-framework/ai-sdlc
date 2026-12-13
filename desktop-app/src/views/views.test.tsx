@@ -2,7 +2,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
-import { DecisionsView, ledgerEntries } from './DecisionsView.js';
+import { DecisionsView } from './DecisionsView.js';
 import { GRAPH_MAX_NODES, KnowledgeView } from './KnowledgeView.js';
 import { IssuesView } from './IssuesView.js';
 import { MemoriesView } from './MemoriesView.js';
@@ -61,7 +61,31 @@ describe('DecisionsView', () => {
     ],
     recommendedOptionId: 'opt-b',
     ledgerPath: '/x/DEC-2.json',
-    ledger: { entries: [{ id: 'f1', kind: 'fact', claim: 'the sky is up', status: 'checked' }] },
+  };
+  const evidence = {
+    status: 'ledger',
+    decisionId: 'DEC-2',
+    ok: false,
+    researchedBy: 'Explore',
+    claims: [
+      {
+        id: 'f1',
+        kind: 'fact',
+        claim: 'the sky is up',
+        source: { file: 'sky.md', line: 1, quote: 'up' },
+        result: 'passed',
+      },
+      {
+        id: 'f2',
+        kind: 'fact',
+        claim: 'grass',
+        source: 'a note',
+        result: 'failed',
+        failure: 'no quote',
+      },
+      { id: 'f3', kind: 'assumption', claim: 'bare', source: null, result: 'passed' },
+    ],
+    failures: [{ entry: 'f2', reason: 'no quote' }],
   };
 
   it('lists open decisions before answered ones and shows options, recommendation, tier, ledger', async () => {
@@ -73,6 +97,7 @@ describe('DecisionsView', () => {
         skipped: 0,
       }),
       'decisions.show': () => shown,
+      'decisions.evidence': () => evidence,
     });
     const el = await mount(<DecisionsView api={s.api} project={P} />);
     const ids = [...el.querySelectorAll('li[data-lifecycle]')].map((l) =>
@@ -85,7 +110,13 @@ describe('DecisionsView', () => {
     expect(text(el.querySelector('[data-testid="tier-DEC-2"]') as HTMLElement)).toContain(
       'operator',
     );
-    expect(text(el)).toContain('[f1] fact (checked): the sky is up');
+    expect(text(el)).toContain('[f1] fact (passed): the sky is up');
+    expect(text(el)).toContain('Source: {"file":"sky.md","line":1,"quote":"up"}');
+    expect(text(el)).toContain('[f2] fact (failed): grass');
+    expect(text(el)).toContain('Source: a note');
+    expect(text(el)).toContain('Failure: no quote');
+    expect(text(el)).toContain('Source: none');
+    expect(text(el)).toContain('Evidence check: failed, researched by Explore');
     await click(el, 'Hide DEC-2');
     expect(text(el)).not.toContain('first way');
   });
@@ -98,15 +129,16 @@ describe('DecisionsView', () => {
         nextCursor: null,
         skipped: 0,
       }),
-      'decisions.show': () => ({ ...shown, ledger: undefined, ledgerPath: undefined }),
+      'decisions.show': () => shown,
+      'decisions.evidence': () => ({ status: 'no-ledger', decisionId: 'DEC-2' }),
     });
     const el = await mount(<DecisionsView api={s.api} project={P} />);
     await click(el, 'Show DEC-2');
     expect(text(el)).toContain('No evidence ledger is recorded.');
   });
 
-  it('says where an unsent ledger is, and handles a not-found decision', async () => {
-    let found = true;
+  it('states a malformed ledger, a passed check, and a not-found decision', async () => {
+    let mode: 'malformed' | 'passed' | 'gone' = 'malformed';
     const s = createStubApi({
       'decisions.list': () => ({
         items: [decision('DEC-2', 'open')],
@@ -114,14 +146,21 @@ describe('DecisionsView', () => {
         nextCursor: null,
         skipped: 0,
       }),
-      'decisions.show': () =>
-        found ? { ...shown, ledger: undefined } : { found: false, decisionId: 'DEC-2' },
+      'decisions.show': () => (mode === 'gone' ? { found: false, decisionId: 'DEC-2' } : shown),
+      'decisions.evidence': () =>
+        mode === 'malformed'
+          ? { status: 'malformed', decisionId: 'DEC-2', message: 'not valid JSON' }
+          : { ...evidence, ok: true, researchedBy: undefined },
     });
     const el = await mount(<DecisionsView api={s.api} project={P} />);
     await click(el, 'Show DEC-2');
-    expect(text(el)).toContain('recorded at /x/DEC-2.json');
+    expect(text(el)).toContain('The evidence ledger of DEC-2 is malformed: not valid JSON');
     await click(el, 'Hide DEC-2');
-    found = false;
+    mode = 'passed';
+    await click(el, 'Show DEC-2');
+    expect(text(el)).toContain('Evidence check: passed');
+    await click(el, 'Hide DEC-2');
+    mode = 'gone';
     await click(el, 'Show DEC-2');
     expect(text(el)).toContain('was not found');
   });
@@ -174,14 +213,6 @@ describe('DecisionsView', () => {
     });
     const el2 = await mount(<DecisionsView api={failing.api} project={P} />);
     expect(el2.querySelector('[role="alert"]')?.textContent).toContain('boom');
-  });
-
-  it('reads a ledger defensively', () => {
-    expect(ledgerEntries({})).toEqual([]);
-    expect(ledgerEntries({ ledger: { entries: [7, { claim: 'c' }] } })).toEqual([
-      { id: '0', kind: null, claim: '', status: null },
-      { id: '1', kind: null, claim: 'c', status: null },
-    ]);
   });
 });
 
@@ -358,16 +389,25 @@ describe('IssuesView', () => {
     filePath: `${id}.md`,
     lastModified: 'x',
   });
+  const boardPage = (items: unknown[], total = items.length) => ({ items, cursor: null, total });
+  const board: Record<string, unknown[]> = {
+    queued: [
+      { taskId: 'AISDLC-1', state: 'queued', title: 'ready one' },
+      {
+        taskId: 'AISDLC-2',
+        state: 'queued',
+        held: true,
+        heldReason: 'waiting on AISDLC-9',
+        waitsOn: ['AISDLC-9'],
+      },
+    ],
+    inflight: [{ taskId: 'AISDLC-5', state: 'inflight', executor: 's1' }],
+    done: [{ taskId: 'AISDLC-7', state: 'done', prUrl: 'https://x/pull/7' }],
+    failed: [{ taskId: 'AISDLC-8', state: 'failed', outcome: 'failed', notes: 'tests red' }],
+  };
   const handlers = (extra = {}) => ({
-    'hierarchy.boardCounts': () => ({ queued: 3, inflight: 1, done: 9, failed: 0 }),
-    'hierarchy.roster': () => ({
-      items: [
-        { name: 's1', status: 'running', taskId: 'AISDLC-5' },
-        { name: 's2', status: 'idle' },
-      ],
-      cursor: null,
-      total: 2,
-    }),
+    'hierarchy.boardItems': (p: Record<string, unknown>) =>
+      boardPage(board[p.state as string]!, p.state === 'done' ? 9 : undefined),
     'hierarchy.heldPrs': () => ({
       items: [{ pr: 77, state: 'open', holdUntil: 'tomorrow', source: 'landing-record' }],
       cursor: null,
@@ -385,15 +425,17 @@ describe('IssuesView', () => {
     ...extra,
   });
 
-  it('shows the four board columns and tasks by state, with paging', async () => {
+  it('shows the board items by state with held reasons and failure notes, and tasks with paging', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    for (const c of ['Queued (3)', 'In flight (1)', 'Held (1)', 'Failed (0)'])
+    for (const c of ['Queued (1)', 'In flight (1)', 'Held (2)', 'Failed (1)', 'Done (9)'])
       expect(text(el)).toContain(c);
-    expect(text(el)).toContain('AISDLC-5 (s1, running)');
-    expect(text(el)).not.toContain('s2');
+    expect(text(el)).toContain('AISDLC-1');
+    expect(text(el)).toContain('held: waiting on AISDLC-9, waits on AISDLC-9');
+    expect(text(el)).toContain('executor s1');
+    expect(text(el)).toContain('outcome failed | notes: tests red');
+    expect(text(el)).toContain('https://x/pull/7');
     expect(text(el)).toContain('PR #77 (open)');
-    expect(text(el)).toContain('3 items.');
     expect(text(el)).toContain('To Do (1)');
     expect(text(el)).toContain('In Progress (1)');
     await click(el, 'Load more');
@@ -404,22 +446,38 @@ describe('IssuesView', () => {
     );
   });
 
+  it('shows a held item with no reason and counts items it did not load', async () => {
+    const s = createStubApi(
+      handlers({
+        'hierarchy.boardItems': (p: Record<string, unknown>) =>
+          p.state === 'queued'
+            ? boardPage([{ taskId: 'AISDLC-3', state: 'queued', held: true }])
+            : p.state === 'done'
+              ? boardPage([], 4)
+              : boardPage([]),
+      }),
+    );
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    expect(text(el)).toContain('held: not claimable');
+    expect(text(el)).toContain('4 items.');
+  });
+
   it('refreshes the board on an orchestrator event and tasks on a board event', async () => {
     const s = createStubApi(handlers());
     await mount(<IssuesView api={s.api} project={P} />);
     const n = (name: string) => s.calls.filter((c) => c.name === name).length;
     await act(async () => s.emit(P, 'orchestrator'));
-    expect(n('hierarchy.boardCounts')).toBe(2);
+    expect(n('hierarchy.boardItems')).toBe(8);
     expect(n('backlog.list')).toBe(1);
     await act(async () => s.emit(P, 'board'));
-    expect(n('hierarchy.boardCounts')).toBe(3);
+    expect(n('hierarchy.boardItems')).toBe(12);
     expect(n('backlog.list')).toBe(2);
   });
 
   it('states empty, failed board, and a failed task list', async () => {
     const s = createStubApi(
       handlers({
-        'hierarchy.boardCounts': () => Promise.reject(new Error('no board')),
+        'hierarchy.boardItems': () => Promise.reject(new Error('no board')),
         'backlog.list': () => ({ items: [], cursor: null, total: 0, error: 'bad dir' }),
       }),
     );
@@ -428,7 +486,8 @@ describe('IssuesView', () => {
     expect(text(el)).toContain('bad dir');
     const empty = createStubApi(
       handlers({
-        'hierarchy.boardCounts': () => ({ queued: 0, inflight: 0, done: 0, failed: 0 }),
+        'hierarchy.boardItems': () => boardPage([]),
+        'hierarchy.heldPrs': () => ({ items: [], cursor: null, total: 0 }),
         'backlog.list': () => ({ items: [], cursor: null, total: 0, error: null }),
       }),
     );
@@ -686,8 +745,7 @@ describe('ProjectView', () => {
       'decisions.list': () => ({ items: [], total: 0, nextCursor: null, skipped: 0 }),
       'rfcs.list': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
       'memory.list': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
-      'hierarchy.boardCounts': () => ({ queued: 0, inflight: 0, done: 0, failed: 0 }),
-      'hierarchy.roster': () => ({ items: [], cursor: null, total: 0 }),
+      'hierarchy.boardItems': () => ({ items: [], cursor: null, total: 0 }),
       'hierarchy.heldPrs': () => ({ items: [], cursor: null, total: 0 }),
       'backlog.list': () => ({ items: [], cursor: null, total: 0, error: null }),
     });

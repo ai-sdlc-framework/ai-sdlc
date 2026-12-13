@@ -208,6 +208,10 @@ const cases: { [N in CallName]: Case<N> } = {
     request: {},
     within: (r) => expect(Object.keys(r)).toHaveLength(4),
   },
+  'hierarchy.boardItems': {
+    request: { limit: HUGE },
+    within: (r) => expect(r.items.length).toBeLessThanOrEqual(200),
+  },
   'hierarchy.heldPrs': {
     request: { limit: HUGE },
     within: (r) => {
@@ -241,6 +245,10 @@ const cases: { [N in CallName]: Case<N> } = {
   'decisions.show': {
     request: { decisionId: 'DEC-0999' },
     within: () => undefined, // refused: see the test below
+  },
+  'decisions.evidence': {
+    request: { decisionId: 'DEC-0002' },
+    within: (r) => expect(r.status).toBe('no-ledger'),
   },
   'knowledge.query': {
     request: { text: 'gateways', limit: HUGE },

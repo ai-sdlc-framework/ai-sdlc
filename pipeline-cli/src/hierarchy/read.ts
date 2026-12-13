@@ -5,6 +5,7 @@
  * writes no file and starts no `gh` process. A list comes back as a {@link Page}; none is unbounded.
  */
 
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -12,6 +13,7 @@ import { now as clockNow } from '../clock.js';
 import { DEFAULT_HARNESS_BINARY } from '../harness-defaults.js';
 import {
   DEFAULT_BOARD_DIR,
+  listBoard,
   peekQueue,
   repoRootOfBoard,
   withoutBoardWrites,
@@ -149,6 +151,162 @@ export function readBoardCounts(target: ReadTarget): QueueCounts {
   const { boardDir } = resolveBoard(target);
   const { oldestQueued: _oldest, ...counts } = withoutBoardWrites(() => peekQueue(boardDir));
   return counts;
+}
+
+export type BoardItemState = 'queued' | 'inflight' | 'done' | 'failed';
+
+/** One task on the board, as the Issues view shows it. */
+export interface BoardItem {
+  taskId: string;
+  state: BoardItemState;
+  /** The task's title when its task file names one. */
+  title?: string;
+  /** A queued item that cannot be claimed now (dependencies, a cool-down, a block). */
+  held?: boolean;
+  /** Why a held item is held. */
+  heldReason?: string;
+  /** The task ids a held item waits on. */
+  waitsOn?: string[];
+  /** The session working an inflight item. */
+  executor?: string;
+  /** The verdict outcome of a done or failed item. */
+  outcome?: string;
+  notes?: string;
+  prUrl?: string;
+  completedAt?: string;
+}
+
+export interface BoardItemsOptions extends PageOptions {
+  /** One state only; absent lists queued, inflight, done and failed in that order. */
+  state?: BoardItemState;
+}
+
+function readJson(file: string): Record<string, unknown> | undefined {
+  try {
+    const v: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const strOf = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
+
+/** The `title:` of a task file inside the project root, when there is one. */
+function taskTitle(
+  root: string,
+  manifest: Record<string, unknown> | undefined,
+): string | undefined {
+  const spec = manifest?.spec;
+  const rel =
+    typeof spec === 'object' && spec !== null
+      ? strOf((spec as Record<string, unknown>).taskFile)
+      : undefined;
+  if (rel === undefined) return undefined;
+  const file = path.resolve(root, rel);
+  if (file !== root && !file.startsWith(root + path.sep)) return undefined;
+  try {
+    const m = /^title:\s*(.+)$/m.exec(readFileSync(file, 'utf8'));
+    return m ? m[1]!.trim().replace(/^(['"])(.*)\1$/, '$2') : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function newestFirst(dir: string, suffixes: string[]): { taskId: string; file: string }[] {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const rows: { taskId: string; file: string; mtime: number }[] = [];
+  for (const n of names) {
+    const suffix = suffixes.find((x) => n.endsWith(x));
+    if (!suffix) continue;
+    const file = path.join(dir, n);
+    try {
+      rows.push({ taskId: n.slice(0, -suffix.length), file, mtime: statSync(file).mtimeMs });
+    } catch {
+      // vanished between readdir and stat
+    }
+  }
+  rows.sort((a, b) => b.mtime - a.mtime || (a.taskId < b.taskId ? -1 : 1));
+  return rows;
+}
+
+/**
+ * The board's items by state, a page. Queued items carry why they are held and what they wait
+ * on, inflight items their executor, done and failed items the verdict notes and PR URL. Done and
+ * failed items are newest first and only the page read is opened. Writes no file.
+ */
+export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {}): Page<BoardItem> {
+  const { boardDir, root } = resolveBoard(target);
+  const want = (s: BoardItemState): boolean => opts.state === undefined || opts.state === s;
+  const rows: (() => BoardItem)[] = [];
+  const manifestOf = (sub: string, taskId: string) =>
+    readJson(path.join(boardDir, sub, `${taskId}.dispatch.json`));
+  if (want('queued')) {
+    for (const e of withoutBoardWrites(() => listBoard(boardDir))) {
+      if (e.state !== 'queue' && e.state !== 'blocked') continue;
+      rows.push(() => {
+        const m = manifestOf(e.state, e.taskId);
+        const held = e.state === 'blocked' || e.eligible === false;
+        const after = Array.isArray(m?.after)
+          ? m.after.filter((x): x is string => typeof x === 'string')
+          : [];
+        const title = taskTitle(root, m);
+        return {
+          taskId: e.taskId,
+          state: 'queued',
+          ...(title ? { title } : {}),
+          ...(held ? { held: true } : {}),
+          ...(held && e.reason ? { heldReason: e.reason } : {}),
+          ...(held && after.length > 0 ? { waitsOn: after } : {}),
+        };
+      });
+    }
+  }
+  if (want('inflight')) {
+    for (const { taskId } of newestFirst(path.join(boardDir, 'inflight'), ['.dispatch.json'])) {
+      rows.push(() => {
+        const m = manifestOf('inflight', taskId);
+        const title = taskTitle(root, m);
+        const executor = strOf(m?.workerId);
+        return {
+          taskId,
+          state: 'inflight',
+          ...(title ? { title } : {}),
+          ...(executor ? { executor } : {}),
+        };
+      });
+    }
+  }
+  for (const [state, sub, suffixes] of [
+    ['done', 'done', ['.verdict.json']],
+    ['failed', 'failed', ['.verdict.json', '.diagnostic.json']],
+  ] as const) {
+    if (!want(state)) continue;
+    for (const { taskId, file } of newestFirst(path.join(boardDir, sub), [...suffixes])) {
+      rows.push(() => {
+        const v = readJson(file);
+        const notes = strOf(v?.notes);
+        const prUrl = strOf(v?.prUrl);
+        const outcome = strOf(v?.outcome);
+        const completedAt = strOf(v?.completedAt);
+        return {
+          taskId,
+          state,
+          ...(outcome ? { outcome } : {}),
+          ...(notes ? { notes } : {}),
+          ...(prUrl ? { prUrl } : {}),
+          ...(completedAt ? { completedAt } : {}),
+        };
+      });
+    }
+  }
+  const page = paginate(rows, opts);
+  return { ...page, items: page.items.map((make) => make()) };
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   buildDecisionsCli,
   listDecisionsPage,
   showDecision,
+  showDecisionEvidence,
 } from './decisions.js';
 import { resolveEventsDir } from '../decisions/event-log.js';
 import type { ChainDeps } from '../decisions/escalation-chain.js';
@@ -282,5 +283,39 @@ describe('showDecision', () => {
       found: false,
       decisionId: 'DEC-0042',
     });
+  });
+});
+
+describe('showDecisionEvidence', () => {
+  it('returns the claims of a recorded ledger with the check result', async () => {
+    const root = await fixture();
+    const r = showDecisionEvidence({ projectRoot: root, decisionId: 'DEC-0001' });
+    if (r.status !== 'ledger') throw new Error('expected a ledger');
+    expect(r.claims.length).toBeGreaterThan(0);
+    expect(typeof r.ok).toBe('boolean');
+  });
+
+  it('reports no ledger for a missing file or an id that is not a decision id', async () => {
+    const root = await fixture();
+    expect(showDecisionEvidence({ projectRoot: root, decisionId: 'DEC-0042' }).status).toBe(
+      'no-ledger',
+    );
+    expect(showDecisionEvidence({ projectRoot: root, decisionId: '../x' }).status).toBe(
+      'no-ledger',
+    );
+  });
+
+  it('names the decision for an unparsable ledger and one that is not an object', async () => {
+    const root = await fixture();
+    const file = join(root, '.ai-sdlc', 'decisions', 'evidence', 'DEC-0001.json');
+    writeFileSync(file, '{ nope');
+    expect(showDecisionEvidence({ projectRoot: root, decisionId: 'DEC-0001' })).toMatchObject({
+      status: 'malformed',
+      decisionId: 'DEC-0001',
+    });
+    writeFileSync(file, '"text"');
+    expect(showDecisionEvidence({ projectRoot: root, decisionId: 'DEC-0001' }).status).toBe(
+      'malformed',
+    );
   });
 });
