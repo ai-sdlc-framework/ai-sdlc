@@ -52,12 +52,22 @@ fn zoom_script(step: &str) -> String {
     format!("window.dispatchEvent(new CustomEvent('ai-sdlc-zoom', {{ detail: '{step}' }}))")
 }
 
+/// The Go menu item: Cmd+K opens the "go to anything" palette (AISDLC-1604). The page owns the
+/// palette; the menu only raises the event the web client listens for.
+const PALETTE_ITEM: (&str, &str, &str) = ("go-to-anything", "Go to Anything…", "CmdOrCtrl+K");
+const PALETTE_SCRIPT: &str = "window.dispatchEvent(new CustomEvent('ai-sdlc-palette'))";
+
 fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
     let mut view = SubmenuBuilder::new(app, "View");
     for (id, label, accelerator, _) in ZOOM_ITEMS {
         view = view.item(&MenuItemBuilder::with_id(id, label).accelerator(accelerator).build(app)?);
     }
+    let go = SubmenuBuilder::new(app, "Go").item(
+        &MenuItemBuilder::with_id(PALETTE_ITEM.0, PALETTE_ITEM.1)
+            .accelerator(PALETTE_ITEM.2)
+            .build(app)?,
+    );
     let app_menu = SubmenuBuilder::new(app, "AI-SDLC").quit().build()?;
     let edit = SubmenuBuilder::new(app, "Edit")
         .undo()
@@ -68,7 +78,7 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
         .paste()
         .select_all()
         .build()?;
-    MenuBuilder::new(app).items(&[&app_menu, &edit, &view.build()?]).build()
+    MenuBuilder::new(app).items(&[&app_menu, &edit, &go.build()?, &view.build()?]).build()
 }
 
 pub fn run() {
@@ -76,6 +86,11 @@ pub fn run() {
     tauri::Builder::default()
         .menu(|app| build_menu(app))
         .on_menu_event(|app, event| {
+            if event.id().0.as_str() == PALETTE_ITEM.0 {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval(PALETTE_SCRIPT);
+                }
+            }
             if let Some((_, _, _, step)) = ZOOM_ITEMS.iter().find(|i| i.0 == event.id().0.as_str()) {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.eval(&zoom_script(step));
@@ -109,6 +124,12 @@ mod tests {
         let steps: Vec<_> = ZOOM_ITEMS.iter().map(|i| i.3).collect();
         assert_eq!(steps, ["in", "out", "reset"]);
         assert!(zoom_script("in").contains("detail: 'in'"));
+    }
+
+    #[test]
+    fn palette_item_is_cmd_k() {
+        assert_eq!(PALETTE_ITEM.2, "CmdOrCtrl+K");
+        assert!(PALETTE_SCRIPT.contains("ai-sdlc-palette"));
     }
 
     #[test]

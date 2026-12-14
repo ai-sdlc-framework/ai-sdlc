@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1604
 title: 'feat(desktop-app): Cmd+K "go to anything" palette'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

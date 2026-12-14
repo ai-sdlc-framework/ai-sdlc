@@ -20,13 +20,15 @@ export function Dialog(props: {
   onOpenChange?: (open: boolean) => void;
   /** Where the dialog is drawn; the gallery passes its own frame, the app uses the body. */
   container?: HTMLElement | null;
+  /** Called as the dialog closes, to place focus; without a trigger Radix places it nowhere. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <RadixDialog.Root open={props.open} onOpenChange={props.onOpenChange}>
       {props.trigger && <RadixDialog.Trigger asChild>{props.trigger}</RadixDialog.Trigger>}
       <RadixDialog.Portal container={props.container ?? undefined}>
         <RadixDialog.Overlay className={styles.scrim} />
-        <RadixDialog.Content className={styles.dialog}>
+        <RadixDialog.Content className={styles.dialog} onCloseAutoFocus={props.onCloseAutoFocus}>
           <RadixDialog.Title className={styles.dialogTitle}>{props.title}</RadixDialog.Title>
           <RadixDialog.Description className={styles.description}>
             {props.description ?? props.title}

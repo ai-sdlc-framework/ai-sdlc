@@ -26,6 +26,8 @@ import {
   type Action,
 } from './keys/bindings.js';
 import { focusPane, moveRow, useRovingFocus } from './keys/panes.js';
+import { Palette } from './keys/Palette.js';
+import { PALETTE_EVENT, type Target } from './keys/targets.js';
 import { ShortcutSheet } from './keys/ShortcutSheet.js';
 import { MENU_ENTRIES, type MenuEntry } from './menu.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
@@ -191,6 +193,7 @@ export function App({
   const [openNonce, setOpenNonce] = useState(0);
   const [listNonce, setListNonce] = useState(0);
   const [sheet, setSheet] = useState(false);
+  const [palette, setPalette] = useState(false);
   const [live, setLive] = useState('');
   const project = snap.projects.find((p) => p.id === selected) ?? null;
   const { status } = snap;
@@ -223,6 +226,14 @@ export function App({
     setEntry(item.kind === 'decision' ? 'Decisions' : 'Issues');
     setFocusId(item.id);
     setOpenNonce((n) => n + 1);
+  }, []);
+
+  const goTo = useCallback((t: Target) => {
+    setSelected(t.project);
+    setEntry(t.entry);
+    setFocusId(t.focusId);
+    setOpenNonce((n) => n + 1);
+    if (t.focusId === null) setListNonce((n) => n + 1);
   }, []);
 
   const position = useRef(-1);
@@ -271,6 +282,10 @@ export function App({
       case 'help':
         setSheet(true);
         break;
+      case 'palette':
+        setSheet(false);
+        setPalette(true);
+        break;
       case 'zoom':
         // The native menu owns the zoom accelerators inside the Tauri shell.
         if (!hasNativeMenu()) zoomBy(action.to);
@@ -297,12 +312,15 @@ export function App({
       e.preventDefault();
       runRef.current(b.action);
     };
+    const onPalette = () => runRef.current({ kind: 'palette' });
     const onZoom = (e: Event) => zoomBy((e as CustomEvent<ZoomStep>).detail);
     document.addEventListener('keydown', onKey);
     window.addEventListener(ZOOM_EVENT, onZoom);
+    window.addEventListener(PALETTE_EVENT, onPalette);
     return () => {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener(ZOOM_EVENT, onZoom);
+      window.removeEventListener(PALETTE_EVENT, onPalette);
     };
   }, []);
 
@@ -322,6 +340,14 @@ export function App({
         {live}
       </div>
       <ShortcutSheet open={sheet} onOpenChange={setSheet} />
+      <Palette
+        open={palette}
+        onOpenChange={setPalette}
+        api={store.api}
+        projects={snap.projects}
+        current={selected}
+        onGo={goTo}
+      />
       <AppShell
         title="AI-SDLC"
         actions={<ThemeMenu />}

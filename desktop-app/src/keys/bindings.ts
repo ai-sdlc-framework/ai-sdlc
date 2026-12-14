@@ -9,7 +9,7 @@ import { MENU_ENTRIES } from '../menu.js';
  * - `cmd`: Cmd on macOS, Ctrl elsewhere; active everywhere, text fields included.
  *
  * Nothing binds bare Escape, Ctrl+letter or Alt+letter globally, so a terminal and tmux keep them.
- * Cmd+K is not used: the "go to anything" palette is a separate task.
+ * Cmd+K opens the "go to anything" palette (AISDLC-1604).
  */
 export type Scope = 'single' | 'cmd';
 export type Group = 'Navigate' | 'Views' | 'Projects' | 'Window';
@@ -21,6 +21,7 @@ export type Action =
   | { kind: 'project'; index: number }
   | { kind: 'next-waiting' }
   | { kind: 'help' }
+  | { kind: 'palette' }
   | { kind: 'zoom'; to: 'in' | 'out' | 'reset' }
   | { kind: 'leave-terminal' };
 
@@ -62,6 +63,14 @@ export const BINDINGS: readonly Binding[] = [
     group: 'Navigate',
     label: 'Show the shortcuts',
     action: { kind: 'help' },
+  },
+  {
+    id: 'palette',
+    key: 'k',
+    scope: 'cmd',
+    group: 'Navigate',
+    label: 'Go to anything',
+    action: { kind: 'palette' },
   },
   ...MENU_ENTRIES.map((entry, index): Binding => ({
     id: `view-${index + 1}`,
