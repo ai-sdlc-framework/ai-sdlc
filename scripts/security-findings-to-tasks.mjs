@@ -146,8 +146,25 @@ frontmatter block (\`reason\`, \`by\`, \`date\`); see docs/operations/security-f
 `;
 }
 
-function gh(args) {
-  return JSON.parse(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+function gh(args, env) {
+  return JSON.parse(
+    execFileSync('gh', args, {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      ...(env ? { env } : {}),
+    }),
+  );
+}
+
+// The Actions GITHUB_TOKEN cannot read Dependabot alerts, so that one call uses
+// DEPENDABOT_ALERTS_TOKEN when set; otherwise the ambient gh auth is kept.
+function dependabotEnv() {
+  const token = process.env.DEPENDABOT_ALERTS_TOKEN;
+  return token ? { ...process.env, GH_TOKEN: token } : undefined;
+}
+
+function is403(err) {
+  return /HTTP 403|Resource not accessible/.test(`${err?.message ?? ''}\n${err?.stderr ?? ''}`);
 }
 
 export function listOpenAlerts(repo, ghJson = gh) {
@@ -157,12 +174,22 @@ export function listOpenAlerts(repo, ghJson = gh) {
     '--slurp',
     `repos/${repo}/code-scanning/alerts?state=open&per_page=100`,
   ]).flat();
-  const dep = ghJson([
-    'api',
-    '--paginate',
-    '--slurp',
-    `repos/${repo}/dependabot/alerts?state=open&per_page=100`,
-  ]).flat();
+  let dep;
+  try {
+    dep = ghJson(
+      ['api', '--paginate', '--slurp', `repos/${repo}/dependabot/alerts?state=open&per_page=100`],
+      dependabotEnv(),
+    ).flat();
+  } catch (err) {
+    if (is403(err)) {
+      throw new Error(
+        'Reading Dependabot alerts returned HTTP 403. Set the repository secret ' +
+          'DEPENDABOT_ALERTS_TOKEN to a fine-grained token with the permission ' +
+          '"Dependabot alerts: Read-only" (the Actions GITHUB_TOKEN cannot read them).',
+      );
+    }
+    throw err;
+  }
   return [...parseCodeScanningAlerts(cs), ...parseDependabotAlerts(dep)];
 }
 

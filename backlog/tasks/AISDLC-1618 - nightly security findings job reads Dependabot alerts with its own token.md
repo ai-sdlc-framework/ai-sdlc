@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1618
 title: 'fix(ci): nightly security findings job reads Dependabot alerts with its own token'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
