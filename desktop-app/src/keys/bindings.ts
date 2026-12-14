@@ -8,7 +8,8 @@ import { MENU_ENTRIES } from '../menu.js';
  *   contenteditable element or the session terminal, so those keep every letter they need.
  * - `cmd`: Cmd on macOS, Ctrl elsewhere; active everywhere, text fields included.
  *
- * Nothing binds bare Escape, Ctrl+letter or Alt+letter globally, so a terminal and tmux keep them.
+ * Bare Escape goes back one step after a cross-item navigation (AISDLC-1607) and does nothing when
+ * there is no step back; it never fires in a field, a dialog or a menu. Nothing binds Ctrl+letter or Alt+letter globally, so a terminal and tmux keep them.
  * Cmd+K opens the "go to anything" palette (AISDLC-1604).
  */
 export type Scope = 'single' | 'cmd';
@@ -22,6 +23,8 @@ export type Action =
   | { kind: 'next-waiting' }
   | { kind: 'help' }
   | { kind: 'palette' }
+  | { kind: 'rail' }
+  | { kind: 'back' }
   | { kind: 'zoom'; to: 'in' | 'out' | 'reset' }
   | { kind: 'leave-terminal' };
 
@@ -71,6 +74,22 @@ export const BINDINGS: readonly Binding[] = [
     group: 'Navigate',
     label: 'Go to anything',
     action: { kind: 'palette' },
+  },
+  {
+    id: 'rail',
+    key: 'b',
+    scope: 'cmd',
+    group: 'Navigate',
+    label: 'Show or hide the project names',
+    action: { kind: 'rail' },
+  },
+  {
+    id: 'back',
+    key: 'Escape',
+    scope: 'single',
+    group: 'Navigate',
+    label: 'Back to the previous view',
+    action: { kind: 'back' },
   },
   ...MENU_ENTRIES.map((entry, index): Binding => ({
     id: `view-${index + 1}`,

@@ -12,9 +12,9 @@ export function ProjectView({ entry, ...props }: ViewProps & { entry: MenuEntry 
   switch (entry) {
     case 'Decisions':
       return <DecisionsView {...props} />;
-    case 'RFCs and features':
+    case 'Plans':
       return <RfcsView {...props} />;
-    case 'Issues':
+    case 'Tasks':
       return <IssuesView {...props} />;
     case 'Knowledge':
       return <KnowledgeView {...props} />;

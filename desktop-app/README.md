@@ -12,7 +12,7 @@ The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_
 - Reconnects after the service restarts (new token) and re-reads a project when it sees a gap in its event sequence.
 - Says so, and names `cli-hierarchy service install`, when the service is not installed or not answering.
 - Lists every registered project with its count of decisions waiting for a person, sessions running and failures, kept current from events.
-- Shows the RFC's per-project menu (Decisions, RFCs and features, Issues, Knowledge, Memories, Sessions, Worktrees, Settings) with empty views; the views are AISDLC-1563 and AISDLC-1564.
+- Shows the RFC's per-project menu (Decisions, Plans, Tasks, Knowledge, Memories, Sessions, Worktrees, Settings) with empty views; the views are AISDLC-1563 and AISDLC-1564.
 
 ## Commands
 

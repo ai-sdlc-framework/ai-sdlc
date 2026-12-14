@@ -31,15 +31,17 @@ describe('binding table', () => {
 
   it('binds no bare Escape, Alt+letter or letter Cmd shortcut but the palette (AISDLC-1604)', () => {
     for (const b of BINDINGS) {
-      if (b.scope === 'single') expect(b.key).not.toBe('Escape');
-      if (b.scope === 'cmd') expect(b.key === 'k' || !/^[a-z]$/i.test(b.key)).toBe(true);
+      if (b.scope === 'single' && b.key === 'Escape') expect(b.id).toBe('back');
+      if (b.scope === 'cmd')
+        expect(['k', 'b'].includes(b.key) || !/^[a-z]$/i.test(b.key)).toBe(true);
     }
     expect(matchBinding(ev('k', { ctrlKey: true }), true)).toBeUndefined();
     expect(matchBinding(ev('k', { metaKey: true }), false)).toBeUndefined();
     expect(matchBinding(ev('j', { ctrlKey: true }), false)).toBeUndefined();
     expect(matchBinding(ev('k', { metaKey: true }), true)?.id).toBe('palette');
     expect(matchBinding(ev('j', { altKey: true }), false)).toBeUndefined();
-    expect(matchBinding(ev('Escape'), false)).toBeUndefined();
+    expect(matchBinding(ev('Escape'), false)?.id).toBe('back');
+    expect(matchBinding(ev('b', { metaKey: true }), true)?.id).toBe('rail');
   });
 
   it('keeps every single-key binding from firing while focus is in a field', () => {

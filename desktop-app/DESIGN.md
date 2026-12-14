@@ -341,6 +341,8 @@ zero.
 
 - **Shape:** gently rounded (0.375rem), 2rem minimum height, 0.25rem by 0.75rem padding, weight 500.
 - **Primary:** Signal Indigo fill with `on-accent` text. One per view or dialog.
+- **Placement (AISDLC-1607):** in every form, dialog and card with actions, the primary button is the
+  rightmost and Cancel sits left of it. The dialog test enumerates the app's dialogs.
 - **Secondary:** surface fill with a Control Edge border.
 - **Ghost:** no fill or border; for toolbar and row actions.
 - **Danger:** Danger Red fill; destructive actions only.
@@ -384,6 +386,15 @@ zero.
 - **Sidebar and menu column:** entries are full-width 2rem buttons with 0.375rem corners. Hover
   takes the Hover neutral; the selected entry takes the Selected tint, an indigo border and weight
   600. Column headings are uppercase Labels.
+
+### Project rail and back link
+
+- **Rail (AISDLC-1607):** inside a project the projects list is a 3.5rem rail: a Waiting tile with
+  its count in the waiting color, then a two-letter tile per project with its status dot. `»` or
+  Cmd+B shows the names; `« Collapse` hides them. The Waiting home shows the full list.
+- **Back link:** a reference to another item opens it in its own view, with `← <id> <title>` and an
+  `Esc` hint at the top. Esc or the link returns to the previous view with the same item open. One
+  step only; a menu entry or a project drops it. Views call `useNavigate()` from `src/nav.tsx`.
 
 ### Overlays
 
