@@ -29,12 +29,7 @@ references:
   - desktop-app/DESIGN.md
   - desktop-app/PRODUCT.md
 priority: high
-dispatchable: false
-blocked:
-  reason: >-
-    Waits on the planner's /impeccable shape session with the operator for the keyboard model
-    (scope item 3). The critique session is done (scope item 9). The planner removes this block
-    and sets dispatchable: true after the shape session.
+dispatchable: true
 ---
 
 ## Description
@@ -44,9 +39,9 @@ AISDLC-1602 (#3565, merged as 5c4647957) committed PRODUCT.md, DESIGN.md and the
 **Held (`dispatchable: false`) until two planner sessions with the operator are done:**
 
 1. `/impeccable critique desktop-app`: DONE 2026-12-13, score 21/40 (Acceptable); its findings are scope item 9.
-2. `/impeccable shape` for the keyboard model: the agreed model replaces the starting proposal in scope item 3.
+2. `/impeccable shape` for the keyboard model: DONE 2026-12-13; the agreed model is scope item 3.
 
-The planner releases the task (`dispatchable: true`) after both.
+Both sessions are done; the task is released (`dispatchable: true`).
 
 **Five-step review (requirements first).** *Question:* each finding was checked against PRODUCT.md and DESIGN.md, which the operator confirmed; findings that only restate taste were dropped, and the board's horizontal scroll was re-judged against the operator's window size (it fits at 1920 wide, so it drops from P1 to P2). *Delete:* unused tokens are removed rather than documented (item 8); short strings lose their bordered box (item 6). *Simplify:* one neutral badge replaces the per-view `?? 'waiting'` fallbacks; one detail pattern (open under the row, a toggle) replaces three. *Accelerate:* zoom and the stacking breakpoint use CSS pixels, so one breakpoint serves every zoom level. *Automate:* the contrast and literal-value tests already hold the tokens; this task adds a render check at three zoom levels.
 
@@ -58,7 +53,13 @@ The planner releases the task (`dispatchable: true`) after both.
    - Zoom: Cmd+= / Cmd+- / Cmd+0, also in the app menu with the keys shown; steps about 70% to 200%; the level persists across launches.
    - The board's stacking breakpoint is in CSS pixels, so a zoomed-in window (for example 175% on 1920) stacks the columns into groups (Failed and Held first) instead of scrolling sideways (finding 2: P2 at 1920 wide, but P1 below about 1600 CSS px, because at the 1200px minimum the Failed column is off screen; critique issue C5).
 2. **Status color is spent only on known states (findings 1, 7).** Add a neutral badge (Ink on the neutral hover tint, dot and word, no status hue) for a word `statusOf` does not map; remove `?? 'waiting'` at `DecisionsView.tsx:144`, `RfcsView.tsx:59`, `IssuesView.tsx:146`, `ControlViews.tsx:144`. Map RFC `Implemented`, `Signed Off`, `Approved` to Done; `draft` is no longer Waiting. Zero counts in the project list (`App.tsx:42-46`) render in Muted Ink with no tint.
-3. **Keyboard model (finding 3, P1).** Held for the `/impeccable shape` session (see `blocked.reason`); its result replaces this item. Starting proposal: one tab stop per pane with arrow keys inside, a key to move between panes, number keys 1-8 for the menu, shortcuts shown beside their targets. The critique (C3) adds: j/k and Enter on list rows, a "next waiting item" key, a `?` shortcut sheet, a skip link, and focus moving into a detail when it opens.
+3. **Keyboard model (finding 3, P1; critique C3).** Agreed in the planner's `/impeccable shape` session with the operator, 2026-12-13 (operator: "go with defaults"). "Cmd" is Cmd on macOS and Ctrl on Windows and Linux.
+   - **Panes and focus.** The panes are, in order: project list, menu, list (the view's rows), detail. Each is one Tab stop (roving focus: the stop is the last focused row of that pane, else its first); Shift+Tab goes back. Inside a pane, Up/Down and j/k move the row focus; Home/End go to the first/last row. Enter (or Space) opens the focused row; on a list row that opens its detail under the row and moves focus into the detail's first heading or control. Escape in a detail closes it and returns focus to its row; Escape elsewhere does nothing. A skip link ("Skip to content") is the first Tab stop of the window.
+   - **Single-key shortcuts** (active only when focus is NOT in a text field, a `contenteditable`, a select, or the session terminal of AISDLC-1566; in those they reach the field): `1`-`8` open the menu entries in `MENU_ENTRIES` order and move focus to the list; `j`/`k` as above; `n` jumps to the next waiting item across ALL projects, in the start pane's order (open decisions first, then failed, then held, oldest first within each), opening its project, view and detail, and wraps at the end with a short polite live-region message; `?` opens the shortcut sheet (a dialog: focus trapped, Escape closes, focus returns where it was).
+   - **Cmd shortcuts** (active everywhere, the terminal and text fields included): Cmd+1 to Cmd+9 open the project at that position in the project list; Cmd+= / Cmd+- / Cmd+0 zoom (scope item 1); Cmd+Escape leaves the session terminal and returns focus to the list pane (the rule is defined here; AISDLC-1566 wires its terminal to it). Nothing binds bare Escape, Ctrl+letter or Alt+letter globally, so the terminal and tmux keep them.
+   - **Visible shortcuts.** Each menu entry shows its key in Muted Ink after its label ("Decisions 1"); each project shows Cmd+n; the `?` sheet lists every binding, grouped Navigate / Views / Projects / Window, generated from the same table the handler uses (one source, so the sheet cannot drift); the native app menu lists the Cmd shortcuts; every bound element carries `aria-keyshortcuts`.
+   - **One binding table.** All bindings live in one module (key, scope, action, label); the handler, the sheet, the inline hints and `aria-keyshortcuts` read from it. A test fails on a duplicate key in one scope and on a single-key binding that fires while focus is in an `input`.
+   - **Out of scope here.** A "go to anything" palette (Cmd+K) is a separate follow-up task (operator, 2026-12-13); do not reserve Cmd+K for anything else.
 4. **Scroll regions reachable by keyboard (finding 4).** `tabindex="0"`, `role="region"` and `aria-label` on the card row, `CodeBlock` and the content pane.
 5. **Selection and details (findings 5, 6).** `ListRow selected` sets `aria-current` or `aria-pressed` and draws the indigo edge of a selected menu entry. RFCs, Memories and Knowledge open the detail under its row as Decisions does (`aria-expanded`), and every opener is a toggle. Focus moves to the first new row after "Load more".
 6. **Density (findings 8, 12).** `SafeText` keeps a bordered box only for multi-line documents; short strings are row text; drop the card around the decision detail. Menu entries put their text in an inner span with ellipsis and a `Tooltip`; paths wrap; a row's action has a fixed place at the end so the row stays 2rem.
@@ -78,7 +79,7 @@ The planner releases the task (`dispatchable: true`) after both.
 - [ ] #1 The default window is 1920x1080 with a 1200px minimum width; Cmd+= / Cmd+- / Cmd+0 zoom from about 70% to 200%, are shown in the app menu, and the level persists across launches.
 - [ ] #2 No view renders a status color for a word outside the `statusOf` map (unit test with an unknown word and with `Implemented`), and a zero count in the project list has no status tint.
 - [ ] #3 Every view renders without clipped text or horizontal scrolling at 70%, 100% and 200% zoom of a 1920x1080 window, and the board stacks into groups when the CSS width is below the breakpoint (render test).
-- [ ] #4 The keyboard model agreed in the shape session is implemented and its shortcuts are visible; every scroll region has a tab stop and a label.
+- [ ] #4 The keyboard model of scope item 3 is implemented from one binding table: from launch, a decision's detail is reachable with `1`, `j`, Enter (no Tab); `n` reaches the oldest open decision of another project; Escape returns focus to the row; no single-key shortcut fires while focus is in a text field; the `?` sheet, inline hints and `aria-keyshortcuts` list the same bindings (render tests); every scroll region has a tab stop and a label.
 - [ ] #5 Selected rows expose their state to assistive technology; RFC, memory and knowledge details open under their row as toggles; focus is kept after "Load more".
 - [ ] #6 Paged lists show "n of total"; a cut board column says it is cut; a change event keeps the pages already loaded.
 - [ ] #7 Every audit and critique finding is fixed or listed in the PR body with its reason; `/impeccable audit` re-run after the fixes is in the PR body with its score.
