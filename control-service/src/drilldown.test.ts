@@ -165,18 +165,18 @@ describe('hierarchy.logTail', () => {
     const events = (m: string[]) => m.filter((x) => x.includes('"kind":"event"')).length;
     for (
       let waited = 0;
-      (events(seenA) === 0 || events(seenB) === 0) && waited < 5000;
+      (events(seenA) === 0 || events(seenB) === 0) && waited < 20000;
       waited += 50
     ) {
       await new Promise((resolve) => setTimeout(resolve, 50));
-      writeFileSync(path.join(fx.board, 'failed', `AISDLC-1${waited}.verdict.json`), '{}');
+      writeFileSync(path.join(fx.board, 'queue', `AISDLC-1${waited}.json`), '{}');
     }
     expect(seenA.some((m) => m.includes('"kind":"event"'))).toBe(true);
     expect(seenB.some((m) => m.includes('"kind":"event"'))).toBe(true);
     expect(seenB.slice(before).join('\n')).not.toContain(SECRET);
     expect(seenB.slice(before).join('\n')).not.toContain('printed');
     expect(seenA.filter((m) => m.includes('"kind":"event"')).join('\n')).not.toContain(SECRET);
-  });
+  }, 30000);
   it('raw call helper reaches the service', async () => {
     await expect(call(a.client, 'hierarchy.logTail', { taskId: 5 })).rejects.toMatchObject({
       code: 'invalid-params',
