@@ -445,6 +445,10 @@ describe('IssuesView', () => {
     for (const c of ['Queued (1)', 'In flight (1)', 'Held (2)', 'Failed (1)', 'Done (9)'])
       expect(text(el)).toContain(c);
     expect(text(el)).toContain('AISDLC-1');
+    // Board items are closed on load; opening one is the person's act.
+    expect(text(el)).not.toContain('executor s1');
+    for (const id of ['AISDLC-1', 'AISDLC-2', 'AISDLC-5', 'AISDLC-7', 'AISDLC-8'])
+      await click(el, `Show ${id}`);
     expect(text(el)).toContain('held: waiting on AISDLC-9, waits on AISDLC-9');
     expect(text(el)).toContain('executor s1');
     expect(text(el)).toContain('outcome failed | notes: tests red');
@@ -473,6 +477,7 @@ describe('IssuesView', () => {
       }),
     );
     const el = await mount(<IssuesView api={s.api} project={P} />);
+    await click(el, 'Show AISDLC-3');
     expect(text(el)).toContain('held: not claimable');
     expect(text(el)).toContain('4 items.');
   });

@@ -49,8 +49,8 @@ export function useStacked(): boolean {
 }
 
 function ItemLine({ item }: { item: Item }) {
-  // A board item is short, so its line is open; the toggle hides it.
-  const [open, setOpen] = useState(true);
+  // Closed on load: only a detail the person opened takes focus.
+  const [open, setOpen] = useState(false);
   const bits: string[] = [];
   if (item.title) bits.push(item.title);
   if (item.executor) bits.push(`executor ${item.executor}`);

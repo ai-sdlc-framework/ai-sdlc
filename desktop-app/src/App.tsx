@@ -18,6 +18,7 @@ import { useWaiting, type WaitingItem } from './home/waiting.js';
 import {
   ariaKeys,
   keepsSingleKeys,
+  yieldsToScrollRegion,
   keyLabel,
   matchBinding,
   projectBinding,
@@ -289,6 +290,7 @@ export function App({
       if (!b) return;
       if (b.scope === 'single') {
         if (keepsSingleKeys(e.target)) return;
+        if (yieldsToScrollRegion(e.key, e.target)) return;
         if ((e.target as Element | null)?.closest?.('[role="dialog"], [role="menu"]')) return;
       }
       if (b.action.kind === 'zoom' && hasNativeMenu()) return;

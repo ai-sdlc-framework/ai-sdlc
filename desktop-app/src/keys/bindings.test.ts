@@ -7,6 +7,7 @@ import {
   keepsSingleKeys,
   keyLabel,
   matchBinding,
+  yieldsToScrollRegion,
   type Binding,
 } from './bindings.js';
 
@@ -80,5 +81,20 @@ describe('binding table', () => {
     expect(keyLabel(bindingById('row-next-down'))).toBe('Down');
     expect(ariaKeys(bindingById('row-next-j'))).toBe('j');
     expect(() => bindingById('nope')).toThrow();
+  });
+});
+
+describe('yieldsToScrollRegion', () => {
+  it('lets a focused scroll region keep the scroll keys', () => {
+    const region = document.createElement('div');
+    region.setAttribute('role', 'region');
+    region.tabIndex = 0;
+    const inner = document.createElement('span');
+    region.append(inner);
+    expect(yieldsToScrollRegion('ArrowDown', region)).toBe(true);
+    expect(yieldsToScrollRegion('End', inner)).toBe(true);
+    expect(yieldsToScrollRegion('j', region)).toBe(false);
+    expect(yieldsToScrollRegion('ArrowDown', document.createElement('button'))).toBe(false);
+    expect(yieldsToScrollRegion('ArrowDown', null)).toBe(false);
   });
 });

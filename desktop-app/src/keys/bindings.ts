@@ -165,6 +165,15 @@ export function keepsSingleKeys(target: EventTarget | null): boolean {
   return target.closest('[data-terminal]') !== null;
 }
 
+/** Keys a focused scroll region needs for itself (it is a tab stop so the keyboard can scroll it). */
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
+
+/** True when a scroll key is pressed on a keyboard-scrollable region, which must scroll, not move rows. */
+export function yieldsToScrollRegion(key: string, target: EventTarget | null): boolean {
+  if (!SCROLL_KEYS.has(key) || !(target instanceof Element)) return false;
+  return target.closest('[role="region"][tabindex="0"]') !== null;
+}
+
 /** The first pair of bindings sharing a key within one scope, or null. Used by a test. */
 export function duplicateKey(table: readonly Binding[] = BINDINGS): [Binding, Binding] | null {
   for (let i = 0; i < table.length; i++)
