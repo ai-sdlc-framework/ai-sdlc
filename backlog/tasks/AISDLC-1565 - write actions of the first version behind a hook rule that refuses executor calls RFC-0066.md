@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1565
 title: 'write actions of the first version, behind a hook rule that refuses executor calls (RFC-0066 phase 5)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
