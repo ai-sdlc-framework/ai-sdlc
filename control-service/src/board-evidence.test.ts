@@ -4,21 +4,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type ControlClient, type ControlEvent } from '@ai-sdlc/control-contract';
 import { open } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs, snapshot, type Fixture } from './__test-helpers/fixture.js';
+import { settle, untilEvent } from './__test-helpers/settle.js';
 import { startControlService, type ControlService } from './server.js';
 
 let fx: Fixture;
 let service: ControlService;
 let client: ControlClient;
 let close: () => void;
-const events: ControlEvent[] = [];
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(cond: () => boolean, ms = 5000): Promise<void> {
-  for (let waited = 0; !cond(); waited += 20) {
-    if (waited > ms) throw new Error('timed out');
-    await sleep(20);
-  }
-}
+const DEBOUNCE = 100;
 
 function put(sub: string, name: string, body: unknown, ageSeconds = 0): void {
   const file = path.join(fx.board, sub, name);
@@ -93,9 +87,9 @@ beforeAll(async () => {
     port: 0,
     tokenFile: fx.tokenFile,
     home: fx.home,
-    debounceMs: 100,
+    debounceMs: DEBOUNCE,
   });
-  const o = await open(service, { onEvent: (e) => events.push(e) });
+  const o = await open(service, { onEvent: () => undefined });
   close = () => o.ws.close();
   client = o.client;
   await client.connect();
@@ -261,12 +255,34 @@ describe('hierarchy.boardItems (AC2, AC3, AC6)', () => {
   });
 
   it('sends a change to the board directory as an event, and the list read after it shows it', async () => {
-    const before = events.length;
-    put('done', 'AISDLC-60.verdict.json', verdict('AISDLC-60'), -60);
-    await until(() => events.length > before);
-    expect(events.slice(before).some((e) => e.source === 'board')).toBe(true);
-    const r = await client.call('hierarchy.boardItems', { state: 'done', limit: 1 });
-    expect(r.items[0]!.taskId).toBe('AISDLC-60');
+    // A service of its own: an earlier test's late write cannot count as this test's event.
+    const own = createFixture();
+    const events: ControlEvent[] = [];
+    const svc = await startControlService({
+      projectRoot: own.root,
+      port: 0,
+      tokenFile: own.tokenFile,
+      home: own.home,
+      debounceMs: DEBOUNCE,
+    });
+    const o = await open(svc, { onEvent: (e) => events.push(e) });
+    try {
+      await o.client.connect();
+      await settle(() => events.length, DEBOUNCE);
+      events.length = 0;
+      const file = path.join(own.board, 'done', 'AISDLC-60.verdict.json');
+      mkdirSync(path.dirname(file), { recursive: true });
+      await untilEvent(
+        () => events.some((e) => e.source === 'board'),
+        () => writeFileSync(file, JSON.stringify(verdict('AISDLC-60'))),
+        DEBOUNCE,
+      );
+      const r = await o.client.call('hierarchy.boardItems', { state: 'done', limit: 1 });
+      expect(r.items[0]!.taskId).toBe('AISDLC-60');
+    } finally {
+      o.ws.close();
+      await svc.close();
+    }
   });
 
   it('writes no file for either call', async () => {

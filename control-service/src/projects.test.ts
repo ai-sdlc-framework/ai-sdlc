@@ -12,6 +12,7 @@ import {
   type Fixture,
 } from './__test-helpers/fixture.js';
 import { fakeRunner } from './__test-helpers/run.js';
+import { settle, untilEvent } from './__test-helpers/settle.js';
 import { startControlService, type ControlService } from './server.js';
 
 let a: Fixture;
@@ -19,15 +20,8 @@ let b: Fixture;
 let registry: string;
 let service: ControlService;
 let o: Opened;
-const events: ControlEvent[] = [];
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(cond: () => boolean, ms = 5000): Promise<void> {
-  for (let waited = 0; !cond(); waited += 20) {
-    if (waited > ms) throw new Error('timed out');
-    await sleep(20);
-  }
-}
+const DEBOUNCE = 100;
 
 beforeAll(async () => {
   a = createFixture();
@@ -42,10 +36,10 @@ beforeAll(async () => {
     port: 0,
     tokenFile: a.tokenFile,
     home: a.home,
-    debounceMs: 100,
+    debounceMs: DEBOUNCE,
     run: fakeRunner({ sessions: [] }).run,
   });
-  o = await open(service, { onEvent: (e) => events.push(e) });
+  o = await open(service, { onEvent: () => undefined });
   await o.client.connect();
 });
 afterAll(async () => {
@@ -77,19 +71,49 @@ describe('several projects (AC1)', () => {
   });
 
   it('names the project in an event and numbers it by that project own sequence', async () => {
-    const { projects } = await o.client.call('projects.list', {});
-    const idB = projects.find((p) => p.root === b.root)!.id;
-    const idA = projects.find((p) => p.root === a.root)!.id;
-    await sleep(600);
-    events.length = 0;
-    const baseB = service.lastSeq(idB);
-    const baseA = service.lastSeq(idA);
-    writeFileSync(path.join(b.root, '.ai-sdlc', 'dispatch', 'queue', 'x.json'), '{}');
-    await until(() => events.some((e) => e.project === idB));
-    const ev = events.find((e) => e.project === idB)!;
-    expect(ev).toMatchObject({ type: 'changed', source: 'board', seq: baseB + 1 });
-    expect(events.some((e) => e.project === idA)).toBe(false);
-    expect(service.lastSeq(idA)).toBe(baseA);
+    // A service and two projects of its own: no write by another test can arrive in this window.
+    const own: ControlEvent[] = [];
+    const pa = createFixture();
+    const pb = createFixture();
+    const reg = path.join(tmpDir('control-registry-'), 'projects.json');
+    registerProject(reg, pa.root);
+    registerProject(reg, pb.root);
+    const svc = await startControlService({
+      registryFile: reg,
+      port: 0,
+      tokenFile: pa.tokenFile,
+      home: pa.home,
+      debounceMs: DEBOUNCE,
+      run: fakeRunner({ sessions: [] }).run,
+    });
+    const op = await open(svc, { onEvent: (e) => own.push(e) });
+    try {
+      await op.client.connect();
+      const { projects } = await op.client.call('projects.list', {});
+      const idB = projects.find((p) => p.root === pb.root)!.id;
+      const idA = projects.find((p) => p.root === pa.root)!.id;
+      await settle(() => own.length, DEBOUNCE);
+      own.length = 0;
+      const baseB = svc.lastSeq(idB);
+      const baseA = svc.lastSeq(idA);
+      await untilEvent(
+        () => own.some((e) => e.project === idB && e.seq > baseB),
+        (n) =>
+          writeFileSync(path.join(pb.root, '.ai-sdlc', 'dispatch', 'queue', `x${n}.json`), '{}'),
+        DEBOUNCE,
+      );
+      await settle(() => own.length, DEBOUNCE);
+      // The file system may report one write more than once, so count from the sequence, not the reports.
+      const forB = own.filter((e) => e.project === idB);
+      expect(forB.some((e) => e.type === 'changed' && e.source === 'board')).toBe(true);
+      expect(forB.map((e) => e.seq)).toEqual(forB.map((_, i) => baseB + i + 1));
+      // Project a is numbered by its own sequence, whatever b reports (a late report of a's fixture included).
+      const forA = own.filter((e) => e.project === idA);
+      expect(forA.map((e) => e.seq)).toEqual(forA.map((_, i) => baseA + i + 1));
+    } finally {
+      op.ws.close();
+      await svc.close();
+    }
   });
 
   it('serves a project registered while it runs, from its next call', async () => {

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1624
 title: 'test(control-service): watcher and event tests wait for a condition instead of fixed sleeps'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
