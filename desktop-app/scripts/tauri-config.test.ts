@@ -49,6 +49,20 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(csp).not.toMatch(/'unsafe-eval'|\*(?!:)/);
   });
 
+  it('opens at 1920x1080, never narrower than 1200 px (AISDLC-1603)', () => {
+    const [win] = json('tauri.conf.json').app.windows;
+    expect(win.width).toBe(1920);
+    expect(win.height).toBe(1080);
+    expect(win.minWidth).toBe(1200);
+  });
+
+  it('the app menu carries the three zoom items with their keys, and the page owns the level', () => {
+    const lib = read('src/lib.rs');
+    for (const key of ['CmdOrCtrl+=', 'CmdOrCtrl+-', 'CmdOrCtrl+0']) expect(lib).toContain(key);
+    expect(lib).toContain('.on_menu_event');
+    expect(lib).toContain('ai-sdlc-zoom');
+  });
+
   it('the bundle is ad-hoc signed on macOS and configures no notarization (AISDLC-1590)', () => {
     const { bundle } = json('tauri.conf.json');
     expect(bundle.active).toBe(true);

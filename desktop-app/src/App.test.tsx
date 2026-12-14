@@ -43,14 +43,14 @@ describe('App', () => {
     const { el } = await mount(fake);
     await vi.waitFor(() =>
       expect(text(el.querySelector('[data-testid="counts-alpha"]') as HTMLElement)).toContain(
-        '1 waiting, 1 running, 1 failed',
+        '1 decision, 1 session, 1 failed',
       ),
     );
     fake.projects[0]!.decisions.push('open');
     await act(async () => {
       fake.emit('alpha', 'decisions');
     });
-    await vi.waitFor(() => expect(text(el)).toContain('2 waiting, 1 running, 1 failed'));
+    await vi.waitFor(() => expect(text(el)).toContain('2 decisions, 1 session, 1 failed'));
   });
 
   it('shows the eight menu entries of a selected project', async () => {
@@ -61,14 +61,18 @@ describe('App', () => {
     ];
     const { el } = await mount(fake);
     await vi.waitFor(() =>
-      expect(el.querySelector('[aria-label="Projects"] button')).not.toBeNull(),
+      expect(el.querySelector('[aria-label="Projects"] li:nth-child(2) > button')).not.toBeNull(),
     );
     expect(el.querySelector('nav')).toBeNull();
     expect(text(el)).toContain('(not available)');
     await act(async () => {
-      (el.querySelector('[aria-label="Projects"] button') as HTMLButtonElement).click();
+      (
+        el.querySelector('[aria-label="Projects"] li:nth-child(2) > button') as HTMLButtonElement
+      ).click();
     });
-    const entries = [...el.querySelectorAll('nav li button')].map((b) => b.textContent);
+    const entries = [...el.querySelectorAll('nav li button')].map(
+      (b) => b.firstElementChild?.textContent,
+    );
     expect(entries).toEqual([...MENU_ENTRIES]);
     expect(entries).toHaveLength(8);
     await act(async () => {
@@ -82,9 +86,11 @@ describe('App', () => {
     fake.projects = [{ id: 'alpha', decisions: [], sessions: [], failed: 0 }];
     const { el } = await mount(fake);
     await vi.waitFor(() =>
-      expect(el.querySelector('[aria-label="Projects"] button')).not.toBeNull(),
+      expect(el.querySelector('[aria-label="Projects"] li:nth-child(2) > button')).not.toBeNull(),
     );
-    const projectButton = el.querySelector('[aria-label="Projects"] button') as HTMLButtonElement;
+    const projectButton = el.querySelector(
+      '[aria-label="Projects"] li:nth-child(2) > button',
+    ) as HTMLButtonElement;
     await act(async () => {
       projectButton.click();
     });
@@ -96,7 +102,7 @@ describe('App', () => {
       const current = [...el.querySelectorAll('nav li button')].filter((b) =>
         b.hasAttribute('aria-current'),
       );
-      expect(current.map((b) => b.textContent)).toEqual([name]);
+      expect(current.map((b) => b.firstElementChild?.textContent)).toEqual([name]);
       expect(current[0]!.getAttribute('aria-current')).toBe('page');
       expect(el.querySelector('section h2')?.textContent).toBe(name);
     }

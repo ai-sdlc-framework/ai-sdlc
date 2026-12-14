@@ -59,8 +59,9 @@ describe('every view uses the design system (no browser-default look)', () => {
       await vi.waitFor(() => expect(el.textContent).toContain('window on the local'));
     },
     Issues: async (el) => {
+      await click(buttonNamed(el, 'Backlog tasks by state'));
       await click(buttonNamed(el, 'completed'));
-      await vi.waitFor(() => expect(el.textContent).toContain('Board'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Backlog tasks by state'));
     },
     Knowledge: async (el) => {
       const input = el.querySelector('input')!;
@@ -95,8 +96,8 @@ describe('every view uses the design system (no browser-default look)', () => {
   const loaded: Record<MenuEntry, string> = {
     Decisions: 'Who decides a dependency limit',
     'RFCs and features': 'Local control service',
-    Issues: 'Write actions',
-    Knowledge: 'Search to find entries.',
+    Issues: 'AISDLC-1590',
+    Knowledge: 'press Enter to find entries',
     Memories: 'Pattern C routing races',
     Sessions: 'ai-sdlc-executor-1',
     Worktrees: 'aisdlc-1600',
@@ -119,7 +120,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     await vi.waitFor(() => expect(el.textContent).toContain('Who decides a dependency limit'));
     expect(unstyled(el)).toEqual([]);
     expect(el.querySelector('[data-state="connected"]')).not.toBeNull();
-    expect(el.querySelector('[aria-current="page"]')?.textContent).toBe('Decisions');
+    expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Decisions');
     expect(
       el.querySelector('[data-testid="counts-ai-sdlc"] [data-status="waiting"]'),
     ).not.toBeNull();

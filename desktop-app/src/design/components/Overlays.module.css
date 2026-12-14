@@ -12,6 +12,9 @@
   z-index: var(--z-popover);
   width: min(var(--size-dialog), 100%);
   padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  max-height: var(--size-dialog-height);
   transform: translate(-50%, -50%);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -31,23 +34,15 @@
   color: var(--color-text-muted);
 }
 
+.dialogBody {
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .dialogActions {
   display: flex;
   justify-content: flex-end;
   margin-top: var(--space-4);
-}
-
-.close {
-  min-height: var(--size-control);
-  padding: var(--space-1) var(--space-3);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.close:hover {
-  background: var(--color-surface-hover);
 }
 
 .tooltip {

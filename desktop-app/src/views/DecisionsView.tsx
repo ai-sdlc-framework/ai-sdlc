@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import {
   Button,
-  Card,
   EmptyState,
   ErrorState,
+  KeyValueList,
   List,
   ListRow,
   RowId,
+  RowMeta,
+  StateBadge,
   StatusBadge,
-  statusOf,
 } from '../design/index.js';
+import { ageOf } from '../age.js';
+import { CopyCommand } from './CopyCommand.js';
 import { SafeText } from './SafeText.js';
 import {
   LoadedBody,
@@ -22,46 +25,100 @@ import {
 } from './use-view.js';
 
 type Rec = Record<string, unknown>;
-const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
-const rec = (v: unknown): Rec => (typeof v === 'object' && v !== null ? (v as Rec) : {});
+export const str = (v: unknown): string | null =>
+  typeof v === 'string' && v.length > 0 ? v : null;
+export const rec = (v: unknown): Rec => (typeof v === 'object' && v !== null ? (v as Rec) : {});
 
-function Evidence({ api, project, id }: ViewProps & { id: string }) {
-  const loaded = useLoaded(
+/** When a decision was opened; the record keeps it in one of a few places. */
+export function openedAt(decision: {
+  metadata?: unknown;
+  spec?: unknown;
+  status?: unknown;
+}): string | undefined {
+  const m = rec(decision.metadata);
+  const s = rec(decision.status);
+  return (
+    str(m.createdAt) ??
+    str(m.creationTimestamp) ??
+    str(s.openedAt) ??
+    str(rec(decision.spec).createdAt) ??
+    undefined
+  );
+}
+
+/** A claim's source as `file:line` plus its quote; any other shape as `key: value` pairs. */
+export function sourceParts(source: unknown): { where: string; quote: string | null } {
+  if (source === null || source === undefined) return { where: 'none', quote: null };
+  if (typeof source === 'string') return { where: source, quote: null };
+  const o = rec(source);
+  const file = str(o.file) ?? str(o.path) ?? str(o.url);
+  const line = typeof o.line === 'number' || str(o.line) ? String(o.line) : null;
+  const quote = str(o.quote) ?? str(o.text) ?? str(o.excerpt);
+  if (file) return { where: line ? `${file}:${line}` : file, quote };
+  const pairs = Object.entries(o)
+    .map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
+    .join(', ');
+  return { where: pairs || 'none', quote };
+}
+
+type Ev = ReturnType<typeof useEvidence>;
+
+function useEvidence({ api, project, id }: ViewProps & { id: string }) {
+  return useLoaded(
     () => api.call('decisions.evidence', { decisionId: id }, project),
     [api, project, id],
   );
+}
+
+function Verdict({ ev }: { ev: Ev }) {
+  if (ev.kind !== 'ready') return <RowMeta>reading</RowMeta>;
+  const v = ev.value;
+  if (v.status === 'ledger')
+    return v.ok ? (
+      <StatusBadge status="done">passed</StatusBadge>
+    ) : (
+      <StatusBadge status="failed">failed</StatusBadge>
+    );
+  if (v.status === 'malformed') return <StatusBadge status="failed">malformed</StatusBadge>;
+  return <StateBadge word="no ledger" />;
+}
+
+function Evidence({ id, ev }: { id: string; ev: Ev }) {
   return (
-    <LoadedBody loaded={loaded} what={`the evidence of ${id}`}>
-      {(ev) => {
-        if (ev.status === 'no-ledger')
+    <LoadedBody loaded={ev} what={`the evidence of ${id}`}>
+      {(v) => {
+        if (v.status === 'no-ledger')
           return <EmptyState>No evidence ledger is recorded.</EmptyState>;
-        if (ev.status === 'malformed') {
+        if (v.status === 'malformed') {
           return (
             <ErrorState>
-              The evidence ledger of {id} is malformed: {ev.message}
+              The evidence ledger of {id} is malformed: {v.message}
             </ErrorState>
           );
         }
         return (
           <div>
             <p data-testid={`evidence-result-${id}`}>
-              Evidence check: {ev.ok ? 'passed' : 'failed'}
-              {ev.researchedBy ? `, researched by ${ev.researchedBy}` : ''}
+              Evidence check: {v.ok ? 'passed' : 'failed'}
+              {v.researchedBy ? `, researched by ${v.researchedBy}` : ''}
             </p>
             <List aria-label={`Evidence ledger of ${id}`}>
-              {ev.claims.map((c) => (
-                <ListRow
-                  key={c.id}
-                  detail={
-                    <>
-                      <SafeText text={`Source: ${sourceText(c.source)}`} />
-                      {c.failure && <SafeText text={`Failure: ${c.failure}`} />}
-                    </>
-                  }
-                >
-                  [{c.id}] {c.kind || 'entry'} ({c.result}): {c.claim}
-                </ListRow>
-              ))}
+              {v.claims.map((c) => {
+                const src = sourceParts(c.source);
+                return (
+                  <ListRow key={c.id}>
+                    <RowId>{c.id}</RowId>
+                    <span>
+                      {c.kind || 'entry'} ({c.result}): {c.claim}
+                    </span>
+                    <RowMeta>
+                      <code>{src.where}</code>
+                    </RowMeta>
+                    {src.quote && <SafeText text={`"${src.quote}"`} />}
+                    {c.failure && <SafeText text={`Failure: ${c.failure}`} />}
+                  </ListRow>
+                );
+              })}
             </List>
           </div>
         );
@@ -70,16 +127,12 @@ function Evidence({ api, project, id }: ViewProps & { id: string }) {
   );
 }
 
-function sourceText(source: unknown): string {
-  if (source === null || source === undefined) return 'none';
-  return typeof source === 'string' ? source : JSON.stringify(source);
-}
-
 function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
   const loaded = useLoaded(
     () => api.call('decisions.show', { decisionId: id }, project),
     [api, project, id],
   );
+  const ev = useEvidence({ api, project, id });
   return (
     <LoadedBody loaded={loaded} what={`decision ${id}`}>
       {(shown) => {
@@ -87,27 +140,62 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
         const spec = rec(shown.decision.spec);
         const status = rec(shown.decision.status);
         const tier = str(status.escalationTier) ?? str(rec(spec.escalation).route);
+        const opened = openedAt(shown.decision);
+        const age = ageOf(opened);
         return (
-          <Card>
-            {str(spec.body) && <SafeText text={str(spec.body)!} />}
-            <p data-testid={`tier-${id}`}>Routing tier: {tier ?? 'not routed'}</p>
-            <h4>Options</h4>
+          <div>
+            <KeyValueList
+              aria-label={`Summary of ${id}`}
+              items={[
+                { key: 'evidence', label: 'Evidence', value: <Verdict ev={ev} /> },
+                {
+                  key: 'tier',
+                  label: 'Routing tier',
+                  value: <span data-testid={`tier-${id}`}>{tier ?? 'not routed'}</span>,
+                },
+                {
+                  key: 'age',
+                  label: 'Opened',
+                  value: (
+                    <span data-testid={`age-${id}`}>
+                      {opened ? `${opened}${age ? ` (${age} ago)` : ''}` : 'not recorded'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'recommended',
+                  label: 'Recommended',
+                  value: shown.recommendedOptionId ? (
+                    <RowId>{shown.recommendedOptionId}</RowId>
+                  ) : (
+                    'none'
+                  ),
+                },
+              ]}
+            />
+            {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} />}
+            <h3>Options</h3>
             <List aria-label={`Options of ${id}`}>
               {shown.options.map((o, i) => {
                 const oid = str(rec(o).id) ?? String(i);
                 const recommended = oid === shown.recommendedOptionId;
                 return (
-                  <ListRow key={oid} detail={<SafeText text={str(rec(o).description) ?? ''} />}>
-                    <RowId>{oid}</RowId>
-                    {recommended && <em> (recommended)</em>}
-                    {status.answeredOptionId === oid && <em> (answered)</em>}
+                  <ListRow key={oid} data-recommended={recommended}>
+                    <RowMeta>{String.fromCharCode(97 + (i % 26))}</RowMeta>
+                    <RowId>{recommended ? <strong>{oid}</strong> : oid}</RowId>
+                    <SafeText text={str(rec(o).description) ?? ''} />
+                    {recommended && <em>(recommended)</em>}
+                    {status.answeredOptionId === oid && <em>(answered)</em>}
                   </ListRow>
                 );
               })}
             </List>
-            <h4>Evidence ledger</h4>
-            <Evidence api={api} project={project} id={id} />
-          </Card>
+            <h3>Answer</h3>
+            <p>Answer from a terminal until the answer form is built:</p>
+            <CopyCommand command={`cli-decisions answer ${id}`} />
+            <h3>Evidence ledger</h3>
+            <Evidence id={id} ev={ev} />
+          </div>
         );
       }}
     </LoadedBody>
@@ -117,45 +205,65 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
 export function DecisionsView(props: ViewProps) {
   const { api, project } = props;
   const version = useRefreshOn(api, project, ['decisions']);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(props.focusId ?? null);
   const paged = usePaged(
     async (cursor) => {
       const r = await api.call('decisions.list', { cursor, limit: PAGE_SIZE }, project);
       return { items: r.items, next: r.nextCursor, total: r.total };
     },
-    [api, project, version],
+    [api, project],
+    version,
   );
   return (
     <PagedBody paged={paged} what="decisions" empty="There are no decisions.">
       {(items) => {
         const isOpen = (d: (typeof items)[number]) => d.status.lifecycle === 'open';
-        const ordered = [...items.filter(isOpen), ...items.filter((d) => !isOpen(d))];
+        const groups = [
+          { name: 'Open', items: items.filter(isOpen) },
+          { name: 'Answered', items: items.filter((d) => !isOpen(d)) },
+        ];
         return (
-          <List aria-label="Decisions">
-            {ordered.map((d) => {
-              const id = d.metadata.id;
-              return (
-                <ListRow
-                  key={id}
-                  data-lifecycle={d.status.lifecycle}
-                  detail={open === id && <DecisionDetail api={api} project={project} id={id} />}
-                >
-                  <RowId>{id}</RowId>
-                  <StatusBadge status={statusOf(d.status.lifecycle) ?? 'waiting'}>
-                    {d.status.lifecycle}
-                  </StatusBadge>
-                  <span>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
-                  <Button
-                    variant="ghost"
-                    aria-expanded={open === id}
-                    onClick={() => setOpen(open === id ? null : id)}
-                  >
-                    {open === id ? 'Hide' : 'Show'} {id}
-                  </Button>
-                </ListRow>
-              );
-            })}
-          </List>
+          <>
+            {groups.map((g) => (
+              <section key={g.name} aria-label={`${g.name} decisions`}>
+                <h3>
+                  {g.name} ({g.items.length})
+                </h3>
+                {g.items.length === 0 ? (
+                  <EmptyState>None.</EmptyState>
+                ) : (
+                  <List aria-label={`${g.name} decisions list`}>
+                    {g.items.map((d) => {
+                      const id = d.metadata.id;
+                      const age = ageOf(openedAt(d));
+                      return (
+                        <ListRow
+                          key={id}
+                          data-lifecycle={d.status.lifecycle}
+                          detail={
+                            open === id && <DecisionDetail api={api} project={project} id={id} />
+                          }
+                        >
+                          <RowId>{id}</RowId>
+                          <StateBadge word={d.status.lifecycle} />
+                          <span>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
+                          {age && <RowMeta>{age}</RowMeta>}
+                          <Button
+                            variant="ghost"
+                            data-nav
+                            aria-expanded={open === id}
+                            onClick={() => setOpen(open === id ? null : id)}
+                          >
+                            {open === id ? 'Hide' : 'Show'} {id}
+                          </Button>
+                        </ListRow>
+                      );
+                    })}
+                  </List>
+                )}
+              </section>
+            ))}
+          </>
         );
       }}
     </PagedBody>

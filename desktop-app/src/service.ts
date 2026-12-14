@@ -77,6 +77,28 @@ async function pages<T>(
   return all;
 }
 
+/** A call that has not answered after this long fails, so a view never loads forever. */
+export const CALL_TIMEOUT_MS = 30_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`${what} did not answer within ${ms / 1000} s.`)),
+      ms,
+    );
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
 type Part = keyof Counts;
 
 /** What a view needs of the service: a call and the change events. Nothing else reaches it. */
@@ -243,7 +265,7 @@ export function createServiceStore(deps: ServiceDeps) {
         project: string,
       ): Promise<CallResponse<N>> {
         if (client === null) return Promise.reject(new Error('Not connected to the service.'));
-        return client.call(name, params, project);
+        return withTimeout(client.call(name, params, project), CALL_TIMEOUT_MS, name);
       },
       subscribeEvents(listener: (event: ControlEvent) => void): () => void {
         eventListeners.add(listener);

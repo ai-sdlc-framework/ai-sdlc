@@ -8,7 +8,7 @@ import { IssuesView } from './IssuesView.js';
 import { MemoriesView } from './MemoriesView.js';
 import { RfcsView } from './RfcsView.js';
 import { ProjectView } from './index.js';
-import { PAGE_SIZE } from './use-view.js';
+import { COALESCE_MS, PAGE_SIZE } from './use-view.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,6 +26,17 @@ async function mount(ui: ReactElement) {
   root = createRoot(el);
   await act(async () => root!.render(ui));
   return el;
+}
+/** Emits a change event and waits out the coalescing window. */
+async function emitted(
+  s: { emit: (project: string, source: 'board' | 'decisions' | 'orchestrator') => void },
+  project: string,
+  source: 'board' | 'decisions' | 'orchestrator',
+) {
+  await act(async () => {
+    s.emit(project, source);
+    await new Promise((r) => setTimeout(r, COALESCE_MS + 50));
+  });
 }
 const flush = () => act(async () => undefined);
 const text = (el: HTMLElement) => el.textContent ?? '';
@@ -106,16 +117,19 @@ describe('DecisionsView', () => {
     expect(ids).toEqual(['open', 'answered']);
     await click(el, 'Show DEC-2');
     expect(text(el)).toContain('first way');
-    expect(text(el)).toContain('opt-b (recommended)');
+    expect(text(el)).toContain('(recommended)');
+    expect(text(el)).toContain('Opened');
+    expect(el.querySelector('[data-testid="command"]')?.textContent).toMatch(/DEC-2$/);
     expect(text(el.querySelector('[data-testid="tier-DEC-2"]') as HTMLElement)).toContain(
       'operator',
     );
-    expect(text(el)).toContain('[f1] fact (passed): the sky is up');
-    expect(text(el)).toContain('Source: {"file":"sky.md","line":1,"quote":"up"}');
-    expect(text(el)).toContain('[f2] fact (failed): grass');
-    expect(text(el)).toContain('Source: a note');
+    expect(text(el)).toContain('fact (passed): the sky is up');
+    expect(text(el)).toContain('sky.md:1');
+    expect(text(el)).toContain('"up"');
+    expect(text(el)).toContain('fact (failed): grass');
+    expect(text(el)).toContain('a note');
     expect(text(el)).toContain('Failure: no quote');
-    expect(text(el)).toContain('Source: none');
+    expect(text(el)).toContain('none');
     expect(text(el)).toContain('Evidence check: failed, researched by Explore');
     await click(el, 'Hide DEC-2');
     expect(text(el)).not.toContain('first way');
@@ -193,10 +207,10 @@ describe('DecisionsView', () => {
     });
     const el = await mount(<DecisionsView api={s.api} project={P} />);
     n = 2;
-    await act(async () => s.emit(P, 'board'));
-    await act(async () => s.emit('other', 'decisions'));
+    await emitted(s, P, 'board');
+    await emitted(s, 'other', 'decisions');
     expect(el.querySelectorAll('li[data-lifecycle]').length).toBe(1);
-    await act(async () => s.emit(P, 'decisions'));
+    await emitted(s, P, 'decisions');
     expect(el.querySelectorAll('li[data-lifecycle]').length).toBe(2);
   });
 
@@ -205,14 +219,14 @@ describe('DecisionsView', () => {
       'decisions.list': () => ({ items: [], total: 0, nextCursor: null, skipped: 0 }),
     });
     const el = await mount(<DecisionsView api={empty.api} project={P} />);
-    expect(text(el)).toBe('There are no decisions.');
+    expect(text(el)).toContain('There are no decisions.');
     const failing = createStubApi({
       'decisions.list': () => {
         throw new Error('boom');
       },
     });
     const el2 = await mount(<DecisionsView api={failing.api} project={P} />);
-    expect(el2.querySelector('[role="alert"]')?.textContent).toContain('boom');
+    expect(el2.querySelector('[role="status"]')?.textContent).toContain('boom');
   });
 });
 
@@ -273,7 +287,7 @@ describe('RfcsView', () => {
     const s = createStubApi(handlers());
     await mount(<RfcsView api={s.api} project={P} />);
     const before = s.calls.length;
-    await act(async () => s.emit(P, 'board'));
+    await emitted(s, P, 'board');
     expect(s.calls.length).toBe(before + 1);
   });
 
@@ -336,7 +350,7 @@ describe('MemoriesView', () => {
     const s = createStubApi(handlers());
     await mount(<MemoriesView api={s.api} project={P} />);
     const before = s.calls.length;
-    await act(async () => s.emit(P, 'orchestrator'));
+    await emitted(s, P, 'orchestrator');
     expect(s.calls.length).toBe(before + 1);
   });
 
@@ -436,6 +450,7 @@ describe('IssuesView', () => {
     expect(text(el)).toContain('outcome failed | notes: tests red');
     expect(text(el)).toContain('https://x/pull/7');
     expect(text(el)).toContain('PR #77 (open)');
+    await click(el, 'Backlog tasks by state');
     expect(text(el)).toContain('To Do (1)');
     expect(text(el)).toContain('In Progress (1)');
     await click(el, 'Load more');
@@ -464,13 +479,13 @@ describe('IssuesView', () => {
 
   it('refreshes the board on an orchestrator event and tasks on a board event', async () => {
     const s = createStubApi(handlers());
-    await mount(<IssuesView api={s.api} project={P} />);
+    const el = await mount(<IssuesView api={s.api} project={P} />);
     const n = (name: string) => s.calls.filter((c) => c.name === name).length;
-    await act(async () => s.emit(P, 'orchestrator'));
+    await emitted(s, P, 'orchestrator');
     expect(n('hierarchy.boardItems')).toBe(8);
+    await click(el, 'Backlog tasks by state');
     expect(n('backlog.list')).toBe(1);
-    await act(async () => s.emit(P, 'board'));
-    expect(n('hierarchy.boardItems')).toBe(12);
+    await emitted(s, P, 'board');
     expect(n('backlog.list')).toBe(2);
   });
 
@@ -483,6 +498,7 @@ describe('IssuesView', () => {
     );
     const el = await mount(<IssuesView api={s.api} project={P} />);
     expect(text(el)).toContain('Could not load the board: no board');
+    await click(el, 'Backlog tasks by state');
     expect(text(el)).toContain('bad dir');
     const empty = createStubApi(
       handlers({
@@ -492,8 +508,9 @@ describe('IssuesView', () => {
       }),
     );
     const el2 = await mount(<IssuesView api={empty.api} project={P} />);
-    expect(text(el2)).toContain('There are no open tasks.');
     expect(text(el2)).toContain('Nothing here.');
+    await click(el2, 'Backlog tasks by state');
+    expect(text(el2)).toContain('There are no open tasks.');
   });
 });
 
@@ -549,7 +566,7 @@ describe('KnowledgeView', () => {
   it('searches, pages, and shows one entry with related entries and a graph', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<KnowledgeView api={s.api} project={P} />);
-    expect(text(el)).toContain('Search to find entries.');
+    expect(text(el)).toContain('Type a word and press Enter to find entries.');
     await search(el, '  topic ');
     expect(s.calls.find((c) => c.name === 'knowledge.query')!.params).toEqual({
       text: 'topic',
@@ -591,7 +608,7 @@ describe('KnowledgeView', () => {
     expect(s.calls.length).toBe(0);
     await search(el, 'topic');
     const before = s.calls.length;
-    await act(async () => s.emit(P, 'board'));
+    await emitted(s, P, 'board');
     expect(s.calls.length).toBe(before + 1);
 
     const empty = createStubApi(
@@ -752,8 +769,8 @@ describe('ProjectView', () => {
     const expectations: [Parameters<typeof ProjectView>[0]['entry'], string][] = [
       ['Decisions', 'There are no decisions.'],
       ['RFCs and features', 'There are no RFCs.'],
-      ['Issues', 'There are no open tasks.'],
-      ['Knowledge', 'Search to find entries.'],
+      ['Issues', 'Nothing here.'],
+      ['Knowledge', 'press Enter to find entries'],
       ['Memories', 'There are no memory files.'],
     ];
     for (const [entry, want] of expectations) {

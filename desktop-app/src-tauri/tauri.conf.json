@@ -14,8 +14,9 @@
     "windows": [
       {
         "title": "AI-SDLC",
-        "width": 1100,
-        "height": 760
+        "width": 1920,
+        "height": 1080,
+        "minWidth": 1200
       }
     ],
     "security": {

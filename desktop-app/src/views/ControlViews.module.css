@@ -1,0 +1,9 @@
+.path {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.branch {
+  overflow-wrap: anywhere;
+}

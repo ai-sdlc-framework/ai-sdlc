@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import { useEffect, useState, type HTMLAttributes } from 'react';
 import { cx } from './cx.js';
 import styles from './States.module.css';
 
@@ -7,16 +7,25 @@ export function EmptyState({ className, ...rest }: HTMLAttributes<HTMLParagraphE
   return <p className={cx(styles.state, styles.empty, className)} {...rest} />;
 }
 
-/** Work in progress; announced politely. */
+/** Work that takes longer than this shows how long it has been going. */
+export const SLOW_AFTER_S = 3;
+
+/** Work in progress; announced politely. After a few seconds it shows the elapsed time. */
 export function LoadingState({
   className,
   children,
   ...rest
 }: HTMLAttributes<HTMLParagraphElement>) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
   return (
     <p role="status" className={cx(styles.state, className)} {...rest}>
       <span className={styles.spinner} aria-hidden="true" />
       {children}
+      {seconds >= SLOW_AFTER_S && <span data-testid="elapsed"> {seconds} s</span>}
     </p>
   );
 }

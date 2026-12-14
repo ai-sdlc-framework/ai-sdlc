@@ -11,8 +11,19 @@
   color: var(--color-text);
   text-align: left;
   white-space: nowrap;
+}
+
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.hint {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
 }
 
 .item:hover {
@@ -22,6 +33,6 @@
 .selected,
 .selected:hover {
   background: var(--color-surface-selected);
-  border-color: var(--color-accent);
+  box-shadow: inset var(--focus-ring-width) 0 0 var(--color-accent);
   font-weight: var(--font-weight-semibold);
 }

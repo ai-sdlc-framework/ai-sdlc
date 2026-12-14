@@ -16,12 +16,18 @@
   border-bottom: 0;
 }
 
-.row:hover {
+.row:has(> .head > button:only-child):hover {
   background: var(--color-surface-hover);
 }
 
-.selected {
+.selected,
+.selected:hover {
   background: var(--color-surface-selected);
+  box-shadow: inset var(--focus-ring-width) 0 0 var(--color-accent);
+}
+
+.detail {
+  padding-block: var(--space-2);
 }
 
 .head {
@@ -30,6 +36,10 @@
   align-items: center;
   gap: var(--space-2);
   min-height: var(--size-row);
+}
+
+.head > button:last-child:not(:only-child) {
+  margin-inline-start: auto;
 }
 
 .id {
@@ -64,8 +74,4 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-caps);
   text-transform: uppercase;
-}
-
-.table tbody tr:hover {
-  background: var(--color-surface-hover);
 }

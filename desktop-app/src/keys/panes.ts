@@ -1,0 +1,80 @@
+import { useEffect } from 'react';
+
+/**
+ * The four panes, in Tab order: project list, menu, list, detail. A pane is an element with
+ * `data-pane`; its rows carry `data-nav`. Each pane is one Tab stop: the row focused last, else
+ * its first row (roving tabindex). Up/Down, j/k, Home and End move between the rows of a pane.
+ */
+export const PANES = ['projects', 'menu', 'list', 'detail'] as const;
+export type PaneName = (typeof PANES)[number];
+
+const stops = new WeakMap<Element, Element>();
+
+/** The rows of one pane; rows of a pane nested inside it (a detail under a row) are not its own. */
+export function navItems(pane: Element): HTMLElement[] {
+  return [...pane.querySelectorAll<HTMLElement>('[data-nav]')].filter(
+    (el) => el.closest('[data-pane]') === pane && !el.hasAttribute('disabled'),
+  );
+}
+
+export function paneOf(el: Element | null): HTMLElement | null {
+  return el?.closest<HTMLElement>('[data-pane]') ?? null;
+}
+
+/** Gives every pane exactly one row with tabindex 0. */
+export function syncTabStops(root: ParentNode = document): void {
+  for (const pane of root.querySelectorAll<HTMLElement>('[data-pane]')) {
+    const items = navItems(pane);
+    if (items.length === 0) continue;
+    const kept = stops.get(pane);
+    const stop = kept && items.includes(kept as HTMLElement) ? kept : items[0]!;
+    for (const item of items) item.tabIndex = item === stop ? 0 : -1;
+  }
+}
+
+/** Moves focus between the rows of the pane that holds focus; from the pane itself, to a row. */
+export function moveRow(to: 'next' | 'prev' | 'first' | 'last', from = document.activeElement) {
+  const pane = paneOf(from);
+  if (!pane) return false;
+  const items = navItems(pane);
+  if (items.length === 0) return false;
+  const at = from ? items.indexOf(from as HTMLElement) : -1;
+  let next: number;
+  if (to === 'first') next = 0;
+  else if (to === 'last') next = items.length - 1;
+  else if (at < 0) next = to === 'next' ? 0 : items.length - 1;
+  else next = Math.min(items.length - 1, Math.max(0, at + (to === 'next' ? 1 : -1)));
+  items[next]!.focus();
+  return true;
+}
+
+/** Focuses a pane as a whole, so the next j or Down lands on its first row. */
+export function focusPane(name: PaneName): boolean {
+  const pane = document.querySelector<HTMLElement>(`[data-pane="${name}"]`);
+  if (!pane) return false;
+  pane.focus();
+  return true;
+}
+
+/** Installs the roving focus for the whole document. */
+export function useRovingFocus(): void {
+  useEffect(() => {
+    syncTabStops();
+    const mo = new MutationObserver(() => syncTabStops());
+    mo.observe(document.body, { childList: true, subtree: true });
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target;
+      if (!(el instanceof HTMLElement) || !el.hasAttribute('data-nav')) return;
+      const pane = paneOf(el);
+      if (pane) {
+        stops.set(pane, el);
+        syncTabStops(pane.parentElement ?? document);
+      }
+    };
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      mo.disconnect();
+      document.removeEventListener('focusin', onFocus);
+    };
+  }, []);
+}

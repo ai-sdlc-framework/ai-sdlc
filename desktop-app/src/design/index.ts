@@ -1,5 +1,11 @@
 export { Button, ButtonGroup, type ButtonProps, type ButtonVariant } from './components/Button.js';
-export { StatusBadge, STATUSES, statusOf, type Status } from './components/StatusBadge.js';
+export {
+  StateBadge,
+  StatusBadge,
+  STATUSES,
+  statusOf,
+  type Status,
+} from './components/StatusBadge.js';
 export { MenuItem, type MenuItemProps } from './components/MenuItem.js';
 export {
   AppShell,
