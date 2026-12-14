@@ -2,6 +2,7 @@ import {
   UnsupportedContractError,
   createControlClient,
   majorOf,
+  writeCallNames,
   type ControlClient,
   type CallName,
   type CallRequest,
@@ -79,6 +80,8 @@ async function pages<T>(
 
 /** A call that has not answered after this long fails, so a view never loads forever. */
 export const CALL_TIMEOUT_MS = 30_000;
+/** A write may start or stop sessions, which waits for tmux; it gets more time than a read. */
+export const WRITE_CALL_TIMEOUT_MS = 300_000;
 
 function withTimeout<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -265,7 +268,10 @@ export function createServiceStore(deps: ServiceDeps) {
         project: string,
       ): Promise<CallResponse<N>> {
         if (client === null) return Promise.reject(new Error('Not connected to the service.'));
-        return withTimeout(client.call(name, params, project), CALL_TIMEOUT_MS, name);
+        const ms = (writeCallNames as readonly string[]).includes(name)
+          ? WRITE_CALL_TIMEOUT_MS
+          : CALL_TIMEOUT_MS;
+        return withTimeout(client.call(name, params, project), ms, name);
       },
       subscribeEvents(listener: (event: ControlEvent) => void): () => void {
         eventListeners.add(listener);

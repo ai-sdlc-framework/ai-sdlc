@@ -22,6 +22,11 @@ export function Dialog(props: {
   container?: HTMLElement | null;
   /** Called as the dialog closes, to place focus; without a trigger Radix places it nowhere. */
   onCloseAutoFocus?: (event: Event) => void;
+  /**
+   * The buttons of the dialog, replacing the default Close. The primary action goes last, so it
+   * is the rightmost, with Cancel to its left.
+   */
+  actions?: ReactNode;
 }) {
   return (
     <RadixDialog.Root open={props.open} onOpenChange={props.onOpenChange}>
@@ -35,9 +40,11 @@ export function Dialog(props: {
           </RadixDialog.Description>
           <div className={styles.dialogBody}>{props.children}</div>
           <div className={styles.dialogActions}>
-            <RadixDialog.Close asChild>
-              <Button>Close</Button>
-            </RadixDialog.Close>
+            {props.actions ?? (
+              <RadixDialog.Close asChild>
+                <Button>Close</Button>
+              </RadixDialog.Close>
+            )}
           </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>

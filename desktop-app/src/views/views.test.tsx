@@ -117,9 +117,10 @@ describe('DecisionsView', () => {
     expect(ids).toEqual(['open', 'answered']);
     await click(el, 'Show DEC-2');
     expect(text(el)).toContain('first way');
-    expect(text(el)).toContain('(recommended)');
+    // The ledger failed, so no option is promoted (see the answer form tests).
+    expect(text(el)).not.toContain('★ Recommended');
     expect(text(el)).toContain('Opened');
-    expect(el.querySelector('[data-testid="command"]')?.textContent).toMatch(/DEC-2$/);
+    expect(el.querySelector('[data-testid="command"]')).toBeNull();
     expect(text(el.querySelector('[data-testid="tier-DEC-2"]') as HTMLElement)).toContain(
       'operator',
     );

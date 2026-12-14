@@ -101,7 +101,6 @@ import { pipelineCliBin } from '../bin-dir.js';
 import { fileURLToPath } from 'node:url';
 import { hotfixTaskId, hotfixTaskMarkdown } from '../hierarchy/canary.js';
 import { runLoopCanaryCommand } from '../hierarchy/loop-canary-run.js';
-import { markCanaryDue } from '../hierarchy/loop-canary.js';
 import process from 'node:process';
 
 import { promoteExpiredDecisions } from '../decisions/escalation-chain.js';
@@ -122,9 +121,7 @@ import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
 import { enqueueTasks, type EnqueueEntry } from '../dispatch/enqueue.js';
 import { completedTaskIdsOnMain } from '../dispatch/retire-landed.js';
 import { requeueFailed } from '../dispatch/requeue.js';
-import { backupBoard, backupDirFor, boardRecoveryHint } from '../dispatch/board-recovery.js';
-import { backupMemory, backupRepoMemory, memoryBackupHint } from '../memory-dream/backup.js';
-import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
+import { backupBoard, backupDirFor } from '../dispatch/board-recovery.js';
 import { now as clockNow } from '../clock.js';
 import { mainCheckoutRoot } from '../hierarchy/trusted-root.js';
 import { runDemo, type DemoDeps } from '../hierarchy/demo.js';
@@ -211,7 +208,6 @@ import {
   writeRestartRequest,
   hierarchyStatus,
   hierarchyTerminals,
-  hierarchyUp,
   loadOperationalPolicy,
   markPrReady,
   markReadyAfterCodeql,
@@ -243,8 +239,6 @@ import {
   runDispatchTick,
   hostTickStale,
   paneHasLiveNextStep,
-  clearHold,
-  writeHold,
   findOpenPrNumber,
   paneInfo,
   fetchHumanAttentionPrs,
@@ -309,7 +303,8 @@ import {
   showScheduledRestart,
 } from '../hierarchy/scheduled-restart.js';
 import { createSnapshotRunner, readRefusalReason } from '../hierarchy/pr-snapshot.js';
-import { resolvePlannerModel } from '../hierarchy/model-fallback.js';
+import { down, hold, restart, resume, up } from '../hierarchy/seam.js';
+import type { RestartAllResult } from '../hierarchy/restart.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
 import { createTickTimer, runningTickStep } from '../hierarchy/tick-log.js';
@@ -1017,46 +1012,25 @@ export async function runHierarchyCli(
   try {
     switch (subcommand) {
       case 'up': {
-        // AISDLC-1130: an empty board beside completed tasks gets a hint; the rebuild is never run unasked.
-        const hint = boardRecoveryHint(deps.boardDir, deps.cwd);
-        if (hint) deps.log(hint);
-        // AISDLC-1131: warn when memory is gone but a backup exists, else take the daily backup.
-        try {
-          const memoryDir = resolveMemoryDir({ projectDir: deps.cwd });
-          const lost = memoryBackupHint({ memoryDir, projectDir: deps.cwd });
-          if (lost) deps.log(lost);
-          else backupMemory({ memoryDir, projectDir: deps.cwd, now: deps.now() });
-          // DEC-0370: the repo's untracked .claude/memory/ notes get their own daily copy.
-          backupRepoMemory({ projectDir: deps.cwd, now: deps.now() });
-        } catch {
-          /* memory backup is best effort and never blocks up */
-        }
-        const planner = resolvePlannerModel(flags['planner-model'], deps);
-        const result = await hierarchyUp(
-          {
-            executors: flags.executors ?? '0',
-            plannerModel: planner.model,
-            ...(planner.line ? { plannerFallbackLine: planner.line } : {}),
-            dispatchModel: flags['dispatch-model'] ?? 'sonnet',
-            executorModel: flags['executor-model'] ?? 'sonnet',
-            noPlanner: flags['no-planner'] === 'true',
-            attach: flags.attach === 'true',
-            ...(flags.project === undefined
-              ? {}
-              : { project: flags.project === 'true' ? '' : flags.project }),
-            ...(flags['planner-permission-mode'] === undefined
-              ? {}
-              : { plannerPermissionMode: flags['planner-permission-mode'] }),
-            allowPlannerBypass: flags['allow-planner-bypass'] === 'true',
-            ...(flags.node === undefined ? {} : { node: flags.node === 'true' ? '' : flags.node }),
-            vscodeTasks: flags['no-vscode-tasks'] !== 'true',
-            rebuild: flags.rebuild === 'true',
-            verifyModule: flags['no-module-check'] !== 'true',
-          },
-          deps,
-        );
-        // AISDLC-1102: the loop canary runs on the first tick after `up`.
-        markCanaryDue(deps.boardDir);
+        const result = await up(deps, {
+          executors: flags.executors ?? '0',
+          ...(flags['planner-model'] === undefined ? {} : { plannerModel: flags['planner-model'] }),
+          dispatchModel: flags['dispatch-model'] ?? 'sonnet',
+          executorModel: flags['executor-model'] ?? 'sonnet',
+          noPlanner: flags['no-planner'] === 'true',
+          attach: flags.attach === 'true',
+          ...(flags.project === undefined
+            ? {}
+            : { project: flags.project === 'true' ? '' : flags.project }),
+          ...(flags['planner-permission-mode'] === undefined
+            ? {}
+            : { plannerPermissionMode: flags['planner-permission-mode'] }),
+          allowPlannerBypass: flags['allow-planner-bypass'] === 'true',
+          ...(flags.node === undefined ? {} : { node: flags.node === 'true' ? '' : flags.node }),
+          vscodeTasks: flags['no-vscode-tasks'] !== 'true',
+          rebuild: flags.rebuild === 'true',
+          verifyModule: flags['no-module-check'] !== 'true',
+        });
         return result.attachExitCode ?? 0;
       }
       case 'model-unavailable': {
@@ -1406,10 +1380,10 @@ export async function runHierarchyCli(
           );
           return 2;
         }
-        const result = await hierarchyDown(
-          { ...(target ? { role: target } : {}), ...(who ? { callerName: who.name } : {}) },
-          deps,
-        );
+        const result = await down(deps, {
+          ...(target ? { role: target } : {}),
+          ...(who ? { callerName: who.name } : {}),
+        });
         // A session left alone (not started by `up`, stale pane) is not a success.
         return result.refused.length > 0 ? 1 : 0;
       }
@@ -1507,20 +1481,17 @@ export async function runHierarchyCli(
               return 1;
             }
           }
-          const res = await hierarchyRestartAll(restartOpts, deps);
+          const res = (await restart(deps, { all: true, ...restartOpts })) as RestartAllResult;
           deps.log(JSON.stringify(res));
           return res.failed.length === 0 ? 0 : 1;
         }
-        const result = await hierarchyRestart(
-          {
-            session: session as string,
-            afterTask: afterTask !== undefined,
-            ...(flags.force === 'true' ? { force: true } : {}),
-            ...(callerName ? { callerName } : {}),
-            ...(waitSec === undefined ? {} : { waitSec }),
-          },
-          deps,
-        );
+        const result = await restart(deps, {
+          session: session as string,
+          afterTask: afterTask !== undefined,
+          ...(flags.force === 'true' ? { force: true } : {}),
+          ...(callerName ? { callerName } : {}),
+          ...(waitSec === undefined ? {} : { waitSec }),
+        });
         deps.log(JSON.stringify(result));
         return 0;
       }
@@ -1539,19 +1510,23 @@ export async function runHierarchyCli(
         }
         const by = who?.name ?? 'unresolved';
         if (subcommand === 'hold') {
-          const reason = flags.reason;
-          if (!reason || reason === 'true') {
-            process.stderr.write('cli-hierarchy hold: --reason <text> is required\n');
+          const held = hold(
+            { boardDir: deps.boardDir, now: deps.now },
+            {
+              reason: flags.reason ?? '',
+              by,
+            },
+          );
+          if (!held.ok) {
+            process.stderr.write(`cli-hierarchy hold: ${held.reason}\n`);
             return 2;
           }
-          writeHold(deps.boardDir, { reason, since: deps.now().toISOString(), by });
-          deps.log(JSON.stringify({ ok: true, held: { reason, by } }));
+          deps.log(JSON.stringify(held));
         } else if (flags.budget === 'true') {
           overrideBudget(deps.boardDir, by, deps.now().toISOString());
           deps.log(JSON.stringify({ ok: true, budgetOverride: true }));
         } else {
-          const lifted = clearHold(deps.boardDir, by, deps.now().toISOString());
-          deps.log(JSON.stringify({ ok: true, resumed: lifted !== null }));
+          deps.log(JSON.stringify(resume({ boardDir: deps.boardDir, now: deps.now }, { by })));
         }
         return 0;
       }

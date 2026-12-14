@@ -187,7 +187,7 @@ describe('protocol hygiene', () => {
     expect((await next()).error?.code).toBe('bad-request');
     ws.send(JSON.stringify({ kind: 'request', id: 1 }));
     expect((await next()).error?.code).toBe('bad-request');
-    ws.send(JSON.stringify({ kind: 'request', id: 1, call: 'decisions.answer', params: {} }));
+    ws.send(JSON.stringify({ kind: 'request', id: 1, call: 'pr.merge', params: {} }));
     expect((await next()).error?.code).toBe('unknown-call');
     ws.send(JSON.stringify({ kind: 'request', id: 2, call: 'rfcs.show', params: {} }));
     expect((await next()).error?.code).toBe('invalid-params');

@@ -343,13 +343,13 @@ describe('board items', () => {
 });
 
 describe('package subpath (AC1)', () => {
-  it('maps ./hierarchy to the read module, which exports the six read calls', async () => {
+  it('maps ./hierarchy to the seam module (reads and writes); the read module exports the six read calls', async () => {
     const pkg = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'),
     ) as { exports: Record<string, { import: string; types: string }> };
     expect(pkg.exports['./hierarchy']).toEqual({
-      types: './dist/hierarchy/read.d.ts',
-      import: './dist/hierarchy/read.js',
+      types: './dist/hierarchy/seam.d.ts',
+      import: './dist/hierarchy/seam.js',
     });
     const mod = await import('./read.js');
     for (const name of [

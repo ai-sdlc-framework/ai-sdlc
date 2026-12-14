@@ -1,0 +1,199 @@
+import { useState } from 'react';
+import { Button, EmptyState, ErrorState, Notice, TextField } from '../design/index.js';
+import { now } from '../clock.js';
+import { useLoaded, type Loaded, type ViewProps } from './use-view.js';
+import { callWrite } from './write.js';
+import type { CallResponse } from '@ai-sdlc/control-contract';
+import styles from './AnswerForm.module.css';
+
+type Evidence = Loaded<CallResponse<'decisions.evidence'>>;
+
+export interface AnswerOption {
+  id: string;
+  description: string;
+}
+
+/** Why no option may be chosen yet, or null when the evidence ledger passed. */
+export function evidenceBlock(ev: Evidence): string | null {
+  if (ev.kind === 'loading') return 'Checking the evidence.';
+  if (ev.kind === 'failed') return `Could not read the evidence: ${ev.message}`;
+  const v = ev.value;
+  if (v.status === 'no-ledger')
+    return 'No evidence ledger is recorded, so no option can be chosen.';
+  if (v.status === 'malformed')
+    return `The evidence ledger is malformed (${v.message}), so no option can be chosen.`;
+  if (v.ok) return null;
+  const why = v.failures.map((f) => `${f.entry}: ${f.reason}`).join('; ');
+  return `The evidence check failed${why ? ` (${why})` : ''}, so no option can be chosen.`;
+}
+
+/**
+ * The answer form of one decision. Each option is a button; the recommended one is first, marked,
+ * and carries the reason of the recommendation. Accept answers with it in one click. Any other
+ * option asks for one line first, and the answer cannot be sent without it. When the evidence
+ * ledger did not pass, no option is promoted and every button is disabled.
+ */
+export function AnswerForm(
+  props: ViewProps & {
+    id: string;
+    options: AnswerOption[];
+    recommendedId: string | undefined;
+    /** The reason the decision record carries for its recommendation, when it has one. */
+    recommendationReason: string | null;
+    evidence: Evidence;
+    /** The answer the record already holds. */
+    answered: { optionId: string; at: string | null } | null;
+  },
+) {
+  const { api, project, id, options, evidence } = props;
+  const meta = useLoaded(() => api.call('meta', {}, project), [api, project]);
+  const operator = meta.kind === 'ready' ? (meta.value.operator ?? null) : null;
+  const [asking, setAsking] = useState<string | null>(null);
+  const [line, setLine] = useState('');
+  const [pending, setPending] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [done, setDone] = useState<{ optionId: string; at: string } | null>(null);
+
+  const answered = done ?? (props.answered ? props.answered : null);
+  if (answered) {
+    return (
+      <p role="status" data-testid={`answered-${id}`}>
+        Answered {answered.optionId}
+        {answered.at ? ` at ${answered.at}` : ''}
+      </p>
+    );
+  }
+  if (options.length === 0) return <EmptyState>The decision has no options.</EmptyState>;
+
+  const ledgerBlock = evidenceBlock(evidence);
+  const whoBlock =
+    ledgerBlock === null && meta.kind !== 'loading' && operator === null
+      ? 'The service did not say who you are, so an answer cannot be recorded.'
+      : null;
+  const blocked = ledgerBlock ?? whoBlock;
+  const disabled = blocked !== null || pending;
+  // No option is promoted while the ledger has not passed.
+  const recommendedId = ledgerBlock === null ? props.recommendedId : undefined;
+  const reason = recommendedId ? props.recommendationReason : null;
+  const ordered = recommendedId
+    ? [
+        ...options.filter((o) => o.id === recommendedId),
+        ...options.filter((o) => o.id !== recommendedId),
+      ]
+    : options;
+
+  async function send(optionId: string, rationale: string) {
+    if (operator === null) return;
+    setPending(true);
+    setRefusal(null);
+    const r = await callWrite(
+      api,
+      'decisions.answer',
+      { decisionId: id, optionId, rationale, by: operator },
+      project,
+    );
+    setPending(false);
+    if (r.ok) {
+      setAsking(null);
+      setLine('');
+      setDone({ optionId, at: now().toISOString() });
+    } else {
+      setRefusal(r.reason);
+    }
+  }
+
+  /** Accept: the recommended option with the recommendation's reason, when the record has one. */
+  function accept() {
+    if (!recommendedId) return;
+    if (reason) void send(recommendedId, `Accepted the recommendation: ${reason}`);
+    else {
+      setRefusal(null);
+      setAsking(recommendedId);
+    }
+  }
+
+  function choose(optionId: string) {
+    if (optionId === recommendedId) return accept();
+    setRefusal(null);
+    setAsking(optionId);
+  }
+
+  const question = (optionId: string) =>
+    optionId === recommendedId
+      ? `Why accept ${optionId}?`
+      : recommendedId
+        ? `${optionId} goes against the recommendation. Why?`
+        : `Why ${optionId}?`;
+
+  return (
+    <section className={styles.form} aria-label={`Answer ${id}`}>
+      {blocked && <Notice role="status">{blocked}</Notice>}
+      <ul className={styles.options} aria-label={`Options of ${id}`}>
+        {ordered.map((o) => {
+          const recommended = o.id === recommendedId;
+          return (
+            <li key={o.id}>
+              <button
+                type="button"
+                className={styles.option}
+                data-recommended={recommended}
+                data-option={o.id}
+                disabled={disabled}
+                aria-pressed={asking === o.id}
+                onClick={() => choose(o.id)}
+              >
+                <span className={styles.name}>
+                  <span>{o.id}</span>
+                  {recommended && <span className={styles.star}>★ Recommended</span>}
+                </span>
+                <span className={styles.description}>{o.description}</span>
+                {recommended && reason && <span className={styles.reason}>{reason}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {asking !== null && (
+        <form
+          className={styles.ask}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (line.trim() !== '') void send(asking, line.trim());
+          }}
+        >
+          <label>
+            <span>{question(asking)}</span>
+            <TextField
+              aria-label={question(asking)}
+              value={line}
+              maxLength={4000}
+              onChange={(e) => setLine(e.target.value)}
+              autoFocus
+            />
+          </label>
+          <div className={styles.actions}>
+            <Button
+              onClick={() => {
+                setAsking(null);
+                setLine('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" disabled={disabled || line.trim() === ''}>
+              Send answer
+            </Button>
+          </div>
+        </form>
+      )}
+      {refusal && <ErrorState>{refusal}</ErrorState>}
+      {asking === null && props.recommendedId && (
+        <div className={styles.actions}>
+          <Button variant="primary" disabled={disabled} onClick={accept}>
+            Accept
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

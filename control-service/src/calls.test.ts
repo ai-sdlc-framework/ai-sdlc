@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { callNames, calls, type ControlClient } from '@ai-sdlc/control-contract';
+import { readCallNames, calls, type ControlClient } from '@ai-sdlc/control-contract';
 import { open } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs, type Fixture } from './__test-helpers/fixture.js';
 import { requestsFor } from './__test-helpers/requests.js';
@@ -35,14 +35,14 @@ const requests = () => requestsFor(fx);
 
 describe('every read call of the seven seams, over one WebSocket connection (AC2)', () => {
   it('has a request and a response schema for every call, and a test request for each', () => {
-    expect(Object.keys(requests()).sort()).toEqual([...callNames].sort());
-    for (const name of callNames) {
+    expect(Object.keys(requests()).sort()).toEqual([...readCallNames].sort());
+    for (const name of readCallNames) {
       expect(calls[name].request).toBeDefined();
       expect(calls[name].response).toBeDefined();
     }
   });
 
-  it.each(callNames)('%s returns a response that parses against its schema', async (name) => {
+  it.each(readCallNames)('%s returns a response that parses against its schema', async (name) => {
     const req = requests()[name];
     // The client parses the response with the call's schema; a mismatch rejects.
     const res = await client.call(name, req as never);
@@ -51,7 +51,7 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
 
   it('serves the content of the fixture, not an empty shape', async () => {
     expect(await client.call('meta', {})).toMatchObject({
-      contractVersion: '1.1.0',
+      contractVersion: '1.2.0',
       project: service.projectId,
     });
     expect((await client.call('hierarchy.roster', {})).total).toBe(2);

@@ -18,6 +18,8 @@ import {
 } from '../design/index.js';
 import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
+import { HierarchyControls } from './HierarchyControls.js';
+import { callWrite } from './write.js';
 import styles from './ControlViews.module.css';
 
 type Load<T> =
@@ -102,10 +104,25 @@ function Frame<T>(props: {
   );
 }
 
+/** Starts a program outside the app for one entry of a list; a refusal shows its reason. */
+function useLaunch(api: ViewApi, project: string) {
+  const [refused, setRefused] = useState<string | null>(null);
+  const launch = async (
+    name: 'worktrees.openInEditor' | 'hierarchy.openTerminal',
+    params: { worktree: string } | { session: string },
+  ) => {
+    setRefused(null);
+    const r = await callWrite(api, name, params as never, project);
+    if (!r.ok) setRefused(r.reason);
+  };
+  return { refused, launch };
+}
+
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
 /** Role, state and health of each session. It never asks for pane text. */
 export function SessionsView({ api, project }: ViewProps) {
+  const { refused, launch } = useLaunch(api, project);
   const state = useRead(
     api,
     project,
@@ -130,33 +147,48 @@ export function SessionsView({ api, project }: ViewProps) {
       emptyText="No session is registered."
     >
       {(rows) => (
-        <Table aria-label="Sessions">
-          <thead>
-            <tr>
-              <th>Session</th>
-              <th>Role</th>
-              <th>State</th>
-              <th>Health</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.entry.name}>
-                <td>
-                  <RowId>{r.entry.name}</RowId>
-                </td>
-                <td>{r.entry.role}</td>
-                <td>
-                  <StateBadge word={r.entry.status} />
-                </td>
-                <td>
-                  {r.state}
-                  {r.attached ? ', attached' : ''}
-                </td>
+        <>
+          {refused && <ErrorState>{refused}</ErrorState>}
+          <Table aria-label="Sessions">
+            <thead>
+              <tr>
+                <th>Session</th>
+                <th>Role</th>
+                <th>State</th>
+                <th>Health</th>
+                <th>Terminal</th>
               </tr>
-            ))}
-          </tbody>
-        </Table>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.entry.name}>
+                  <td>
+                    <RowId>{r.entry.name}</RowId>
+                  </td>
+                  <td>{r.entry.role}</td>
+                  <td>
+                    <StateBadge word={r.entry.status} />
+                  </td>
+                  <td>
+                    {r.state}
+                    {r.attached ? ', attached' : ''}
+                  </td>
+                  <td>
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        void launch('hierarchy.openTerminal', { session: r.entry.name })
+                      }
+                    >
+                      Open in terminal
+                      <span className="visually-hidden"> {r.entry.name}</span>
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </>
       )}
     </Frame>
   );
@@ -275,6 +307,7 @@ function FileDiffView(props: ViewProps & { worktree: string; file: string }) {
 /** Each worktree with its task, branch and PR; its changed files and one file's diff. */
 export function WorktreesView({ api, project }: ViewProps) {
   const [open, setOpen] = useState<string | null>(null);
+  const { refused, launch } = useLaunch(api, project);
   const state = useRead(
     api,
     project,
@@ -303,31 +336,41 @@ export function WorktreesView({ api, project }: ViewProps) {
         // Task worktrees first; the parent checkout and the build scratch folders after them.
         const items = [...all.filter(isTask), ...all.filter((w) => !isTask(w))];
         return (
-          <List aria-label="Worktrees">
-            {items.map((w) => (
-              <ListRow
-                key={w.path}
-                selected={open === w.path}
-                detail={open === w.path && <Changes api={api} project={project} path={w.path} />}
-              >
-                <Button
-                  variant="ghost"
-                  data-nav
-                  aria-expanded={open === w.path}
-                  onClick={() => setOpen(open === w.path ? null : w.path)}
-                  className={styles.path}
+          <>
+            {refused && <ErrorState>{refused}</ErrorState>}
+            <List aria-label="Worktrees">
+              {items.map((w) => (
+                <ListRow
+                  key={w.path}
+                  selected={open === w.path}
+                  detail={open === w.path && <Changes api={api} project={project} path={w.path} />}
                 >
-                  {w.path}
-                </Button>
-                <span>task {w.taskId ?? 'none'}</span>
-                <span className="visually-hidden">, </span>
-                <span className={styles.branch}>branch {w.branch ?? 'detached'}</span>
-                <span className="visually-hidden">, </span>
-                <span>{w.pr ? `PR #${w.pr.number} (${w.pr.state})` : 'no PR'}</span>
-                {!isTask(w) && <RowMeta>{w.main ? 'parent checkout' : 'not a task'}</RowMeta>}
-              </ListRow>
-            ))}
-          </List>
+                  <Button
+                    variant="ghost"
+                    data-nav
+                    aria-expanded={open === w.path}
+                    onClick={() => setOpen(open === w.path ? null : w.path)}
+                    className={styles.path}
+                  >
+                    {w.path}
+                  </Button>
+                  <span>task {w.taskId ?? 'none'}</span>
+                  <span className="visually-hidden">, </span>
+                  <span className={styles.branch}>branch {w.branch ?? 'detached'}</span>
+                  <span className="visually-hidden">, </span>
+                  <span>{w.pr ? `PR #${w.pr.number} (${w.pr.state})` : 'no PR'}</span>
+                  {!isTask(w) && <RowMeta>{w.main ? 'parent checkout' : 'not a task'}</RowMeta>}
+                  <Button
+                    variant="ghost"
+                    onClick={() => void launch('worktrees.openInEditor', { worktree: w.path })}
+                  >
+                    Open in editor
+                    <span className="visually-hidden"> {w.path}</span>
+                  </Button>
+                </ListRow>
+              ))}
+            </List>
+          </>
         );
       }}
     </Frame>
@@ -344,37 +387,40 @@ export function SettingsView({ api, project }: ViewProps) {
     'orchestrator',
   ]);
   return (
-    <Frame
-      title="settings"
-      state={state}
-      isEmpty={(r) => !r.ok || r.files.every((f) => !f.present)}
-      emptyText="The project has no configuration files."
-    >
-      {(r) =>
-        r.ok && (
-          <div>
-            {r.files
-              .filter((f) => f.present)
-              .map((f) => (
-                <Card key={f.name} aria-label={f.name}>
-                  <h3>{f.name}</h3>
-                  <KeyValueList
-                    items={[
-                      { key: 'access', label: 'Access', value: 'read-only' },
-                      {
-                        key: 'shown',
-                        label: 'Shown',
-                        value: f.truncated ? `the first ${r.maxBytes} bytes` : 'the whole file',
-                      },
-                    ]}
-                  />
-                  {f.truncated && <Notice>The file is cut at {r.maxBytes} bytes.</Notice>}
-                  <CodeBlock>{f.text}</CodeBlock>
-                </Card>
-              ))}
-          </div>
-        )
-      }
-    </Frame>
+    <>
+      <HierarchyControls api={api} project={project} />
+      <Frame
+        title="settings"
+        state={state}
+        isEmpty={(r) => !r.ok || r.files.every((f) => !f.present)}
+        emptyText="The project has no configuration files."
+      >
+        {(r) =>
+          r.ok && (
+            <div>
+              {r.files
+                .filter((f) => f.present)
+                .map((f) => (
+                  <Card key={f.name} aria-label={f.name}>
+                    <h3>{f.name}</h3>
+                    <KeyValueList
+                      items={[
+                        { key: 'access', label: 'Access', value: 'read-only' },
+                        {
+                          key: 'shown',
+                          label: 'Shown',
+                          value: f.truncated ? `the first ${r.maxBytes} bytes` : 'the whole file',
+                        },
+                      ]}
+                    />
+                    {f.truncated && <Notice>The file is cut at {r.maxBytes} bytes.</Notice>}
+                    <CodeBlock>{f.text}</CodeBlock>
+                  </Card>
+                ))}
+            </div>
+          )
+        }
+      </Frame>
+    </>
   );
 }

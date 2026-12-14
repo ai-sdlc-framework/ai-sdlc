@@ -3,8 +3,9 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   MAX_RESPONSE_BYTES,
-  callNames,
+  readCallNames,
   type CallName,
+  type ReadCallName,
   type CallRequest,
   type CallResponse,
   type ControlClient,
@@ -183,7 +184,7 @@ interface Case<N extends CallName> {
 const roster = () => 'ai-sdlc-executor-aisdlc-1';
 
 /** Every call has a bound case; the type makes a missing one a compile error. */
-const cases: { [N in CallName]: Case<N> } = {
+const cases: { [N in ReadCallName]: Case<N> } = {
   meta: { request: {}, within: (r) => expect(JSON.stringify(r).length).toBeLessThan(1024) },
   'projects.list': {
     request: {},
@@ -347,14 +348,14 @@ const cases: { [N in CallName]: Case<N> } = {
   },
 };
 
-const refused: CallName[] = ['decisions.show', 'backlog.show'];
+const refused: ReadCallName[] = ['decisions.show', 'backlog.show'];
 
 describe('response size bounds, per call (AC3)', () => {
   it('has a bound case for every call', () => {
-    expect(Object.keys(cases).sort()).toEqual([...callNames].sort());
+    expect(Object.keys(cases).sort()).toEqual([...readCallNames].sort());
   });
 
-  it.each(callNames.filter((n) => !refused.includes(n)))(
+  it.each(readCallNames.filter((n) => !refused.includes(n)))(
     '%s answers a larger-than-bound fixture within its bound',
     async (name) => {
       const c = cases[name] as Case<CallName>;

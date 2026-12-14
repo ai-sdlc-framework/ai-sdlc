@@ -1,8 +1,8 @@
-import type { CallName, CallRequest } from '@ai-sdlc/control-contract';
+import type { CallRequest, ReadCallName } from '@ai-sdlc/control-contract';
 import type { Fixture } from './fixture.js';
 
-/** One valid request per call. The type makes a call without an entry a compile error. */
-export function requestsFor(fx: Fixture): { [N in CallName]: CallRequest<N> } {
+/** One valid request per read call (the write calls have their own tests). The type makes a call without an entry a compile error. */
+export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> } {
   return {
     meta: {},
     'projects.list': {},

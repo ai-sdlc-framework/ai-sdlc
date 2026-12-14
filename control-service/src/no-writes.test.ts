@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { callNames, createControlClient } from '@ai-sdlc/control-contract';
+import { readCallNames, createControlClient } from '@ai-sdlc/control-contract';
 import { transportOf } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs, snapshot, type Fixture } from './__test-helpers/fixture.js';
 import { requestsFor } from './__test-helpers/requests.js';
@@ -53,7 +53,7 @@ describe('the service process changes no file under the project (AC8)', () => {
     const client = createControlClient(transportOf(ws));
     await client.connect();
     const requests = requestsFor(fx);
-    for (const name of callNames) {
+    for (const name of readCallNames) {
       await client.call(name, requests[name] as never);
     }
     ws.close();

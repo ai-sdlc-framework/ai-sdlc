@@ -4,7 +4,7 @@ The local control service of RFC-0066, first version: a Node process that serves
 `@ai-sdlc/pipeline-cli` (`./hierarchy`, `./decisions-read`, `./knowledge`, `./backlog`,
 `./worktrees`, `./rfcs`, `./memory`) and change events for **one project**, over one WebSocket
 connection per client. The contract is in `@ai-sdlc/control-contract`. The package is private until
-AISDLC-1574. It adds no call that changes state, and it holds no state of its own.
+AISDLC-1574. Besides the reads it serves the closed set of write calls of the contract (answer a decision; `up`, `down`, `restart`, `hold`, `resume` of the project's hierarchy; two launches that change no state), each through the same function the CLI calls, recorded for the local operator. It adds no write path the CLI lacks, and it holds no state of its own.
 
 ```
 ai-sdlc-control-service --project <root> [--port <n>] [--token-file <path>]

@@ -31,6 +31,12 @@ const task = (id: string, status: string, title: string, priority: string) => ({
 });
 
 const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
+  meta: () => ({
+    serviceVersion: '0.1.0',
+    contractVersion: '1.2.0',
+    project: 'sample',
+    operator: 'operator:sample',
+  }),
   'decisions.list': () => ({
     items: [
       decision('DEC-0468', 'open', 'Who decides a dependency limit'),

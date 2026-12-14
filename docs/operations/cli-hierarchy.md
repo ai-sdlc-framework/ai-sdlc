@@ -2011,6 +2011,26 @@ While it runs the service also writes `control-service.json` (pid, port, version
 
 When the job is installed, `readComponentLiveness` (the `component-liveness` row of the hand-off table) adds a `control-service` item whenever the service is not answering: no `control-service.json`, or its pid is dead. With no job installed there is no item. The watchdog reads files and a pid only; it never connects to the service, so it does not depend on it (RFC-0064).
 
+#### The executor hook rule (AISDLC-1565, RFC-0066 phase 5)
+
+The service's write calls (see "Write calls" below) are guarded by one credential, the token in `control-service.token`, so what keeps an executor out is the hook rule `control-service-access` in `DEFAULT_ROLE_BLOCKED_TOOLS.executor` (`ai-sdlc-plugin/hooks/lib/role-tool-policy.js`, enforced by `enforce-role-tools.js`). It ships before any write call exists in the contract.
+
+- **Refused for an executor session** (tools `Bash`, `Read`, `Grep`, `Glob`): a call whose command, path or pattern names the token file (`control-service.token`, or a glob that could complete the name), names the state file `control-service.json` (it holds the live port), names the service's default port `47821` after a loopback host or a `/dev/tcp` path, opens a `ws://` or `wss://` loopback address, or names the `ai-sdlc-control` subprotocol. The check reads the command lower-cased with quotes and `$` removed, like the other Bash rules.
+- **Not refused**: the planner and dispatch roles (the rule is an executor default), and any executor command that does not name those things. The body of a heredoc that only stores text (`cat > file <<EOF`, `git commit -F - <<EOF`) is not scanned, so a test or a document that mentions the service is not refused; the body of a heredoc an interpreter runs (`python3 - <<EOF`) is.
+- **What the rule does not cover.** It is a static matcher over the text of a call, like the other Bash rules: a command assembled at run time (`eval`, base64, string concatenation in a script the executor wrote), a program that finds the port without naming it, or a session whose role cannot be resolved is not caught. An executor can also start its own service on another port with its own token; that service serves only the project it is given and is not the operator's. The rule is a guard against a session's own mistakes and casual workarounds, not a sandbox.
+- **Second line, in the service.** The token is the service's only credential, so a caller that holds it is the local operator. For every write the service records who made it: the same records the CLI writes (the decision event with its `--by`, the hold flag with its `by` and the hold log, the roster and board files `up`, `down` and `restart` touch), made through the same functions. The service adds no write path the CLI lacks.
+
+#### Write calls (AISDLC-1565, RFC-0066 phase 5)
+
+The contract (1.2.0) marks eight calls `write: true`. The set is closed (DEC-0482) and a test compares it with a fixed list. Each call runs the function the CLI runs and adds no path the CLI lacks.
+
+- `decisions.answer` runs `answerDecision`, the function behind the CLI answer subcommand. It is refused with the CLI's reasons: no rationale, no passing evidence ledger, a record the catalog refuses, an undeclared option.
+- `hierarchy.up`, `hierarchy.down`, `hierarchy.restart`, `hierarchy.hold` and `hierarchy.resume` run `up`, `down`, `restart`, `hold` and `resume` of the `./hierarchy` seam. `cli-hierarchy` calls the same functions. A hold reason is required and at most 1000 characters. `restart` takes a session or `all`.
+- `worktrees.openInEditor` and `hierarchy.openTerminal` change no state. Each takes an entry of the worktree list or the roster, never a path or a command from the client, and starts a fixed program with a fixed argument list and no shell. The only client-chosen text in the arguments is that entry's own path or name. On macOS the terminal script is fixed text and the name is its one argument. Windows has no launch.
+- **Who made a write.** `meta` reports the `operator` the service records (`$AI_SDLC_OPERATOR`, else `operator:<account name>`). `decisions.answer` carries that identity as `by` and is refused when it differs. `hold` and `resume` record it in the hold flag and `hold-events.jsonl`. `up`, `down` and `restart` write the roster and board files the CLI writes. The service does not check the caller's process tree the way the CLI's claim check does. Its authority is the token, which is why the hook rule above matters.
+- **The app** is the only client. Options are buttons, the recommended one first. Accept sends the recommended option with the rationale `Accepted the recommendation: <reason of the record>`; with no reason on the record it asks for one line. Any other option asks for one line first. A ledger that did not pass disables every option. `down` and `restart` ask first and say how many sessions and tasks are in flight. The app shows no CLI command to copy.
+- **Not built.** Sending a PR back for another round, editing settings, creating or editing a task, closing or merging anything, "Run research again", "Talk it through", and an undo after Accept. The contract has no call for them.
+
 ### `check-repo`
 
 Exit 0 only when the working directory is in the repository that owns this roster's board.
