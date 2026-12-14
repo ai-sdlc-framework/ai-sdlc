@@ -31,7 +31,14 @@ import { Palette } from './keys/Palette.js';
 import { PALETTE_EVENT, type Target } from './keys/targets.js';
 import { ShortcutSheet } from './keys/ShortcutSheet.js';
 import { MENU_ENTRIES, type MenuEntry } from './menu.js';
-import { BackLink, NavContext, backStepFor, type BackStep, type NavigateFn } from './nav.js';
+import {
+  BackLink,
+  NavContext,
+  WaitingContext,
+  backStepFor,
+  type BackStep,
+  type NavigateFn,
+} from './nav.js';
 import { ProjectRail } from './Rail.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
 import { ProjectView } from './views/index.js';
@@ -342,6 +349,10 @@ export function App({
   };
   const runRef = useRef(run);
   runRef.current = run;
+  const waitingNav = {
+    ids: waiting.items.map((i) => i.id),
+    next: () => runRef.current({ kind: 'next-waiting' }),
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -471,21 +482,23 @@ export function App({
         )}
         {project ? (
           <NavContext.Provider value={navigate}>
-            <Frame
-              key={project.id}
-              project={project}
-              api={store.api}
-              entry={entry}
-              focusId={focusId}
-              openNonce={openNonce}
-              back={back}
-              onBack={goBack}
-              onEntry={(e) => {
-                setBack(null);
-                setEntry(e);
-                setFocusId(null);
-              }}
-            />
+            <WaitingContext.Provider value={waitingNav}>
+              <Frame
+                key={project.id}
+                project={project}
+                api={store.api}
+                entry={entry}
+                focusId={focusId}
+                openNonce={openNonce}
+                back={back}
+                onBack={goBack}
+                onEntry={(e) => {
+                  setBack(null);
+                  setEntry(e);
+                  setFocusId(null);
+                }}
+              />
+            </WaitingContext.Provider>
           </NavContext.Provider>
         ) : (
           <ContentPane aria-label="Waiting for you" id="content" data-pane="list">

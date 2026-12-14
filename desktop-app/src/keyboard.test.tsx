@@ -105,7 +105,7 @@ async function expandRail(el: HTMLElement) {
 const active = () => document.activeElement as HTMLElement;
 
 describe('keyboard model', () => {
-  it('reaches a decision detail from launch with 1, j, Enter and returns with Escape', async () => {
+  it('opens a decision beside the list with 1, j, Enter and keeps focus in the list', async () => {
     const s = stub([project('alpha')], {
       alpha: [decision('DEC-1', 'open', '2026-01-02T00:00:00Z')],
     });
@@ -115,14 +115,13 @@ describe('keyboard model', () => {
     await vi.waitFor(() => expect(el.textContent).toContain('summary of DEC-1'));
     expect(active().dataset.pane).toBe('list');
     await press('j');
-    expect(active().textContent).toBe('Show DEC-1');
+    expect(active().getAttribute('aria-label')).toContain('DEC-1');
+    expect(el.textContent).toContain('Select a decision. j k move, Enter opens.');
     await act(async () => active().click());
-    await vi.waitFor(() => expect(el.querySelector('[data-pane="detail"]')).not.toBeNull());
-    expect(active().dataset.pane).toBe('detail');
-    await vi.waitFor(() => expect(el.textContent).toContain('Recommended'));
-    await press('Escape');
-    expect(el.querySelector('[data-pane="detail"]')).toBeNull();
-    expect(active().textContent).toBe('Show DEC-1');
+    await vi.waitFor(() => expect(el.textContent).toContain('No evidence ledger is recorded.'));
+    // Enter on a row opens the detail on the right; focus stays in the list.
+    expect(active().dataset.pane).not.toBe('detail');
+    expect(active().getAttribute('aria-label')).toContain('DEC-1');
   });
 
   it('keeps one tab stop per pane and moves rows with j, k, Home and End', async () => {

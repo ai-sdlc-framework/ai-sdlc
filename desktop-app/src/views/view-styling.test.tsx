@@ -51,8 +51,8 @@ const buttonNamed = (el: HTMLElement, text: string) =>
 describe('every view uses the design system (no browser-default look)', () => {
   const opened: Record<MenuEntry, (el: HTMLElement) => Promise<void>> = {
     Decisions: async (el) => {
-      await click(buttonNamed(el, 'Show DEC-0468'));
-      await vi.waitFor(() => expect(el.textContent).toContain('Evidence check: passed'));
+      await click(buttonNamed(el, 'DEC-0468'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Ledger passed'));
     },
     Plans: async (el) => {
       await click(buttonNamed(el, 'Read RFC-0066'));

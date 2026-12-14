@@ -1,19 +1,18 @@
-import { useState } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import {
-  Button,
   EmptyState,
   ErrorState,
   KeyValueList,
-  List,
-  ListRow,
-  RowId,
   RowMeta,
   StateBadge,
   StatusBadge,
+  Table,
 } from '../design/index.js';
+import type { CallResponse } from '@ai-sdlc/control-contract';
 import { ageOf } from '../age.js';
 import { AnswerForm } from './AnswerForm.js';
 import { SafeText } from './SafeText.js';
+import styles from './DecisionsView.module.css';
 import {
   LoadedBody,
   PAGE_SIZE,
@@ -75,7 +74,16 @@ export function sourceParts(source: unknown): { where: string; quote: string | n
   return { where: pairs || 'none', quote };
 }
 
+/** The Stage C counter-arguments of a decision record, as plain strings. */
+export function counterArguments(decision: { status?: unknown }): string[] {
+  const list = rec(rec(rec(decision.status).evaluation).stageC).counterArguments;
+  return Array.isArray(list)
+    ? list.filter((c): c is string => typeof c === 'string' && c !== '')
+    : [];
+}
+
 type Ev = ReturnType<typeof useEvidence>;
+type Claim = Extract<CallResponse<'decisions.evidence'>, { status: 'ledger' }>['claims'][number];
 
 function useEvidence({ api, project, id }: ViewProps & { id: string }) {
   return useLoaded(
@@ -84,60 +92,149 @@ function useEvidence({ api, project, id }: ViewProps & { id: string }) {
   );
 }
 
-function Verdict({ ev }: { ev: Ev }) {
+/** The research state of a decision in its list row: a dot and a word. */
+function ResearchState({ ev }: { ev: Ev }) {
   if (ev.kind !== 'ready') return <RowMeta>reading</RowMeta>;
   const v = ev.value;
-  if (v.status === 'ledger')
-    return v.ok ? (
-      <StatusBadge status="done">passed</StatusBadge>
-    ) : (
-      <StatusBadge status="failed">failed</StatusBadge>
-    );
-  if (v.status === 'malformed') return <StatusBadge status="failed">malformed</StatusBadge>;
-  return <StateBadge word="no ledger" />;
+  if (v.status === 'ledger' && v.ok) return <StatusBadge status="done">researched</StatusBadge>;
+  if (v.status === 'no-ledger') return <StateBadge word="no ledger" />;
+  return <StatusBadge status="failed">ledger failed</StatusBadge>;
 }
 
-function Evidence({ id, ev }: { id: string; ev: Ev }) {
+/** What the ledger says of the research, in one banner. */
+function Banner({ id, ev }: { id: string; ev: Ev }) {
+  if (ev.kind === 'loading') return <p className={styles.banner}>Reading the evidence.</p>;
+  if (ev.kind === 'failed')
+    return (
+      <ErrorState>
+        Could not read the evidence of {id}: {ev.message}
+      </ErrorState>
+    );
+  const v = ev.value;
+  if (v.status === 'no-ledger') return <EmptyState>No evidence ledger is recorded.</EmptyState>;
+  if (v.status === 'malformed')
+    return (
+      <ErrorState>
+        The evidence ledger of {id} is malformed: {v.message}
+      </ErrorState>
+    );
+  const total = v.claims.length;
+  if (!v.ok) {
+    const bad = v.claims.filter((c) => c.result === 'failed').length;
+    return (
+      <p className={styles.banner} data-ledger="failed" role="alert">
+        <StatusBadge status="failed">failed</StatusBadge>
+        <span data-testid={`evidence-result-${id}`}>
+          The ledger failed: {bad} of {total} claims did not hold, so the recommendation is not
+          trusted.
+        </span>
+      </p>
+    );
+  }
+  const age = ageOf(v.researchedAt);
   return (
-    <LoadedBody loaded={ev} what={`the evidence of ${id}`}>
-      {(v) => {
-        if (v.status === 'no-ledger')
-          return <EmptyState>No evidence ledger is recorded.</EmptyState>;
-        if (v.status === 'malformed') {
-          return (
-            <ErrorState>
-              The evidence ledger of {id} is malformed: {v.message}
-            </ErrorState>
-          );
-        }
-        return (
-          <div>
-            <p data-testid={`evidence-result-${id}`}>
-              Evidence check: {v.ok ? 'passed' : 'failed'}
-              {v.researchedBy ? `, researched by ${v.researchedBy}` : ''}
-            </p>
-            <List aria-label={`Evidence ledger of ${id}`}>
-              {v.claims.map((c) => {
-                const src = sourceParts(c.source);
-                return (
-                  <ListRow key={c.id}>
-                    <RowId>{c.id}</RowId>
-                    <span>
-                      {c.kind || 'entry'} ({c.result}): {c.claim}
-                    </span>
-                    <RowMeta>
-                      <code>{src.where}</code>
-                    </RowMeta>
-                    {src.quote && <SafeText text={`"${src.quote}"`} />}
-                    {c.failure && <SafeText text={`Failure: ${c.failure}`} />}
-                  </ListRow>
-                );
-              })}
-            </List>
-          </div>
-        );
-      }}
-    </LoadedBody>
+    <p className={styles.banner} data-ledger="passed">
+      <StatusBadge status="done">passed</StatusBadge>
+      <span data-testid={`evidence-result-${id}`}>
+        Ledger passed: {total} of {total} claims checked against their sources.
+        {v.researchedBy ? ` Researched by ${v.researchedBy}${age ? `, ${age} ago` : ''}.` : ''}
+      </span>
+    </p>
+  );
+}
+
+function ClaimsTable({ id, claims, failed }: { id: string; claims: Claim[]; failed: boolean }) {
+  return (
+    <details className={styles.claims} open={failed}>
+      <summary>Claims ({claims.length})</summary>
+      <Table aria-label={`Evidence ledger of ${id}`}>
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Claim</th>
+            <th>Source</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          {claims.map((c) => {
+            const src = sourceParts(c.source);
+            return (
+              <tr key={c.id}>
+                <td className={styles.mono}>{c.id}</td>
+                <td>{c.claim}</td>
+                <td>
+                  <code>{src.where}</code>
+                  {src.quote && <SafeText text={`"${src.quote}"`} />}
+                </td>
+                <td>
+                  {c.result === 'passed' ? (
+                    <StatusBadge status="done">passed</StatusBadge>
+                  ) : (
+                    <StatusBadge status="failed">failed</StatusBadge>
+                  )}
+                  {c.failure && <SafeText text={c.failure} />}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
+    </details>
+  );
+}
+
+/** The research block: recommendation, why, the case against it, the weakest assumption, claims. */
+function Research({
+  id,
+  ev,
+  recommended,
+  reason,
+  against,
+}: {
+  id: string;
+  ev: Ev;
+  recommended: string | undefined;
+  reason: string | null;
+  against: string[];
+}) {
+  const ledger = ev.kind === 'ready' && ev.value.status === 'ledger' ? ev.value : null;
+  const assumptions = (ledger?.claims ?? []).filter((c) => c.kind === 'assumption');
+  const items = [
+    recommended && {
+      key: 'recommendation',
+      label: 'Recommendation',
+      value: <span className={styles.mono}>{recommended}</span>,
+    },
+    reason && { key: 'why', label: 'Why', value: <SafeText text={reason} /> },
+    against.length > 0 && {
+      key: 'against',
+      label: 'Against it',
+      value: <SafeText text={against.join(' ')} />,
+    },
+    assumptions.length > 0 && {
+      key: 'weakest',
+      label: 'Weakest assumption',
+      value: (
+        <div>
+          {assumptions.map((a) => (
+            <div key={a.id} className={styles.assumption}>
+              <SafeText text={a.claim} />
+              {a.falsifiedBy && <SafeText text={`Would be wrong if: ${a.falsifiedBy}`} />}
+            </div>
+          ))}
+        </div>
+      ),
+    },
+  ].filter((i): i is { key: string; label: string; value: ReactElement } => Boolean(i));
+  return (
+    <>
+      <Banner id={id} ev={ev} />
+      {items.length > 0 && <KeyValueList aria-label={`Research of ${id}`} items={items} />}
+      {ledger && ledger.claims.length > 0 && (
+        <ClaimsTable id={id} claims={ledger.claims} failed={!ledger.ok} />
+      )}
+    </>
   );
 }
 
@@ -156,38 +253,29 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
         const tier = str(status.escalationTier) ?? str(rec(spec.escalation).route);
         const opened = openedAt(shown.decision);
         const age = ageOf(opened);
+        const reason = recommendationReason(shown.decision, shown.recommendedOptionId);
         return (
           <div>
-            <KeyValueList
-              aria-label={`Summary of ${id}`}
-              items={[
-                { key: 'evidence', label: 'Evidence', value: <Verdict ev={ev} /> },
-                {
-                  key: 'tier',
-                  label: 'Routing tier',
-                  value: <span data-testid={`tier-${id}`}>{tier ?? 'not routed'}</span>,
-                },
-                {
-                  key: 'age',
-                  label: 'Opened',
-                  value: (
-                    <span data-testid={`age-${id}`}>
-                      {opened ? `${opened}${age ? ` (${age} ago)` : ''}` : 'not recorded'}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'recommended',
-                  label: 'Recommended',
-                  value: shown.recommendedOptionId ? (
-                    <RowId>{shown.recommendedOptionId}</RowId>
-                  ) : (
-                    'none'
-                  ),
-                },
-              ]}
-            />
+            <div className={styles.head}>
+              <span className={styles.mono}>{id}</span>
+              <StateBadge word={String(status.lifecycle)} />
+            </div>
+            <h2 className={styles.title}>{str(spec.summary) ?? '(no summary)'}</h2>
+            <p className={styles.sub} aria-label={`Summary of ${id}`}>
+              <span data-testid={`tier-${id}`}>Routed to {tier ?? 'not routed'}</span>
+              <span data-testid={`age-${id}`}>
+                {opened ? `Opened ${opened}${age ? ` (${age} ago)` : ''}` : 'Opening not recorded'}
+              </span>
+            </p>
             {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} />}
+            <h3>Research</h3>
+            <Research
+              id={id}
+              ev={ev}
+              recommended={shown.recommendedOptionId}
+              reason={reason}
+              against={counterArguments(shown.decision)}
+            />
             <h3>Answer</h3>
             {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? (
               <EmptyState>
@@ -203,10 +291,7 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
                   description: str(rec(o).description) ?? '',
                 }))}
                 recommendedId={shown.recommendedOptionId}
-                recommendationReason={recommendationReason(
-                  shown.decision,
-                  shown.recommendedOptionId,
-                )}
+                recommendationReason={reason}
                 evidence={ev}
                 answered={
                   status.lifecycle !== 'open' && str(status.answeredOptionId)
@@ -215,8 +300,6 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
                 }
               />
             )}
-            <h3>Evidence ledger</h3>
-            <Evidence id={id} ev={ev} />
           </div>
         );
       }}
@@ -224,10 +307,52 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
   );
 }
 
+type Item = CallResponse<'decisions.list'>['items'][number];
+
+function DecisionRow({
+  api,
+  project,
+  d,
+  selected,
+  onOpen,
+}: ViewProps & { d: Item; selected: boolean; onOpen: () => void }) {
+  const id = d.metadata.id;
+  const isOpen = d.status.lifecycle === 'open';
+  const ev = useEvidence({ api, project, id });
+  const age = ageOf(openedAt(d));
+  return (
+    <li data-lifecycle={d.status.lifecycle}>
+      <button
+        type="button"
+        className={styles.row}
+        data-nav
+        aria-current={selected ? 'true' : undefined}
+        aria-label={`${id} ${str(rec(d.spec).summary) ?? '(no summary)'}`}
+        onClick={onOpen}
+      >
+        <StateBadge word={d.status.lifecycle} />
+        <span className={styles.mono}>{id}</span>
+        <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
+        {isOpen && <ResearchState ev={ev} />}
+        {age && <RowMeta>{age}</RowMeta>}
+      </button>
+    </li>
+  );
+}
+
 export function DecisionsView(props: ViewProps) {
   const { api, project } = props;
   const version = useRefreshOn(api, project, ['decisions']);
   const [open, setOpen] = useState<string | null>(props.focusId ?? null);
+  // An item opened from elsewhere (the palette, the next waiting item) takes focus when the
+  // detail first appears; Enter on a row of the list does not.
+  const focused = useRef(false);
+  const detail = (el: HTMLElement | null) => {
+    if (el && props.focusId && !focused.current) {
+      focused.current = true;
+      el.focus();
+    }
+  };
   const paged = usePaged(
     async (cursor) => {
       const r = await api.call('decisions.list', { cursor, limit: PAGE_SIZE }, project);
@@ -242,50 +367,51 @@ export function DecisionsView(props: ViewProps) {
         const isOpen = (d: (typeof items)[number]) => d.status.lifecycle === 'open';
         const groups = [
           { name: 'Open', items: items.filter(isOpen) },
-          { name: 'Answered', items: items.filter((d) => !isOpen(d)) },
+          { name: 'Answered and withdrawn', items: items.filter((d) => !isOpen(d)) },
         ];
         return (
-          <>
-            {groups.map((g) => (
-              <section key={g.name} aria-label={`${g.name} decisions`}>
-                <h3>
-                  {g.name} ({g.items.length})
-                </h3>
-                {g.items.length === 0 ? (
-                  <EmptyState>None.</EmptyState>
-                ) : (
-                  <List aria-label={`${g.name} decisions list`}>
-                    {g.items.map((d) => {
-                      const id = d.metadata.id;
-                      const age = ageOf(openedAt(d));
-                      return (
-                        <ListRow
-                          key={id}
-                          data-lifecycle={d.status.lifecycle}
-                          detail={
-                            open === id && <DecisionDetail api={api} project={project} id={id} />
-                          }
-                        >
-                          <RowId>{id}</RowId>
-                          <StateBadge word={d.status.lifecycle} />
-                          <span>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
-                          {age && <RowMeta>{age}</RowMeta>}
-                          <Button
-                            variant="ghost"
-                            data-nav
-                            aria-expanded={open === id}
-                            onClick={() => setOpen(open === id ? null : id)}
-                          >
-                            {open === id ? 'Hide' : 'Show'} {id}
-                          </Button>
-                        </ListRow>
-                      );
-                    })}
-                  </List>
-                )}
-              </section>
-            ))}
-          </>
+          <div className={styles.split}>
+            <section className={styles.left} aria-label="Decision list">
+              {groups.map((g) => (
+                <section key={g.name} aria-label={`${g.name} decisions`}>
+                  <h3 className={styles.group}>
+                    {g.name} <span className={styles.count}>{g.items.length}</span>
+                  </h3>
+                  {g.items.length === 0 ? (
+                    <EmptyState>None.</EmptyState>
+                  ) : (
+                    <ul className={styles.list} aria-label={`${g.name} decisions list`}>
+                      {g.items.map((d) => (
+                        <DecisionRow
+                          key={d.metadata.id}
+                          api={api}
+                          project={project}
+                          d={d}
+                          selected={open === d.metadata.id}
+                          onOpen={() => setOpen(d.metadata.id)}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </section>
+            <section
+              ref={detail}
+              className={styles.right}
+              aria-label="Decision detail"
+              data-pane="detail"
+              tabIndex={-1}
+            >
+              {open ? (
+                <DecisionDetail key={open} api={api} project={project} id={open} />
+              ) : (
+                <EmptyState>
+                  Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.
+                </EmptyState>
+              )}
+            </section>
+          </div>
         );
       }}
     </PagedBody>

@@ -100,8 +100,8 @@ describe('DecisionsView', () => {
     failures: [{ entry: 'f2', reason: 'no quote' }],
   };
 
-  it('lists open decisions before answered ones and shows options, recommendation, tier, ledger', async () => {
-    const s = createStubApi({
+  const apiWith = (ev: unknown, extra: Record<string, unknown> = {}) =>
+    createStubApi({
       'decisions.list': () => ({
         items: [decision('DEC-1', 'answered'), decision('DEC-2', 'open')],
         total: 2,
@@ -109,76 +109,144 @@ describe('DecisionsView', () => {
         skipped: 0,
       }),
       'decisions.show': () => shown,
-      'decisions.evidence': () => evidence,
-    });
+      'decisions.evidence': () => ev,
+      ...extra,
+    } as never);
+
+  it('splits the list from the detail: open group first, row state, no Show or Hide control', async () => {
+    const s = apiWith(evidence);
     const el = await mount(<DecisionsView api={s.api} project={P} />);
     const ids = [...el.querySelectorAll('li[data-lifecycle]')].map((l) =>
       l.getAttribute('data-lifecycle'),
     );
     expect(ids).toEqual(['open', 'answered']);
-    await click(el, 'Show DEC-2');
+    expect(text(el)).toContain('Open 1');
+    expect(text(el)).toContain('Answered and withdrawn 1');
+    expect(text(el)).toContain('Select a decision. j k move, Enter opens.');
+    expect(
+      [...el.querySelectorAll('button')].some((b) => /Show|Hide/.test(b.textContent ?? '')),
+    ).toBe(false);
+    const row = el.querySelector('li[data-lifecycle="open"]') as HTMLElement;
+    await vi.waitFor(() => expect(text(row)).toContain('ledger failed'));
+    expect(text(row)).toContain('DEC-2');
+    expect(text(row)).toContain('summary of DEC-2');
+    // The answered row has no research state.
+    expect(text(el.querySelector('li[data-lifecycle="answered"]') as HTMLElement)).not.toContain(
+      'researched',
+    );
+    await click(el, /DEC-2/);
+    await vi.waitFor(() => expect(text(el)).not.toContain('Select a decision'));
+    expect(el.querySelector('[data-pane="detail"] h2')?.textContent).toBe('s');
     expect(text(el)).toContain('first way');
     // The ledger failed, so no option is promoted (see the answer form tests).
     expect(text(el)).not.toContain('★ Recommended');
-    expect(text(el)).toContain('Opened');
-    expect(el.querySelector('[data-testid="command"]')).toBeNull();
     expect(text(el.querySelector('[data-testid="tier-DEC-2"]') as HTMLElement)).toContain(
       'operator',
     );
-    expect(text(el)).toContain('fact (passed): the sky is up');
-    expect(text(el)).toContain('sky.md:1');
-    expect(text(el)).toContain('"up"');
-    expect(text(el)).toContain('fact (failed): grass');
-    expect(text(el)).toContain('a note');
-    expect(text(el)).toContain('Failure: no quote');
-    expect(text(el)).toContain('none');
-    expect(text(el)).toContain('Evidence check: failed, researched by Explore');
-    await click(el, 'Hide DEC-2');
-    expect(text(el)).not.toContain('first way');
+    expect(el.querySelector('[data-testid="command"]')).toBeNull();
   });
 
-  it('states a missing ledger and a decision that is gone', async () => {
-    const s = createStubApi({
-      'decisions.list': () => ({
-        items: [decision('DEC-2', 'open')],
-        total: 1,
-        nextCursor: null,
-        skipped: 0,
-      }),
-      'decisions.show': () => shown,
-      'decisions.evidence': () => ({ status: 'no-ledger', decisionId: 'DEC-2' }),
-    });
-    const el = await mount(<DecisionsView api={s.api} project={P} />);
-    await click(el, 'Show DEC-2');
-    expect(text(el)).toContain('No evidence ledger is recorded.');
+  it('shows the banner of a failed ledger, its research block and an open claims table', async () => {
+    const s = apiWith(
+      {
+        ...evidence,
+        claims: [
+          ...evidence.claims,
+          {
+            id: 'a1',
+            kind: 'assumption',
+            claim: 'load stays small',
+            source: null,
+            result: 'passed',
+            falsifiedBy: 'a corpus over 100K',
+            restsOn: ['f1'],
+          },
+        ],
+      },
+      {
+        'decisions.show': () => ({
+          ...shown,
+          decision: {
+            ...shown.decision,
+            status: {
+              lifecycle: 'open',
+              evaluation: {
+                stageC: {
+                  recommendation: { optionId: 'opt-b', rationale: 'cheaper' },
+                  counterArguments: ['costs more later', 'harder to undo'],
+                },
+              },
+            },
+          },
+        }),
+      },
+    );
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() =>
+      expect(text(el)).toContain(
+        'The ledger failed: 1 of 4 claims did not hold, so the recommendation is not trusted.',
+      ),
+    );
+    const block = text(el.querySelector('[aria-label="Research of DEC-2"]') as HTMLElement);
+    expect(block).toContain('Recommendationopt-b');
+    expect(block).toContain('Whycheaper');
+    expect(block).toContain('Against itcosts more later harder to undo');
+    expect(block).toContain(
+      'Weakest assumptionbareload stays smallWould be wrong if: a corpus over 100K',
+    );
+    const claims = el.querySelector('details') as HTMLDetailsElement;
+    expect(claims.open).toBe(true);
+    expect(text(claims)).toContain('Claims (4)');
+    expect(text(claims)).toContain('sky.md:1');
+    expect(text(claims)).toContain('"up"');
+    expect(text(claims)).toContain('no quote');
   });
 
-  it('states a malformed ledger, a passed check, and a not-found decision', async () => {
-    let mode: 'malformed' | 'passed' | 'gone' = 'malformed';
-    const s = createStubApi({
-      'decisions.list': () => ({
-        items: [decision('DEC-2', 'open')],
-        total: 1,
-        nextCursor: null,
-        skipped: 0,
-      }),
-      'decisions.show': () => (mode === 'gone' ? { found: false, decisionId: 'DEC-2' } : shown),
-      'decisions.evidence': () =>
-        mode === 'malformed'
-          ? { status: 'malformed', decisionId: 'DEC-2', message: 'not valid JSON' }
-          : { ...evidence, ok: true, researchedBy: undefined },
+  it('shows the banner of a passed ledger with a collapsed claims table, and omits absent rows', async () => {
+    const s = apiWith(
+      { ...evidence, ok: true, researchedAt: new Date(Date.now() - 2 * 3_600_000).toISOString() },
+      { 'decisions.show': () => ({ ...shown, recommendedOptionId: undefined }) },
+    );
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() =>
+      expect(text(el)).toContain(
+        'Ledger passed: 3 of 3 claims checked against their sources. Researched by Explore, 2h ago.',
+      ),
+    );
+    const block = text(el.querySelector('[aria-label="Research of DEC-2"]') as HTMLElement);
+    expect(block).not.toContain('Recommendation');
+    expect(block).not.toContain('Why');
+    expect(block).not.toContain('Against it');
+    expect(block).toContain('Weakest assumption');
+    expect((el.querySelector('details') as HTMLDetailsElement).open).toBe(false);
+  });
+
+  it('states a missing ledger', async () => {
+    const s = apiWith({ status: 'no-ledger', decisionId: 'DEC-2' });
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() => expect(text(el)).toContain('No evidence ledger is recorded.'));
+    expect(el.querySelector('details')).toBeNull();
+    expect(text(el.querySelector('li[data-lifecycle="open"]') as HTMLElement)).toContain(
+      'no ledger',
+    );
+  });
+
+  it('states a malformed ledger, a researched row, and a not-found decision', async () => {
+    const mal = apiWith({ status: 'malformed', decisionId: 'DEC-2', message: 'not valid JSON' });
+    const el = await mount(<DecisionsView api={mal.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() =>
+      expect(text(el)).toContain('The evidence ledger of DEC-2 is malformed: not valid JSON'),
+    );
+    act(() => root?.unmount());
+    const ok = apiWith({ ...evidence, ok: true });
+    const el2 = await mount(<DecisionsView api={ok.api} project={P} />);
+    await vi.waitFor(() => expect(text(el2)).toContain('researched'));
+    act(() => root?.unmount());
+    const gone = apiWith(evidence, {
+      'decisions.show': () => ({ found: false, decisionId: 'DEC-2' }),
     });
-    const el = await mount(<DecisionsView api={s.api} project={P} />);
-    await click(el, 'Show DEC-2');
-    expect(text(el)).toContain('The evidence ledger of DEC-2 is malformed: not valid JSON');
-    await click(el, 'Hide DEC-2');
-    mode = 'passed';
-    await click(el, 'Show DEC-2');
-    expect(text(el)).toContain('Evidence check: passed');
-    await click(el, 'Hide DEC-2');
-    mode = 'gone';
-    await click(el, 'Show DEC-2');
-    expect(text(el)).toContain('was not found');
+    const el3 = await mount(<DecisionsView api={gone.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() => expect(text(el3)).toContain('was not found'));
   });
 
   it('pages: asks for one page and loads more on demand', async () => {
@@ -834,7 +902,7 @@ describe('untrusted repository text', () => {
       }),
     });
     const el = await mount(<DecisionsView api={s.api} project={P} />);
-    await click(el, 'Show DEC-1');
+    await click(el, /DEC-1/);
     expect(el.querySelector('script, img, a, iframe, [onerror], [onclick]')).toBeNull();
     expect(spies.fetchSpy).not.toHaveBeenCalled();
     expect(text(el)).toContain('<script>');

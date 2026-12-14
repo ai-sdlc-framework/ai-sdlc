@@ -90,8 +90,27 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
       ...(p.decisionId === 'DEC-0504'
         ? decision('DEC-0504', 'answered', 'The palette is navigation only')
         : decision('DEC-0468', 'open', 'Who decides a dependency limit')),
-      spec: { summary: 's', body: 'A limit of a dependency goes to the operator.', options: [] },
-      status: { lifecycle: 'open', escalationTier: 'operator' },
+      spec: {
+        summary:
+          p.decisionId === 'DEC-0504'
+            ? 'The palette is navigation only'
+            : 'Who decides a dependency limit',
+        body: 'A limit of a dependency goes to the operator.',
+        options: [],
+      },
+      status: {
+        lifecycle: 'open',
+        escalationTier: 'operator',
+        evaluation: {
+          stageC: {
+            recommendation: {
+              optionId: 'opt-a',
+              rationale: 'Only the operator can change a limit.',
+            },
+            counterArguments: ['It adds a wait when the planner could have settled it.'],
+          },
+        },
+      },
     },
     options: [
       { id: 'opt-a', description: 'Escalate to the operator' },
@@ -112,6 +131,15 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
         claim: 'The limit was hit',
         source: { file: 'log.md', line: 3, quote: 'rate limit' },
         result: 'passed',
+      },
+      {
+        id: 'a1',
+        kind: 'assumption',
+        claim: 'Limits are rare enough for the operator to see each one',
+        source: null,
+        result: 'passed',
+        falsifiedBy: 'more than a few limits are hit in a week',
+        restsOn: ['f1'],
       },
     ],
     failures: [],

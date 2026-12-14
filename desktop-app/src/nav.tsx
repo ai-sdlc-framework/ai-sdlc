@@ -54,3 +54,13 @@ export function BackLink({ step, onBack }: { step: BackStep; onBack: () => void 
     </button>
   );
 }
+
+/** What waits for the person across the project list, and the way to open the next of it. */
+export interface WaitingNav {
+  /** The ids of everything that waits: decisions, failed tasks and held tasks. */
+  ids: string[];
+  /** Opens the next waiting item; the same action as its key in `keys/bindings.ts`. */
+  next: () => void;
+}
+
+export const WaitingContext = createContext<WaitingNav>({ ids: [], next: () => {} });
