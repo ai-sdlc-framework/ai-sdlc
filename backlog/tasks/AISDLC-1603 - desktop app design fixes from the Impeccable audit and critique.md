@@ -32,9 +32,9 @@ priority: high
 dispatchable: false
 blocked:
   reason: >-
-    Waits on two planner sessions with the operator: /impeccable critique desktop-app (its findings
-    become scope item 9) and /impeccable shape for the keyboard model (scope item 3). The planner
-    removes this block and sets dispatchable: true after both.
+    Waits on the planner's /impeccable shape session with the operator for the keyboard model
+    (scope item 3). The critique session is done (scope item 9). The planner removes this block
+    and sets dispatchable: true after the shape session.
 ---
 
 ## Description
@@ -43,7 +43,7 @@ AISDLC-1602 (#3565, merged as 5c4647957) committed PRODUCT.md, DESIGN.md and the
 
 **Held (`dispatchable: false`) until two planner sessions with the operator are done:**
 
-1. `/impeccable critique desktop-app`: its findings are added to this task (`cli-file task --update`) as scope item 9.
+1. `/impeccable critique desktop-app`: DONE 2026-12-13, score 21/40 (Acceptable); its findings are scope item 9.
 2. `/impeccable shape` for the keyboard model: the agreed model replaces the starting proposal in scope item 3.
 
 The planner releases the task (`dispatchable: true`) after both.
@@ -56,15 +56,21 @@ The planner releases the task (`dispatchable: true`) after both.
    - Default window 1920x1080 in `src-tauri/tauri.conf.json` (now 1100x760). The operator usually runs 1920x2160; both must work.
    - Minimum window width 1200px (`minWidth`).
    - Zoom: Cmd+= / Cmd+- / Cmd+0, also in the app menu with the keys shown; steps about 70% to 200%; the level persists across launches.
-   - The board's stacking breakpoint is in CSS pixels, so a zoomed-in window (for example 175% on 1920) stacks the columns into groups (Failed and Held first) instead of scrolling sideways (finding 2, now P2).
+   - The board's stacking breakpoint is in CSS pixels, so a zoomed-in window (for example 175% on 1920) stacks the columns into groups (Failed and Held first) instead of scrolling sideways (finding 2: P2 at 1920 wide, but P1 below about 1600 CSS px, because at the 1200px minimum the Failed column is off screen; critique issue C5).
 2. **Status color is spent only on known states (findings 1, 7).** Add a neutral badge (Ink on the neutral hover tint, dot and word, no status hue) for a word `statusOf` does not map; remove `?? 'waiting'` at `DecisionsView.tsx:144`, `RfcsView.tsx:59`, `IssuesView.tsx:146`, `ControlViews.tsx:144`. Map RFC `Implemented`, `Signed Off`, `Approved` to Done; `draft` is no longer Waiting. Zero counts in the project list (`App.tsx:42-46`) render in Muted Ink with no tint.
-3. **Keyboard model (finding 3, P1).** Held for the `/impeccable shape` session (see `blocked.reason`); its result replaces this item. Starting proposal: one tab stop per pane with arrow keys inside, a key to move between panes, number keys 1-8 for the menu, shortcuts shown beside their targets.
+3. **Keyboard model (finding 3, P1).** Held for the `/impeccable shape` session (see `blocked.reason`); its result replaces this item. Starting proposal: one tab stop per pane with arrow keys inside, a key to move between panes, number keys 1-8 for the menu, shortcuts shown beside their targets. The critique (C3) adds: j/k and Enter on list rows, a "next waiting item" key, a `?` shortcut sheet, a skip link, and focus moving into a detail when it opens.
 4. **Scroll regions reachable by keyboard (finding 4).** `tabindex="0"`, `role="region"` and `aria-label` on the card row, `CodeBlock` and the content pane.
 5. **Selection and details (findings 5, 6).** `ListRow selected` sets `aria-current` or `aria-pressed` and draws the indigo edge of a selected menu entry. RFCs, Memories and Knowledge open the detail under its row as Decisions does (`aria-expanded`), and every opener is a toggle. Focus moves to the first new row after "Load more".
 6. **Density (findings 8, 12).** `SafeText` keeps a bordered box only for multi-line documents; short strings are row text; drop the card around the decision detail. Menu entries put their text in an inner span with ellipsis and a `Tooltip`; paths wrap; a row's action has a fixed place at the end so the row stays 2rem.
 7. **Figures and refresh (findings 9, 10).** Show "n of total" from `total` beside every paged list; a cut board column shows the `Notice` used for cut file lists; ask the service for open decisions first. On a change event reload the ranges already loaded (not page one), coalesce events within a short window, and add a generation counter to `useRead`.
 8. **Polish (findings 11, 13-16).** Ids in monospace and in their own case (no uppercased project id); `SafeText` headings in Ink weight 600, not the accent; apply `--size-measure` (72ch) to `SafeText` (matters at a 1440px content pane); remove unused tokens; the input hint-text pseudo-element (the CSS `::` rule for field hint text) uses `--color-text-muted`; `Button` for the dialog Close; dialogs get a maximum height; gallery portals get a `container`; hover tint only on rows that are one control; `role="alert"` only for errors that appear after an action.
-9. **Critique findings.** Held for the `/impeccable critique` session (see `blocked.reason`); its findings are listed here.
+9. **Critique findings (Impeccable 4.9.2 critique, 2026-12-13, 21/40 Acceptable; live service data at 1920x1080, 1920x2160 and 1200x800, both themes).** Operator: "file it", all in this task.
+   - **C1 (P1) A "waiting for you" home.** Replace the empty welcome pane (`App.tsx:124-130`) with a cross-project list of what waits for a person: open decisions, failed and held items, each with its age, each a link to the item. With one project, open it on launch. Each project-list count is a link to its filtered view. Decisions are grouped under "Open (n)" and "Answered (n)" headings. Done on the board is collapsed to its count plus the last 5.
+   - **C2 (P1) Decision detail shaped for deciding.** A header strip first: evidence verdict as a status badge (not body text, `DecisionsView.tsx:47-50`), routing tier, age (opened at), recommended option. Options as rows: id in mono, recommended marked by weight or position, the one-line description inline (the body's a/b/c letters must map visibly to the ids). Evidence sources as `file:line` plus the quote, not `JSON.stringify` (`DecisionsView.tsx:73-76`). Until AISDLC-1565 lands, a copyable mono line with the exact `cli-decisions answer <id>` command. Do NOT build the answer form here: the planner shapes it with the operator before AISDLC-1565 is released.
+   - **C3 (P1) Keyboard and zoom.** Covered by items 1 and 3.
+   - **C4 (P2) Counts name their noun.** The project list reads "15 decisions · 2 sessions · 3 failed" (or similar), not "waiting / running", because the board uses the same words for tasks (`App.tsx:42-46`; the board's "In flight (0)" against the sidebar's "2 running").
+   - **C5 (P2) Issues view order.** Board columns stacked or ordered Failed, Held, In flight, Queued, then Done collapsed; "Backlog tasks by state" moves to its own sub-tab so it is not below 25 Done cards (`IssuesView.tsx:162-185`).
+   - **Minor.** Headings do not skip a level (`App.tsx:72` h2 then `DecisionsView.tsx:94,108` and `Card.tsx:14` h4; the detector flagged it). Service calls get a timeout and a loading state shows elapsed time after about 3 s (`service.ts:244-247`; Sessions takes about 1 s because of tmux calls). The RFC template (`RFC-NNNN Title`) is not listed as an RFC, and an empty memory type does not render as `[]`. Worktrees shows task worktrees first, with the parent checkout and `pipeline-builds` separate or excluded, and branch names are not cut mid-word. Knowledge opens with a hint or recent entries, not an empty field.
 10. **AISDLC-1602 leftovers.** Audit and critique reports before and after the fixes in the PR body, each unfixed finding with its reason; a red CI run of the detect step on a seeded violation, then reverted; screenshots of the project list, Decisions, RFCs, Sessions and Issues in both themes at 1920x1080, plus Issues at the stacking breakpoint.
 
 ## Acceptance Criteria
@@ -78,10 +84,13 @@ The planner releases the task (`dispatchable: true`) after both.
 - [ ] #7 Every audit and critique finding is fixed or listed in the PR body with its reason; `/impeccable audit` re-run after the fixes is in the PR body with its score.
 - [ ] #8 The PR body links a red CI run of the detect step on a seeded violation, then the revert; it has the screenshots named in scope item 10.
 - [ ] #9 The AISDLC-1600 and AISDLC-1602 checks still pass (contrast in both themes, no literal style values, CSP unchanged, detect clean); `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass; coverage floors hold.
+- [ ] #10 The start pane lists open decisions, failed and held items across projects with their age and a link to each; a single project opens on launch; project-list counts name their noun and link to their view; Decisions are grouped Open / Answered (render tests).
+- [ ] #11 An opened decision shows the evidence verdict as a status badge, its age, the recommended option, options with their descriptions, sources as `file:line` plus quote, and a copyable `cli-decisions answer` command (render test with a failed and a passing ledger).
 
 ## Context
 
 - **Knowledge store.** `cli-context query "desktop app design window zoom keyboard"` returned no entries on 2026-12-13.
+- **Critique report.** Nielsen 21/40: status visibility 2, real-world match 3, control 2, consistency 2, error prevention 2, recognition 2, flexibility 1, minimalism 3, error recovery 3, help 1. Detector: source scan `[]` (regex only); live render with CSP bypassed: nested-cards and skipped-heading on the decision detail (true), text-occlusion (false positive, overlay label); 0 contrast failures over 714 text nodes; no text under 12px; no `aria-keyshortcuts`; 10 Tab presses to the first decision, no skip link. Measured in headless Chromium, not WKWebView.
 - **Audit report.** The 16 findings with location, impact, evidence (verified or inferred) and recommendation are in Appendix A. Health score 14/20: accessibility 3, performance 3, theming 4, responsive 2, implementation integrity 2. Source detector `[]`; rendered gallery scan: 12 nested-card (true positives), 1 low-contrast (gallery search field hint text), 1 em-dash advisory (false positive: the `--` of printed token names). Finding 2 was measured at 1100x760; at the new default (1920 wide) the five columns fit.
 - **Source of the rulings.** Operator in the planner session, 2026-12-13: default window "1k" (1920x1080), own usual size 1920x2160; minimum 1200px "should be fine"; "we should also allow zoom levels so at smaller pixel count we can still zoom in and out to get right pixel density"; file one task.
 - **Sequencing.** After AISDLC-1602 (landed). Before the planner's mockup walkthrough; AISDLC-1565 (and through it 1566, 1568) stays `dispatchable: false` until the walkthrough.
