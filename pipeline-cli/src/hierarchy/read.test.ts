@@ -342,6 +342,50 @@ describe('board items', () => {
   });
 });
 
+describe('board items carry the PR number and state (AISDLC-1609)', () => {
+  const put = (sub: string, name: string, body: unknown) => {
+    mkdirSync(path.join(board, sub), { recursive: true });
+    writeFileSync(path.join(board, sub, name), JSON.stringify(body));
+  };
+
+  it('derives the state from landing records only, never guesses, and runs no gh', () => {
+    const cases: [number, Partial<LandingRecord>, string | undefined][] = [
+      [11, { state: 'pending' }, 'checks-running'],
+      [12, { state: 'real-failure' }, 'checks-failing'],
+      [13, { state: 'ready-to-flip' }, 'checks-green'],
+      [14, { state: 'armed-clean' }, 'armed'],
+      [15, { state: 'merged' }, 'merged'],
+      [16, { state: 'behind-or-dirty' }, undefined],
+      [17, { state: 'pending', closedUnlanded: 'x' }, undefined],
+      [18, { state: 'armed-clean', landed: 'x' }, 'merged'],
+    ];
+    for (const [pr, over] of cases) {
+      writeLanding(board, landing(pr, { taskId: `T-${pr}`, ...over }));
+      put('done', `T-${pr}.verdict.json`, { prUrl: `https://x/pull/${pr}` });
+    }
+    put('done', 'T-20.verdict.json', { prUrl: 'https://x/pull/99' });
+    put('inflight', 'T-21.dispatch.json', { workerId: 'w' });
+    writeLanding(board, landing(21, { taskId: 'T-21', state: 'armed-clean' }));
+    const { items } = readBoardItems(target);
+    const of = (id: string) => items.find((i) => i.taskId === id)!;
+    for (const [pr, , want] of cases) {
+      expect(of(`T-${pr}`).prNumber).toBe(pr);
+      expect(of(`T-${pr}`).prState).toBe(want);
+    }
+    expect(of('T-20').prNumber).toBe(99);
+    expect(of('T-20')).not.toHaveProperty('prState');
+    expect(of('T-21')).toMatchObject({ prNumber: 21, prState: 'armed' });
+    expect(calls.filter((c) => c.file === 'gh')).toEqual([]);
+  });
+
+  it('omits both fields when nothing names a PR', () => {
+    put('done', 'T-30.verdict.json', { prUrl: 'no number here' });
+    const [item] = readBoardItems(target).items;
+    expect(item).not.toHaveProperty('prNumber');
+    expect(item).not.toHaveProperty('prState');
+  });
+});
+
 describe('package subpath (AC1)', () => {
   it('maps ./hierarchy to the seam module (reads and writes); the read module exports the six read calls', async () => {
     const pkg = JSON.parse(

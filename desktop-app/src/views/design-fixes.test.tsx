@@ -6,7 +6,7 @@ import { SLOW_AFTER_S } from '../design/components/States.js';
 import { LoadingState, StateBadge, statusOf } from '../design/index.js';
 import { applyZoom } from '../zoom.js';
 import { DecisionsView, openedAt, sourceParts } from './DecisionsView.js';
-import { IssuesView, STACK_BELOW_CSS_PX } from './IssuesView.js';
+import { IssuesView, prText } from './IssuesView.js';
 import { MemoriesView } from './MemoriesView.js';
 import { RfcsView } from './RfcsView.js';
 import { SafeText } from './SafeText.js';
@@ -251,56 +251,119 @@ describe('selection, details and paging', () => {
 });
 
 describe('the board', () => {
-  const board = (doneCount: number) =>
+  const NOW = new Date('2026-12-13T12:00:00Z');
+  const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3600_000).toISOString();
+  const boardApi = (byState: Record<string, unknown[]>) =>
     createStubApi({
-      'hierarchy.boardItems': (p: Record<string, unknown>) => ({
-        items:
-          p.state === 'done'
-            ? Array.from({ length: 8 }, (_, i) => ({
-                taskId: `D-${i}`,
-                state: 'done',
-                completedAt: `2026-01-0${i + 1}T00:00:00Z`,
-              }))
-            : [],
-        cursor: null,
-        total: p.state === 'done' ? doneCount : 0,
-      }),
+      'hierarchy.boardItems': (p: Record<string, unknown>) => {
+        const items = byState[p.state as string] ?? [];
+        return { items, cursor: null, total: items.length };
+      },
       'hierarchy.heldPrs': () => ({ items: [], cursor: null, total: 0 }),
     });
+  const names = (el: Element) =>
+    [...el.querySelectorAll('section[aria-label]')].map((c) => c.getAttribute('aria-label'));
 
-  it('orders the columns Failed first, collapses Done to the last 5 and says it is cut', async () => {
-    const s = board(40);
-    window.innerWidth = 1920;
+  it('renders the five groups in order with counts and None for an empty group', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const s = boardApi({});
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(text(el)).toContain('Done (40)'));
-    const names = [...el.querySelectorAll('[aria-label="Board columns"] > section')].map((c) =>
-      c.getAttribute('aria-label'),
+    await vi.waitFor(() => expect(text(el)).toContain('Queued (0)'));
+    expect(names(el)).toEqual(['Queued', 'Held', 'In flight', 'Failed', 'Done recently']);
+    expect(text(el.querySelector('section[aria-label="Done recently"]'))).toContain(
+      'last 24 hours, up to 10',
     );
-    expect(names).toEqual(['Failed', 'Held', 'In flight', 'Queued', 'Done']);
-    const done = el.querySelector('section[aria-label="Done"]')!;
-    expect(done.querySelectorAll('li')).toHaveLength(5);
-    expect(text(done.querySelector('li'))).toContain('D-7');
-    expect(text(el.querySelector('[data-testid="cut-Done"]'))).toContain('5 of 40');
+    expect(text(el).match(/None/g)).toHaveLength(5);
   });
 
-  it('stacks the columns below the CSS-pixel breakpoint at any zoom', async () => {
-    const s = board(0);
-    window.innerWidth = 1920;
+  it('keeps only items from the last 24 hours in Done recently, at most 10', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const recent = Array.from({ length: 12 }, (_, i) => ({
+      taskId: `R-${i}`,
+      state: 'done',
+      completedAt: hoursAgo(1 + i / 10),
+    }));
+    const s = boardApi({
+      done: [
+        ...recent,
+        { taskId: 'H-23', state: 'done', completedAt: hoursAgo(23) },
+        { taskId: 'H-25', state: 'done', completedAt: hoursAgo(25) },
+      ],
+    });
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(el.querySelector('[aria-label="Board columns"]')).not.toBeNull());
-    const row = () => el.querySelector('[aria-label="Board columns"]')!;
-    expect(row().getAttribute('data-stacked')).toBe('false');
-    await act(async () => applyZoom(150));
-    expect(1920 / 1.5).toBeLessThan(STACK_BELOW_CSS_PX);
-    expect(row().getAttribute('data-stacked')).toBe('true');
-    await act(async () => applyZoom(70));
-    expect(row().getAttribute('data-stacked')).toBe('false');
-    await act(async () => applyZoom(100));
-    window.innerWidth = 1200;
-    await act(async () => window.dispatchEvent(new Event('resize')));
-    expect(row().getAttribute('data-stacked')).toBe('true');
-    expect(row().getAttribute('role')).toBe('region');
-    expect(row().getAttribute('tabindex')).toBe('0');
+    await vi.waitFor(() => expect(text(el)).toContain('Done recently (10)'));
+    const done = el.querySelector('section[aria-label="Done recently"]')!;
+    expect(done.querySelectorAll('li')).toHaveLength(10);
+    expect(text(done)).not.toContain('H-25');
+    // H-23 is inside the window but older than the ten newest.
+    expect(text(done)).not.toContain('H-23');
+    const s2 = boardApi({
+      done: [
+        { taskId: 'H-23', state: 'done', completedAt: hoursAgo(23) },
+        { taskId: 'H-25', state: 'done', completedAt: hoursAgo(25) },
+      ],
+    });
+    const el2 = await mount(<IssuesView api={s2.api} project={P} />);
+    await vi.waitFor(() => expect(text(el2)).toContain('Done recently (1)'));
+    expect(text(el2)).toContain('H-23');
+    expect(text(el2)).not.toContain('H-25');
+  });
+
+  it('shows the PR state in the stated wording on each row, and keeps a delivered task in flight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const s = boardApi({
+      queued: [{ taskId: 'Q-1', state: 'queued', title: 'queued task' }],
+      inflight: [
+        { taskId: 'F-1', state: 'inflight', prNumber: 1, prState: 'checks-running' },
+        { taskId: 'F-2', state: 'inflight', prNumber: 2, prState: 'checks-green' },
+      ],
+      failed: [
+        {
+          taskId: 'X-1',
+          state: 'failed',
+          prNumber: 3,
+          prState: 'checks-failing',
+          completedAt: hoursAgo(2),
+        },
+      ],
+      done: [
+        { taskId: 'D-1', state: 'done', prNumber: 4, prState: 'armed', completedAt: hoursAgo(1) },
+        { taskId: 'D-2', state: 'done', prNumber: 5, prState: 'merged', completedAt: hoursAgo(2) },
+      ],
+    });
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('In flight (3)'));
+    const prOf = (id: string) =>
+      text(
+        [...el.querySelectorAll('li')]
+          .find((li) => text(li).includes(id))!
+          .querySelector('[data-testid="pr-state"]'),
+      );
+    expect(prOf('Q-1')).toBe('no PR');
+    expect(prOf('F-1')).toBe('#1 checks running');
+    expect(prOf('F-2')).toBe('#2 checks green');
+    expect(prOf('X-1')).toBe('#3 checks failing');
+    expect(prOf('D-1')).toBe('#4 armed');
+    expect(prOf('D-2')).toBe('#5 merged');
+    expect(text(el.querySelector('section[aria-label="In flight"]'))).toContain('D-1');
+    expect(text(el.querySelector('section[aria-label="Done recently"]'))).not.toContain('D-1');
+    expect(text(el.querySelector('section[aria-label="Queued"]'))).toContain('queued');
+    expect(prText({ prNumber: 9 })).toBe('#9');
+    expect(prText({ prUrl: 'x' })).toBe('PR');
+  });
+
+  it('opens the detail of a selected row on the right', async () => {
+    const s = boardApi({ failed: [{ taskId: 'X-1', state: 'failed', notes: 'tests red' }] });
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('Failed (1)'));
+    expect(text(el)).toContain('Select a task');
+    await act(async () =>
+      [...el.querySelectorAll('button')].find((b) => text(b).includes('X-1'))!.click(),
+    );
+    expect(text(el.querySelector('aside'))).toContain('notes: tests red');
   });
 });
 

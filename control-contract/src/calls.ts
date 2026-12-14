@@ -114,6 +114,12 @@ const boardItem = z.object({
   outcome: z.string().optional(),
   notes: z.string().optional(),
   prUrl: z.string().optional(),
+  /** The task's pull request number, when the verdict or a landing record names one. */
+  prNumber: z.number().int().positive().optional(),
+  /** The pull request's state, omitted when it cannot be known from data already on disk. */
+  prState: z
+    .enum(['checks-running', 'checks-failing', 'checks-green', 'armed', 'merged'])
+    .optional(),
   completedAt: z.string().optional(),
 });
 

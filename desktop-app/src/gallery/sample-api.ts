@@ -1,4 +1,5 @@
 import type { ControlEvent } from '@ai-sdlc/control-contract';
+import { now } from '../clock.js';
 import type { ServiceStore, ViewApi } from '../service.js';
 
 /** Sample data for the gallery: what the service would answer, with no service behind it. */
@@ -142,20 +143,60 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
       { id: 'RFC-0051', title: 'Autonomous drain', lifecycle: 'accepted', openQuestions: 1 },
     ]),
   'hierarchy.boardItems': (p) => {
+    const hoursAgo = (h: number) => new Date(now().getTime() - h * 3600_000).toISOString();
     const board: Record<string, unknown[]> = {
       queued: [
-        { taskId: 'AISDLC-1565', state: 'queued', title: 'Write actions' },
+        { taskId: 'AISDLC-1565', state: 'queued', title: 'Write actions for the desktop app' },
         {
           taskId: 'AISDLC-1566',
           state: 'queued',
+          title: 'Show the run history for a task beside its pull request',
           held: true,
           heldReason: 'waiting on AISDLC-1565',
           waitsOn: ['AISDLC-1565'],
         },
       ],
-      inflight: [{ taskId: 'AISDLC-1600', state: 'inflight', executor: 'executor-1' }],
-      done: [{ taskId: 'AISDLC-1599', state: 'done', prUrl: 'PR #3556' }],
-      failed: [{ taskId: 'AISDLC-1590', state: 'failed', outcome: 'failed', notes: 'tests red' }],
+      inflight: [
+        {
+          taskId: 'AISDLC-1600',
+          state: 'inflight',
+          title: 'A design system for the desktop app',
+          executor: 'executor-1',
+          prNumber: 3560,
+          prState: 'checks-running',
+        },
+        {
+          taskId: 'AISDLC-1601',
+          state: 'inflight',
+          title: 'Notices that say what happened and what to do next',
+          prNumber: 3561,
+          prState: 'armed',
+        },
+        { taskId: 'AISDLC-1602', state: 'inflight', title: 'Keyboard map for every view' },
+      ],
+      done: [
+        {
+          taskId: 'AISDLC-1599',
+          state: 'done',
+          title: 'Projects rail and back link navigation',
+          prUrl: 'https://github.com/example/repo/pull/3556',
+          prNumber: 3556,
+          prState: 'merged',
+          completedAt: hoursAgo(3),
+        },
+      ],
+      failed: [
+        {
+          taskId: 'AISDLC-1590',
+          state: 'failed',
+          title: 'Wire the verdict gate into the merge button',
+          outcome: 'failed',
+          notes: 'tests red',
+          prNumber: 3550,
+          prState: 'checks-failing',
+          completedAt: hoursAgo(6),
+        },
+      ],
     };
     return page(board[p.state as string] ?? []);
   },

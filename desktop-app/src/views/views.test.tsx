@@ -443,17 +443,17 @@ describe('IssuesView', () => {
   it('shows the board items by state with held reasons and failure notes, and tasks with paging', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    for (const c of ['Queued (1)', 'In flight (1)', 'Held (2)', 'Failed (1)', 'Done (9)'])
+    for (const c of ['Queued (1)', 'In flight (1)', 'Held (2)', 'Failed (1)', 'Done recently (0)'])
       expect(text(el)).toContain(c);
     expect(text(el)).toContain('AISDLC-1');
-    // Board items are closed on load; opening one is the person's act.
+    // Nothing is open until the person selects a row.
     expect(text(el)).not.toContain('executor s1');
-    for (const id of ['AISDLC-1', 'AISDLC-2', 'AISDLC-5', 'AISDLC-7', 'AISDLC-8'])
-      await click(el, `Show ${id}`);
-    expect(text(el)).toContain('held: waiting on AISDLC-9, waits on AISDLC-9');
+    await click(el, /AISDLC-5(?!\d)/);
     expect(text(el)).toContain('executor s1');
+    await click(el, /AISDLC-2(?!\d)/);
+    expect(text(el)).toContain('held: waiting on AISDLC-9, waits on AISDLC-9');
+    await click(el, /AISDLC-8(?!\d)/);
     expect(text(el)).toContain('outcome failed | notes: tests red');
-    expect(text(el)).toContain('https://x/pull/7');
     expect(text(el)).toContain('PR #77 (open)');
     await click(el, 'Backlog tasks by state');
     expect(text(el)).toContain('To Do (1)');
@@ -478,9 +478,8 @@ describe('IssuesView', () => {
       }),
     );
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await click(el, 'Show AISDLC-3');
+    await click(el, /AISDLC-3(?!\d)/);
     expect(text(el)).toContain('held: not claimable');
-    expect(text(el)).toContain('4 items.');
   });
 
   it('refreshes the board on an orchestrator event and tasks on a board event', async () => {
@@ -514,7 +513,7 @@ describe('IssuesView', () => {
       }),
     );
     const el2 = await mount(<IssuesView api={empty.api} project={P} />);
-    expect(text(el2)).toContain('Nothing here.');
+    expect(text(el2)).toContain('None');
     await click(el2, 'Backlog tasks by state');
     expect(text(el2)).toContain('There are no open tasks.');
   });
@@ -775,7 +774,7 @@ describe('ProjectView', () => {
     const expectations: [Parameters<typeof ProjectView>[0]['entry'], string][] = [
       ['Decisions', 'There are no decisions.'],
       ['Plans', 'There are no RFCs.'],
-      ['Tasks', 'Nothing here.'],
+      ['Tasks', 'None'],
       ['Knowledge', 'press Enter to find entries'],
       ['Memories', 'There are no memory files.'],
     ];
