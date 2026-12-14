@@ -55,8 +55,10 @@ describe('every view uses the design system (no browser-default look)', () => {
       await vi.waitFor(() => expect(el.textContent).toContain('Ledger passed'));
     },
     Plans: async (el) => {
-      await click(buttonNamed(el, 'Read RFC-0066'));
-      await vi.waitFor(() => expect(el.textContent).toContain('window on the local'));
+      await click(buttonNamed(el, 'RFC-0066'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Open questions'));
+      el.querySelector('summary')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await vi.waitFor(() => expect(el.textContent).toContain('window on the local control'));
     },
     Tasks: async (el) => {
       await click(buttonNamed(el, 'Backlog tasks by state'));

@@ -194,20 +194,14 @@ describe('selection, details and paging', () => {
     }),
   });
 
-  it('opens an RFC under its row as a toggle, marks the row current and closes it again', async () => {
+  it('selects an RFC in the split and marks the row current', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<RfcsView api={s.api} project={P} />);
-    const toggle = () => el.querySelector('button[aria-expanded]') as HTMLButtonElement;
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    await act(async () => toggle().click());
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    const row = toggle().closest('li')!;
-    expect(row.getAttribute('aria-current')).toBe('true');
-    expect(row.querySelector('[data-pane="detail"]')).not.toBeNull();
-    expect(text(row)).toContain('Head');
-    await act(async () => toggle().click());
-    expect(row.querySelector('[data-pane="detail"]')).toBeNull();
-    expect(row.hasAttribute('aria-current')).toBe(false);
+    expect(text(el)).toContain('Select a plan to see its summary, open questions and tasks.');
+    expect(text(el)).not.toMatch(/Read RFC|Hide RFC/);
+    const pick = () => el.querySelector('button[aria-pressed]') as HTMLButtonElement;
+    await act(async () => pick().click());
+    expect(pick().closest('li')!.getAttribute('aria-current')).toBe('true');
   });
 
   it('shows n of total and moves focus to the first new row after Load more', async () => {
@@ -217,7 +211,7 @@ describe('selection, details and paging', () => {
     const more = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Load more')!;
     await act(async () => more.click());
     await vi.waitFor(() => expect(text(el.querySelector('[data-testid="figure"]'))).toBe('3 of 3'));
-    expect(document.activeElement?.textContent).toBe('Read RFC-3');
+    expect(document.activeElement?.textContent).toContain('RFC-3');
   });
 
   it('keeps the pages already loaded when a change event reloads the list', async () => {
