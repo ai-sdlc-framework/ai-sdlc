@@ -121,19 +121,23 @@ describe('decision detail', () => {
     });
 
   for (const ok of [true, false]) {
-    it(`shows a header strip with the verdict as a status badge (${ok ? 'passing' : 'failed'} ledger)`, async () => {
+    it(`shows the head, the banner and the recommendation (${ok ? 'passing' : 'failed'} ledger)`, async () => {
       const s = show(ok);
       const el = await mount(<DecisionsView api={s.api} project={P} focusId="D-1" />);
-      await vi.waitFor(() => expect(text(el)).toContain('Recommended'));
+      await vi.waitFor(() =>
+        expect(el.querySelector('[aria-label="Options of D-1"]')).not.toBeNull(),
+      );
       const strip = el.querySelector('[aria-label="Summary of D-1"]')!;
       await vi.waitFor(() =>
-        expect(strip.querySelector('[data-status]')?.getAttribute('data-status')).toBe(
-          ok ? 'done' : 'failed',
+        expect(el.querySelector('[data-ledger]')?.getAttribute('data-ledger')).toBe(
+          ok ? 'passed' : 'failed',
         ),
       );
       expect(text(strip)).toContain('planner');
       expect(text(strip)).toContain('3d ago');
-      expect(text(strip)).toContain('o2');
+      expect(text(el.querySelector('[aria-label="Research of D-1"]') as HTMLElement)).toContain(
+        'o2',
+      );
       const rows = [...el.querySelectorAll('[aria-label="Options of D-1"] li button')];
       // A passing ledger promotes the recommended option and puts it first; a failed one promotes none.
       expect(rows.map((r) => r.getAttribute('data-option'))).toEqual(
@@ -147,8 +151,8 @@ describe('decision detail', () => {
   it('groups decisions under Open and Answered headings and focuses the opened row', async () => {
     const s = show(true);
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="D-1" />);
-    await vi.waitFor(() => expect(text(el)).toContain('Open (1)'));
-    expect(text(el)).toContain('Answered (0)');
+    await vi.waitFor(() => expect(text(el)).toContain('Open 1'));
+    expect(text(el)).toContain('Answered and withdrawn 0');
     await vi.waitFor(() =>
       expect(document.activeElement?.getAttribute('data-pane')).toBe('detail'),
     );

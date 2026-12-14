@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Button, EmptyState, ErrorState, Notice, TextField } from '../design/index.js';
 import { now } from '../clock.js';
+import { WaitingContext } from '../nav.js';
+import { ariaKeys, bindingById, keyLabel } from '../keys/bindings.js';
 import { useLoaded, type Loaded, type ViewProps } from './use-view.js';
 import { callWrite } from './write.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
@@ -54,13 +56,27 @@ export function AnswerForm(
   const [refusal, setRefusal] = useState<string | null>(null);
   const [done, setDone] = useState<{ optionId: string; at: string } | null>(null);
 
+  const waiting = useContext(WaitingContext);
   const answered = done ?? (props.answered ? props.answered : null);
   if (answered) {
+    const others = waiting.ids.filter((w) => w !== id).length;
+    const key = bindingById('next-waiting');
     return (
-      <p role="status" data-testid={`answered-${id}`}>
-        Answered {answered.optionId}
-        {answered.at ? ` at ${answered.at}` : ''}
-      </p>
+      <div>
+        <p role="status" data-testid={`answered-${id}`}>
+          Answered {answered.optionId}
+          {answered.at ? ` at ${answered.at}` : ''}.
+          {done ? ' The answer is in the catalog; the task it unblocks returns to the queue.' : ''}
+        </p>
+        {done &&
+          (others > 0 ? (
+            <Button variant="primary" aria-keyshortcuts={ariaKeys(key)} onClick={waiting.next}>
+              Next waiting item <kbd>{keyLabel(key)}</kbd>
+            </Button>
+          ) : (
+            <p>Nothing else is waiting.</p>
+          ))}
+      </div>
     );
   }
   if (options.length === 0) return <EmptyState>The decision has no options.</EmptyState>;

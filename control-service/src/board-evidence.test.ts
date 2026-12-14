@@ -121,6 +121,39 @@ describe('decisions.evidence (AC1)', () => {
     expect(r.failures.length).toBeGreaterThan(0);
   });
 
+  it('returns falsifiedBy and restsOn of an assumption, within their bounds', async () => {
+    const base = ledger().entries[0];
+    putLedger(
+      'DEC-0001',
+      JSON.stringify(
+        ledger({
+          entries: [
+            base,
+            {
+              id: 'a1',
+              claim: 'It stays small',
+              kind: 'assumption',
+              status: 'assumed',
+              restsOn: Array.from({ length: 80 }, (_, i) => (i === 0 ? 'f1' : `x${i}`)),
+              falsifiedBy: 'y'.repeat(5000),
+            },
+            { id: 'a2', claim: 'No extras', kind: 'assumption', restsOn: [7, 'f1'] },
+          ],
+        }),
+      ),
+    );
+    const r = await client.call('decisions.evidence', { decisionId: 'DEC-0001' });
+    if (r.status !== 'ledger') throw new Error('expected a ledger');
+    const [fact, a1, a2] = r.claims;
+    expect(fact).not.toHaveProperty('falsifiedBy');
+    expect(fact).not.toHaveProperty('restsOn');
+    expect(a1!.falsifiedBy).toHaveLength(1000);
+    expect(a1!.restsOn).toHaveLength(50);
+    expect(a1!.restsOn![0]).toBe('f1');
+    expect(a2!.restsOn).toEqual(['f1']);
+    expect(a2).not.toHaveProperty('falsifiedBy');
+  });
+
   it('marks a claim passed when the checker finds nothing wrong with it', async () => {
     putLedger('DEC-0001', JSON.stringify(ledger({ entries: [ledger().entries[0]] })));
     const r = await client.call('decisions.evidence', { decisionId: 'DEC-0001' });

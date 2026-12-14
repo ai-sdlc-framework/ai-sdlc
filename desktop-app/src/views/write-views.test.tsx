@@ -8,6 +8,7 @@ import { createStubApi } from '../__test-helpers/stub-api.js';
 import { DecisionsView, recommendationReason } from './DecisionsView.js';
 import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
 import { evidenceBlock } from './AnswerForm.js';
+import { WaitingContext } from '../nav.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -168,6 +169,38 @@ describe('the answer form (AC7)', () => {
     ]);
     await vi.waitFor(() => expect(text(el)).toMatch(/Answered opt-b at \d{4}-\d\d-\d\dT/));
     expect(el.querySelector('[aria-label="Options of DEC-7"]')).toBeNull();
+  });
+
+  it('after an answer offers the next waiting item, or says nothing else waits', async () => {
+    const next = vi.fn();
+    const s = decisionApi();
+    const el = await mount(
+      <WaitingContext.Provider value={{ ids: ['DEC-7', 'DEC-9'], next }}>
+        <DecisionsView api={s.api} project={P} focusId="DEC-7" />
+      </WaitingContext.Provider>,
+    );
+    await vi.waitFor(() =>
+      expect(el.querySelector('[aria-label="Options of DEC-7"]')).not.toBeNull(),
+    );
+    await click(button('Accept'));
+    await vi.waitFor(() =>
+      expect(text(el)).toContain(
+        'The answer is in the catalog; the task it unblocks returns to the queue.',
+      ),
+    );
+    await click(button(/Next waiting item/));
+    expect(next).toHaveBeenCalledOnce();
+    act(() => root?.unmount());
+    const el2 = await mount(
+      <WaitingContext.Provider value={{ ids: ['DEC-7'], next }}>
+        <DecisionsView api={decisionApi().api} project={P} focusId="DEC-7" />
+      </WaitingContext.Provider>,
+    );
+    await vi.waitFor(() =>
+      expect(el2.querySelector('[aria-label="Options of DEC-7"]')).not.toBeNull(),
+    );
+    await click(button('Accept'));
+    await vi.waitFor(() => expect(text(el2)).toContain('Nothing else is waiting.'));
   });
 
   it('clicking the recommended option is the same one-click Accept', async () => {

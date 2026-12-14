@@ -546,7 +546,16 @@ export interface EvidenceClaim {
   result: 'passed' | 'failed';
   /** Why the entry failed, when it did. */
   failure?: string;
+  /** An assumption entry: what would show it wrong (cut at {@link MAX_FALSIFIED_BY}). */
+  falsifiedBy?: string;
+  /** An assumption entry: the ids of the entries it rests on (at most {@link MAX_RESTS_ON}). */
+  restsOn?: string[];
 }
+
+/** The longest `falsifiedBy` text the read serves. */
+export const MAX_FALSIFIED_BY = 1000;
+/** The most `restsOn` ids per claim the read serves. */
+export const MAX_RESTS_ON = 50;
 
 export type DecisionEvidenceResult =
   | {
@@ -612,6 +621,16 @@ export function showDecisionEvidence(opts: {
       source: e.source ?? e.what ?? null,
       result: failure === undefined ? 'passed' : 'failed',
       ...(failure !== undefined ? { failure } : {}),
+      ...(typeof e.falsifiedBy === 'string' && e.falsifiedBy.length > 0
+        ? { falsifiedBy: e.falsifiedBy.slice(0, MAX_FALSIFIED_BY) }
+        : {}),
+      ...(Array.isArray(e.restsOn)
+        ? {
+            restsOn: e.restsOn
+              .filter((r): r is string => typeof r === 'string')
+              .slice(0, MAX_RESTS_ON),
+          }
+        : {}),
     };
   });
   return {

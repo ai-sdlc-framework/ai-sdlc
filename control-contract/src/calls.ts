@@ -123,6 +123,11 @@ const boardItem = z.object({
   completedAt: z.string().optional(),
 });
 
+/** The longest `falsifiedBy` text an evidence claim carries. */
+export const MAX_EVIDENCE_TEXT = 1000;
+/** The most entry ids an evidence claim's `restsOn` carries. */
+export const MAX_RESTS_ON = 50;
+
 const evidenceClaim = z.object({
   id: z.string(),
   kind: z.string(),
@@ -130,6 +135,10 @@ const evidenceClaim = z.object({
   source: z.unknown(),
   result: z.enum(['passed', 'failed']),
   failure: z.string().optional(),
+  /** An assumption entry: what would show it wrong. Cut at {@link MAX_EVIDENCE_TEXT}. */
+  falsifiedBy: z.string().max(MAX_EVIDENCE_TEXT).optional(),
+  /** An assumption entry: the ids of the entries it rests on. At most {@link MAX_RESTS_ON}. */
+  restsOn: z.array(z.string()).max(MAX_RESTS_ON).optional(),
 });
 
 const worktreeEntry = z.object({

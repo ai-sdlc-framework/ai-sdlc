@@ -1,0 +1,120 @@
+.split {
+  display: grid;
+  grid-template-columns:
+    minmax(calc(var(--size-sidebar) * 1.5), calc(var(--size-sidebar) * 2.25))
+    minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+
+.left {
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border-right: var(--border-width) solid var(--color-border);
+}
+
+.right {
+  overflow: auto;
+  min-width: 0;
+  padding: var(--space-3) var(--space-5);
+}
+
+.group {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-weight: normal;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.list > li + li {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--size-row);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+}
+
+.row:hover {
+  background: var(--color-surface-hover);
+}
+
+.row[aria-current='true'] {
+  background: var(--color-surface-selected);
+  box-shadow: inset var(--focus-ring-width) 0 0 var(--color-accent);
+}
+
+.summary {
+  flex: 1 1 var(--size-menu);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.title {
+  margin-block: var(--space-2);
+}
+
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.banner {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  margin-block: var(--space-2);
+}
+
+.claims {
+  margin-block: var(--space-3);
+}
+
+.assumption {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.assumption + .assumption {
+  margin-top: var(--space-2);
+}
