@@ -31,6 +31,41 @@ const task = (id: string, status: string, title: string, priority: string) => ({
   lastModified: '2026-12-13',
 });
 
+/** A task file with every field, as the mockup shows AISDLC-1574. */
+export const sampleTaskDetail = {
+  ...task('AISDLC-1574', 'In Progress', 'Show the task detail in full', 'high'),
+  labels: ['rfc-0066', 'desktop-app', 'control-service'],
+  dependencies: ['AISDLC-1565', 'AISDLC-1568'],
+  assignee: ['@operator'],
+  references: ['desktop-app/src/views/IssuesView.tsx', 'control-contract/src/calls.ts'],
+  created_date: '2026-12-13',
+  updated_date: '2026-12-14',
+  completed_date: '2026-12-15',
+  milestone: 'desktop app',
+  parent_task_id: 'AISDLC-1600',
+  dispatchable: false,
+  dispatchableReason: 'the walkthrough needs a person',
+  blocked: { reason: 'waits on AISDLC-1568' },
+  permittedExternalPaths: ['/work/sibling-repo'],
+  drift_status: 'clean',
+  sections: [
+    {
+      heading: 'Description',
+      markdown:
+        'The detail shows the **task file** itself.\n\n- the properties\n- the `body` sections\n\n<script>alert(1)</script>',
+    },
+    {
+      heading: 'Acceptance Criteria',
+      markdown: '',
+      criteria: [
+        { number: 1, checked: true, text: 'The contract types the frontmatter.' },
+        { number: 2, checked: false, text: 'The detail renders every section.' },
+      ],
+    },
+    { heading: 'Context', markdown: 'Walkthrough changes 9, 10 and 11.' },
+  ],
+};
+
 const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
   meta: () => ({
     serviceVersion: '0.1.0',
@@ -249,6 +284,20 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
     total: 3,
     error: null,
   }),
+  'backlog.show': (p) =>
+    p.taskId === 'AISDLC-1574'
+      ? { task: sampleTaskDetail }
+      : {
+          task: {
+            ...task(
+              String(p.taskId),
+              p.taskId === 'AISDLC-1565' ? 'Done' : 'To Do',
+              'A task',
+              'medium',
+            ),
+            sections: [{ heading: 'Description', markdown: 'A short description.' }],
+          },
+        },
   'memory.list': () =>
     offsetPage([
       {

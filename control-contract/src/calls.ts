@@ -103,6 +103,43 @@ const backlogTask = z.looseObject({
   lastModified: z.string(),
 });
 
+/** One acceptance criterion of a task body: `- [x] #2 text`. */
+const taskCriterion = z.object({
+  number: z.number().int(),
+  checked: z.boolean(),
+  text: z.string(),
+});
+
+/** One `##` section of a task body, in file order. Acceptance criteria also carry parsed items. */
+const taskSection = z.object({
+  heading: z.string(),
+  markdown: z.string(),
+  criteria: z.array(taskCriterion).max(100).optional(),
+});
+
+/**
+ * The detail of one task (`backlog.show`): the list record plus the frontmatter keys the backlog
+ * uses, typed, and the body as ordered sections. A key the file lacks is absent.
+ */
+const backlogTaskDetail = backlogTask.extend({
+  assignee: z.array(z.string()).optional(),
+  references: z.array(z.string()).optional(),
+  created_date: z.string().optional(),
+  updated_date: z.string().optional(),
+  completed_date: z.string().optional(),
+  milestone: z.string().optional(),
+  parent_task_id: z.string().optional(),
+  parentTaskId: z.string().optional(),
+  dispatchable: z.boolean().optional(),
+  dispatchableReason: z.string().optional(),
+  blocked: z.object({ reason: z.string().optional() }).optional(),
+  permittedExternalPaths: z.array(z.string()).optional(),
+  drift_status: z.string().optional(),
+  sections: z.array(taskSection).max(32).optional(),
+  /** True when the body was cut to the size bound. */
+  sectionsTruncated: z.boolean().optional(),
+});
+
 const boardItem = z.object({
   taskId: z.string(),
   state: z.enum(['queued', 'inflight', 'done', 'failed']),
@@ -352,7 +389,7 @@ export const calls = {
   },
   'backlog.show': {
     request: z.object({ taskId: nonEmpty }),
-    response: z.object({ task: backlogTask.nullable() }),
+    response: z.object({ task: backlogTaskDetail.nullable() }),
   },
 
   // ./worktrees

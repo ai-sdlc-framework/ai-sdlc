@@ -1,0 +1,178 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.title {
+  flex: 1 1 var(--size-column);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.short {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--size-column), 1fr));
+  margin: var(--space-2) 0 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cell {
+  min-width: 0;
+  padding: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.refs {
+  flex: 1 1 100%;
+}
+
+.refsList {
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--color-accent-hover);
+}
+
+.deps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice {
+  margin: var(--space-2) 0;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--status-held-bg);
+  color: var(--status-held-fg);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.sectionHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-size-md);
+}
+
+.criteria {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criterion {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.num {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.checkbox {
+  accent-color: var(--color-accent);
+}
+
+.markdown {
+  max-width: var(--size-measure);
+  overflow-wrap: anywhere;
+}
+
+.markdown p {
+  margin: var(--space-1) 0;
+}
+
+.subheading {
+  font-weight: var(--font-weight-semibold);
+}
+
+.mdList {
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-5);
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.pre {
+  margin: var(--space-1) 0;
+  padding: var(--space-2);
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.article {
+  min-width: 0;
+}

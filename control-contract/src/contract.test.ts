@@ -164,6 +164,38 @@ describe('the contract', () => {
     expect(calls['backlog.show'].response.parse({ task })).toEqual({ task });
   });
 
+  it('types the task detail and keeps an absent field absent (AISDLC-1610)', () => {
+    const base = {
+      id: 'T',
+      title: 't',
+      status: 's',
+      priority: 'p',
+      labels: [],
+      dependencies: [],
+      fileLocation: 'open',
+      filePath: '/x',
+      lastModified: '',
+    };
+    const full = {
+      ...base,
+      assignee: ['a'],
+      dispatchable: false,
+      blocked: { reason: 'r' },
+      sections: [
+        {
+          heading: 'Acceptance Criteria',
+          markdown: '',
+          criteria: [{ number: 1, checked: true, text: 'x' }],
+        },
+      ],
+    };
+    expect(calls['backlog.show'].response.parse({ task: full })).toEqual({ task: full });
+    expect(calls['backlog.show'].response.parse({ task: base })).toEqual({ task: base });
+    expect(() =>
+      calls['backlog.show'].response.parse({ task: { ...base, dispatchable: 'no' } }),
+    ).toThrow();
+  });
+
   it('frames requests and rejects what is not a frame', () => {
     expect(requestFor(3, 'rfcs.list', {})).toEqual({
       kind: 'request',

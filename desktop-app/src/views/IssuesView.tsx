@@ -18,6 +18,7 @@ import { now as clock } from '../clock.js';
 import { cx } from '../design/components/cx.js';
 import styles from './Board.module.css';
 import { SafeText } from './SafeText.js';
+import { TaskDetail } from './TaskDetail.js';
 import {
   LoadedBody,
   PAGE_SIZE,
@@ -115,9 +116,9 @@ function ItemRow({
   );
 }
 
-function Board({ api, project }: ViewProps) {
+function Board({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board', 'orchestrator']);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(focusId ?? null);
   const loaded = useLoaded(async () => {
     const page = (state: 'queued' | 'inflight' | 'done' | 'failed') =>
       api.call('hierarchy.boardItems', { state, limit: PAGE_SIZE }, project);
@@ -181,6 +182,8 @@ function Board({ api, project }: ViewProps) {
           },
         ];
         const all = groups.flatMap((g) => g.items);
+        const groupOf = (i: Item): Group =>
+          groups.find((g) => g.items.includes(i))?.group ?? 'queued';
         const current = all.find((i) => i.taskId === selected);
         return (
           <div className={styles.split}>
@@ -217,9 +220,17 @@ function Board({ api, project }: ViewProps) {
               ))}
             </div>
             <aside className={styles.detail} aria-label="Detail">
-              {current ? (
-                <Card title={current.taskId}>
-                  <SafeText text={detailText(current) || 'No further detail.'} />
+              {selected ? (
+                <Card title={selected}>
+                  <TaskDetail
+                    api={api}
+                    project={project}
+                    taskId={selected}
+                    state={current ? BADGES[groupOf(current)].word : undefined}
+                    age={current ? ageOf(current.completedAt) : null}
+                    pr={current ? prText(current) : 'no PR'}
+                  />
+                  {current && <SafeText text={detailText(current) || 'No further detail.'} />}
                 </Card>
               ) : (
                 <EmptyState>Select a task to see its detail.</EmptyState>
