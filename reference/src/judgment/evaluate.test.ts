@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { FakeJudgmentProvider } from './fake-provider.js';
 import { JudgmentProviderError } from './errors.js';
 import {
+  coerceScoreAnswers,
   evaluateJudgment,
   promotionSatisfies,
   type JudgmentEvaluationRecord,
@@ -9,7 +10,7 @@ import {
 } from './evaluate.js';
 import { resolveJudgmentConfig, disabledJudgmentConfig } from './config.js';
 import type { JudgmentDefinition } from './definition.js';
-import type { JudgmentAnswer } from './types.js';
+import type { JudgmentAnswer, JudgmentQuestion } from './types.js';
 
 const YES: JudgmentAnswer = { type: 'noul', probability: 0.95 };
 
@@ -646,5 +647,47 @@ describe('failure records (AISDLC-1597)', () => {
       inputTokens: 42,
       outputTokens: 7,
     });
+  });
+});
+
+describe('coerceScoreAnswers (AISDLC-1606)', () => {
+  const qs: Record<string, JudgmentQuestion> = {
+    s: { type: 'score', instructions: 'q', levels: ['a', 'b', 'c', 'd', 'e'] },
+    n: { type: 'noul', instructions: 'q' },
+  };
+  const score = (v: unknown): JudgmentAnswer =>
+    ({ type: 'score', score: v, probabilities: [0.2], confidence: 0.5 }) as JudgmentAnswer;
+  const scoreOf = (a: Record<string, JudgmentAnswer>): unknown => (a.s as { score: unknown }).score;
+
+  it('rounds an in-range fraction to the nearest level', () => {
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score(2.62) }))).toBe(3);
+  });
+
+  it('leaves integers untouched', () => {
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score(2) }))).toBe(2);
+  });
+
+  it('rounds a small negative fraction up to level 0', () => {
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score(-0.2) }))).toBeCloseTo(0);
+  });
+
+  it('leaves a negative fraction that rounds below 0 alone', () => {
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score(-0.6) }))).toBe(-0.6);
+  });
+
+  it('leaves a fraction that rounds past the last level alone', () => {
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score(4.6) }))).toBe(4.6);
+  });
+
+  it('leaves a non-number score alone', () => {
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score('3.2') }))).toBe('3.2');
+    expect(scoreOf(coerceScoreAnswers(qs, { s: score(Number.NaN) }))).toBeNaN();
+  });
+
+  it('ignores non-score questions and absent answers, without mutating the input', () => {
+    const input: Record<string, JudgmentAnswer> = { n: { type: 'noul', probability: 0.3 } };
+    const out = coerceScoreAnswers(qs, input);
+    expect(out).toEqual(input);
+    expect(out).not.toBe(input);
   });
 });
