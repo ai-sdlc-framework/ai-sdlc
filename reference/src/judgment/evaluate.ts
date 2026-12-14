@@ -286,6 +286,29 @@ export function answerMismatchReason(
   return sc.probabilities.every(inUnit) ? undefined : 'probability-range';
 }
 
+/**
+ * The provider returns a score as an expected level (for example 1.05), a finite number
+ * inside the level range. Round it to the nearest level before the integer check so the
+ * answer matches; out-of-range or non-numeric scores are left alone and still fail
+ * (AISDLC-1606).
+ */
+export function coerceScoreAnswers(
+  questions: Record<string, JudgmentQuestion>,
+  answers: Record<string, JudgmentAnswer>,
+): Record<string, JudgmentAnswer> {
+  const out: Record<string, JudgmentAnswer> = { ...answers };
+  for (const [id, q] of Object.entries(questions)) {
+    const a = answers[id];
+    if (q.type !== 'score' || !a || a.type !== 'score') continue;
+    const s = a.score;
+    if (typeof s === 'number' && Number.isFinite(s) && !Number.isInteger(s)) {
+      const r = Math.round(s);
+      if (r >= 0 && r < q.levels.length) out[id] = { ...a, score: r };
+    }
+  }
+  return out;
+}
+
 /** True when an answer is well-formed for its question (type, choice, probability ranges). */
 export function answerMatches(q: JudgmentQuestion, a: JudgmentAnswer | undefined): boolean {
   return answerMismatchReason(q, a) === undefined;
@@ -568,6 +591,7 @@ export async function evaluateJudgment<I, D>(
         ctx.circuit?.record(definition.id, definition.version, false);
         return await abstain('answer-mismatch');
       }
+      response.answers = coerceScoreAnswers(questions, response.answers);
       const failedIds = Object.keys(questions).filter(
         (id) => !answerMatches(questions[id], response?.answers[id]),
       );
@@ -575,7 +599,7 @@ export async function evaluateJudgment<I, D>(
         rec.failedQuestionIds = failedIds;
         const first = failedIds[0];
         const reason = answerMismatchReason(questions[first], response?.answers[first]);
-        if (reason) rec.failedQuestionReason = reason;
+        rec.failedQuestionReason = reason ?? 'answer-invalid';
         ctx.circuit?.record(definition.id, definition.version, false);
         return await abstain('answer-mismatch');
       }

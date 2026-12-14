@@ -121,3 +121,58 @@ describe('hunk-risk circuit', () => {
     expect(fake.requests.some((r) => 'addressesModel' in r.questions)).toBe(true);
   });
 });
+
+describe('hunk-risk fractional score replay (AISDLC-1606)', () => {
+  // Redacted shape of a 2026-12-13 jev-1.13.0 answer: the score is an expected level.
+  const recorded: JudgmentAnswer = {
+    type: 'score',
+    score: 2.62,
+    probabilities: [0.01, 0.07, 0.2, 0.52, 0.2],
+    confidence: 0.64,
+  };
+
+  it('the raw recorded answer does not match the integer check', () => {
+    const q = hunkRiskJudgment.questions({ hunks: [hunk(1)] })['h1.risk'];
+    expect(answerMatches(q, recorded)).toBe(false);
+  });
+
+  it('matches end to end once fractional scores are rounded', async () => {
+    const fake = new FakeJudgmentProvider();
+    scriptAll(fake, 1, recorded);
+    for (const id of ['addressesModel', 'requestsSecrets', 'requestsDisable']) {
+      fake.script(id, { type: 'noul', probability: 0.05 });
+    }
+    const result = await runStage2(
+      { ...base, hunks: [hunk(1)] },
+      { config, getProvider: () => fake },
+    );
+    expect(result.judged.size).toBe(1);
+  });
+
+  it('a circuit opened for v1 does not block v2, and a missing answer has a reason', async () => {
+    expect(hunkRiskJudgment.version).toBe(2);
+    const circuit = createJudgmentCircuit({ threshold: 1 });
+    circuit.record('review.hunk-risk', 1, false);
+    expect(circuit.isOpen('review.hunk-risk', 1)).toBe(true);
+    expect(circuit.isOpen('review.hunk-risk', hunkRiskJudgment.version)).toBe(false);
+
+    const fake = new FakeJudgmentProvider();
+    scriptAll(fake, 1);
+    const reasons: Array<string | undefined> = [];
+    const sink: JudgmentSink = {
+      record: (r) => {
+        if (r.outcome.kind === 'abstain' && r.outcome.reason === 'answer-mismatch') {
+          reasons.push(r.failedQuestionReason);
+        }
+      },
+    };
+    const bad = new FakeJudgmentProvider();
+    scriptAll(bad, 1, { ...goodScore, score: 9 });
+    await runStage2(
+      { ...base, hunks: [hunk(1)] },
+      { config, getProvider: () => bad, sinks: [sink] },
+    );
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(reasons.every((r) => !!r)).toBe(true);
+  });
+});

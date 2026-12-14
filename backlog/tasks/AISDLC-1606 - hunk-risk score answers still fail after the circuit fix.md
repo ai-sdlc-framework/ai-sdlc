@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1606
 title: 'fix(pipeline-cli): review.hunk-risk score answers still fail to match (AISDLC-1598 follow-up)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

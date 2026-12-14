@@ -111,7 +111,7 @@ const qid = (hunkId: string, suffix: string): string => `${hunkId}.${suffix}`;
  */
 export const hunkRiskJudgment: JudgmentDefinition<HunkRiskRequest, HunkRiskDecision> = {
   id: HUNK_RISK_ID,
-  version: 1,
+  version: 2,
   egressClass: 'code-diff',
   direction: 'tighten-only',
   riskClass: 'tighten',
