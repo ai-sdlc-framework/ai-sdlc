@@ -79,8 +79,8 @@
       "import": "./dist/index.js"
     },
     "./hierarchy": {
-      "types": "./dist/hierarchy/read.d.ts",
-      "import": "./dist/hierarchy/read.js"
+      "types": "./dist/hierarchy/seam.d.ts",
+      "import": "./dist/hierarchy/seam.js"
     },
     "./control-registry": {
       "types": "./dist/hierarchy/control-registry.d.ts",
