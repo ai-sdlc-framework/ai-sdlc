@@ -21,7 +21,7 @@ import {
 import type { QueueCounts } from '../dispatch/types.js';
 import { readHierarchyStatus, type StatusRow } from './status.js';
 import { holdDates } from './hold-until.js';
-import { listLanding, recordLastActionAt } from './reconcile.js';
+import { listLanding, recordLastActionAt, type LandingRecord } from './reconcile.js';
 import { readRosterChecked } from './roster.js';
 import { systemResourceSnapshot } from './preflight.js';
 import { createSystemRunner } from './system-runner.js';
@@ -173,8 +173,44 @@ export interface BoardItem {
   outcome?: string;
   notes?: string;
   prUrl?: string;
+  /** The task's PR number, from the verdict's PR URL or a landing record naming the task. */
+  prNumber?: number;
+  /** The PR's state from the landing records; absent when it cannot be known. */
+  prState?: BoardPrState;
   completedAt?: string;
 }
+
+/** The closed set of pull request states a board item can carry. */
+export type BoardPrState =
+  'checks-running' | 'checks-failing' | 'checks-green' | 'armed' | 'merged';
+
+/**
+ * The board's PR state from a landing record the scheduler already keeps. A state the closed set
+ * cannot say (behind, rate-limited, infra) gives undefined: never guessed.
+ */
+export function boardPrStateOf(l: LandingRecord): BoardPrState | undefined {
+  if (l.landed || l.state === 'merged') return 'merged';
+  if (l.closedUnlanded) return undefined;
+  switch (l.state) {
+    case 'pending':
+      return 'checks-running';
+    case 'real-failure':
+    case 'needs-re-review':
+    case 'stale-verdict-check':
+      return 'checks-failing';
+    case 'ready-to-flip':
+      return 'checks-green';
+    case 'armed-clean':
+      return 'armed';
+    default:
+      return undefined;
+  }
+}
+
+const prNumberOf = (url: string | undefined): number | undefined => {
+  const m = url ? /(?:pull\/|#)(\d+)/.exec(url) : null;
+  return m ? Number.parseInt(m[1]!, 10) : undefined;
+};
 
 export interface BoardItemsOptions extends PageOptions {
   /** One state only; absent lists queued, inflight, done and failed in that order. */
@@ -244,6 +280,26 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
   const { boardDir, root } = resolveBoard(target);
   const want = (s: BoardItemState): boolean => opts.state === undefined || opts.state === s;
   const rows: (() => BoardItem)[] = [];
+  let landing: { byPr: Map<number, LandingRecord>; byTask: Map<string, LandingRecord> } | undefined;
+  /** Landing records are read once per call, from disk only: no `gh` call per row. */
+  const prFacts = (taskId: string, prUrl?: string): Pick<BoardItem, 'prNumber' | 'prState'> => {
+    if (!landing) {
+      landing = { byPr: new Map(), byTask: new Map() };
+      for (const l of listLanding(boardDir)) {
+        landing.byPr.set(l.pr, l);
+        if (l.taskId) landing.byTask.set(l.taskId, l);
+      }
+    }
+    const fromUrl = prNumberOf(prUrl);
+    const rec =
+      (fromUrl === undefined ? undefined : landing.byPr.get(fromUrl)) ?? landing.byTask.get(taskId);
+    const prNumber = fromUrl ?? rec?.pr;
+    const prState = rec ? boardPrStateOf(rec) : undefined;
+    return {
+      ...(prNumber === undefined ? {} : { prNumber }),
+      ...(prState === undefined ? {} : { prState }),
+    };
+  };
   const manifestOf = (sub: string, taskId: string) =>
     readJson(path.join(boardDir, sub, `${taskId}.dispatch.json`));
   if (want('queued')) {
@@ -263,6 +319,7 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
           ...(held ? { held: true } : {}),
           ...(held && e.reason ? { heldReason: e.reason } : {}),
           ...(held && after.length > 0 ? { waitsOn: after } : {}),
+          ...prFacts(e.taskId),
         };
       });
     }
@@ -278,6 +335,7 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
           state: 'inflight',
           ...(title ? { title } : {}),
           ...(executor ? { executor } : {}),
+          ...prFacts(taskId),
         };
       });
     }
@@ -301,6 +359,7 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
           ...(notes ? { notes } : {}),
           ...(prUrl ? { prUrl } : {}),
           ...(completedAt ? { completedAt } : {}),
+          ...prFacts(taskId, prUrl),
         };
       });
     }

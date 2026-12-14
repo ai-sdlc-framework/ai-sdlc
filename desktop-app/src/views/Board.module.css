@@ -1,0 +1,80 @@
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.groups {
+  flex: 2 1 calc(var(--size-column) * 2);
+  min-width: 0;
+}
+
+.detail {
+  flex: 1 1 var(--size-column);
+  max-width: calc(var(--size-column) * 2);
+  min-width: 0;
+  position: sticky;
+  top: var(--space-2);
+}
+
+.hint {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular, normal);
+}
+
+/* One button is the whole row. The title wraps; it is never cut to a few characters. */
+.rowButton {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.title {
+  flex: 1 1 var(--size-column);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pr {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.prFailed {
+  color: var(--status-failed-fg);
+}
+
+.age {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.queuedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  white-space: nowrap;
+}

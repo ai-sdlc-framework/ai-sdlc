@@ -1,21 +1,22 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import {
   Button,
   ButtonGroup,
   Card,
-  CardRow,
   EmptyState,
   List,
   ListRow,
-  Notice,
   RowId,
   RowMeta,
   StateBadge,
   StatusBadge,
   type Status,
 } from '../design/index.js';
-import { cssWidth, subscribeZoom } from '../zoom.js';
+import { ageOf } from '../age.js';
+import { now as clock } from '../clock.js';
+import { cx } from '../design/components/cx.js';
+import styles from './Board.module.css';
 import { SafeText } from './SafeText.js';
 import {
   LoadedBody,
@@ -29,28 +30,35 @@ import {
 
 type Item = CallResponse<'hierarchy.boardItems'>['items'][number];
 
-/** The board stacks its columns when the window is narrower than this many CSS pixels. */
-export const STACK_BELOW_CSS_PX = 1600;
-/** The Done column shows its count and this many of the latest items. */
-export const DONE_SHOWN = 5;
+/** Done recently: landed within this many hours, at most {@link DONE_SHOWN} items. */
+export const DONE_WINDOW_HOURS = 24;
+export const DONE_SHOWN = 10;
 
-const subscribeSize = (l: () => void) => {
-  window.addEventListener('resize', l);
-  const off = subscribeZoom(l);
-  return () => {
-    window.removeEventListener('resize', l);
-    off();
-  };
+type PrState = NonNullable<Item['prState']>;
+const PR_WORDS: Record<PrState, string> = {
+  'checks-running': 'checks running',
+  'checks-failing': 'checks failing',
+  'checks-green': 'checks green',
+  armed: 'armed',
+  merged: 'merged',
 };
 
-/** True when the layout is narrower than the breakpoint, in CSS pixels at the current zoom. */
-export function useStacked(): boolean {
-  return useSyncExternalStore(subscribeSize, () => cssWidth() < STACK_BELOW_CSS_PX);
+/** The PR state in the stated wording; `no PR` when the item names none. */
+export function prText(item: Pick<Item, 'prNumber' | 'prState' | 'prUrl'>): string {
+  if (item.prNumber === undefined) return item.prUrl ? 'PR' : 'no PR';
+  return item.prState ? `#${item.prNumber} ${PR_WORDS[item.prState]}` : `#${item.prNumber}`;
 }
 
-function ItemLine({ item }: { item: Item }) {
-  // Closed on load: only a detail the person opened takes focus.
-  const [open, setOpen] = useState(false);
+type Group = 'queued' | 'held' | 'inflight' | 'failed' | 'done';
+const BADGES: Record<Group, { status: Status | null; word: string }> = {
+  queued: { status: null, word: 'queued' },
+  held: { status: 'held', word: 'held' },
+  inflight: { status: 'running', word: 'in flight' },
+  failed: { status: 'failed', word: 'failed' },
+  done: { status: 'done', word: 'done' },
+};
+
+function detailText(item: Item): string {
   const bits: string[] = [];
   if (item.title) bits.push(item.title);
   if (item.executor) bits.push(`executor ${item.executor}`);
@@ -61,22 +69,55 @@ function ItemLine({ item }: { item: Item }) {
   if (item.outcome) bits.push(`outcome ${item.outcome}`);
   if (item.notes) bits.push(`notes: ${item.notes}`);
   if (item.prUrl) bits.push(item.prUrl);
-  const hasDetail = bits.length > 0;
+  return bits.join(' | ');
+}
+
+function ItemRow({
+  item,
+  group,
+  selected,
+  onSelect,
+}: {
+  item: Item;
+  group: Group;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const badge = BADGES[group];
+  const age = ageOf(item.completedAt);
   return (
-    <ListRow detail={hasDetail && open && <SafeText text={bits.join(' | ')} />}>
-      <RowId>{item.taskId}</RowId>
-      {hasDetail && (
-        <Button variant="ghost" data-nav aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide' : 'Show'} {item.taskId}
-        </Button>
-      )}
+    <ListRow selected={selected}>
+      <button
+        type="button"
+        data-nav
+        className={styles.rowButton}
+        aria-pressed={selected}
+        onClick={onSelect}
+      >
+        {badge.status ? (
+          <StatusBadge status={badge.status}>{badge.word}</StatusBadge>
+        ) : (
+          <span className={styles.queuedBadge} data-status="queued">
+            {badge.word}
+          </span>
+        )}
+        <RowId>{item.taskId}</RowId>
+        <span className={styles.title}>{item.title ?? ''}</span>
+        <span
+          className={cx(styles.pr, item.prState === 'checks-failing' && styles.prFailed)}
+          data-testid="pr-state"
+        >
+          {prText(item)}
+        </span>
+        {age && <span className={styles.age}>{age}</span>}
+      </button>
     </ListRow>
   );
 }
 
 function Board({ api, project }: ViewProps) {
   const version = useRefreshOn(api, project, ['board', 'orchestrator']);
-  const stacked = useStacked();
+  const [selected, setSelected] = useState<string | null>(null);
   const loaded = useLoaded(async () => {
     const page = (state: 'queued' | 'inflight' | 'done' | 'failed') =>
       api.call('hierarchy.boardItems', { state, limit: PAGE_SIZE }, project);
@@ -92,79 +133,99 @@ function Board({ api, project }: ViewProps) {
   return (
     <LoadedBody loaded={loaded} what="the board">
       {({ queued, inflight, done, failed, heldPrs }) => {
+        const nowMs = clock().getTime();
+        const delivered = (i: Item) => i.prState !== undefined && i.prState !== 'merged';
+        const recent = (i: Item) => {
+          const t = Date.parse(i.completedAt ?? '');
+          return !Number.isNaN(t) && nowMs - t <= DONE_WINDOW_HOURS * 3600_000;
+        };
         const heldItems = queued.items.filter((i) => i.held);
-        const doneLatest = [...done.items]
+        const doneRecently = done.items
+          .filter((i) => !delivered(i) && recent(i))
           .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
           .slice(0, DONE_SHOWN);
-        const columns: {
+        const groups: {
+          group: Group;
           name: string;
-          status: Status;
+          hint?: string;
           count: number;
           items: Item[];
           extra?: string[];
-          note?: string;
         }[] = [
-          { name: 'Failed', status: 'failed', count: failed.total, items: failed.items },
           {
-            name: 'Held',
-            status: 'held',
-            count: heldItems.length + heldPrs.total,
-            items: heldItems,
-            extra: heldPrs.items.map((h) => `PR #${h.pr} (${h.state}), held until ${h.holdUntil}`),
-          },
-          { name: 'In flight', status: 'running', count: inflight.total, items: inflight.items },
-          {
+            group: 'queued',
             name: 'Queued',
-            status: 'waiting',
             count: queued.total - heldItems.length,
             items: queued.items.filter((i) => !i.held),
           },
           {
-            name: 'Done',
-            status: 'done',
-            count: done.total,
-            items: doneLatest,
-            note: `Done is collapsed to its count and the last ${DONE_SHOWN}.`,
+            group: 'held',
+            name: 'Held',
+            count: heldItems.length + heldPrs.total,
+            items: heldItems,
+            extra: heldPrs.items.map((h) => `PR #${h.pr} (${h.state}), held until ${h.holdUntil}`),
+          },
+          {
+            group: 'inflight',
+            name: 'In flight',
+            count: inflight.total + done.items.filter(delivered).length,
+            items: [...inflight.items, ...done.items.filter(delivered)],
+          },
+          { group: 'failed', name: 'Failed', count: failed.total, items: failed.items },
+          {
+            group: 'done',
+            name: 'Done recently',
+            hint: `last ${DONE_WINDOW_HOURS} hours, up to ${DONE_SHOWN}`,
+            count: doneRecently.length,
+            items: doneRecently,
           },
         ];
+        const all = groups.flatMap((g) => g.items);
+        const current = all.find((i) => i.taskId === selected);
         return (
-          <CardRow aria-label="Board columns" stacked={stacked}>
-            {columns.map((c) => {
-              const shown = c.items.length + (c.extra?.length ?? 0);
-              const cut = c.count > shown;
-              return (
+          <div className={styles.split}>
+            <div className={styles.groups}>
+              {groups.map((g) => (
                 <Card
-                  key={c.name}
-                  aria-label={c.name}
+                  key={g.name}
+                  aria-label={g.name}
                   title={
-                    <StatusBadge status={c.status}>
-                      {c.name} ({c.count})
-                    </StatusBadge>
+                    <>
+                      {g.name} ({g.count}){g.hint && <span className={styles.hint}>{g.hint}</span>}
+                    </>
                   }
                 >
-                  {c.count === 0 ? (
-                    <EmptyState>Nothing here.</EmptyState>
-                  ) : shown === 0 ? (
-                    <EmptyState>{c.count} items.</EmptyState>
+                  {g.items.length + (g.extra?.length ?? 0) === 0 ? (
+                    <EmptyState>{g.count === 0 ? 'None' : `${g.count} items.`}</EmptyState>
                   ) : (
                     <List>
-                      {c.items.map((item) => (
-                        <ItemLine key={item.taskId} item={item} />
+                      {g.items.map((item) => (
+                        <ItemRow
+                          key={item.taskId}
+                          item={item}
+                          group={g.group}
+                          selected={item.taskId === selected}
+                          onSelect={() => setSelected(item.taskId)}
+                        />
                       ))}
-                      {c.extra?.map((t) => (
+                      {g.extra?.map((t) => (
                         <ListRow key={t}>{t}</ListRow>
                       ))}
                     </List>
                   )}
-                  {cut && (
-                    <Notice data-testid={`cut-${c.name}`}>
-                      {c.note ?? 'The column is cut.'} {shown} of {c.count} are shown.
-                    </Notice>
-                  )}
                 </Card>
-              );
-            })}
-          </CardRow>
+              ))}
+            </div>
+            <aside className={styles.detail} aria-label="Detail">
+              {current ? (
+                <Card title={current.taskId}>
+                  <SafeText text={detailText(current) || 'No further detail.'} />
+                </Card>
+              ) : (
+                <EmptyState>Select a task to see its detail.</EmptyState>
+              )}
+            </aside>
+          </div>
         );
       }}
     </LoadedBody>

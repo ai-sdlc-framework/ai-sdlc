@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1609
 title: 'feat(desktop-app): Tasks board in order Queued, Held, In flight, Failed, Done recently, with PR state per task'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
