@@ -12,7 +12,27 @@ import { readJudgmentLog, type JudgmentLogEntry } from '@ai-sdlc/reference';
 /** How far back status reads the log. */
 export const JUDGMENT_LIVENESS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
-const NOT_A_CALL = new Set(['disabled', 'provider-error', 'answer-mismatch']);
+/**
+ * Liveness class of every abstain reason the reference judgment runtime emits (AISDLC-1605).
+ * `neutral`: decided without asking the provider by design (or a rejected answer), so it says
+ * nothing about reachability. `failing`: counts against the layer after a provider call.
+ * `provider-error` is classified per error kind and is listed here as `failing`. A test fails
+ * when the reference runtime emits a reason missing from this map.
+ */
+export const ABSTAIN_LIVENESS: Readonly<Record<string, 'neutral' | 'failing'>> = {
+  disabled: 'failing',
+  'definition-error': 'failing',
+  'egress-not-permitted': 'failing',
+  'provider-error': 'failing',
+  'answer-mismatch': 'neutral',
+  'definition-circuit-open': 'neutral',
+  'state-too-large': 'neutral',
+};
+
+/** Abstains the runtime decides itself, one definition at a time, without any provider call. */
+const DESIGNED_ABSTAIN = new Set(['definition-circuit-open', 'state-too-large']);
+
+const NOT_A_CALL = new Set(['disabled', 'provider-error', 'answer-mismatch', ...DESIGNED_ABSTAIN]);
 
 /** Consecutive outage-kind failures (with no success since) that report the layer down. */
 export const JUDGMENT_DOWN_CONSECUTIVE_FAILURES = 3;
@@ -22,7 +42,10 @@ export const JUDGMENT_RECENT_SUCCESS_MS = 10 * 60 * 1000;
 const OUTAGE_KINDS = new Set(['auth', 'network', 'timeout', 'overloaded', 'rate-limited']);
 
 export type JudgmentLiveness =
-  { state: 'live'; lastCallAt: string } | { state: 'down'; since: string | null; reason: string };
+  | { state: 'live'; lastCallAt: string }
+  | { state: 'down'; since: string | null; reason: string }
+  /** No provider call in the window, only designed abstains: not an outage (AISDLC-1605). */
+  | { state: 'idle'; since: string; reason: string };
 
 function decidedByConfig(e: JudgmentLogEntry): boolean {
   const outcome = e.outcome as { decision?: unknown } | null;
@@ -55,7 +78,8 @@ function providerErrorKind(e: JudgmentLogEntry): string | undefined {
 /** A record that says nothing about provider reachability. */
 function isNeutral(e: JudgmentLogEntry): boolean {
   if (decidedByConfig(e) || e.cacheHit) return true;
-  if (outcomeReason(e) === 'answer-mismatch') return true;
+  const reason = outcomeReason(e);
+  if (reason !== undefined && ABSTAIN_LIVENESS[reason] === 'neutral') return true;
   const kind = providerErrorKind(e);
   return kind !== undefined && kind !== 'unknown' && !OUTAGE_KINDS.has(kind);
 }
@@ -115,6 +139,12 @@ export function judgmentLiveness(artifactsDir: string, now: Date): JudgmentLiven
     return { state: 'down', since: failing[0]!.ts, reason: whyNotLive(failing.at(-1)!) };
   }
   const nonConfig = entries.filter((e) => !decidedByConfig(e));
+  if (
+    nonConfig.length > 0 &&
+    nonConfig.every((e) => DESIGNED_ABSTAIN.has(outcomeReason(e) ?? ''))
+  ) {
+    return { state: 'idle', since: nonConfig[0]!.ts, reason: outcomeReason(nonConfig.at(-1)!)! };
+  }
   return {
     state: 'down',
     since: (nonConfig[0] ?? entries[0]!).ts,
@@ -134,5 +164,6 @@ function age(fromIso: string, nowMs: number): string {
 /** The `judgment:` line of `cli-hierarchy status`. */
 export function formatJudgmentLiveness(j: JudgmentLiveness, nowMs: number): string {
   if (j.state === 'live') return `judgment: live (last provider call ${age(j.lastCallAt, nowMs)})`;
+  if (j.state === 'idle') return `judgment: idle since ${j.since} (not calling: ${j.reason})`;
   return `judgment: DOWN since ${j.since ?? 'unknown'} (${j.reason})`;
 }

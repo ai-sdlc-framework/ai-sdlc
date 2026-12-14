@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1605
 title: 'fix(pipeline-cli): judgment liveness reads a designed abstain (definition-circuit-open, state-too-large) as an outage'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
