@@ -290,7 +290,7 @@ export function answerMismatchReason(
  * The provider returns a score as an expected level (for example 1.05), a finite number
  * inside the level range. Round it to the nearest level before the integer check so the
  * answer matches; out-of-range or non-numeric scores are left alone and still fail
- * (AISDLC-1606).
+ * (AISDLC-1606). Applies to every score-type judgment, not only hunk risk.
  */
 export function coerceScoreAnswers(
   questions: Record<string, JudgmentQuestion>,
@@ -599,7 +599,7 @@ export async function evaluateJudgment<I, D>(
         rec.failedQuestionIds = failedIds;
         const first = failedIds[0];
         const reason = answerMismatchReason(questions[first], response?.answers[first]);
-        rec.failedQuestionReason = reason ?? 'answer-invalid';
+        if (reason) rec.failedQuestionReason = reason;
         ctx.circuit?.record(definition.id, definition.version, false);
         return await abstain('answer-mismatch');
       }

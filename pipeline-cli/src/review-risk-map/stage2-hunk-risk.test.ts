@@ -123,22 +123,25 @@ describe('hunk-risk circuit', () => {
 });
 
 describe('hunk-risk fractional score replay (AISDLC-1606)', () => {
-  // Redacted shape of a 2026-12-13 jev-1.13.0 answer: the score is an expected level.
-  const recorded: JudgmentAnswer = {
+  // RECONSTRUCTED, not recorded: the judgment log stores `answers: null` on a mismatch, so
+  // the raw jev-1.13.0 values were never captured. Output tokens (about 130 per answered
+  // question) and `failedQuestionReason: score-not-integer` on every record written after
+  // the field existed show a numeric, non-integer score; 2.62 is a plausible expected level.
+  const reconstructed: JudgmentAnswer = {
     type: 'score',
     score: 2.62,
     probabilities: [0.01, 0.07, 0.2, 0.52, 0.2],
     confidence: 0.64,
   };
 
-  it('the raw recorded answer does not match the integer check', () => {
+  it('the fractional answer does not match the integer check', () => {
     const q = hunkRiskJudgment.questions({ hunks: [hunk(1)] })['h1.risk'];
-    expect(answerMatches(q, recorded)).toBe(false);
+    expect(answerMatches(q, reconstructed)).toBe(false);
   });
 
   it('matches end to end once fractional scores are rounded', async () => {
     const fake = new FakeJudgmentProvider();
-    scriptAll(fake, 1, recorded);
+    scriptAll(fake, 1, reconstructed);
     for (const id of ['addressesModel', 'requestsSecrets', 'requestsDisable']) {
       fake.script(id, { type: 'noul', probability: 0.05 });
     }
@@ -149,15 +152,17 @@ describe('hunk-risk fractional score replay (AISDLC-1606)', () => {
     expect(result.judged.size).toBe(1);
   });
 
-  it('a circuit opened for v1 does not block v2, and a missing answer has a reason', async () => {
+  it('a circuit opened for v1 does not block v2', () => {
     expect(hunkRiskJudgment.version).toBe(2);
     const circuit = createJudgmentCircuit({ threshold: 1 });
     circuit.record('review.hunk-risk', 1, false);
     expect(circuit.isOpen('review.hunk-risk', 1)).toBe(true);
     expect(circuit.isOpen('review.hunk-risk', hunkRiskJudgment.version)).toBe(false);
+  });
 
-    const fake = new FakeJudgmentProvider();
-    scriptAll(fake, 1);
+  async function reasonsFor(risk: JudgmentAnswer): Promise<Array<string | undefined>> {
+    const provider = new FakeJudgmentProvider();
+    scriptAll(provider, 1, risk);
     const reasons: Array<string | undefined> = [];
     const sink: JudgmentSink = {
       record: (r) => {
@@ -166,13 +171,41 @@ describe('hunk-risk fractional score replay (AISDLC-1606)', () => {
         }
       },
     };
-    const bad = new FakeJudgmentProvider();
-    scriptAll(bad, 1, { ...goodScore, score: 9 });
     await runStage2(
       { ...base, hunks: [hunk(1)] },
-      { config, getProvider: () => bad, sinks: [sink] },
+      { config, getProvider: () => provider, sinks: [sink] },
     );
+    return reasons;
+  }
+
+  it('an out-of-range score logs a reason', async () => {
+    const reasons = await reasonsFor({ ...goodScore, score: 9 });
     expect(reasons.length).toBeGreaterThan(0);
     expect(reasons.every((r) => !!r)).toBe(true);
+  });
+
+  it('a missing answer logs the reason "missing"', async () => {
+    const inner = new FakeJudgmentProvider();
+    scriptAll(inner, 1);
+    // Same provider, but the h1.risk key is left out of the response.
+    const omitting = Object.create(inner) as FakeJudgmentProvider;
+    omitting.evaluate = async (req) => {
+      const res = await inner.evaluate(req);
+      delete res.answers['h1.risk'];
+      return res;
+    };
+    const reasons: Array<string | undefined> = [];
+    const sink: JudgmentSink = {
+      record: (r) => {
+        if (r.outcome.kind === 'abstain' && r.outcome.reason === 'answer-mismatch') {
+          reasons.push(r.failedQuestionReason);
+        }
+      },
+    };
+    await runStage2(
+      { ...base, hunks: [hunk(1)] },
+      { config, getProvider: () => omitting, sinks: [sink] },
+    );
+    expect(reasons).toEqual(['missing']);
   });
 });
