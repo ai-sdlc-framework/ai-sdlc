@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { Button, List, ListRow, RowId, StateBadge } from '../design/index.js';
+import type { CallResponse } from '@ai-sdlc/control-contract';
+import {
+  Button,
+  EmptyState,
+  List,
+  ListRow,
+  RowId,
+  StateBadge,
+  StatusBadge,
+  type Status,
+} from '../design/index.js';
+import styles from './Board.module.css';
 import { useNavigate } from '../nav.js';
 import { SafeText } from './SafeText.js';
 import {
@@ -40,14 +51,56 @@ function RfcText({ api, project, id }: ViewProps & { id: string }) {
   );
 }
 
+/** The stage word of a raw lifecycle value; a value this map does not know is shown as it is. */
+export function stageWord(lifecycle: string): string {
+  const words: Record<string, string> = {
+    'signed off': 'Signed off',
+    'ready for review': 'In review',
+  };
+  return words[lifecycle.trim().toLowerCase()] ?? lifecycle;
+}
+
+type BoardItem = CallResponse<'hierarchy.boardItems'>['items'][number];
+
+/** The chip of a task: landed, running, held with its reason, waits on, or queued. */
+export function taskChip(
+  task: { id: string; landed: boolean },
+  board: BoardItem | undefined,
+): { status: Status; text: string } {
+  if (task.landed) return { status: 'done', text: 'landed' };
+  if (board?.state === 'inflight') return { status: 'running', text: 'running' };
+  if (board?.held) return { status: 'held', text: `held: ${board.heldReason ?? 'not claimable'}` };
+  if (board?.waitsOn?.length)
+    return { status: 'waiting', text: `waits on ${board.waitsOn.join(', ')}` };
+  return { status: 'waiting', text: 'queued' };
+}
+
+/** The queued and in-flight board items by task id; a board that cannot be read joins nothing. */
+async function boardById(api: ViewProps['api'], project: string) {
+  const byId = new Map<string, BoardItem>();
+  try {
+    for (const state of ['queued', 'inflight'] as const) {
+      const r = await api.call('hierarchy.boardItems', { state, limit: PAGE_SIZE }, project);
+      for (const i of r.items) byId.set(i.taskId, i);
+    }
+  } catch {
+    byId.clear();
+  }
+  return byId;
+}
+
 /** Stage, landed count, summary, open questions and linked tasks of one plan (AISDLC-1608). */
 function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title: string }) {
   const version = useRefreshOn(api, project, ['board']);
   const navigate = useNavigate();
-  const loaded = useLoaded(
-    () => api.call('rfcs.detail', { id }, project),
-    [api, project, id, version],
-  );
+  const [textOpen, setTextOpen] = useState(false);
+  const loaded = useLoaded(async () => {
+    const [detail, board] = await Promise.all([
+      api.call('rfcs.detail', { id }, project),
+      boardById(api, project),
+    ]);
+    return { detail, board };
+  }, [api, project, id, version]);
   if (loaded.kind === 'loading') return <p role="status">Loading {id}</p>;
   if (loaded.kind === 'failed')
     return (
@@ -55,55 +108,66 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
         Could not load {id}: {loaded.message}
       </p>
     );
-  const d = loaded.value;
+  const { detail: d, board } = loaded.value;
   if (!d.ok) return <p role="status">{id} was not found</p>;
+  const open = d.questions.filter((q) => q.open);
   return (
     <section aria-label={`Plan ${id}`}>
-      <h3>
-        <RowId>{d.id}</RowId> <StateBadge word={d.lifecycle} /> <span>{d.title}</span>
-      </h3>
+      <div>
+        <RowId>{d.id}</RowId> <StateBadge word={d.lifecycle} />
+      </div>
+      <h2>{d.title}</h2>
       <p>
-        Stage: {d.lifecycle}. {d.landedCount} of {d.taskTotal} tasks landed.
+        <span>{stageWord(d.lifecycle)}</span>
+        {d.taskTotal > 0 && (
+          <>
+            {'  '}
+            <span>
+              {d.landedCount} of {d.taskTotal} tasks landed
+            </span>
+          </>
+        )}
       </p>
       {d.summary && <p>{d.summary}</p>}
-      <h4>Open questions</h4>
-      {d.questions.length === 0 ? (
+      <h3>Open questions</h3>
+      {open.length === 0 ? (
         <p>None. Every question is resolved.</p>
       ) : (
         <List aria-label="Open questions">
-          {d.questions.map((q) => (
+          {open.map((q) => (
             <ListRow key={q.id}>
-              <RowId>{q.id}</RowId> <span>{q.title}</span>{' '}
-              <StateBadge word={q.open ? 'open' : 'resolved'} />
+              <RowId>{q.id}</RowId> <span>{q.title}</span> <StateBadge word="open" />
             </ListRow>
           ))}
         </List>
       )}
-      <h4>Tasks</h4>
+      <h3>Tasks</h3>
       {d.tasks.length === 0 ? (
-        <p>No tasks carry this plan.</p>
+        <p>No tasks yet. They are filed once the open questions are resolved.</p>
       ) : (
         <List aria-label="Tasks">
-          {d.tasks.map((t) => (
-            <ListRow key={t.id}>
-              <Button
-                variant="ghost"
-                data-nav
-                aria-label={`Open ${t.id}`}
-                onClick={() =>
-                  navigate(
-                    { entry: 'Tasks', focusId: t.id },
-                    { focusId: id, label: `${id} ${title}` },
-                  )
-                }
-              >
-                <RowId>{t.id}</RowId> <span>{t.title}</span> <StateBadge word={t.status} />
-                <span className="visually-hidden">, </span>
-                <span>{t.landed ? 'landed' : 'not landed'}</span>
-                <span aria-hidden="true"> ›</span>
-              </Button>
-            </ListRow>
-          ))}
+          {d.tasks.map((t) => {
+            const chip = taskChip(t, board.get(t.id));
+            return (
+              <ListRow key={t.id}>
+                <Button
+                  variant="ghost"
+                  data-nav
+                  title={`Open ${t.id} in Tasks`}
+                  onClick={() =>
+                    navigate(
+                      { entry: 'Tasks', focusId: t.id },
+                      { focusId: id, label: `${id} ${title}` },
+                    )
+                  }
+                >
+                  <RowId>{t.id}</RowId> <span>{t.title}</span>{' '}
+                  <StatusBadge status={chip.status}>{chip.text}</StatusBadge>
+                  <span aria-hidden="true"> ›</span>
+                </Button>
+              </ListRow>
+            );
+          })}
         </List>
       )}
       {d.tasks.length < d.taskTotal && (
@@ -111,6 +175,17 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
           Showing {d.tasks.length} of {d.taskTotal} tasks.
         </p>
       )}
+      <details open={textOpen}>
+        <summary
+          onClick={(e) => {
+            e.preventDefault();
+            setTextOpen(!textOpen);
+          }}
+        >
+          Read the full RFC
+        </summary>
+        {textOpen && <RfcText api={api} project={project} id={id} />}
+      </details>
     </section>
   );
 }
@@ -136,38 +211,56 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
   );
   return (
     <PagedBody paged={paged} what="RFCs" empty="There are no RFCs.">
-      {(items) => (
-        <List aria-label="RFCs">
-          {items.map((r) => (
-            <ListRow
-              key={r.id}
-              selected={open === r.id}
-              detail={
-                open === r.id && (
-                  <>
-                    <PlanDetail api={api} project={project} id={r.id} title={r.title} />
-                    <RfcText api={api} project={project} id={r.id} />
-                  </>
-                )
-              }
-            >
-              <RowId>{r.id}</RowId> <span>{r.title}</span> <StateBadge word={r.lifecycle} />
-              <span className="visually-hidden">, </span>
-              <span>
-                {r.openQuestions} open {r.openQuestions === 1 ? 'question' : 'questions'}
-              </span>
-              <Button
-                variant="ghost"
-                data-nav
-                aria-expanded={open === r.id}
-                onClick={() => setOpen(open === r.id ? null : r.id)}
-              >
-                {open === r.id ? 'Hide' : 'Read'} {r.id}
-              </Button>
-            </ListRow>
-          ))}
-        </List>
-      )}
+      {(items) => {
+        const current = items.find((r) => r.id === open);
+        return (
+          <div className={styles.split}>
+            <section className={styles.groups} aria-label="Plan list">
+              <h2>
+                Plans <span>{paged.total ?? items.length}</span>
+              </h2>
+              <List aria-label="RFCs">
+                {items.map((r) => (
+                  <ListRow key={r.id} selected={open === r.id}>
+                    <button
+                      type="button"
+                      data-nav
+                      className={styles.rowButton}
+                      aria-pressed={open === r.id}
+                      onClick={() => setOpen(r.id)}
+                    >
+                      <RowId>{r.id}</RowId>
+                      <span className={styles.title}>{r.title}</span>
+                      {r.openQuestions > 0 ? (
+                        <StateBadge word="open">
+                          {r.openQuestions} open {r.openQuestions === 1 ? 'question' : 'questions'}
+                        </StateBadge>
+                      ) : (
+                        <StateBadge word={r.lifecycle} />
+                      )}
+                    </button>
+                  </ListRow>
+                ))}
+              </List>
+            </section>
+            <aside className={styles.detail} aria-label="Plan detail">
+              {current ? (
+                <PlanDetail
+                  key={current.id}
+                  api={api}
+                  project={project}
+                  id={current.id}
+                  title={current.title}
+                />
+              ) : open ? (
+                <PlanDetail key={open} api={api} project={project} id={open} title={open} />
+              ) : (
+                <EmptyState>Select a plan to see its summary, open questions and tasks.</EmptyState>
+              )}
+            </aside>
+          </div>
+        );
+      }}
     </PagedBody>
   );
 }

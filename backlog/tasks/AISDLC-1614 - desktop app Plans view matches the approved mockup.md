@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1614
 title: 'fix(desktop-app): the Plans view matches the approved mockup (list and detail split, task chips, wording)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
