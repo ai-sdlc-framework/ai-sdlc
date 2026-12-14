@@ -36,15 +36,18 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
       decision('DEC-0468', 'open', 'Who decides a dependency limit'),
       decision('DEC-0423', 'answered', 'Run affected tests only before a push'),
       decision('DEC-0284', 'answered', 'Verdict records replace attestation envelopes'),
+      decision('DEC-0504', 'answered', 'The palette is navigation only'),
     ],
-    total: 3,
+    total: 4,
     nextCursor: null,
     skipped: 0,
   }),
-  'decisions.show': () => ({
+  'decisions.show': (p) => ({
     found: true,
     decision: {
-      ...decision('DEC-0468', 'open', 'Who decides a dependency limit'),
+      ...(p.decisionId === 'DEC-0504'
+        ? decision('DEC-0504', 'answered', 'The palette is navigation only')
+        : decision('DEC-0468', 'open', 'Who decides a dependency limit')),
       spec: { summary: 's', body: 'A limit of a dependency goes to the operator.', options: [] },
       status: { lifecycle: 'open', escalationTier: 'operator' },
     },
