@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0068-key",
+  "draftSha256": "5a18f27711791d23237f7979a8b704e63928a1ff0e073bc501c5b8acdcc094e1",
+  "researchedBy": "general-purpose (opus) + web-fetch",
+  "researchedAt": "2026-12-14T16:01:59Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Losing the updater private key ends updates for installed apps.",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/plugin/updater/",
+        "readAt": "2026-12-14T16:01:59Z",
+        "quote": "Also, if you lose this key you will NOT be able to publish new updates to the users that have the app already installed."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "CI reads the key from TAURI_SIGNING_PRIVATE_KEY.",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/plugin/updater/",
+        "readAt": "2026-12-14T16:01:59Z",
+        "quote": "For `tauri build`, use `TAURI_SIGNING_PRIVATE_KEY`"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Desktop releases are built in release.yml, where the secret would be read.",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 443,
+        "quote": "--latest=false"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A GitHub secret cannot be read back, so a second copy outside GitHub is the only recovery.",
+      "status": "checked",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "GitHub adds secret export, or the key is moved to a recoverable managed store."
+    }
+  ]
+}
