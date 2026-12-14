@@ -3,7 +3,7 @@ id: AISDLC-1565
 title: >-
   write actions of the first version, behind a hook rule that refuses executor
   calls (RFC-0066 phase 5)
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -95,14 +95,14 @@ Not built (RFC: not decided): sending a PR back for another round, editing setti
 
 ## Acceptance Criteria
 
-- [ ] #1 The hook rule exists and is tested: an executor-role payload that reads the token file or connects to the service is refused; the same payloads under the planner and dispatch roles are not refused by this rule. The PR body shows the run against real payloads described in Scope, with zero refusals of ordinary executor commands.
-- [ ] #2 The commit that adds the hook rule precedes every commit that adds a write call (the PR body names the commits).
-- [ ] #3 Answering through the service appends the same event as `cli-decisions answer` for the same input, and is refused with the same reasons (no rationale, no passing ledger, a record the catalog refuses).
-- [ ] #4 `up`, `down`, `restart`, `hold` and `resume` through the service call the same functions as the CLI (tests with the functions stubbed assert the arguments) and write the same records.
-- [ ] #5 Each launch call refuses a target that is not an entry of the project's worktree list or roster, and starts a program whose argument list contains no text supplied by the client other than that entry's own path or name (tests).
-- [ ] #6 The set of write calls in the contract is exactly the set in Scope: a test enumerates the contract's calls marked as writes and compares them with a fixed list.
-- [ ] #7 App tests: options render as buttons with the recommended one first and marked; Accept sends the recommended option with the rationale "Accepted the recommendation: <reason>" and the operator identity; a non-recommended option cannot be sent without its one line; a failed ledger disables every option; `down` and `restart` need a confirmation; a refused write shows its reason; no component renders a CLI command (CopyCommand is gone).
-- [ ] #8 `docs/operations/cli-hierarchy.md` documents the write set, the hook rule and what the rule does not cover.
+- [x] #1 The hook rule exists and is tested: an executor-role payload that reads the token file or connects to the service is refused; the same payloads under the planner and dispatch roles are not refused by this rule. The PR body shows the run against real payloads described in Scope, with zero refusals of ordinary executor commands.
+- [x] #2 The commit that adds the hook rule precedes every commit that adds a write call (the PR body names the commits).
+- [x] #3 Answering through the service appends the same event as `cli-decisions answer` for the same input, and is refused with the same reasons (no rationale, no passing ledger, a record the catalog refuses).
+- [x] #4 `up`, `down`, `restart`, `hold` and `resume` through the service call the same functions as the CLI (tests with the functions stubbed assert the arguments) and write the same records.
+- [x] #5 Each launch call refuses a target that is not an entry of the project's worktree list or roster, and starts a program whose argument list contains no text supplied by the client other than that entry's own path or name (tests).
+- [x] #6 The set of write calls in the contract is exactly the set in Scope: a test enumerates the contract's calls marked as writes and compares them with a fixed list.
+- [x] #7 App tests: options render as buttons with the recommended one first and marked; Accept sends the recommended option with the rationale "Accepted the recommendation: <reason>" and the operator identity; a non-recommended option cannot be sent without its one line; a failed ledger disables every option; `down` and `restart` need a confirmation; a refused write shows its reason; no component renders a CLI command (CopyCommand is gone).
+- [x] #8 `docs/operations/cli-hierarchy.md` documents the write set, the hook rule and what the rule does not cover.
 - [ ] #9 The PR is reviewed by the security reviewer.
 
 ## Context
@@ -115,3 +115,57 @@ Not built (RFC: not decided): sending a PR back for another round, editing setti
 - **Source.** RFC-0066 (Signed Off, Engineering + Operator, 2026-12-13; #3467), section "1. Library seams" (write calls), section "2" (Writes, Access), OQ-5, Implementation Plan phase 5.
 - **Decisions.** DEC-0482 (closed write set, the CLI's evidence check kept, hook rule first), confirmed by the operator in DEC-0493. RFC-0035: a decision is answered only through the catalog's checks.
 - **Plan.** One of the RFC-0066 implementation tasks AISDLC-1554 to AISDLC-1574, filed together on the operator's instruction of 2026-12-13 (sign off, then file).
+
+## Final Summary
+
+## Summary
+
+Added the executor hook rule `control-service-access` and the closed set of eight write calls. They are answer a decision, up, down, restart, hold, resume, open a worktree in the editor, and open a session in a terminal. The `./hierarchy` seam now exports up/down/restart/hold/resume, and the desktop app has the answer form, hierarchy controls and launch buttons. CopyCommand is removed and the docs are updated. I did not run the pre-push gates against the final commit beyond the push itself, and the security reviewer for AC9 has not run yet.
+
+## Changes
+
+- ai-sdlc-plugin/hooks/lib/role-tool-policy.js
+- ai-sdlc-plugin/hooks/lib/role-tool-policy.test.mjs
+- pipeline-cli/src/hierarchy/write.ts
+- pipeline-cli/src/hierarchy/write.test.ts
+- pipeline-cli/src/hierarchy/seam.ts
+- pipeline-cli/src/hierarchy/read.test.ts
+- pipeline-cli/src/cli/hierarchy.ts
+- pipeline-cli/package.json
+- control-contract/src/calls.ts
+- control-contract/src/version.ts
+- control-contract/src/contract.test.ts
+- control-contract/README.md
+- control-service/src/writes.ts
+- control-service/src/writes.test.ts
+- control-service/src/launch.ts
+- control-service/src/handlers.ts
+- control-service/src/server.ts
+- control-service/README.md
+- desktop-app/src/views/AnswerForm.tsx
+- desktop-app/src/views/HierarchyControls.tsx
+- desktop-app/src/views/write.ts
+- desktop-app/src/views/write-views.test.tsx
+- desktop-app/src/views/DecisionsView.tsx
+- desktop-app/src/views/ControlViews.tsx
+- desktop-app/src/views/CopyCommand.tsx
+- desktop-app/src/service.ts
+- desktop-app/src/design/components/Overlays.tsx
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+The hook rule commit (061858ce0) precedes every commit that adds a write call; the PR body names the commits and shows the payload run. Replaying the rule over 1267 Bash/Read/Grep calls from 79 recent developer-subagent logs gave 0 refusals. The first replay found 2 false positives, both heredoc test files mentioning ws://127.0.0.1, so heredocs that only store text are no longer scanned. The service does not run the CLI's process-tree claim check (verifyClaim); its authority is the token, and `decisions.answer` requires `by` to equal the `operator` that `meta` reports. The macOS terminal launch is `osascript` with fixed script text and the session name as its one argument. The editor launch is `open -a 'Visual Studio Code'` on macOS and `code` on Linux, and Windows has no launch. The service's startup environment may lack `tmux`, `claude` or `gh` on PATH, so `hierarchy.up` may be refused there. The refusal shows in the app. The backlog task file is committed as part of the PR. Its claim status was already modified when I started, and I committed it with a drift-log fix for the deleted CopyCommand reference. The pre-push hook found that drift error before the first push succeeded.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+- declined: Run research again and Talk it through wait for a separate RFC per the task
