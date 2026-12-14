@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-14T01:42:16.587Z","decisionId":"DEC-0505","reason":"Moot: ai-sdlc-executor-aisdlc-1603 no longer exists (tmux: can't find session, 2026-12-14T01:5xZ). Its task finished first: AISDLC-1603 verdict success at 2026-12-14T01:26:32Z, PR #3573. No session is left to write a handoff or to restart.","by":"ai-sdlc-planner"}
