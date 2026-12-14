@@ -24,7 +24,7 @@ Every call is a read except the eight in the closed write set below, which the c
 | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | meta      | `meta`                                                                                                                           |
 | projects  | `projects.list`                                                                                                                  |
-| hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail` |
+| hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail`, `hierarchy.verdict`, `hierarchy.escalations`, `hierarchy.escalation`, `hierarchy.logTail` (contract 1.3.0: each takes a task id from a list the service returned, never a path, and has a size bound; a log tail goes only to the asking connection and into no event) |
 | decisions | `decisions.list`, `decisions.show`, `decisions.evidence`                                                                         |
 | knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph`                                                                        |
 | backlog   | `backlog.list`, `backlog.show`                                                                                                   |

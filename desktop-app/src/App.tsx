@@ -15,6 +15,7 @@ import {
   ThemeMenu,
 } from './design/index.js';
 import { WaitingHome } from './home/WaitingHome.js';
+import { heldPrFocusId } from './home/notices.js';
 import { useWaiting, type WaitingItem } from './home/waiting.js';
 import {
   ariaKeys,
@@ -127,6 +128,17 @@ function ProjectList(props: {
                   status="failed"
                   onOpen={() => props.onSelect(p.id, 'Tasks')}
                 />
+                {p.counts.notices !== undefined && (
+                  <>
+                    <span className="visually-hidden">, </span>
+                    <Count
+                      n={p.counts.notices}
+                      noun="for you"
+                      status="waiting"
+                      onOpen={props.onHome}
+                    />
+                  </>
+                )}
               </span>
             )}
           </li>
@@ -242,7 +254,9 @@ export function App({
     setBack(null);
     setSelected(item.project);
     setEntry(item.kind === 'decision' ? 'Decisions' : 'Tasks');
-    setFocusId(item.id);
+    setFocusId(
+      item.kind === 'held-pr' ? heldPrFocusId(Number(item.id.replace(/\D/g, ''))) : item.id,
+    );
     setOpenNonce((n) => n + 1);
   }, []);
 

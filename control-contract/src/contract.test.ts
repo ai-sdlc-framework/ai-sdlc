@@ -72,8 +72,11 @@ describe('the contract', () => {
         'hierarchy.boardCounts',
         'hierarchy.boardItems',
         'hierarchy.down',
+        'hierarchy.escalation',
+        'hierarchy.escalations',
         'hierarchy.heldPrs',
         'hierarchy.hold',
+        'hierarchy.logTail',
         'hierarchy.openTerminal',
         'hierarchy.paneTail',
         'hierarchy.restart',
@@ -81,6 +84,7 @@ describe('the contract', () => {
         'hierarchy.roster',
         'hierarchy.status',
         'hierarchy.up',
+        'hierarchy.verdict',
         'hierarchy.watchdog',
         'knowledge.graph',
         'knowledge.query',
@@ -126,7 +130,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.2.0');
+    expect(CONTRACT_VERSION).toBe('1.3.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

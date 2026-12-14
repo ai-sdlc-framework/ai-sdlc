@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1568
 title: 'in-app notices and drill-down from a failed or held item (RFC-0066 phase 7)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:

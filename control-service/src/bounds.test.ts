@@ -88,6 +88,22 @@ beforeAll(async () => {
     path.join(fx.root, 'backlog', 'tasks', 'AISDLC-HUGE - huge.md'),
     `---\nid: AISDLC-HUGE\ntitle: huge\nstatus: To Do\npriority: high\nlabels: []\ndependencies: []\nnote: ${'x'.repeat(MAX_RESPONSE_BYTES + 1024)}\n---\n`,
   );
+  // A failed task whose notes hold 5000 long lines, and 250 unanswered escalations.
+  writeFileSync(
+    path.join(board, 'failed', 'AISDLC-1.verdict.json'),
+    JSON.stringify({
+      taskId: 'AISDLC-1',
+      outcome: 'failed',
+      notes: Array.from({ length: 5000 }, (_, i) => `line ${i} ${'x'.repeat(100)}`).join('\n'),
+    }),
+  );
+  mkdirSync(path.join(board, 'escalations'), { recursive: true });
+  for (let i = 1; i <= 250; i++) {
+    writeFileSync(
+      path.join(board, 'escalations', `AISDLC-${i}-${1_700_000_000_000 + i}.json`),
+      JSON.stringify({ taskId: `AISDLC-${i}`, message: i === 1 ? 'x'.repeat(200_000) : 'm' }),
+    );
+  }
   writeRfcs(fx.root, 250);
   writeFileSync(
     path.join(fx.root, 'spec', 'rfcs', 'RFC-0900-big.md'),
@@ -218,6 +234,39 @@ const cases: { [N in ReadCallName]: Case<N> } = {
     within: (r) => {
       expect(r.total).toBe(250);
       expect(r.items).toHaveLength(200);
+    },
+  },
+  'hierarchy.verdict': {
+    request: { taskId: 'AISDLC-1' },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(Buffer.byteLength(r.text)).toBeLessThanOrEqual(32 * 1024);
+      expect(r.truncated).toBe(true);
+    },
+  },
+  'hierarchy.escalations': {
+    request: { limit: HUGE },
+    within: (r) => {
+      expect(r.total).toBe(250);
+      expect(r.items).toHaveLength(200);
+      expect(r.items.every((e) => (e.message?.length ?? 0) <= 1000)).toBe(true);
+    },
+  },
+  'hierarchy.escalation': {
+    request: { taskId: 'AISDLC-1' },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(Buffer.byteLength(r.text)).toBeLessThanOrEqual(32 * 1024);
+      expect(r.truncated).toBe(true);
+    },
+  },
+  'hierarchy.logTail': {
+    request: { taskId: 'AISDLC-1', lines: HUGE },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.lines).toHaveLength(200);
+      expect(r.lines.every((l) => l.length <= 1000)).toBe(true);
+      expect(r.truncated).toBe(true);
     },
   },
   'hierarchy.watchdog': {

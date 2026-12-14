@@ -13,6 +13,7 @@ import { now as clockNow } from '../clock.js';
 import { DEFAULT_HARNESS_BINARY } from '../harness-defaults.js';
 import {
   DEFAULT_BOARD_DIR,
+  boardStateOf,
   listBoard,
   peekQueue,
   repoRootOfBoard,
@@ -427,4 +428,239 @@ export function readPaneTail(
   const all = text.split('\n');
   while (all.length > 0 && all[all.length - 1] === '') all.pop();
   return { session, lines: all.slice(-want), truncated: all.length > want };
+}
+
+// ── Drill-down reads (RFC-0066 phase 7, AISDLC-1568) ─────────────────────────
+
+/** The most bytes of a record or an escalation file a drill-down read returns. */
+export const MAX_ITEM_TEXT_BYTES = 32 * 1024;
+/** The most lines {@link readTaskLogTail} returns, whatever the caller asks for. */
+export const MAX_LOG_TAIL_LINES = 200;
+export const DEFAULT_LOG_TAIL_LINES = 40;
+/** The longest line of a log tail; a longer line is cut. */
+export const MAX_LOG_LINE_CHARS = 1000;
+
+export type ItemRefusal = { ok: false; reason: 'looks-like-a-path' | 'not-in-list' | 'no-record' };
+
+const PATH_LIKE = /[\\/\0~:]|\.\./;
+
+/** A value that looks like a path is refused before any lookup; the reads take ids, never paths. */
+export function looksLikePath(value: string): boolean {
+  return PATH_LIKE.test(value) || value.startsWith('.');
+}
+
+function cutText(text: string, max: number): { text: string; truncated: boolean } {
+  const buf = Buffer.from(text, 'utf8');
+  if (buf.length <= max) return { text, truncated: false };
+  // A cut inside a multi-byte character leaves one replacement character, never a throw.
+  return { text: buf.subarray(0, max).toString('utf8'), truncated: true };
+}
+
+/** The failure record of a board item: its diagnostic, else its verdict (failed, then done). */
+function boardRecord(
+  boardDir: string,
+  taskId: string,
+):
+  | { state: 'done' | 'failed'; kind: 'verdict' | 'diagnostic'; record: Record<string, unknown> }
+  | undefined {
+  const candidates = [
+    ['failed', 'diagnostic'],
+    ['failed', 'verdict'],
+    ['done', 'verdict'],
+  ] as const;
+  for (const [state, kind] of candidates) {
+    const record = readJson(path.join(boardDir, state, `${taskId}.${kind}.json`));
+    if (record) return { state, kind, record };
+  }
+  return undefined;
+}
+
+/** Checks an id of a board item: not path-like, and in the project's board lists. */
+function checkBoardId(boardDir: string, taskId: string): ItemRefusal | undefined {
+  if (looksLikePath(taskId)) return { ok: false, reason: 'looks-like-a-path' };
+  if (boardStateOf(boardDir, taskId) === undefined) return { ok: false, reason: 'not-in-list' };
+  return undefined;
+}
+
+export interface TaskVerdictRead {
+  ok: true;
+  taskId: string;
+  state: 'done' | 'failed';
+  kind: 'verdict' | 'diagnostic';
+  outcome?: string;
+  prUrl?: string;
+  completedAt?: string;
+  /** The record as indented JSON, cut to {@link MAX_ITEM_TEXT_BYTES}. */
+  text: string;
+  truncated: boolean;
+}
+
+/** The verdict (or diagnostic) of a task on the board. Reads one file named by a listed id. */
+export function readTaskVerdict(target: ReadTarget, taskId: string): TaskVerdictRead | ItemRefusal {
+  const { boardDir } = resolveBoard(target);
+  const refused = checkBoardId(boardDir, taskId);
+  if (refused) return refused;
+  const found = boardRecord(boardDir, taskId);
+  if (!found) return { ok: false, reason: 'no-record' };
+  const { text, truncated } = cutText(JSON.stringify(found.record, null, 2), MAX_ITEM_TEXT_BYTES);
+  const outcome = strOf(found.record.outcome);
+  const prUrl = strOf(found.record.prUrl);
+  const completedAt = strOf(found.record.completedAt);
+  return {
+    ok: true,
+    taskId,
+    state: found.state,
+    kind: found.kind,
+    ...(outcome ? { outcome } : {}),
+    ...(prUrl ? { prUrl } : {}),
+    ...(completedAt ? { completedAt } : {}),
+    text,
+    truncated,
+  };
+}
+
+export interface TaskLogTailRead {
+  ok: true;
+  taskId: string;
+  lines: string[];
+  /** True when the log held more lines than were returned, or a line was cut. */
+  truncated: boolean;
+}
+
+/**
+ * The last lines of the log a failed or done task left: the `notes` of its failure record, the
+ * same text the escalation file tails. May hold a secret a session printed: the service returns it
+ * to the asking connection only and never puts it in an event.
+ */
+export function readTaskLogTail(
+  target: ReadTarget,
+  taskId: string,
+  lines: number = DEFAULT_LOG_TAIL_LINES,
+): TaskLogTailRead | ItemRefusal {
+  const { boardDir } = resolveBoard(target);
+  const refused = checkBoardId(boardDir, taskId);
+  if (refused) return refused;
+  const want = Math.max(
+    1,
+    Math.min(Math.floor(lines) || DEFAULT_LOG_TAIL_LINES, MAX_LOG_TAIL_LINES),
+  );
+  const notes = strOf(boardRecord(boardDir, taskId)?.record.notes) ?? '';
+  const all = notes.split('\n');
+  while (all.length > 0 && all[all.length - 1] === '') all.pop();
+  const tail = all.slice(-want);
+  const cut = tail.some((l) => l.length > MAX_LOG_LINE_CHARS);
+  return {
+    ok: true,
+    taskId,
+    lines: tail.map((l) => l.slice(0, MAX_LOG_LINE_CHARS)),
+    truncated: all.length > want || cut,
+  };
+}
+
+/** One escalation file of the board, newest of its task. */
+export interface EscalationRef {
+  taskId: string;
+  /** The file's name inside `escalations/`; never a path. */
+  file: string;
+  answered: boolean;
+  createdAt?: string;
+  message?: string;
+}
+
+const ESCALATION_FILE_RE = /^(.+)-(\d+)\.json$/;
+
+/** The newest escalation file of each task, from the names alone; an answered one is marked. */
+function escalationFiles(boardDir: string): Map<string, { file: string; at: number }> {
+  const dir = path.join(boardDir, 'escalations');
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return new Map();
+  }
+  const newest = new Map<string, { file: string; at: number }>();
+  for (const name of names) {
+    const m = ESCALATION_FILE_RE.exec(name);
+    if (!m) continue;
+    const at = Number(m[2]);
+    const prior = newest.get(m[1]!);
+    if (!prior || at > prior.at) newest.set(m[1]!, { file: name, at });
+  }
+  return newest;
+}
+
+function escalationRef(boardDir: string, taskId: string, file: string): EscalationRef {
+  const body = readJson(path.join(boardDir, 'escalations', file));
+  const marker = path.join(boardDir, 'escalations', `${file.slice(0, -'.json'.length)}.answered`);
+  let marked = false;
+  try {
+    statSync(marker);
+    marked = true;
+  } catch {
+    // no marker
+  }
+  const createdAt = strOf(body?.createdAt);
+  const message = strOf(body?.message);
+  return {
+    taskId,
+    file,
+    answered: marked || strOf(body?.answeredAt) !== undefined,
+    ...(createdAt ? { createdAt } : {}),
+    ...(message ? { message: message.slice(0, MAX_LOG_LINE_CHARS) } : {}),
+  };
+}
+
+/** Escalations with no answer, one per task, newest first; a page. Writes no file. */
+export function readUnansweredEscalations(
+  target: ReadTarget,
+  opts: PageOptions = {},
+): Page<EscalationRef> {
+  const { boardDir } = resolveBoard(target);
+  const marked = (file: string) => {
+    try {
+      statSync(path.join(boardDir, 'escalations', `${file.slice(0, -'.json'.length)}.answered`));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const answeredInFile = (file: string) =>
+    strOf(readJson(path.join(boardDir, 'escalations', file))?.answeredAt) !== undefined;
+  const open = [...escalationFiles(boardDir)]
+    .filter(([, v]) => !marked(v.file) && !answeredInFile(v.file))
+    .sort((a, b) => b[1].at - a[1].at || (a[0] < b[0] ? -1 : 1));
+  const page = paginate(open, opts);
+  return {
+    ...page,
+    items: page.items.map(([taskId, v]) => escalationRef(boardDir, taskId, v.file)),
+  };
+}
+
+export interface TaskEscalationRead extends EscalationRef {
+  ok: true;
+  /** The file as written, cut to {@link MAX_ITEM_TEXT_BYTES}. */
+  text: string;
+  truncated: boolean;
+}
+
+/** The newest escalation file of a task that has one. The id must be in the escalation list. */
+export function readTaskEscalation(
+  target: ReadTarget,
+  taskId: string,
+): TaskEscalationRead | ItemRefusal {
+  const { boardDir } = resolveBoard(target);
+  if (looksLikePath(taskId)) return { ok: false, reason: 'looks-like-a-path' };
+  const entry = escalationFiles(boardDir).get(taskId);
+  if (!entry) return { ok: false, reason: 'not-in-list' };
+  let raw: string;
+  try {
+    raw = readFileSync(path.join(boardDir, 'escalations', entry.file), 'utf8');
+  } catch {
+    return { ok: false, reason: 'no-record' };
+  }
+  return {
+    ok: true,
+    ...escalationRef(boardDir, taskId, entry.file),
+    ...cutText(raw, MAX_ITEM_TEXT_BYTES),
+  };
 }

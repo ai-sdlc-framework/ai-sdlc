@@ -15,8 +15,10 @@ import {
 } from '../design/index.js';
 import { ageOf } from '../age.js';
 import { now as clock } from '../clock.js';
+import { heldPrFocusId } from '../home/notices.js';
 import { cx } from '../design/components/cx.js';
 import styles from './Board.module.css';
+import { HeldPrDetail } from './DrillDown.js';
 import { SafeText } from './SafeText.js';
 import { TaskDetail } from './TaskDetail.js';
 import {
@@ -151,7 +153,7 @@ function Board({ api, project, focusId }: ViewProps) {
           hint?: string;
           count: number;
           items: Item[];
-          extra?: string[];
+          extra?: { key: string; text: string; onSelect: () => void }[];
         }[] = [
           {
             group: 'queued',
@@ -164,7 +166,11 @@ function Board({ api, project, focusId }: ViewProps) {
             name: 'Held',
             count: heldItems.length + heldPrs.total,
             items: heldItems,
-            extra: heldPrs.items.map((h) => `PR #${h.pr} (${h.state}), held until ${h.holdUntil}`),
+            extra: heldPrs.items.map((h) => ({
+              key: heldPrFocusId(h.pr),
+              text: `PR #${h.pr} (${h.state}), held until ${h.holdUntil}`,
+              onSelect: () => setSelected(heldPrFocusId(h.pr)),
+            })),
           },
           {
             group: 'inflight',
@@ -185,6 +191,16 @@ function Board({ api, project, focusId }: ViewProps) {
         const groupOf = (i: Item): Group =>
           groups.find((g) => g.items.includes(i))?.group ?? 'queued';
         const current = all.find((i) => i.taskId === selected);
+        const heldPr = heldPrs.items.find((h) => heldPrFocusId(h.pr) === selected);
+        // A failed or held item, or one opened from a notice the board does not list, gets the drill-down.
+        const drillOf = () => {
+          if (!current) return {};
+          const group = groupOf(current);
+          if (group === 'failed') return {};
+          if (group === 'held')
+            return { held: { reason: current.heldReason, waitsOn: current.waitsOn } };
+          return undefined;
+        };
         return (
           <div className={styles.split}>
             <div className={styles.groups}>
@@ -212,7 +228,17 @@ function Board({ api, project, focusId }: ViewProps) {
                         />
                       ))}
                       {g.extra?.map((t) => (
-                        <ListRow key={t}>{t}</ListRow>
+                        <ListRow key={t.key} selected={t.key === selected}>
+                          <button
+                            type="button"
+                            data-nav
+                            className={styles.rowButton}
+                            aria-pressed={t.key === selected}
+                            onClick={t.onSelect}
+                          >
+                            {t.text}
+                          </button>
+                        </ListRow>
                       ))}
                     </List>
                   )}
@@ -220,7 +246,11 @@ function Board({ api, project, focusId }: ViewProps) {
               ))}
             </div>
             <aside className={styles.detail} aria-label="Detail">
-              {selected ? (
+              {heldPr ? (
+                <Card title={`PR #${heldPr.pr}`}>
+                  <HeldPrDetail pr={heldPr} />
+                </Card>
+              ) : selected ? (
                 <Card title={selected}>
                   <TaskDetail
                     api={api}
@@ -229,6 +259,7 @@ function Board({ api, project, focusId }: ViewProps) {
                     state={current ? BADGES[groupOf(current)].word : undefined}
                     age={current ? ageOf(current.completedAt) : null}
                     pr={current ? prText(current) : 'no PR'}
+                    drill={drillOf()}
                   />
                   {current && <SafeText text={detailText(current) || 'No further detail.'} />}
                 </Card>

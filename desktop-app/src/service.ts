@@ -9,6 +9,7 @@ import {
   type CallResponse,
   type ControlEvent,
 } from '@ai-sdlc/control-contract';
+import { readProjectNotices } from './home/notices.js';
 import { openTransport, type SocketFactory } from './ws-transport.js';
 
 export const INSTALL_HINT = 'cli-hierarchy service install';
@@ -20,6 +21,8 @@ export interface Counts {
   running: number;
   /** Failed items on the board. */
   failed: number;
+  /** Notices: everything of this project that waits for a person, as the Waiting home lists it. */
+  notices?: number;
 }
 
 export interface ProjectRow {
@@ -137,6 +140,11 @@ export function createServiceStore(deps: ServiceDeps) {
       });
       return items.filter((d) => d.status.lifecycle === 'open').length;
     }
+    if (part === 'notices') {
+      const call = ((n: CallName, p: never, pr: string) =>
+        c.call(n, p, pr)) as unknown as ViewApi['call'];
+      return (await readProjectNotices(call, project)).length;
+    }
     if (part === 'running') {
       const items = await pages(async (cursor) => {
         const r = await c.call('hierarchy.roster', { cursor, limit: PAGE_LIMIT }, project);
@@ -161,7 +169,7 @@ export function createServiceStore(deps: ServiceDeps) {
     });
   }
 
-  const ALL: Part[] = ['waiting', 'running', 'failed'];
+  const ALL: Part[] = ['waiting', 'running', 'failed', 'notices'];
 
   async function loadProjects(c: ControlClient): Promise<void> {
     const { projects } = await c.call('projects.list', {});
@@ -183,10 +191,10 @@ export function createServiceStore(deps: ServiceDeps) {
           sequence === 'gap'
             ? ALL
             : event.source === 'decisions'
-              ? ['waiting']
+              ? ['waiting', 'notices']
               : event.source === 'board'
-                ? ['failed']
-                : ['running', 'failed'],
+                ? ['failed', 'notices']
+                : ['running', 'failed', 'notices'],
         );
     // A failed re-read keeps the last counts; the next event or reconnect reads again.
     work.catch(() => undefined);

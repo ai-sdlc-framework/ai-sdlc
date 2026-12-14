@@ -227,6 +227,31 @@ const memoryNote = z.object({
   bytes: count,
 });
 
+// ── Drill-down reads (phase 7) ───────────────────────────────────────────────
+
+/** The longest text a drill-down read returns, in bytes. */
+export const MAX_ITEM_TEXT_BYTES = 32 * 1024;
+/** The most lines a log tail returns. */
+export const MAX_LOG_TAIL_LINES = 200;
+
+/** An id the service did not list, or a value that looks like a path, is refused with a reason. */
+const itemRefusal = z.object({
+  ok: z.literal(false),
+  reason: z.enum(['looks-like-a-path', 'not-in-list', 'no-record']),
+});
+
+/** A task id taken from a list the service returned; never a path. */
+const itemId = z.string().min(1).max(64);
+
+const escalationRef = z.object({
+  taskId: z.string(),
+  /** The file's name inside the escalations folder; never a path. */
+  file: z.string(),
+  answered: z.boolean(),
+  createdAt: z.string().optional(),
+  message: z.string().max(1000).optional(),
+});
+
 // ── Write calls (phase 5) ────────────────────────────────────────────────────
 
 const refusal = z.object({ ok: z.literal(false), reason: z.string() });
@@ -302,6 +327,57 @@ export const calls = {
   'hierarchy.watchdog': {
     request: z.object({}),
     response: z.object({ report: watchdogReport.nullable() }),
+  },
+  /** The verdict (or diagnostic) of a failed or done task. The id must be on the project's board. */
+  'hierarchy.verdict': {
+    request: z.object({ taskId: itemId }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        taskId: z.string(),
+        state: z.enum(['done', 'failed']),
+        kind: z.enum(['verdict', 'diagnostic']),
+        outcome: z.string().optional(),
+        prUrl: z.string().optional(),
+        completedAt: z.string().optional(),
+        text: z.string().max(MAX_ITEM_TEXT_BYTES),
+        truncated: z.boolean(),
+      }),
+      itemRefusal,
+    ]),
+  },
+  /** Escalations with no answer, one per task, newest first. */
+  'hierarchy.escalations': {
+    request: z.object(cursorRequest),
+    response: cursorPage(escalationRef),
+  },
+  /** The newest escalation file of a task. The id must come from `hierarchy.escalations` or a board list. */
+  'hierarchy.escalation': {
+    request: z.object({ taskId: itemId }),
+    response: z.union([
+      escalationRef.extend({
+        ok: z.literal(true),
+        text: z.string().max(MAX_ITEM_TEXT_BYTES),
+        truncated: z.boolean(),
+      }),
+      itemRefusal,
+    ]),
+  },
+  /**
+   * The last lines of the log a task left. It can show a secret a session printed: it is returned to
+   * the asking connection only and is never put in an event.
+   */
+  'hierarchy.logTail': {
+    request: z.object({ taskId: itemId, lines: count.optional() }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        taskId: z.string(),
+        lines: z.array(z.string().max(1000)).max(MAX_LOG_TAIL_LINES),
+        truncated: z.boolean(),
+      }),
+      itemRefusal,
+    ]),
   },
   'hierarchy.paneTail': {
     request: z.object({ session: nonEmpty, lines: count.optional() }),
