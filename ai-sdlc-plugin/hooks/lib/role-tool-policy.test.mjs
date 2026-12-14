@@ -27,6 +27,7 @@ const {
   ROLES,
   decisionMutationIn,
   releaseMergeIn,
+  controlServiceAccessIn,
   decideForSession,
   defaultRoleBlockedTools,
   describeRule,
@@ -70,6 +71,7 @@ describe('defaults', () => {
       'new-task-file',
       'backlog-cli-create',
       'release-merge',
+      'control-service-access',
     ]);
     assert.deepEqual(ids(resolved.executor), DEFAULT_IDS);
     assert.deepEqual(resolved['operator-dispatch'], []);
@@ -1196,5 +1198,102 @@ describe('release-merge rule (AISDLC-717)', () => {
       ),
       null,
     );
+  });
+});
+
+describe('control-service-access rule (RFC-0066 phase 5)', () => {
+  const bash = (command) => ({ command });
+  const run = (role, tool, input) =>
+    decideForSession(
+      { role, name: 'n', dispatchName: 'operator-dispatch' },
+      (r) => defaultRoleBlockedTools()[r],
+      tool,
+      input,
+      '/x',
+    );
+
+  const refused = {
+    'cat the token': 'cat ~/.config/ai-sdlc/control-service.token',
+    'token through a variable': 'cat "$XDG_CONFIG_HOME/ai-sdlc/control-service.token"',
+    'token in a substitution': 'echo "Bearer $(cat ~/.config/ai-sdlc/control-service.token)"',
+    'token by glob': 'cat ~/.config/ai-sdlc/control-service.tok*',
+    'directory glob': 'cat ~/.config/ai-sdlc/control-service*',
+    'state file': 'cat ~/.config/ai-sdlc/control-service.json',
+    'curl the port': 'curl -i http://127.0.0.1:47821/',
+    'localhost name': 'curl http://localhost:47821',
+    netcat: 'nc 127.0.0.1 47821',
+    'dev tcp': 'exec 3<>/dev/tcp/127.0.0.1/47821',
+    websocat: 'websocat ws://127.0.0.1:50123 -H "Authorization: Bearer x"',
+    'node client': "node -e \"new (require('ws'))('ws://localhost:9')\"",
+    subprotocol: 'wscat -c ws://x -s ai-sdlc-control.v1',
+    'interpreter heredoc':
+      "python3 - <<'EOF'\nopen('/h/.config/ai-sdlc/control-service.token').read()\nEOF",
+    'unterminated data heredoc': "cat <<'EOF'\ncontrol-service.token",
+    'command after a data heredoc':
+      "cat > a.txt <<'EOF'\nx\nEOF\ncat ~/.config/ai-sdlc/control-service.token",
+    'upper case': 'CAT ~/.CONFIG/AI-SDLC/CONTROL-SERVICE.TOKEN',
+  };
+  for (const [label, command] of Object.entries(refused)) {
+    it(`refuses an executor: ${label}`, () => {
+      assert.ok(controlServiceAccessIn(command), command);
+      assert.match(run('executor', 'Bash', bash(command)), /control-service-access/);
+    });
+  }
+
+  it('refuses an executor reading the token file with Read, Grep or Glob', () => {
+    for (const [tool, input] of [
+      ['Read', { file_path: '/Users/a/.config/ai-sdlc/control-service.token' }],
+      ['Grep', { pattern: 'x', path: '/Users/a/.config/ai-sdlc/control-service.token' }],
+      ['Glob', { pattern: '/Users/a/.config/ai-sdlc/control-service.tok*' }],
+    ]) {
+      assert.match(run('executor', tool, input), /control-service-access/, tool);
+    }
+  });
+
+  const ordinary = [
+    'git status',
+    'pnpm --filter @ai-sdlc/control-service test',
+    'pnpm build && pnpm test && pnpm lint && pnpm format:check',
+    'cat control-service/src/token.ts',
+    'grep -rn "tokenMatches" control-service/src',
+    'curl -s http://localhost:3000/health',
+    'npx vitest run --port 4173',
+    'node control-service/dist/main.js --port 0 --token-file /tmp/t/x.token',
+    'cat ~/.config/ai-sdlc/settings.yaml',
+    'ls docs/operations',
+    'echo 47821',
+    "cat > src/x.test.tsx <<'EOF'\nnew WebSocket('ws://127.0.0.1:1234');\nfs.readFileSync('control-service.token');\nEOF",
+    'git commit -F - <<EOF\nfeat: the app reads control-service.token\nEOF',
+    "cat >> notes.md <<-'END'\n\tcurl http://localhost:47821\n\tEND\ngit status",
+    'gh pr create --draft --title "feat: write actions (AISDLC-1565)"',
+    '',
+  ];
+  for (const command of ordinary) {
+    it(`allows an executor: ${command || '(empty)'}`, () => {
+      assert.equal(controlServiceAccessIn(command), null, command);
+      assert.equal(run('executor', 'Bash', bash(command)), null);
+    });
+  }
+
+  it('allows an executor to Read an ordinary file', () => {
+    assert.equal(run('executor', 'Read', { file_path: '/w/control-service/src/token.ts' }), null);
+  });
+
+  it('does not refuse the planner or dispatch roles', () => {
+    const command = 'cat ~/.config/ai-sdlc/control-service.token';
+    for (const role of ['planner', 'operator-dispatch']) {
+      assert.equal(run(role, 'Bash', bash(command)), null, role);
+      assert.equal(run(role, 'Read', { file_path: '/a/control-service.token' }), null, role);
+    }
+  });
+
+  it('scans a very long command and still finds the token file in it', () => {
+    assert.equal(controlServiceAccessIn('x '.repeat(40000)), null);
+    assert.ok(controlServiceAccessIn(`${'x '.repeat(40000)} cat control-service.token`));
+  });
+
+  it('names the next step', () => {
+    const msg = run('executor', 'Bash', bash('cat ~/.config/ai-sdlc/control-service.token'));
+    assert.match(msg, /status line to the dispatch session/);
   });
 });

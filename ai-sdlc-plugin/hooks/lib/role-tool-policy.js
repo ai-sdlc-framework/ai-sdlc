@@ -528,6 +528,94 @@ function releaseMergeIn(command) {
   return null;
 }
 
+// ── Local control service (RFC-0066 phase 5) ─────────────────────────
+
+/** The service's default port; the token and state file names are fixed by the service. */
+const CONTROL_SERVICE_PORT = 47821;
+/**
+ * What a call must not mention, after normalization (lower case, quotes and `$` dropped): the token
+ * file (and any prefix of its name a glob could complete), the state file that names the live
+ * port, the default port after a host or a `/dev/tcp` path, a `ws://` or `wss://` loopback
+ * address, and the service's subprotocol.
+ */
+const CONTROL_SERVICE_PATTERNS = Object.freeze([
+  [/control-service\.tok/, 'reads the control service token file'],
+  [/control-service\.json/, 'reads the control service state file (it names the live port)'],
+  [/ai-sdlc\/control-service[^\s/]{0,32}[*?[{]/, 'globs the control service files'],
+  [/ai-sdlc-control/, 'speaks the control service subprotocol'],
+  [
+    new RegExp(
+      `(?:127\\.0\\.0\\.1|localhost|::1|0\\.0\\.0\\.0|\\]|/dev/tcp/[^\\s/]+/)[:/\\s]?${CONTROL_SERVICE_PORT}\\b`,
+    ),
+    'opens a connection to the control service port',
+  ],
+  [
+    /wss?:\/\/(?:127\.0\.0\.1|localhost|\[?::1\]?|0\.0\.0\.0)/,
+    'opens a WebSocket to a loopback address',
+  ],
+]);
+
+/** The text of a call that could name the service: a shell command or a file path. */
+function controlServiceText(input) {
+  const parts = [];
+  for (const f of ['command', 'file_path', 'path', 'pattern']) {
+    if (typeof input[f] === 'string') parts.push(input[f]);
+  }
+  return parts.length === 0 ? null : parts.join('\n');
+}
+
+/** Words that, before a heredoc, make its body something that runs rather than text that is stored. */
+const HEREDOC_RUNNERS =
+  /\b(?:python[\d.]*|node|nodejs|deno|bun|ruby|perl|php|lua|sh|bash|zsh|dash|ksh|fish|eval|source|exec|xargs|ssh|sudo|env|osascript|awk|sed)\b/;
+const HEREDOC_START = /<<(-?)\s*(['"]?)([A-Za-z_][\w-]*)\2/;
+
+/**
+ * The command without the bodies of heredocs that only store text (`cat > file <<EOF`, `tee`,
+ * `git commit -F - <<EOF`): a test or a document that mentions the service is not a call to it.
+ * A body that an interpreter runs (`python3 - <<EOF`) stays in, so it is scanned like the command.
+ * @param {string} text
+ * @returns {string}
+ */
+function withoutDataHeredocs(text) {
+  if (!text.includes('<<')) return text;
+  const lines = text.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    out.push(line);
+    const m = HEREDOC_START.exec(line);
+    if (!m || HEREDOC_RUNNERS.test(line.slice(0, m.index).toLowerCase())) continue;
+    const terminator = m[3];
+    let end = -1;
+    for (let j = i + 1; j < lines.length; j += 1) {
+      if ((m[1] ? lines[j].trim() : lines[j]) === terminator) {
+        end = j;
+        break;
+      }
+    }
+    if (end === -1) continue; // no terminator: the whole rest stays in
+    i = end - 1; // the terminator line itself is kept on the next turn
+  }
+  return out.join('\n');
+}
+
+/**
+ * The reason a call reaches the control service or its token, or null. A mere mention in a
+ * file the call does not read is not a call, but a command that names the token file is refused
+ * even when it only greps: the file's name has no business in an executor command.
+ * @param {string | null} text
+ * @returns {string | null}
+ */
+function controlServiceAccessIn(text) {
+  if (typeof text !== 'string' || text === '') return null;
+  const scanned = withoutDataHeredocs(text);
+  const normalized = normalizeCommand(scanned);
+  for (const [re, why] of CONTROL_SERVICE_PATTERNS) {
+    if (re.test(normalized) || re.test(scanned.toLowerCase())) return why;
+  }
+  return null;
+}
+
 // ── Matchers ─────────────────────────────────────────────────────────
 
 /** First string value among the named fields of a tool input, or undefined. */
@@ -649,6 +737,25 @@ const MATCHERS = Object.freeze({
     test(input) {
       const why = releaseMergeIn(input.command);
       return why ? `the command runs \`cli-merge-if-eligible\` with ${why}` : null;
+    },
+  }),
+  controlServiceAccess: Object.freeze({
+    next:
+      'send your one status line to the dispatch session saying what you need from the control ' +
+      'service instead of calling it; its token and its write calls are not yours',
+    text:
+      "Never read the local control service's token file (`control-service.token`) or its state file " +
+      '(`control-service.json`), and never open a connection to the service (its default port ' +
+      `${CONTROL_SERVICE_PORT}, a \`ws://\` loopback address, or the \`ai-sdlc-control\` subprotocol). ` +
+      "The token is the service's only credential for its write calls (answer a decision, start, " +
+      'stop, restart, hold, resume), and an executor holds no authority over them.',
+    quick: (input) => {
+      const text = controlServiceText(input);
+      return text !== null && text !== '';
+    },
+    test(input) {
+      const why = controlServiceAccessIn(controlServiceText(input));
+      return why ? `the call ${why}` : null;
     },
   }),
   topLevelTask: Object.freeze({
@@ -805,6 +912,11 @@ const DEFAULT_ROLE_BLOCKED_TOOLS = Object.freeze({
     rule({ id: 'new-task-file', tool: 'Write|Edit|MultiEdit', match: 'newTaskFile' }),
     rule({ id: 'backlog-cli-create', tool: 'Bash', match: 'backlogCliCreate' }),
     rule({ id: 'release-merge', tool: 'Bash', match: 'releaseMerge' }),
+    rule({
+      id: 'control-service-access',
+      tool: 'Bash|Read|Grep|Glob',
+      match: 'controlServiceAccess',
+    }),
   ]),
   'operator-dispatch': Object.freeze([]),
   planner: Object.freeze([]),
@@ -1229,6 +1341,7 @@ module.exports = {
   loadRoleBlockedTools,
   decisionMutationIn,
   releaseMergeIn,
+  controlServiceAccessIn,
   toolMatches,
   ruleCouldMatch,
   evaluateRule,

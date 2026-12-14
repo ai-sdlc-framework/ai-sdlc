@@ -2011,6 +2011,15 @@ While it runs the service also writes `control-service.json` (pid, port, version
 
 When the job is installed, `readComponentLiveness` (the `component-liveness` row of the hand-off table) adds a `control-service` item whenever the service is not answering: no `control-service.json`, or its pid is dead. With no job installed there is no item. The watchdog reads files and a pid only; it never connects to the service, so it does not depend on it (RFC-0064).
 
+#### The executor hook rule (AISDLC-1565, RFC-0066 phase 5)
+
+The service's write calls (see "Write calls" below) are guarded by one credential, the token in `control-service.token`, so what keeps an executor out is the hook rule `control-service-access` in `DEFAULT_ROLE_BLOCKED_TOOLS.executor` (`ai-sdlc-plugin/hooks/lib/role-tool-policy.js`, enforced by `enforce-role-tools.js`). It ships before any write call exists in the contract.
+
+- **Refused for an executor session** (tools `Bash`, `Read`, `Grep`, `Glob`): a call whose command, path or pattern names the token file (`control-service.token`, or a glob that could complete the name), names the state file `control-service.json` (it holds the live port), names the service's default port `47821` after a loopback host or a `/dev/tcp` path, opens a `ws://` or `wss://` loopback address, or names the `ai-sdlc-control` subprotocol. The check reads the command lower-cased with quotes and `$` removed, like the other Bash rules.
+- **Not refused**: the planner and dispatch roles (the rule is an executor default), and any executor command that does not name those things. The body of a heredoc that only stores text (`cat > file <<EOF`, `git commit -F - <<EOF`) is not scanned, so a test or a document that mentions the service is not refused; the body of a heredoc an interpreter runs (`python3 - <<EOF`) is.
+- **What the rule does not cover.** It is a static matcher over the text of a call, like the other Bash rules: a command assembled at run time (`eval`, base64, string concatenation in a script the executor wrote), a program that finds the port without naming it, or a session whose role cannot be resolved is not caught. An executor can also start its own service on another port with its own token; that service serves only the project it is given and is not the operator's. The rule is a guard against a session's own mistakes and casual workarounds, not a sandbox.
+- **Second line, in the service.** The token is the service's only credential, so a caller that holds it is the local operator. For every write the service records who made it: the same records the CLI writes (the decision event with its `--by`, the hold flag with its `by` and the hold log, the roster and board files `up`, `down` and `restart` touch), made through the same functions. The service adds no write path the CLI lacks.
+
 ### `check-repo`
 
 Exit 0 only when the working directory is in the repository that owns this roster's board.
