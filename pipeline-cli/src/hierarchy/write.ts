@@ -7,6 +7,7 @@
  * are the ones the CLI writes.
  */
 
+import { now } from '../clock.js';
 import { boardRecoveryHint } from '../dispatch/board-recovery.js';
 import { backupMemory, backupRepoMemory, memoryBackupHint } from '../memory-dream/backup.js';
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
@@ -151,7 +152,7 @@ export function hold(
   if (reason.length > MAX_HOLD_REASON) {
     return { ok: false, reason: `the reason is longer than ${MAX_HOLD_REASON} characters` };
   }
-  const since = (target.now ?? (() => new Date()))().toISOString();
+  const since = (target.now ?? now)().toISOString();
   writeHold(target.boardDir, { reason, since, by: input.by });
   return { ok: true, held: { reason, by: input.by } };
 }
@@ -167,7 +168,7 @@ export function resume(
   target: { boardDir: string; now?: () => Date },
   input: { by: string },
 ): ResumeResult {
-  const at = (target.now ?? (() => new Date()))().toISOString();
+  const at = (target.now ?? now)().toISOString();
   const lifted = clearHold(target.boardDir, input.by, at);
   return { ok: true, resumed: lifted !== null };
 }

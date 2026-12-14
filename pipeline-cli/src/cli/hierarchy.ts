@@ -303,7 +303,7 @@ import {
   showScheduledRestart,
 } from '../hierarchy/scheduled-restart.js';
 import { createSnapshotRunner, readRefusalReason } from '../hierarchy/pr-snapshot.js';
-import { down, hold, restart, resume, up } from '../hierarchy/write.js';
+import { down, hold, restart, resume, up } from '../hierarchy/seam.js';
 import type { RestartAllResult } from '../hierarchy/restart.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
