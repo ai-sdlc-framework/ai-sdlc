@@ -6,8 +6,10 @@ import { App } from './App.js';
 import { createServiceStore } from './service.js';
 import { readToken } from './token.js';
 import { applyTheme, readStoredTheme } from './design/theme.js';
+import { restoreZoom } from './zoom.js';
 
 applyTheme(readStoredTheme(localStorage));
+restoreZoom();
 const store = createServiceStore({ readToken });
 void store.start();
 

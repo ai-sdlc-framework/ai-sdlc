@@ -1,4 +1,10 @@
-import type { HTMLAttributes, ReactNode, TableHTMLAttributes } from 'react';
+import {
+  useEffect,
+  useRef,
+  type HTMLAttributes,
+  type ReactNode,
+  type TableHTMLAttributes,
+} from 'react';
 import { cx } from './cx.js';
 import styles from './List.module.css';
 
@@ -7,7 +13,11 @@ export function List({ className, ...rest }: HTMLAttributes<HTMLUListElement>) {
   return <ul className={cx(styles.list, className)} {...rest} />;
 }
 
-/** One compact row; `detail` opens beneath it. */
+/**
+ * One compact row; `detail` opens beneath it. A selected row says so to assistive technology
+ * (`aria-current`) and draws an edge. When the detail opens, focus moves into it; Escape inside it
+ * closes it (by activating the row's expanded toggle) and returns focus to that toggle.
+ */
 export function ListRow({
   className,
   detail,
@@ -15,10 +25,41 @@ export function ListRow({
   children,
   ...rest
 }: HTMLAttributes<HTMLLIElement> & { detail?: ReactNode; selected?: boolean }) {
+  const head = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const hasDetail = Boolean(detail);
+  useEffect(() => {
+    if (hasDetail) body.current?.focus();
+  }, [hasDetail]);
   return (
-    <li className={cx(styles.row, selected && styles.selected, className)} {...rest}>
-      <div className={styles.head}>{children}</div>
-      {detail}
+    <li
+      className={cx(styles.row, selected && styles.selected, className)}
+      aria-current={selected ? 'true' : undefined}
+      {...rest}
+    >
+      <div className={styles.head} ref={head}>
+        {children}
+      </div>
+      {hasDetail && (
+        <div
+          ref={body}
+          tabIndex={-1}
+          role="group"
+          aria-label="Detail"
+          data-pane="detail"
+          className={styles.detail}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            const toggle = head.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
+            if (!toggle) return;
+            e.stopPropagation();
+            toggle.click();
+            toggle.focus();
+          }}
+        >
+          {detail}
+        </div>
+      )}
     </li>
   );
 }

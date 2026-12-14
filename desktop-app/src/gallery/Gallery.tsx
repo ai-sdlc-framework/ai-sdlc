@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { App } from '../App.js';
 import {
   ActionMenu,
@@ -63,7 +63,7 @@ function Section(props: { title: string; children: ReactNode }) {
   );
 }
 
-function Components() {
+function Components({ container }: { container: HTMLElement | null }) {
   return (
     <>
       <Section title="Color tokens">
@@ -153,7 +153,7 @@ function Components() {
         </Table>
       </Section>
       <Section title="Cards">
-        <CardRow>
+        <CardRow aria-label="Example cards">
           <Card title="A card">Cards group related content.</Card>
           <Card title="Another card">They sit side by side when there is room.</Card>
         </CardRow>
@@ -189,6 +189,7 @@ function Components() {
       <Section title="Overlays (Radix: dialog, tooltip, menus)">
         <div className={styles.inline}>
           <Dialog
+            container={container}
             title="Example dialog"
             description="Focus is trapped here and Escape closes it."
             trigger={<Button>Open dialog</Button>}
@@ -234,16 +235,24 @@ function Views() {
   );
 }
 
+function ThemePane({ theme }: { theme: 'light' | 'dark' }) {
+  // The overlays are drawn inside the pane, so they take its theme.
+  const [pane, setPane] = useState<HTMLElement | null>(null);
+  return (
+    <div ref={setPane} data-theme={theme} data-testid={`pane-${theme}`} className={styles.pane}>
+      <h2>{theme === 'light' ? 'Light theme' : 'Dark theme'}</h2>
+      <Components container={pane} />
+      <Views />
+    </div>
+  );
+}
+
 /** Every token, component and view, once per theme, side by side. */
 export function Gallery() {
   return (
     <div className={styles.gallery}>
       {(['light', 'dark'] as const).map((theme) => (
-        <div key={theme} data-theme={theme} data-testid={`pane-${theme}`} className={styles.pane}>
-          <h2>{theme === 'light' ? 'Light theme' : 'Dark theme'}</h2>
-          <Components />
-          <Views />
-        </div>
+        <ThemePane key={theme} theme={theme} />
       ))}
     </div>
   );

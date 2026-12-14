@@ -12,12 +12,13 @@ import {
   LoadingState,
   Notice,
   RowId,
-  StatusBadge,
+  RowMeta,
+  StateBadge,
   Table,
-  statusOf,
 } from '../design/index.js';
 import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
+import styles from './ControlViews.module.css';
 
 type Load<T> =
   { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; value: T };
@@ -36,13 +37,18 @@ function useRead<T>(
   const [stale, setStale] = useState<string | null>(null);
   const readRef = useRef(read);
   readRef.current = read;
+  const generation = useRef(0);
   const run = useCallback(() => {
+    // A late answer of an older read never replaces a newer one.
+    const mine = ++generation.current;
     readRef.current().then(
       (value) => {
+        if (mine !== generation.current) return;
         setStale(null);
         setLoad({ kind: 'ready', value });
       },
       (e: unknown) => {
+        if (mine !== generation.current) return;
         const message = e instanceof Error ? e.message : String(e);
         setLoad((prev) => {
           if (prev.kind === 'ready') {
@@ -75,7 +81,7 @@ function Frame<T>(props: {
   if (load.kind === 'loading') return <LoadingState>Loading {props.title}.</LoadingState>;
   if (load.kind === 'failed') {
     return (
-      <ErrorState>
+      <ErrorState role="status">
         Could not read {props.title}: {load.message}
       </ErrorState>
     );
@@ -141,9 +147,7 @@ export function SessionsView({ api, project }: ViewProps) {
                 </td>
                 <td>{r.entry.role}</td>
                 <td>
-                  <StatusBadge status={statusOf(r.entry.status) ?? 'waiting'}>
-                    {r.entry.status}
-                  </StatusBadge>
+                  <StateBadge word={r.entry.status} />
                 </td>
                 <td>
                   {r.state}
@@ -181,7 +185,7 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
   const { load, stale } = state;
   if (load.kind === 'loading') return <LoadingState>Loading changes.</LoadingState>;
   if (load.kind === 'failed')
-    return <ErrorState>Could not read the changes: {load.message}</ErrorState>;
+    return <ErrorState role="status">Could not read the changes: {load.message}</ErrorState>;
   const sum = load.value;
   const staleNote = stale && (
     <ErrorState>Could not refresh the changes; showing the last read. {stale}</ErrorState>
@@ -201,7 +205,12 @@ function Changes({ api, project, path }: ViewProps & { path: string }) {
       <List aria-label="Changed files">
         {sum.files.map((f) => (
           <ListRow key={f.path} selected={file === f.path}>
-            <Button variant="ghost" aria-pressed={file === f.path} onClick={() => setFile(f.path)}>
+            <Button
+              variant="ghost"
+              data-nav
+              aria-pressed={file === f.path}
+              onClick={() => setFile(f.path)}
+            >
               {f.path}
             </Button>
             {f.binary ? (
@@ -289,30 +298,38 @@ export function WorktreesView({ api, project }: ViewProps) {
       isEmpty={(items) => items.length === 0}
       emptyText="No worktree is registered."
     >
-      {(items) => (
-        <List aria-label="Worktrees">
-          {items.map((w) => (
-            <ListRow
-              key={w.path}
-              selected={open === w.path}
-              detail={open === w.path && <Changes api={api} project={project} path={w.path} />}
-            >
-              <Button
-                variant="ghost"
-                aria-pressed={open === w.path}
-                onClick={() => setOpen(w.path)}
+      {(all) => {
+        const isTask = (w: (typeof all)[number]) => w.taskId !== null && !w.main;
+        // Task worktrees first; the parent checkout and the build scratch folders after them.
+        const items = [...all.filter(isTask), ...all.filter((w) => !isTask(w))];
+        return (
+          <List aria-label="Worktrees">
+            {items.map((w) => (
+              <ListRow
+                key={w.path}
+                selected={open === w.path}
+                detail={open === w.path && <Changes api={api} project={project} path={w.path} />}
               >
-                {w.path}
-              </Button>
-              <span>task {w.taskId ?? 'none'}</span>
-              <span className="visually-hidden">, </span>
-              <span>branch {w.branch ?? 'detached'}</span>
-              <span className="visually-hidden">, </span>
-              <span>{w.pr ? `PR #${w.pr.number} (${w.pr.state})` : 'no PR'}</span>
-            </ListRow>
-          ))}
-        </List>
-      )}
+                <Button
+                  variant="ghost"
+                  data-nav
+                  aria-expanded={open === w.path}
+                  onClick={() => setOpen(open === w.path ? null : w.path)}
+                  className={styles.path}
+                >
+                  {w.path}
+                </Button>
+                <span>task {w.taskId ?? 'none'}</span>
+                <span className="visually-hidden">, </span>
+                <span className={styles.branch}>branch {w.branch ?? 'detached'}</span>
+                <span className="visually-hidden">, </span>
+                <span>{w.pr ? `PR #${w.pr.number} (${w.pr.state})` : 'no PR'}</span>
+                {!isTask(w) && <RowMeta>{w.main ? 'parent checkout' : 'not a task'}</RowMeta>}
+              </ListRow>
+            ))}
+          </List>
+        );
+      }}
     </Frame>
   );
 }

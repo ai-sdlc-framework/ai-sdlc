@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, List, ListRow, RowId, RowMeta } from '../design/index.js';
+import { Button, List, ListRow, RowId, RowMeta } from '../design/index.js';
 import { SafeText } from './SafeText.js';
 import {
   PAGE_SIZE,
@@ -24,18 +24,19 @@ function MemoryText({ api, project, file }: ViewProps & { file: string }) {
       if (!r.ok) throw new Error(`${file} was not found`);
       return { items: [r.text], next: offsetCursor(r.nextOffset) };
     },
-    [api, project, file, version],
+    [api, project, file],
+    version,
   );
   return (
     <PagedBody paged={paged} what={file} empty="This memory file is empty.">
-      {(parts) => <SafeText text={parts.join('')} />}
+      {(parts) => <SafeText text={parts.join('')} label={`Text of ${file}`} />}
     </PagedBody>
   );
 }
 
-export function MemoriesView({ api, project }: ViewProps) {
+export function MemoriesView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['orchestrator']);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(focusId ?? null);
   const paged = usePaged(
     async (cursor) => {
       const r = await api.call(
@@ -45,31 +46,34 @@ export function MemoriesView({ api, project }: ViewProps) {
       );
       return { items: r.items, next: offsetCursor(r.nextOffset), total: r.total };
     },
-    [api, project, version],
+    [api, project],
+    version,
   );
   return (
-    <div>
-      <PagedBody paged={paged} what="memory files" empty="There are no memory files.">
-        {(items) => (
-          <List aria-label="Memory files">
-            {items.map((m) => (
-              <ListRow key={m.file} selected={selected === m.file}>
-                <RowId>{m.name}</RowId>
-                <RowMeta>[{m.type}]</RowMeta>
-                <span>{m.description}</span>
-                <Button variant="ghost" onClick={() => setSelected(m.file)}>
-                  Read {m.file}
-                </Button>
-              </ListRow>
-            ))}
-          </List>
-        )}
-      </PagedBody>
-      {selected !== null && (
-        <Card aria-label={`Text of ${selected}`}>
-          <MemoryText key={selected} api={api} project={project} file={selected} />
-        </Card>
+    <PagedBody paged={paged} what="memory files" empty="There are no memory files.">
+      {(items) => (
+        <List aria-label="Memory files">
+          {items.map((m) => (
+            <ListRow
+              key={m.file}
+              selected={open === m.file}
+              detail={open === m.file && <MemoryText api={api} project={project} file={m.file} />}
+            >
+              <RowId>{m.name}</RowId>
+              {m.type && <RowMeta>{m.type}</RowMeta>}
+              <span>{m.description}</span>
+              <Button
+                variant="ghost"
+                data-nav
+                aria-expanded={open === m.file}
+                onClick={() => setOpen(open === m.file ? null : m.file)}
+              >
+                {open === m.file ? 'Hide' : 'Read'} {m.file}
+              </Button>
+            </ListRow>
+          ))}
+        </List>
       )}
-    </div>
+    </PagedBody>
   );
 }

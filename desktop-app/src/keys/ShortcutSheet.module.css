@@ -1,0 +1,26 @@
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-row);
+}
+
+.pair dd {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.key {
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}

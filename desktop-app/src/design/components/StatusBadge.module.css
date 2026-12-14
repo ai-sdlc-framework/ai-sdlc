@@ -61,3 +61,12 @@
 .done .dot {
   background: var(--status-done-solid);
 }
+
+.neutral {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.neutral .dot {
+  background: var(--color-text-muted);
+}

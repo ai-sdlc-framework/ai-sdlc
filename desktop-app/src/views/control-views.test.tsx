@@ -32,13 +32,17 @@ async function open(fake: FakeService, entry: string) {
     root!.render(<App store={store} />);
     void store.start();
   });
-  await vi.waitFor(() => expect(el.querySelector('[aria-label="Projects"] button')).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(el.querySelector('[aria-label="Projects"] li:nth-child(2) > button')).not.toBeNull(),
+  );
   await act(async () => {
-    (el.querySelector('[aria-label="Projects"] button') as HTMLButtonElement).click();
+    (
+      el.querySelector('[aria-label="Projects"] li:nth-child(2) > button') as HTMLButtonElement
+    ).click();
   });
   await act(async () => {
     [...el.querySelectorAll('nav li button')]
-      .find((b) => b.textContent === entry)
+      .find((b) => b.textContent?.startsWith(entry))
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
   return el;

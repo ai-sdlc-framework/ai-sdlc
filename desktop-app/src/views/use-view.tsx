@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { EventSource } from '@ai-sdlc/control-contract';
-import { Button, EmptyState, ErrorState, LoadingState } from '../design/index.js';
+import { Button, EmptyState, ErrorState, LoadingState, RowMeta } from '../design/index.js';
 import type { ViewApi } from '../service.js';
 
 /** A view never asks for more than this many items in one call. */
@@ -11,19 +11,35 @@ export const TEXT_BYTES = 16 * 1024;
 export interface ViewProps {
   api: ViewApi;
   project: string;
+  /** The row whose detail is open at first (set when a link or `n` leads here). */
+  focusId?: string | null;
 }
 
-/** Bumps a counter whenever a change event of the project names one of `sources`. */
+/** Events that follow one another within this many milliseconds cause one reload. */
+export const COALESCE_MS = 150;
+
+/**
+ * Bumps a counter whenever a change event of the project names one of `sources`. Events within a
+ * short window are coalesced into one bump.
+ */
 export function useRefreshOn(api: ViewApi, project: string, sources: readonly EventSource[]) {
   const [version, setVersion] = useState(0);
   const key = sources.join(',');
-  useEffect(
-    () =>
-      api.subscribeEvents((e) => {
-        if (e.project === project && key.split(',').includes(e.source)) setVersion((v) => v + 1);
-      }),
-    [api, project, key],
-  );
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = api.subscribeEvents((e) => {
+      if (e.project !== project || !key.split(',').includes(e.source)) return;
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        setVersion((v) => v + 1);
+      }, COALESCE_MS);
+    });
+    return () => {
+      off();
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [api, project, key]);
   return version;
 }
 
@@ -68,10 +84,15 @@ export interface Paged<T> {
   loadMore: () => void;
 }
 
-/** The first page, then more on demand. A refresh starts again from the first page. */
+/**
+ * The first page, then more on demand. A change of `deps` starts again from the first page; a
+ * change of `refresh` (a change event) reloads the ranges already loaded, so a person who paged
+ * down keeps their place.
+ */
 export function usePaged<T>(
   fetchPage: (cursor: string | undefined) => Promise<Page<T>>,
   deps: readonly unknown[],
+  refresh = 0,
 ): Paged<T> {
   const [state, setState] = useState<{
     status: Paged<T>['status'];
@@ -84,6 +105,41 @@ export function usePaged<T>(
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
   const generation = useRef(0);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const firstRefresh = useRef(true);
+
+  useEffect(() => {
+    if (firstRefresh.current) {
+      firstRefresh.current = false;
+      return;
+    }
+    const mine = ++generation.current;
+    const want = stateRef.current.items.length;
+    void (async () => {
+      const items: T[] = [];
+      let cursor: string | undefined;
+      let page: Page<T>;
+      do {
+        page = await fetchRef.current(cursor);
+        items.push(...page.items);
+        cursor = page.next ?? undefined;
+      } while (page.next !== null && items.length < want);
+      if (mine !== generation.current) return;
+      setState((s) => ({
+        ...s,
+        status: 'ready',
+        items,
+        next: page.next,
+        total: page.total ?? s.total,
+        loadingMore: false,
+        error: null,
+      }));
+    })().catch((e: unknown) => {
+      if (mine !== generation.current) return;
+      setState((s) => ({ ...s, loadingMore: false, error: messageOf(e) }));
+    });
+  }, [refresh]);
 
   useEffect(() => {
     const mine = ++generation.current;
@@ -159,7 +215,22 @@ export const offsetCursor = (next: number | null): string | null =>
 export const offsetOf = (cursor: string | undefined): number | undefined =>
   cursor === undefined ? undefined : Number(cursor);
 
-/** The stated appearance of a list that is loading, empty or failed, and the "load more" control. */
+/** "n of total", or nothing when the service gave no total. */
+export function Figure({ shown, total }: { shown: number; total: number | null }) {
+  if (total === null) return null;
+  return (
+    <RowMeta>
+      <span data-testid="figure">
+        {shown} of {total}
+      </span>
+    </RowMeta>
+  );
+}
+
+/**
+ * The stated appearance of a list that is loading, empty or failed, "n of total" and the "load
+ * more" control. After "Load more", focus moves to the first new row.
+ */
 export function PagedBody<T>(props: {
   paged: Paged<T>;
   empty: string;
@@ -167,16 +238,25 @@ export function PagedBody<T>(props: {
   children: (items: T[]) => ReactNode;
 }) {
   const { paged } = props;
+  const wrap = useRef<HTMLDivElement>(null);
+  const before = useRef<number | null>(null);
+  const count = paged.items.length;
+  useEffect(() => {
+    if (before.current === null || count <= before.current) return;
+    wrap.current?.querySelectorAll<HTMLElement>('[data-nav]')[before.current]?.focus();
+    before.current = null;
+  }, [count]);
   if (paged.status === 'loading') return <LoadingState>Loading {props.what}.</LoadingState>;
   if (paged.status === 'failed')
     return (
-      <ErrorState>
+      <ErrorState role="status">
         Could not load {props.what}: {paged.error}
       </ErrorState>
     );
   if (paged.items.length === 0) return <EmptyState>{props.empty}</EmptyState>;
   return (
-    <>
+    <div ref={wrap}>
+      <Figure shown={count} total={paged.total} />
       {props.children(paged.items)}
       {paged.error !== null && (
         <ErrorState>
@@ -184,11 +264,17 @@ export function PagedBody<T>(props: {
         </ErrorState>
       )}
       {paged.hasMore && (
-        <Button disabled={paged.loadingMore} onClick={paged.loadMore}>
+        <Button
+          disabled={paged.loadingMore}
+          onClick={() => {
+            before.current = count;
+            paged.loadMore();
+          }}
+        >
           {paged.loadingMore ? 'Loading.' : 'Load more'}
         </Button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -201,7 +287,7 @@ export function LoadedBody<T>(props: {
   if (loaded.kind === 'loading') return <LoadingState>Loading {props.what}.</LoadingState>;
   if (loaded.kind === 'failed')
     return (
-      <ErrorState>
+      <ErrorState role="status">
         Could not load {props.what}: {loaded.message}
       </ErrorState>
     );

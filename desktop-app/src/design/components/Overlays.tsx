@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import * as RadixDropdown from '@radix-ui/react-dropdown-menu';
 import * as RadixTooltip from '@radix-ui/react-tooltip';
+import { Button } from './Button.js';
 import styles from './Overlays.module.css';
 
 /**
@@ -10,24 +11,31 @@ import styles from './Overlays.module.css';
  */
 
 export function Dialog(props: {
-  trigger: ReactNode;
+  /** Absent when the dialog is opened and closed through `open`. */
+  trigger?: ReactNode;
   title: string;
   description?: string;
   children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Where the dialog is drawn; the gallery passes its own frame, the app uses the body. */
+  container?: HTMLElement | null;
 }) {
   return (
-    <RadixDialog.Root>
-      <RadixDialog.Trigger asChild>{props.trigger}</RadixDialog.Trigger>
-      <RadixDialog.Portal>
+    <RadixDialog.Root open={props.open} onOpenChange={props.onOpenChange}>
+      {props.trigger && <RadixDialog.Trigger asChild>{props.trigger}</RadixDialog.Trigger>}
+      <RadixDialog.Portal container={props.container ?? undefined}>
         <RadixDialog.Overlay className={styles.scrim} />
         <RadixDialog.Content className={styles.dialog}>
           <RadixDialog.Title className={styles.dialogTitle}>{props.title}</RadixDialog.Title>
           <RadixDialog.Description className={styles.description}>
             {props.description ?? props.title}
           </RadixDialog.Description>
-          {props.children}
+          <div className={styles.dialogBody}>{props.children}</div>
           <div className={styles.dialogActions}>
-            <RadixDialog.Close className={styles.close}>Close</RadixDialog.Close>
+            <RadixDialog.Close asChild>
+              <Button>Close</Button>
+            </RadixDialog.Close>
           </div>
         </RadixDialog.Content>
       </RadixDialog.Portal>

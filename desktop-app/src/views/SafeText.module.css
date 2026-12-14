@@ -5,5 +5,14 @@
 
 .heading {
   margin-top: var(--space-2);
-  color: var(--color-accent);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.document {
+  max-width: var(--size-measure);
+}
+
+.short {
+  overflow-wrap: anywhere;
 }

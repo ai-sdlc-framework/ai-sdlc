@@ -15,3 +15,14 @@
   flex-direction: column;
   gap: var(--space-1);
 }
+
+.count {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-pill);
+}
+
+.projectId {
+  font-family: var(--font-mono);
+}

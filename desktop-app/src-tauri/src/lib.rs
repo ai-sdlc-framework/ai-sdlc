@@ -39,8 +39,49 @@ fn read_token() -> Result<String, String> {
     read_token_from(&path)
 }
 
+/// The View menu items, as (id, label, accelerator, zoom step sent to the page).
+const ZOOM_ITEMS: [(&str, &str, &str, &str); 3] = [
+    ("zoom-in", "Zoom In", "CmdOrCtrl+=", "in"),
+    ("zoom-out", "Zoom Out", "CmdOrCtrl+-", "out"),
+    ("zoom-reset", "Actual Size", "CmdOrCtrl+0", "reset"),
+];
+
+/// The script a zoom menu item runs in the page: it raises the event the web client listens for.
+/// The page owns the zoom level and remembers it; the core touches no file for it.
+fn zoom_script(step: &str) -> String {
+    format!("window.dispatchEvent(new CustomEvent('ai-sdlc-zoom', {{ detail: '{step}' }}))")
+}
+
+fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+    let mut view = SubmenuBuilder::new(app, "View");
+    for (id, label, accelerator, _) in ZOOM_ITEMS {
+        view = view.item(&MenuItemBuilder::with_id(id, label).accelerator(accelerator).build(app)?);
+    }
+    let app_menu = SubmenuBuilder::new(app, "AI-SDLC").quit().build()?;
+    let edit = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+    MenuBuilder::new(app).items(&[&app_menu, &edit, &view.build()?]).build()
+}
+
 pub fn run() {
+    use tauri::Manager;
     tauri::Builder::default()
+        .menu(|app| build_menu(app))
+        .on_menu_event(|app, event| {
+            if let Some((_, _, _, step)) = ZOOM_ITEMS.iter().find(|i| i.0 == event.id().0.as_str()) {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.eval(&zoom_script(step));
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![read_token])
         .run(tauri::generate_context!())
         .expect("error while running the desktop app");
@@ -61,6 +102,13 @@ mod tests {
         let p = token_path(Some("relative".into()), Some("/home/u".into())).unwrap();
         assert_eq!(p, PathBuf::from("/home/u/.config/ai-sdlc/control-service.token"));
         assert!(token_path(None, None).is_none());
+    }
+
+    #[test]
+    fn zoom_items_map_to_the_three_steps() {
+        let steps: Vec<_> = ZOOM_ITEMS.iter().map(|i| i.3).collect();
+        assert_eq!(steps, ["in", "out", "reset"]);
+        assert!(zoom_script("in").contains("detail: 'in'"));
     }
 
     #[test]

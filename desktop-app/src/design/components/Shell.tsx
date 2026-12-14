@@ -35,7 +35,7 @@ export function MenuColumn({ className, ...rest }: HTMLAttributes<HTMLElement>) 
 
 /** The pane that holds the current view. */
 export function ContentPane({ className, ...rest }: HTMLAttributes<HTMLElement>) {
-  return <section className={cx(styles.content, className)} {...rest} />;
+  return <section tabIndex={0} className={cx(styles.content, className)} {...rest} />;
 }
 
 /** A caption above a group of sidebar entries. */

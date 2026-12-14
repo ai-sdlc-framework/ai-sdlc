@@ -8,6 +8,7 @@ vi.mock('./service.js', () => {
     createServiceStore: () => ({
       subscribe: () => () => undefined,
       getSnapshot: () => snapshot,
+      api: { call: () => Promise.reject(new Error('no')), subscribeEvents: () => () => undefined },
       start,
       stop: () => undefined,
     }),

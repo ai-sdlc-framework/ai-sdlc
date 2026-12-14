@@ -262,14 +262,14 @@ describe('List, rows and table', () => {
 describe('Card, states, code block and key-value list', () => {
   it('renders a card with and without a title', async () => {
     const el = await mount(
-      <CardRow>
+      <CardRow aria-label="Cards">
         <Card title="Titled">body</Card>
         <Card>plain</Card>
       </CardRow>,
     );
     const cards = el.querySelectorAll('section');
-    expect(cards[0]!.querySelector('h4')?.textContent).toBe('Titled');
-    expect(cards[1]!.querySelector('h4')).toBeNull();
+    expect(cards[0]!.querySelector('h3')?.textContent).toBe('Titled');
+    expect(cards[1]!.querySelector('h3')).toBeNull();
   });
 
   it('gives each state its role', async () => {
@@ -387,10 +387,12 @@ describe('Radix overlays (keyboard)', () => {
     const items = [...menu.querySelectorAll('[role="menuitem"]')];
     expect(items.map((i) => i.textContent)).toEqual(['First', 'Second']);
     await vi.waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
-    for (let i = 0; i < 4 && document.activeElement?.textContent !== 'Second'; i++) {
-      await key(document.activeElement!, 'ArrowDown');
-    }
-    expect(document.activeElement?.textContent).toBe('Second');
+    // Radix moves focus after a tick, so press the arrow until the second item has it.
+    await vi.waitFor(async () => {
+      if (document.activeElement?.textContent !== 'Second')
+        await key(document.activeElement!, 'ArrowDown');
+      expect(document.activeElement?.textContent).toBe('Second');
+    });
     await key(document.activeElement!, 'Enter');
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[role="menu"]')).toBeNull();

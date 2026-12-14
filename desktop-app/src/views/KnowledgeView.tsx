@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Button,
-  Card,
   EmptyState,
   List,
   ListRow,
@@ -36,7 +35,8 @@ function Related({ api, project, id, version }: ViewProps & { id: string; versio
       );
       return { items: r.items, next: offsetCursor(r.nextOffset), total: r.total };
     },
-    [api, project, id, version],
+    [api, project, id],
+    version,
   );
   return (
     <PagedBody paged={paged} what="related entries" empty="This entry has no related entries.">
@@ -91,11 +91,11 @@ function Graph({ api, project, id, version }: ViewProps & { id: string; version:
   );
 }
 
-export function KnowledgeView({ api, project }: ViewProps) {
+export function KnowledgeView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board']);
   const [draft, setDraft] = useState('');
   const [text, setText] = useState<string | null>(null);
-  const [entry, setEntry] = useState<string | null>(null);
+  const [entry, setEntry] = useState<string | null>(focusId ?? null);
   const paged = usePaged(
     async (cursor) => {
       if (text === null) return { items: [], next: null };
@@ -106,7 +106,8 @@ export function KnowledgeView({ api, project }: ViewProps) {
       );
       return { items: r.items, next: offsetCursor(r.nextOffset), total: r.total };
     },
-    [api, project, text, version],
+    [api, project, text],
+    version,
   );
   return (
     <div>
@@ -131,29 +132,39 @@ export function KnowledgeView({ api, project }: ViewProps) {
         </Button>
       </Toolbar>
       {text === null ? (
-        <EmptyState>Search to find entries.</EmptyState>
+        <EmptyState>Type a word and press Enter to find entries.</EmptyState>
       ) : (
         <PagedBody paged={paged} what="results" empty={`Nothing matches "${text}".`}>
           {(items) => (
             <List aria-label="Results">
               {items.map((h) => (
-                <ListRow key={h.id} selected={entry === h.id}>
+                <ListRow
+                  key={h.id}
+                  selected={entry === h.id}
+                  detail={
+                    entry === h.id && (
+                      <div aria-label={`Entry ${h.id}`}>
+                        <h3>{h.id}</h3>
+                        <Related api={api} project={project} id={h.id} version={version} />
+                        <Graph api={api} project={project} id={h.id} version={version} />
+                      </div>
+                    )
+                  }
+                >
                   <RowId>{h.id}</RowId> <span>(score {h.score.toFixed(2)})</span>
-                  <Button variant="ghost" onClick={() => setEntry(h.id)}>
-                    Open {h.id}
+                  <Button
+                    variant="ghost"
+                    data-nav
+                    aria-expanded={entry === h.id}
+                    onClick={() => setEntry(entry === h.id ? null : h.id)}
+                  >
+                    {entry === h.id ? 'Close' : 'Open'} {h.id}
                   </Button>
                 </ListRow>
               ))}
             </List>
           )}
         </PagedBody>
-      )}
-      {entry !== null && (
-        <Card aria-label={`Entry ${entry}`}>
-          <h3>{entry}</h3>
-          <Related key={`r-${entry}`} api={api} project={project} id={entry} version={version} />
-          <Graph key={`g-${entry}`} api={api} project={project} id={entry} version={version} />
-        </Card>
       )}
     </div>
   );
