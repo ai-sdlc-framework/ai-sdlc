@@ -7,6 +7,7 @@ import { GRAPH_MAX_NODES, KnowledgeView } from './KnowledgeView.js';
 import { IssuesView } from './IssuesView.js';
 import { MemoriesView } from './MemoriesView.js';
 import { RfcsView } from './RfcsView.js';
+import { NavContext } from '../nav.js';
 import { ProjectView } from './index.js';
 import { COALESCE_MS, PAGE_SIZE } from './use-view.js';
 
@@ -232,6 +233,87 @@ describe('DecisionsView', () => {
 });
 
 // ── RFCs ─────────────────────────────────────────────────────────────────────
+
+describe('RfcsView plan detail', () => {
+  const list = () => ({
+    items: [{ id: 'RFC-1', title: 'T1', lifecycle: 'draft', openQuestions: 1 }],
+    total: 1,
+    offset: 0,
+    limit: PAGE_SIZE,
+    nextOffset: null,
+  });
+  const detail = (tasks = true) => ({
+    ok: true,
+    id: 'RFC-1',
+    title: 'T1',
+    lifecycle: 'draft',
+    summary: 'The summary.',
+    questions: tasks ? [{ id: 'OQ-1', title: 'Why?', open: true }] : [],
+    questionTotal: 1,
+    tasks: tasks ? [{ id: 'AISDLC-9', title: 'Do it', status: 'Done', landed: true }] : [],
+    taskTotal: 1,
+    landedCount: 1,
+  });
+  const show = () => ({
+    ok: true,
+    id: 'RFC-1',
+    title: 'T1',
+    lifecycle: 'draft',
+    text: 'body',
+    offset: 0,
+    bytes: 4,
+    totalBytes: 4,
+    nextOffset: null,
+  });
+
+  it('renders stage, landed count, summary, questions and tasks, and opens a task', async () => {
+    const s = createStubApi({
+      'rfcs.list': list,
+      'rfcs.detail': () => detail(),
+      'rfcs.show': show,
+    });
+    const seen: unknown[] = [];
+    const el = await mount(
+      <NavContext.Provider value={(to, from) => seen.push([to, from])}>
+        <RfcsView api={s.api} project={P} />
+      </NavContext.Provider>,
+    );
+    await click(el, 'Read RFC-1');
+    expect(text(el)).toContain('Stage: draft. 1 of 1 tasks landed.');
+    expect(text(el)).toContain('The summary.');
+    expect(text(el)).toContain('OQ-1 Why? open');
+    expect(text(el)).toContain('AISDLC-9 Do it Done, landed');
+    await click(el, /AISDLC-9 Do it/);
+    expect(seen).toEqual([
+      [
+        { entry: 'Tasks', focusId: 'AISDLC-9' },
+        { focusId: 'RFC-1', label: 'RFC-1 T1' },
+      ],
+    ]);
+  });
+
+  it('states no questions, a missing plan and a failed read', async () => {
+    const s = createStubApi({
+      'rfcs.list': list,
+      'rfcs.detail': () => detail(false),
+      'rfcs.show': show,
+    });
+    const el = await mount(<RfcsView api={s.api} project={P} focusId="RFC-1" />);
+    expect(text(el)).toContain('None. Every question is resolved.');
+    const gone = createStubApi({
+      'rfcs.list': list,
+      'rfcs.detail': () => ({ ok: false, error: 'not-found', id: 'RFC-1' }),
+      'rfcs.show': show,
+    });
+    expect(text(await mount(<RfcsView api={gone.api} project={P} focusId="RFC-1" />))).toContain(
+      'RFC-1 was not found',
+    );
+    const bad = createStubApi({ 'rfcs.list': list, 'rfcs.show': show });
+    expect(text(await mount(<RfcsView api={bad.api} project={P} focusId="RFC-1" />))).toContain(
+      'Could not load RFC-1',
+    );
+  });
+});
 
 describe('RfcsView', () => {
   const rfc = (n: number) => ({

@@ -389,6 +389,18 @@ export interface UnresolvedOqEntry {
  * question, is part of that text and is never counted.
  */
 export function findUnresolvedOqEntries(rfcContent: string): UnresolvedOqEntry[] {
+  return findOqEntries(rfcContent)
+    .filter((e) => !e.resolved)
+    .map(({ line, text }) => ({ line, text }));
+}
+
+/** An open question of an RFC with whether it carries a resolution marker (AISDLC-1608). */
+export interface OqEntry extends UnresolvedOqEntry {
+  resolved: boolean;
+}
+
+/** Every question of the RFC's Open Questions section, resolved or not. */
+export function findOqEntries(rfcContent: string): OqEntry[] {
   const sectionMatch = rfcContent.match(OQ_SECTION_RE);
   if (!sectionMatch || sectionMatch.index === undefined) return [];
 
@@ -435,16 +447,11 @@ export function findUnresolvedOqEntries(rfcContent: string): UnresolvedOqEntry[]
   // A resolution marker anywhere in the block (including the heading line)
   // resolves it. RFC-0011's §13 uses inline markers on the heading line
   // (AISDLC-296 inline code-review MAJOR fix).
-  const unresolved: UnresolvedOqEntry[] = [];
-  for (const block of blocks) {
+  return blocks.map((block) => {
     const blockText = [block.heading, ...block.lines].join('\n');
-    const hasResolution = RESOLUTION_MARKERS.some((re) => re.test(blockText));
-    if (!hasResolution) {
-      unresolved.push({ line: block.line, text: block.heading });
-    }
-  }
-
-  return unresolved;
+    const resolved = RESOLUTION_MARKERS.some((re) => re.test(blockText));
+    return { line: block.line, text: block.heading, resolved };
+  });
 }
 
 // ---------------------------------------------------------------------------

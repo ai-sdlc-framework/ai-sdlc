@@ -89,6 +89,7 @@ describe('the contract', () => {
         'memory.show',
         'meta',
         'projects.list',
+        'rfcs.detail',
         'rfcs.list',
         'rfcs.show',
         'worktrees.diffSummary',

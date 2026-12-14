@@ -331,6 +331,15 @@ const cases: { [N in ReadCallName]: Case<N> } = {
       expect(r.nextOffset).not.toBeNull();
     },
   },
+  'rfcs.detail': {
+    request: { id: 'RFC-0900' },
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.summary.length).toBeLessThanOrEqual(600);
+      expect(r.questions.length).toBeLessThanOrEqual(50);
+      expect(r.tasks.length).toBeLessThanOrEqual(200);
+    },
+  },
   'memory.list': {
     request: { limit: HUGE },
     within: (r) => {

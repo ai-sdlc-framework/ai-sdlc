@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1608
 title: 'feat(desktop-app): Plans view - stage, summary, open questions and linked tasks per RFC'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
