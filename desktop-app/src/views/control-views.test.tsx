@@ -68,8 +68,14 @@ describe('Sessions view', () => {
       [...r.querySelectorAll('td')].map((c) => c.textContent),
     );
     expect(cells).toEqual([
-      ['ai-sdlc-executor-1', 'executor', 'running', 'busy, attached'],
-      ['ai-sdlc-planner', 'planner', 'running', 'gone'],
+      [
+        'ai-sdlc-executor-1',
+        'executor',
+        'running',
+        'busy, attached',
+        'Open in terminal ai-sdlc-executor-1',
+      ],
+      ['ai-sdlc-planner', 'planner', 'running', 'gone', 'Open in terminal ai-sdlc-planner'],
     ]);
     fake.projects[0]!.statusRows = [rows[0]!];
     await act(async () => {
@@ -328,8 +334,9 @@ describe('Settings view', () => {
     expect(el.querySelector('b')).toBeNull();
     expect(text(el)).not.toContain('agent-role.yaml');
     expect(text(el)).toContain('The file is cut at 100 bytes.');
-    const section = el.querySelector('section section') ?? el;
-    expect(section.querySelectorAll('input, textarea, select, button, form')).toHaveLength(0);
+    // No control changes a value of a configuration file; the hierarchy card has its own.
+    const card = el.querySelector('[aria-label="pipeline.yaml"]')!;
+    expect(card.querySelectorAll('input, textarea, select, button, form')).toHaveLength(0);
     fake.projects[0]!.config = {
       ...config,
       files: [{ ...config.files[0]!, text: 'a: 2\n' }],

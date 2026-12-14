@@ -80,6 +80,12 @@ describe('status color is spent only on known states', () => {
 describe('decision detail', () => {
   const show = (ok: boolean) =>
     createStubApi({
+      meta: () => ({
+        serviceVersion: '1',
+        contractVersion: '1.2.0',
+        project: 'alpha',
+        operator: 'operator:dom',
+      }),
       'decisions.list': () => ({
         items: [
           {
@@ -128,9 +134,13 @@ describe('decision detail', () => {
       expect(text(strip)).toContain('planner');
       expect(text(strip)).toContain('3d ago');
       expect(text(strip)).toContain('o2');
-      const rows = [...el.querySelectorAll('[aria-label="Options of D-1"] li')];
-      expect(rows.map((r) => text(r))).toEqual(['ao1one', 'bo2two(recommended)']);
-      expect(el.querySelector('[data-testid="command"]')?.textContent).toMatch(/D-1$/);
+      const rows = [...el.querySelectorAll('[aria-label="Options of D-1"] li button')];
+      // A passing ledger promotes the recommended option and puts it first; a failed one promotes none.
+      expect(rows.map((r) => r.getAttribute('data-option'))).toEqual(
+        ok ? ['o2', 'o1'] : ['o1', 'o2'],
+      );
+      expect(rows.map((r) => (r as HTMLButtonElement).disabled)).toEqual([!ok, !ok]);
+      expect(el.querySelector('[data-testid="command"]')).toBeNull();
     });
   }
 

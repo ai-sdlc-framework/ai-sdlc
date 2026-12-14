@@ -12,7 +12,7 @@ import {
   StatusBadge,
 } from '../design/index.js';
 import { ageOf } from '../age.js';
-import { CopyCommand } from './CopyCommand.js';
+import { AnswerForm } from './AnswerForm.js';
 import { SafeText } from './SafeText.js';
 import {
   LoadedBody,
@@ -44,6 +44,20 @@ export function openedAt(decision: {
     str(rec(decision.spec).createdAt) ??
     undefined
   );
+}
+
+/**
+ * The reason the decision record carries for its recommendation: the rationale of the Stage C
+ * recommendation when it names the recommended option. Null when the record has none.
+ */
+export function recommendationReason(
+  decision: { status?: unknown },
+  recommendedId: string | undefined,
+): string | null {
+  if (!recommendedId) return null;
+  const stageC = rec(rec(rec(decision.status).evaluation).stageC);
+  const recommendation = rec(stageC.recommendation);
+  return str(recommendation.optionId) === recommendedId ? str(recommendation.rationale) : null;
 }
 
 /** A claim's source as `file:line` plus its quote; any other shape as `key: value` pairs. */
@@ -174,25 +188,33 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
               ]}
             />
             {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} />}
-            <h3>Options</h3>
-            <List aria-label={`Options of ${id}`}>
-              {shown.options.map((o, i) => {
-                const oid = str(rec(o).id) ?? String(i);
-                const recommended = oid === shown.recommendedOptionId;
-                return (
-                  <ListRow key={oid} data-recommended={recommended}>
-                    <RowMeta>{String.fromCharCode(97 + (i % 26))}</RowMeta>
-                    <RowId>{recommended ? <strong>{oid}</strong> : oid}</RowId>
-                    <SafeText text={str(rec(o).description) ?? ''} />
-                    {recommended && <em>(recommended)</em>}
-                    {status.answeredOptionId === oid && <em>(answered)</em>}
-                  </ListRow>
-                );
-              })}
-            </List>
             <h3>Answer</h3>
-            <p>Answer from a terminal until the answer form is built:</p>
-            <CopyCommand command={`cli-decisions answer ${id}`} />
+            {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? (
+              <EmptyState>
+                This decision is {String(status.lifecycle)}; it takes no answer.
+              </EmptyState>
+            ) : (
+              <AnswerForm
+                api={api}
+                project={project}
+                id={id}
+                options={shown.options.map((o, i) => ({
+                  id: str(rec(o).id) ?? String(i),
+                  description: str(rec(o).description) ?? '',
+                }))}
+                recommendedId={shown.recommendedOptionId}
+                recommendationReason={recommendationReason(
+                  shown.decision,
+                  shown.recommendedOptionId,
+                )}
+                evidence={ev}
+                answered={
+                  status.lifecycle !== 'open' && str(status.answeredOptionId)
+                    ? { optionId: str(status.answeredOptionId)!, at: str(status.answeredAt) }
+                    : null
+                }
+              />
+            )}
             <h3>Evidence ledger</h3>
             <Evidence id={id} ev={ev} />
           </div>

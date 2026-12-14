@@ -1,0 +1,629 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { act, type ReactElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createStubApi } from '../__test-helpers/stub-api.js';
+import { DecisionsView, recommendationReason } from './DecisionsView.js';
+import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
+import { evidenceBlock } from './AnswerForm.js';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+
+let root: Root | null = null;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = null;
+  document.body.innerHTML = '';
+  vi.restoreAllMocks();
+});
+
+async function mount(ui: ReactElement) {
+  const el = document.createElement('div');
+  document.body.append(el);
+  root = createRoot(el);
+  await act(async () => root!.render(ui));
+  return el;
+}
+const text = (el: Element | null) => el?.textContent ?? '';
+const buttons = (el: ParentNode = document.body) => [...el.querySelectorAll('button')];
+const button = (label: string | RegExp, el: ParentNode = document.body) => {
+  const b = buttons(el).find((x) =>
+    typeof label === 'string' ? x.textContent === label : label.test(x.textContent ?? ''),
+  );
+  if (!b) throw new Error(`no button ${String(label)}`);
+  return b;
+};
+const click = (b: HTMLElement) => act(async () => b.click());
+async function type(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    set.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+const P = 'alpha';
+const OPERATOR = 'operator:dom';
+const meta = () => ({
+  serviceVersion: '1',
+  contractVersion: '1.2.0',
+  project: P,
+  operator: OPERATOR,
+});
+
+// ── The answer form ──────────────────────────────────────────────────────────
+
+const decisionRecord = (withReason: boolean, lifecycle = 'open', extra: object = {}) => ({
+  metadata: { id: 'DEC-7' },
+  spec: { summary: 's', options: [] },
+  status: {
+    lifecycle,
+    ...(withReason
+      ? {
+          evaluation: {
+            stageC: {
+              recommendation: { optionId: 'opt-b', confidence: 0.9, rationale: 'it is cheaper' },
+            },
+          },
+        }
+      : {}),
+    ...extra,
+  },
+});
+
+type Handlers = Parameters<typeof createStubApi>[0];
+function decisionApi(
+  opts: {
+    reason?: boolean;
+    evidence?: object;
+    answer?: Handlers[string];
+    lifecycle?: string;
+    status?: object;
+    meta?: Handlers[string];
+    recommended?: string | undefined;
+  } = {},
+) {
+  const record = decisionRecord(opts.reason ?? true, opts.lifecycle, opts.status);
+  return createStubApi({
+    meta: opts.meta ?? meta,
+    'decisions.list': () => ({ items: [record], total: 1, nextCursor: null, skipped: 0 }),
+    'decisions.show': () => ({
+      found: true,
+      decision: record,
+      options: [
+        { id: 'opt-a', description: 'first way' },
+        { id: 'opt-b', description: 'second way' },
+        { id: 'opt-c', description: 'third way' },
+      ],
+      ...('recommended' in opts
+        ? opts.recommended === undefined
+          ? {}
+          : { recommendedOptionId: opts.recommended }
+        : { recommendedOptionId: 'opt-b' }),
+    }),
+    'decisions.evidence': () =>
+      opts.evidence ?? {
+        status: 'ledger',
+        decisionId: 'DEC-7',
+        ok: true,
+        claims: [],
+        failures: [],
+      },
+    'decisions.answer':
+      opts.answer ??
+      ((p) => ({ ok: true, decisionId: p.decisionId, chosenOptionId: p.optionId, event: {} })),
+  });
+}
+
+async function open(s: ReturnType<typeof decisionApi>) {
+  const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-7" />);
+  await vi.waitFor(() =>
+    expect(el.querySelector('[aria-label="Options of DEC-7"]')).not.toBeNull(),
+  );
+  await vi.waitFor(() => expect(button('Accept').disabled).toBe(false));
+  return el;
+}
+const answers = (s: ReturnType<typeof decisionApi>) =>
+  s.calls.filter((c) => c.name === 'decisions.answer');
+
+describe('the answer form (AC7)', () => {
+  it('renders each option as a button, the recommended one first, marked, with its reason', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li > button')];
+    expect(options.map((b) => b.getAttribute('data-option'))).toEqual(['opt-b', 'opt-a', 'opt-c']);
+    expect(options.map((b) => b.getAttribute('data-recommended'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    expect(text(options[0]!)).toContain('★ Recommended');
+    expect(text(options[0]!)).toContain('it is cheaper');
+    expect(text(options[1]!)).not.toContain('★');
+    expect(el.querySelector('input[type="radio"]')).toBeNull();
+    expect(buttons(el).some((b) => /^Answer$/.test(b.textContent ?? ''))).toBe(false);
+  });
+
+  it('Accept sends the recommended option with the rationale and the operator identity', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    await click(button('Accept'));
+    expect(answers(s).map((c) => c.params)).toEqual([
+      {
+        decisionId: 'DEC-7',
+        optionId: 'opt-b',
+        rationale: 'Accepted the recommendation: it is cheaper',
+        by: OPERATOR,
+      },
+    ]);
+    await vi.waitFor(() => expect(text(el)).toMatch(/Answered opt-b at \d{4}-\d\d-\d\dT/));
+    expect(el.querySelector('[aria-label="Options of DEC-7"]')).toBeNull();
+  });
+
+  it('clicking the recommended option is the same one-click Accept', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    await click(el.querySelector('[data-option="opt-b"]')!);
+    expect(answers(s)).toHaveLength(1);
+    expect(answers(s)[0]!.params.optionId).toBe('opt-b');
+  });
+
+  it('asks for one line before a non-recommended option and will not send it empty', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    await click(el.querySelector('[data-option="opt-a"]')!);
+    expect(text(el)).toContain('opt-a goes against the recommendation. Why?');
+    const send = button('Send answer');
+    expect(send.disabled).toBe(true);
+    await click(send);
+    expect(answers(s)).toHaveLength(0);
+    const input = el.querySelector('input[aria-label^="opt-a goes against"]') as HTMLInputElement;
+    await type(input, '   ');
+    expect(button('Send answer').disabled).toBe(true);
+    await type(input, 'the cheaper one hides a cost');
+    await click(button('Send answer'));
+    expect(answers(s).map((c) => c.params)).toEqual([
+      {
+        decisionId: 'DEC-7',
+        optionId: 'opt-a',
+        rationale: 'the cheaper one hides a cost',
+        by: OPERATOR,
+      },
+    ]);
+    await vi.waitFor(() => expect(text(el)).toContain('Answered opt-a at'));
+  });
+
+  it('puts the primary action rightmost, with Cancel to its left, and Cancel closes the line', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    await click(el.querySelector('[data-option="opt-c"]')!);
+    const actions = [...el.querySelectorAll('form button')];
+    expect(actions.map((b) => b.textContent)).toEqual(['Cancel', 'Send answer']);
+    expect(actions.at(-1)!.getAttribute('data-variant')).toBe('primary');
+    await click(button('Cancel', el));
+    expect(el.querySelector('form')).toBeNull();
+    const footer = [...el.querySelectorAll('section[aria-label="Answer DEC-7"] > div button')];
+    expect(footer.at(-1)!.textContent).toBe('Accept');
+    expect(footer.at(-1)!.getAttribute('data-variant')).toBe('primary');
+  });
+
+  it('asks for one line when the record has no reason for its recommendation', async () => {
+    const s = decisionApi({ reason: false });
+    const el = await open(s);
+    await click(button('Accept'));
+    expect(answers(s)).toHaveLength(0);
+    expect(text(el)).toContain('Why accept opt-b?');
+    await type(
+      el.querySelector('input[aria-label="Why accept opt-b?"]') as HTMLInputElement,
+      'fine',
+    );
+    await click(button('Send answer'));
+    expect(answers(s)[0]!.params).toMatchObject({ optionId: 'opt-b', rationale: 'fine' });
+  });
+
+  it('asks for a line for every option when the decision has no recommendation', async () => {
+    const s = decisionApi({ recommended: undefined });
+    const el = await open(s).catch(async () => {
+      await vi.waitFor(() => expect(el0()).not.toBeNull());
+      return document.body;
+    });
+    function el0() {
+      return document.querySelector('[aria-label="Options of DEC-7"]');
+    }
+    expect(buttons(el).some((b) => b.textContent === 'Accept')).toBe(false);
+    await click(el.querySelector('[data-option="opt-a"]')!);
+    expect(text(el)).toContain('Why opt-a?');
+  });
+
+  it('disables every option and promotes none when the ledger did not pass, with the reason', async () => {
+    const s = decisionApi({
+      evidence: {
+        status: 'ledger',
+        decisionId: 'DEC-7',
+        ok: false,
+        claims: [],
+        failures: [{ entry: 'f2', reason: 'no quote' }],
+      },
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-7" />);
+    await vi.waitFor(() => expect(text(el)).toContain('The evidence check failed (f2: no quote)'));
+    const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li > button')];
+    expect(options.map((b) => b.getAttribute('data-option'))).toEqual(['opt-a', 'opt-b', 'opt-c']);
+    expect(options.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(options.every((b) => b.getAttribute('data-recommended') === 'false')).toBe(true);
+    expect(text(el.querySelector('[aria-label="Options of DEC-7"]'))).not.toContain('★');
+    expect(button('Accept').disabled).toBe(true);
+    await click(button('Accept'));
+    expect(answers(s)).toHaveLength(0);
+  });
+
+  it('states why for a missing, malformed and unreadable ledger', () => {
+    expect(evidenceBlock({ kind: 'loading' })).toBe('Checking the evidence.');
+    expect(evidenceBlock({ kind: 'failed', message: 'boom' })).toBe(
+      'Could not read the evidence: boom',
+    );
+    expect(
+      evidenceBlock({ kind: 'ready', value: { status: 'no-ledger', decisionId: 'D' } }),
+    ).toMatch(/No evidence ledger is recorded/);
+    expect(
+      evidenceBlock({
+        kind: 'ready',
+        value: { status: 'malformed', decisionId: 'D', message: 'bad json' },
+      }),
+    ).toMatch(/malformed \(bad json\)/);
+    expect(
+      evidenceBlock({
+        kind: 'ready',
+        value: { status: 'ledger', decisionId: 'D', ok: false, claims: [], failures: [] },
+      }),
+    ).toBe('The evidence check failed, so no option can be chosen.');
+    expect(
+      evidenceBlock({
+        kind: 'ready',
+        value: { status: 'ledger', decisionId: 'D', ok: true, claims: [], failures: [] },
+      }),
+    ).toBeNull();
+  });
+
+  it('shows the catalog reason when the service refuses, and lets the person try again', async () => {
+    let n = 0;
+    const s = decisionApi({
+      answer: () =>
+        n++ === 0
+          ? { ok: false, reason: 'cannot answer DEC-7: the escalation tier owns it' }
+          : { ok: true, decisionId: 'DEC-7', chosenOptionId: 'opt-b', event: {} },
+    });
+    const el = await open(s);
+    await click(button('Accept'));
+    await vi.waitFor(() =>
+      expect(text(el.querySelector('[role="alert"]'))).toContain(
+        'cannot answer DEC-7: the escalation tier owns it',
+      ),
+    );
+    expect(text(el)).not.toContain('Answered opt-b');
+    await click(button('Accept'));
+    await vi.waitFor(() => expect(text(el)).toContain('Answered opt-b at'));
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('shows a failed call as a reason too', async () => {
+    const s = decisionApi({
+      answer: () => {
+        throw new Error('the connection closed');
+      },
+    });
+    const el = await open(s);
+    await click(button('Accept'));
+    await vi.waitFor(() => expect(text(el)).toContain('the connection closed'));
+  });
+
+  it('cannot answer when the service does not say who the operator is', async () => {
+    const s = decisionApi({
+      meta: () => ({ serviceVersion: '1', contractVersion: '1.2.0', project: P }),
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-7" />);
+    await vi.waitFor(() => expect(text(el)).toContain('did not say who you are'));
+    expect(button('Accept').disabled).toBe(true);
+  });
+
+  it('shows the answer an answered decision holds, and no form for a closed one', async () => {
+    const answered = decisionApi({
+      lifecycle: 'answered',
+      status: { answeredOptionId: 'opt-a', answeredAt: '2026-12-13T10:00:00.000Z' },
+    });
+    const el = await mount(<DecisionsView api={answered.api} project={P} focusId="DEC-7" />);
+    await vi.waitFor(() =>
+      expect(text(el)).toContain('Answered opt-a at 2026-12-13T10:00:00.000Z'),
+    );
+    expect(el.querySelector('[aria-label="Options of DEC-7"]')).toBeNull();
+    act(() => root?.unmount());
+    root = null;
+    const withdrawn = decisionApi({ lifecycle: 'withdrawn' });
+    const el2 = await mount(<DecisionsView api={withdrawn.api} project={P} focusId="DEC-7" />);
+    await vi.waitFor(() => expect(text(el2)).toContain('This decision is withdrawn'));
+    expect(buttons(el2).some((b) => b.textContent === 'Accept')).toBe(false);
+  });
+
+  it('reads the reason of a recommendation from the record, or none', () => {
+    const rec = decisionRecord(true);
+    expect(recommendationReason(rec, 'opt-b')).toBe('it is cheaper');
+    expect(recommendationReason(rec, 'opt-a')).toBeNull();
+    expect(recommendationReason(rec, undefined)).toBeNull();
+    expect(recommendationReason(decisionRecord(false), 'opt-b')).toBeNull();
+  });
+});
+
+describe('no component shows a CLI command to copy', () => {
+  it('has no CopyCommand and no "Answer from a terminal" text in the app source', () => {
+    const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+    expect(existsSync(path.join(src, 'views', 'CopyCommand.tsx'))).toBe(false);
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(tsx?|css)$/.test(e.name) && !/\.test\./.test(e.name)) files.push(p);
+      }
+    };
+    walk(src);
+    for (const f of files) {
+      const body = readFileSync(f, 'utf8');
+      expect(body, f).not.toMatch(/CopyCommand|Answer from a terminal|navigator\.clipboard/);
+    }
+  });
+
+  it('renders no command line in the decision detail', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    expect(el.querySelector('[data-testid="command"]')).toBeNull();
+    expect(text(el)).not.toMatch(/cli-decisions|cli-hierarchy/);
+  });
+});
+
+// ── Settings: start, stop, restart, hold, resume ─────────────────────────────
+
+function hierarchyApi(over: Handlers = {}) {
+  return createStubApi({
+    'config.files': () => ({ ok: true, maxBytes: 100, files: [] }),
+    'hierarchy.roster': () => ({ items: [], cursor: null, total: 3 }),
+    'hierarchy.boardCounts': () => ({ queued: 1, inflight: 2, done: 0, failed: 0 }),
+    'hierarchy.up': () => ({ ok: true, started: [{}, {}], existing: [{}], warnings: [] }),
+    'hierarchy.down': () => ({ ok: true, stopped: [{}, {}, {}], refused: [] }),
+    'hierarchy.restart': () => ({
+      ok: true,
+      restarted: [{}],
+      deferred: [],
+      failed: [],
+      skipped: [],
+    }),
+    'hierarchy.hold': (p) => ({ ok: true, held: { reason: p.reason, by: OPERATOR } }),
+    'hierarchy.resume': () => ({ ok: true, resumed: true }),
+    ...over,
+  });
+}
+const writes = (s: ReturnType<typeof hierarchyApi>) =>
+  s.calls.filter((c) => c.name.startsWith('hierarchy.') && !/roster|boardCounts/.test(c.name));
+
+describe('hierarchy controls in Settings (AC7)', () => {
+  const settings = async (s: ReturnType<typeof hierarchyApi>) => {
+    const el = await mount(<SettingsView api={s.api} project={P} />);
+    await vi.waitFor(() =>
+      expect(el.querySelector('[aria-label="Hierarchy controls"]')).not.toBeNull(),
+    );
+    return el;
+  };
+
+  it('starts with the executor count', async () => {
+    const s = hierarchyApi();
+    const el = await settings(s);
+    await type(el.querySelector('input[aria-label="Executors to start"]') as HTMLInputElement, '2');
+    await click(button('Start'));
+    expect(writes(s).map((c) => [c.name, c.params])).toEqual([['hierarchy.up', { executors: 2 }]]);
+    await vi.waitFor(() => expect(text(el)).toContain('Started 2 sessions; 1 already running.'));
+  });
+
+  it('refuses a count out of range without calling', async () => {
+    const s = hierarchyApi();
+    const el = await settings(s);
+    await type(
+      el.querySelector('input[aria-label="Executors to start"]') as HTMLInputElement,
+      '40',
+    );
+    await click(button('Start'));
+    expect(writes(s)).toHaveLength(0);
+    expect(text(el)).toContain('from 0 to 16');
+  });
+
+  for (const [verb, call, params, says] of [
+    ['Stop', 'hierarchy.down', {}, 'Stopped 3 sessions.'],
+    ['Restart', 'hierarchy.restart', { all: true }, 'Restarted 1 session.'],
+  ] as const) {
+    it(`${verb} needs a confirmation that says what is in flight`, async () => {
+      const s = hierarchyApi();
+      const el = await settings(s);
+      await click(button(verb, el));
+      expect(writes(s)).toHaveLength(0);
+      const dialog = document.querySelector('[role="dialog"]')!;
+      expect(text(dialog)).toContain('2 tasks are in flight.');
+      expect(text(dialog)).toContain('3');
+      const actions = [...dialog.querySelectorAll('button')].map((b) => b.textContent);
+      expect(actions.slice(-2)).toEqual(['Cancel', verb]);
+      await click(button('Cancel', dialog));
+      expect(writes(s)).toHaveLength(0);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      await click(button(verb, el));
+      await click(button(verb, document.querySelector('[role="dialog"]')!));
+      expect(writes(s).map((c) => [c.name, c.params])).toEqual([[call, params]]);
+      await vi.waitFor(() => expect(text(el)).toContain(says));
+    });
+  }
+
+  it('says so when what is in flight could not be read, and still asks', async () => {
+    const s = hierarchyApi({
+      'hierarchy.boardCounts': () => {
+        throw new Error('no board');
+      },
+    });
+    const el = await settings(s);
+    await click(button('Stop', el));
+    expect(text(document.querySelector('[role="dialog"]'))).toContain(
+      'What is in flight could not be read (no board)',
+    );
+  });
+
+  it('shows the reason when a write is refused or a restart partly fails', async () => {
+    const s = hierarchyApi({
+      'hierarchy.down': () => ({ ok: false, reason: 'no session named x' }),
+      'hierarchy.restart': () => ({
+        ok: true,
+        restarted: [],
+        deferred: [],
+        failed: [{ name: 'executor-a', error: 'pane gone' }],
+        skipped: [],
+      }),
+    });
+    const el = await settings(s);
+    await click(button('Stop', el));
+    await click(button('Stop', document.querySelector('[role="dialog"]')!));
+    await vi.waitFor(() =>
+      expect(text(el.querySelector('[role="alert"]'))).toContain('no session named x'),
+    );
+    await click(button('Restart', el));
+    await click(button('Restart', document.querySelector('[role="dialog"]')!));
+    await vi.waitFor(() => expect(text(el)).toContain('Failed: executor-a (pane gone).'));
+  });
+
+  it('lists what stop left alone', async () => {
+    const s = hierarchyApi({
+      'hierarchy.down': () => ({
+        ok: true,
+        stopped: [{}],
+        refused: [{ name: 'ai-sdlc-planner', reason: 'not started by up' }],
+      }),
+    });
+    const el = await settings(s);
+    await click(button('Stop', el));
+    await click(button('Stop', document.querySelector('[role="dialog"]')!));
+    await vi.waitFor(() => expect(text(el)).toContain('ai-sdlc-planner (not started by up)'));
+  });
+
+  it('hold asks for a reason, cannot be sent empty, and resume lifts it', async () => {
+    const s = hierarchyApi();
+    const el = await settings(s);
+    await click(button('Hold', el));
+    expect(button('Hold the board', el).disabled).toBe(true);
+    const input = el.querySelector('input[aria-label="Reason for the hold"]') as HTMLInputElement;
+    await type(input, 'release freeze');
+    const actions = [...input.closest('form')!.querySelectorAll('button')].map(
+      (b) => b.textContent,
+    );
+    expect(actions).toEqual(['Cancel', 'Hold the board']);
+    await click(button('Hold the board', el));
+    expect(writes(s).map((c) => [c.name, c.params])).toEqual([
+      ['hierarchy.hold', { reason: 'release freeze' }],
+    ]);
+    await vi.waitFor(() => expect(text(el)).toContain('The board is held: release freeze'));
+    await click(button('Resume', el));
+    await vi.waitFor(() => expect(text(el)).toContain('The board is resumed.'));
+  });
+
+  it('cancels a hold, and says when resume found no hold or a hold is refused', async () => {
+    const s = hierarchyApi({
+      'hierarchy.resume': () => ({ ok: true, resumed: false }),
+      'hierarchy.hold': () => ({ ok: false, reason: 'the reason is too long' }),
+    });
+    const el = await settings(s);
+    await click(button('Hold', el));
+    await click(button('Cancel', el));
+    expect(el.querySelector('input[aria-label="Reason for the hold"]')).toBeNull();
+    await click(button('Hold', el));
+    await type(
+      el.querySelector('input[aria-label="Reason for the hold"]') as HTMLInputElement,
+      'x',
+    );
+    await click(button('Hold the board', el));
+    await vi.waitFor(() => expect(text(el.querySelector('[role="alert"]'))).toContain('too long'));
+    await click(button('Resume', el));
+    await vi.waitFor(() => expect(text(el)).toContain('The board was not held.'));
+  });
+});
+
+// ── The two launch buttons ───────────────────────────────────────────────────
+
+describe('the launch buttons (AC7)', () => {
+  const entry = { path: '/w/aisdlc-1', branch: 'b', taskId: 'AISDLC-1', pr: null, main: false };
+
+  it('opens a worktree of the list in the editor, and shows a refusal', async () => {
+    let refuse = false;
+    const s = createStubApi({
+      'worktrees.list': () => ({ items: [entry], cursor: null, total: 1 }),
+      'worktrees.openInEditor': () =>
+        refuse ? { ok: false, reason: 'not-a-registered-worktree' } : { ok: true },
+    });
+    const el = await mount(<WorktreesView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('/w/aisdlc-1'));
+    await click(button(/Open in editor/, el));
+    expect(s.calls.filter((c) => c.name === 'worktrees.openInEditor').map((c) => c.params)).toEqual(
+      [{ worktree: '/w/aisdlc-1' }],
+    );
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    refuse = true;
+    await click(button(/Open in editor/, el));
+    await vi.waitFor(() =>
+      expect(text(el.querySelector('[role="alert"]'))).toContain('not-a-registered-worktree'),
+    );
+  });
+
+  it('opens a session in a terminal, and shows a refusal', async () => {
+    let refuse = false;
+    const s = createStubApi({
+      'hierarchy.status': () => ({
+        items: [
+          {
+            entry: {
+              role: 'executor',
+              name: 'ai-sdlc-executor-1',
+              tmuxSession: 't',
+              tmuxWindow: 'w',
+              paneId: '%1',
+              pid: 1,
+              model: 'm',
+              permissionMode: 'p',
+              startedAt: 's',
+              status: 'running',
+            },
+            state: 'busy',
+            attached: false,
+          },
+        ],
+        cursor: null,
+        total: 1,
+      }),
+      'hierarchy.openTerminal': () =>
+        refuse
+          ? { ok: false, reason: 'opening a terminal is not supported on win32' }
+          : { ok: true },
+    });
+    const el = await mount(<SessionsView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('ai-sdlc-executor-1'));
+    await click(button(/Open in terminal/, el));
+    expect(s.calls.filter((c) => c.name === 'hierarchy.openTerminal').map((c) => c.params)).toEqual(
+      [{ session: 'ai-sdlc-executor-1' }],
+    );
+    refuse = true;
+    await click(button(/Open in terminal/, el));
+    await vi.waitFor(() =>
+      expect(text(el.querySelector('[role="alert"]'))).toContain('not supported on win32'),
+    );
+  });
+});

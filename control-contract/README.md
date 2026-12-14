@@ -18,19 +18,30 @@ client does not know.
 
 ## Calls
 
-All calls are reads; none changes state. A list is paged and every response is bounded.
+Every call is a read except the eight in the closed write set below, which the contract marks `write: true` (`writeCallNames`). A list is paged and every response is bounded.
 
 | Group     | Calls                                                                                                                            |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | meta      | `meta`                                                                                                                           |
 | projects  | `projects.list`                                                                                                                  |
 | hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail` |
-| decisions | `decisions.list`, `decisions.show`                                                                                               |
+| decisions | `decisions.list`, `decisions.show`, `decisions.evidence`                                                                         |
 | knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph`                                                                        |
 | backlog   | `backlog.list`, `backlog.show`                                                                                                   |
 | worktrees | `worktrees.list`, `worktrees.diffSummary`, `worktrees.fileDiff`                                                                  |
 | rfcs      | `rfcs.list`, `rfcs.show`                                                                                                         |
 | memory    | `memory.list`, `memory.show`                                                                                                     |
+
+### Write calls (contract 1.2.0)
+
+The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `hierarchy.up`, `hierarchy.down`,
+`hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, and the two launches that change no
+state, `worktrees.openInEditor` and `hierarchy.openTerminal`. A write answers `{ ok: true, ... }` or
+`{ ok: false, reason }`; a refusal carries the reason the CLI would print. `meta` reports the
+`operator` a write is recorded for, and `decisions.answer` must carry that identity as `by`.
+There is no call for sending a PR back, editing settings, creating or editing a task, or closing
+or merging anything. See `docs/operations/cli-hierarchy.md` for the hook rule that keeps an
+executor session from the token.
 
 ## Events
 
