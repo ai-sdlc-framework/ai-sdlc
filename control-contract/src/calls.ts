@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 /**
  * Every call of the control service, as a request schema and a response schema. The TypeScript
- * types are inferred from these schemas. No call here changes state.
+ * types are inferred from these schemas. A call marked `write: true` changes state; the others
+ * change none. The set of write calls is closed (RFC-0066, DEC-0482): see {@link writeCallNames}.
  *
  * Records that a seam owns (a decision, a task, a roster entry) are loose objects: the fields a
  * client relies on are named and checked, and a field added later passes through.
@@ -174,6 +175,23 @@ const memoryNote = z.object({
   bytes: count,
 });
 
+// ── Write calls (phase 5) ────────────────────────────────────────────────────
+
+const refusal = z.object({ ok: z.literal(false), reason: z.string() });
+
+const downOutcome = z.looseObject({
+  name: z.string(),
+  role: z.string(),
+  requeued: z.string().optional(),
+  forced: z.boolean(),
+  fallback: z.string().optional(),
+});
+
+/** The longest reason a hold carries. */
+export const MAX_HOLD_REASON = 1000;
+/** The most executors one `up` starts. */
+export const MAX_UP_EXECUTORS = 16;
+
 // ── The calls ────────────────────────────────────────────────────────────────
 
 export const calls = {
@@ -184,6 +202,8 @@ export const calls = {
       contractVersion: z.string(),
       /** The name the service gives the project in its events. */
       project: z.string(),
+      /** Who the service records as the author of a write: the local operator it runs for. */
+      operator: z.string().optional(),
     }),
   },
 
@@ -421,6 +441,88 @@ export const calls = {
       z.object({ ok: z.literal(false), error: z.literal('not-found'), file: z.string() }),
     ]),
   },
+
+  // ── The write calls: exactly this set, no call for anything else (RFC-0066, DEC-0482) ──
+
+  /** Answers a decision through the function the CLI uses; a refusal comes back with its reason. */
+  'decisions.answer': {
+    write: true,
+    request: z.object({
+      decisionId: nonEmpty,
+      optionId: nonEmpty,
+      /** Required, as for the CLI: why this option was chosen. */
+      rationale: nonEmpty,
+      /** Must be the operator the service reports in `meta`; the service refuses any other. */
+      by: nonEmpty,
+    }),
+    response: z.union([
+      z.looseObject({
+        ok: z.literal(true),
+        decisionId: z.string(),
+        chosenOptionId: z.string(),
+        event: z.looseObject({}),
+      }),
+      refusal,
+    ]),
+  },
+  'hierarchy.up': {
+    write: true,
+    request: z.object({ executors: count.max(MAX_UP_EXECUTORS).optional() }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        started: z.array(rosterEntry),
+        existing: z.array(rosterEntry),
+        warnings: z.array(z.string()),
+      }),
+      refusal,
+    ]),
+  },
+  'hierarchy.down': {
+    write: true,
+    request: z.object({ session: nonEmpty.optional() }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        stopped: z.array(downOutcome),
+        refused: z.array(z.object({ name: z.string(), reason: z.string() })),
+      }),
+      refusal,
+    ]),
+  },
+  'hierarchy.restart': {
+    write: true,
+    request: z.object({ session: nonEmpty.optional(), all: z.boolean().optional() }),
+    response: z.union([z.looseObject({ ok: z.literal(true) }), refusal]),
+  },
+  'hierarchy.hold': {
+    write: true,
+    request: z.object({ reason: z.string().min(1).max(MAX_HOLD_REASON) }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        held: z.object({ reason: z.string(), by: z.string() }),
+      }),
+      refusal,
+    ]),
+  },
+  'hierarchy.resume': {
+    write: true,
+    request: z.object({}),
+    response: z.union([z.object({ ok: z.literal(true), resumed: z.boolean() }), refusal]),
+  },
+  /** Opens an entry of the worktree list in the editor; changes no state. */
+  'worktrees.openInEditor': {
+    write: true,
+    request: z.object({ worktree: nonEmpty }),
+    response: z.union([z.object({ ok: z.literal(true) }), refusal]),
+  },
+  /** Opens a roster session in a terminal outside the app; changes no state. */
+  'hierarchy.openTerminal': {
+    write: true,
+    request: z.object({ session: nonEmpty }),
+    response: z.union([z.object({ ok: z.literal(true) }), refusal]),
+  },
 } as const;
 
 export type CallName = keyof typeof calls;
@@ -428,6 +530,18 @@ export type CallRequest<N extends CallName> = z.input<(typeof calls)[N]['request
 export type CallResponse<N extends CallName> = z.output<(typeof calls)[N]['response']>;
 
 export const callNames = Object.keys(calls) as CallName[];
+
+const markedWrite = (name: CallName): boolean => 'write' in calls[name];
+
+/** The calls that change state, or start a program: the closed set of the first version. */
+export const writeCallNames = callNames.filter(markedWrite) as WriteCallName[];
+/** Every call that changes nothing. */
+export const readCallNames = callNames.filter((n) => !markedWrite(n)) as ReadCallName[];
+
+export type WriteCallName = {
+  [N in CallName]: (typeof calls)[N] extends { write: true } ? N : never;
+}[CallName];
+export type ReadCallName = Exclude<CallName, WriteCallName>;
 
 export function isCallName(name: string): name is CallName {
   return Object.prototype.hasOwnProperty.call(calls, name);

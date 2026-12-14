@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CallName, calls } from '@ai-sdlc/control-contract';
+import { writeHandlers, type WriteContext } from './writes.js';
 
 /** The calls that read one project; `projects.list` is answered by the service itself. */
 export type ProjectCallName = Exclude<CallName, 'projects.list'>;
@@ -44,20 +45,30 @@ export interface HandlerContext {
   git?: GitRun;
   /** Home directory the memory folder is resolved from (tests). */
   home?: string;
+  /** Who the service records as the author of a write. */
+  operator: string;
+  /** Replaces the seam functions the write calls reach (tests). */
+  seam?: WriteContext['seam'];
+  /** Replaces the program launcher of the two launch calls (tests). */
+  launch?: WriteContext['launch'];
+  /** Replaces the platform the launch calls choose their program by (tests). */
+  platform?: WriteContext['platform'];
 }
 
 type Params<N extends CallName> = z.output<(typeof calls)[N]['request']>;
-type Handlers = { [N in ProjectCallName]: (p: Params<N>, ctx: HandlerContext) => unknown };
+type ReadProjectCallName = Exclude<ProjectCallName, keyof typeof writeHandlers>;
+type Handlers = { [N in ReadProjectCallName]: (p: Params<N>, ctx: HandlerContext) => unknown };
 
 /**
  * Every call is one call of a seam of `@ai-sdlc/pipeline-cli`, with the project root the service
  * was started for. The service implements no read of its own.
  */
-export const handlers: Handlers = {
+const readHandlers: Handlers = {
   meta: (_p, ctx) => ({
     serviceVersion: ctx.serviceVersion,
     contractVersion: ctx.contractVersion,
     project: ctx.projectId,
+    operator: ctx.operator,
   }),
 
   'hierarchy.roster': (p, ctx) => readRoster(target(ctx), p),
@@ -114,3 +125,10 @@ export const handlers: Handlers = {
 function target(ctx: HandlerContext): ReadTarget {
   return { projectRoot: ctx.projectRoot };
 }
+
+/** Every call of one project: the reads, then the closed set of writes. */
+export const handlers: { [N in ProjectCallName]: (p: Params<N>, ctx: HandlerContext) => unknown } =
+  {
+    ...readHandlers,
+    ...writeHandlers,
+  };

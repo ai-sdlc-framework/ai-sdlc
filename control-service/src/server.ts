@@ -27,6 +27,7 @@ import {
 import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
 import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
+import { operatorIdentity } from './writes.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
 import { startWatcher, type Watcher } from './watcher.js';
 
@@ -54,6 +55,14 @@ export interface ControlServiceOptions {
   git?: HandlerContext['git'];
   /** Home directory the memory folder is resolved from (tests). */
   home?: string;
+  /** Who a write is recorded for; default: the local operator (`operatorIdentity`). */
+  operator?: string;
+  /** Replaces the seam functions the write calls reach (tests). */
+  seam?: HandlerContext['seam'];
+  /** Replaces the program launcher of the two launch calls (tests). */
+  launch?: HandlerContext['launch'];
+  /** Replaces the platform the launch calls choose their program by (tests). */
+  platform?: HandlerContext['platform'];
 }
 
 export interface ServedProject {
@@ -101,13 +110,15 @@ function refuse(socket: Duplex, status: number, text: string): void {
 /**
  * Starts the service for the projects it is given: `projectRoot` and every root of the registry. It
  * listens on the loopback address only; a new token is generated and written (mode 0600) at every
- * start; every connection passes `authorize` before it is upgraded; no call changes state. Every call
+ * start; every connection passes `authorize` before it is upgraded; only the closed set of write calls
+ * (`writeCallNames`) changes state, each through a seam function of pipeline-cli. Every call
  * and every event names its project; a project's events are numbered by its own sequence.
  */
 export async function startControlService(opts: ControlServiceOptions): Promise<ControlService> {
   const tokenFile = opts.tokenFile ?? defaultTokenFile();
   const token = generateToken();
   const version = serviceVersion();
+  const operator = opts.operator ?? operatorIdentity();
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   let boundPort = 0;
   let closing = false;
@@ -177,6 +188,10 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         run: opts.run,
         git: opts.git,
         home: opts.home,
+        operator,
+        seam: opts.seam,
+        launch: opts.launch,
+        platform: opts.platform,
       };
       if (!p.watcher) p.watcher = watchProject(p);
     }
@@ -285,7 +300,12 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
           result = { projects: listed() };
         } else if (call === 'meta' && project === undefined && served.size !== 1) {
           // No project to name: the versions only.
-          result = { serviceVersion: version, contractVersion: CONTRACT_VERSION, project: '' };
+          result = {
+            serviceVersion: version,
+            contractVersion: CONTRACT_VERSION,
+            project: '',
+            operator,
+          };
         } else {
           const target = projectFor(project);
           if ('code' in target) return fail(ws, id, target.code, target.message);

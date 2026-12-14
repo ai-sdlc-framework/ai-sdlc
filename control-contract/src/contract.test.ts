@@ -7,6 +7,8 @@ import {
   UnsupportedContractError,
   assertSupportedContract,
   callNames,
+  readCallNames,
+  writeCallNames,
   calls,
   changeEvent,
   controlEvent,
@@ -63,15 +65,22 @@ describe('the contract', () => {
         'backlog.list',
         'backlog.show',
         'config.files',
+        'decisions.answer',
         'decisions.evidence',
         'decisions.list',
         'decisions.show',
         'hierarchy.boardCounts',
         'hierarchy.boardItems',
+        'hierarchy.down',
         'hierarchy.heldPrs',
+        'hierarchy.hold',
+        'hierarchy.openTerminal',
         'hierarchy.paneTail',
+        'hierarchy.restart',
+        'hierarchy.resume',
         'hierarchy.roster',
         'hierarchy.status',
+        'hierarchy.up',
         'hierarchy.watchdog',
         'knowledge.graph',
         'knowledge.query',
@@ -85,15 +94,38 @@ describe('the contract', () => {
         'worktrees.diffSummary',
         'worktrees.fileDiff',
         'worktrees.list',
+        'worktrees.openInEditor',
       ].sort(),
     );
     expect(isCallName('meta')).toBe(true);
     expect(isCallName('toString')).toBe(false);
-    expect(isCallName('decisions.answer')).toBe(false);
+    expect(isCallName('decisions.answer')).toBe(true);
+    expect(isCallName('pr.merge')).toBe(false);
+  });
+
+  it('marks exactly the closed set of write calls as writes (AISDLC-1565 AC6)', () => {
+    expect([...writeCallNames].sort()).toEqual(
+      [
+        'decisions.answer',
+        'hierarchy.down',
+        'hierarchy.hold',
+        'hierarchy.openTerminal',
+        'hierarchy.restart',
+        'hierarchy.resume',
+        'hierarchy.up',
+        'worktrees.openInEditor',
+      ].sort(),
+    );
+    expect([...readCallNames, ...writeCallNames].sort()).toEqual([...callNames].sort());
+    for (const name of readCallNames) expect('write' in calls[name], name).toBe(false);
+    // Nothing for sending a PR back, editing settings, creating a task, closing or merging.
+    for (const name of callNames) {
+      expect(name, name).not.toMatch(/merge|close|settings\.|backlog\.(create|edit)|pr\./);
+    }
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.1.0');
+    expect(CONTRACT_VERSION).toBe('1.2.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 
