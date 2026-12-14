@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0068-npm",
+  "draftSha256": "1f88a670c68097e2caf4394d69feb7232b7a4cb8ab2b6befe848bca666520ac7",
+  "researchedBy": "general-purpose (opus) + web-fetch",
+  "researchedAt": "2026-12-14T16:01:59Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The OS job resolves @ai-sdlc/control-service relative to pipeline-cli's own install.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
+        "line": 45,
+        "quote": "createRequire(import.meta.url).resolve(CONTROL_SERVICE_PACKAGE)"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The job bakes in the absolute node binary of the installing process.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
+        "line": 128,
+        "quote": "controlServiceArgs(process.execPath, main, registryFilePath(configDir))"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "release.yml already publishes npm packages with id-token provenance.",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 96,
+        "quote": "id-token: write # npm provenance"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The desktop app takes no Tauri plugins today, so a shell-plugin sidecar would break that stance.",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/Cargo.toml",
+        "line": 15,
+        "quote": "# No plugins: no shell, no file-system, no opener, no http."
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "An npm package installed to a fixed prefix gives the OS job a path that survives plugin updates, unlike the versioned plugin cache.",
+      "status": "checked",
+      "restsOn": ["f1", "f3"],
+      "falsifiedBy": "The fixed-prefix install still breaks after an npm or node upgrade in a dogfood test."
+    }
+  ]
+}
