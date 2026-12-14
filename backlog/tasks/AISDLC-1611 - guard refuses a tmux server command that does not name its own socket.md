@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1611
 title: 'fix(hooks): refuse a tmux kill-server or kill-session that does not name its own socket'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:

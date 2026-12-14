@@ -1716,3 +1716,26 @@ describe('data-room read-only root (AISDLC-787)', () => {
     assert.ok(!isDenied(result));
   });
 });
+
+describe('tmux server guard (AISDLC-1611)', () => {
+  it('denies a tmux kill-server without a socket and passes tmux -L through', () => {
+    const denied = runHook('tmux kill-server');
+    assert.ok(isDenied(denied));
+    assert.match(denied.output, /Name a private socket/);
+    assert.ok(!isDenied(runHook('tmux -L t kill-server')));
+    assert.ok(!isDenied(runHook('echo "tmux kill-server"')));
+  });
+
+  it('runs through the .sh wrapper', () => {
+    const run = (command) =>
+      spawnSync('bash', [join(__dirname, 'enforce-blocked-actions.sh')], {
+        input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
+        encoding: 'utf-8',
+        env: { ...process.env, GITHUB_ACTIONS: '', CLAUDE_PROJECT_DIR: tempDir },
+        timeout: 10000,
+      });
+    const deny = run('tmux kill-server');
+    assert.equal(JSON.parse(deny.stdout).hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(run('tmux ls').stdout.trim(), '');
+  });
+});

@@ -64,6 +64,7 @@ const {
 } = require('./lib/governance-resolver');
 const { cliCommand } = require('./lib/cli-command');
 const { evaluateLeasePush, hasForcePushOption } = require('./lib/lease-push-guard');
+const { evaluateTmuxCommand } = require('./lib/tmux-server-guard');
 const { readFixPrHead } = require('./lib/fix-pr-head');
 const { evaluateVerdictFence } = require('./lib/verdict-ref-fence');
 const { evaluateResumedRoundPush } = require('./lib/resumed-round-fence');
@@ -505,6 +506,10 @@ function enforceBash(command) {
   if (!command || typeof command !== 'string' || !command.trim()) return;
 
   const trimmed = command.trim();
+
+  // AISDLC-1611: every role, trusted or not: no tmux kill-server / kill-session on the shared server.
+  const tmux = evaluateTmuxCommand(trimmed, process.env);
+  if (tmux.decision === 'deny') deny(tmux.reason);
 
   // RFC-0061 OQ-8: agents never write the review verdict or post a gate status.
   const fence = evaluateVerdictFence(trimmed);
