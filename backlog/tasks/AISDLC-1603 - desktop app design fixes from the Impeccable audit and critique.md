@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1603
 title: 'feat(desktop-app): design fixes from the Impeccable audit and critique, window size and zoom'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
