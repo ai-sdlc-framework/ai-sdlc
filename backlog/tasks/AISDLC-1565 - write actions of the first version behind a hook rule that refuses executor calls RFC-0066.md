@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1565
-title: 'write actions of the first version, behind a hook rule that refuses executor calls (RFC-0066 phase 5)'
+title: >-
+  write actions of the first version, behind a hook rule that refuses executor
+  calls (RFC-0066 phase 5)
 status: In Progress
 assignee: []
 created_date: '2026-12-13'
@@ -27,9 +29,39 @@ references:
   - pipeline-cli/src/hierarchy/attach.ts
   - docs/operations/cli-hierarchy.md
   - desktop-app/src/views/DecisionsView.tsx
-  - desktop-app/src/views/CopyCommand.tsx
 priority: high
 dispatchable: true
+drift_status: flagged
+drift_checked: '2026-12-14'
+drift_log:
+  - date: '2026-12-14'
+    type: ref-deleted
+    detail: 'Referenced file no longer exists: desktop-app/src/views/CopyCommand.tsx'
+    resolution: flagged
+  - date: '2026-12-14'
+    type: dep-resolved
+    detail: Dependency AISDLC-1555 has been completed
+    resolution: flagged
+  - date: '2026-12-14'
+    type: dep-resolved
+    detail: Dependency AISDLC-1561 has been completed
+    resolution: flagged
+  - date: '2026-12-14'
+    type: dep-resolved
+    detail: Dependency AISDLC-1563 has been completed
+    resolution: flagged
+  - date: '2026-12-14'
+    type: dep-resolved
+    detail: Dependency AISDLC-1564 has been completed
+    resolution: flagged
+  - date: '2026-12-14'
+    type: dep-resolved
+    detail: Dependency AISDLC-1591 has been completed
+    resolution: flagged
+  - date: '2026-12-14'
+    type: dep-resolved
+    detail: Dependency AISDLC-1600 has been completed
+    resolution: flagged
 ---
 
 ## Description
