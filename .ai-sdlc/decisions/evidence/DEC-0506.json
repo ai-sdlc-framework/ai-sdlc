@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0068-macos",
+  "draftSha256": "e11be932a987c9ca620e4a5bb59b573cb4f90ad496c8472f931a7a31a93879d2",
+  "researchedBy": "general-purpose (opus) + web-fetch",
+  "researchedAt": "2026-12-14T16:01:59Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Ad-hoc signing still requires the user to approve the app in Privacy & Security.",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/distribute/sign/macos/",
+        "readAt": "2026-12-14T16:01:59Z",
+        "quote": "Ad-hoc code signing does not prevent MacOS from requiring users to"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Homebrew 5.0 deprecates casks without code signing.",
+      "status": "checked",
+      "source": {
+        "url": "https://brew.sh/2025/11/12/homebrew-5.0.0/",
+        "readAt": "2026-12-14T16:01:59Z",
+        "quote": "Casks without codesigning are deprecated"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Homebrew 5.0 deprecates the --no-quarantine flag.",
+      "status": "checked",
+      "source": {
+        "url": "https://brew.sh/2025/11/12/homebrew-5.0.0/",
+        "readAt": "2026-12-14T16:01:59Z",
+        "quote": "`--no-quarantine` and `--quarantine` flags have been deprecated"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The Tauri updater verifies its own signature, independent of Apple signing.",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/plugin/updater/",
+        "readAt": "2026-12-14T16:01:59Z",
+        "quote": "Tauri's updater needs a signature to verify that the update is from a trusted source. This cannot be disabled."
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "With one user (the operator), a one-time Privacy & Security approval and possible re-prompts after updates cost less than 99 USD/year.",
+      "status": "checked",
+      "restsOn": ["f1", "f4"],
+      "falsifiedBy": "A second user installs the app, or updates on macOS fail to apply without a Developer ID on a clean Mac."
+    }
+  ]
+}
