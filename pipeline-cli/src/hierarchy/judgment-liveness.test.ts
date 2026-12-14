@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { formatJudgmentLiveness, judgmentLiveness } from './judgment-liveness.js';
+import { ABSTAIN_LIVENESS, formatJudgmentLiveness, judgmentLiveness } from './judgment-liveness.js';
 import { formatStatus, type StatusResult } from './status.js';
 
 const NOW = new Date('2026-11-26T12:00:00Z');
@@ -283,5 +284,54 @@ describe('judgmentLiveness (AISDLC-1442)', () => {
         state: 'down',
       });
     });
+  });
+});
+
+describe('designed abstains are not an outage (AISDLC-1605)', () => {
+  const call = rec({
+    ts: '2026-11-26T08:00:00Z',
+    latencyMs: 100,
+    outcome: { kind: 'abstain', reason: 'shadow' },
+  });
+  const abstains = (reason: string, n = 5) =>
+    Array.from({ length: n }, (_, i) =>
+      rec({ ts: `2026-11-26T09:0${i}:00Z`, outcome: { kind: 'abstain', reason } }),
+    );
+
+  it.each(['definition-circuit-open', 'state-too-large'])(
+    'stays live after a call followed by 5x %s',
+    (reason) => {
+      writeLog('2026-11-26', [call, ...abstains(reason)]);
+      expect(judgmentLiveness(dir, NOW)).toEqual({
+        state: 'live',
+        lastCallAt: '2026-11-26T08:00:00Z',
+      });
+    },
+  );
+
+  it('reports idle, not down, for only circuit-open records', () => {
+    writeLog('2026-11-26', abstains('definition-circuit-open'));
+    const j = judgmentLiveness(dir, NOW);
+    expect(j).toEqual({
+      state: 'idle',
+      since: '2026-11-26T09:00:00Z',
+      reason: 'definition-circuit-open',
+    });
+    expect(formatJudgmentLiveness(j, NOW.getTime())).toContain('idle since');
+  });
+
+  it('still reports down when a non-designed abstain follows a call', () => {
+    writeLog('2026-11-26', [call, ...abstains('definition-error', 1)]);
+    expect(judgmentLiveness(dir, NOW).state).toBe('down');
+  });
+
+  it('classifies every abstain reason the reference runtime emits', () => {
+    const src = readFileSync(
+      fileURLToPath(new URL('../../../reference/src/judgment/evaluate.ts', import.meta.url)),
+      'utf8',
+    );
+    const reasons = new Set([...src.matchAll(/abstain\('([a-z-]+)'\)/g)].map((m) => m[1]!));
+    expect(reasons.size).toBeGreaterThan(3);
+    for (const r of reasons) expect(Object.keys(ABSTAIN_LIVENESS), r).toContain(r);
   });
 });

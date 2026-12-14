@@ -348,6 +348,29 @@ describe('runComponentRestarts', () => {
     expect(detectBadComponents(deps, readers).map((b) => b.component)).toEqual([]);
   });
 
+  it('raises no judgment item for a log of only definition-circuit-open records (AISDLC-1605)', () => {
+    const { dir, deps } = setup();
+    tick(dir, T0);
+    const artifacts = path.join(dir, 'artifacts');
+    mkdirSync(path.join(artifacts, '_judgment'), { recursive: true });
+    const rows = [0, 1, 2].map((i) => ({
+      judgmentId: 'review.hunk-risk',
+      version: 1,
+      provider: 'jev',
+      ts: `2026-12-09T11:12:4${i}.000Z`,
+      latencyMs: null,
+      cacheHit: false,
+      outcome: { kind: 'abstain', reason: 'definition-circuit-open' },
+    }));
+    writeFileSync(
+      path.join(artifacts, '_judgment', 'log-2026-12-09.jsonl'),
+      rows.map((r) => JSON.stringify(r)).join('\n') + '\n',
+    );
+    deps.env['ARTIFACTS_DIR'] = artifacts;
+    const { judgmentDown: _unused, ...readers } = good;
+    expect(detectBadComponents(deps, readers).map((b) => b.component)).toEqual([]);
+  });
+
   it('returns nothing when detection throws', async () => {
     const { deps } = setup();
     const out = await runComponentRestarts(deps, fakes(), {
