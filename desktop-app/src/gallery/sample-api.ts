@@ -92,6 +92,43 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
     totalBytes: 70,
     nextOffset: null,
   }),
+  'rfcs.detail': (p) => {
+    const plans: Record<string, unknown> = {
+      'RFC-0066': {
+        ok: true,
+        id: 'RFC-0066',
+        title: 'Local control service and desktop app',
+        lifecycle: 'draft',
+        summary: 'The desktop app is a window on the local control service.',
+        questions: [
+          { id: 'OQ-1', title: 'Which transport carries events?', open: true },
+          { id: 'OQ-2', title: 'Where does the token live?', open: false },
+        ],
+        questionTotal: 2,
+        tasks: [
+          { id: 'AISDLC-1565', title: 'Write actions', status: 'To Do', landed: false },
+          { id: 'AISDLC-1599', title: 'Control service', status: 'Done', landed: true },
+          { id: 'AISDLC-1600', title: 'A design system', status: 'In Progress', landed: false },
+        ],
+        taskTotal: 3,
+        landedCount: 1,
+      },
+    };
+    return (
+      plans[String(p.id)] ?? {
+        ok: true,
+        id: String(p.id),
+        title: String(p.id),
+        lifecycle: 'accepted',
+        summary: '',
+        questions: [],
+        questionTotal: 0,
+        tasks: [],
+        taskTotal: 0,
+        landedCount: 0,
+      }
+    );
+  },
   'memory.show': () => ({
     ok: true,
     file: 'a.md',

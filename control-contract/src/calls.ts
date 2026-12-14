@@ -429,6 +429,36 @@ export const calls = {
     ]),
   },
 
+  'rfcs.detail': {
+    request: z.object({ id: nonEmpty }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        id: z.string(),
+        title: z.string(),
+        lifecycle: z.string(),
+        summary: z.string().max(600),
+        questions: z
+          .array(z.object({ id: z.string(), title: z.string(), open: z.boolean() }))
+          .max(50),
+        questionTotal: count,
+        tasks: z
+          .array(
+            z.object({
+              id: z.string(),
+              title: z.string(),
+              status: z.string(),
+              landed: z.boolean(),
+            }),
+          )
+          .max(200),
+        taskTotal: count,
+        landedCount: count,
+      }),
+      z.object({ ok: z.literal(false), error: z.literal('not-found'), id: z.string() }),
+    ]),
+  },
+
   // ./memory
   'memory.list': {
     request: z.object(offsetRequest),

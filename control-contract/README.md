@@ -29,7 +29,7 @@ Every call is a read except the eight in the closed write set below, which the c
 | knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph`                                                                        |
 | backlog   | `backlog.list`, `backlog.show`                                                                                                   |
 | worktrees | `worktrees.list`, `worktrees.diffSummary`, `worktrees.fileDiff`                                                                  |
-| rfcs      | `rfcs.list`, `rfcs.show`                                                                                                         |
+| rfcs      | `rfcs.list`, `rfcs.show`, `rfcs.detail`                                                                                          |
 | memory    | `memory.list`, `memory.show`                                                                                                     |
 
 ### Write calls (contract 1.2.0)

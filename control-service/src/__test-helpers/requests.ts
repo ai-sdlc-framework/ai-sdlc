@@ -27,6 +27,7 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
     'config.files': {},
     'rfcs.list': {},
     'rfcs.show': { id: 'RFC-0001' },
+    'rfcs.detail': { id: 'RFC-0001' },
     'memory.list': {},
     'memory.show': { file: 'note-0001.md' },
   };

@@ -26,7 +26,7 @@ import {
   worktreeDiffSummary,
   worktreeFileDiff,
 } from '@ai-sdlc/pipeline-cli/worktrees';
-import { listRfcs, showRfc } from '@ai-sdlc/pipeline-cli/rfcs';
+import { listRfcs, rfcDetail, showRfc } from '@ai-sdlc/pipeline-cli/rfcs';
 import { readConfigFiles } from './config-files.js';
 import { listMemory, showMemory } from '@ai-sdlc/pipeline-cli/memory';
 
@@ -114,6 +114,8 @@ const readHandlers: Handlers = {
     const { id, ...range } = p;
     return showRfc(ctx.projectRoot, id, range);
   },
+
+  'rfcs.detail': (p, ctx) => rfcDetail(ctx.projectRoot, p.id),
 
   'memory.list': (p, ctx) => listMemory(ctx.projectRoot, p, { home: ctx.home }),
   'memory.show': (p, ctx) => {

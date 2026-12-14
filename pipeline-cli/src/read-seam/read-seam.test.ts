@@ -21,7 +21,7 @@ import {
 import { rebuildIndex } from '../knowledge/retrieval/service.js';
 import { listMemory, showMemory } from './memory.js';
 import { MAX_PAGE_LIMIT, MAX_TEXT_BYTES, paginate, textRange } from './range.js';
-import { listRfcs, showRfc } from './rfcs.js';
+import { listRfcs, rfcDetail, showRfc } from './rfcs.js';
 
 const dirs: string[] = [];
 function tmp(): string {
@@ -209,6 +209,41 @@ describe('rfcs read seam', () => {
     const next = showRfc(root, 'RFC-0002', { offset: first.nextOffset! });
     expect(next.ok && next.offset).toBe(first.nextOffset);
     expect(showRfc(root, 'RFC-9999')).toEqual({ ok: false, error: 'not-found', id: 'RFC-9999' });
+  });
+
+  it('details an RFC: summary, questions and tasks linked by label or reference', () => {
+    const root = tmp();
+    const dir = join(root, 'spec', 'rfcs');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'RFC-0007-gamma.md'),
+      '---\ntitle: Gamma\nlifecycle: Draft\n---\n# Gamma\n\n## Summary\n\nFirst para\nstill first.\n\nSecond para.\n\n## Open Questions\n\n1. OQ-1 — open one?\n2. OQ-2 — done one?\n   **Resolution:** yes\n',
+    );
+    const tasks = join(root, 'backlog', 'tasks');
+    const done = join(root, 'backlog', 'completed');
+    mkdirSync(tasks, { recursive: true });
+    mkdirSync(done, { recursive: true });
+    const t = (id: string, status: string, extra: string) =>
+      `---\nid: ${id}\ntitle: Task ${id}\nstatus: ${status}\n${extra}---\n`;
+    writeFileSync(join(tasks, 'a.md'), t('T-1', 'To Do', 'labels:\n  - rfc-0007\n'));
+    writeFileSync(
+      join(done, 'b.md'),
+      t('T-2', 'Done', 'references:\n  - spec/rfcs/RFC-0007-gamma.md\n'),
+    );
+    writeFileSync(join(tasks, 'c.md'), t('T-3', 'To Do', 'labels:\n  - rfc-0070\n'));
+    const d = rfcDetail(root, 'rfc-0007');
+    if (!d.ok) throw new Error('expected ok');
+    expect(d.summary).toBe('First para still first.');
+    expect(d.questions).toEqual([
+      { id: 'OQ-1', title: 'open one?', open: true },
+      { id: 'OQ-2', title: 'done one?', open: false },
+    ]);
+    expect(d.tasks.map((x) => [x.id, x.landed])).toEqual([
+      ['T-1', false],
+      ['T-2', true],
+    ]);
+    expect([d.taskTotal, d.landedCount]).toEqual([2, 1]);
+    expect(rfcDetail(root, 'RFC-9999')).toEqual({ ok: false, error: 'not-found', id: 'RFC-9999' });
   });
 
   it('works with an unrelated working directory', () => {
