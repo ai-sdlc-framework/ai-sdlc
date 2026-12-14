@@ -93,6 +93,15 @@ async function press(
     );
   });
 }
+/** Inside a project the list is a rail; the names show once the rail is expanded (AISDLC-1607). */
+async function expandRail(el: HTMLElement) {
+  await vi.waitFor(() =>
+    expect(el.querySelector('[aria-label="Show project names"]')).not.toBeNull(),
+  );
+  await act(async () =>
+    (el.querySelector('[aria-label="Show project names"]') as HTMLElement).click(),
+  );
+}
 const active = () => document.activeElement as HTMLElement;
 
 describe('keyboard model', () => {
@@ -159,7 +168,7 @@ describe('keyboard model', () => {
     await vi.waitFor(() => expect(el.querySelector('[aria-label="Menu of alpha"]')).not.toBeNull());
     await press('n');
     await vi.waitFor(() =>
-      expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Issues'),
+      expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Tasks'),
     );
     await press('n');
     expect(el.querySelector('[data-testid="live"]')?.textContent).toContain('Back at the first');
@@ -189,7 +198,7 @@ describe('keyboard model', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     // A Cmd key still works inside the field.
     await press('1', { ctrlKey: true });
-    expect(el.querySelector('[aria-pressed="true"]')?.textContent).toContain('alpha');
+    expect(el.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('alpha');
   });
 
   it('opens the shortcut sheet with ? and lists every binding of the table', async () => {
@@ -219,6 +228,7 @@ describe('keyboard model', () => {
       expect(b.textContent).toBe(`${MENU_ENTRIES[i]}${keyLabel(viewBinding(i))}`);
       expect(b.getAttribute('aria-keyshortcuts')).toBe(ariaKeys(viewBinding(i)));
     });
+    await expandRail(el);
     const projectButton = el.querySelector('[aria-label="Projects"] li:nth-child(2) > button')!;
     expect(projectButton.getAttribute('aria-keyshortcuts')).toBe(ariaKeys(projectBinding(0)!));
     expect(projectButton.textContent).toContain(keyLabel(projectBinding(0)!));
@@ -285,6 +295,7 @@ describe('keyboard model', () => {
     const s = stub([p], {});
     const el = await mount(s.store);
     await vi.waitFor(() => expect(el.querySelector('[aria-label="Menu of alpha"]')).not.toBeNull());
+    await expandRail(el);
     const counts = el.querySelector('[data-testid="counts-alpha"]')!;
     expect(counts.textContent).toContain('15 decisions');
     expect(counts.textContent).toContain('2 sessions');

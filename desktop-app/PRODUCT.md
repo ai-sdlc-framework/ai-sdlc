@@ -23,7 +23,7 @@ A thin client of the local control service. It holds no state of its own: the bo
 ## Operating Context
 
 - A desktop window (Tauri shell, system web view) on macOS, Windows or Linux, next to an editor, terminals and tmux sessions.
-- A project list, then one menu per project: Decisions, RFCs and features, Issues, Knowledge, Memories, Sessions, Worktrees, Settings (RFC-0066 section 3).
+- A project list, then one menu per project: Decisions, Plans, Tasks, Knowledge, Memories, Sessions, Worktrees, Settings (RFC-0066 section 3).
 - In-app notices when a decision or an escalation waits for a person, with a direct path to the item. Operating-system notices come from the existing sender, not the app (DEC-0485).
 - Drill-down from any failed or held item to its verdict, its escalation file, its log tail and its session.
 

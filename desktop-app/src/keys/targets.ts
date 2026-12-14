@@ -108,16 +108,16 @@ const READERS: Record<ItemKind, Reader> = {
     const r = await api.call('rfcs.list', { limit: LIMIT }, project);
     return r.items
       .filter((x) => !/^RFC-NNNN\b/i.test(`${x.id} ${x.title}`.trim()))
-      .map((x) => item('rfc', project, x.id, x.title, 'RFCs and features'));
+      .map((x) => item('rfc', project, x.id, x.title, 'Plans'));
   },
   task: async (api, project) => {
     const r = await api.call('backlog.list', { state: 'open', limit: LIMIT }, project);
-    return r.items.map((t) => item('task', project, t.id, t.title, 'Issues'));
+    return r.items.map((t) => item('task', project, t.id, t.title, 'Tasks'));
   },
   issue: async (api, project) => {
     const r = await api.call('hierarchy.boardItems', { state: 'failed', limit: LIMIT }, project);
     return r.items.map((i) =>
-      item('issue', project, i.taskId, i.title ?? i.outcome ?? 'failed', 'Issues'),
+      item('issue', project, i.taskId, i.title ?? i.outcome ?? 'failed', 'Tasks'),
     );
   },
 };

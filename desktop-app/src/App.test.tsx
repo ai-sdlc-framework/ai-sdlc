@@ -34,6 +34,16 @@ async function mount(fake: FakeService, readToken?: () => Promise<string>) {
   return { el, store };
 }
 
+/** Inside a project the list is a rail; the names show once the rail is expanded (AISDLC-1607). */
+async function expandRail(el: HTMLElement) {
+  await vi.waitFor(() =>
+    expect(el.querySelector('[aria-label="Show project names"]')).not.toBeNull(),
+  );
+  await act(async () =>
+    (el.querySelector('[aria-label="Show project names"]') as HTMLElement).click(),
+  );
+}
+
 const text = (el: HTMLElement) => el.textContent ?? '';
 
 describe('App', () => {
@@ -41,6 +51,7 @@ describe('App', () => {
     const fake = new FakeService();
     fake.projects = [{ id: 'alpha', decisions: ['open'], sessions: ['running'], failed: 1 }];
     const { el } = await mount(fake);
+    await expandRail(el);
     await vi.waitFor(() =>
       expect(text(el.querySelector('[data-testid="counts-alpha"]') as HTMLElement)).toContain(
         '1 decision, 1 session, 1 failed',

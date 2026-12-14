@@ -116,7 +116,7 @@ function Components({ container }: { container: HTMLElement | null }) {
       <Section title="Menu items">
         <div className={styles.narrow}>
           <MenuItem selected>Decisions (selected)</MenuItem>
-          <MenuItem>RFCs and features</MenuItem>
+          <MenuItem>Plans</MenuItem>
         </div>
       </Section>
       <Section title="List rows and table">

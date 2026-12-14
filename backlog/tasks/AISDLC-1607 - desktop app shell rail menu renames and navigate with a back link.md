@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1607
 title: 'feat(desktop-app): projects rail, Plans and Tasks menu names, cross-item navigation with a back link'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:

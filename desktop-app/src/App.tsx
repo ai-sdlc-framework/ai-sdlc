@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AppShell,
+  Button,
   ConnectionStatus,
   ContentPane,
   EmptyState,
@@ -30,10 +31,13 @@ import { Palette } from './keys/Palette.js';
 import { PALETTE_EVENT, type Target } from './keys/targets.js';
 import { ShortcutSheet } from './keys/ShortcutSheet.js';
 import { MENU_ENTRIES, type MenuEntry } from './menu.js';
+import { BackLink, NavContext, backStepFor, type BackStep, type NavigateFn } from './nav.js';
+import { ProjectRail } from './Rail.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
 import { ProjectView } from './views/index.js';
 import { ZOOM_EVENT, hasNativeMenu, zoomBy, type ZoomStep } from './zoom.js';
 import styles from './App.module.css';
+import navStyles from './nav.module.css';
 
 function Count(props: {
   n: number;
@@ -114,7 +118,7 @@ function ProjectList(props: {
                   n={p.counts.failed}
                   noun="failed"
                   status="failed"
-                  onOpen={() => props.onSelect(p.id, 'Issues')}
+                  onOpen={() => props.onSelect(p.id, 'Tasks')}
                 />
               </span>
             )}
@@ -131,6 +135,8 @@ function Frame(props: {
   entry: MenuEntry;
   focusId: string | null;
   openNonce: number;
+  back: BackStep | null;
+  onBack: () => void;
   onEntry: (e: MenuEntry) => void;
 }) {
   const { entry } = props;
@@ -159,6 +165,7 @@ function Frame(props: {
         </ul>
       </MenuColumn>
       <ContentPane aria-label={entry} id="content" data-pane="list">
+        {props.back && <BackLink step={props.back} onBack={props.onBack} />}
         <h2 className={styles.heading}>{entry}</h2>
         {props.project.available ? (
           <ProjectView
@@ -195,6 +202,8 @@ export function App({
   const [sheet, setSheet] = useState(false);
   const [palette, setPalette] = useState(false);
   const [live, setLive] = useState('');
+  const [railOpen, setRailOpen] = useState(false);
+  const [back, setBack] = useState<BackStep | null>(null);
   const project = snap.projects.find((p) => p.id === selected) ?? null;
   const { status } = snap;
   const showProjects = status.kind !== 'unsupported' && status.kind !== 'not-installed';
@@ -215,6 +224,7 @@ export function App({
   }, [listNonce]);
 
   const openProject = useCallback((id: string, to: MenuEntry = MENU_ENTRIES[0]) => {
+    setBack(null);
     setSelected(id);
     setEntry(to);
     setFocusId(null);
@@ -222,19 +232,47 @@ export function App({
   }, []);
 
   const openItem = useCallback((item: WaitingItem) => {
+    setBack(null);
     setSelected(item.project);
-    setEntry(item.kind === 'decision' ? 'Decisions' : 'Issues');
+    setEntry(item.kind === 'decision' ? 'Decisions' : 'Tasks');
     setFocusId(item.id);
     setOpenNonce((n) => n + 1);
   }, []);
 
   const goTo = useCallback((t: Target) => {
+    setBack(null);
     setSelected(t.project);
     setEntry(t.entry);
     setFocusId(t.focusId);
     setOpenNonce((n) => n + 1);
     if (t.focusId === null) setListNonce((n) => n + 1);
   }, []);
+
+  // The one back step: opening an item in its own view leaves it; Esc or the link returns.
+  const where = useRef({ project: selected, entry });
+  where.current = { project: selected, entry };
+  const backRef = useRef(back);
+  backRef.current = back;
+  const navigate = useCallback<NavigateFn>((to, from) => {
+    const here = where.current;
+    if (here.project === null) return;
+    setBack(backStepFor({ project: here.project, entry: here.entry }, from));
+    setEntry(to.entry);
+    setFocusId(to.focusId);
+    setOpenNonce((n) => n + 1);
+  }, []);
+  const goBack = useCallback(() => {
+    const step = backRef.current;
+    if (!step) return;
+    setBack(null);
+    setSelected(step.project);
+    setEntry(step.entry);
+    setFocusId(step.focusId);
+    setOpenNonce((n) => n + 1);
+    if (step.focusId === null) setListNonce((n) => n + 1);
+  }, []);
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
 
   const position = useRef(-1);
   const run = (action: Action) => {
@@ -250,6 +288,7 @@ export function App({
         break;
       case 'view':
         if (project) {
+          setBack(null);
           setEntry(MENU_ENTRIES[action.index]!);
           setFocusId(null);
           setOpenNonce((n) => n + 1);
@@ -279,6 +318,12 @@ export function App({
         openItem(items[next]!);
         break;
       }
+      case 'rail':
+        setRailOpen((v) => !v);
+        break;
+      case 'back':
+        goBackRef.current();
+        break;
       case 'help':
         setSheet(true);
         break;
@@ -308,17 +353,30 @@ export function App({
         if (yieldsToScrollRegion(e.key, e.target)) return;
         if ((e.target as Element | null)?.closest?.('[role="dialog"], [role="menu"]')) return;
       }
+      if (b.action.kind === 'back') return; // handled in the capture listener below
       if (b.action.kind === 'zoom' && hasNativeMenu()) return;
       e.preventDefault();
       runRef.current(b.action);
     };
+    // Esc goes back before an open detail takes it; a field, dialog or menu keeps its own Esc.
+    const onBackKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !backRef.current) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (keepsSingleKeys(e.target)) return;
+      if ((e.target as Element | null)?.closest?.('[role="dialog"], [role="menu"]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      goBackRef.current();
+    };
     const onPalette = () => runRef.current({ kind: 'palette' });
     const onZoom = (e: Event) => zoomBy((e as CustomEvent<ZoomStep>).detail);
     document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onBackKey, true);
     window.addEventListener(ZOOM_EVENT, onZoom);
     window.addEventListener(PALETTE_EVENT, onPalette);
     return () => {
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onBackKey, true);
       window.removeEventListener(ZOOM_EVENT, onZoom);
       window.removeEventListener(PALETTE_EVENT, onPalette);
     };
@@ -371,31 +429,64 @@ export function App({
           </>
         }
       >
-        {showProjects && (
+        {showProjects && project && !railOpen && snap.projects.length > 0 && (
+          <Sidebar
+            aria-label="Projects sidebar"
+            className={navStyles.railBar}
+            data-pane="projects"
+            tabIndex={-1}
+          >
+            <ProjectRail
+              projects={snap.projects}
+              selected={selected}
+              waiting={waiting.items.length}
+              onHome={() => {
+                setBack(null);
+                setSelected(null);
+              }}
+              onSelect={(id) => openProject(id, entry)}
+              onExpand={() => setRailOpen(true)}
+            />
+          </Sidebar>
+        )}
+        {showProjects && (!project || railOpen || snap.projects.length === 0) && (
           <Sidebar aria-label="Projects sidebar" data-pane="projects" tabIndex={-1}>
             <SidebarHeading>Projects</SidebarHeading>
             <ProjectList
               projects={snap.projects}
               selected={selected}
               waiting={waiting.items.length}
-              onHome={() => setSelected(null)}
+              onHome={() => {
+                setBack(null);
+                setSelected(null);
+              }}
               onSelect={(id, to) => openProject(id, to)}
             />
+            {project && (
+              <Button variant="ghost" data-nav onClick={() => setRailOpen(false)}>
+                « Collapse
+              </Button>
+            )}
           </Sidebar>
         )}
         {project ? (
-          <Frame
-            key={project.id}
-            project={project}
-            api={store.api}
-            entry={entry}
-            focusId={focusId}
-            openNonce={openNonce}
-            onEntry={(e) => {
-              setEntry(e);
-              setFocusId(null);
-            }}
-          />
+          <NavContext.Provider value={navigate}>
+            <Frame
+              key={project.id}
+              project={project}
+              api={store.api}
+              entry={entry}
+              focusId={focusId}
+              openNonce={openNonce}
+              back={back}
+              onBack={goBack}
+              onEntry={(e) => {
+                setBack(null);
+                setEntry(e);
+                setFocusId(null);
+              }}
+            />
+          </NavContext.Provider>
         ) : (
           <ContentPane aria-label="Waiting for you" id="content" data-pane="list">
             <h2 className={styles.heading}>Waiting for you</h2>

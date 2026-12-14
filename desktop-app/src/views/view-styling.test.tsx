@@ -54,11 +54,11 @@ describe('every view uses the design system (no browser-default look)', () => {
       await click(buttonNamed(el, 'Show DEC-0468'));
       await vi.waitFor(() => expect(el.textContent).toContain('Evidence check: passed'));
     },
-    'RFCs and features': async (el) => {
+    Plans: async (el) => {
       await click(buttonNamed(el, 'Read RFC-0066'));
       await vi.waitFor(() => expect(el.textContent).toContain('window on the local'));
     },
-    Issues: async (el) => {
+    Tasks: async (el) => {
       await click(buttonNamed(el, 'Backlog tasks by state'));
       await click(buttonNamed(el, 'completed'));
       await vi.waitFor(() => expect(el.textContent).toContain('Backlog tasks by state'));
@@ -95,8 +95,8 @@ describe('every view uses the design system (no browser-default look)', () => {
   };
   const loaded: Record<MenuEntry, string> = {
     Decisions: 'Who decides a dependency limit',
-    'RFCs and features': 'Local control service',
-    Issues: 'AISDLC-1590',
+    Plans: 'Local control service',
+    Tasks: 'AISDLC-1590',
     Knowledge: 'press Enter to find entries',
     Memories: 'Pattern C routing races',
     Sessions: 'ai-sdlc-executor-1',
@@ -118,6 +118,8 @@ describe('every view uses the design system (no browser-default look)', () => {
   it('the app shell: project list, menu and connection line are styled', async () => {
     const el = await mount(<App store={sampleStore} initialProject="ai-sdlc" />);
     await vi.waitFor(() => expect(el.textContent).toContain('Who decides a dependency limit'));
+    expect(unstyled(el)).toEqual([]);
+    await click(el.querySelector('[aria-label="Show project names"]'));
     expect(unstyled(el)).toEqual([]);
     expect(el.querySelector('[data-state="connected"]')).not.toBeNull();
     expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Decisions');

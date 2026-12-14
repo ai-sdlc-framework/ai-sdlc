@@ -773,8 +773,8 @@ describe('ProjectView', () => {
     });
     const expectations: [Parameters<typeof ProjectView>[0]['entry'], string][] = [
       ['Decisions', 'There are no decisions.'],
-      ['RFCs and features', 'There are no RFCs.'],
-      ['Issues', 'Nothing here.'],
+      ['Plans', 'There are no RFCs.'],
+      ['Tasks', 'Nothing here.'],
       ['Knowledge', 'press Enter to find entries'],
       ['Memories', 'There are no memory files.'],
     ];
