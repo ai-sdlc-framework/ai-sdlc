@@ -249,13 +249,13 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
         {
           taskId: 'AISDLC-1565',
           state: 'queued',
-          title: 'Write actions for the desktop app',
+          title: 'feat(desktop-app): write actions for the desktop app',
           since: hoursAgo(30),
         },
         {
           taskId: 'AISDLC-1566',
           state: 'queued',
-          title: 'Show the run history for a task beside its pull request',
+          title: 'feat(desktop-app): show the run history for a task beside its pull request',
           since: hoursAgo(28),
           held: true,
           heldReason: 'waiting on AISDLC-1565',
@@ -266,7 +266,7 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
         {
           taskId: 'AISDLC-1600',
           state: 'inflight',
-          title: 'A design system for the desktop app',
+          title: 'feat(desktop-app): a design system for the desktop app',
           executor: 'executor-1',
           since: hoursAgo(2),
           prNumber: 3560,
@@ -275,7 +275,7 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
         {
           taskId: 'AISDLC-1601',
           state: 'inflight',
-          title: 'Notices that say what happened and what to do next',
+          title: 'fix(hooks): notices that say what happened and what to do next',
           prNumber: 3561,
           prState: 'armed',
           since: hoursAgo(5),
@@ -302,7 +302,7 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
         {
           taskId: 'AISDLC-1590',
           state: 'failed',
-          title: 'Wire the verdict gate into the merge button',
+          title: 'chore(pipeline-cli)!: wire the verdict gate into the merge button',
           outcome: 'failed',
           notes: 'tests red',
           prNumber: 3550,

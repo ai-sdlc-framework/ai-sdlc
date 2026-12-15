@@ -349,7 +349,11 @@ describe('the board', () => {
     expect(prOf('D-2')).toBe('#5 merged');
     expect(text(el.querySelector('section[aria-label="In flight"]'))).toContain('D-1');
     expect(text(el.querySelector('section[aria-label="Done recently"]'))).not.toContain('D-1');
-    expect(text(el.querySelector('section[aria-label="Queued"]'))).toContain('queued');
+    // The group heading names the state; the row shows a dot, not the word.
+    expect(
+      el.querySelector('section[aria-label="Queued"] li [data-status="queued"]'),
+    ).not.toBeNull();
+    expect(text(el.querySelector('section[aria-label="Queued"] li'))).not.toContain('queued');
     expect(prText({ prNumber: 9 })).toBe('#9');
     expect(prText({ prUrl: 'x' })).toBe('PR');
   });
@@ -392,7 +396,7 @@ describe('the board', () => {
     expect(ageOfRow('X-1')).toContain('3h');
     expect(ageOfRow('D-1')).toContain('2h');
     // Never defaulted: a row the board gives no time for shows none.
-    expect(ageOfRow('Q-2')).toBe('no PR');
+    expect(ageOfRow('Q-2')).toBe('');
   });
 
   it('names a group and its count as the mockup does, not as a card title with a bracket', async () => {
@@ -405,7 +409,7 @@ describe('the board', () => {
     expect(text(el)).not.toContain('Queued (');
   });
 
-  it('draws a held PR as a held badge, a title, a PR chip and an age', async () => {
+  it('draws a held PR as a held dot, a title, a PR chip and an age', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     const s = createStubApi({
@@ -427,8 +431,8 @@ describe('the board', () => {
     const el = await mount(<IssuesView api={s.api} project={P} />);
     await vi.waitFor(() => expect(text(el)).toContain('Pull request #77'));
     const row = el.querySelector('section[aria-label="Held"] li button')!;
-    expect(row.querySelector('[data-status="held"]')?.textContent).toBe('held');
-    expect(text(row.querySelector('span:nth-of-type(2)'))).toContain('Pull request #77 (open)');
+    expect(row.querySelector('[data-status="held"]')).not.toBeNull();
+    expect(text(row)).toContain('Pull request #77 (open)');
     expect(text(row)).toContain('#77');
     expect(text(row)).toContain('4h');
   });

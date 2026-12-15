@@ -52,13 +52,18 @@
   font-weight: var(--font-weight-regular, normal);
 }
 
-/* One button is the whole row. The title wraps; it is never cut to a few characters. */
+/*
+ * One button is the whole row (AISDLC-1617): dot, id and subject on the left, then the held
+ * note, type badge, scope badge, PR and age. The subject gives up width first; narrow rows then
+ * hide the note, the scope badge and the type badge. Id, PR and age always show.
+ */
 .rowButton {
+  container-type: inline-size;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
+  min-width: 0;
   padding: var(--space-1) 0;
   border: 0;
   background: transparent;
@@ -68,16 +73,85 @@
   cursor: pointer;
 }
 
-.title {
-  flex: 1 1 var(--size-column);
+.staticRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
+  padding: var(--space-1) 0;
+  container-type: inline-size;
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-muted);
+}
+
+.dot[data-status='waiting'] {
+  background: var(--color-text-muted);
+}
+
+.dot[data-status='running'] {
+  background: var(--status-running-solid);
+}
+
+.dot[data-status='held'] {
+  background: var(--status-held-solid);
+}
+
+.dot[data-status='failed'] {
+  background: var(--status-failed-solid);
+}
+
+.dot[data-status='done'] {
+  background: var(--status-done-solid);
+}
+
+.rowId {
+  flex: 0 0 var(--id-col, auto);
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.subject {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typeBadge,
+.scopeBadge {
+  flex: 0 0 auto;
+}
+
+.scopeBadge {
+  max-width: var(--size-column);
 }
 
 .pr {
-  flex: 0 0 auto;
+  flex: 0 0 var(--size-pr-col);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
   white-space: nowrap;
 }
 
@@ -86,22 +160,28 @@
 }
 
 .age {
-  flex: 0 0 auto;
-  margin-inline-start: auto;
+  flex: 0 0 var(--size-age-col);
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
 }
 
-.queuedBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-  white-space: nowrap;
+@container (max-width: 44rem) {
+  .note {
+    display: none;
+  }
+}
+
+@container (max-width: 36rem) {
+  .scopeBadge {
+    display: none;
+  }
+}
+
+@container (max-width: 28rem) {
+  .typeBadge {
+    display: none;
+  }
 }

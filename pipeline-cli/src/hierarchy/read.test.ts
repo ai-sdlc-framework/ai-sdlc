@@ -435,3 +435,73 @@ describe('package subpath (AC1)', () => {
     }
   });
 });
+
+describe('board items never report a filing PR as the task PR (AISDLC-1617)', () => {
+  const put = (sub: string, name: string, body: unknown) => {
+    mkdirSync(path.join(board, sub), { recursive: true });
+    writeFileSync(path.join(board, sub, name), JSON.stringify(body));
+  };
+
+  it('shows no PR for a queued task whose only record is its filing PR', () => {
+    put('queue', 'T-1.dispatch.json', { taskId: 'T-1' });
+    writeLanding(
+      board,
+      landing(50, { taskId: 'T-1', kind: 'docs', headBranch: 'ai-sdlc/file-T-1', state: 'merged' }),
+    );
+    writeLanding(
+      board,
+      landing(51, { taskId: 'T-1', headBranch: 'ai-sdlc/update-T-1', state: 'merged' }),
+    );
+    const [item] = readBoardItems(target).items;
+    expect(item).not.toHaveProperty('prNumber');
+    expect(item).not.toHaveProperty('prState');
+  });
+
+  it('shows the code PR when the task has both a filing PR and a code PR', () => {
+    put('queue', 'T-2.dispatch.json', { taskId: 'T-2' });
+    writeLanding(
+      board,
+      landing(60, { taskId: 'T-2', kind: 'docs', headBranch: 'ai-sdlc/file-T-2', state: 'merged' }),
+    );
+    writeLanding(board, landing(61, { taskId: 'T-2', state: 'armed-clean' }));
+    const [item] = readBoardItems(target).items;
+    expect(item).toMatchObject({ prNumber: 61, prState: 'armed' });
+  });
+
+  it('ignores a filing PR named by a verdict URL for the state', () => {
+    put('done', 'T-3.verdict.json', { prUrl: 'https://x/pull/70' });
+    writeLanding(
+      board,
+      landing(70, { taskId: 'T-3', headBranch: 'ai-sdlc/file-T-3', state: 'merged' }),
+    );
+    const [item] = readBoardItems(target).items;
+    expect(item).not.toHaveProperty('prState');
+  });
+});
+
+describe('done and failed items carry the task file title (AISDLC-1617)', () => {
+  const put = (sub: string, name: string, body: unknown) => {
+    mkdirSync(path.join(board, sub), { recursive: true });
+    writeFileSync(path.join(board, sub, name), JSON.stringify(body));
+  };
+  const file = (sub: string, name: string, body: string) => {
+    mkdirSync(path.join(tmp, 'backlog', sub), { recursive: true });
+    writeFileSync(path.join(tmp, 'backlog', sub, name), body);
+  };
+
+  it('reads the title from backlog/tasks and backlog/completed, absent when no file', () => {
+    file('tasks', 'T-1 - Some-name.md', "---\nid: T-1\ntitle: 'fix(x): one'\n---\n");
+    file('completed', 'T-2 - Other.md', '---\nid: T-2\ntitle: feat: two\n---\n');
+    file('tasks', 'T-4 - NoTitle.md', '---\nid: T-4\n---\n');
+    put('failed', 'T-1.verdict.json', {});
+    put('done', 'T-2.verdict.json', {});
+    put('done', 'T-3.verdict.json', {});
+    put('done', 'T-4.verdict.json', {});
+    const { items } = readBoardItems(target);
+    const of = (id: string) => items.find((i) => i.taskId === id)!;
+    expect(of('T-1').title).toBe('fix(x): one');
+    expect(of('T-2').title).toBe('feat: two');
+    expect(of('T-3')).not.toHaveProperty('title');
+    expect(of('T-4')).not.toHaveProperty('title');
+  });
+});

@@ -6,6 +6,7 @@ export {
   statusOf,
   type Status,
 } from './components/StatusBadge.js';
+export { TitleBadge } from './components/TitleBadge.js';
 export { MenuItem, type MenuItemProps } from './components/MenuItem.js';
 export {
   AppShell,
