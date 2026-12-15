@@ -73,6 +73,19 @@ describe('Step 5 — buildDeveloperPrompt', () => {
     expect(r.prompt).not.toContain('should be ignored');
   });
 
+  it('carries a planner note as fenced data (AISDLC-1626)', async () => {
+    const r = await buildDeveloperPrompt({
+      taskId: 'AISDLC-1',
+      task,
+      branch: 'b',
+      worktreePath: '/tmp/wt',
+      iteration: 1,
+      plannerNote: 'raise the timeout',
+    });
+    expect(r.prompt).toContain('## Planner note');
+    expect(r.prompt).toContain('raise the timeout');
+  });
+
   it('injects feedback section on iteration > 1', async () => {
     const r = await buildDeveloperPrompt({
       taskId: 'AISDLC-1',
