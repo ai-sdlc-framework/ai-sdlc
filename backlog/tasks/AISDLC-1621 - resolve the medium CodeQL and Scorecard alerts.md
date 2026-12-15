@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1621
 title: 'fix(security): resolve the 36 medium CodeQL alerts and the open Scorecard alerts'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
