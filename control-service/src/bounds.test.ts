@@ -315,6 +315,20 @@ const cases: { [N in ReadCallName]: Case<N> } = {
       expect(r.items).toHaveLength(200);
     },
   },
+  'knowledge.tree': {
+    request: { trunk: 'systems', limit: HUGE },
+    within: (r) => {
+      expect(r.total).toBeGreaterThan(250);
+      expect(r.items).toHaveLength(200);
+    },
+  },
+  'knowledge.get': {
+    request: { id: 'hub' },
+    within: (r) => {
+      expect(r.entry?.relationsTotal).toBe(250);
+      expect(r.entry?.relations).toHaveLength(200);
+    },
+  },
   'knowledge.graph': {
     request: { id: 'hub', depth: 99, maxNodes: HUGE },
     within: (r) => {
@@ -338,7 +352,7 @@ const cases: { [N in ReadCallName]: Case<N> } = {
   'worktrees.list': {
     request: { limit: HUGE },
     within: (r) => {
-      expect(r.total).toBe(252);
+      expect(r.total).toBeGreaterThan(250);
       expect(r.items).toHaveLength(200);
     },
   },

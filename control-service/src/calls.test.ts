@@ -51,7 +51,7 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
 
   it('serves the content of the fixture, not an empty shape', async () => {
     expect(await client.call('meta', {})).toMatchObject({
-      contractVersion: '1.4.0',
+      contractVersion: '1.5.0',
       project: service.projectId,
     });
     expect((await client.call('hierarchy.roster', {})).total).toBe(2);
@@ -82,6 +82,40 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
       'n1',
       'n2',
     ]);
+    const g = await client.call('knowledge.graph', { id: 'n2', depth: 3, maxNodes: 3 });
+    expect(g.nodes).toEqual(['n1', 'n2', 'n3']);
+    expect(g.nodesLimited).toBe(true);
+    expect(g.hidden).toBe(1);
+    expect(g.summaries.map((x) => [x.id, x.distance])).toEqual([
+      ['n1', 1],
+      ['n2', 0],
+      ['n3', 1],
+    ]);
+    expect(g.summaries[1]).toMatchObject({
+      title: 'entry n2 about gateways',
+      trunk: 'systems',
+      type: 'fact',
+      authority: 'inferred',
+      confidence: 0.7,
+      superseded: false,
+      supersededBy: null,
+    });
+    const tree = await client.call('knowledge.tree', { trunk: 'systems', type: 'fact', limit: 3 });
+    expect(tree.total).toBe(4);
+    expect(tree.items.map((x) => x.id)).toEqual(['n1', 'n2', 'n3']);
+    expect(tree.nextOffset).toBe(3);
+    expect(tree.trunks.find((t) => t.trunk === 'systems')).toEqual({
+      trunk: 'systems',
+      count: 4,
+      types: [{ type: 'fact', count: 4 }],
+    });
+    const one = (await client.call('knowledge.get', { id: 'n3' })).entry;
+    expect(one).toMatchObject({ id: 'n3', value: 'entry n3 about gateways', source: 'src/n3.ts' });
+    expect(one?.relations.map((r) => [r.id, r.direction])).toEqual([
+      ['n4', 'out'],
+      ['n2', 'in'],
+    ]);
+    expect((await client.call('knowledge.get', { id: 'nope' })).entry).toBeNull();
     expect((await client.call('backlog.list', { state: 'open' })).total).toBe(2);
     expect((await client.call('backlog.list', { state: 'completed' })).total).toBe(1);
     expect((await client.call('backlog.show', { taskId: 'nope' })).task).toBeNull();

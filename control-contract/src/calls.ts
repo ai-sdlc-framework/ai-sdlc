@@ -217,6 +217,23 @@ const relatedHit = z.object({
   direction: z.enum(['out', 'in']),
 });
 
+const knowledgeNode = z.object({
+  id: z.string(),
+  title: z.string(),
+  trunk: z.string(),
+  type: z.string(),
+  authority: z.string(),
+  confidence: z.number(),
+  superseded: z.boolean(),
+  supersededBy: z.string().nullable(),
+  distance: count,
+});
+
+const knowledgeRelation = knowledgeNode.extend({
+  relation: z.string(),
+  direction: z.enum(['out', 'in']),
+});
+
 const rfcSummary = z.object({
   id: z.string(),
   title: z.string(),
@@ -465,10 +482,51 @@ export const calls = {
     }),
     response: z.object({
       nodes: z.array(z.string()),
+      summaries: z.array(knowledgeNode),
+      hidden: count,
+      beyond: count,
       edges: z.array(z.object({ src: z.string(), type: z.string(), dst: z.string() })),
       depth: count,
       depthLimited: z.boolean(),
       nodesLimited: z.boolean(),
+    }),
+  },
+  'knowledge.tree': {
+    request: z.object({
+      trunk: nonEmpty.optional(),
+      type: nonEmpty.optional(),
+      text: nonEmpty.optional(),
+      ...offsetRequest,
+    }),
+    response: offsetPage(knowledgeNode).extend({
+      trunks: z.array(
+        z.object({
+          trunk: z.string(),
+          count,
+          types: z.array(z.object({ type: z.string(), count })),
+        }),
+      ),
+      all: count,
+    }),
+  },
+  'knowledge.get': {
+    request: z.object({ id: nonEmpty }),
+    response: z.object({
+      entry: knowledgeNode
+        .extend({
+          value: z.string(),
+          scope: z.string(),
+          source: z.string(),
+          observed: z.string(),
+          decay: z.string(),
+          reverify: z.string().nullable(),
+          proof: z
+            .object({ id: z.string(), kind: z.enum(['decision', 'task', 'rfc', 'other']) })
+            .nullable(),
+          relations: z.array(knowledgeRelation),
+          relationsTotal: count,
+        })
+        .nullable(),
     }),
   },
 

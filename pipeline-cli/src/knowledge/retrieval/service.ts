@@ -209,19 +209,40 @@ export interface Graph {
   edges: GraphEdge[];
 }
 
-export function buildGraph(projectRoot: string, sel: GraphSelection, embedder?: Embedder): Graph {
+/** A graph with each node's distance from the seed entry and the count of nodes one step further. */
+export interface DistancedGraph extends Graph {
+  /** Steps from the seed entry; every node is 0 when there is no seed. */
+  distance: Map<string, number>;
+  /** Entries one step beyond the requested depth (0 when there is no seed). */
+  beyond: number;
+}
+
+export function buildDistancedGraph(
+  projectRoot: string,
+  sel: GraphSelection,
+  embedder?: Embedder,
+): DistancedGraph {
   assertIndexBackend(projectRoot, 'graph');
   const index = openReady(projectRoot, embedder);
   try {
     const nodes = new Set<string>();
+    const distance = new Map<string, number>();
+    let beyond = 0;
     if (sel.id) {
       nodes.add(sel.id);
+      distance.set(sel.id, 0);
+      const depth = sel.depth ?? 2;
       for (const h of index.relatedEdges(sel.id, {
-        depth: sel.depth,
+        depth: depth + 1,
         types: sel.relations,
         direction: 'both',
       })) {
-        nodes.add(h.id);
+        if (h.depth > depth) {
+          beyond++;
+        } else {
+          nodes.add(h.id);
+          distance.set(h.id, h.depth);
+        }
       }
     } else {
       const k = loadKnowledgeConfig(projectRoot);
@@ -231,12 +252,23 @@ export function buildGraph(projectRoot: string, sel: GraphSelection, embedder?: 
         if (sel.trunk && e.trunk !== sel.trunk) continue;
         if (sel.type && e.type !== sel.type) continue;
         nodes.add(e.id);
+        distance.set(e.id, 0);
       }
     }
-    return { nodes: [...nodes].sort(), edges: index.edgesAmong(nodes, sel.relations) };
+    return {
+      nodes: [...nodes].sort(),
+      edges: index.edgesAmong(nodes, sel.relations),
+      distance,
+      beyond,
+    };
   } finally {
     index.close();
   }
+}
+
+export function buildGraph(projectRoot: string, sel: GraphSelection, embedder?: Embedder): Graph {
+  const { nodes, edges } = buildDistancedGraph(projectRoot, sel, embedder);
+  return { nodes, edges };
 }
 
 const q = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;

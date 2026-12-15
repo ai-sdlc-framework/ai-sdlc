@@ -13,7 +13,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { hashValue, type KnowledgeEntry } from '../knowledge/entry.js';
 import {
+  knowledgeGet,
   knowledgeGraph,
+  knowledgeTree,
   knowledgeQuery,
   knowledgeRelated,
   MAX_GRAPH_DEPTH,
@@ -120,6 +122,99 @@ describe('knowledge read seam', () => {
     const small = knowledgeGraph(root, { id: 'n1', depth: 1 });
     expect(small.depthLimited).toBe(false);
     expect(small.nodesLimited).toBe(false);
+  });
+
+  it('keeps the seed and the nearest entries when the node cap cuts the graph, with summaries', async () => {
+    const ids = ['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7'];
+    const root = knowledgeProject(ids.map((id, i) => mk(id, ids[i + 1])));
+    await rebuildIndex(root);
+    const g = knowledgeGraph(root, { id: 'n4', depth: 3, maxNodes: 3 });
+    expect(g.nodes).toEqual(['n3', 'n4', 'n5']);
+    expect(g.nodesLimited).toBe(true);
+    expect(g.hidden).toBe(4);
+    expect(g.summaries.map((x) => [x.id, x.distance])).toEqual([
+      ['n3', 1],
+      ['n4', 0],
+      ['n5', 1],
+    ]);
+    expect(g.summaries[1]).toMatchObject({
+      title: 'entry n4 about gateways',
+      trunk: 'systems',
+      type: 'fact',
+      authority: 'inferred',
+      confidence: 0.7,
+      superseded: false,
+      supersededBy: null,
+    });
+    const shallow = knowledgeGraph(root, { id: 'n4', depth: 1 });
+    expect(shallow.beyond).toBe(2);
+    expect(knowledgeGraph(root, { id: 'n4', depth: 3 }).beyond).toBe(0);
+  });
+
+  it('lists the tree by trunk and type, pages and filters it, and reads one entry', () => {
+    const ids = ['n1', 'n2', 'n3'];
+    const entries = ids.map((id, i) => mk(id, ids[i + 1]));
+    const root = knowledgeProject(entries);
+    const t = knowledgeTree(root, { trunk: 'systems', type: 'fact', limit: 2 });
+    expect(t.total).toBe(3);
+    expect(t.items.map((x) => x.id)).toEqual(['n1', 'n2']);
+    expect(t.nextOffset).toBe(2);
+    expect(t.trunks.map((x) => x.trunk)).toEqual([
+      'systems',
+      'products',
+      'customers',
+      'decisions',
+      'people',
+      'process',
+      'memory',
+    ]);
+    expect(t.trunks[0]).toEqual({
+      trunk: 'systems',
+      count: 3,
+      types: [{ type: 'fact', count: 3 }],
+    });
+    expect(knowledgeTree(root).items).toEqual([]);
+    const found = knowledgeTree(root, { text: 'N2' });
+    expect(found.items.map((x) => x.id)).toEqual(['n2']);
+    expect(found.all).toBe(1);
+
+    expect(knowledgeGet(root, 'nope')).toBeNull();
+    const e = knowledgeGet(root, 'n2')!;
+    expect(e).toMatchObject({ id: 'n2', value: 'entry n2 about gateways', source: 'src/n2.ts' });
+    expect(e.proof).toBeNull();
+    expect(e.reverify).toBeNull();
+    expect(e.relationsTotal).toBe(2);
+    expect(e.relations.map((r) => [r.id, r.direction])).toEqual([
+      ['n3', 'out'],
+      ['n1', 'in'],
+    ]);
+  });
+
+  it('classifies a proof and names the entry that replaced a superseded one', () => {
+    const root = knowledgeProject([]);
+    const write = (id: string, extra: Record<string, unknown>) => {
+      const value = `v ${id}`;
+      const fm = { ...mk(id), value, contentHash: hashValue(value), ...extra };
+      const { body: _b, ...rest } = fm;
+      mkdirSync(join(root, '.ai-sdlc/knowledge/systems'), { recursive: true });
+      writeFileSync(
+        join(root, '.ai-sdlc/knowledge/systems', `${id}.md`),
+        `---\n${JSON.stringify(rest)}\n---\n\n`,
+      );
+    };
+    write('old', { status: 'superseded', proof: 'AISDLC-12' });
+    write('new', { supersedes: 'old', proof: 'DEC-0001', reverify: 'later' });
+    write('r', { proof: 'RFC-0066' });
+    write('o', { proof: 'docs/a.md' });
+    const kind = (id: string) => knowledgeGet(root, id)!.proof!.kind;
+    expect([kind('old'), kind('new'), kind('r'), kind('o')]).toEqual([
+      'task',
+      'decision',
+      'rfc',
+      'other',
+    ]);
+    expect(knowledgeGet(root, 'old')).toMatchObject({ superseded: true, supersededBy: 'new' });
+    expect(knowledgeGet(root, 'new')!.reverify).toBe('later');
   });
 
   it('pages related and query results', async () => {

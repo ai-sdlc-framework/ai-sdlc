@@ -23,6 +23,8 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
     'knowledge.query': { text: 'gateways' },
     'knowledge.related': { id: 'n1', depth: 2 },
     'knowledge.graph': { id: 'n1', depth: 2 },
+    'knowledge.tree': { trunk: 'systems' },
+    'knowledge.get': { id: 'n1' },
     'backlog.list': { state: 'open' },
     'backlog.show': { taskId: 'AISDLC-1' },
     'worktrees.list': {},

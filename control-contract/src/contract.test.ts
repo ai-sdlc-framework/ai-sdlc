@@ -86,9 +86,11 @@ describe('the contract', () => {
         'hierarchy.up',
         'hierarchy.verdict',
         'hierarchy.watchdog',
+        'knowledge.get',
         'knowledge.graph',
         'knowledge.query',
         'knowledge.related',
+        'knowledge.tree',
         'memory.list',
         'memory.show',
         'meta',
@@ -132,7 +134,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.4.0');
+    expect(CONTRACT_VERSION).toBe('1.5.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

@@ -32,12 +32,20 @@ export {
   type WriteResult,
 } from './knowledge-store.js';
 export {
+  knowledgeGet,
   knowledgeGraph,
   knowledgeQuery,
   knowledgeRelated,
+  knowledgeTree,
   MAX_GRAPH_DEPTH,
   MAX_GRAPH_NODES,
   type BoundedGraph,
+  type KnowledgeEntryDetail,
   type KnowledgeGraphRequest,
+  type KnowledgeRelationRow,
+  type KnowledgeTree,
+  type KnowledgeTreeRequest,
+  type NodeSummary,
+  type ProofKind,
   type KnowledgeQueryRequest,
 } from './read-seam.js';

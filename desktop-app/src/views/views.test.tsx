@@ -776,131 +776,388 @@ describe('IssuesView', () => {
 // ── Knowledge ────────────────────────────────────────────────────────────────
 
 describe('KnowledgeView', () => {
-  const graph = (cut: { depthLimited: boolean; nodesLimited: boolean }) => ({
-    nodes: ['a', 'b'],
-    edges: [{ src: 'a', type: 'cites', dst: 'b' }],
+  const node = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    title: `title of ${id}`,
+    trunk: 'systems',
+    type: 'fact',
+    authority: 'specialist',
+    confidence: 0.9,
+    superseded: false,
+    supersededBy: null,
+    distance: 0,
+    ...extra,
+  });
+  const treeOf = (all = 3) => ({
+    items: [],
+    total: 0,
+    offset: 0,
+    limit: 25,
+    nextOffset: null,
+    all,
+    trunks: [
+      { trunk: 'systems', count: all, types: all ? [{ type: 'fact', count: all }] : [] },
+      { trunk: 'people', count: 0, types: [] },
+    ],
+  });
+  const detail = (id: string, extra: Record<string, unknown> = {}) => ({
+    entry: {
+      ...node(id),
+      value: `title of ${id}`,
+      scope: 'internal',
+      source: 'docs/a.md',
+      observed: '2026-12-01',
+      decay: 'durable',
+      reverify: null,
+      proof: null,
+      relations: [
+        { ...node('k2', { distance: 1 }), relation: 'depends_on', direction: 'out' },
+        { ...node('k3', { distance: 1 }), relation: 'supports', direction: 'in' },
+      ],
+      relationsTotal: 2,
+      ...extra,
+    },
+  });
+  const graphOf = (id: string, extra: Record<string, unknown> = {}) => ({
+    nodes: [id, 'k2', 'k3'].sort(),
+    summaries: [
+      node(id),
+      node('k2', { distance: 1, authority: 'inferred' }),
+      node('k3', { distance: 1, superseded: true }),
+    ].sort((a, b) => (a.id < b.id ? -1 : 1)),
+    edges: [
+      { src: id, type: 'depends_on', dst: 'k2' },
+      { src: 'k3', type: 'supports', dst: id },
+    ],
     depth: 2,
-    ...cut,
+    depthLimited: false,
+    nodesLimited: false,
+    hidden: 0,
+    beyond: 4,
+    ...extra,
   });
   const handlers = (extra = {}) => ({
-    'knowledge.query': (p: Record<string, unknown>) =>
-      p.offset === undefined
+    'knowledge.tree': (p: Record<string, unknown>) =>
+      p.trunk
         ? {
-            items: [{ id: 'k1', contentHash: 'h', score: 0.9, citations: [], tokens: 1 }],
+            items: [node('k1'), node('k2')],
             total: 2,
             offset: 0,
             limit: 25,
-            nextOffset: 1,
-          }
-        : {
-            items: [{ id: 'k2', contentHash: 'h', score: 0.5, citations: [], tokens: 1 }],
-            total: 2,
-            offset: 1,
-            limit: 25,
             nextOffset: null,
-          },
-    'knowledge.related': () => ({
-      items: [
-        { id: 'k9', type: 'cites', depth: 1, from: 'k1', direction: 'out' },
-        { id: 'k8', type: 'cites', depth: 1, from: 'k1', direction: 'in' },
-      ],
-      total: 2,
-      offset: 0,
-      limit: 25,
-      nextOffset: null,
-    }),
-    'knowledge.graph': () => graph({ depthLimited: false, nodesLimited: false }),
+            all: 3,
+            trunks: [],
+          }
+        : treeOf(),
+    'knowledge.get': (p: Record<string, unknown>) => detail(String(p.id)),
+    'knowledge.graph': (p: Record<string, unknown>) => graphOf(String(p.id)),
     ...extra,
   });
-  async function search(el: HTMLElement, q: string) {
-    const input = el.querySelector('input') as HTMLInputElement;
-    await act(async () => {
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-      set.call(input, q);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+  const press = (target: Element, key: string) =>
+    act(async () => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     });
-    await click(el, 'Search');
-  }
+  const graphEl = (el: HTMLElement) => el.querySelector('[data-testid="graph"]') as SVGElement;
+  const nodeEl = (el: HTMLElement, id: string) => el.querySelector(`g[data-id="${id}"]`)!;
 
-  it('searches, pages, and shows one entry with related entries and a graph', async () => {
+  it('shows the counts, opens an entry from the tree and updates the graph and the detail', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<KnowledgeView api={s.api} project={P} />);
-    expect(text(el)).toContain('Type a word and press Enter to find entries.');
-    await search(el, '  topic ');
-    expect(s.calls.find((c) => c.name === 'knowledge.query')!.params).toEqual({
-      text: 'topic',
-      offset: undefined,
-      limit: PAGE_SIZE,
-    });
-    expect(text(el)).toContain('k1 (score 0.90)');
-    await click(el, 'Load more');
-    expect(text(el)).toContain('k2');
-    await click(el, 'Open k1');
-    expect(text(el)).toContain('k9 (cites, from k1, depth 1)');
-    expect(text(el)).toContain('k8 (cites, to k1, depth 1)');
-    expect(text(el)).toContain('a cites b');
-    expect(el.querySelector('[data-testid="graph-cut"]')).toBeNull();
+    await flush();
+    expect(text(el)).toContain('3 entries');
+    expect(text(el)).toContain('Choose an entry in the tree');
+    await click(el, /Systems/);
+    await click(el, /fact\d/);
+    await click(el, /k1/);
+    expect(text(el)).toContain('Around');
+    expect(text(el)).toContain('3 entries · 2 links · 4 more beyond depth 2');
+    expect(text(el)).toContain('Depends on');
+    expect(text(el)).toContain('Supported by');
+    expect(nodeEl(el, 'k2').getAttribute('data-authority')).toBe('inferred');
+    expect(nodeEl(el, 'k3').getAttribute('data-superseded')).toBe('true');
+    expect(el.querySelectorAll('[data-edge]').length).toBe(2);
     expect(s.calls.find((c) => c.name === 'knowledge.graph')!.params).toEqual({
       id: 'k1',
       depth: 2,
       maxNodes: GRAPH_MAX_NODES,
     });
-  });
-
-  it('says a graph was cut by depth and by node count', async () => {
-    const s = createStubApi(
-      handlers({ 'knowledge.graph': () => graph({ depthLimited: true, nodesLimited: true }) }),
+    // A node click selects it: the graph and the detail follow.
+    await act(async () =>
+      (nodeEl(el, 'k2') as unknown as HTMLElement).dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      ),
     );
-    const el = await mount(<KnowledgeView api={s.api} project={P} />);
-    await search(el, 'topic');
-    await click(el, 'Open k1');
-    const cut = text(el.querySelector('[data-testid="graph-cut"]') as HTMLElement);
-    expect(cut).toContain('cut');
-    expect(cut).toContain('stops at depth 2');
-    expect(cut).toContain(`at most ${GRAPH_MAX_NODES} nodes`);
+    expect(s.calls.filter((c) => c.name === 'knowledge.graph').pop()!.params.id).toBe('k2');
+    expect(s.calls.filter((c) => c.name === 'knowledge.get').pop()!.params.id).toBe('k2');
+    // A relation row selects too.
+    await click(el, /k3.*title of k3/);
+    expect(s.calls.filter((c) => c.name === 'knowledge.get').pop()!.params.id).toBe('k3');
   });
 
-  it('refreshes on a board event, ignores an empty search, and states empty and failed', async () => {
+  it('changes the depth of the call with the depth control', async () => {
     const s = createStubApi(handlers());
-    const el = await mount(<KnowledgeView api={s.api} project={P} />);
-    await click(el, 'Search');
-    expect(s.calls.length).toBe(0);
-    await search(el, 'topic');
-    const before = s.calls.length;
-    await emitted(s, P, 'board');
-    expect(s.calls.length).toBe(before + 1);
+    const el = await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
+    await flush();
+    await click(el, '3');
+    expect(s.calls.filter((c) => c.name === 'knowledge.graph').pop()!.params.depth).toBe(3);
+    await click(el, '1');
+    expect(s.calls.filter((c) => c.name === 'knowledge.graph').pop()!.params.depth).toBe(1);
+  });
 
-    const empty = createStubApi(
+  it('moves between neighbours with the arrow keys, opens with Enter and goes back with Esc', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
+    await flush();
+    const g = graphEl(el);
+    const focused = () =>
+      el.querySelector('circle[class*="focusMark"]')?.parentElement?.getAttribute('data-id');
+    expect(focused()).toBe('k1');
+    const seen = new Set<string | null | undefined>();
+    for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+      await press(g, k);
+      seen.add(focused());
+    }
+    expect([...seen].some((id) => id === 'k2' || id === 'k3')).toBe(true);
+    const target = focused()!;
+    await press(g, 'Enter');
+    expect(s.calls.filter((c) => c.name === 'knowledge.get').pop()!.params.id).toBe(target);
+    // Esc first returns the focus mark to the open entry, then moves focus to the tree.
+    await press(g, 'ArrowLeft');
+    await press(g, 'Escape');
+    expect(focused()).toBe(target);
+    const row = el.querySelector('button[aria-current="true"]') as HTMLElement;
+    await press(g, 'Escape');
+    expect(document.activeElement === row || row === null).toBe(true);
+  });
+
+  it('opens the view of a proof and comes back to the same entry', async () => {
+    const seen: [unknown, unknown][] = [];
+    const s = createStubApi(
       handlers({
-        'knowledge.query': () => ({ items: [], total: 0, offset: 0, limit: 25, nextOffset: null }),
+        'knowledge.get': (p: Record<string, unknown>) =>
+          detail(String(p.id), { proof: { id: 'DEC-0217', kind: 'decision' } }),
       }),
     );
-    const el2 = await mount(<KnowledgeView api={empty.api} project={P} />);
-    await search(el2, 'zzz');
-    expect(text(el2)).toContain('Nothing matches "zzz".');
+    const el = await mount(
+      <NavContext.Provider value={(to, from) => seen.push([to, from])}>
+        <KnowledgeView api={s.api} project={P} focusId="k1" />
+      </NavContext.Provider>,
+    );
+    await flush();
+    await click(el, 'DEC-0217');
+    expect(seen).toEqual([
+      [
+        { entry: 'Decisions', focusId: 'DEC-0217' },
+        { focusId: 'k1', label: 'k1 title of k1' },
+      ],
+    ]);
+    // Coming back mounts the view with the entry as focus: the same entry opens.
+    expect(el.querySelector('[aria-label="Entry k1"]')).not.toBeNull();
+    for (const [kindName, view] of [
+      ['task', 'Tasks'],
+      ['rfc', 'Plans'],
+    ] as const) {
+      seen.length = 0;
+      const s2 = createStubApi(
+        handlers({
+          'knowledge.get': (p: Record<string, unknown>) =>
+            detail(String(p.id), { proof: { id: 'X-1', kind: kindName } }),
+        }),
+      );
+      const el2 = await mount(
+        <NavContext.Provider value={(to, from) => seen.push([to, from])}>
+          <KnowledgeView api={s2.api} project={P} focusId="k1" />
+        </NavContext.Provider>,
+      );
+      await flush();
+      await click(el2, 'X-1');
+      expect((seen[0]![0] as { entry: string }).entry).toBe(view);
+    }
+  });
+
+  it('shows the proof of another kind as text, the re-verify note and the replacing entry', async () => {
+    const s = createStubApi(
+      handlers({
+        'knowledge.get': (p: Record<string, unknown>) =>
+          p.id === 'old'
+            ? detail('old', { superseded: true, supersededBy: 'new', authority: 'inferred' })
+            : detail('k1', {
+                authority: 'inferred',
+                reverify: 'Check after the next upgrade.',
+                proof: { id: 'docs/a.md', kind: 'other' },
+              }),
+      }),
+    );
+    const el = await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
+    await flush();
+    expect(text(el.querySelector('[data-testid="reverify-note"]') as HTMLElement)).toContain(
+      'Check after the next upgrade.',
+    );
+    expect(text(el)).toContain('docs/a.md');
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'docs/a.md')).toBe(
+      false,
+    );
+    const el2 = await mount(<KnowledgeView api={s.api} project={P} focusId="old" />);
+    await flush();
+    const note = el2.querySelector('[data-testid="superseded-note"]') as HTMLElement;
+    expect(text(note)).toContain('new');
+    await click(note, 'new');
+    expect(s.calls.filter((c) => c.name === 'knowledge.get').pop()!.params.id).toBe('new');
+  });
+
+  it('says a graph was cut and why', async () => {
+    const s = createStubApi(
+      handlers({
+        'knowledge.graph': (p: Record<string, unknown>) =>
+          graphOf(String(p.id), { depthLimited: true, nodesLimited: true, hidden: 5, beyond: 0 }),
+      }),
+    );
+    const el = await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
+    await flush();
+    const cut = text(el.querySelector('[data-testid="graph-cut"]') as HTMLElement);
+    expect(cut).toContain('cut');
+    expect(cut).toContain('5 more within depth 2 are hidden');
+    expect(cut).toContain('stops at depth 2');
+  });
+
+  it('searches the tree, names a miss, and ignores nothing else', async () => {
+    const s = createStubApi(handlers());
+    const el = await mount(<KnowledgeView api={s.api} project={P} />);
+    await flush();
+    const input = el.querySelector('input') as HTMLInputElement;
+    const type = async (q: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, q);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await click(el, 'Search');
+    };
+    await type('  limit ');
+    expect(s.calls.filter((c) => c.name === 'knowledge.tree').pop()!.params.text).toBe('limit');
+    await flush();
+    expect(
+      s.calls.some(
+        (c) =>
+          c.name === 'knowledge.tree' && c.params.trunk === 'systems' && c.params.text === 'limit',
+      ),
+    ).toBe(true);
+    await type('');
+    expect(s.calls.filter((c) => c.name === 'knowledge.tree').pop()!.params.text).toBeUndefined();
+
+    const none = createStubApi(
+      handlers({
+        'knowledge.tree': (p: Record<string, unknown>) =>
+          p.text
+            ? { ...treeOf(), all: 0, trunks: [{ trunk: 'systems', count: 0, types: [] }] }
+            : treeOf(),
+      }),
+    );
+    const el2 = await mount(<KnowledgeView api={none.api} project={P} />);
+    await flush();
+    const input2 = el2.querySelector('input') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        input2,
+        'zzz',
+      );
+      input2.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(el2, 'Search');
+    expect(text(el2)).toContain('No entry matches "zzz".');
+  });
+
+  it('shows the six trunks with 0 and the empty text, and no command', async () => {
+    const s = createStubApi(
+      handlers({
+        'knowledge.tree': () => ({
+          ...treeOf(0),
+          trunks: ['systems', 'products', 'customers', 'decisions', 'people', 'process'].map(
+            (trunk) => ({
+              trunk,
+              count: 0,
+              types: [],
+            }),
+          ),
+        }),
+      }),
+    );
+    const el = await mount(<KnowledgeView api={s.api} project={P} />);
+    await flush();
+    expect(text(el)).toContain('The knowledge store is empty');
+    expect(text(el)).toContain('There is nothing to do here.');
+    for (const t of ['Systems', 'Products', 'Customers', 'Decisions', 'People', 'Process']) {
+      expect(text(el)).toContain(`${t}0`);
+    }
+    expect(s.calls.some((c) => c.name === 'knowledge.graph')).toBe(false);
+    expect(el.querySelector('code, pre')).toBeNull();
+    expect([...el.querySelectorAll('button')]).toEqual([]);
+  });
+
+  it('refreshes on a board event and states a failed call', async () => {
+    const s = createStubApi(handlers());
+    await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
+    await flush();
+    const before = s.calls.length;
+    await emitted(s, P, 'board');
+    expect(s.calls.length).toBeGreaterThan(before);
 
     const failing = createStubApi(
       handlers({
-        'knowledge.query': () => Promise.reject(new Error('index missing')),
-      }),
-    );
-    const el3 = await mount(<KnowledgeView api={failing.api} project={P} />);
-    await search(el3, 'zzz');
-    expect(text(el3)).toContain('index missing');
-  });
-
-  it('states a failed related or graph call', async () => {
-    const s = createStubApi(
-      handlers({
-        'knowledge.related': () => Promise.reject(new Error('no related')),
+        'knowledge.get': () => Promise.reject(new Error('no entry')),
         'knowledge.graph': () => Promise.reject('no graph'),
       }),
     );
+    const el2 = await mount(<KnowledgeView api={failing.api} project={P} focusId="k1" />);
+    await flush();
+    expect(text(el2)).toContain('Could not load the entry: no entry');
+    expect(text(el2)).toContain('Could not load the graph: no graph');
+
+    const down = createStubApi({
+      'knowledge.tree': () => Promise.reject(new Error('index missing')),
+    });
+    const el3 = await mount(<KnowledgeView api={down.api} project={P} />);
+    await flush();
+    expect(text(el3)).toContain('Could not load the knowledge store: index missing');
+
+    const gone = createStubApi(handlers({ 'knowledge.get': () => ({ entry: null }) }));
+    const el4 = await mount(<KnowledgeView api={gone.api} project={P} focusId="k9" />);
+    await flush();
+    expect(text(el4)).toContain('k9 is not in the knowledge store.');
+  });
+
+  it('pages the entries of a type', async () => {
+    const s = createStubApi(
+      handlers({
+        'knowledge.tree': (p: Record<string, unknown>) =>
+          p.trunk
+            ? p.offset === undefined
+              ? {
+                  items: [node('k1')],
+                  total: 2,
+                  offset: 0,
+                  limit: 25,
+                  nextOffset: 1,
+                  all: 3,
+                  trunks: [],
+                }
+              : {
+                  items: [node('k2')],
+                  total: 2,
+                  offset: 1,
+                  limit: 25,
+                  nextOffset: null,
+                  all: 3,
+                  trunks: [],
+                }
+            : treeOf(),
+      }),
+    );
     const el = await mount(<KnowledgeView api={s.api} project={P} />);
-    await search(el, 'topic');
-    await click(el, 'Open k1');
-    expect(text(el)).toContain('no related');
-    expect(text(el)).toContain('Could not load the graph: no graph');
+    await flush();
+    await click(el, /Systems/);
+    await click(el, /fact\d/);
+    await click(el, 'Load more');
+    expect(text(el)).toContain('k2');
   });
 });
 
@@ -1042,7 +1299,7 @@ describe('ProjectView', () => {
       ['Decisions', 'There are no decisions.'],
       ['Plans', 'There are no RFCs.'],
       ['Tasks', 'None'],
-      ['Knowledge', 'press Enter to find entries'],
+      ['Knowledge', 'Could not load the knowledge store'],
       ['Memories', 'There are no memory files.'],
     ];
     for (const [entry, want] of expectations) {
