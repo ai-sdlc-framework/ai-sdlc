@@ -92,6 +92,7 @@ import {
   advanceCanaryRun,
   canaryDue,
   isCanaryTask,
+  noteCanaryHold,
   runningCanary,
   startCanaryRun,
   writeClearStamp,
@@ -982,9 +983,11 @@ function stepLoopCanary(
     escalations: [] as { taskId: string; message: string }[],
   };
   const cfg = deps.loopCanary;
-  if (!cfg || held) return out;
+  if (!cfg) return out;
   try {
     const running = runningCanary(deps.boardDir);
+    if (running) noteCanaryHold(deps.boardDir, running, deps.now(), held !== null);
+    if (held) return out;
     if (running) {
       const r = advanceCanaryRun(deps.boardDir, running, deps.now(), cfg.deadlinesMs);
       if (r.finished === 'fail' && r.message) {
