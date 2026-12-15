@@ -54,6 +54,20 @@ export function contrast(a: string, b: string): number {
 const SURFACES = ['--color-bg', '--color-surface', '--color-surface-raised'];
 const INTERACTIVE_SURFACES = [...SURFACES, '--color-surface-hover', '--color-surface-selected'];
 const STATUSES = ['waiting', 'running', 'held', 'failed', 'done'];
+export const BADGE_TYPES = [
+  'feat',
+  'fix',
+  'chore',
+  'docs',
+  'refactor',
+  'test',
+  'perf',
+  'ci',
+  'build',
+  'revert',
+  'neutral',
+];
+const SCOPE_COUNT = 8;
 
 /** [foreground, background, minimum ratio]: 4.5 for text, 3 for large text and UI parts. */
 const PAIRS: [string, string, number][] = [
@@ -76,6 +90,15 @@ const PAIRS: [string, string, number][] = [
     [`--status-${s}-solid`, `--status-${s}-bg`, 3],
     [`--status-${s}-fg`, '--color-surface', 4.5],
   ]),
+  // Task-row badges (AISDLC-1617): type badges are filled, scope badges are outlined text.
+  ...BADGE_TYPES.map((t): [string, string, number] => [
+    `--badge-type-${t}-fg`,
+    `--badge-type-${t}-bg`,
+    4.5,
+  ]),
+  ...Array.from({ length: SCOPE_COUNT }, (_, i) =>
+    INTERACTIVE_SURFACES.map((s): [string, string, number] => [`--badge-scope-${i}-fg`, s, 4.5]),
+  ).flat(),
 ];
 
 describe('design tokens', () => {
@@ -107,6 +130,19 @@ describe('design tokens', () => {
       }
     });
   }
+
+  it('never gives a task-row badge the exact failed, held or done status color', () => {
+    for (const tokens of [light, dark]) {
+      const status = new Set(
+        ['failed', 'held', 'done'].flatMap((s) =>
+          ['fg', 'bg', 'solid'].map((k) => tokens[`--status-${s}-${k}`]),
+        ),
+      );
+      const badges = Object.entries(tokens).filter(([k]) => k.startsWith('--badge-'));
+      expect(badges.length).toBe(BADGE_TYPES.length * 2 + SCOPE_COUNT);
+      for (const [k, v] of badges) expect(status.has(v), k).toBe(false);
+    }
+  });
 
   it('measures contrast correctly', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
@@ -161,10 +197,10 @@ describe('no literal color, size or spacing outside tokens.css (AC1)', () => {
 
   for (const file of styleFiles) {
     it(`${relative(srcDir, file)} uses tokens only`, () => {
-      // A media query's width cannot be a custom property, so its condition is not a literal here.
+      // A media or container query's width cannot be a custom property, so its condition is not a literal here.
       const css = readFileSync(file, 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/@media[^{]*\{/g, '@media {');
+        .replace(/@(media|container)[^{]*\{/g, '@$1 {');
       for (const [what, re] of LITERALS) {
         const m = re.exec(css);
         expect(m, `${what} in ${file}: ${m?.[0]}`).toBeNull();

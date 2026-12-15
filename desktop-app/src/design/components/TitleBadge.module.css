@@ -1,0 +1,108 @@
+/* Filled type badges and outlined scope badges; colors come from the --badge-* tokens. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+  white-space: nowrap;
+}
+
+.filled {
+  border-radius: var(--radius-sm);
+}
+
+.outlined {
+  border: var(--border-width) solid currentcolor;
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+
+.feat {
+  background: var(--badge-type-feat-bg);
+  color: var(--badge-type-feat-fg);
+}
+
+.fix {
+  background: var(--badge-type-fix-bg);
+  color: var(--badge-type-fix-fg);
+}
+
+.chore {
+  background: var(--badge-type-chore-bg);
+  color: var(--badge-type-chore-fg);
+}
+
+.docs {
+  background: var(--badge-type-docs-bg);
+  color: var(--badge-type-docs-fg);
+}
+
+.refactor {
+  background: var(--badge-type-refactor-bg);
+  color: var(--badge-type-refactor-fg);
+}
+
+.test {
+  background: var(--badge-type-test-bg);
+  color: var(--badge-type-test-fg);
+}
+
+.perf {
+  background: var(--badge-type-perf-bg);
+  color: var(--badge-type-perf-fg);
+}
+
+.ci {
+  background: var(--badge-type-ci-bg);
+  color: var(--badge-type-ci-fg);
+}
+
+.build {
+  background: var(--badge-type-build-bg);
+  color: var(--badge-type-build-fg);
+}
+
+.revert {
+  background: var(--badge-type-revert-bg);
+  color: var(--badge-type-revert-fg);
+}
+
+.neutral {
+  background: var(--badge-type-neutral-bg);
+  color: var(--badge-type-neutral-fg);
+}
+
+.scope0 {
+  color: var(--badge-scope-0-fg);
+}
+
+.scope1 {
+  color: var(--badge-scope-1-fg);
+}
+
+.scope2 {
+  color: var(--badge-scope-2-fg);
+}
+
+.scope3 {
+  color: var(--badge-scope-3-fg);
+}
+
+.scope4 {
+  color: var(--badge-scope-4-fg);
+}
+
+.scope5 {
+  color: var(--badge-scope-5-fg);
+}
+
+.scope6 {
+  color: var(--badge-scope-6-fg);
+}
+
+.scope7 {
+  color: var(--badge-scope-7-fg);
+}

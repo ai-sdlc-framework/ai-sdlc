@@ -7,20 +7,17 @@ import {
   EmptyState,
   List,
   ListRow,
-  RowId,
-  RowMeta,
   StateBadge,
-  StatusBadge,
-  type Status,
+  statusOf,
 } from '../design/index.js';
 import { ageOf } from '../age.js';
 import { now as clock } from '../clock.js';
 import { heldPrFocusId } from '../home/notices.js';
 import { DetailBack, HeaderActions } from '../nav.js';
-import { cx } from '../design/components/cx.js';
 import styles from './Board.module.css';
 import { HeldPrDetail } from './DrillDown.js';
 import { SafeText } from './SafeText.js';
+import { IdColumn, rowName, TaskRowBody, type RowDot } from './TaskRow.js';
 import { TaskDetail } from './TaskDetail.js';
 import {
   LoadedBody,
@@ -54,12 +51,12 @@ export function prText(item: Pick<Item, 'prNumber' | 'prState' | 'prUrl'>): stri
 }
 
 type Group = 'queued' | 'held' | 'inflight' | 'failed' | 'done';
-const BADGES: Record<Group, { status: Status | null; word: string }> = {
-  queued: { status: null, word: 'queued' },
-  held: { status: 'held', word: 'held' },
-  inflight: { status: 'running', word: 'in flight' },
-  failed: { status: 'failed', word: 'failed' },
-  done: { status: 'done', word: 'done' },
+const BADGES: Record<Group, { dot: RowDot; word: string }> = {
+  queued: { dot: 'queued', word: 'queued' },
+  held: { dot: 'held', word: 'held' },
+  inflight: { dot: 'running', word: 'in flight' },
+  failed: { dot: 'failed', word: 'failed' },
+  done: { dot: 'done', word: 'done' },
 };
 
 function detailText(item: Item): string {
@@ -74,6 +71,13 @@ function detailText(item: Item): string {
   if (item.notes) bits.push(`notes: ${item.notes}`);
   if (item.prUrl) bits.push(item.prUrl);
   return bits.join(' | ');
+}
+
+/** Why a held row is held, in a few words, for the muted note beside the badges. */
+function heldNote(item: Item): string | undefined {
+  if (!item.held) return undefined;
+  if (item.waitsOn?.length) return `waits on ${item.waitsOn.join(', ')}`;
+  return item.heldReason;
 }
 
 function ItemRow({
@@ -96,24 +100,20 @@ function ItemRow({
         data-nav
         className={styles.rowButton}
         aria-pressed={selected}
+        aria-label={rowName(item.taskId, item.title)}
+        title={rowName(item.taskId, item.title)}
         onClick={onSelect}
       >
-        {badge.status ? (
-          <StatusBadge status={badge.status}>{badge.word}</StatusBadge>
-        ) : (
-          <span className={styles.queuedBadge} data-status="queued">
-            {badge.word}
-          </span>
-        )}
-        <RowId>{item.taskId}</RowId>
-        <span className={styles.title}>{item.title ?? ''}</span>
-        <span
-          className={cx(styles.pr, item.prState === 'checks-failing' && styles.prFailed)}
-          data-testid="pr-state"
-        >
-          {prText(item)}
-        </span>
-        {age && <span className={styles.age}>{age}</span>}
+        <TaskRowBody
+          id={item.taskId}
+          {...(item.title ? { title: item.title } : {})}
+          dot={badge.dot}
+          dotLabel={badge.word}
+          {...(heldNote(item) ? { note: heldNote(item)! } : {})}
+          pr={prText(item)}
+          prFailed={item.prState === 'checks-failing'}
+          age={age}
+        />
       </button>
     </ListRow>
   );
@@ -197,6 +197,10 @@ function Board({ api, project, focusId }: ViewProps) {
           },
         ];
         const all = groups.flatMap((g) => g.items);
+        const ids = [
+          ...all.map((i) => i.taskId),
+          ...groups.flatMap((g) => g.extra?.map((t) => `#${t.pr}`) ?? []),
+        ];
         const groupOf = (i: Item): Group =>
           groups.find((g) => g.items.includes(i))?.group ?? 'queued';
         const current = all.find((i) => i.taskId === selected);
@@ -212,6 +216,7 @@ function Board({ api, project, focusId }: ViewProps) {
         };
         return (
           <div className={styles.split}>
+            <IdColumn ids={ids} />
             <div className={styles.groups}>
               {groups.map((g) => (
                 <Card
@@ -246,10 +251,14 @@ function Board({ api, project, focusId }: ViewProps) {
                             aria-pressed={t.key === selected}
                             onClick={t.onSelect}
                           >
-                            <StatusBadge status="held">held</StatusBadge>
-                            <span className={styles.title}>{t.title}</span>
-                            <span className={styles.pr}>#{t.pr}</span>
-                            {t.age && <span className={styles.age}>{t.age}</span>}
+                            <TaskRowBody
+                              id={`#${t.pr}`}
+                              subject={t.title}
+                              title={t.title}
+                              dot="held"
+                              dotLabel="held"
+                              age={t.age}
+                            />
                           </button>
                         </ListRow>
                       ))}
@@ -291,6 +300,12 @@ function Board({ api, project, focusId }: ViewProps) {
   );
 }
 
+/** The dot of a Backlog list row: the state's colour, neutral for to do and unknown states. */
+function statusDot(status: string): RowDot {
+  const s = statusOf(status);
+  return s === null || s === 'waiting' ? 'queued' : s;
+}
+
 function Tasks({ api, project, state }: ViewProps & { state: 'open' | 'completed' }) {
   const version = useRefreshOn(api, project, ['board']);
   const paged = usePaged(
@@ -309,6 +324,7 @@ function Tasks({ api, project, state }: ViewProps & { state: 'open' | 'completed
         for (const t of items) byStatus.set(t.status, [...(byStatus.get(t.status) ?? []), t]);
         return (
           <div>
+            <IdColumn ids={items.map((t) => t.id)} />
             {[...byStatus].map(([status, tasks]) => (
               <Card
                 key={status}
@@ -322,9 +338,20 @@ function Tasks({ api, project, state }: ViewProps & { state: 'open' | 'completed
                 <List>
                   {tasks.map((t) => (
                     <ListRow key={t.id}>
-                      <RowId>{t.id}</RowId>
-                      <span>{t.title}</span>
-                      <RowMeta>{t.priority}</RowMeta>
+                      <div
+                        className={styles.staticRow}
+                        aria-label={rowName(t.id, t.title)}
+                        title={rowName(t.id, t.title)}
+                        role="group"
+                      >
+                        <TaskRowBody
+                          id={t.id}
+                          title={t.title}
+                          dot={statusDot(t.status)}
+                          dotLabel={t.status}
+                          {...(t.priority ? { note: t.priority } : {})}
+                        />
+                      </div>
                     </ListRow>
                   ))}
                 </List>

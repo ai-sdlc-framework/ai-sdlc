@@ -21,6 +21,7 @@ import {
 } from '../dispatch/board.js';
 import type { QueueCounts } from '../dispatch/types.js';
 import { readHierarchyStatus, type StatusRow } from './status.js';
+import { isFilingBranch } from './filing-branches.js';
 import { holdDates } from './hold-until.js';
 import { listLanding, recordLastActionAt, type LandingRecord } from './reconcile.js';
 import { readRosterChecked } from './roster.js';
@@ -252,6 +253,24 @@ function taskTitle(
   }
 }
 
+/** The `title:` of the task file `<id> - *.md` under backlog/tasks or backlog/completed. */
+function taskTitleById(root: string, taskId: string): string | undefined {
+  for (const sub of ['tasks', 'completed']) {
+    const dir = path.join(root, 'backlog', sub);
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    const name = names.find((n) => n.startsWith(`${taskId} - `) && n.endsWith('.md'));
+    if (name === undefined) continue;
+    const title = taskTitle(root, { spec: { taskFile: path.join('backlog', sub, name) } });
+    if (title) return title;
+  }
+  return undefined;
+}
+
 function newestFirst(dir: string, suffixes: string[]): { taskId: string; file: string }[] {
   let names: string[];
   try {
@@ -303,6 +322,8 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
     if (!landing) {
       landing = { byPr: new Map(), byTask: new Map() };
       for (const l of listLanding(boardDir)) {
+        // A filing or docs PR is never a task's PR (AISDLC-1235, AISDLC-1297).
+        if (l.kind === 'docs' || isFilingBranch(l.headBranch)) continue;
         landing.byPr.set(l.pr, l);
         if (l.taskId) landing.byTask.set(l.taskId, l);
       }
@@ -374,9 +395,11 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
         const prUrl = strOf(v?.prUrl);
         const outcome = strOf(v?.outcome);
         const completedAt = strOf(v?.completedAt);
+        const title = taskTitleById(root, taskId);
         return {
           taskId,
           state,
+          ...(title ? { title } : {}),
           ...(outcome ? { outcome } : {}),
           ...(notes ? { notes } : {}),
           ...(prUrl ? { prUrl } : {}),

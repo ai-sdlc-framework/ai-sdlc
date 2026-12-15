@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1617
 title: 'fix(desktop-app): Tasks rows show the task''s own PR, a title on every state, and a scannable row layout'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
