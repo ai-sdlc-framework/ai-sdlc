@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1619
 title: 'fix(deps): clear the 15 open Dependabot alerts (cross-spawn, hono, @hono/node-server, fast-uri, minimatch)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
