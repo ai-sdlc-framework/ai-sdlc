@@ -1,61 +1,175 @@
 {
   "schemaVersion": 1,
-  "ref": "rfc-0068-macos",
-  "draftSha256": "e11be932a987c9ca620e4a5bb59b573cb4f90ad496c8472f931a7a31a93879d2",
-  "researchedBy": "general-purpose (opus) + web-fetch",
-  "researchedAt": "2026-12-14T16:01:59Z",
+  "ref": "DEC-0506",
+  "draftSha256": "04e7a825edc141b28b4f489dc93a47d82550e3783ca317dc39027e7257ca96c9",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T02:15:46.018Z",
   "entries": [
     {
       "id": "f1",
+      "claim": "A macOS build ships as a release asset since AISDLC-1590",
       "kind": "fact",
-      "claim": "Ad-hoc signing still requires the user to approve the app in Privacy & Security.",
       "status": "checked",
       "source": {
-        "url": "https://v2.tauri.app/distribute/sign/macos/",
-        "readAt": "2026-12-14T16:01:59Z",
-        "quote": "Ad-hoc code signing does not prevent MacOS from requiring users to"
+        "record": "AISDLC-1590"
       }
     },
     {
       "id": "f2",
+      "claim": "release.yml builds macos-latest",
       "kind": "fact",
-      "claim": "Homebrew 5.0 deprecates casks without code signing.",
       "status": "checked",
       "source": {
-        "url": "https://brew.sh/2025/11/12/homebrew-5.0.0/",
-        "readAt": "2026-12-14T16:01:59Z",
-        "quote": "Casks without codesigning are deprecated"
+        "file": ".github/workflows/release.yml",
+        "line": 358,
+        "quote": "os: macos-latest"
       }
     },
     {
       "id": "f3",
+      "claim": "release.yml builds macos-15-intel",
       "kind": "fact",
-      "claim": "Homebrew 5.0 deprecates the --no-quarantine flag.",
       "status": "checked",
       "source": {
-        "url": "https://brew.sh/2025/11/12/homebrew-5.0.0/",
-        "readAt": "2026-12-14T16:01:59Z",
-        "quote": "`--no-quarantine` and `--quarantine` flags have been deprecated"
+        "file": ".github/workflows/release.yml",
+        "line": 363,
+        "quote": "os: macos-15-intel"
       }
     },
     {
       "id": "f4",
+      "claim": "tauri.conf.json sets bundle.macOS.signingIdentity \"-\"",
       "kind": "fact",
-      "claim": "The Tauri updater verifies its own signature, independent of Apple signing.",
       "status": "checked",
       "source": {
-        "url": "https://v2.tauri.app/plugin/updater/",
-        "readAt": "2026-12-14T16:01:59Z",
-        "quote": "Tauri's updater needs a signature to verify that the update is from a trusted source. This cannot be disabled."
+        "file": "desktop-app/src-tauri/tauri.conf.json",
+        "line": 38,
+        "quote": "\"signingIdentity\": \"-\""
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "release.yml documents the macOS app as ad-hoc signed and not notarized, with no signing secret",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 312,
+        "quote": "macOS app is ad-hoc signed (signingIdentity \"-\") and not notarized."
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "Ad-hoc signed apps need Privacy & Security approval (Tauri docs)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/distribute/sign/macos/",
+        "readAt": "2026-12-15T02:15:46.018Z",
+        "quote": "Ad-hoc code signing does not prevent MacOS from requiring users to whitelist the installation in their Privacy & Security settings."
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "Non-notarized apps show as not verified (Tauri docs)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://v2.tauri.app/distribute/sign/macos/",
+        "readAt": "2026-12-15T02:15:46.018Z",
+        "quote": "you will not be able to notarize your application and it will still show up as not verified when opening the app."
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "The app reads its service token from ~/.config/ai-sdlc/control-service.token in lib.rs",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/lib.rs",
+        "line": 10,
+        "quote": "else `~/.config/ai-sdlc/control-service.token`."
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "The app source has no keychain use",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnic keychain desktop-app/src-tauri/src/lib.rs desktop-app/src-tauri/Cargo.toml; echo exit-nonmatch",
+        "output": "desktop-app/src-tauri/src/lib.rs:0\ndesktop-app/src-tauri/Cargo.toml:0\nexit-nonmatch",
+        "ranAt": "2026-12-15T02:15:46.018Z"
+      }
+    },
+    {
+      "id": "f10",
+      "claim": "Homebrew 5.0.0 deprecated casks without codesigning",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://brew.sh/2025/11/12/homebrew-5.0.0/",
+        "readAt": "2026-12-15T02:15:46.018Z",
+        "quote": "Casks without codesigning are deprecated."
+      }
+    },
+    {
+      "id": "f11",
+      "claim": "Apple Developer Program costs 99 USD a year",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.apple.com/programs/",
+        "readAt": "2026-12-15T02:15:46.018Z",
+        "quote": "$99 annual membership"
+      }
+    },
+    {
+      "id": "f12",
+      "claim": "DEC-0506 exists on main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0506"
+      }
+    },
+    {
+      "id": "d1",
+      "claim": "release.yml macOS matrix exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "release.yml macOS matrix",
+      "exists": {
+        "path": ".github/workflows/release.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "claim": "tauri.conf.json signingIdentity exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "tauri.conf.json signingIdentity",
+      "exists": {
+        "path": "desktop-app/src-tauri/tauri.conf.json"
+      }
+    },
+    {
+      "id": "d3",
+      "claim": "token file reader exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "lib.rs token reader",
+      "exists": {
+        "path": "desktop-app/src-tauri/src/lib.rs"
       }
     },
     {
       "id": "a1",
+      "claim": "The operator stays the only user of the app until the next decision on this",
       "kind": "assumption",
-      "claim": "With one user (the operator), a one-time Privacy & Security approval and possible re-prompts after updates cost less than 99 USD/year.",
       "status": "checked",
-      "restsOn": ["f1", "f4"],
-      "falsifiedBy": "A second user installs the app, or updates on macOS fail to apply without a Developer ID on a clean Mac."
+      "restsOn": ["f1", "f4", "f8"],
+      "falsifiedBy": "a request from another user or a Homebrew distribution plan"
     }
   ]
 }
