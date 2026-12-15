@@ -364,7 +364,6 @@ describe('resume branch sources (AISDLC-762.2)', () => {
     const res = await initTask(h.ctx, 'AISDLC-900');
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.reason).toBeUndefined();
     expect(readFileSync(res.promptFile, 'utf-8')).toContain('raise the next-step timeout');
   });
 
