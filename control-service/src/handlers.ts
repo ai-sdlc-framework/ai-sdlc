@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { CallName, calls } from '@ai-sdlc/control-contract';
 import { writeHandlers, type WriteContext } from './writes.js';
 
-/** The calls that read one project; `projects.list` is answered by the service itself. */
-export type ProjectCallName = Exclude<CallName, 'projects.list'>;
+/** The calls of one project; `projects.list` and `projects.add` are answered by the service itself. */
+export type ProjectCallName = Exclude<CallName, 'projects.list' | 'projects.add'>;
 import {
   readBoardCounts,
   readBoardItems,

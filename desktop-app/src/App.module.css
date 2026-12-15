@@ -78,3 +78,20 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
 }
+
+/* A short message of the add-project flow, bottom centre, above the content. */
+.toast {
+  position: fixed;
+  bottom: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - var(--space-6));
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+  z-index: var(--z-popover);
+}

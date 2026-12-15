@@ -1,6 +1,7 @@
 //! The desktop shell's Rust core (RFC-0066 section 3). Its only job beyond hosting the web view is
 //! to read the control service's token file and hand the token to the web client. It runs no
-//! commands, opens no other file and exposes no other command.
+//! commands, opens no other file and exposes no other command. The one plugin is the dialog, for
+//! the folder picker of "Add project"; its capability grants only `dialog:allow-open`.
 
 use std::path::PathBuf;
 
@@ -84,6 +85,7 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
 pub fn run() {
     use tauri::Manager;
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .menu(|app| build_menu(app))
         .on_menu_event(|app, event| {
             if event.id().0.as_str() == PALETTE_ITEM.0 {

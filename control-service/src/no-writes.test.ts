@@ -29,9 +29,22 @@ describe('the service process changes no file under the project (AC8)', () => {
       worktree: snapshot(path.dirname(fx.worktree)),
     };
 
+    const added = createFixture();
+    const addedBefore = snapshot(added.root);
+    const registry = path.join(fx.home, 'projects.json');
     const child = spawn(
       process.execPath,
-      [MAIN, '--project', fx.root, '--port', '0', '--token-file', fx.tokenFile],
+      [
+        MAIN,
+        '--project',
+        fx.root,
+        '--registry',
+        registry,
+        '--port',
+        '0',
+        '--token-file',
+        fx.tokenFile,
+      ],
       { env: { PATH: process.env.PATH, HOME: fx.home }, stdio: ['ignore', 'pipe', 'inherit'] },
     );
     const exited = new Promise<number | null>((resolve) => child.once('exit', (c) => resolve(c)));
@@ -56,12 +69,19 @@ describe('the service process changes no file under the project (AC8)', () => {
     for (const name of readCallNames) {
       await client.call(name, requests[name] as never);
     }
+    // The one write the service makes on its own account: the registry, under its config dir.
+    const addResult = await client.call('projects.add', { root: added.root });
+    expect(addResult).toMatchObject({ ok: true, added: true });
+    expect(readFileSync(registry, 'utf8')).toContain(added.root);
     ws.close();
     child.kill('SIGTERM');
     expect(await exited).toBe(0);
 
     expect(snapshot(fx.root)).toEqual(before.project);
-    expect(snapshot(fx.home)).toEqual(before.home);
+    expect(snapshot(added.root)).toEqual(addedBefore);
+    expect(Object.keys(snapshot(fx.home)).filter((k) => !k.endsWith('projects.json'))).toEqual(
+      Object.keys(before.home),
+    );
     expect(snapshot(path.dirname(fx.worktree))).toEqual(before.worktree);
   });
 });

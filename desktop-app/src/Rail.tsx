@@ -3,6 +3,9 @@ import { ariaKeys, bindingById, keyLabel, projectBinding } from './keys/bindings
 import type { ProjectRow } from './service.js';
 import styles from './nav.module.css';
 
+/** The label of every entry point that adds a project. */
+export const ADD_PROJECT = 'Add project…';
+
 /** The two letters of a project's tile: the first two characters of its id, upper-cased. */
 export const tileLetters = (id: string): string => id.slice(0, 2).toUpperCase();
 
@@ -39,6 +42,7 @@ export function ProjectRail(props: {
   onHome: () => void;
   onSelect: (id: string) => void;
   onExpand: () => void;
+  onAddProject: () => void;
 }) {
   const toggle = bindingById('rail');
   return (
@@ -76,6 +80,17 @@ export function ProjectRail(props: {
         );
       })}
       <li className={styles.railFoot}>
+        <Button
+          variant="ghost"
+          data-nav
+          aria-label={ADD_PROJECT}
+          title={ADD_PROJECT}
+          onClick={props.onAddProject}
+        >
+          +
+        </Button>
+      </li>
+      <li>
         <Button
           variant="ghost"
           data-nav

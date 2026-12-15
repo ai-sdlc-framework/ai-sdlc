@@ -92,7 +92,7 @@ export function Palette(props: {
         }}
       />
       <p className={styles.note} data-testid="palette-searched">
-        Searched: projects, menu entries
+        Searched: projects, menu entries, commands
         {loaded.searched.map((k) => `, ${PLURAL[k]}`).join('')}.
         {loaded.loading && ' Still reading.'}
         {!loaded.loading &&
@@ -113,7 +113,9 @@ export function Palette(props: {
             <span className={styles.kind}>{KIND_LABEL[t.kind]}</span>
             <span className={styles.id}>{t.id}</span>
             <span className={styles.title}>{t.title}</span>
-            <span className={styles.project}>{t.kind === 'project' ? '' : t.project}</span>
+            <span className={styles.project}>
+              {t.kind === 'project' || t.kind === 'command' ? '' : t.project}
+            </span>
           </li>
         ))}
       </ul>

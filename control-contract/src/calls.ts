@@ -680,6 +680,23 @@ export const calls = {
     request: z.object({ worktree: nonEmpty }),
     response: z.union([z.object({ ok: z.literal(true) }), refusal]),
   },
+  /**
+   * Registers a project folder with the service (`projects.add`). It needs no project of its own,
+   * like `projects.list`. The service writes the registry in its own configuration directory and
+   * nothing under the project. `added` is false when the root was already registered.
+   */
+  'projects.add': {
+    write: true,
+    request: z.object({ root: nonEmpty }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        project: z.object({ id: z.string(), root: z.string(), available: z.boolean() }),
+        added: z.boolean(),
+      }),
+      refusal,
+    ]),
+  },
   /** Opens a roster session in a terminal outside the app; changes no state. */
   'hierarchy.openTerminal': {
     write: true,

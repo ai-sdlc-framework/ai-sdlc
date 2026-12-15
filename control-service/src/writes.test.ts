@@ -119,7 +119,7 @@ function stubSeam(): { seam: WriteSeam; calls: Array<[string, unknown[]]> } {
 }
 
 describe('the write calls are exactly the closed set (AC6)', () => {
-  it('lists the eight calls of the first version and the contract is 1.2.0', () => {
+  it('lists the nine calls of the first version and the contract is 1.2.0', () => {
     expect([...writeCallNames].sort()).toEqual(
       [
         'decisions.answer',
@@ -129,10 +129,11 @@ describe('the write calls are exactly the closed set (AC6)', () => {
         'hierarchy.restart',
         'hierarchy.resume',
         'hierarchy.up',
+        'projects.add',
         'worktrees.openInEditor',
       ].sort(),
     );
-    expect(CONTRACT_VERSION).toBe('1.3.0');
+    expect(CONTRACT_VERSION).toBe('1.4.0');
   });
 
   it('serves a handler for each of them and none for anything a client may invent', async () => {
@@ -143,7 +144,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
       });
     }
     const names: WriteCallName[] = [...writeCallNames];
-    expect(names).toHaveLength(8);
+    expect(names).toHaveLength(9);
   });
 });
 

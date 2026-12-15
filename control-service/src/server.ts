@@ -27,7 +27,7 @@ import {
 import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
 import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
-import { operatorIdentity } from './writes.js';
+import { addProject, operatorIdentity } from './writes.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
 import { startWatcher, type Watcher } from './watcher.js';
 
@@ -197,19 +197,21 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     }
   }
 
+  function emit(p: Served, source: EventSource): void {
+    p.seq += 1;
+    const event: ControlEvent = { type: 'changed', project: p.id, seq: p.seq, source };
+    const text = JSON.stringify({ kind: 'event', event });
+    for (const ws of wss.clients) {
+      // A client that cannot keep up misses this event; its next one shows the gap.
+      if (ws.readyState === ws.OPEN && ws.bufferedAmount <= maxBuffered) ws.send(text);
+    }
+  }
+
   /** Events: one per burst of changes under a source, numbered per project. */
   function watchProject(p: Served): Watcher {
     return startWatcher({
       debounceMs: opts.debounceMs,
-      onChange: (source: EventSource) => {
-        p.seq += 1;
-        const event: ControlEvent = { type: 'changed', project: p.id, seq: p.seq, source };
-        const text = JSON.stringify({ kind: 'event', event });
-        for (const ws of wss.clients) {
-          // A client that cannot keep up misses this event; its next one shows the gap.
-          if (ws.readyState === ws.OPEN && ws.bufferedAmount <= maxBuffered) ws.send(text);
-        }
-      },
+      onChange: (source: EventSource) => emit(p, source),
       targets: [
         { source: 'board', dir: path.join(p.root, '.ai-sdlc', 'dispatch') },
         { source: 'decisions', dir: path.join(p.root, '.ai-sdlc', '_decisions') },
@@ -298,6 +300,21 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       try {
         if (call === 'projects.list') {
           result = { projects: listed() };
+        } else if (call === 'projects.add') {
+          const before = new Set(served.keys());
+          result = addProject(parsed.data as { root: string }, {
+            seam: opts.seam,
+            registryFile: opts.registryFile,
+            registered: (root) => {
+              sync();
+              const p = served.get(canonical(root));
+              if (p && !before.has(p.root)) {
+                // The app reloads its projects list when an event names a project it does not know.
+                emit(p, 'board');
+              }
+              return p && { id: p.id, root: p.root, available: p.available };
+            },
+          });
         } else if (call === 'meta' && project === undefined && served.size !== 1) {
           // No project to name: the versions only.
           result = {

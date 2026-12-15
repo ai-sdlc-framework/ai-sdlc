@@ -134,7 +134,7 @@ describe('App', () => {
   it('says so when no project is registered', async () => {
     const fake = new FakeService();
     const { el } = await mount(fake);
-    await vi.waitFor(() => expect(text(el)).toContain('No project is registered'));
+    await vi.waitFor(() => expect(text(el)).toContain('No projects yet.'));
     expect(text(el)).toContain('Connected to the control service 0.1.0.');
     // The contract version is in the tooltip.
     expect(el.querySelector('[data-state="connected"]')?.getAttribute('title')).toMatch(

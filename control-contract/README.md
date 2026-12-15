@@ -18,7 +18,7 @@ client does not know.
 
 ## Calls
 
-Every call is a read except the eight in the closed write set below, which the contract marks `write: true` (`writeCallNames`). A list is paged and every response is bounded.
+Every call is a read except the nine in the closed write set below, which the contract marks `write: true` (`writeCallNames`). A list is paged and every response is bounded.
 
 | Group     | Calls                                                                                                                            |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -35,7 +35,7 @@ Every call is a read except the eight in the closed write set below, which the c
 ### Write calls (contract 1.2.0)
 
 The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `hierarchy.up`, `hierarchy.down`,
-`hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, and the two launches that change no
+`hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `projects.add` (contract 1.4.0: registers a project folder in the service's own configuration directory, nothing under the project), and the two launches that change no
 state, `worktrees.openInEditor` and `hierarchy.openTerminal`. A write answers `{ ok: true, ... }` or
 `{ ok: false, reason }`; a refusal carries the reason the CLI would print. `meta` reports the
 `operator` a write is recorded for, and `decisions.answer` must carry that identity as `by`.

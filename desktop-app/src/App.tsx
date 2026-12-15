@@ -42,13 +42,17 @@ import {
   type BackStep,
   type NavigateFn,
 } from './nav.js';
-import { ProjectRail } from './Rail.js';
+import { ADD_PROJECT, ProjectRail } from './Rail.js';
+import { pickFolder as defaultPickFolder } from './pick-folder.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
 import { ProjectView } from './views/index.js';
 import { ZOOM_EVENT, hasNativeMenu, zoomBy, type ZoomStep } from './zoom.js';
 import { cx } from './design/components/cx.js';
 import styles from './App.module.css';
 import navStyles from './nav.module.css';
+
+/** How long a message of the add flow stays. */
+const TOAST_MS = 6000;
 
 /** One count of a project row: a status dot and the number, with the words for a screen reader. */
 function Chip(props: { n: number; word: string; status: 'waiting' | 'running' | 'failed' }) {
@@ -62,15 +66,44 @@ function Chip(props: { n: number; word: string; status: 'waiting' | 'running' | 
   );
 }
 
+function AddProjectEntry(props: { onAdd: () => void }) {
+  return (
+    <Button variant="ghost" data-nav onClick={props.onAdd}>
+      + {ADD_PROJECT}
+    </Button>
+  );
+}
+
 function ProjectList(props: {
   projects: ProjectRow[];
   selected: string | null;
   waiting: number;
   onHome: () => void;
   onSelect: (id: string, entry?: MenuEntry) => void;
+  onAdd: () => void;
 }) {
   if (props.projects.length === 0)
-    return <EmptyState>No project is registered with the service.</EmptyState>;
+    return (
+      <>
+        <EmptyState>No projects yet.</EmptyState>
+        <AddProjectEntry onAdd={props.onAdd} />
+      </>
+    );
+  return (
+    <>
+      <ProjectListRows {...props} />
+      <AddProjectEntry onAdd={props.onAdd} />
+    </>
+  );
+}
+
+function ProjectListRows(props: {
+  projects: ProjectRow[];
+  selected: string | null;
+  waiting: number;
+  onHome: () => void;
+  onSelect: (id: string, entry?: MenuEntry) => void;
+}) {
   return (
     <ul aria-label="Projects" className={styles.projects}>
       <li>
@@ -200,8 +233,11 @@ function Frame(props: {
 export function App({
   store,
   initialProject = null,
+  pickFolder = defaultPickFolder,
 }: {
   store: ServiceStore;
+  /** Opens the native folder picker; resolves to the chosen folder, or null when cancelled. */
+  pickFolder?: () => Promise<string | null>;
   /** The project that is open at first; the gallery uses it to show a view. */
   initialProject?: string | null;
 }) {
@@ -216,6 +252,7 @@ export function App({
   const [live, setLive] = useState('');
   const [railOpen, setRailOpen] = useState(false);
   const [back, setBack] = useState<BackStep | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const project = snap.projects.find((p) => p.id === selected) ?? null;
   const { status } = snap;
   const showProjects = status.kind !== 'unsupported' && status.kind !== 'not-installed';
@@ -253,7 +290,42 @@ export function App({
     setOpenNonce((n) => n + 1);
   }, []);
 
+  // A message of the add flow stays a few seconds, then goes.
+  useEffect(() => {
+    if (toast === null) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const addProject = useCallback(async () => {
+    let folder: string | null;
+    try {
+      folder = await pickFolder();
+    } catch {
+      setToast('The folder picker could not be opened.');
+      return;
+    }
+    if (folder === null) return;
+    try {
+      const r = await store.addProject(folder);
+      if (!r.ok) {
+        setToast(r.reason);
+        return;
+      }
+      openProject(r.project.id);
+      setToast(r.added ? `Added ${r.project.id}.` : `${r.project.id} is already in the list.`);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'The project could not be added.');
+    }
+  }, [pickFolder, store, openProject]);
+  const addProjectRef = useRef(addProject);
+  addProjectRef.current = addProject;
+
   const goTo = useCallback((t: Target) => {
+    if (t.kind === 'command') {
+      void addProjectRef.current();
+      return;
+    }
     setBack(null);
     setSelected(t.project);
     setEntry(t.entry);
@@ -415,6 +487,11 @@ export function App({
       <div role="status" aria-live="polite" className="visually-hidden" data-testid="live">
         {live}
       </div>
+      {toast !== null && (
+        <div role="status" className={styles.toast} data-testid="toast">
+          {toast}
+        </div>
+      )}
       <ShortcutSheet open={sheet} onOpenChange={setSheet} />
       <Palette
         open={palette}
@@ -482,6 +559,7 @@ export function App({
               }}
               onSelect={(id) => openProject(id, entry)}
               onExpand={() => setRailOpen(true)}
+              onAddProject={() => void addProject()}
             />
           </Sidebar>
         )}
@@ -497,6 +575,7 @@ export function App({
                 setSelected(null);
               }}
               onSelect={(id, to) => openProject(id, to)}
+              onAdd={() => void addProject()}
             />
             {project && (
               <Button variant="ghost" data-nav onClick={() => setRailOpen(false)}>
@@ -528,7 +607,13 @@ export function App({
         ) : (
           <ContentPane aria-label="Waiting for you" id="content" data-pane="list">
             <h2 className={styles.heading}>Waiting for you</h2>
-            <WaitingHome items={waiting.items} loading={waiting.loading} onOpen={openItem} />
+            <WaitingHome
+              items={waiting.items}
+              loading={waiting.loading}
+              onOpen={openItem}
+              noProjects={showProjects && snap.projects.length === 0 && status.kind === 'connected'}
+              onAddProject={() => void addProject()}
+            />
           </ContentPane>
         )}
       </AppShell>

@@ -39,6 +39,8 @@ export class FakeService {
   readonly requests: { call: string; project?: string }[] = [];
   /** Calls that answer with an error. */
   readonly failing = new Set<string>();
+  /** Replaces the answer of `projects.add`. */
+  addResult: ((root: string) => unknown) | null = null;
   private seq = new Map<string, number>();
 
   readonly factory: SocketFactory = (_url, protocols) => {
@@ -125,6 +127,14 @@ export class FakeService {
           contractVersion: this.contractVersion,
           project: 'one',
         });
+      case 'projects.add': {
+        const root = (JSON.parse(raw) as { params: { root: string } }).params.root;
+        if (this.addResult) return result(this.addResult(root));
+        const id = root.split('/').pop()!;
+        const known = this.projects.some((x) => x.id === id);
+        if (!known) this.projects.push({ id, decisions: [], sessions: [], failed: 0 });
+        return result({ ok: true, project: { id, root, available: true }, added: !known });
+      }
       case 'projects.list':
         return result({
           projects: this.projects.map((x) => ({

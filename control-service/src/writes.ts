@@ -1,4 +1,7 @@
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
+import { registerProject } from '@ai-sdlc/pipeline-cli/control-registry';
 import { answerDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
 import {
   down,
@@ -30,6 +33,7 @@ export interface WriteSeam {
   restart: typeof restart;
   hold: typeof hold;
   resume: typeof resume;
+  registerProject: typeof registerProject;
 }
 
 export const defaultSeam: WriteSeam = {
@@ -40,6 +44,7 @@ export const defaultSeam: WriteSeam = {
   restart,
   hold,
   resume,
+  registerProject,
 };
 
 /** What a write call needs beyond the project: who the writes are recorded for, and the seams. */
@@ -53,6 +58,10 @@ export interface WriteContext {
   /** Replaces the program launcher (tests). */
   launch?: Launch;
   platform?: NodeJS.Platform;
+  /** The project registry `projects.add` writes; set by the service, never by a caller. */
+  registryFile?: string;
+  /** Brings the served set in line with the registry and says whether a root is served (the service). */
+  registered?: (root: string) => { id: string; root: string; available: boolean } | undefined;
 }
 
 type Params<N extends WriteCallName> = z.output<(typeof calls)[N]['request']>;
@@ -109,8 +118,61 @@ async function launchCommand(ctx: WriteContext, cmd: Command): Promise<{ ok: tru
   return (ctx.launch ?? spawnDetached)(cmd.program, cmd.args);
 }
 
+/**
+ * Why a folder cannot be added, in plain words with no command in them, or null when it can. The
+ * checks read the folder; they change nothing.
+ */
+export function folderRefusal(root: string): string | null {
+  if (!path.isAbsolute(root)) return 'The folder path must be absolute.';
+  let isDir = false;
+  try {
+    isDir = statSync(root).isDirectory();
+  } catch {
+    /* not there */
+  }
+  if (!isDir) return 'This path is not a folder.';
+  let real = root;
+  try {
+    real = realpathSync(root);
+  } catch {
+    /* keep the given path */
+  }
+  if (!existsSync(path.join(real, '.git'))) {
+    return 'This folder is not the top of a git work tree: choose the folder that holds the project, not one inside it.';
+  }
+  let hasConfig = false;
+  try {
+    hasConfig = statSync(path.join(real, '.ai-sdlc')).isDirectory();
+  } catch {
+    /* not there */
+  }
+  if (!hasConfig) return 'This folder is not an ai-sdlc project: it has no .ai-sdlc folder.';
+  return null;
+}
+
+/**
+ * `projects.add`: registers a folder through the seam's `registerProject`. It needs no project of
+ * its own; the registry is written under the service's configuration directory and nothing under
+ * the folder changes. `ctx.registered` brings the served set in line and finds the entry.
+ */
+export function addProject(
+  p: { root: string },
+  ctx: Pick<WriteContext, 'seam' | 'registryFile' | 'registered'>,
+): unknown {
+  return guarded(() => {
+    if (!ctx.registryFile || !ctx.registered) return refuse('This service keeps no project list.');
+    const why = folderRefusal(p.root);
+    if (why) return refuse(why);
+    const seam = ctx.seam ?? defaultSeam;
+    const added = seam.registerProject(ctx.registryFile, realpathSync(p.root));
+    const project = ctx.registered(realpathSync(p.root));
+    if (!project) return refuse('The folder was registered but the service does not serve it.');
+    return { ok: true as const, project, added };
+  });
+}
+
 export const writeHandlers: {
-  [N in WriteCallName]: (p: Params<N>, ctx: WriteContext) => unknown;
+  [N in Exclude<WriteCallName, 'projects.add'>]: (p: Params<N>, ctx: WriteContext) => unknown;
 } = {
   'decisions.answer': (p, ctx) =>
     guarded(() => {
