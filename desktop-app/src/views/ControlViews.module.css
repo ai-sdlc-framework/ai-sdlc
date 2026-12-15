@@ -7,3 +7,10 @@
 .branch {
   overflow-wrap: anywhere;
 }
+
+.split {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}

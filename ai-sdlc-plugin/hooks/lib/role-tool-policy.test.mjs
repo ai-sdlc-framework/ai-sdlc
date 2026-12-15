@@ -1226,6 +1226,12 @@ describe('control-service-access rule (RFC-0066 phase 5)', () => {
     websocat: 'websocat ws://127.0.0.1:50123 -H "Authorization: Bearer x"',
     'node client': "node -e \"new (require('ws'))('ws://localhost:9')\"",
     subprotocol: 'wscat -c ws://x -s ai-sdlc-control.v1',
+    // The terminal calls (AISDLC-1566) are write calls over the same connection: terminal input
+    // is covered by the same rule, because the rule refuses the token and the connection.
+    'terminal open call': `websocat ws://127.0.0.1:47821 <<< '{"call":"terminal.open","params":{"session":"s","cols":80,"rows":24}}'`,
+    'terminal input call': `node -e "new WebSocket('ws://localhost:47821').send(JSON.stringify({call:'terminal.input'}))"`,
+    'terminal resize call': `curl http://127.0.0.1:47821 -d '{"call":"terminal.resize"}'`,
+    'terminal close call': `nc 127.0.0.1 47821 <<< '{"call":"terminal.close"}'`,
     'interpreter heredoc':
       "python3 - <<'EOF'\nopen('/h/.config/ai-sdlc/control-service.token').read()\nEOF",
     'unterminated data heredoc': "cat <<'EOF'\ncontrol-service.token",

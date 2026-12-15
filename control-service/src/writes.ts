@@ -13,12 +13,13 @@ import {
   readRoster,
 } from '@ai-sdlc/pipeline-cli/hierarchy';
 import { listWorktrees } from '@ai-sdlc/pipeline-cli/worktrees';
-import type { WriteCallName, calls } from '@ai-sdlc/control-contract';
+import type { TerminalCallName, WriteCallName, calls } from '@ai-sdlc/control-contract';
 import type { z } from 'zod';
 import {
   editorCommand,
   spawnDetached,
   terminalCommand,
+  tmuxSocket,
   type Command,
   type Launch,
 } from './launch.js';
@@ -62,9 +63,14 @@ export interface WriteContext {
   registryFile?: string;
   /** Brings the served set in line with the registry and says whether a root is served (the service). */
   registered?: (root: string) => { id: string; root: string; available: boolean } | undefined;
+  /** Replaces the socket the Terminal app attaches through; null is the default server, undefined detects it (tests). */
+  tmuxSocket?: string | null;
 }
 
-type Params<N extends WriteCallName> = z.output<(typeof calls)[N]['request']>;
+/** The write calls that act on one project's state or launch a program; the terminal calls belong to a connection. */
+export type ProjectWriteCallName = Exclude<WriteCallName, TerminalCallName>;
+
+type Params<N extends ProjectWriteCallName> = z.output<(typeof calls)[N]['request']>;
 type Refusal = { ok: false; reason: string };
 
 const refuse = (reason: string): Refusal => ({ ok: false, reason });
@@ -98,7 +104,7 @@ async function guarded<T>(fn: () => T | Promise<T>): Promise<T | Refusal> {
 }
 
 /** Every page of a seam list, to find one entry in it. */
-function findEntry<T>(
+export function findEntry<T>(
   page: (cursor: string | undefined) => { items: T[]; cursor: string | null },
   match: (item: T) => boolean,
 ): T | undefined {
@@ -172,7 +178,10 @@ export function addProject(
 }
 
 export const writeHandlers: {
-  [N in Exclude<WriteCallName, 'projects.add'>]: (p: Params<N>, ctx: WriteContext) => unknown;
+  [N in Exclude<ProjectWriteCallName, 'projects.add'>]: (
+    p: Params<N>,
+    ctx: WriteContext,
+  ) => unknown;
 } = {
   'decisions.answer': (p, ctx) =>
     guarded(() => {
@@ -258,7 +267,13 @@ export const writeHandlers: {
       if (!entry) return refuse('not-a-roster-session');
       return launchCommand(
         ctx,
-        terminalCommand(entry.tmuxSession, ctx.platform ?? process.platform),
+        terminalCommand(
+          entry.tmuxSession,
+          ctx.platform ?? process.platform,
+          ctx.tmuxSocket === null
+            ? undefined
+            : (ctx.tmuxSocket ?? tmuxSocket(process.env, process.getuid?.())),
+        ),
       );
     }),
 };

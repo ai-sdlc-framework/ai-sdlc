@@ -12,6 +12,11 @@ import { z } from 'zod';
 const count = z.number().int().nonnegative();
 const nonEmpty = z.string().min(1).max(4096);
 
+/** The most characters one `terminal.input` call carries (below the request frame limit). */
+export const MAX_TERMINAL_INPUT = 16 * 1024;
+const terminalCols = z.number().int().min(1).max(500);
+const terminalRows = z.number().int().min(1).max(200);
+
 // ── Paging, in the two forms the seams use ───────────────────────────────────
 
 const offsetPage = <T extends z.ZodType>(item: T) =>
@@ -761,7 +766,47 @@ export const calls = {
     request: z.object({ session: nonEmpty }),
     response: z.union([z.object({ ok: z.literal(true) }), refusal]),
   },
+  /**
+   * Attaches a terminal of this connection to a roster session's tmux session (RFC-0066 OQ-4,
+   * DEC-0494). Its output arrives as `terminal` frames on this connection only. Input is a write.
+   */
+  'terminal.open': {
+    write: true,
+    request: z.object({ session: nonEmpty, cols: terminalCols, rows: terminalRows }),
+    response: z.union([
+      z.object({ ok: z.literal(true), terminal: z.string() }),
+      z.object({ ok: z.literal(false), unavailable: z.literal(true), reason: z.string() }),
+      refusal,
+    ]),
+  },
+  /** Sends keys to a terminal this connection opened; the service adds none of its own. */
+  'terminal.input': {
+    write: true,
+    request: z.object({ terminal: nonEmpty, data: z.string().min(1).max(MAX_TERMINAL_INPUT) }),
+    response: z.union([z.object({ ok: z.literal(true) }), refusal]),
+  },
+  /** Sets the size of the app's own client; the size of the agent's window does not change. */
+  'terminal.resize': {
+    write: true,
+    request: z.object({ terminal: nonEmpty, cols: terminalCols, rows: terminalRows }),
+    response: z.union([z.object({ ok: z.literal(true) }), refusal]),
+  },
+  /** Ends the attachment; the tmux session keeps running. */
+  'terminal.close': {
+    write: true,
+    request: z.object({ terminal: nonEmpty }),
+    response: z.union([z.object({ ok: z.literal(true) }), refusal]),
+  },
 } as const;
+
+/** The calls that act on a terminal of the calling connection. */
+export const terminalCallNames = [
+  'terminal.open',
+  'terminal.input',
+  'terminal.resize',
+  'terminal.close',
+] as const;
+export type TerminalCallName = (typeof terminalCallNames)[number];
 
 export type CallName = keyof typeof calls;
 export type CallRequest<N extends CallName> = z.input<(typeof calls)[N]['request']>;

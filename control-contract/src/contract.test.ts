@@ -99,6 +99,10 @@ describe('the contract', () => {
         'rfcs.detail',
         'rfcs.list',
         'rfcs.show',
+        'terminal.close',
+        'terminal.input',
+        'terminal.open',
+        'terminal.resize',
         'worktrees.diffSummary',
         'worktrees.fileDiff',
         'worktrees.list',
@@ -122,19 +126,26 @@ describe('the contract', () => {
         'hierarchy.resume',
         'hierarchy.up',
         'projects.add',
+        'terminal.close',
+        'terminal.input',
+        'terminal.open',
+        'terminal.resize',
         'worktrees.openInEditor',
       ].sort(),
     );
     expect([...readCallNames, ...writeCallNames].sort()).toEqual([...callNames].sort());
     for (const name of readCallNames) expect('write' in calls[name], name).toBe(false);
-    // Nothing for sending a PR back, editing settings, creating a task, closing or merging.
+    // Nothing for sending a PR back, editing settings, creating a task, closing or merging (the
+    // terminal close call ends an attachment, not a PR or an issue).
     for (const name of callNames) {
-      expect(name, name).not.toMatch(/merge|close|settings\.|backlog\.(create|edit)|pr\./);
+      expect(name, name).not.toMatch(
+        /merge|(?<!terminal\.)close|settings\.|backlog\.(create|edit)|pr\./,
+      );
     }
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.5.0');
+    expect(CONTRACT_VERSION).toBe('1.6.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

@@ -43,8 +43,18 @@ const responseError = z.object({
 
 const eventFrame = z.object({ kind: z.literal('event'), event: controlEvent });
 
+/**
+ * Output of a terminal, sent only to the connection that opened it. It is never an event and the
+ * service never logs it. `exited` ends the terminal.
+ */
+export const terminalFrame = z.union([
+  z.object({ kind: z.literal('terminal'), terminal: z.string(), data: z.string() }),
+  z.object({ kind: z.literal('terminal'), terminal: z.string(), exited: z.literal(true) }),
+]);
+export type TerminalFrame = z.infer<typeof terminalFrame>;
+
 /** Every frame the service sends. A result is checked against the call's schema by the client. */
-export const serverFrame = z.union([responseOk, responseError, eventFrame]);
+export const serverFrame = z.union([responseOk, responseError, eventFrame, terminalFrame]);
 export type ServerFrame = z.infer<typeof serverFrame>;
 
 /** Build a request frame for a call. */

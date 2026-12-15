@@ -68,14 +68,8 @@ describe('Sessions view', () => {
       [...r.querySelectorAll('td')].map((c) => c.textContent),
     );
     expect(cells).toEqual([
-      [
-        'ai-sdlc-executor-1',
-        'executor',
-        'running',
-        'busy, attached',
-        'Open in terminal ai-sdlc-executor-1',
-      ],
-      ['ai-sdlc-planner', 'planner', 'running', 'gone', 'Open in terminal ai-sdlc-planner'],
+      ['ai-sdlc-executor-1', 'executor', 'running', 'busy, attached', 'Attach ai-sdlc-executor-1'],
+      ['ai-sdlc-planner', 'planner', 'running', 'gone', 'Attach ai-sdlc-planner'],
     ]);
     fake.projects[0]!.statusRows = [rows[0]!];
     await act(async () => {

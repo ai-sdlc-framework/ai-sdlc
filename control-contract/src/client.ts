@@ -1,6 +1,6 @@
 import { calls, type CallName, type CallRequest, type CallResponse } from './calls.js';
 import { type ControlEvent } from './events.js';
-import { serverFrame, type ErrorCode } from './protocol.js';
+import { serverFrame, type ErrorCode, type TerminalFrame } from './protocol.js';
 import { CONTRACT_MAJOR, majorOf } from './version.js';
 
 /** The service reports a contract major version this client does not know. */
@@ -72,6 +72,8 @@ export interface Transport {
 export interface ClientOptions {
   /** Called for every event, after the sequence check. */
   onEvent?: (event: ControlEvent, sequence: 'ok' | 'gap') => void;
+  /** Called for every output frame of a terminal this connection opened. */
+  onTerminal?: (frame: TerminalFrame) => void;
 }
 
 export interface ControlClient {
@@ -119,6 +121,10 @@ export function createControlClient(transport: Transport, opts: ClientOptions = 
       const seq = tracker.observe(frame.event);
       if (seq === 'stale') return;
       opts.onEvent?.(frame.event, seq);
+      return;
+    }
+    if (frame.kind === 'terminal') {
+      opts.onTerminal?.(frame);
       return;
     }
     if (frame.id === null) return;

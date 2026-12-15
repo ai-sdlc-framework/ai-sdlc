@@ -11,7 +11,7 @@ import { open } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs, snapshot, type Fixture } from './__test-helpers/fixture.js';
 import { startControlService, type ControlService } from './server.js';
 import { defaultSeam, operatorIdentity, type WriteSeam } from './writes.js';
-import { editorCommand, spawnDetached, terminalCommand } from './launch.js';
+import { editorCommand, spawnDetached, terminalCommand, tmuxSocket } from './launch.js';
 
 const OPERATOR = 'operator:dom';
 const PASSING_LEDGER = {
@@ -119,7 +119,7 @@ function stubSeam(): { seam: WriteSeam; calls: Array<[string, unknown[]]> } {
 }
 
 describe('the write calls are exactly the closed set (AC6)', () => {
-  it('lists the nine calls of the first version and the contract is 1.2.0', () => {
+  it('lists the calls of AISDLC-1565 and 1568 plus the terminal calls and the contract is 1.6.0', () => {
     expect([...writeCallNames].sort()).toEqual(
       [
         'decisions.answer',
@@ -130,10 +130,14 @@ describe('the write calls are exactly the closed set (AC6)', () => {
         'hierarchy.resume',
         'hierarchy.up',
         'projects.add',
+        'terminal.close',
+        'terminal.input',
+        'terminal.open',
+        'terminal.resize',
         'worktrees.openInEditor',
       ].sort(),
     );
-    expect(CONTRACT_VERSION).toBe('1.5.0');
+    expect(CONTRACT_VERSION).toBe('1.6.0');
   });
 
   it('serves a handler for each of them and none for anything a client may invent', async () => {
@@ -144,7 +148,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
       });
     }
     const names: WriteCallName[] = [...writeCallNames];
-    expect(names).toHaveLength(9);
+    expect(names).toHaveLength(13);
   });
 });
 
@@ -364,7 +368,7 @@ describe('the two launch calls (AC5)', () => {
 
   it('opens an entry of the worktree list in the editor with the entry own path', async () => {
     const { calls, launch } = launches();
-    const { client, fx } = await start({ launch, platform: 'darwin' });
+    const { client, fx } = await start({ launch, platform: 'darwin', tmuxSocket: null });
     expect(await client.call('worktrees.openInEditor', { worktree: fx.worktree })).toEqual({
       ok: true,
     });
@@ -373,7 +377,7 @@ describe('the two launch calls (AC5)', () => {
 
   it('refuses a target that is not an entry of the worktree list, and starts nothing', async () => {
     const { calls, launch } = launches();
-    const { client, fx } = await start({ launch, platform: 'linux' });
+    const { client, fx } = await start({ launch, platform: 'linux', tmuxSocket: null });
     for (const worktree of [
       `${fx.worktree}/..`,
       `${fx.worktree}/changed.txt`,
@@ -392,7 +396,7 @@ describe('the two launch calls (AC5)', () => {
 
   it('opens a roster session in a terminal; the only client text in the arguments is the entry name', async () => {
     const { calls, launch } = launches();
-    const { client } = await start({ launch, platform: 'linux' });
+    const { client } = await start({ launch, platform: 'linux', tmuxSocket: null });
     const name = 'ai-sdlc-executor-aisdlc-1';
     expect(await client.call('hierarchy.openTerminal', { session: name })).toEqual({ ok: true });
     expect(calls).toEqual([
@@ -400,9 +404,73 @@ describe('the two launch calls (AC5)', () => {
     ]);
   });
 
+  it('the macOS command has the = inside one quoted word and names a private socket (AC11)', async () => {
+    const script = [
+      '-e',
+      'on run argv',
+      '-e',
+      'tell application "Terminal"',
+      '-e',
+      'activate',
+      '-e',
+      'do script ("tmux" & " attach-session -t " & quoted form of ("=" & item 1 of argv))',
+      '-e',
+      'end tell',
+      '-e',
+      'end run',
+    ];
+    expect(terminalCommand('ai-sdlc-executor-x-1', 'darwin')).toEqual({
+      program: 'osascript',
+      args: [...script, 'ai-sdlc-executor-x-1'],
+    });
+    const sock = '/tmp/cs-tmux-1/tmux-501/default';
+    const priv = terminalCommand('ai-sdlc-executor-x-1', 'darwin', sock);
+    expect(priv).toEqual({
+      program: 'osascript',
+      args: [
+        ...script.slice(0, 7),
+        'do script ("tmux -S " & quoted form of item 2 of argv & " attach-session -t " & quoted form of ("=" & item 1 of argv))',
+        ...script.slice(8),
+        'ai-sdlc-executor-x-1',
+        sock,
+      ],
+    });
+    // zsh sees `-t '=name'`: the = is never the first character of an unquoted word.
+    expect(JSON.stringify(priv)).not.toContain('-t =');
+    expect(terminalCommand('n', 'linux', sock)).toEqual({
+      program: 'x-terminal-emulator',
+      args: ['-e', 'tmux', '-S', sock, 'attach-session', '-t', '=n'],
+    });
+    expect(terminalCommand('n', 'linux', 'rel; rm')).toEqual({
+      reason: 'the tmux socket path is not launchable',
+    });
+  });
+
+  it('finds the socket of a private tmux server from the environment', () => {
+    expect(tmuxSocket({ TMUX: '/tmp/a/default,123,0' }, 501)).toBe('/tmp/a/default');
+    expect(tmuxSocket({ TMUX_TMPDIR: '/tmp/x' }, 501)).toBe('/tmp/x/tmux-501/default');
+    expect(tmuxSocket({ TMUX_TMPDIR: '/tmp/x' }, undefined)).toBeUndefined();
+    expect(tmuxSocket({}, 501)).toBeUndefined();
+  });
+
+  it('opens the session through the detected private socket', async () => {
+    const { calls, launch } = launches();
+    const { client } = await start({ launch, platform: 'linux', tmuxSocket: '/tmp/p/default' });
+    await client.call('hierarchy.openTerminal', { session: 'ai-sdlc-executor-aisdlc-1' });
+    expect(calls[0]![1]).toEqual([
+      '-e',
+      'tmux',
+      '-S',
+      '/tmp/p/default',
+      'attach-session',
+      '-t',
+      '=ai-sdlc-executor-aisdlc-1',
+    ]);
+  });
+
   it('refuses a target that is not in the roster, and starts nothing', async () => {
     const { calls, launch } = launches();
-    const { client } = await start({ launch, platform: 'darwin' });
+    const { client } = await start({ launch, platform: 'darwin', tmuxSocket: null });
     for (const session of [
       'nope',
       'ai-sdlc-executor-aisdlc-1; rm -rf ~',
@@ -419,7 +487,7 @@ describe('the two launch calls (AC5)', () => {
 
   it('on macOS the script is fixed text and the name is the one script argument', async () => {
     const { calls, launch } = launches();
-    const { client } = await start({ launch, platform: 'darwin' });
+    const { client } = await start({ launch, platform: 'darwin', tmuxSocket: null });
     const name = 'ai-sdlc-executor-aisdlc-2';
     await client.call('hierarchy.openTerminal', { session: name });
     const [program, args] = calls[0]!;

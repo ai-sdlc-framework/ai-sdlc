@@ -8,6 +8,7 @@ import {
   type CallRequest,
   type CallResponse,
   type ControlEvent,
+  type TerminalFrame,
 } from '@ai-sdlc/control-contract';
 import { readProjectNotices } from './home/notices.js';
 import { openTransport, type SocketFactory } from './ws-transport.js';
@@ -116,6 +117,8 @@ export interface ViewApi {
   ): Promise<CallResponse<N>>;
   /** Calls `listener` for every change event, after the sequence check; returns the unsubscribe. */
   subscribeEvents(listener: (event: ControlEvent) => void): () => void;
+  /** Calls `listener` for every output frame of a terminal this connection opened. */
+  subscribeTerminal(listener: (frame: TerminalFrame) => void): () => void;
 }
 
 /** The connection to the service and what the project list shows, kept current from events. */
@@ -126,6 +129,7 @@ export function createServiceStore(deps: ServiceDeps) {
   let stopped = true;
   let client: ControlClient | null = null;
   const eventListeners = new Set<(event: ControlEvent) => void>();
+  const terminalListeners = new Set<(frame: TerminalFrame) => void>();
 
   function set(next: Partial<Snapshot>): void {
     snapshot = { ...snapshot, ...next };
@@ -221,6 +225,9 @@ export function createServiceStore(deps: ServiceDeps) {
     transport.onClose(() => ended());
     const c: ControlClient = createControlClient(transport, {
       onEvent: (e, s) => onEvent(c, e, s),
+      onTerminal: (f) => {
+        for (const l of terminalListeners) l(f);
+      },
     });
     client = c;
     try {
@@ -284,6 +291,10 @@ export function createServiceStore(deps: ServiceDeps) {
       subscribeEvents(listener: (event: ControlEvent) => void): () => void {
         eventListeners.add(listener);
         return () => void eventListeners.delete(listener);
+      },
+      subscribeTerminal(listener: (frame: TerminalFrame) => void): () => void {
+        terminalListeners.add(listener);
+        return () => void terminalListeners.delete(listener);
       },
     } satisfies ViewApi,
     /**

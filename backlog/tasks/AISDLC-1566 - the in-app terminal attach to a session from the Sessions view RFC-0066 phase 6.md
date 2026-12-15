@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1566
 title: 'the in-app terminal: attach to a session from the Sessions view (RFC-0066 phase 6)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
