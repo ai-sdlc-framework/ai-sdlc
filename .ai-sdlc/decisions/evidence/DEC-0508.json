@@ -1,50 +1,117 @@
 {
   "schemaVersion": 1,
-  "ref": "rfc-0068-key",
-  "draftSha256": "5a18f27711791d23237f7979a8b704e63928a1ff0e073bc501c5b8acdcc094e1",
-  "researchedBy": "general-purpose (opus) + web-fetch",
-  "researchedAt": "2026-12-14T16:01:59Z",
+  "ref": "DEC-0508",
+  "draftSha256": "891a60f3ca9fe355594055783b6b60ba63a6f44547f50b26c05c46887ea9ca6d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T02:16:17Z",
   "entries": [
     {
       "id": "f1",
       "kind": "fact",
-      "claim": "Losing the updater private key ends updates for installed apps.",
       "status": "checked",
+      "claim": "release.yml publishes desktop releases with --latest=false",
       "source": {
-        "url": "https://v2.tauri.app/plugin/updater/",
-        "readAt": "2026-12-14T16:01:59Z",
-        "quote": "Also, if you lose this key you will NOT be able to publish new updates to the users that have the app already installed."
+        "file": ".github/workflows/release.yml",
+        "line": 441,
+        "quote": "gh release edit \"$TAG\" --notes-file body.new.md --latest=false --repo \"$GITHUB_REPOSITORY\""
       }
     },
     {
       "id": "f2",
       "kind": "fact",
-      "claim": "CI reads the key from TAURI_SIGNING_PRIVATE_KEY.",
       "status": "checked",
+      "claim": "release.yml has no createUpdaterArtifacts, latest.json or TAURI_SIGNING keys",
       "source": {
-        "url": "https://v2.tauri.app/plugin/updater/",
-        "readAt": "2026-12-14T16:01:59Z",
-        "quote": "For `tauri build`, use `TAURI_SIGNING_PRIVATE_KEY`"
+        "command": "grep -c -i 'createUpdaterArtifacts\\|latest.json\\|TAURI_SIGNING' .github/workflows/release.yml",
+        "output": "0",
+        "ranAt": "2026-12-15T02:16:17Z"
       }
     },
     {
       "id": "f3",
       "kind": "fact",
-      "claim": "Desktop releases are built in release.yml, where the secret would be read.",
       "status": "checked",
+      "claim": "tauri.conf.json has no updater or pubkey entry yet",
       "source": {
-        "file": ".github/workflows/release.yml",
-        "line": 443,
-        "quote": "--latest=false"
+        "command": "grep -n -i 'updater\\|pubkey' desktop-app/src-tauri/tauri.conf.json (no output; exit 1)",
+        "output": "no matches",
+        "ranAt": "2026-12-15T02:16:17Z"
       }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Tauri updater signature cannot be disabled",
+      "source": {
+        "url": "https://v2.tauri.app/plugin/updater/",
+        "readAt": "2026-12-15T02:16:17Z",
+        "quote": "Tauri’s updater needs a signature to verify that the update is from a trusted source. This cannot be disabled."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Losing the private key means no updates to installed apps",
+      "source": {
+        "url": "https://v2.tauri.app/plugin/updater/",
+        "readAt": "2026-12-15T02:16:17Z",
+        "quote": "if you lose this key you will NOT be able to publish new updates to the users that have the app already installed."
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Tauri signing takes the key as a string in the TAURI_SIGNING_PRIVATE_KEY env var (path or content), not a KMS reference",
+      "source": {
+        "url": "https://v2.tauri.app/plugin/updater/",
+        "readAt": "2026-12-15T02:16:17Z",
+        "quote": "export TAURI_SIGNING_PRIVATE_KEY=\"Path or content of your private key\""
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "GitHub REST secrets endpoints never reveal the secret value",
+      "source": {
+        "url": "https://docs.github.com/en/rest/actions/secrets",
+        "readAt": "2026-12-15T02:16:17Z",
+        "quote": "Gets a single repository secret without revealing its encrypted value."
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0506 exists",
+      "source": { "record": "DEC-0506" }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "release.yml exists (the signing secrets are not yet in it)",
+      "what": ".github/workflows/release.yml",
+      "exists": { "path": ".github/workflows/release.yml" }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "tauri.conf.json exists (the pubkey itself does not yet)",
+      "what": "desktop-app/src-tauri/tauri.conf.json",
+      "exists": { "path": "desktop-app/src-tauri/tauri.conf.json" }
     },
     {
       "id": "a1",
       "kind": "assumption",
-      "claim": "A GitHub secret cannot be read back, so a second copy outside GitHub is the only recovery.",
       "status": "checked",
-      "restsOn": ["f1", "f2"],
-      "falsifiedBy": "GitHub adds secret export, or the key is moved to a recoverable managed store."
+      "claim": "the operator's password manager is durable and separate from GitHub",
+      "restsOn": ["f5", "f7"],
+      "falsifiedBy": "the backup is stored only in this repo or this machine"
     }
   ]
 }
