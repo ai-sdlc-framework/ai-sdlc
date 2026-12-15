@@ -44,7 +44,7 @@ Plugin runtime pins are verified by `.github/workflows/__tests__/release-please-
 
 ### Claude plugin validator (AISDLC-1060)
 
-`claude plugin validate ai-sdlc-plugin` runs at both tiers because the host's loader is the validator and unit tests cannot see duplicate hook registrations (RCA 2026-10-23). CI: the `plugin-validate` job of `ai-sdlc-gate.yml` runs only when the changeset touches `ai-sdlc-plugin/**`, installs `@anthropic-ai/claude-code` at the version pinned in the job (`CLAUDE_CODE_VERSION`, no login needed) and is part of the `ai-sdlc/pr-ready` rollup (skipped is allowed). Errors fail; warnings stay warnings. Pre-push: same command when a pushed commit touches `ai-sdlc-plugin/` and `claude` is on PATH; otherwise one warning line and the push continues. Skip: `AI_SDLC_SKIP_PLUGIN_VALIDATE=1`.
+`claude plugin validate ai-sdlc-plugin` runs at both tiers because the host's loader is the validator and unit tests cannot see duplicate hook registrations (RCA 2026-10-23). CI: the `plugin-validate` job of `ai-sdlc-gate.yml` runs only when the changeset touches `ai-sdlc-plugin/**`, installs `@anthropic-ai/claude-code` from the integrity-hashed lockfile in `.github/claude-code-cli/` via `npm ci` (bump the version there; no login needed) and is part of the `ai-sdlc/pr-ready` rollup (skipped is allowed). Errors fail; warnings stay warnings. Pre-push: same command when a pushed commit touches `ai-sdlc-plugin/` and `claude` is on PATH; otherwise one warning line and the push continues. Skip: `AI_SDLC_SKIP_PLUGIN_VALIDATE=1`.
 
 ### Dark-code gate (AISDLC-552)
 

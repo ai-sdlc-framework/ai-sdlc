@@ -605,8 +605,6 @@ jobs:
     if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.plugin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      CLAUDE_CODE_VERSION: 2.1.309
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -614,8 +612,9 @@ jobs:
           node-version: 22
       - name: Install Claude Code CLI (pinned)
         run: |
-          npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
-          claude --version
+          npm ci --prefix .github/claude-code-cli
+          echo "$PWD/.github/claude-code-cli/node_modules/.bin" >> "$GITHUB_PATH"
+          .github/claude-code-cli/node_modules/.bin/claude --version
       - name: Validate plugin
         run: claude plugin validate ai-sdlc-plugin
 
@@ -657,7 +656,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -e '.[dev]'
+      - run: |
+          pip install --require-hashes -r requirements-dev.txt
+          pip install --no-deps -e .
       - run: ruff check src/
       - run: mypy src/
       - run: pytest
