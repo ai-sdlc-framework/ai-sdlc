@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1625
 title: 'fix(hierarchy): loop canary stage deadlines do not count time the board was held'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
