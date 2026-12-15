@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0069#OQ-3",
+  "draftSha256": "87ea8f2b03b6e2e13ccdcaf6b33cc593ed0c29e9f9b390f1c88d98d4293ef95c",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T12:00:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 lists no new knowledge write path as a non-goal and leaves it to OQ-3",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 213,
+        "quote": "- **No new knowledge write path.** How lessons reach the knowledge store is OQ-3."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "ingest projects notes into memory trunk at scope protected; user/feedback specialist, project/reference inferred",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 5,
+        "quote": "note is projected into a `memory` trunk entry at `scope: protected`"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "memoryAuthority maps user and feedback to specialist, others inferred",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 63,
+        "quote": "return type === 'user' || type === 'feedback' ? 'specialist' : 'inferred';"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "reingestAfterSwap returns early when the memory trunk has no entries",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 256,
+        "quote": "if (store.list({ scope: 'protected', trunk: MEMORY_TRUNK }).length === 0) return;"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "reingestAfterSwap is wired as afterSwap in memory-dream CLI (apply and undo)",
+      "source": {
+        "file": "pipeline-cli/src/cli/memory-dream.ts",
+        "line": 123,
+        "quote": "afterSwap: reingestAfterSwap(a.projectDir ?? process.cwd()),"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "ingest supersedes entries for notes that disappear from the folder",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-memory.ts",
+        "line": 177,
+        "quote": "for (const prior of store.list({ scope: 'protected', trunk: MEMORY_TRUNK })) {"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "context-capture writes inferred entries with a confidence band",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/context-capture.md",
+        "line": 3,
+        "quote": "as inferred knowledge entries with a confidence band and a re-verify note"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0053 says supersede, never delete",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 109,
+        "quote": "- Supersede, never delete."
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "knowledge-context rule: planner, rfc-init and decision-rubric ask for a Context section citing knowledge entry ids",
+      "source": {
+        "file": "docs/operations/prompt-rules.md",
+        "line": 29,
+        "quote": "ask for a `## Context` section citing knowledge entry ids"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 OQ-6 concerns which folder is Session memory; the read seam is phase 1 work",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 378,
+        "quote": "The read seam and the apply fix land first and change nothing visible."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 OQ-3 text says ingest covers only one folder",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 540,
+        "quote": "the `memory` trunk, but only once that trunk holds entries, and only for one folder."
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "ingest-memory.ts and reingestAfterSwap",
+      "what": "pipeline-cli/src/knowledge/ingest-memory.ts",
+      "exists": { "path": "pipeline-cli/src/knowledge/ingest-memory.ts" }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "applyDream",
+      "what": "pipeline-cli/src/memory-dream/apply.ts",
+      "exists": { "path": "pipeline-cli/src/memory-dream/apply.ts" }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "context-capture command",
+      "what": "context-capture.md",
+      "exists": { "path": "ai-sdlc-plugin/commands/context-capture.md" }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "cli-context",
+      "what": "cli-context bin",
+      "exists": { "path": "pipeline-cli/bin/cli-context.mjs" }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "A second entry copy would go stale on archive or undo of the note, since only the ingest tracks note disappearance",
+      "restsOn": ["f6", "f4"],
+      "falsifiedBy": "Evidence that undo/archive updates entries written outside ingest"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "With (a), lessons in a non-ingested folder never reach cli-context, so the knowledge-context rule will not see them",
+      "restsOn": ["f11", "f9"],
+      "falsifiedBy": "A second ingest source for the other folder already existing"
+    }
+  ]
+}
