@@ -32,11 +32,13 @@ Every call is a read except the nine in the closed write set below, which the co
 | rfcs      | `rfcs.list`, `rfcs.show`, `rfcs.detail`                                                                                          |
 | memory    | `memory.list`, `memory.show`                                                                                                     |
 
-### Write calls (contract 1.2.0)
+### Write calls (contract 1.6.0)
 
 The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `hierarchy.up`, `hierarchy.down`,
-`hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `projects.add` (contract 1.4.0: registers a project folder in the service's own configuration directory, nothing under the project), and the two launches that change no
-state, `worktrees.openInEditor` and `hierarchy.openTerminal`. A write answers `{ ok: true, ... }` or
+`hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `projects.add` (contract 1.4.0: registers a project folder in the service's own configuration directory, nothing under the project), the two launches that change no
+state, `worktrees.openInEditor` and `hierarchy.openTerminal`, and the four terminal calls of the in-app
+terminal (AISDLC-1566, contract 1.6.0): `terminal.open`, `terminal.input`, `terminal.resize` and `terminal.close`,
+whose output arrives as `terminal` frames on the connection that opened the terminal only. A write answers `{ ok: true, ... }` or
 `{ ok: false, reason }`; a refusal carries the reason the CLI would print. `meta` reports the
 `operator` a write is recorded for, and `decisions.answer` must carry that identity as `by`.
 There is no call for sending a PR back, editing settings, creating or editing a task, or closing

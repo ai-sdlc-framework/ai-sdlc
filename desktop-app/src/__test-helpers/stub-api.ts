@@ -1,4 +1,4 @@
-import type { ControlEvent } from '@ai-sdlc/control-contract';
+import type { ControlEvent, TerminalFrame } from '@ai-sdlc/control-contract';
 import type { ViewApi } from '../service.js';
 
 type Handler = (params: Record<string, unknown>, project: string) => unknown;
@@ -7,6 +7,7 @@ type Handler = (params: Record<string, unknown>, project: string) => unknown;
 export function createStubApi(handlers: Record<string, Handler>) {
   const calls: { name: string; params: Record<string, unknown>; project: string }[] = [];
   const listeners = new Set<(e: ControlEvent) => void>();
+  const terminalListeners = new Set<(f: TerminalFrame) => void>();
   let seq = 0;
   const api: ViewApi = {
     call: ((name: string, params: Record<string, unknown>, project: string) => {
@@ -23,10 +24,18 @@ export function createStubApi(handlers: Record<string, Handler>) {
       listeners.add(l);
       return () => void listeners.delete(l);
     },
+    subscribeTerminal(l) {
+      terminalListeners.add(l);
+      return () => void terminalListeners.delete(l);
+    },
   };
   return {
     api,
     calls,
+    /** Sends an output frame of a terminal to every subscriber. */
+    emitTerminal(frame: TerminalFrame) {
+      for (const l of terminalListeners) l(frame);
+    },
     emit(project: string, source: ControlEvent['source']) {
       for (const l of listeners) l({ type: 'changed', project, seq: ++seq, source });
     },

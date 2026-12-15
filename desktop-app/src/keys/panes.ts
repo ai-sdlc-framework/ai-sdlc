@@ -56,6 +56,17 @@ export function focusPane(name: PaneName): boolean {
   return true;
 }
 
+/** Moves focus out of a terminal to the list's selected row, else its first row, else the pane. */
+export function focusListRow(): boolean {
+  const pane = document.querySelector<HTMLElement>('[data-pane="list"]');
+  if (!pane) return false;
+  const items = navItems(pane);
+  const row = items.find((el) => el.getAttribute('aria-pressed') === 'true') ?? items[0];
+  if (!row) return focusPane('list');
+  row.focus();
+  return true;
+}
+
 /** Installs the roving focus for the whole document. */
 export function useRovingFocus(): void {
   useEffect(() => {

@@ -20,6 +20,8 @@ import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
 import { HierarchyControls } from './HierarchyControls.js';
 import { callWrite } from './write.js';
+import { TerminalPane } from './TerminalPane.js';
+import type { CreateTerm } from './xterm-term.js';
 import styles from './ControlViews.module.css';
 
 type Load<T> =
@@ -104,15 +106,12 @@ function Frame<T>(props: {
   );
 }
 
-/** Starts a program outside the app for one entry of a list; a refusal shows its reason. */
+/** Opens a worktree in the editor; a refusal shows its reason. */
 function useLaunch(api: ViewApi, project: string) {
   const [refused, setRefused] = useState<string | null>(null);
-  const launch = async (
-    name: 'worktrees.openInEditor' | 'hierarchy.openTerminal',
-    params: { worktree: string } | { session: string },
-  ) => {
+  const launch = async (name: 'worktrees.openInEditor', params: { worktree: string }) => {
     setRefused(null);
-    const r = await callWrite(api, name, params as never, project);
+    const r = await callWrite(api, name, params, project);
     if (!r.ok) setRefused(r.reason);
   };
   return { refused, launch };
@@ -121,8 +120,12 @@ function useLaunch(api: ViewApi, project: string) {
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
 /** Role, state and health of each session. It never asks for pane text. */
-export function SessionsView({ api, project }: ViewProps) {
-  const { refused, launch } = useLaunch(api, project);
+export function SessionsView({
+  api,
+  project,
+  createTerm,
+}: ViewProps & { createTerm?: CreateTerm }) {
+  const [selected, setSelected] = useState<string | null>(null);
   const state = useRead(
     api,
     project,
@@ -147,8 +150,7 @@ export function SessionsView({ api, project }: ViewProps) {
       emptyText="No session is registered."
     >
       {(rows) => (
-        <>
-          {refused && <ErrorState>{refused}</ErrorState>}
+        <div className={styles.split}>
           <Table aria-label="Sessions">
             <thead>
               <tr>
@@ -176,11 +178,11 @@ export function SessionsView({ api, project }: ViewProps) {
                   <td>
                     <Button
                       variant="ghost"
-                      onClick={() =>
-                        void launch('hierarchy.openTerminal', { session: r.entry.name })
-                      }
+                      data-nav
+                      aria-pressed={selected === r.entry.name}
+                      onClick={() => setSelected(r.entry.name)}
                     >
-                      Open in terminal
+                      Attach
                       <span className="visually-hidden"> {r.entry.name}</span>
                     </Button>
                   </td>
@@ -188,7 +190,10 @@ export function SessionsView({ api, project }: ViewProps) {
               ))}
             </tbody>
           </Table>
-        </>
+          {selected && (
+            <TerminalPane api={api} project={project} session={selected} createTerm={createTerm} />
+          )}
+        </div>
       )}
     </Frame>
   );

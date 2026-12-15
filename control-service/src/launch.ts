@@ -12,6 +12,11 @@ export type Command = { program: string; args: string[] } | { reason: string };
 /** A roster session or tmux session name as `up` creates it; anything else is not launched. */
 const SESSION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
+/** True for a name `up` could have created; the terminal checks it too before it starts tmux. */
+export function isLaunchableSessionName(name: string): boolean {
+  return SESSION_NAME.test(name);
+}
+
 /** The editor the first version opens a worktree in. */
 const MAC_EDITOR = 'Visual Studio Code';
 
@@ -27,13 +32,37 @@ export function editorCommand(worktreePath: string, platform: NodeJS.Platform): 
 }
 
 /**
- * The command that opens a terminal outside the app attached to a roster session's tmux session.
- * On macOS the AppleScript is fixed text and the session name is its one argument (`argv`), quoted
- * by AppleScript itself; on Linux it is the last element of a fixed argument list.
+ * The socket of the tmux server the roster sessions run on, when it is not the default one: the
+ * socket of the server the service was started inside (`TMUX`), else the one under `TMUX_TMPDIR`.
+ * Undefined means the default server, which a new Terminal window reaches by itself.
  */
-export function terminalCommand(tmuxSession: string, platform: NodeJS.Platform): Command {
+export function tmuxSocket(env: NodeJS.ProcessEnv, uid: number | undefined): string | undefined {
+  const inside = env.TMUX?.split(',')[0];
+  if (inside && inside.startsWith('/')) return inside;
+  const dir = env.TMUX_TMPDIR;
+  if (dir && dir.startsWith('/') && uid !== undefined) return `${dir}/tmux-${uid}/default`;
+  return undefined;
+}
+
+/**
+ * The command that opens a terminal outside the app attached to a roster session's tmux session.
+ * The target is one quoted word, `'=<name>'`: zsh expands an unquoted word that starts with `=` as
+ * a command lookup. `socket` names the server's socket (`-S`) when the roster uses a private one,
+ * because a new Terminal window does not inherit the service's environment. On macOS the
+ * AppleScript is fixed text and the session name and socket are its arguments (`argv`), quoted by
+ * AppleScript itself; on Linux they are elements of a fixed argument list.
+ */
+export function terminalCommand(
+  tmuxSession: string,
+  platform: NodeJS.Platform,
+  socket?: string,
+): Command {
   if (!SESSION_NAME.test(tmuxSession)) return { reason: 'the session name is not launchable' };
+  if (socket !== undefined && !/^\/[A-Za-z0-9._/-]{1,512}$/.test(socket)) {
+    return { reason: 'the tmux socket path is not launchable' };
+  }
   if (platform === 'darwin') {
+    const server = socket === undefined ? '"tmux"' : '"tmux -S " & quoted form of item 2 of argv';
     return {
       program: 'osascript',
       args: [
@@ -44,19 +73,27 @@ export function terminalCommand(tmuxSession: string, platform: NodeJS.Platform):
         '-e',
         'activate',
         '-e',
-        'do script ("tmux attach-session -t =" & quoted form of item 1 of argv)',
+        `do script (${server} & " attach-session -t " & quoted form of ("=" & item 1 of argv))`,
         '-e',
         'end tell',
         '-e',
         'end run',
         tmuxSession,
+        ...(socket === undefined ? [] : [socket]),
       ],
     };
   }
   if (platform === 'linux') {
     return {
       program: 'x-terminal-emulator',
-      args: ['-e', 'tmux', 'attach-session', '-t', `=${tmuxSession}`],
+      args: [
+        '-e',
+        'tmux',
+        ...(socket === undefined ? [] : ['-S', socket]),
+        'attach-session',
+        '-t',
+        `=${tmuxSession}`,
+      ],
     };
   }
   return { reason: `opening a terminal is not supported on ${platform}` };

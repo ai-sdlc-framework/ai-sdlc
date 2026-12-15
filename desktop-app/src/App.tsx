@@ -27,7 +27,7 @@ import {
   viewBinding,
   type Action,
 } from './keys/bindings.js';
-import { focusPane, moveRow, useRovingFocus } from './keys/panes.js';
+import { focusListRow, focusPane, moveRow, useRovingFocus } from './keys/panes.js';
 import { Palette } from './keys/Palette.js';
 import { PALETTE_EVENT, type Target } from './keys/targets.js';
 import { ShortcutSheet } from './keys/ShortcutSheet.js';
@@ -422,7 +422,7 @@ export function App({
         if (!hasNativeMenu()) zoomBy(action.to);
         break;
       case 'leave-terminal':
-        focusPane('list');
+        focusListRow();
         break;
     }
   };

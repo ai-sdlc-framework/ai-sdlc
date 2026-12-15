@@ -1,9 +1,15 @@
 import { z } from 'zod';
-import type { CallName, calls } from '@ai-sdlc/control-contract';
+import type { CallName, TerminalCallName, calls } from '@ai-sdlc/control-contract';
 import { writeHandlers, type WriteContext } from './writes.js';
 
-/** The calls of one project; `projects.list` and `projects.add` are answered by the service itself. */
-export type ProjectCallName = Exclude<CallName, 'projects.list' | 'projects.add'>;
+/**
+ * The calls that read or write one project; `projects.list` and `projects.add` are answered by the
+ * service itself and the terminal calls by the connection's terminals (`terminal.ts`).
+ */
+export type ProjectCallName = Exclude<
+  CallName,
+  'projects.list' | 'projects.add' | TerminalCallName
+>;
 import {
   readBoardCounts,
   readBoardItems,
@@ -63,6 +69,8 @@ export interface HandlerContext {
   launch?: WriteContext['launch'];
   /** Replaces the platform the launch calls choose their program by (tests). */
   platform?: WriteContext['platform'];
+  /** Replaces the tmux socket the Terminal app attaches through (tests). */
+  tmuxSocket?: WriteContext['tmuxSocket'];
 }
 
 type Params<N extends CallName> = z.output<(typeof calls)[N]['request']>;

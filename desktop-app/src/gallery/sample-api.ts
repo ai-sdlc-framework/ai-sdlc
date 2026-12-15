@@ -425,6 +425,7 @@ export const sampleApi: ViewApi = {
       : Promise.reject(new Error(`no sample for ${name}`));
   }) as ViewApi['call'],
   subscribeEvents: (_listener: (event: ControlEvent) => void) => () => undefined,
+  subscribeTerminal: () => () => undefined,
 };
 
 /** A store that holds a fixed snapshot, for the app shell in the gallery. */

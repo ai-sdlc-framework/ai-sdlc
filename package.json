@@ -110,6 +110,7 @@
     "onlyBuiltDependencies": [
       "better-sqlite3",
       "esbuild",
+      "node-pty",
       "sharp"
     ],
     "overrides": {

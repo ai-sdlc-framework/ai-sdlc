@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
 import { DecisionsView, recommendationReason } from './DecisionsView.js';
-import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
+import { SettingsView, WorktreesView } from './ControlViews.js';
 import { evidenceBlock } from './AnswerForm.js';
 import { WaitingContext } from '../nav.js';
 
@@ -614,49 +614,6 @@ describe('the launch buttons (AC7)', () => {
     await click(button(/Open in editor/, el));
     await vi.waitFor(() =>
       expect(text(el.querySelector('[role="alert"]'))).toContain('not-a-registered-worktree'),
-    );
-  });
-
-  it('opens a session in a terminal, and shows a refusal', async () => {
-    let refuse = false;
-    const s = createStubApi({
-      'hierarchy.status': () => ({
-        items: [
-          {
-            entry: {
-              role: 'executor',
-              name: 'ai-sdlc-executor-1',
-              tmuxSession: 't',
-              tmuxWindow: 'w',
-              paneId: '%1',
-              pid: 1,
-              model: 'm',
-              permissionMode: 'p',
-              startedAt: 's',
-              status: 'running',
-            },
-            state: 'busy',
-            attached: false,
-          },
-        ],
-        cursor: null,
-        total: 1,
-      }),
-      'hierarchy.openTerminal': () =>
-        refuse
-          ? { ok: false, reason: 'opening a terminal is not supported on win32' }
-          : { ok: true },
-    });
-    const el = await mount(<SessionsView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(text(el)).toContain('ai-sdlc-executor-1'));
-    await click(button(/Open in terminal/, el));
-    expect(s.calls.filter((c) => c.name === 'hierarchy.openTerminal').map((c) => c.params)).toEqual(
-      [{ session: 'ai-sdlc-executor-1' }],
-    );
-    refuse = true;
-    await click(button(/Open in terminal/, el));
-    await vi.waitFor(() =>
-      expect(text(el.querySelector('[role="alert"]'))).toContain('not supported on win32'),
     );
   });
 });

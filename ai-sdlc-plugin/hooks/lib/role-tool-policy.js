@@ -748,7 +748,7 @@ const MATCHERS = Object.freeze({
       '(`control-service.json`), and never open a connection to the service (its default port ' +
       `${CONTROL_SERVICE_PORT}, a \`ws://\` loopback address, or the \`ai-sdlc-control\` subprotocol). ` +
       "The token is the service's only credential for its write calls (answer a decision, start, " +
-      'stop, restart, hold, resume), and an executor holds no authority over them.',
+      'stop, restart, hold, resume, type into a session terminal), and an executor holds no authority over them.',
     quick: (input) => {
       const text = controlServiceText(input);
       return text !== null && text !== '';

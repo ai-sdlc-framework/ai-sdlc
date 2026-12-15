@@ -19,6 +19,9 @@ import {
   MAX_RESPONSE_BYTES,
   calls,
   isCallName,
+  terminalCallNames,
+  type TerminalCallName,
+  type TerminalFrame,
   requestFrame,
   type ControlEvent,
   type ErrorCode,
@@ -30,6 +33,7 @@ import { handlers, type HandlerContext, type ProjectCallName } from './handlers.
 import { addProject, operatorIdentity } from './writes.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
 import { startWatcher, type Watcher } from './watcher.js';
+import { createTerminals, type TerminalOptions } from './terminal.js';
 
 export interface ControlServiceOptions {
   /** A project the service serves, by its root, besides the registered ones. */
@@ -63,6 +67,10 @@ export interface ControlServiceOptions {
   launch?: HandlerContext['launch'];
   /** Replaces the platform the launch calls choose their program by (tests). */
   platform?: HandlerContext['platform'];
+  /** Replaces the tmux socket the Terminal app attaches through (tests). */
+  tmuxSocket?: HandlerContext['tmuxSocket'];
+  /** Replaces the pseudo-terminal library, the limits or the environment of the terminals (tests). */
+  terminal?: TerminalOptions;
 }
 
 export interface ServedProject {
@@ -124,6 +132,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   let closing = false;
 
   const served = new Map<string, Served>();
+  const terminals = createTerminals(opts.terminal);
 
   function canonical(root: string): string {
     const abs = path.resolve(root);
@@ -192,6 +201,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         seam: opts.seam,
         launch: opts.launch,
         platform: opts.platform,
+        tmuxSocket: opts.tmuxSocket,
       };
       if (!p.watcher) p.watcher = watchProject(p);
     }
@@ -279,6 +289,8 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   wss.on('connection', (ws) => {
     // An oversized or malformed frame closes the socket (ws sends the close code); nothing else.
     ws.on('error', () => ws.terminate());
+    // Closing the connection ends its terminals; the tmux sessions keep running.
+    ws.on('close', () => terminals.release(ws));
     ws.on('message', (data, isBinary) => {
       if (isBinary) return fail(ws, null, 'bad-request', 'binary frames are not accepted');
       let raw: unknown;
@@ -326,11 +338,27 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         } else {
           const target = projectFor(project);
           if ('code' in target) return fail(ws, id, target.code, target.message);
-          const handler = handlers[call as ProjectCallName] as (
-            p: unknown,
-            c: HandlerContext,
-          ) => unknown;
-          result = handler(parsed.data, target.ctx!);
+          if ((terminalCallNames as readonly string[]).includes(call)) {
+            const sink = {
+              send: (f: TerminalFrame) => {
+                if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(f));
+              },
+              buffered: () => ws.bufferedAmount,
+            };
+            result = terminals.handle(
+              ws,
+              sink,
+              call as TerminalCallName,
+              parsed.data,
+              target.ctx!.projectRoot,
+            );
+          } else {
+            const handler = handlers[call as ProjectCallName] as (
+              p: unknown,
+              c: HandlerContext,
+            ) => unknown;
+            result = handler(parsed.data, target.ctx!);
+          }
         }
       } catch (err) {
         return fail(ws, id, 'failed', err instanceof Error ? err.message : String(err));
@@ -397,7 +425,10 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       closing = true;
       removeServiceState(stateFile);
       for (const p of served.values()) p.watcher?.close();
-      for (const ws of wss.clients) ws.terminate();
+      for (const ws of wss.clients) {
+        terminals.release(ws);
+        ws.terminate();
+      }
       wss.close();
       http.closeAllConnections();
       await new Promise<void>((resolve) => http.close(() => resolve()));
