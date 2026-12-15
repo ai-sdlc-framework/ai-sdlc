@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1630
 title: 'fix(desktop-app): the in-app terminal stays inside its pane, never grows in a resize loop, and shows the session at its own size'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:

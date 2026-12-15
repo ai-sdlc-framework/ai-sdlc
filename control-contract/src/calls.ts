@@ -774,7 +774,12 @@ export const calls = {
     write: true,
     request: z.object({ session: nonEmpty, cols: terminalCols, rows: terminalRows }),
     response: z.union([
-      z.object({ ok: z.literal(true), terminal: z.string() }),
+      z.object({
+        ok: z.literal(true),
+        terminal: z.string(),
+        /** The session window's own size, when the service could read it. */
+        size: z.object({ cols: z.number().int().min(1), rows: z.number().int().min(1) }).optional(),
+      }),
       z.object({ ok: z.literal(false), unavailable: z.literal(true), reason: z.string() }),
       refusal,
     ]),

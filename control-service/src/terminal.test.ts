@@ -5,7 +5,14 @@ import type { TerminalFrame } from '@ai-sdlc/control-contract';
 import { open, type Opened } from './__test-helpers/client.js';
 import { createFixture, removeTmpDirs } from './__test-helpers/fixture.js';
 import { startControlService, type ControlService } from './server.js';
-import { TMUX_PROGRAM, attachArgs, loadNodePty, type Pty, type PtyLoad } from './terminal.js';
+import {
+  TMUX_PROGRAM,
+  attachArgs,
+  loadNodePty,
+  parseWindowSize,
+  type Pty,
+  type PtyLoad,
+} from './terminal.js';
 
 const NAME = 'ai-sdlc-executor-aisdlc-1';
 
@@ -32,7 +39,7 @@ async function start(terminal: Parameters<typeof startControlService>[0]['termin
     home: fx.home,
     operator: 'operator:dom',
     // A stand-in pseudo-terminal must not reach a real tmux server through the size rule.
-    terminal: { tmux: () => {}, ...terminal },
+    terminal: { tmux: () => {}, tmuxRead: () => '', ...terminal },
   });
   const framesA: TerminalFrame[] = [];
   const a = await open(service, { onTerminal: (f) => framesA.push(f) });
@@ -106,6 +113,33 @@ describe('terminal calls with a stand-in pseudo-terminal', () => {
     ]);
     expect(TMUX_PROGRAM).toBe('tmux');
     expect(attachArgs('x')).toEqual(['attach-session', '-f', 'ignore-size', '-t', '=x']);
+  });
+
+  it('reports the session window size with the attach, and keeps ignore-size and manual', async () => {
+    const f = fakeLoad();
+    const ran: string[][] = [];
+    const read: string[][] = [];
+    const { a } = await start({
+      loadPty: f.load,
+      tmux: (args) => void ran.push(args),
+      tmuxRead: (args) => {
+        read.push(args);
+        return '132 41\n';
+      },
+    });
+    const r = await a.client.call('terminal.open', { session: NAME, cols: 80, rows: 24 });
+    expect(r).toEqual({ ok: true, terminal: 't1', size: { cols: 132, rows: 41 } });
+    expect(read).toEqual([
+      ['display-message', '-p', '-t', `=${NAME}:`, '#{window_width} #{window_height}'],
+    ]);
+    expect(f.spawned[0]!.args).toContain('ignore-size');
+    expect(ran).toEqual([['set-option', '-w', '-t', `=${NAME}:`, 'window-size', 'manual']]);
+  });
+
+  it('omits the size when tmux does not answer with one', () => {
+    expect(parseWindowSize('')).toBeUndefined();
+    expect(parseWindowSize('0 0\n')).toBeUndefined();
+    expect(parseWindowSize('80 24')).toEqual({ cols: 80, rows: 24 });
   });
 
   it('pins the window size while terminals are attached and unpins after the last (size rule)', async () => {
@@ -334,7 +368,7 @@ live('a terminal attached to a real tmux session on a private socket', () => {
   }
 
   async function startReal() {
-    return start({ env: tmuxEnv, tmux: undefined });
+    return start({ env: tmuxEnv, tmux: undefined, tmuxRead: undefined });
   }
 
   it('sends input and reads the echoed output on the same connection (AC1)', async () => {

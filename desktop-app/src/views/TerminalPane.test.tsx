@@ -53,13 +53,20 @@ function fakeTerm() {
   const written: string[] = [];
   let data: (d: string) => void = () => {};
   let resize: (s: { cols: number; rows: number }) => void = () => {};
-  const state = { disposed: 0, focused: 0, size: { cols: 100, rows: 30 } };
+  const state = { disposed: 0, focused: 0, fits: 0, size: { cols: 100, rows: 30 } };
   const term: TermLike = {
     open: () => undefined,
     write: (d) => void written.push(d),
     onData: (l) => (data = l),
     onResize: (l) => (resize = l),
-    fit: () => state.size,
+    fit: () => {
+      state.fits += 1;
+      return state.size;
+    },
+    setSize: (cols, rows) => {
+      state.size = { cols, rows };
+      resize({ cols, rows });
+    },
     focus: () => void (state.focused += 1),
     dispose: () => void (state.disposed += 1),
   };
@@ -209,6 +216,85 @@ describe('the session terminal', () => {
     root = null;
     await act(async () => release({ ok: true, terminal: 't9' }));
     expect(h.calls('terminal.close')).toEqual([{ terminal: 't9' }]);
+  });
+});
+
+describe('the terminal pane size', () => {
+  it('sets the emulator to the session size the service reports and sends it once', async () => {
+    const h = setup({
+      'terminal.open': () => ({ ok: true, terminal: 't1', size: { cols: 132, rows: 41 } }),
+    });
+    const el = await attach(h);
+    expect(h.t.state.size).toEqual({ cols: 132, rows: 41 });
+    expect(text(el)).toContain('132 × 41');
+    expect(h.calls('terminal.resize')).toEqual([{ terminal: 't1', cols: 132, rows: 41 }]);
+    // Lines written to it do not change the pane's own height.
+    const pane = el.querySelector('section[aria-label^="Terminal for"]') as HTMLElement;
+    const before = pane.className;
+    for (let i = 0; i < 30; i++) {
+      await act(async () =>
+        h.s.emitTerminal({ kind: 'terminal', terminal: 't1', data: `l${i}\r\n` }),
+      );
+    }
+    expect(pane.className).toBe(before);
+    expect(h.calls('terminal.resize')).toHaveLength(1);
+  });
+
+  it('sends nothing when the size is unchanged', async () => {
+    const h = setup();
+    await attach(h);
+    await act(async () => h.t.resize(100, 30));
+    expect(h.calls('terminal.resize')).toEqual([]);
+  });
+
+  it('fits once per window resize and ignores growth of its own host', async () => {
+    const observers: Array<(e: Array<{ contentRect: { width: number; height: number } }>) => void> =
+      [];
+    const observed: Element[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: (typeof observers)[number]) {
+          observers.push(cb);
+        }
+        observe(el: Element) {
+          observed.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    try {
+      const h = setup();
+      const el = await attach(h);
+      const base = h.t.state.fits;
+      // The pane (not the host) is observed; a repeated size is not a change.
+      expect(observed).toEqual([el.querySelector('section[aria-label^="Terminal for"]')]);
+      await act(async () => observers[0]!([{ contentRect: { width: 800, height: 400 } }]));
+      await act(async () => observers[0]!([{ contentRect: { width: 800, height: 400 } }]));
+      expect(h.t.state.fits).toBe(base);
+      await act(async () => observers[0]!([{ contentRect: { width: 700, height: 400 } }]));
+      expect(h.t.state.fits).toBe(base + 1);
+      await act(async () => void window.dispatchEvent(new Event('resize')));
+      expect(h.t.state.fits).toBe(base + 2);
+      await act(async () => observers[0]!([]));
+      expect(h.t.state.fits).toBe(base + 2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps the session size when it fits', () => {
+    const term = createXterm();
+    const host = document.createElement('div');
+    document.body.append(host);
+    try {
+      term.open(host);
+    } catch {
+      // jsdom has no canvas
+    }
+    term.setSize(120, 40);
+    expect(term.fit()).toEqual({ cols: 120, rows: 40 });
+    term.dispose();
   });
 });
 

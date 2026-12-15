@@ -32,6 +32,7 @@ export function TerminalPane(props: {
   const { api, project, session } = props;
   const createTerm = props.createTerm ?? createXterm;
   const host = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
   const [state, setState] = useState<State>({ kind: 'connecting' });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [round, setRound] = useState(0);
@@ -57,6 +58,8 @@ export function TerminalPane(props: {
       if (id === null) early.push(f);
       else if (f.terminal === id) show(f);
     });
+    // The size the service last heard about: an unchanged size sends nothing.
+    let sent = { cols: size.cols, rows: size.rows };
     const send = (name: 'terminal.input' | 'terminal.resize', params: object) => {
       if (id === null) return;
       api.call(name, { terminal: id, ...params } as never, project).catch(() => undefined);
@@ -67,7 +70,10 @@ export function TerminalPane(props: {
       }
     });
     term.onResize(({ cols, rows }) => {
-      send('terminal.resize', { cols, rows });
+      if (cols !== sent.cols || rows !== sent.rows) {
+        sent = { cols, rows };
+        send('terminal.resize', { cols, rows });
+      }
       setState((s) => (s.kind === 'attached' ? { kind: 'attached', cols, rows } : s));
     });
     const close = () => {
@@ -88,7 +94,10 @@ export function TerminalPane(props: {
         }
         if (r.ok) {
           id = r.terminal;
-          setState({ kind: 'attached', cols: size.cols, rows: size.rows });
+          // The emulator shows the session at the session window's own size.
+          if (r.size) term.setSize(r.size.cols, r.size.rows);
+          const now = r.size ?? size;
+          setState({ kind: 'attached', cols: now.cols, rows: now.rows });
           for (const f of early.splice(0)) if (f.terminal === id) show(f);
           term.focus();
         } else if ('unavailable' in r) {
@@ -102,13 +111,28 @@ export function TerminalPane(props: {
           setState({ kind: 'refused', reason: e instanceof Error ? e.message : String(e) });
         }
       });
+    // Refit only when the window or the split changes the pane's size, never because the
+    // emulator's own output changed the host (that was the growth loop).
+    const refit = () => void term.fit();
+    window.addEventListener('resize', refit);
     let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => void term.fit());
-      observer.observe(el);
+    const paneEl = pane.current;
+    if (paneEl && typeof ResizeObserver !== 'undefined') {
+      let last = '';
+      observer = new ResizeObserver((entries) => {
+        const box = entries[entries.length - 1]?.contentRect;
+        if (!box) return;
+        const key = `${Math.round(box.width)}x${Math.round(box.height)}`;
+        if (key === last) return;
+        const first = last === '';
+        last = key;
+        if (!first) refit();
+      });
+      observer.observe(paneEl);
     }
     return () => {
       cancelled = true;
+      window.removeEventListener('resize', refit);
       observer?.disconnect();
       unsubscribe();
       close();
@@ -131,7 +155,7 @@ export function TerminalPane(props: {
 
   const attached = state.kind === 'attached';
   return (
-    <section className={styles.pane} aria-label={`Terminal for ${session}`}>
+    <section ref={pane} className={styles.pane} aria-label={`Terminal for ${session}`}>
       <div className={styles.head}>
         <span className={styles.name}>{session}</span>
         {attached ? (
