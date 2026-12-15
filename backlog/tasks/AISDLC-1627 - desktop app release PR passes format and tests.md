@@ -25,7 +25,7 @@ dispatchable: true
 - `desktop-app/src-tauri/tauri.conf.json`: `"version": "../package.json"`.
 - `release-please-config.json`: remove the `extra-files` entry from `packages["desktop-app"]`.
 - `release-desktop-app.test.mjs`: replace the `0.0.0` assertion with a semver check; replace the extra-files assertion with the `../package.json` assertion.
-- Do not choose or set the desktop release version here (no `release-as`); that is a separate operator call.
+- `release-please-config.json`: the desktop app's first release is **0.1.0** (operator, 2026-12-14). Add `"initial-version": "0.1.0"` and `"bump-minor-pre-major": true` to `packages["desktop-app"]`, so later `feat` commits go to 0.2.0 and so on, not 1.0.0. If the dry run in AC #5 does not show 0.1.0 with that, use `"release-as": "0.1.0"` instead and say in the PR body that it must be removed after the release.
 
 ## Acceptance Criteria
 
@@ -33,6 +33,7 @@ dispatchable: true
 - [ ] #2 Test: `node --test .github/workflows/__tests__/release-desktop-app.test.mjs` passes with the manifest at `0.0.0` and with it changed to `1.0.0` (run both; the PR body pastes both).
 - [ ] #3 `pnpm format:check` passes on a copy of the release PR's file set: apply the release PR's version bumps locally (package.json, manifest) and run format check; nothing under `desktop-app/src-tauri/` is rewritten by release-please any more.
 - [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [ ] #5 A release-please dry run on this branch (`npx release-please release-pr --dry-run --repo-url ai-sdlc-framework/ai-sdlc --token "$(gh auth token)" --target-branch main`, or an equivalent dry run) proposes `desktop-app` **0.1.0**; the PR body pastes the line.
 
 ## Context
 
