@@ -124,6 +124,11 @@ const PROMPT_RULES = [
     text: '**Dependency limits go to the operator:** when a rate limit, API quota or other limit of a dependency (GitHub, Actions, npm, the Claude Code harness) blocks or slows work, escalate it with `cli-decisions escalate` or `add --scope dependency-limit:<dependency>`, giving the error, when it hit, the call volume and the options; never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record; a reviewer flags one as critical.',
     detect: /Dependency limits go to the operator/g,
   },
+  {
+    id: 'tmux-socket',
+    text: 'Never run a tmux command from code or a shell without a private socket (`-L` or `-S`); `TMUX` and the default server run every agent session; a hook refuses it.',
+    detect: /without a private socket/g,
+  },
 ];
 
 const BEGIN_RE = /<!-- prompt-rules:begin ids=([a-z0-9,-]+) -->/;
