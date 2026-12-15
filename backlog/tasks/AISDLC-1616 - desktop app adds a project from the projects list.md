@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1616
 title: 'feat(desktop-app): add a project from the projects list with a folder picker'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:

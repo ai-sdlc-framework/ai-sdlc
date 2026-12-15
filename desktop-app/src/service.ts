@@ -286,6 +286,21 @@ export function createServiceStore(deps: ServiceDeps) {
         return () => void eventListeners.delete(listener);
       },
     } satisfies ViewApi,
+    /**
+     * Registers a folder with the service and, when it is accepted, reads the project list again so
+     * the new project is in the snapshot before this resolves.
+     */
+    async addProject(root: string): Promise<CallResponse<'projects.add'>> {
+      const c = client;
+      if (c === null) throw new Error('Not connected to the service.');
+      const r = await withTimeout(
+        c.call('projects.add', { root }),
+        WRITE_CALL_TIMEOUT_MS,
+        'projects.add',
+      );
+      if (r.ok) await loadProjects(c).catch(() => undefined);
+      return r;
+    },
     /** Starts connecting; resolves when `stop` is called or the service is refused. */
     start(): Promise<void> {
       if (!stopped) return Promise.resolve();

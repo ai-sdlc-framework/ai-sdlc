@@ -12,6 +12,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
-# No plugins: no shell, no file-system, no opener, no http. The core has one command.
+# One plugin: the native folder picker for "Add project" (AISDLC-1616). No shell, no file-system
+# plugin, no opener, no http. The core has one command of its own.
 [dependencies]
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"

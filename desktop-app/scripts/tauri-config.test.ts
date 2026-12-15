@@ -22,10 +22,10 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(lib).toContain('control-service.token');
   });
 
-  it('the one capability file grants only allow-read-token to the main window', () => {
+  it('the one capability file grants only allow-read-token and the dialog open permission to the main window', () => {
     expect(readdirSync(tauri('capabilities'))).toEqual(['main.json']);
     const cap = json('capabilities/main.json');
-    expect(cap.permissions).toEqual(['allow-read-token']);
+    expect(cap.permissions).toEqual(['allow-read-token', 'dialog:allow-open']);
     expect(cap.windows).toEqual(['main']);
     expect(cap).not.toHaveProperty('remote');
     expect(cap).not.toHaveProperty('webviews');
@@ -70,10 +70,11 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(JSON.stringify(bundle)).not.toMatch(/notar|providerShortName/i);
   });
 
-  it('the crate depends on tauri alone: no plugin', () => {
+  it('the crate depends on tauri and the dialog plugin alone (AISDLC-1616)', () => {
     const cargo = read('Cargo.toml');
-    expect(cargo).not.toMatch(/tauri-plugin/);
+    expect(cargo).not.toMatch(/tauri-plugin-(?!dialog)/);
     const deps = cargo.split('[dependencies]')[1]!.match(/^[a-z0-9_-]+ *=/gm);
-    expect(deps).toEqual(['tauri =']);
+    expect(deps).toEqual(['tauri =', 'tauri-plugin-dialog =']);
+    expect(read('src/lib.rs')).toContain('tauri_plugin_dialog::init()');
   });
 });

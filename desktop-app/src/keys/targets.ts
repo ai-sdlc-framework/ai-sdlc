@@ -7,7 +7,7 @@ import type { ProjectRow, ViewApi } from '../service.js';
 export const PALETTE_EVENT = 'ai-sdlc-palette';
 
 /** What the palette can go to (AISDLC-1604). Navigation only. */
-export type TargetKind = 'project' | 'view' | 'decision' | 'rfc' | 'task' | 'issue';
+export type TargetKind = 'command' | 'project' | 'view' | 'decision' | 'rfc' | 'task' | 'issue';
 
 export interface Target {
   key: string;
@@ -22,6 +22,7 @@ export interface Target {
 }
 
 export const KIND_LABEL: Record<TargetKind, string> = {
+  command: 'Command',
   project: 'Project',
   view: 'View',
   decision: 'Decision',
@@ -55,6 +56,17 @@ export function rank(targets: readonly Target[], query: string): Target[] {
   return scored.slice(0, MAX_RESULTS).map((s) => s.t);
 }
 
+/** The one command of the palette: it opens the folder picker to add a project. */
+export const ADD_PROJECT_TARGET: Target = {
+  key: 'command/add-project',
+  kind: 'command',
+  id: 'Add project…',
+  title: 'Add a project folder',
+  project: '',
+  entry: MENU_ENTRIES[0],
+  focusId: null,
+};
+
 /** The projects and the menu entries of the current project: always known, never loaded. */
 export function fixedTargets(projects: ProjectRow[], current: string | null): Target[] {
   const out: Target[] = projects.map((p) => ({
@@ -66,6 +78,7 @@ export function fixedTargets(projects: ProjectRow[], current: string | null): Ta
     entry: MENU_ENTRIES[0],
     focusId: null,
   }));
+  out.push(ADD_PROJECT_TARGET);
   if (current)
     for (const entry of MENU_ENTRIES)
       out.push({

@@ -31,7 +31,20 @@ export function WaitingHome(props: {
   items: WaitingItem[];
   loading: boolean;
   onOpen: (item: WaitingItem) => void;
+  /** True when no project is registered: the pane says so and offers to add one. */
+  noProjects?: boolean;
+  onAddProject?: () => void;
 }) {
+  if (props.noProjects) {
+    return (
+      <>
+        <EmptyState>No projects yet.</EmptyState>
+        <Button variant="ghost" data-nav onClick={props.onAddProject}>
+          + Add project…
+        </Button>
+      </>
+    );
+  }
   if (props.loading) return <LoadingState>Loading what is waiting.</LoadingState>;
   if (props.items.length === 0) return <EmptyState>Nothing is waiting for you.</EmptyState>;
   return (
