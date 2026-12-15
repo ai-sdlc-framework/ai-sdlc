@@ -13,8 +13,7 @@ runtimeEvidence: []
 requiresDocs:
   - operator-runbook
   - concept
-deferredDocs: true
-deferredDocsDeadline: 2027-03-31
+deferredDocs: false
 ---
 
 # RFC-0066: Local control service and desktop app, one graphical control pane over the session hierarchy
