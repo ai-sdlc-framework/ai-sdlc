@@ -42,9 +42,9 @@ function list(fm: string, key: string): string[] {
   const lines = fm.split(/\r?\n/);
   const at = lines.findIndex((l) => l.startsWith(`${key}:`));
   if (at === -1) return [];
-  const inline = /^[^:]+:\s*\[(.*)\]\s*$/.exec(lines[at]);
-  if (inline) {
-    return inline[1]
+  const inline = inlineList(lines[at]);
+  if (inline !== null) {
+    return inline
       .split(',')
       .map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
       .filter(Boolean);
@@ -134,4 +134,13 @@ export function readTaskFrontmatter(repoRoot: string, taskId: string) {
   } catch {
     return { file, fm: undefined };
   }
+}
+
+/** The text between the brackets of `key: [ ... ]`, or null; linear, no backtracking. */
+function inlineList(line: string): string | null {
+  const colon = line.indexOf(':');
+  if (colon < 1) return null;
+  const rest = line.slice(colon + 1).trim();
+  if (!rest.startsWith('[') || !rest.endsWith(']')) return null;
+  return rest.slice(1, -1);
 }
