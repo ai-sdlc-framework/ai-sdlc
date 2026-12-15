@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0069#OQ-4",
+  "draftSha256": "02d9013fdd3d8a5ebde28e96e6907f48f8d0f641c126897424167afd539fd9f2",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T19:30:25.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "undoDream swaps the newest version back in (saves current as a new version)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 160,
+        "quote": "const savedAs = swap(opts.liveDir, from, at);"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "undoDream picks the newest version",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 157,
+        "quote": "const latest = versions[versions.length - 1];"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "swap renames live folder into a saved version",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 93,
+        "quote": "renameSync(liveDir, saved);"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "applyDream copies into output notes whose hash changed since the run",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 121,
+        "quote": "const changed = live.notes.filter((n) => meta.snapshot[n.file] !== n.hash);"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "applyDream carry-over loop is over changed notes only",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 127,
+        "quote": "for (const n of changed) {"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "MIN_KEEP = 3",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 27,
+        "quote": "export const MIN_KEEP = 3;"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "version folders are <dir>.dream-versions",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 42,
+        "quote": "`${liveDir}.dream-versions`"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "RFC: undo is a toggle; second undo restores what the first removed",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 117,
+        "quote": "3. **Undo is a toggle.** `undoDream` saves the current folder as the newest version and"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "RFC: undo drops notes edited since the apply",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 119,
+        "quote": "undo removed. Undo also drops any note edited since the apply. OQ-4."
+      }
+    },
+    {
+      "id": "f10",
+      "claim": "RFC default 7: Undo covers a run",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 191,
+        "quote": "7. Merges and archives are applied as one batch with the run, and Undo covers them."
+      }
+    },
+    {
+      "id": "f11",
+      "claim": "Mockup has Undo last dream and an undo after Clean up",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 346,
+        "quote": "an undo after Clean up, and default 7 says Undo covers a run."
+      }
+    },
+    {
+      "id": "f12",
+      "claim": "RFC goal: Clean up step can be undone",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 201,
+        "quote": "- Each folder can be cleaned and its stale notes archived in one step, and the step can"
+      }
+    },
+    {
+      "id": "f13",
+      "claim": "Operator direction section holds the approved defaults",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 140,
+        "quote": "## Operator direction (2026-12-15)"
+      }
+    },
+    {
+      "id": "f14",
+      "claim": "RFC section 4 specifies run record <dir>.dream-runs.jsonl",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 300,
+        "quote": "`<dir>.dream-runs.jsonl`: id, time, status, counts, model usage."
+      }
+    },
+    {
+      "id": "f15",
+      "claim": "RFC: apply happens after operator review",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 46,
+        "quote": "reviewed before it is swapped in, versions and undo."
+      }
+    },
+    {
+      "id": "f16",
+      "claim": "RFC phase 2 / behavioral change: applyDream will also carry non-note files",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 370,
+        "quote": "- `applyDream` also carries over changed files that are not notes."
+      }
+    },
+    {
+      "id": "f17",
+      "claim": "RFC: apply fix is an independent implementation step carrying non-notes",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 458,
+        "quote": "2. **Apply fix.** `applyDream` carries over changed non-note files; ignore the lock file."
+      }
+    },
+    {
+      "id": "f18",
+      "claim": "RFC: handoff_ledger_planner.jsonl is the example changed non-note file",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 318,
+        "quote": "a note and changed since the run (for example `handoff_ledger_planner.jsonl`) is copied"
+      }
+    },
+    {
+      "id": "f19",
+      "claim": "Memory folder is git-ignored per DEC-0370",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".gitignore",
+        "line": 178,
+        "quote": "# DEC-0370: agent memory notes are private; untracked and ignored (daily backup: cli-hierarchy up)."
+      }
+    },
+    {
+      "id": "f20",
+      "claim": "DEC-0370 exists",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0370"
+      }
+    },
+    {
+      "id": "d1",
+      "claim": "undoDream and applyDream exist in apply.ts",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "undoDream, applyDream",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/apply.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "claim": "RFC-0069 draft exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "RFC-0069 draft",
+      "exists": {
+        "path": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md"
+      }
+    },
+    {
+      "id": "a1",
+      "claim": "Two reviewed applies in a row where the first proves wrong later is rare enough that one-level undo with manual version restore suffices",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f15", "f6", "f7"],
+      "falsifiedBy": "Operator reports needing to revert an older apply that undo refuses"
+    },
+    {
+      "id": "a2",
+      "claim": "A stack carrying edits across several swaps multiplies merge cases",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f1", "f4"],
+      "falsifiedBy": "A stack design that reuses applyDream carry-over unchanged"
+    }
+  ]
+}
