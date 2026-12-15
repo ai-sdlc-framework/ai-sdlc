@@ -119,7 +119,10 @@ function useLaunch(api: ViewApi, project: string) {
 
 // ── Sessions ─────────────────────────────────────────────────────────────────
 
-/** Role, state and health of each session. It never asks for pane text. */
+/**
+ * The hierarchy controls, then role, state and health of each session. It never asks for pane
+ * text. The controls stay when no session is registered or the read fails, so Start is at hand.
+ */
 export function SessionsView({
   api,
   project,
@@ -143,59 +146,71 @@ export function SessionsView({
     ['board', 'orchestrator'],
   );
   return (
-    <Frame
-      title="sessions"
-      state={state}
-      isEmpty={(rows) => rows.length === 0}
-      emptyText="No session is registered."
-    >
-      {(rows) => (
-        <div className={styles.split}>
-          <Table aria-label="Sessions">
-            <thead>
-              <tr>
-                <th>Session</th>
-                <th>Role</th>
-                <th>State</th>
-                <th>Health</th>
-                <th>Terminal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.entry.name}>
-                  <td>
-                    <RowId>{r.entry.name}</RowId>
-                  </td>
-                  <td>{r.entry.role}</td>
-                  <td>
-                    <StateBadge word={r.entry.status} />
-                  </td>
-                  <td>
-                    {r.state}
-                    {r.attached ? ', attached' : ''}
-                  </td>
-                  <td>
-                    <Button
-                      variant="ghost"
-                      data-nav
-                      aria-pressed={selected === r.entry.name}
-                      onClick={() => setSelected(r.entry.name)}
-                    >
-                      Attach
-                      <span className="visually-hidden"> {r.entry.name}</span>
-                    </Button>
-                  </td>
+    <div className={styles.sessions}>
+      <HierarchyControls
+        api={api}
+        project={project}
+        sessions={state.load.kind === 'ready' ? state.load.value : null}
+      />
+      <Frame
+        title="sessions"
+        state={state}
+        isEmpty={(rows) => rows.length === 0}
+        emptyText="No session is registered."
+      >
+        {(rows) => (
+          <div className={styles.split}>
+            <Table aria-label="Sessions">
+              <thead>
+                <tr>
+                  <th>Session</th>
+                  <th>Role</th>
+                  <th>State</th>
+                  <th>Health</th>
+                  <th>Terminal</th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-          {selected && (
-            <TerminalPane api={api} project={project} session={selected} createTerm={createTerm} />
-          )}
-        </div>
-      )}
-    </Frame>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.entry.name}>
+                    <td>
+                      <RowId>{r.entry.name}</RowId>
+                    </td>
+                    <td>{r.entry.role}</td>
+                    <td>
+                      <StateBadge word={r.entry.status} />
+                    </td>
+                    <td>
+                      {r.state}
+                      {r.attached ? ', attached' : ''}
+                    </td>
+                    <td>
+                      <Button
+                        variant="ghost"
+                        data-nav
+                        aria-pressed={selected === r.entry.name}
+                        onClick={() => setSelected(r.entry.name)}
+                      >
+                        Attach
+                        <span className="visually-hidden"> {r.entry.name}</span>
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            {selected && (
+              <TerminalPane
+                api={api}
+                project={project}
+                session={selected}
+                createTerm={createTerm}
+              />
+            )}
+          </div>
+        )}
+      </Frame>
+    </div>
   );
 }
 
@@ -392,40 +407,37 @@ export function SettingsView({ api, project }: ViewProps) {
     'orchestrator',
   ]);
   return (
-    <>
-      <HierarchyControls api={api} project={project} />
-      <Frame
-        title="settings"
-        state={state}
-        isEmpty={(r) => !r.ok || r.files.every((f) => !f.present)}
-        emptyText="The project has no configuration files."
-      >
-        {(r) =>
-          r.ok && (
-            <div>
-              {r.files
-                .filter((f) => f.present)
-                .map((f) => (
-                  <Card key={f.name} aria-label={f.name}>
-                    <h3>{f.name}</h3>
-                    <KeyValueList
-                      items={[
-                        { key: 'access', label: 'Access', value: 'read-only' },
-                        {
-                          key: 'shown',
-                          label: 'Shown',
-                          value: f.truncated ? `the first ${r.maxBytes} bytes` : 'the whole file',
-                        },
-                      ]}
-                    />
-                    {f.truncated && <Notice>The file is cut at {r.maxBytes} bytes.</Notice>}
-                    <CodeBlock>{f.text}</CodeBlock>
-                  </Card>
-                ))}
-            </div>
-          )
-        }
-      </Frame>
-    </>
+    <Frame
+      title="settings"
+      state={state}
+      isEmpty={(r) => !r.ok || r.files.every((f) => !f.present)}
+      emptyText="The project has no configuration files."
+    >
+      {(r) =>
+        r.ok && (
+          <div>
+            {r.files
+              .filter((f) => f.present)
+              .map((f) => (
+                <Card key={f.name} aria-label={f.name}>
+                  <h3>{f.name}</h3>
+                  <KeyValueList
+                    items={[
+                      { key: 'access', label: 'Access', value: 'read-only' },
+                      {
+                        key: 'shown',
+                        label: 'Shown',
+                        value: f.truncated ? `the first ${r.maxBytes} bytes` : 'the whole file',
+                      },
+                    ]}
+                  />
+                  {f.truncated && <Notice>The file is cut at {r.maxBytes} bytes.</Notice>}
+                  <CodeBlock>{f.text}</CodeBlock>
+                </Card>
+              ))}
+          </div>
+        )
+      }
+    </Frame>
   );
 }

@@ -1,6 +1,36 @@
+/* Compact: the session list and the terminal below keep most of the height. */
+.card {
+  flex: none;
+  margin-block: 0 var(--space-3);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-md);
+}
+
+.facts {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .controls {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .row {
