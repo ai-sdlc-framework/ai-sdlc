@@ -11,6 +11,7 @@
 .split {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  flex: 1;
+  /* Fills the content area; the terminal pane inside has a zero flex basis, so what it shows
+     never makes this taller. */
+  min-height: 100%;
 }

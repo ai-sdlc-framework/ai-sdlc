@@ -87,6 +87,23 @@ export interface TerminalOptions {
   env?: NodeJS.ProcessEnv;
   /** Runs one tmux command for the size rule (tests); it must reach the server the client uses. */
   tmux?: (args: string[], env: Record<string, string>) => void;
+  /** Reads one tmux answer (tests); the default runs tmux and returns its output. */
+  tmuxRead?: (args: string[], env: Record<string, string>) => string;
+}
+
+/** Runs tmux with `args` and returns what it printed; empty when it fails. */
+function readTmux(args: string[], env: Record<string, string>): string {
+  const r = spawnSync(TMUX_PROGRAM, args, { env, encoding: 'utf8', timeout: 5000 });
+  return r.status === 0 ? r.stdout : '';
+}
+
+/** Parses the `<cols> <rows>` line `display-message` printed; undefined when it is not one. */
+export function parseWindowSize(out: string): { cols: number; rows: number } | undefined {
+  const m = /^(\d+) (\d+)\s*$/.exec(out);
+  if (!m) return undefined;
+  const cols = Number(m[1]);
+  const rows = Number(m[2]);
+  return cols >= 1 && rows >= 1 ? { cols, rows } : undefined;
 }
 
 /** Runs tmux with `args`; a failure leaves the attach to proceed with `ignore-size` alone. */
@@ -117,6 +134,7 @@ export function createTerminals(opts: TerminalOptions = {}) {
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   const byConnection = new Map<object, Map<string, Held>>();
   const runSizeCommand = opts.tmux ?? runTmux;
+  const readTmuxAnswer = opts.tmuxRead ?? readTmux;
   /** The terminals attached per tmux session, for the size rule. */
   const attached = new Map<string, number>();
   let counter = 0;
@@ -216,7 +234,13 @@ export function createTerminals(opts: TerminalOptions = {}) {
       unpin(entry.tmuxSession);
       sink.send({ kind: 'terminal', terminal: id, exited: true });
     });
-    return { ok: true as const, terminal: id };
+    const size = parseWindowSize(
+      readTmuxAnswer(
+        ['display-message', '-p', ...target(entry.tmuxSession), '#{window_width} #{window_height}'],
+        childEnv(),
+      ),
+    );
+    return size ? { ok: true as const, terminal: id, size } : { ok: true as const, terminal: id };
   }
 
   function lookup(connection: object, id: string): Held | undefined {
