@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "ref": "aisdlc-1633-pacer-early-window",
+  "draftSha256": "73d074e5a7d538e5f7b95ed667d7f2353674955d11010e592c2b3f3c474a2ebb",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T21:47:44.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "paceOf computes the line start t0 as reset minus the window length",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 213,
+        "quote": "const t0 = resets - TOTAL_MS[name];"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "the line is 100*elapsed/total, 0% at t0 and 100% at reset",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 216,
+        "quote": "const line = total > 0 ? (100 * elapsed) / total : 100;"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "seven-day window length is 7 days",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 27,
+        "quote": "sevenDay: 7 * 24 * 3600_000"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "DEFAULT_SEVEN_DAY_MARGIN = 2",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 25,
+        "quote": "export const DEFAULT_SEVEN_DAY_MARGIN = 2;"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "DEFAULT_FIVE_HOUR_MARGIN = 10",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 26,
+        "quote": "export const DEFAULT_FIVE_HOUR_MARGIN = 10;"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "resolveMargins reads budget.marginPoints and fiveHourMarginPoints from the board config",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 177,
+        "quote": "budget?: { marginPoints?: unknown; fiveHourMarginPoints?: unknown };"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "the pacer holds while ahead > margin",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 393,
+        "quote": "const over = paces.filter((p) => p.ahead > p.margin);"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "overrideBudget records the resume --budget override",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 345,
+        "quote": "export function overrideBudget(boardDir: string, by: string, at: string): void {"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "cli-hierarchy resume --budget calls overrideBudget",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1528,
+        "quote": "overrideBudget(deps.boardDir, by, deps.now().toISOString());"
+      }
+    },
+    {
+      "id": "f10",
+      "claim": "status exempts an overridden window from the pacer (paces filter on override)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 390,
+        "quote": ".filter((p): p is WindowPace => p !== undefined && !sameWindow(ov[p.name], p.resetsAt));"
+      }
+    },
+    {
+      "id": "f11",
+      "claim": "pacerAllowance returns 0 (executor cap 0) when any window is ahead of its margin",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 46,
+        "quote": "if (paces.some((p) => p.ahead > p.margin)) return 0;"
+      }
+    },
+    {
+      "id": "f12",
+      "claim": "status names the cap limiter as \"limited by <winner>\" with winner \"pacer allowance\"",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 129,
+        "quote": "; limited by ${c.winner})"
+      }
+    },
+    {
+      "id": "f13",
+      "claim": "Linear 7-day line reaches 10% at 0.1*168h = 16.8h",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"print(0.1*7*24)\"",
+        "output": "16.8",
+        "ranAt": "2026-12-15T21:47:44.000Z"
+      }
+    },
+    {
+      "id": "f14",
+      "claim": "2026-12-15 pacer hold began 19:33:03Z (by pacer, 7d 4% vs line, margin 2)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/dispatch/hold-events.jsonl",
+        "line": 1098,
+        "quote": "\"since\":\"2026-12-15T19:33:03.394Z\",\"by\":\"pacer\""
+      }
+    },
+    {
+      "id": "f15",
+      "claim": "Hold reason showed sevenDay 4% against line 1.6% (margin 2)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/dispatch/hold-events.jsonl",
+        "line": 1098,
+        "quote": "budget: sevenDay 4% is 2.4 points above the line 1.6% (margin 2)"
+      }
+    },
+    {
+      "id": "f16",
+      "claim": "The 7-day window reset at 19:00Z on 2026-12-15 (resetsAt 2026-12-22T19:00 minus 7 days)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/dispatch/budget-override.json",
+        "line": 2,
+        "quote": "\"sevenDay\": \"2026-12-22T19:00:00.055904+00:00\""
+      }
+    },
+    {
+      "id": "f17",
+      "claim": "The operator override (resume --budget) was recorded by the planner at 21:45:20Z",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/dispatch/hold-events.jsonl",
+        "line": 1099,
+        "quote": "\"event\":\"budget-override\""
+      }
+    },
+    {
+      "id": "f18",
+      "claim": "5-hour window was behind its line by ~22 points (33% vs line 55.6%, behind 22.6) while 7-day 4% vs 1.7%",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-hierarchy.mjs status --board-dir .ai-sdlc/dispatch | grep BUDGET",
+        "output": "BUDGET 7d 4% (line 1.7%, ahead 2.3 points); 5h 33% (line 55.6%, behind 22.6 points), projected 100% at 2026-12-18T15:51:54.160Z (resets 2026-12-22T19:00:00.055904+00:00) [override active]; FLOOR none",
+        "ranAt": "2026-12-15T21:47:44.000Z"
+      }
+    },
+    {
+      "id": "f19",
+      "claim": "No open backlog task or decision mentions the pacer or an early-window pacer fix",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -rli \"pacer\\|marginPoints\" backlog/tasks .ai-sdlc/decisions; git grep -il pacer origin/main -- backlog/tasks .ai-sdlc/decisions; git log origin/main -i --grep=pacer --oneline | head -3",
+        "output": "(no matches in backlog/tasks or .ai-sdlc/decisions; only completed history: AISDLC-1072, 1076, 1184, 1319, 1417)",
+        "ranAt": "2026-12-15T21:47:44.000Z"
+      }
+    },
+    {
+      "id": "a1",
+      "claim": "The hold was observed at executor cap 0 limited by pacer allowance at ~21:30Z (live state is now overridden, so the cap-0 line cannot be re-read); it follows from the pacer condition ahead 2.4 > margin 2",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f11", "f12", "f15"],
+      "falsifiedBy": "a tick-log or status capture from 19:33 to 21:45Z showing a nonzero cap or a different limiter"
+    }
+  ]
+}
