@@ -23,7 +23,10 @@ describe('desktop-app release component', () => {
   it('is a tagged component in config and manifest', () => {
     assert.equal(pkg.component, 'desktop-app');
     assert.equal(pkg['include-component-in-tag'], true);
-    assert.equal(json('.release-please-manifest.json')['desktop-app'], '0.0.0');
+    assert.match(
+      json('.release-please-manifest.json')['desktop-app'],
+      /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/,
+    );
   });
 
   it('its release is never marked Latest and the package stays private', () => {
@@ -31,12 +34,9 @@ describe('desktop-app release component', () => {
     assert.equal(json('desktop-app/package.json').private, true);
   });
 
-  it('release-please writes the version into tauri.conf.json', () => {
-    assert.ok(
-      pkg['extra-files'].some(
-        (e) => e.path === 'src-tauri/tauri.conf.json' && e.jsonpath === '$.version',
-      ),
-    );
+  it('tauri.conf.json takes its version from package.json, not release-please', () => {
+    assert.equal(json('desktop-app/src-tauri/tauri.conf.json').version, '../package.json');
+    assert.equal(pkg['extra-files'], undefined);
   });
 });
 

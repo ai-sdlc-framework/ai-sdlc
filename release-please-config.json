@@ -94,13 +94,8 @@
       "component": "desktop-app",
       "include-component-in-tag": true,
       "make-latest": false,
-      "extra-files": [
-        {
-          "type": "json",
-          "path": "src-tauri/tauri.conf.json",
-          "jsonpath": "$.version"
-        }
-      ]
+      "initial-version": "0.1.0",
+      "bump-minor-pre-major": true
     },
     "sdk-python": {
       "release-type": "python",
