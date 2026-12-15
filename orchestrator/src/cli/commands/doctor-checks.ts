@@ -58,7 +58,7 @@ import {
   postedContextsFromWorkflows,
 } from './branch-protection-shared.js';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { parse as parseYaml } from 'yaml';
 import {
@@ -75,6 +75,14 @@ import {
   SCHEMAS,
 } from '@ai-sdlc/reference';
 import { resolveMemoryDir } from '@ai-sdlc/pipeline-cli/memory-dir';
+import {
+  controlConfigDir,
+  controlServiceJobInstalled,
+  readRegistry,
+  readServiceState,
+  registryFilePath,
+  serviceStateFilePath,
+} from '@ai-sdlc/pipeline-cli/control-registry';
 import { watchdogLabel, watchdogPlistPath } from '@ai-sdlc/pipeline-cli/watchdog-job';
 import { now as clockNow } from '../../clock.js';
 import {
@@ -146,6 +154,8 @@ export interface DoctorCheckAdapters extends DoctorAdapters {
   listFiles?: (path: string) => string[];
   /** Modification time of a file in milliseconds; `null` if missing. Optional so older fixtures compile. */
   fileMtimeMs?: (path: string) => number | null;
+  /** Permission bits (`mode & 0o777`) of a file; `null` if missing. Optional so older fixtures compile. */
+  fileMode?: (path: string) => number | null;
   /** Whether a process is alive (`kill -0`). Optional so older fixtures compile; absent means dead. */
   isPidAlive?: (pid: number) => boolean;
   /** Running Node version, e.g. `22.23.2`. Optional; production = `process.versions.node`. */
@@ -194,6 +204,13 @@ export function buildProductionCheckAdapters(): DoctorCheckAdapters {
     fileMtimeMs: (p) => {
       try {
         return statSync(p).mtimeMs;
+      } catch {
+        return null;
+      }
+    },
+    fileMode: (p) => {
+      try {
+        return statSync(p).mode & 0o777;
       } catch {
         return null;
       }
@@ -1727,6 +1744,77 @@ export function checkWatchdogJob(ctx: DoctorRunContext): DoctorCheckResult[] {
     ];
   }
   return [{ id, severity: 'pass', title: `the gap watchdog job ${label} is loaded` }];
+}
+
+/** The token file the service writes beside its registry (RFC-0066). */
+const CONTROL_TOKEN_FILE = 'control-service.token';
+
+/**
+ * AISDLC-1571 (RFC-0066): the local control service is opt-in. With its launchd job not installed there
+ * is nothing to check and nothing fails. With the job installed: the service answers (its state file
+ * names a live pid, the way the watchdog reads it; no connection is opened), the token file has mode
+ * 0600, and this project is in the registry.
+ */
+export function checkControlService(ctx: DoctorRunContext): DoctorCheckResult[] {
+  const id = 'control-service';
+  const home = ctx.adapters.homeDir();
+  const env = { ...ctx.adapters.env, HOME: home };
+  if (!controlServiceJobInstalled(env)) {
+    return [
+      { id, severity: 'pass', title: 'not applicable: the control service is not installed' },
+    ];
+  }
+  const configDir = controlConfigDir(env, home);
+  const out: DoctorCheckResult[] = [];
+  const state = readServiceState(serviceStateFilePath(configDir));
+  if (!state || !(ctx.adapters.isPidAlive?.(state.pid) ?? false)) {
+    out.push({
+      id,
+      severity: 'warn',
+      title: 'the control service job is installed and the service is not answering',
+      remediation:
+        'Run `cli-hierarchy service status`; if it stays down, see the Troubleshooting section of docs/operations/control-service-runbook.md.',
+    });
+  }
+  const token = join(configDir, CONTROL_TOKEN_FILE);
+  const mode = ctx.adapters.fileMode?.(token) ?? null;
+  if (mode === null) {
+    out.push({
+      id,
+      severity: 'warn',
+      title: `the control service token file ${token} is missing`,
+      remediation: 'Restart the service: it writes a new token at every start.',
+    });
+  } else if (mode !== 0o600) {
+    out.push({
+      id,
+      severity: 'warn',
+      title: `the control service token file ${token} has mode ${mode.toString(8).padStart(3, '0')}, not 600`,
+      remediation: `Run \`chmod 600 ${token}\`, then restart the service (the token changes at each start).`,
+    });
+  }
+  const project = resolve(ctx.projectDir);
+  const registered = readRegistry(registryFilePath(configDir)).some(
+    (root) => project === root || project.startsWith(root + sep),
+  );
+  if (!registered) {
+    out.push({
+      id,
+      severity: 'warn',
+      title: `this project is not registered with the control service (${project})`,
+      remediation: 'Run `cli-hierarchy up` in this project, or add it from the desktop app.',
+    });
+  }
+  if (out.length === 0) {
+    return [
+      {
+        id,
+        severity: 'pass',
+        title: 'the control service answers, its token file is 0600 and this project is registered',
+      },
+    ];
+  }
+  return out;
 }
 
 const LAUNCHD_JOB_PREFIX = 'com.ai-sdlc.';
@@ -4105,6 +4193,12 @@ export const DOCTOR_CHECKS: DoctorCheck[] = [
     description:
       'Gap watchdog launchd job: installed and loaded when a hierarchy is configured (AISDLC-1524).',
     run: checkWatchdogJob,
+  },
+  {
+    id: 'control-service',
+    description:
+      'Local control service (opt-in): when its job is installed, whether it answers, the token file is 0600 and this project is registered (AISDLC-1571).',
+    run: checkControlService,
   },
   {
     id: 'orphaned-launchd-jobs',

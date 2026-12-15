@@ -1,0 +1,84 @@
+# Control service and desktop app runbook
+
+For the person who runs a machine with ai-sdlc projects on it. The design is RFC-0066 (local control service and desktop app); the idea in one page is [`../concepts/control-service-and-desktop-app.md`](../concepts/control-service-and-desktop-app.md); the command reference is [`cli-hierarchy.md`](cli-hierarchy.md) (section `service`). This page says what ships today. Where it and the code differ, the code wins and this page is wrong.
+
+## 1. What the service is, and is not
+
+The control service (`@ai-sdlc/control-service`, the program `ai-sdlc-control-service`) is one Node process per machine. It serves the read calls of `pipeline-cli`, change events and a closed set of write calls to clients over one WebSocket connection each. The desktop app (`desktop-app/`) is the client.
+
+It is not a scheduler. It runs no tick, sweep or reconcile, it has no model and no state of its own: every read is a read of the project's files, every write runs the function the CLI runs. Stopping it loses nothing; the sessions, the board and the watchdog do not depend on it (RFC-0064). It is opt-in: nothing installs it except `cli-hierarchy service install`.
+
+## 2. Install, remove, status
+
+```bash
+cli-hierarchy service install   # write the job and start it
+cli-hierarchy service remove    # stop and remove the job; the registry stays
+cli-hierarchy service status    # installed or not, answering or not, versions, projects
+```
+
+- `install` writes the launchd agent `com.ai-sdlc.control-service` (`~/Library/LaunchAgents/com.ai-sdlc.control-service.plist`, mode 0600, `RunAtLoad` and `KeepAlive`) and loads it. Without launchd it prints the command to run under your own supervisor and writes no job. When `@ai-sdlc/control-service` cannot be found it exits non-zero and writes nothing; from a checkout, build it first with `pnpm --filter @ai-sdlc/control-service build`.
+- `status` prints `job: installed|not installed`, `service: answering|not answering`, the versions when it answers, and the registered projects; a root that no longer exists is marked `(unavailable)`.
+- The service writes its log to `control-service.log` in the configuration directory (`$XDG_CONFIG_HOME/ai-sdlc`, else `~/.config/ai-sdlc`).
+
+## 3. The registry: how a project gets registered
+
+`projects.json` in the configuration directory (mode 0600) lists the project roots the service serves. Registering is explicit and the service never scans the disk:
+
+- `cli-hierarchy service install`, run inside a project (a git work tree with a `.ai-sdlc/` directory), registers that project.
+- `cli-hierarchy up` registers its project when the job is installed; with no job it writes nothing. `down` leaves the registration alone.
+- The desktop app's "Add project" picks a folder and registers it when it holds a `.ai-sdlc/` folder.
+
+The service reads the file at each request, so a project registered while it runs is served from its next call. `remove` leaves the registry.
+
+## 4. The token file
+
+At each start the service generates a new token and writes it to `control-service.token` in the configuration directory: the directory mode 0700, the file mode 0600, written under a temporary name and renamed so no reader sees a wider mode. Only your account can read it. It changes at every service start, so a client that holds an old one is refused (401) and must read the file again; the desktop app does this when it reconnects. The service also writes `control-service.json` (pid, port, versions) beside it and removes it on a clean stop.
+
+`ai-sdlc doctor` has a `control-service` check: when the job is installed it warns if the service is not answering (no state file, or a dead pid), if the token file is missing or its mode is not 0600 (fix: `chmod 600` on it and restart), and if the current project is not in the registry. With no job installed it reports nothing as a failure.
+
+## 5. Loopback and Host rules
+
+- The service listens on `127.0.0.1` only, default port 47821 (`--port` changes it).
+- A request is refused with 403 unless its Host header is `127.0.0.1:<port>`, then with 401 unless it presents the token (`Authorization: Bearer <token>`, or the subprotocol entry `token.<token>` beside `ai-sdlc-control.v1`). Both checks run before the connection is upgraded.
+- There is no cookie, no one-time link and no route that needs no token; a plain HTTP request that passes the gate is answered 426.
+- A request frame is at most 64 KiB; a response frame at most 8 MiB, else `response-too-large`.
+
+## 6. The closed write set and the executor hook rule
+
+The contract marks thirteen calls `write: true`, and a test compares the set with a fixed list: `decisions.answer`; `hierarchy.up`, `hierarchy.down`, `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`; `projects.add`; `worktrees.openInEditor` and `hierarchy.openTerminal` (they start a fixed program and change no state); and the four terminal calls (`terminal.open`, `terminal.input`, `terminal.resize`, `terminal.close`). Each runs the function the CLI runs and adds no path the CLI lacks. The service records who made a write: `$AI_SDLC_OPERATOR`, else `operator:<account name>`.
+
+The token is the only credential, so an executor session is kept from it by the hook rule `control-service-access` (`ai-sdlc-plugin/hooks/lib/role-tool-policy.js`, enforced by `enforce-role-tools.js`). For an executor it refuses a `Bash`, `Read`, `Grep` or `Glob` call that names `control-service.token` or `control-service.json`, the default port 47821 after a loopback host, a `ws://` or `wss://` loopback address, or the `ai-sdlc-control` subprotocol.
+
+What the rule does not cover: it is a static matcher over the text of a call. A command assembled at run time (`eval`, base64, string concatenation in a script), a program that finds the port without naming it, or a session whose role cannot be resolved is not caught; the planner and dispatch roles are not subject to it; and an executor can start its own service on another port with its own token (it serves only the project it is given and is not yours). It guards against a session's mistakes and casual workarounds; it is not a sandbox.
+
+## 7. The in-app terminal
+
+`terminal.open` attaches a pseudo-terminal to a roster session's tmux session: `tmux attach-session -f ignore-size -t =<session>`, never a shell. It needs `node-pty`, an optional dependency of `control-service/` only. When it cannot be loaded the call answers `unavailable` with the reason; the app shows "The terminal is unavailable." and says that everything else works, with a Detach button that opens the session in the Terminal app (`hierarchy.openTerminal`). Output reaches only the connection that opened the terminal and is never logged. Closing the connection ends its terminals; the tmux sessions keep running.
+
+## 8. The watchdog's liveness item
+
+When the job is installed, the gap watchdog's `component-liveness` row adds a `control-service` item with the detail "the control service job is installed and the service is not answering" whenever there is no `control-service.json` or its pid is dead. With no job there is no item. The watchdog reads files and a pid only; it never connects to the service.
+
+## 9. Build and run the unsigned desktop app
+
+From a checkout:
+
+1. `pnpm install && pnpm build` (this builds the control service).
+2. In the project you want to see: `node <checkout>/pipeline-cli/bin/cli-hierarchy.mjs service install`, then `... service status` (`job: installed`, `service: answering`).
+3. The web client alone: `pnpm --filter @ai-sdlc/desktop-app build`. The Tauri shell needs the Rust toolchain and, on macOS, the Xcode command line tools: `pnpm --filter @ai-sdlc/desktop-app tauri:dev` runs a development build; `pnpm --filter @ai-sdlc/desktop-app tauri:build` builds the app without a bundle.
+
+Each `desktop-app-v<version>` GitHub release carries unsigned bundles; the first-run steps for macOS, Windows and Linux are in [`desktop-app/RELEASE_NOTES.md`](../../desktop-app/RELEASE_NOTES.md). The service must be installed first.
+
+## 10. Troubleshooting
+
+- **The app says "The local service is not installed or is not answering."** Run `cli-hierarchy service status`. `job: not installed`: run `cli-hierarchy service install`. Installed but `not answering`: read `control-service.log` in the configuration directory, then `ai-sdlc doctor`; `KeepAlive` restarts a crashed service.
+- **The app says the service is older than the app, or the app is older than the service.** The contract major versions differ (the contract is `@ai-sdlc/control-contract`; `status` prints both versions). Update the service and run `cli-hierarchy service install` again, or update the app, as the message says.
+- **A project shows `unavailable`.** Its folder no longer exists; restore it, or ignore the entry. `remove` does not clean the registry.
+- **A call is refused 401.** The token changed because the service restarted; reconnect so the client reads the file again.
+
+## 11. What is not built
+
+- **Remote access.** The service is loopback only. The relay and the mobile app are not part of the open-source service.
+- **A signed build.** The desktop app is unsigned (ad-hoc signed on macOS, not notarized) until AISDLC-1573 lands. There is no update feed and no tray icon.
+- **Settings edits.** The app shows configuration files; it cannot change them.
+- **PR re-entry.** The app cannot send a pull request back for another round, create or edit a task, or close or merge anything. The contract has no call for them.
