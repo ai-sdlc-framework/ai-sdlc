@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0069#OQ-2",
+  "draftSha256": "7ab69fa2b7b4abd1aabc44025ed2a050bd5f8e41750be7a60bbb68832d70eb1b",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T19:30:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The operator asked for a daily job that goes through all the days sessions and integrates lessons (RFC-0069 Operator direction 2026-12-15).",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 31,
+        "quote": "maybe even a daily \"Dreaming\" cron job that goes through all the days sessions,"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "18 project folders exist under ~/.claude/projects.",
+      "source": {
+        "command": "ls ~/.claude/projects | wc -l",
+        "output": "18",
+        "ranAt": "2026-12-15T19:29:05Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Finished sessions are copied to <repo>/.claude/transcripts/ by a SessionEnd hook (archive-transcript.sh, configured in .claude/settings.json); transcript-recall.ts documents the copy.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/transcript-recall.ts",
+        "line": 4,
+        "quote": "a true session end copies the file into"
+      }
+    },
+    {
+      "id": "f3b",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The SessionEnd hook runs archive-transcript.sh.",
+      "source": {
+        "file": ".claude/settings.json",
+        "line": 63,
+        "quote": "archive-transcript.sh"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "collectTranscriptText reads at most 5 files and 60,000 bytes by default.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/transcripts.ts",
+        "line": 38,
+        "quote": "maxBytes = 60_000, maxFiles = 5"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "collectTranscriptText orders by file mtime, newest first.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/transcripts.ts",
+        "line": 42,
+        "quote": "mtime: statSync(join(dir, f)).mtimeMs"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "parseProposals keeps no session id: a Proposal has file, name, description, type, body, reason only.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/transcripts.ts",
+        "line": 16,
+        "quote": "export interface Proposal {"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "projectSlug exists in resolve-dir.ts and maps a project dir to the ~/.claude/projects folder name.",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/resolve-dir.ts",
+        "line": 13,
+        "quote": "export function projectSlug(projectDir: string): string {"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "87 transcript files in this project's folder have mtime on 2026-12-13; transcripts are <uuid>.jsonl files.",
+      "source": {
+        "command": "find ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc -maxdepth 1 -name '*.jsonl' -newermt 2026-12-13 ! -newermt 2026-12-14 | wc -l",
+        "output": "87",
+        "ranAt": "2026-12-15T19:29:05Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0069 specifies the run record <dir>.dream-runs.jsonl (id, time, status, counts, model usage).",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 300,
+        "quote": "`<dir>.dream-runs.jsonl`: id, time, status, counts, model usage."
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "projectSlug source",
+      "what": "pipeline-cli/src/memory-dream/resolve-dir.ts",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/resolve-dir.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "collectTranscriptText source",
+      "what": "pipeline-cli/src/memory-dream/transcripts.ts",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/transcripts.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "Archive copy folder",
+      "what": "<repo>/.claude/transcripts/",
+      "exists": {
+        "path": ".claude/transcripts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Reading both the harness folder and <repo>/.claude/transcripts/ would propose the same lesson twice, since the copy duplicates the same sessions.",
+      "restsOn": ["f3", "f3b"],
+      "falsifiedBy": "Archived copies holding sessions absent from the harness folder, or lesson de-duplication already removing repeats."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Widening the window to 'since the last run' from the run record covers a missed night, and the record can show files read versus files in the window.",
+      "restsOn": ["f9", "f4"],
+      "falsifiedBy": "A run record that cannot hold the counts, or a harness folder cleaned before the next run."
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "The 5-file cap reads only a slice of a busy day, so the silent failure is real.",
+      "restsOn": ["f4", "f8"],
+      "falsifiedBy": "Default caps raised in the design before the dream runs."
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "This project's transcript folder exists at ~/.claude/projects/<slug>/ and holds <uuid>.jsonl session files.",
+      "source": {
+        "command": "ls -d ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc && ls -t ~/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/*.jsonl | head -1",
+        "output": "/Users/dominique/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc\n/Users/dominique/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/bebb4974-7132-448f-adb5-25ee5e0d80d3.jsonl",
+        "ranAt": "2026-12-15T19:29:05Z"
+      }
+    }
+  ]
+}
