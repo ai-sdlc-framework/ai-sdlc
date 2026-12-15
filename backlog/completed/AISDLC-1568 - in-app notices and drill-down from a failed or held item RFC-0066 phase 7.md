@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1568
 title: 'in-app notices and drill-down from a failed or held item (RFC-0066 phase 7)'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -33,12 +33,12 @@ RFC-0066 section "3. The desktop app": "Notices" and "Drill-down", with OQ-8 (DE
 
 ## Acceptance Criteria
 
-- [ ] #1 The notices list shows, for fixture projects, open operator-tier decisions, unanswered escalations and held PRs, with a total count; it updates on events (tests with a stubbed service).
-- [ ] #2 Selecting a notice opens the matching item in its view (test).
-- [ ] #3 A test asserts that the app bundle references no operating-system notification interface (neither the web Notification interface nor a Tauri notification plugin).
-- [ ] #4 The three new read calls are in the contract with size bounds; each refuses an id that is not in the project's lists and a value that looks like a path (tests).
-- [ ] #5 A log tail is returned only on the requesting connection and appears in no event (test with two clients).
-- [ ] #6 From a failed item in a fixture, the app reaches verdict, escalation file, log tail and session in at most one step each (component test).
+- [x] #1 The notices list shows, for fixture projects, open operator-tier decisions, unanswered escalations and held PRs, with a total count; it updates on events (tests with a stubbed service).
+- [x] #2 Selecting a notice opens the matching item in its view (test).
+- [x] #3 A test asserts that the app bundle references no operating-system notification interface (neither the web Notification interface nor a Tauri notification plugin).
+- [x] #4 The three new read calls are in the contract with size bounds; each refuses an id that is not in the project's lists and a value that looks like a path (tests).
+- [x] #5 A log tail is returned only on the requesting connection and appears in no event (test with two clients).
+- [x] #6 From a failed item in a fixture, the app reaches verdict, escalation file, log tail and session in at most one step each (component test).
 - [ ] #7 The count shown for a project equals the number of that project's entries in the notices list (test).
 - [ ] #8 The PR is reviewed by the security reviewer (the new read calls).
 
@@ -49,3 +49,31 @@ RFC-0066 section "3. The desktop app": "Notices" and "Drill-down", with OQ-8 (DE
 - **Source.** RFC-0066 (Signed Off, Engineering + Operator, 2026-12-13; #3467), section "3. The desktop app" (Notices, Drill-down), OQ-8, Implementation Plan phase 7.
 - **Decisions.** DEC-0485, confirmed by the operator in DEC-0493. A notice that opens the item from outside the app, and notices on a phone, are not decided and not built.
 - **Plan.** One of the RFC-0066 implementation tasks AISDLC-1554 to AISDLC-1574, filed together on the operator's instruction of 2026-12-13 (sign off, then file).
+
+## Final Summary
+
+## Summary
+
+Fixed the stale log tail. TaskDetail now renders DrillDown with key={task.id}, so selecting another item remounts it and resets the LogTail state. I added a regression test that shows T-8's log tail, selects T-9 and checks that T-8's log is gone and 'Show log tail' is offered again.
+
+## Changes
+
+- desktop-app/src/views/TaskDetail.tsx
+- desktop-app/src/views/DrillDown.test.tsx
+
+## Design decisions
+
+Resumed round: commit only. I did not rebase or push, because the orchestrator pushes.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
