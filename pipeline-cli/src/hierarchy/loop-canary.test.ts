@@ -10,6 +10,7 @@ import {
   isCanaryTask,
   listCanaryRuns,
   markCanaryDue,
+  noteCanaryHold,
   runningCanary,
   startCanaryRun,
   writeClearStamp,
@@ -100,6 +101,39 @@ describe('loop canary', () => {
     const r = advanceCanaryRun(board, run, now());
     expect(r.run.failedStage).toBe('claimed');
     expect(peekQueue(board).queued).toBe(0);
+  });
+
+  it('does not count held time: claimed within the deadline counted from the lift passes', () => {
+    const run = start();
+    clock += MIN;
+    noteCanaryHold(board, run, now(), true);
+    noteCanaryHold(board, run, now(), true);
+    clock += 5 * 60 * MIN;
+    noteCanaryHold(board, run, now(), false);
+    expect(runningCanary(board)?.heldSince).toBeUndefined();
+    expect(runningCanary(board)?.heldMs).toBe(5 * 60 * MIN);
+    clock += 5 * MIN;
+    expect(advanceCanaryRun(board, run, now()).finished).toBeUndefined();
+    play(run.taskId, { stamp: false, verdict: false });
+    expect(advanceCanaryRun(board, run, now()).run.stages.claimed).toBeDefined();
+  });
+
+  it('fails with the existing reason when still unclaimed past the deadline after the lift', () => {
+    const run = start();
+    noteCanaryHold(board, run, now(), true);
+    clock += 5 * 60 * MIN;
+    noteCanaryHold(board, run, now(), false);
+    clock += 16 * MIN;
+    const r = advanceCanaryRun(board, run, now());
+    expect(r.finished).toBe('fail');
+    expect(r.run.reason).toBe('stage claimed missed its 15 min deadline');
+  });
+
+  it('noteCanaryHold ignores a finished run', () => {
+    const run = start();
+    run.status = 'pass';
+    noteCanaryHold(board, run, now(), true);
+    expect(run.heldSince).toBeUndefined();
   });
 
   it('fails at developed on a failed verdict', () => {

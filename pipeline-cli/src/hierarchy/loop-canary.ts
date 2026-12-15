@@ -75,6 +75,10 @@ export interface CanaryRun {
   stages: Partial<Record<CanaryStage, string>>;
   /** Roster name of the executor that wrote the probe's verdict. */
   executor?: string;
+  /** ISO time the board was first seen held while this run was in flight; cleared on the lift. */
+  heldSince?: string;
+  /** Total ms the board was held during the run; added to every stage deadline. */
+  heldMs?: number;
   finishedAt?: string;
   failedStage?: CanaryStage;
   reason?: string;
@@ -235,6 +239,23 @@ function claimed(boardDir: string, taskId: string): boolean {
   return s !== undefined && s !== 'queue' && s !== 'blocked';
 }
 
+/**
+ * Account for a hold: record when it was first seen, and on the first unheld tick add the held
+ * span to `run.heldMs` so stage deadlines do not count it. Persists only on a change.
+ */
+export function noteCanaryHold(boardDir: string, run: CanaryRun, now: Date, held: boolean): void {
+  if (run.status !== 'running') return;
+  if (held && run.heldSince === undefined) {
+    run.heldSince = now.toISOString();
+    writeRun(boardDir, run);
+  } else if (!held && run.heldSince !== undefined) {
+    const span = now.getTime() - Date.parse(run.heldSince);
+    run.heldMs = (run.heldMs ?? 0) + (Number.isFinite(span) && span > 0 ? span : 0);
+    delete run.heldSince;
+    writeRun(boardDir, run);
+  }
+}
+
 /** Result of one {@link advanceCanaryRun}. */
 export interface AdvanceResult {
   run: CanaryRun;
@@ -289,7 +310,7 @@ export function advanceCanaryRun(
     let reason: string | undefined;
     if (stage === 'developed' && failedVerdict) {
       reason = `the probe ${run.taskId} reported a failed verdict`;
-    } else if (now.getTime() - Date.parse(previous) > deadlines[stage]) {
+    } else if (now.getTime() - Date.parse(previous) > deadlines[stage] + (run.heldMs ?? 0)) {
       reason = `stage ${stage} missed its ${Math.round(deadlines[stage] / MIN)} min deadline`;
     }
     if (reason === undefined) {
