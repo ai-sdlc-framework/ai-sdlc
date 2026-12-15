@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1571
 title: 'operator runbook, concept page and doctor check for the control service and desktop app (RFC-0066 phase 9)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-13'
 labels:
