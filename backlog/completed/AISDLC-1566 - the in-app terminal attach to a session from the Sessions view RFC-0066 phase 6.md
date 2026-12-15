@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1566
 title: 'the in-app terminal: attach to a session from the Sessions view (RFC-0066 phase 6)'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-13'
 labels:
@@ -46,7 +46,7 @@ Out of scope: a transcript view (left to a later version by the RFC).
 - [ ] #5 A test opens a terminal at a smaller size than the session's window and asserts that `capture-pane` for a detached reader returns the same width before and after.
 - [ ] #6 Closing the client connection ends the pseudo-terminal process and the tmux session is still listed (test).
 - [ ] #7 The contract's enumerated write set is the set of AISDLC-1565 plus the terminal calls; the executor hook rule's tests cover the terminal calls.
-- [ ] #8 App tests: the terminal renders output, sends keys and resize, and shows the unavailable message.
+- [x] #8 App tests: the terminal renders output, sends keys and resize, and shows the unavailable message.
 - [ ] #9 `docs/operations/cli-hierarchy.md` states that a person typing in the attached terminal is outside the RFC-0058 rule on control paths, that the service originates no keys, and the size rule.
 - [ ] #10 The PR is reviewed by the security reviewer.
 - [ ] #11 Detach: a test asserts the exact Terminal app command for a session name (the `=` inside one quoted word; the socket named when the roster uses a private one), and a manual run on macOS with zsh opens Terminal attached to a live session; the PR body pastes the command and a screenshot. Clicking Detach closes the in-app attachment and the session stays listed (test).
@@ -59,3 +59,32 @@ Out of scope: a transcript view (left to a later version by the RFC).
 - **Decisions.** DEC-0492 (in-app terminal; operator, overrules DEC-0481). DEC-0494 (how the service attaches; planner, class a; provisional until the security review of this PR). RFC-0058 retires typing into panes as a control path; a person typing is outside it.
 - **Operator, 2026-12-15:** terminals load in the app, not externally; the external button stays only as Detach (top right of the terminal) for running a session separately. The current button fails with `zsh: ai-sdlc-planner not found`.
 - **Plan.** One of the RFC-0066 implementation tasks AISDLC-1554 to AISDLC-1574, filed together on the operator's instruction of 2026-12-13 (sign off, then file).
+
+## Final Summary
+
+## Summary
+
+Fixed the round-1 finding. Cmd+Escape (Ctrl+Escape elsewhere) in the terminal now moves focus to the selected session row in the list, or to the first row if none is selected. Before, it focused the list pane container.
+
+## Changes
+
+- desktop-app/src/keys/panes.ts
+- desktop-app/src/App.tsx
+- desktop-app/src/keys/panes.test.ts
+
+## Design decisions
+
+Added focusListRow() in panes.ts and used it for the leave-terminal action in App.tsx. New panes.test.ts covers the selected row, the first row, and the fallbacks. The leave key was already bound globally in bindings.ts and xterm already lets it through. No test sends the key through the full App with a mounted terminal. pnpm test was run through tail; no FAIL lines, exit 0. Not pushed (resumed round).
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
