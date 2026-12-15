@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   answerAuthority,
+  scribeSuffix,
   answerReplacementRefusal,
   claimedAuthorityRefusal,
   supersedeRefusal,
@@ -121,5 +122,14 @@ describe('verified caller authority (DEC-0039)', () => {
   });
   it('ranks a planner name containing an address as planner', () => {
     expect(answerAuthority('planner@x.com')).toBe(1);
+  });
+});
+
+describe('scribeSuffix (AISDLC-1612)', () => {
+  it('names the scribe only when it differs from the principal', () => {
+    expect(scribeSuffix('operator', 'planner-1')).toBe(', recorded by planner-1');
+    expect(scribeSuffix('planner-1', 'planner-1')).toBe('');
+    expect(scribeSuffix('operator', undefined)).toBe('');
+    expect(scribeSuffix('operator', null)).toBe('');
   });
 });

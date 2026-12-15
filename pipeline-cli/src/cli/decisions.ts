@@ -24,11 +24,17 @@
  * @module cli/decisions
  */
 
-import type { DecisionEvent } from '../decisions/decision-record.js';
+import type { DecisionEvent, OperatorPromptEvidence } from '../decisions/decision-record.js';
+import {
+  checkOperatorPrompt,
+  resolveCallerTranscript,
+  type CallerTranscript,
+} from '../decisions/operator-prompt.js';
 import {
   answerAuthority,
   answerReplacementRefusal,
   claimedAuthorityRefusal,
+  scribeSuffix,
   supersedeRefusal,
   verifiedAuthority,
 } from '../decisions/answer-authority.js';
@@ -335,6 +341,13 @@ export interface AnswerDecisionInput {
   allowMissingDecision?: boolean;
   /** AISDLC-1576: cap a claimed `by` rank at the verified caller (the CLI sets it). */
   verifyClaim?: boolean;
+  /**
+   * AISDLC-1612: a typed operator prompt (transcript line uuid and a quote from it) that lets a
+   * roster session record `--by operator` at operator rank. Both fields or neither.
+   */
+  operatorPrompt?: { uuid?: string; quote?: string };
+  /** AISDLC-1612: the calling session's transcript; defaults to the harness registry lookup. */
+  transcript?: (callerName: string, workDir: string) => CallerTranscript | undefined;
   /** Escalation-chain collaborators; defaults to the real ones. */
   chain?: (workDir: string) => ChainDeps;
   /** Replaces the local append (the `--file` path files the event through cli-file). */
@@ -383,12 +396,45 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     return refuse(`${id} is already withdrawn — refusing to answer.`);
   }
   // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039); the CLI opts in.
+  // AISDLC-1612: the scribe is that verified caller; a typed operator prompt delegates operator rank.
+  let recordedBy: string | undefined;
+  let delegated: OperatorPromptEvidence | undefined;
+  const cited = input.operatorPrompt;
+  if (cited !== undefined && !input.verifyClaim) {
+    return refuse(
+      '--operator-prompt needs the caller identity check (use the cli-decisions answer command)',
+    );
+  }
   if (input.verifyClaim) {
-    let verified;
+    let lookup: ReturnType<typeof lookupCaller>;
     try {
-      verified = verifiedAuthority(lookupCaller((input.chain ?? createSystemChainDeps)(workDir)));
+      lookup = lookupCaller((input.chain ?? createSystemChainDeps)(workDir));
     } catch {
-      verified = verifiedAuthority({ caller: null, error: 'identity unavailable' });
+      lookup = { caller: null, error: 'identity unavailable' };
+    }
+    recordedBy = lookup.error !== undefined ? 'unverified' : (lookup.caller?.name ?? 'terminal');
+    let verified = verifiedAuthority(lookup);
+    if (cited !== undefined) {
+      if (!cited.uuid || !cited.quote) {
+        return refuse('--operator-prompt and --quote must be given together');
+      }
+      if (answerAuthority(String(input.by)) !== 2) {
+        return refuse('--operator-prompt applies only to an operator answer (--by operator)');
+      }
+      if (lookup.caller === null) {
+        return refuse(
+          '--operator-prompt applies to a roster session; a caller outside the roster already answers as the operator',
+        );
+      }
+      const check = checkOperatorPrompt({
+        uuid: cited.uuid,
+        quote: cited.quote,
+        openedAt: decision?.metadata.created,
+        transcript: (input.transcript ?? defaultTranscript)(lookup.caller.name, workDir),
+      });
+      if (!check.ok) return refuse(check.reason);
+      delegated = check.evidence;
+      verified = 2;
     }
     const claimRefusal = claimedAuthorityRefusal(String(input.by), verified);
     if (claimRefusal) return refuse(claimRefusal);
@@ -410,7 +456,7 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
   // RFC-0051: an escalated decision is answered only by the tier that owns it.
   const tier = decision?.status.escalationTier;
   const chain = tier !== undefined ? (input.chain ?? createSystemChainDeps)(workDir) : undefined;
-  if (tier !== undefined && chain !== undefined) {
+  if (tier !== undefined && chain !== undefined && delegated === undefined) {
     const who = lookupCaller(chain);
     const refusal = answerRefusal(tier, who.caller, who.error);
     if (refusal) return refuse(`cannot answer ${id}: ${refusal}`);
@@ -431,6 +477,8 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     chosenOptionId: optionId,
     rationale: String(input.rationale),
     by: String(input.by),
+    ...(recordedBy !== undefined ? { recordedBy } : {}),
+    ...(delegated !== undefined ? { operatorPrompt: delegated } : {}),
   });
   const ledgerFiles = supplied ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
   let recorded: { path: string; filed: boolean; noPrBranch?: string };
@@ -455,6 +503,10 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     ...recorded,
     ...(after ? { unblocked: after.unblocked, notified: after.notify } : {}),
   };
+}
+
+function defaultTranscript(name: string, workDir: string): CallerTranscript | undefined {
+  return resolveCallerTranscript(name, workDir);
 }
 
 /** The one place a decision event reaches the local store; returns the last path written. */
@@ -743,6 +795,7 @@ function renderShow(decision: Decision): string {
   if (decision.status.answeredOptionId) {
     lines.push(
       `  answer:      ${decision.status.answeredOptionId} by ${decision.status.answeredBy ?? 'unknown'}` +
+        scribeSuffix(decision.status.answeredBy, decision.status.answeredRecordedBy) +
         (decision.status.answeredAt ? ` at ${decision.status.answeredAt}` : ''),
     );
     const was = decision.status.replacedAnswer;
@@ -2700,6 +2753,16 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             type: 'string',
             describe: 'Who answered: operator identifier or session name (required; AISDLC-1405).',
           })
+          .option('operator-prompt', {
+            type: 'string',
+            describe:
+              'AISDLC-1612 — uuid of the typed operator prompt in this session transcript that delegates an operator answer (with --by operator and --quote).',
+          })
+          .option('quote', {
+            type: 'string',
+            describe:
+              'AISDLC-1612 — at least 3 words the operator typed in that prompt; checked against the transcript and stored.',
+          })
           .option('evidence', {
             type: 'string',
             describe:
@@ -2728,6 +2791,16 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           // fileDecision then validates option and duplicate pair against origin/main.
           allowMissingDecision: Boolean(argv.file),
           verifyClaim: true,
+          ...(argv['operator-prompt'] !== undefined || argv.quote !== undefined
+            ? {
+                operatorPrompt: {
+                  ...(typeof argv['operator-prompt'] === 'string'
+                    ? { uuid: argv['operator-prompt'] }
+                    : {}),
+                  ...(typeof argv.quote === 'string' ? { quote: argv.quote } : {}),
+                },
+              }
+            : {}),
           chain: chainFor,
           record: (events, files) => {
             const r = recordEvents(argv, workDir, id, events, true, files);

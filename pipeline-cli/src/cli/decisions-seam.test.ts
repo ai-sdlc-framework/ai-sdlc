@@ -114,7 +114,8 @@ describe('answerDecision', () => {
     await cli(viaCli, 'answer', 'DEC-0001', 'a', '--by', 'session-x', '--rationale', 'because');
     const r = answerDecision({ projectRoot: viaFn, ...ANSWER, by: 'session-x' });
     expect(r.ok).toBe(true);
-    const cliEvents = answeredEvents(viaCli);
+    // The CLI also records the verified caller as the scribe (AISDLC-1612); the library does not.
+    const cliEvents = answeredEvents(viaCli).map((e) => e.replace(/,"recordedBy":"[^"]*"/, ''));
     expect(cliEvents).toHaveLength(1);
     expect(answeredEvents(viaFn)).toEqual(cliEvents);
   });
@@ -317,5 +318,129 @@ describe('showDecisionEvidence', () => {
     expect(showDecisionEvidence({ projectRoot: root, decisionId: 'DEC-0001' }).status).toBe(
       'malformed',
     );
+  });
+});
+
+describe('answerDecision principal, scribe and delegated operator answer (AISDLC-1612)', () => {
+  const QUOTE = 'record the operator answer';
+  let transcriptFile: string;
+
+  function chainAs(caller: { name: string; role: string } | null): () => ChainDeps {
+    return () =>
+      ({
+        boardDir: '/nonexistent',
+        identity: {
+          readSessions: () => (caller ? [{ ...caller, pid: 4242, status: 'running' }] : []),
+          parentPid: () => null,
+          comm: () => 'claude',
+          startPid: caller ? 4242 : 1,
+        },
+        sessions: () => [],
+        send: () => undefined,
+        emit: () => undefined,
+      }) as ChainDeps;
+  }
+
+  function transcript(over: Record<string, unknown> = {}): void {
+    writeFileSync(
+      transcriptFile,
+      JSON.stringify({
+        uuid: 'p-1',
+        type: 'user',
+        origin: { kind: 'human' },
+        promptSource: 'typed',
+        timestamp: '2099-01-01T00:00:00.000Z',
+        message: { content: `Yes, ${QUOTE} as opt a.` },
+        ...over,
+      }),
+    );
+  }
+
+  const planner = { name: 'planner-1', role: 'planner' };
+  const delegated = (root: string, extra: Record<string, unknown> = {}) =>
+    answerDecision({
+      projectRoot: root,
+      ...ANSWER,
+      by: 'operator',
+      verifyClaim: true,
+      chain: chainAs(planner),
+      operatorPrompt: { uuid: 'p-1', quote: QUOTE },
+      transcript: () => ({ file: transcriptFile, sessionId: 'sess-9' }),
+      ...extra,
+    });
+
+  beforeEach(() => {
+    transcriptFile = join(mkdtempSync(join(tmpdir(), 'cli-dec-tr-')), 't.jsonl');
+    roots.push(join(transcriptFile, '..'));
+  });
+
+  it('records an operator-rank answer from a planner session with the prompt evidence', async () => {
+    const root = await fixture();
+    transcript();
+    const r = delegated(root);
+    expect(r.ok).toBe(true);
+    const ev = r.ok ? (r.event as unknown as Record<string, unknown>) : {};
+    expect(ev.by).toBe('operator');
+    expect(ev.recordedBy).toBe('planner-1');
+    expect(ev.operatorPrompt).toEqual({
+      uuid: 'p-1',
+      sessionId: 'sess-9',
+      timestamp: '2099-01-01T00:00:00.000Z',
+      quote: QUOTE,
+    });
+  });
+
+  it('refuses each failing condition with its own message', async () => {
+    const root = await fixture();
+    transcript({ origin: { kind: 'task-notification' } });
+    const r = delegated(root);
+    expect(r).toMatchObject({ ok: false });
+    expect(r.ok ? '' : r.reason).toMatch(/origin\.kind "task-notification"/);
+    transcript({ timestamp: '2000-01-01T00:00:00.000Z' });
+    const old = delegated(root);
+    expect(old.ok ? '' : old.reason).toMatch(/not newer than the decision's opened/);
+    expect(answeredEvents(root)).toHaveLength(0);
+  });
+
+  it('keeps the AISDLC-1576 cap without the flags and records the scribe', async () => {
+    const root = await fixture();
+    const capped = answerDecision({
+      projectRoot: root,
+      ...ANSWER,
+      by: 'operator',
+      verifyClaim: true,
+      chain: chainAs(planner),
+    });
+    expect(capped.ok ? '' : capped.reason).toMatch(/claims operator authority/);
+    const ok = answerDecision({
+      projectRoot: root,
+      ...ANSWER,
+      by: 'op@test',
+      verifyClaim: true,
+      chain: chainAs(null),
+    });
+    expect(ok.ok && (ok.event as unknown as { recordedBy: string }).recordedBy).toBe('terminal');
+  });
+
+  it('refuses malformed delegations', async () => {
+    const root = await fixture();
+    transcript();
+    const reasons = [
+      delegated(root, { operatorPrompt: { uuid: 'p-1' } }),
+      delegated(root, { by: 'planner-1' }),
+      delegated(root, { chain: chainAs(null) }),
+      delegated(root, { verifyClaim: false }),
+    ].map((r) => (r.ok ? '' : r.reason));
+    expect(reasons[0]).toMatch(/given together/);
+    expect(reasons[1]).toMatch(/only to an operator answer/);
+    expect(reasons[2]).toMatch(/roster session/);
+    expect(reasons[3]).toMatch(/needs the caller identity check/);
+  });
+
+  it('answers an operator-tier decision when delegated', async () => {
+    stub.escalated = true;
+    const root = await fixture();
+    transcript();
+    expect(delegated(root).ok).toBe(true);
   });
 });

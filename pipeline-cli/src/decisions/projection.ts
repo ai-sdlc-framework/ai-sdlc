@@ -267,14 +267,17 @@ function applyEvent(
     // state: lifecycle → 'answered', capture chosenOptionId + actor + ts.
     if (current === null) return null; // no base state to fold into
     const answered = event as OperatorAnsweredEvent;
+    // AISDLC-1612: the scribe belongs to one answer; a later answer without one clears it.
+    const { answeredRecordedBy: _previousScribe, ...previousStatus } = current.status;
     return {
       ...current,
       metadata: { ...current.metadata, updated: event.ts },
       status: {
-        ...current.status,
+        ...previousStatus,
         lifecycle: 'answered',
         answeredOptionId: answered.chosenOptionId,
         answeredBy: event.by ?? null,
+        ...(answered.recordedBy !== undefined ? { answeredRecordedBy: answered.recordedBy } : {}),
         answeredAt: event.ts,
         // AISDLC-1576: a later answer replaces the earlier one; keep what it replaced.
         ...(current.status.lifecycle === 'answered' && current.status.answeredOptionId != null

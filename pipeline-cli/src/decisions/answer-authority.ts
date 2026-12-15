@@ -54,6 +54,18 @@ export function claimedAuthorityRefusal(
 
 const AUTHORITY_NAME = ['other role', 'planner', 'operator'] as const;
 
+/**
+ * AISDLC-1612: `, recorded by <scribe>` when the process that wrote an answer differs from the
+ * principal in `by`; empty when they match or the record predates `recordedBy`.
+ */
+export function scribeSuffix(
+  by: string | null | undefined,
+  recordedBy: string | null | undefined,
+): string {
+  if (!recordedBy || recordedBy === by) return '';
+  return `, recorded by ${recordedBy}`;
+}
+
 /** The rule, in one line, for a refusal message. */
 export const AUTHORITY_RULE = 'authority order: operator above planner above every other role';
 

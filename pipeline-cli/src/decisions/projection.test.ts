@@ -572,6 +572,26 @@ describe('superseded event (AISDLC-1162)', () => {
     });
   });
 
+  it('AISDLC-1612: the scribe projects when recorded and is cleared by a later answer without one', () => {
+    openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z');
+    appendDecisionEvent(
+      makeOperatorAnsweredEvent({
+        decisionId: 'DEC-0001',
+        chosenOptionId: 'opt-a',
+        by: 'operator',
+        recordedBy: 'planner-1',
+        rationale: 'r',
+        now: new Date('2026-10-02T00:00:00.000Z'),
+      }),
+      { workDir },
+    );
+    expect(projectDecision('DEC-0001', { workDir })!.status.answeredRecordedBy).toBe('planner-1');
+    answerBy('DEC-0001', 'operator', '2026-10-03T00:00:00.000Z', 'opt-b');
+    const s = projectDecision('DEC-0001', { workDir })!.status;
+    expect(s.answeredRecordedBy).toBeUndefined();
+    expect('answeredRecordedBy' in s).toBe(false);
+  });
+
   it('AISDLC-1576: an operator-answered decision supersedes a planner-answered one', () => {
     openDecision('DEC-0001', 'old', '2026-10-01T00:00:00.000Z');
     openDecision('DEC-0002', 'new', '2026-10-01T00:00:00.000Z');

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1612
 title: 'fix(decisions): an answer records who decided and who wrote it, and an operator answer written by a session cites a checked operator prompt'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
