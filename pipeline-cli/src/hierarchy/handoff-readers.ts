@@ -22,6 +22,7 @@ import { readPermissionBlocked } from './permission-blocked.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
+import { readHold } from './hold.js';
 import { holdIsFuture } from './hold-until.js';
 import { listLanding, type LandingRecord } from './reconcile.js';
 import type { ResourceSnapshot } from './types.js';
@@ -222,38 +223,47 @@ export function readBriefToQueue(ctx: WatchdogContext): PendingItem[] {
   return out;
 }
 
-/** Queue to claim: eligible queued work, cap left, nothing claimed it. */
-export function readQueueToClaim(ctx: WatchdogContext): PendingItem[] {
-  const { cap, inflight } = capAndUsage(ctx);
-  if (cap.cap <= inflight) return [];
+interface ClaimableManifest {
+  taskId: string;
+  dispatchedAt?: string;
+  noClaimBefore?: string;
+  after?: string[];
+  blockedBy?: string;
+  ruling?: { until?: string };
+  sequenceGroup?: string;
+}
+
+/** Queued manifests a claim could take now: past `noClaimBefore` and passing the eligibility rules. */
+function claimableQueue(ctx: WatchdogContext): Array<{ id: string; m: ClaimableManifest }> {
   const eligibility = loadEligibilityContext(ctx.boardDir);
-  const out: PendingItem[] = [];
+  const out: Array<{ id: string; m: ClaimableManifest }> = [];
   for (const id of listIds(ctx.boardDir, 'queue')) {
-    const m = readJson<{
-      taskId: string;
-      dispatchedAt?: string;
-      noClaimBefore?: string;
-      after?: string[];
-      blockedBy?: string;
-      ruling?: { until?: string };
-      sequenceGroup?: string;
-    }>(path.join(ctx.boardDir, 'queue', `${id}${MANIFEST}`));
+    const m = readJson<ClaimableManifest>(path.join(ctx.boardDir, 'queue', `${id}${MANIFEST}`));
     if (!m) continue;
     if (m.noClaimBefore && Date.parse(m.noClaimBefore) > ctx.now.getTime()) continue;
     // `checkEligibility` takes the whole manifest; the fields above are the ones its rules read.
     if (!checkEligibility(m as Parameters<typeof checkEligibility>[0], eligibility).eligible) {
       continue;
     }
+    out.push({ id, m });
+  }
+  return out;
+}
+
+/** Queue to claim: eligible queued work, cap left, nothing claimed it. */
+export function readQueueToClaim(ctx: WatchdogContext): PendingItem[] {
+  const { cap, inflight } = capAndUsage(ctx);
+  if (cap.cap <= inflight) return [];
+  return claimableQueue(ctx).map(({ id, m }) => {
     const at = m.dispatchedAt && Number.isFinite(Date.parse(m.dispatchedAt));
-    out.push({
+    return {
       id,
       since: at
         ? (m.dispatchedAt as string)
         : mtimeIso(path.join(ctx.boardDir, 'queue', `${id}${MANIFEST}`)),
       detail: `cap ${cap.cap}, ${inflight} claimed`,
-    });
-  }
-  return out;
+    };
+  });
 }
 
 interface HeartbeatFile {
@@ -517,12 +527,16 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
   }
 
   const { cap, queued } = capAndUsage(ctx);
-  if (cap.cap === 0 && queued > 0) {
-    out.push({
-      id: 'executor-cap',
-      since: null,
-      detail: `cap 0 with ${queued} queued (limited by ${cap.winner})`,
-    });
+  // A held board or a queue that waits on dependencies would not run at a higher cap: no report.
+  if (cap.cap === 0 && queued > 0 && readHold(ctx.boardDir) === null) {
+    const claimable = claimableQueue(ctx).length;
+    if (claimable > 0) {
+      out.push({
+        id: 'executor-cap',
+        since: null,
+        detail: `cap 0 with ${claimable} claimable of ${queued} queued (limited by ${cap.winner})`,
+      });
+    }
   }
 
   // AISDLC-1561: the control service, only when its job is installed. Read from its state file and the
