@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0069#OQ-6",
+  "draftSha256": "fa1ba578dd6a6a9451feb7e1127515542ce5dd3bdecf2998fa60e3db962ace91",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T19:29:45Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": ".claude/settings.local.json sets autoMemoryDirectory to .claude/memory",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".claude/settings.local.json",
+        "line": 37,
+        "quote": "\"autoMemoryDirectory\": \".claude/memory\","
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "resolveMemoryDir reads the setting from project local, project, then user settings",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/resolve-dir.ts",
+        "line": 3,
+        "quote": "(project local, project, then user settings),"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "else falls back to the harness default ~/.claude/projects/<slug>/memory",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/resolve-dir.ts",
+        "line": 37,
+        "quote": "return join(home, '.claude', 'projects', projectSlug(opts.projectDir), 'memory');"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "memory.list in handlers.ts calls listMemory",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/handlers.ts",
+        "line": 145,
+        "quote": "'memory.list': (p, ctx) => listMemory(ctx.projectRoot, p, { home: ctx.home }),"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "listMemory reads the folder resolveMemoryDir returns",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/read-seam/memory.ts",
+        "line": 31,
+        "quote": "const dir = resolveMemoryDir({ projectDir: projectRoot, home: opts.home });"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "RFC-0069 names two sources, Session and Project memory",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 51,
+        "quote": "1. **Two named sources.** Session memory and Project memory, each read on its own, with"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "RFC-0069 says in this checkout resolveMemoryDir returns .claude/memory so both sources would be the same folder",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 567,
+        "quote": "Open. Facts: in this checkout `resolveMemoryDir` returns `.claude/memory`, so both"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "RFC-0069 section 5 adds a source parameter to memory.list and memory.show",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 329,
+        "quote": "`memory.list` and `memory.show` with a `source` parameter, `memory.health`,"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "Operator approved the mockup",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 20,
+        "quote": "The design follows a mockup the operator approved on 2026-12-15"
+      }
+    },
+    {
+      "id": "f10",
+      "claim": "memory.show exists in handlers.ts",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/handlers.ts",
+        "line": 146,
+        "quote": "'memory.show': (p, ctx) => {"
+      }
+    },
+    {
+      "id": "f11",
+      "claim": "projectSlug exists in resolve-dir.ts",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/resolve-dir.ts",
+        "line": 13,
+        "quote": "export function projectSlug(projectDir: string): string {"
+      }
+    },
+    {
+      "id": "f12",
+      "claim": "memory-dream backup command resolves its folder with resolveMemoryDir",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/memory-dream.ts",
+        "line": 59,
+        "quote": "return a.dir ? resolve(a.dir) : resolveMemoryDir({ projectDir });"
+      }
+    },
+    {
+      "id": "f13",
+      "claim": "memory-dream ingest (reingestAfterSwap) is wired into the same CLI",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/memory-dream.ts",
+        "line": 123,
+        "quote": "afterSwap: reingestAfterSwap(a.projectDir ?? process.cwd()),"
+      }
+    },
+    {
+      "id": "f14",
+      "claim": "The harness-default memory directory exists and holds a MEMORY.md (observed by the planner that its harness named this folder; the harness statement itself is not repo-checkable)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ls /Users/dominique/.claude/projects/-Users-dominique-Documents-dev-ai-sdlc-ai-sdlc/memory | head -3",
+        "output": "MEMORY.md open-source-vs-enterprise-seam.md pattern-c-mcp-routing-races-concurrent-sessions.md ",
+        "ranAt": "2026-12-15T19:29:45Z"
+      }
+    },
+    {
+      "id": "d1",
+      "claim": "resolveMemoryDir module exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "pipeline-cli/src/memory-dream/resolve-dir.ts",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/resolve-dir.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "claim": "control-service handlers exist",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "control-service/src/handlers.ts",
+      "exists": {
+        "path": "control-service/src/handlers.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "claim": "doctor checks file exists for the added check",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "orchestrator/src/cli/commands/doctor-checks.ts",
+      "exists": {
+        "path": "orchestrator/src/cli/commands/doctor-checks.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "claim": "The harness loads the default path ~/.claude/projects/<slug>/memory despite autoMemoryDirectory being set to .claude/memory",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f1", "f14"],
+      "falsifiedBy": "A session in this checkout whose harness-reported memory path is .claude/memory"
+    }
+  ]
+}
