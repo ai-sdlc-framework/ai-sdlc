@@ -92,6 +92,8 @@ export interface DispatchManifest {
   resume?: ResumeFeedback;
   /** Audit note from `reprioritize` on a manifest with no resume block; never read at execution (AISDLC-1015). */
   reorderNote?: string;
+  /** Planner note for a fresh round of a task that never ran (AISDLC-1626); Step 5 puts it in the developer prompt. */
+  note?: string;
   /** A planner ruling that holds the task; survives dispatch clears (AISDLC-903). */
   ruling?: TaskRuling;
   /** Forced releases of this task, with the reason given (AISDLC-800). */

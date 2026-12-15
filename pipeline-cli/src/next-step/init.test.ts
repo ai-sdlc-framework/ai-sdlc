@@ -355,6 +355,19 @@ describe('resume branch sources (AISDLC-762.2)', () => {
     expect(existsSync(join(h.root, '.worktrees', 'aisdlc-900'))).toBe(false);
   });
 
+  it('a fresh manifest from reenter (no resume block, a note) passes init and reaches the prompt (AISDLC-1626)', async () => {
+    writeInflight({}, 'ai-sdlc/aisdlc-900-never-ran');
+    const file = join(h.root, '.ai-sdlc', 'dispatch', 'inflight', 'AISDLC-900.dispatch.json');
+    const m = JSON.parse(readFileSync(file, 'utf-8')) as Record<string, unknown>;
+    delete m.resume;
+    writeFileSync(file, JSON.stringify({ ...m, note: 'raise the next-step timeout' }));
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.reason).toBeUndefined();
+    expect(readFileSync(res.promptFile, 'utf-8')).toContain('raise the next-step timeout');
+  });
+
   it('prefers the PR head ref recorded in the manifest over manifest.branch', async () => {
     pushShortBranch('feat/recorded');
     writeInflight({ prNumber: 5, prHeadRef: 'feat/recorded' }, 'ai-sdlc/other');

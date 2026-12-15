@@ -19,14 +19,14 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { resolveCatalogRoot } from '../decisions/catalog-root.js';
 import { now as clockNow } from '../clock.js';
 import { collectVerdicts, TASK_ID_RE } from '../dispatch/board.js';
-import { resumeDone } from '../dispatch/resume.js';
-import type { ResumeFeedback } from '../dispatch/types.js';
+import { resumeDone, stripControl } from '../dispatch/resume.js';
+import type { DispatchManifest, ResumeFeedback } from '../dispatch/types.js';
 import type { Decision } from '../decisions/decision-record.js';
 import { projectDecision } from '../decisions/projection.js';
 import { resolveGateRunId } from './gate-run.js';
@@ -57,7 +57,14 @@ export type ReenterResult =
     }
   | { kind: 'machine'; pr: number; state: PrState; action: string; note?: string }
   /** AISDLC-1203: a task with no PR; the note is in the resume slot of a fresh queued round. */
-  | { kind: 'task-note'; taskId: string; queuePath: string; resume: ResumeFeedback };
+  | {
+      kind: 'task-note';
+      taskId: string;
+      queuePath: string;
+      resume?: ResumeFeedback;
+      /** AISDLC-1626: the task never ran, so it was requeued fresh with the note in `note`. */
+      fresh?: true;
+    };
 
 export interface ReenterInput {
   /** A PR number or a task id. */
@@ -178,6 +185,27 @@ function holdsLiveClaim(boardDir: string, taskId: string): boolean {
   );
 }
 
+/** AISDLC-1626: the queued manifest's branch is on neither side of git and the task has no worktree. */
+function neverRan(deps: ReenterDeps, taskId: string, queuePath: string): boolean {
+  let branch: string | undefined;
+  try {
+    branch = (JSON.parse(readFileSync(queuePath, 'utf-8')) as DispatchManifest).branch;
+  } catch {
+    return false;
+  }
+  if (!branch || branch.startsWith('-')) return false;
+  if (existsSync(path.join(deps.cwd, '.worktrees', taskId.toLowerCase(), '.git'))) return false;
+  const local = deps.run('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], {
+    cwd: deps.cwd,
+  });
+  if (local.status === 0) return false;
+  const remote = deps.run('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
+    cwd: deps.cwd,
+  });
+  // Status 2 is "no such ref"; any other failure (network) is not proof the branch is absent.
+  return remote.status === 2;
+}
+
 /** Collapse to one prose line; resume notes never start like a command. */
 function proseLine(text: string): string {
   return `Fix: ${text.replace(/\s+/g, ' ').trim().slice(0, 400)}`;
@@ -217,6 +245,18 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
           ...(deps.resolveBaseSha ? { resolveBaseSha: deps.resolveBaseSha } : {}),
         },
       );
+      if (neverRan(deps, taskIdArg, resumed.queuePath)) {
+        // AISDLC-1626: no branch, no worktree: a resume block would be refused at init.
+        const m = JSON.parse(readFileSync(resumed.queuePath, 'utf-8')) as DispatchManifest;
+        const { resume: _resume, ...rest } = m;
+        const note = stripControl(prose).trim();
+        writeFileSync(
+          resumed.queuePath,
+          JSON.stringify({ ...rest, note }, null, 2) + '\n',
+          'utf-8',
+        );
+        return { kind: 'task-note', taskId: taskIdArg, queuePath: resumed.queuePath, fresh: true };
+      }
       return {
         kind: 'task-note',
         taskId: taskIdArg,

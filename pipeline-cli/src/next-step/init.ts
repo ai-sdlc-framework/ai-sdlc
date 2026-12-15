@@ -165,10 +165,8 @@ export async function initTask(
     ...(resume ? { resume: true } : {}),
   });
 
-  const manifestResume = readInflightManifest(
-    join(workDir, '.ai-sdlc', 'dispatch'),
-    taskId,
-  )?.resume;
+  const inflightManifest = readInflightManifest(join(workDir, '.ai-sdlc', 'dispatch'), taskId);
+  const manifestResume = inflightManifest?.resume;
   const developerRound = resume && manifestResume?.developerRound === true;
 
   let built: Awaited<ReturnType<typeof buildDeveloperPrompt>>;
@@ -190,6 +188,7 @@ export async function initTask(
               : {}),
           }
         : {}),
+      ...(!resume && inflightManifest?.note ? { plannerNote: inflightManifest.note } : {}),
     });
     promptFile = writeRunFile(ctx, 'developer-prompt-1.md', built.prompt);
   } catch (err) {

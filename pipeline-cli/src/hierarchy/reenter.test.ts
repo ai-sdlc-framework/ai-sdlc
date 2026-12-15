@@ -477,21 +477,46 @@ describe('reenter refusals', () => {
     expect(() => reenter({ target: TASK }, deps(fail))).toThrow(/has no pull request/);
   });
 
-  it('a PR-less task takes --note into its resume slot and requeues (AISDLC-1203)', () => {
+  /** A runner for a PR-less task: no PR; the branch is on git (`exists`) or on neither side. */
+  const prless = (exists: boolean): CommandRunner => {
+    return (file, args) => {
+      if (file === 'git' && args[0] === 'ls-remote') {
+        return { status: exists ? 0 : 2, stdout: '', stderr: '' };
+      }
+      if (file === 'git' && args[0] === 'rev-parse') return { status: 1, stdout: '', stderr: '' };
+      return { status: 1, stdout: '', stderr: 'none' };
+    };
+  };
+  const failNoPr = (): void => {
     writeManifest(board, manifest());
     claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' });
     completeTask(board, { taskId: TASK, outcome: 'failed', workerId: 'exec-a' });
-    const none: CommandRunner = () => ({ status: 1, stdout: '', stderr: 'none' });
+  };
+  const queuedManifest = (): DispatchManifest =>
+    JSON.parse(
+      readFileSync(path.join(board, 'queue', `${TASK}.dispatch.json`), 'utf-8'),
+    ) as DispatchManifest;
+
+  it('a PR-less task whose branch exists takes --note into its resume slot (AISDLC-1203)', () => {
+    failNoPr();
+    const none = prless(true);
     expect(() => reenter({ target: TASK }, deps(none))).toThrow(/has no pull request/);
     expect(queued()).toEqual([]);
     const r = reenter({ target: TASK, note: 'raise the next-step timeout' }, deps(none));
     expect(r.kind).toBe('task-note');
+    expect(r).not.toHaveProperty('fresh');
     expect(queued()).toEqual([`${TASK}.dispatch.json`]);
-    const m = JSON.parse(
-      readFileSync(path.join(board, 'queue', `${TASK}.dispatch.json`), 'utf-8'),
-    ) as DispatchManifest;
-    expect(m.resume?.note).toContain('raise the next-step timeout');
+    expect(queuedManifest().resume?.note).toContain('raise the next-step timeout');
     expect(failedFiles()).toEqual([]);
+  });
+
+  it('a PR-less task that never ran is requeued fresh with the note (AISDLC-1626)', () => {
+    failNoPr();
+    const r = reenter({ target: TASK, note: 'raise the next-step timeout' }, deps(prless(false)));
+    expect(r).toMatchObject({ kind: 'task-note', fresh: true });
+    const m = queuedManifest();
+    expect(m.resume).toBeUndefined();
+    expect(m.note).toBe('raise the next-step timeout');
   });
 
   it('refuses a task with no verdict, writing nothing', () => {
