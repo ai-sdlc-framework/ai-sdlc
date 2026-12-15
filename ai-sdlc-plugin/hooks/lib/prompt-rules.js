@@ -126,7 +126,7 @@ const PROMPT_RULES = [
   },
   {
     id: 'tmux-socket',
-    text: 'Never run a tmux command from code or a shell without a private socket (`-L` or `-S`); `TMUX` and the default server run every agent session (a hook refuses `kill-server` and `kill-session` without one in Bash).',
+    text: 'Never run a tmux command from code or a shell without a private socket (`-L` or `-S`); `TMUX` and the default server run every agent session; a hook refuses it.',
     detect: /without a private socket/g,
   },
 ];

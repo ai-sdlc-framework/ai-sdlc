@@ -73,7 +73,7 @@ Before renaming, moving or deleting a file run `grep -rl "<old path>" backlog/` 
 - **Worktree cwd (AISDLC-1019):** every git write (commit, rebase, push) runs with the task worktree as cwd, never the Pattern C parent (a parent push of main overwrites the task branch and auto-closes the PR; the PreToolUse hook denies it); never run `gh pr reopen`, report a closed PR in `notes` for dispatch.
 - **Removals without cd (AISDLC-1549):** run commands from the worktree with absolute paths or `git -C`/`pnpm --dir`; never `cd` inside a compound command that removes files (the executor permission hook denies it; instruction plus hook).
 - **Dependency limits go to the operator:** when a rate limit, API quota or other limit of a dependency (GitHub, Actions, npm, the Claude Code harness) blocks or slows work, escalate it with `cli-decisions escalate` or `add --scope dependency-limit:<dependency>`, giving the error, when it hit, the call volume and the options; never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record; a reviewer flags one as critical.
-- Never run a tmux command from code or a shell without a private socket (`-L` or `-S`); `TMUX` and the default server run every agent session (a hook refuses `kill-server` and `kill-session` without one in Bash).
+- Never run a tmux command from code or a shell without a private socket (`-L` or `-S`); `TMUX` and the default server run every agent session; a hook refuses it.
 <!-- prompt-rules:end -->
 
 The full `cli-decisions escalate` invocation for OQs, the stash safe pattern and the incidents behind these rules are in the developer reference above.

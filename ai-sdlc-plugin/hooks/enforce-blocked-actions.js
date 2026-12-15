@@ -509,7 +509,8 @@ function enforceBash(command) {
 
   // AISDLC-1611: every role, trusted or not: no tmux kill-server / kill-session on the shared server.
   const tmux = evaluateTmuxCommand(trimmed, process.env);
-  if (tmux.decision === 'deny') deny(tmux.reason);
+  if (tmux.decision === 'deny')
+    deny(`${tmux.reason} Next step: rerun it with -L <name> or -S <path>.`);
 
   // RFC-0061 OQ-8: agents never write the review verdict or post a gate status.
   const fence = evaluateVerdictFence(trimmed);

@@ -19,7 +19,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // 7500 -> 7650 (AISDLC-1438, DEC-0433): the SessionStart governance block renders every
 // prompt rule, and the operator-ruled dependency-limit rule adds about 115 tokens to it; the
 // executor command body does not repeat the rule.
-const STATIC_CEILING_TOKENS = 7650;
+// 7650 -> 7800 (AISDLC-1611): the SessionStart governance block renders the tmux-socket prompt
+// rule (about 100 tokens), which the task requires in every developer and executor prompt.
+const STATIC_CEILING_TOKENS = 7800;
 
 describe('measureTranscript (AISDLC-1067)', () => {
   const write = (lines) => {
