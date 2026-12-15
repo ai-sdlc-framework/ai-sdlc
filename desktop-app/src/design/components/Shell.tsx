@@ -46,6 +46,8 @@ export function SidebarHeading({ children }: { children: ReactNode }) {
 /** The connection status line in the title bar. */
 export function ConnectionStatus(props: {
   state: 'connecting' | 'connected' | 'problem';
+  /** More detail on hover, for example a version. */
+  title?: string;
   children: ReactNode;
 }) {
   return (
@@ -53,6 +55,7 @@ export function ConnectionStatus(props: {
       className={cx(styles.connection, styles[props.state])}
       role={props.state === 'problem' ? 'alert' : undefined}
       data-state={props.state}
+      title={props.title}
     >
       <span className={styles.led} aria-hidden="true" />
       {props.children}

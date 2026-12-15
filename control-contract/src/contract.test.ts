@@ -200,6 +200,17 @@ describe('the contract', () => {
     ).toThrow();
   });
 
+  it('carries an optional since on a board item and keeps it absent when unrecorded (AISDLC-1615)', () => {
+    const page = (item: object) => ({ items: [item], cursor: null, total: 1 });
+    const bare = { taskId: 'T', state: 'queued' };
+    const timed = { ...bare, since: '2026-12-14T10:00:00.000Z' };
+    expect(calls['hierarchy.boardItems'].response.parse(page(timed))).toEqual(page(timed));
+    expect(calls['hierarchy.boardItems'].response.parse(page(bare))).toEqual(page(bare));
+    expect(() =>
+      calls['hierarchy.boardItems'].response.parse(page({ ...bare, since: 5 })),
+    ).toThrow();
+  });
+
   it('frames requests and rejects what is not a frame', () => {
     expect(requestFor(3, 'rfcs.list', {})).toEqual({
       kind: 'request',

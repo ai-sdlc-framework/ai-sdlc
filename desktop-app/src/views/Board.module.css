@@ -1,21 +1,48 @@
+/* Below 1200px the detail stacks under the board; from 1200px it sits beside it. */
 .split {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--space-3);
 }
 
 .groups {
-  flex: 2 1 calc(var(--size-column) * 2);
   min-width: 0;
 }
 
 .detail {
-  flex: 1 1 var(--size-column);
-  max-width: calc(var(--size-column) * 2);
   min-width: 0;
-  position: sticky;
-  top: var(--space-2);
+}
+
+@media (min-width: 1200px) {
+  .split {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .groups {
+    flex: 2 1 calc(var(--size-column) * 2);
+  }
+
+  .detail {
+    flex: 1 1 var(--size-column);
+    max-width: calc(var(--size-column) * 2);
+    position: sticky;
+    top: var(--space-2);
+  }
+}
+
+.viewControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular, normal);
 }
 
 .hint {

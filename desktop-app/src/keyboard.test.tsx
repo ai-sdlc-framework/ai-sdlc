@@ -152,7 +152,7 @@ describe('keyboard model', () => {
       beta: [decision('B-1', 'open', '2026-01-01T00:00:00Z')],
     });
     const el = await mount(s.store);
-    await vi.waitFor(() => expect(el.textContent).toContain('Waiting for you (3)'));
+    await vi.waitFor(() => expect(el.textContent).toContain('Waiting for you3'));
     const home = [...el.querySelectorAll('[aria-label="Waiting for you"] li')].map(
       (l) => l.textContent,
     );
@@ -197,7 +197,9 @@ describe('keyboard model', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     // A Cmd key still works inside the field.
     await press('1', { ctrlKey: true });
-    expect(el.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toBe('alpha');
+    expect(el.querySelector('[aria-pressed="true"]')?.getAttribute('aria-label')).toMatch(
+      /^alpha\b/,
+    );
   });
 
   it('opens the shortcut sheet with ? and lists every binding of the table', async () => {
@@ -296,21 +298,18 @@ describe('keyboard model', () => {
     await vi.waitFor(() => expect(el.querySelector('[aria-label="Menu of alpha"]')).not.toBeNull());
     await expandRail(el);
     const counts = el.querySelector('[data-testid="counts-alpha"]')!;
-    expect(counts.textContent).toContain('15 decisions');
-    expect(counts.textContent).toContain('2 sessions');
-    // Zero is Muted Ink with no status tint; a non-zero count is a link to its view.
-    expect(counts.textContent).toContain('0 failed');
+    // Dot-and-count chips: a zero count shows no chip, a count has its words for a screen reader.
+    expect(counts.textContent).toContain('15 waiting');
+    expect(counts.textContent).toContain('2 running');
+    expect(counts.textContent).not.toContain('failed');
     expect(counts.querySelectorAll('[data-status]')).toHaveLength(2);
-    await act(async () => (counts.querySelector('button') as HTMLElement).click());
-    expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Decisions');
-    await act(async () => (counts.querySelectorAll('button')[1] as HTMLElement).click());
-    expect(el.querySelector('[aria-current="page"]')?.textContent).toContain('Sessions');
+    expect(counts.querySelector('button')).toBeNull();
   });
 
   it('waits out the coalescing window before refreshing what waits', async () => {
     const s = stub([project('alpha'), project('beta')], { alpha: [decision('A', 'open')] });
     const el = await mount(s.store);
-    await vi.waitFor(() => expect(el.textContent).toContain('Waiting for you (2)'));
+    await vi.waitFor(() => expect(el.textContent).toContain('Waiting for you2'));
     const before = s.calls.length;
     s.emit('alpha', 'decisions');
     s.emit('alpha', 'decisions');

@@ -179,6 +179,8 @@ export interface BoardItem {
   /** The PR's state from the landing records; absent when it cannot be known. */
   prState?: BoardPrState;
   completedAt?: string;
+  /** When the item entered its state: queued or held since, claimed at, failed at. Never defaulted. */
+  since?: string;
 }
 
 /** The closed set of pull request states a board item can carry. */
@@ -272,6 +274,20 @@ function newestFirst(dir: string, suffixes: string[]): { taskId: string; file: s
   return rows;
 }
 
+/** `iso` when it parses as a date, else undefined. */
+function isoOf(iso: string | undefined): string | undefined {
+  return iso && Number.isFinite(Date.parse(iso)) ? iso : undefined;
+}
+
+/** A file's modification time as ISO; undefined when it cannot be read. */
+function mtimeIso(file: string): string | undefined {
+  try {
+    return new Date(statSync(file).mtimeMs).toISOString();
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The board's items by state, a page. Queued items carry why they are held and what they wait
  * on, inflight items their executor, done and failed items the verdict notes and PR URL. Done and
@@ -313,10 +329,12 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
           ? m.after.filter((x): x is string => typeof x === 'string')
           : [];
         const title = taskTitle(root, m);
+        const since = isoOf(strOf(m?.dispatchedAt));
         return {
           taskId: e.taskId,
           state: 'queued',
           ...(title ? { title } : {}),
+          ...(since ? { since } : {}),
           ...(held ? { held: true } : {}),
           ...(held && e.reason ? { heldReason: e.reason } : {}),
           ...(held && after.length > 0 ? { waitsOn: after } : {}),
@@ -331,9 +349,12 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
         const m = manifestOf('inflight', taskId);
         const title = taskTitle(root, m);
         const executor = strOf(m?.workerId);
+        // The claim stamps the manifest's mtime (dispatch/board.ts).
+        const claimed = mtimeIso(path.join(boardDir, 'inflight', `${taskId}.dispatch.json`));
         return {
           taskId,
           state: 'inflight',
+          ...(claimed ? { since: claimed } : {}),
           ...(title ? { title } : {}),
           ...(executor ? { executor } : {}),
           ...prFacts(taskId),
@@ -360,6 +381,7 @@ export function readBoardItems(target: ReadTarget, opts: BoardItemsOptions = {})
           ...(notes ? { notes } : {}),
           ...(prUrl ? { prUrl } : {}),
           ...(completedAt ? { completedAt } : {}),
+          ...(completedAt && state === 'failed' ? { since: completedAt } : {}),
           ...prFacts(taskId, prUrl),
         };
       });

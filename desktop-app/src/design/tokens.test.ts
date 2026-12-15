@@ -161,7 +161,10 @@ describe('no literal color, size or spacing outside tokens.css (AC1)', () => {
 
   for (const file of styleFiles) {
     it(`${relative(srcDir, file)} uses tokens only`, () => {
-      const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+      // A media query's width cannot be a custom property, so its condition is not a literal here.
+      const css = readFileSync(file, 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/@media[^{]*\{/g, '@media {');
       for (const [what, re] of LITERALS) {
         const m = re.exec(css);
         expect(m, `${what} in ${file}: ${m?.[0]}`).toBeNull();

@@ -158,6 +158,11 @@ const boardItem = z.object({
     .enum(['checks-running', 'checks-failing', 'checks-green', 'armed', 'merged'])
     .optional(),
   completedAt: z.string().optional(),
+  /**
+   * When the item entered its state (ISO): queued or held since, claimed at, or failed at. Absent
+   * when the board does not record it; never defaulted.
+   */
+  since: z.string().optional(),
 });
 
 /** The longest `falsifiedBy` text an evidence claim carries. */

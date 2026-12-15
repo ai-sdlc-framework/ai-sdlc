@@ -85,3 +85,18 @@
 .railFoot {
   margin-top: auto;
 }
+
+/* The line between the Waiting tile and the project tiles. */
+.divided {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.tile[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}

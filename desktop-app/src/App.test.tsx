@@ -54,14 +54,18 @@ describe('App', () => {
     await expandRail(el);
     await vi.waitFor(() =>
       expect(text(el.querySelector('[data-testid="counts-alpha"]') as HTMLElement)).toContain(
-        '1 decision, 1 session, 1 failed',
+        '1 waiting1 running1 failed',
       ),
     );
     fake.projects[0]!.decisions.push('open');
     await act(async () => {
       fake.emit('alpha', 'decisions');
     });
-    await vi.waitFor(() => expect(text(el)).toContain('2 decisions, 1 session, 1 failed'));
+    await vi.waitFor(() =>
+      expect(text(el.querySelector('[data-testid="counts-alpha"]') as HTMLElement)).toContain(
+        '2 waiting1 running1 failed',
+      ),
+    );
   });
 
   it('shows the eight menu entries of a selected project', async () => {
@@ -75,7 +79,15 @@ describe('App', () => {
       expect(el.querySelector('[aria-label="Projects"] li:nth-child(2) > button')).not.toBeNull(),
     );
     expect(el.querySelector('nav')).toBeNull();
-    expect(text(el)).toContain('(not available)');
+    // An unavailable project is not a way in: aria-disabled, no click, and it says so.
+    const beta = el.querySelector(
+      '[aria-label="Projects"] li:nth-child(3) > button',
+    ) as HTMLElement;
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(text(beta)).toContain('unavailable');
+    expect(text(el)).not.toContain('(not available)');
+    await act(async () => beta.click());
+    expect(el.querySelector('nav')).toBeNull();
     await act(async () => {
       (
         el.querySelector('[aria-label="Projects"] li:nth-child(2) > button') as HTMLButtonElement
@@ -123,7 +135,15 @@ describe('App', () => {
     const fake = new FakeService();
     const { el } = await mount(fake);
     await vi.waitFor(() => expect(text(el)).toContain('No project is registered'));
-    expect(text(el)).toContain('Connected to service 0.1.0');
+    expect(text(el)).toContain('Connected to the control service 0.1.0.');
+    // The contract version is in the tooltip.
+    expect(el.querySelector('[data-state="connected"]')?.getAttribute('title')).toMatch(
+      /^Contract \d+\.\d+\.\d+$/,
+    );
+    // The title bar offers the two ways in that the keys open.
+    const names = [...el.querySelectorAll('header button')].map((b) => b.textContent);
+    expect(names.some((n) => n?.startsWith('Go to anything'))).toBe(true);
+    expect(names.some((n) => n?.startsWith('Shortcuts'))).toBe(true);
   });
 
   it('shows the not-installed message naming the install command', async () => {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
 import { SLOW_AFTER_S } from '../design/components/States.js';
 import { LoadingState, StateBadge, statusOf } from '../design/index.js';
+import { HeaderSlotContext } from '../nav.js';
 import { applyZoom } from '../zoom.js';
 import { DecisionsView, openedAt, sourceParts } from './DecisionsView.js';
 import { IssuesView, prText } from './IssuesView.js';
@@ -267,7 +268,7 @@ describe('the board', () => {
     vi.setSystemTime(NOW);
     const s = boardApi({});
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(text(el)).toContain('Queued (0)'));
+    await vi.waitFor(() => expect(text(el)).toContain('Queued 0'));
     expect(names(el)).toEqual(['Queued', 'Held', 'In flight', 'Failed', 'Done recently']);
     expect(text(el.querySelector('section[aria-label="Done recently"]'))).toContain(
       'last 24 hours, up to 10',
@@ -291,7 +292,7 @@ describe('the board', () => {
       ],
     });
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(text(el)).toContain('Done recently (10)'));
+    await vi.waitFor(() => expect(text(el)).toContain('Done recently 10'));
     const done = el.querySelector('section[aria-label="Done recently"]')!;
     expect(done.querySelectorAll('li')).toHaveLength(10);
     expect(text(done)).not.toContain('H-25');
@@ -304,7 +305,7 @@ describe('the board', () => {
       ],
     });
     const el2 = await mount(<IssuesView api={s2.api} project={P} />);
-    await vi.waitFor(() => expect(text(el2)).toContain('Done recently (1)'));
+    await vi.waitFor(() => expect(text(el2)).toContain('Done recently 1'));
     expect(text(el2)).toContain('H-23');
     expect(text(el2)).not.toContain('H-25');
   });
@@ -333,7 +334,7 @@ describe('the board', () => {
       ],
     });
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(text(el)).toContain('In flight (3)'));
+    await vi.waitFor(() => expect(text(el)).toContain('In flight 3'));
     const prOf = (id: string) =>
       text(
         [...el.querySelectorAll('li')]
@@ -356,12 +357,94 @@ describe('the board', () => {
   it('opens the detail of a selected row on the right', async () => {
     const s = boardApi({ failed: [{ taskId: 'X-1', state: 'failed', notes: 'tests red' }] });
     const el = await mount(<IssuesView api={s.api} project={P} />);
-    await vi.waitFor(() => expect(text(el)).toContain('Failed (1)'));
-    expect(text(el)).toContain('Select a task');
+    await vi.waitFor(() => expect(text(el)).toContain('Failed 1'));
+    expect(text(el)).toContain(
+      'Select an item. A failed or held item opens its verdict, escalation, log tail and session.',
+    );
     await act(async () =>
       [...el.querySelectorAll('button')].find((b) => text(b).includes('X-1'))!.click(),
     );
     expect(text(el.querySelector('aside'))).toContain('notes: tests red');
+  });
+
+  it('shows an age on every row that has a time, from since or completedAt (AISDLC-1615)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const s = boardApi({
+      queued: [
+        { taskId: 'Q-1', state: 'queued', since: hoursAgo(5) },
+        { taskId: 'Q-2', state: 'queued' },
+      ],
+      inflight: [{ taskId: 'F-1', state: 'inflight', since: hoursAgo(1) }],
+      failed: [{ taskId: 'X-1', state: 'failed', since: hoursAgo(3), completedAt: hoursAgo(3) }],
+      done: [{ taskId: 'D-1', state: 'done', completedAt: hoursAgo(2) }],
+    });
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('Queued 2'));
+    const ageOfRow = (id: string) =>
+      text(
+        [...el.querySelectorAll('li')]
+          .find((li) => text(li).includes(id))!
+          .querySelector('button > span:last-child'),
+      );
+    expect(ageOfRow('Q-1')).toContain('5h');
+    expect(ageOfRow('F-1')).toContain('1h');
+    expect(ageOfRow('X-1')).toContain('3h');
+    expect(ageOfRow('D-1')).toContain('2h');
+    // Never defaulted: a row the board gives no time for shows none.
+    expect(ageOfRow('Q-2')).toBe('no PR');
+  });
+
+  it('names a group and its count as the mockup does, not as a card title with a bracket', async () => {
+    const s = boardApi({ queued: [{ taskId: 'Q-1', state: 'queued' }] });
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('Queued 1'));
+    const heading = el.querySelector('section[aria-label="Queued"] h3')!;
+    expect(text(heading)).toBe('Queued 1');
+    expect(heading.querySelector('span')?.textContent).toBe('1');
+    expect(text(el)).not.toContain('Queued (');
+  });
+
+  it('draws a held PR as a held badge, a title, a PR chip and an age', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    const s = createStubApi({
+      'hierarchy.boardItems': () => ({ items: [], cursor: null, total: 0 }),
+      'hierarchy.heldPrs': () => ({
+        items: [
+          {
+            pr: 77,
+            state: 'open',
+            holdUntil: '2026-12-20',
+            updatedAt: hoursAgo(4),
+            source: 'landing-record',
+          },
+        ],
+        cursor: null,
+        total: 1,
+      }),
+    });
+    const el = await mount(<IssuesView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('Pull request #77'));
+    const row = el.querySelector('section[aria-label="Held"] li button')!;
+    expect(row.querySelector('[data-status="held"]')?.textContent).toBe('held');
+    expect(text(row.querySelector('span:nth-of-type(2)'))).toContain('Pull request #77 (open)');
+    expect(text(row)).toContain('#77');
+    expect(text(row)).toContain('4h');
+  });
+
+  it('puts the view controls in the heading slot and the board first beneath it', async () => {
+    const s = boardApi({});
+    const el = await mount(
+      <HeaderSlotContext.Provider value={document.body}>
+        <IssuesView api={s.api} project={P} />
+      </HeaderSlotContext.Provider>,
+    );
+    await vi.waitFor(() => expect(text(el)).toContain('Queued 0'));
+    // The controls moved out of the view: the first thing in it is the first group.
+    expect(el.querySelector('[aria-label="Issues view"]')).toBeNull();
+    expect(document.body.querySelector('[aria-label="Issues view"]')).not.toBeNull();
+    expect(el.querySelector('section')?.getAttribute('aria-label')).toBe('Queued');
   });
 });
 

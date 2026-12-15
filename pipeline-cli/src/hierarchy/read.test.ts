@@ -386,6 +386,33 @@ describe('board items carry the PR number and state (AISDLC-1609)', () => {
   });
 });
 
+describe('board items carry since where the board records it (AISDLC-1615)', () => {
+  const put = (sub: string, name: string, body: unknown) => {
+    mkdirSync(path.join(board, sub), { recursive: true });
+    writeFileSync(path.join(board, sub, name), JSON.stringify(body));
+  };
+
+  it('reports queued-at, claimed-at and failed-at, and omits it when not recorded', () => {
+    put('queue', 'T-1.dispatch.json', { taskId: 'T-1', dispatchedAt: '2026-12-01T10:00:00.000Z' });
+    put('queue', 'T-2.dispatch.json', { taskId: 'T-2', dispatchedAt: 'not a date' });
+    put('queue', 'T-3.dispatch.json', { taskId: 'T-3' });
+    put('inflight', 'T-4.dispatch.json', { workerId: 'w' });
+    put('failed', 'T-5.verdict.json', { completedAt: '2026-12-02T10:00:00.000Z' });
+    put('failed', 'T-6.verdict.json', { outcome: 'x' });
+    put('done', 'T-7.verdict.json', { completedAt: '2026-12-03T10:00:00.000Z' });
+    const { items } = readBoardItems(target);
+    const of = (id: string) => items.find((i) => i.taskId === id)!;
+    expect(of('T-1').since).toBe('2026-12-01T10:00:00.000Z');
+    expect(of('T-2')).not.toHaveProperty('since');
+    expect(of('T-3')).not.toHaveProperty('since');
+    expect(Date.parse(of('T-4').since!)).not.toBeNaN();
+    expect(of('T-5').since).toBe('2026-12-02T10:00:00.000Z');
+    expect(of('T-6')).not.toHaveProperty('since');
+    expect(of('T-7')).not.toHaveProperty('since');
+    expect(of('T-7').completedAt).toBe('2026-12-03T10:00:00.000Z');
+  });
+});
+
 describe('package subpath (AC1)', () => {
   it('maps ./hierarchy to the seam module (reads and writes); the read module exports the six read calls', async () => {
     const pkg = JSON.parse(
