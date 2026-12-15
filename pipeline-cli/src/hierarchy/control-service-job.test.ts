@@ -132,7 +132,106 @@ describe('service install without the package (AC6)', () => {
 
   it('resolves nothing in a tree where the package is absent', () => {
     // pipeline-cli has no dependency on the service; resolution is by lookup only.
-    expect(() => resolveControlServiceMain()).not.toThrow();
+    expect(
+      resolveControlServiceMain(root, () => {
+        throw new Error('MODULE_NOT_FOUND');
+      }),
+    ).toBeUndefined();
+  });
+});
+
+const missing = (): string => {
+  throw new Error('MODULE_NOT_FOUND');
+};
+const mkSibling = (name: string, built: boolean): string => {
+  const sib = path.join(root, 'checkout', 'control-service');
+  mkdirSync(path.join(sib, 'dist'), { recursive: true });
+  writeFileSync(path.join(sib, 'package.json'), JSON.stringify({ name }));
+  if (built) writeFileSync(path.join(sib, 'dist', 'main.js'), '');
+  return sib;
+};
+const startIn = (): string => {
+  const d = path.join(root, 'checkout', 'pipeline-cli', 'src');
+  mkdirSync(d, { recursive: true });
+  return d;
+};
+
+describe('resolveControlServiceMain (AISDLC-1623)', () => {
+  it('prefers the resolvable package', () => {
+    mkSibling('@ai-sdlc/control-service', true);
+    expect(resolveControlServiceMain(startIn(), () => '/pkg/dist/index.js')).toBe(
+      path.join('/pkg/dist', 'main.js'),
+    );
+  });
+
+  it('falls back to the checkout sibling', () => {
+    const sib = mkSibling('@ai-sdlc/control-service', true);
+    expect(resolveControlServiceMain(startIn(), missing)).toBe(path.join(sib, 'dist', 'main.js'));
+  });
+
+  it('ignores a sibling with another package name', () => {
+    mkSibling('something-else', true);
+    expect(resolveControlServiceMain(startIn(), missing)).toBeUndefined();
+  });
+
+  it('names the build command for an unbuilt sibling and writes nothing', async () => {
+    mkSibling('@ai-sdlc/control-service', false);
+    expect(() => resolveControlServiceMain(startIn(), missing)).toThrow(
+      'pnpm --filter @ai-sdlc/control-service build',
+    );
+    const err: string[] = [];
+    const orig = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((s: string) => (err.push(String(s)), true)) as never;
+    try {
+      const code = await runHierarchyCli(['service', 'install'], mkDeps(), {
+        service: {
+          platform: 'darwin',
+          resolveMain: () => resolveControlServiceMain(startIn(), missing),
+        },
+      });
+      expect(code).toBe(1);
+    } finally {
+      process.stderr.write = orig;
+    }
+    expect(err.join('')).toContain('pnpm --filter @ai-sdlc/control-service build');
+    expect(existsSync(plist())).toBe(false);
+    expect(existsSync(registry())).toBe(false);
+  });
+});
+
+describe('service install registers the project (AISDLC-1623)', () => {
+  const install = (cwdRoot: string | undefined): Promise<number> => {
+    const deps = mkDeps();
+    deps.run = ((cmd: string, args: string[]) => {
+      calls.push([cmd, ...args]);
+      const git = cmd === 'git';
+      return {
+        status: git && !cwdRoot ? 128 : 0,
+        stdout: git ? `${cwdRoot ?? ''}\n` : '',
+        stderr: '',
+      };
+    }) as never;
+    return runHierarchyCli(['service', 'install'], deps, {
+      service: { platform: 'darwin', resolveMain: found },
+    });
+  };
+
+  it('registers the root once', async () => {
+    expect(await install(root)).toBe(0);
+    expect(readFileSync(registry(), 'utf8')).toContain(root);
+    expect(logs).toContain(`registered ${root}`);
+    expect(await install(root)).toBe(0);
+    expect(logs).toContain(`${root} already registered`);
+  });
+
+  it('registers nothing outside a project', async () => {
+    expect(await install(undefined)).toBe(0);
+    expect(existsSync(registry())).toBe(false);
+    expect(logs.join('\n')).toContain('add one later');
+    const bare = path.join(root, 'bare');
+    mkdirSync(bare);
+    expect(await install(bare)).toBe(0);
+    expect(existsSync(registry())).toBe(false);
   });
 });
 
