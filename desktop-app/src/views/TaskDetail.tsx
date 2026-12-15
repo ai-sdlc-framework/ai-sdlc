@@ -277,7 +277,9 @@ export function TaskDetail({
         ),
       )}
       {task.sectionsTruncated && <p className={styles.short}>The text is cut to its size limit.</p>}
-      {drill && <DrillDown api={api} project={project} taskId={task.id} held={drill.held} />}
+      {drill && (
+        <DrillDown key={task.id} api={api} project={project} taskId={task.id} held={drill.held} />
+      )}
     </article>
   );
 }

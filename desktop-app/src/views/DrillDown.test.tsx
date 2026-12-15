@@ -173,6 +173,41 @@ describe('drill-down from a failed or held item (AISDLC-1568)', () => {
     expect(el.querySelector('[aria-label="Drill-down"]')).toBeNull();
   });
 
+  it('does not carry a shown log tail over to the next selected item', async () => {
+    const s = createStubApi({
+      'hierarchy.boardItems': (p) =>
+        page(
+          p.state === 'failed'
+            ? [
+                { taskId: 'T-8', state: 'failed' },
+                { taskId: 'T-9', state: 'failed' },
+              ]
+            : [],
+        ),
+      'hierarchy.heldPrs': () => page([]),
+      'backlog.show': (p) => ({ task: task(String(p.taskId)) }),
+      'hierarchy.logTail': (p) => ({
+        ok: true,
+        taskId: p.taskId,
+        lines: [`log of ${String(p.taskId)}`],
+        truncated: false,
+      }),
+      'hierarchy.roster': () => page([]),
+    });
+    const el = await mount(<IssuesView api={s.api} project="p" focusId={null} />);
+    await settle();
+    await select(el, 'T-8');
+    const show = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Show log tail');
+    await act(async () => show!.click());
+    await settle();
+    expect(el.textContent).toContain('log of T-8');
+    await select(el, 'T-9');
+    expect(el.textContent).not.toContain('log of T-8');
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Show log tail')).toBe(
+      true,
+    );
+  });
+
   it('shows a failed load and a refused log tail in words', async () => {
     const s = createStubApi({
       'hierarchy.boardItems': (p) =>
