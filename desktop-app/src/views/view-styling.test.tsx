@@ -128,7 +128,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     expect(
       el.querySelector('[data-testid="counts-ai-sdlc"] [data-status="waiting"]'),
     ).not.toBeNull();
-    expect(el.textContent).toContain('(not available)');
+    expect(el.textContent).toContain('unavailable');
     await click(buttonNamed(el, 'Settings'));
     await vi.waitFor(() => expect(el.textContent).toContain('allowMerge'));
   });

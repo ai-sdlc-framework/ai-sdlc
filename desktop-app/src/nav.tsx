@@ -1,4 +1,5 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { MenuEntry } from './menu.js';
 import { keyLabel, bindingById } from './keys/bindings.js';
 import styles from './nav.module.css';
@@ -64,3 +65,38 @@ export interface WaitingNav {
 }
 
 export const WaitingContext = createContext<WaitingNav>({ ids: [], next: () => {} });
+
+/** What a split view needs to put the back link at the top of its detail column. */
+export interface BackSlot {
+  step: BackStep | null;
+  onBack: () => void;
+  /** A detail column tells the frame it shows the link, so the frame does not show it too. */
+  claim: (on: boolean) => void;
+}
+
+export const BackContext = createContext<BackSlot | null>(null);
+
+/** The back link inside a detail column; the frame shows it above the view when no column does. */
+export function DetailBack() {
+  const slot = useContext(BackContext);
+  const claim = slot?.claim;
+  useLayoutEffect(() => {
+    claim?.(true);
+    return () => claim?.(false);
+  }, [claim]);
+  if (!slot?.step) return null;
+  return <BackLink step={slot.step} onBack={slot.onBack} />;
+}
+
+/**
+ * The end of the view heading: `undefined` outside a frame (the controls render in place), `null`
+ * until the frame has mounted the slot.
+ */
+export const HeaderSlotContext = createContext<HTMLElement | null | undefined>(undefined);
+
+/** Controls of a view, drawn at the right of its heading. */
+export function HeaderActions({ children }: { children: ReactNode }) {
+  const slot = useContext(HeaderSlotContext);
+  if (slot === undefined) return <>{children}</>;
+  return slot ? createPortal(children, slot) : null;
+}

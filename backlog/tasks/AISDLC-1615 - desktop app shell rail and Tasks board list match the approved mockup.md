@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1615
 title: 'fix(desktop-app): the shell, the projects rail and the Tasks board list match the approved mockup'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:

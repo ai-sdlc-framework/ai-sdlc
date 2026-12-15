@@ -126,7 +126,7 @@ describe('the count of a project equals its entries in the notices list (AC7)', 
     document.body.append(el);
     root = createRoot(el);
     await act(async () => root!.render(<App store={store} />));
-    await vi.waitFor(() => expect(el.textContent).toContain('Waiting for you (6)'));
+    await vi.waitFor(() => expect(el.textContent).toContain('Waiting for you6'));
     const rows = [...el.querySelectorAll('[aria-label="Waiting for you"] li')].map(
       (l) => l.textContent ?? '',
     );

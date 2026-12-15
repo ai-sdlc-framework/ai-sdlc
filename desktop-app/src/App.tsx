@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AppShell,
   Button,
@@ -8,7 +8,6 @@ import {
   ErrorState,
   MenuColumn,
   MenuItem,
-  RowMeta,
   Sidebar,
   SidebarHeading,
   StatusBadge,
@@ -19,6 +18,7 @@ import { heldPrFocusId } from './home/notices.js';
 import { useWaiting, type WaitingItem } from './home/waiting.js';
 import {
   ariaKeys,
+  bindingById,
   keepsSingleKeys,
   yieldsToScrollRegion,
   keyLabel,
@@ -33,7 +33,9 @@ import { PALETTE_EVENT, type Target } from './keys/targets.js';
 import { ShortcutSheet } from './keys/ShortcutSheet.js';
 import { MENU_ENTRIES, type MenuEntry } from './menu.js';
 import {
+  BackContext,
   BackLink,
+  HeaderSlotContext,
   NavContext,
   WaitingContext,
   backStepFor,
@@ -44,28 +46,19 @@ import { ProjectRail } from './Rail.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
 import { ProjectView } from './views/index.js';
 import { ZOOM_EVENT, hasNativeMenu, zoomBy, type ZoomStep } from './zoom.js';
+import { cx } from './design/components/cx.js';
 import styles from './App.module.css';
 import navStyles from './nav.module.css';
 
-function Count(props: {
-  n: number;
-  noun: string;
-  status: 'waiting' | 'running' | 'failed';
-  onOpen: () => void;
-}) {
-  // A zero count is not work to do: Muted Ink, no status color.
-  if (props.n === 0)
-    return (
-      <RowMeta>
-        {props.n} {props.noun}
-      </RowMeta>
-    );
+/** One count of a project row: a status dot and the number, with the words for a screen reader. */
+function Chip(props: { n: number; word: string; status: 'waiting' | 'running' | 'failed' }) {
+  if (props.n === 0) return null;
   return (
-    <button type="button" data-nav className={styles.count} onClick={props.onOpen}>
-      <StatusBadge status={props.status}>
-        {props.n} {props.noun}
-      </StatusBadge>
-    </button>
+    <span className={styles.chip} title={props.word}>
+      <span className={styles.chipDot} data-status={props.status} aria-hidden="true" />
+      {props.n}
+      <span className="visually-hidden"> {props.word}</span>
+    </span>
   );
 }
 
@@ -87,60 +80,49 @@ function ProjectList(props: {
           selected={props.selected === null}
           onClick={props.onHome}
         >
-          Waiting for you ({props.waiting})
+          <span className={styles.rowLine}>
+            <span className={styles.grow}>Waiting for you</span>
+            {props.waiting > 0 ? (
+              <StatusBadge status="waiting">{props.waiting}</StatusBadge>
+            ) : (
+              <span className={styles.chip}>0</span>
+            )}
+          </span>
         </MenuItem>
       </li>
       {props.projects.map((p, i) => {
         const key = projectBinding(i);
+        const c = p.counts;
         return (
           <li key={p.id}>
             <MenuItem
               semantics="pressed"
               data-nav
               selected={props.selected === p.id}
-              hint={key && keyLabel(key)}
-              aria-keyshortcuts={key && ariaKeys(key)}
-              tooltip={p.id}
-              onClick={() => props.onSelect(p.id)}
+              aria-disabled={p.available ? undefined : true}
+              aria-keyshortcuts={p.available && key ? ariaKeys(key) : undefined}
+              tooltip={p.available ? p.id : `${p.id}: the project folder no longer exists`}
+              onClick={p.available ? () => props.onSelect(p.id) : undefined}
             >
-              <strong className={styles.projectId}>{p.id}</strong>
-              {!p.available && <em> (not available)</em>}
-            </MenuItem>
-            {p.counts && (
-              <span className={styles.counts} data-testid={`counts-${p.id}`}>
-                <Count
-                  n={p.counts.waiting}
-                  noun={p.counts.waiting === 1 ? 'decision' : 'decisions'}
-                  status="waiting"
-                  onOpen={() => props.onSelect(p.id, 'Decisions')}
-                />
-                <span className="visually-hidden">, </span>
-                <Count
-                  n={p.counts.running}
-                  noun={p.counts.running === 1 ? 'session' : 'sessions'}
-                  status="running"
-                  onOpen={() => props.onSelect(p.id, 'Sessions')}
-                />
-                <span className="visually-hidden">, </span>
-                <Count
-                  n={p.counts.failed}
-                  noun="failed"
-                  status="failed"
-                  onOpen={() => props.onSelect(p.id, 'Tasks')}
-                />
-                {p.counts.notices !== undefined && (
-                  <>
-                    <span className="visually-hidden">, </span>
-                    <Count
-                      n={p.counts.notices}
-                      noun="for you"
-                      status="waiting"
-                      onOpen={props.onHome}
-                    />
-                  </>
+              <span className={styles.rowLine}>
+                <strong className={cx(styles.projectId, styles.grow)}>{p.id}</strong>
+                {!p.available ? (
+                  <span className={styles.chip}>unavailable</span>
+                ) : (
+                  c && (
+                    <span className={styles.counts} data-testid={`counts-${p.id}`}>
+                      <Chip n={c.waiting} word="waiting" status="waiting" />
+                      <Chip n={c.running} word="running" status="running" />
+                      <Chip n={c.failed} word="failed" status="failed" />
+                      {c.notices !== undefined && (
+                        <Chip n={c.notices} word="for you" status="waiting" />
+                      )}
+                    </span>
+                  )
                 )}
+                {p.available && key && <span className={styles.key}>{keyLabel(key)}</span>}
               </span>
-            )}
+            </MenuItem>
           </li>
         );
       })}
@@ -159,48 +141,59 @@ function Frame(props: {
   onEntry: (e: MenuEntry) => void;
 }) {
   const { entry } = props;
+  const [slotted, setSlotted] = useState(false);
+  const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
+  const backSlot = useMemo(
+    () => ({ step: props.back, onBack: props.onBack, claim: setSlotted }),
+    [props.back, props.onBack],
+  );
   return (
-    <>
-      <MenuColumn aria-label={`Menu of ${props.project.id}`} data-pane="menu" tabIndex={-1}>
-        <SidebarHeading>{props.project.id}</SidebarHeading>
-        <ul className={styles.menu}>
-          {MENU_ENTRIES.map((e, i) => {
-            const key = viewBinding(i);
-            return (
-              <li key={e}>
-                <MenuItem
-                  data-nav
-                  selected={e === entry}
-                  hint={keyLabel(key)}
-                  aria-keyshortcuts={ariaKeys(key)}
-                  tooltip={e}
-                  onClick={() => props.onEntry(e)}
-                >
-                  {e}
-                </MenuItem>
-              </li>
-            );
-          })}
-        </ul>
-      </MenuColumn>
-      <ContentPane aria-label={entry} id="content" data-pane="list">
-        {props.back && <BackLink step={props.back} onBack={props.onBack} />}
-        <h2 className={styles.heading}>{entry}</h2>
-        {props.project.available ? (
-          <ProjectView
-            key={`${entry}-${props.openNonce}`}
-            entry={entry}
-            api={props.api}
-            project={props.project.id}
-            focusId={props.focusId}
-          />
-        ) : (
-          <ErrorState role="status">
-            This project is not available: its folder no longer exists.
-          </ErrorState>
-        )}
-      </ContentPane>
-    </>
+    <BackContext.Provider value={backSlot}>
+      <HeaderSlotContext.Provider value={headSlot}>
+        <MenuColumn aria-label={`Menu of ${props.project.id}`} data-pane="menu" tabIndex={-1}>
+          <SidebarHeading>{props.project.id}</SidebarHeading>
+          <ul className={styles.menu}>
+            {MENU_ENTRIES.map((e, i) => {
+              const key = viewBinding(i);
+              return (
+                <li key={e}>
+                  <MenuItem
+                    data-nav
+                    selected={e === entry}
+                    hint={keyLabel(key)}
+                    aria-keyshortcuts={ariaKeys(key)}
+                    tooltip={e}
+                    onClick={() => props.onEntry(e)}
+                  >
+                    {e}
+                  </MenuItem>
+                </li>
+              );
+            })}
+          </ul>
+        </MenuColumn>
+        <ContentPane aria-label={entry} id="content" data-pane="list">
+          {props.back && !slotted && <BackLink step={props.back} onBack={props.onBack} />}
+          <div className={styles.headingRow}>
+            <h2 className={styles.heading}>{entry}</h2>
+            <div ref={setHeadSlot} className={styles.headingActions} />
+          </div>
+          {props.project.available ? (
+            <ProjectView
+              key={`${entry}-${props.openNonce}`}
+              entry={entry}
+              api={props.api}
+              project={props.project.id}
+              focusId={props.focusId}
+            />
+          ) : (
+            <ErrorState role="status">
+              This project is not available: its folder no longer exists.
+            </ErrorState>
+          )}
+        </ContentPane>
+      </HeaderSlotContext.Provider>
+    </BackContext.Provider>
   );
 }
 
@@ -433,7 +426,25 @@ export function App({
       />
       <AppShell
         title="AI-SDLC"
-        actions={<ThemeMenu />}
+        actions={
+          <>
+            <Button
+              variant="ghost"
+              aria-keyshortcuts={ariaKeys(bindingById('palette'))}
+              onClick={() => runRef.current({ kind: 'palette' })}
+            >
+              Go to anything <kbd>{keyLabel(bindingById('palette'))}</kbd>
+            </Button>
+            <Button
+              variant="ghost"
+              aria-keyshortcuts={ariaKeys(bindingById('help'))}
+              onClick={() => runRef.current({ kind: 'help' })}
+            >
+              Shortcuts <kbd>{keyLabel(bindingById('help'))}</kbd>
+            </Button>
+            <ThemeMenu />
+          </>
+        }
         status={
           <>
             {status.kind === 'connecting' && (
@@ -447,8 +458,8 @@ export function App({
               <ConnectionStatus state="problem">{status.message}</ConnectionStatus>
             )}
             {status.kind === 'connected' && (
-              <ConnectionStatus state="connected">
-                Connected to service {status.serviceVersion} (contract {status.contractVersion}).
+              <ConnectionStatus state="connected" title={`Contract ${status.contractVersion}`}>
+                Connected to the control service {status.serviceVersion}.
               </ConnectionStatus>
             )}
           </>

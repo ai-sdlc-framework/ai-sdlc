@@ -1,14 +1,10 @@
 import { Button } from './design/index.js';
-import { ariaKeys, bindingById, keyLabel } from './keys/bindings.js';
+import { ariaKeys, bindingById, keyLabel, projectBinding } from './keys/bindings.js';
 import type { ProjectRow } from './service.js';
 import styles from './nav.module.css';
 
-/** The two letters of a project's tile. */
-export const tileLetters = (id: string): string => {
-  const words = id.split(/[^A-Za-z0-9]+/).filter(Boolean);
-  const letters = words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? id).slice(0, 2);
-  return letters.toUpperCase();
-};
+/** The two letters of a project's tile: the first two characters of its id, upper-cased. */
+export const tileLetters = (id: string): string => id.slice(0, 2).toUpperCase();
 
 /** The most urgent state of a project, for its dot: failed, then waiting, then running. */
 export const dotOf = (p: ProjectRow): 'failed' | 'waiting' | 'running' | 'none' => {
@@ -20,9 +16,21 @@ export const dotOf = (p: ProjectRow): 'failed' | 'waiting' | 'running' | 'none' 
   return 'none';
 };
 
+/** The tile's tooltip: id, its key, and what waits and failed. An unavailable project says so. */
+export const tileTip = (p: ProjectRow, index: number): string => {
+  if (!p.available) return `${p.id}: unavailable`;
+  const key = projectBinding(index);
+  const c = p.counts;
+  return [
+    key ? `${p.id} (${keyLabel(key)})` : p.id,
+    ...(c && c.waiting > 0 ? [`${c.waiting} waiting`] : []),
+    ...(c && c.failed > 0 ? [`${c.failed} failed`] : []),
+  ].join(', ');
+};
+
 /**
  * Inside a project the projects list collapses to this rail (AISDLC-1607): a Waiting tile with its
- * count, then a two-letter tile per project with a status dot. `»` shows the names.
+ * count, a divider, then a two-letter tile per project with a status dot. `»` shows the names.
  */
 export function ProjectRail(props: {
   projects: ProjectRow[];
@@ -35,7 +43,7 @@ export function ProjectRail(props: {
   const toggle = bindingById('rail');
   return (
     <ul aria-label="Projects" className={styles.rail}>
-      <li>
+      <li className={styles.divided} data-testid="rail-divider">
         <button
           type="button"
           data-nav
@@ -47,22 +55,26 @@ export function ProjectRail(props: {
           {props.waiting}
         </button>
       </li>
-      {props.projects.map((p) => (
-        <li key={p.id}>
-          <button
-            type="button"
-            data-nav
-            className={styles.tile}
-            aria-pressed={props.selected === p.id}
-            aria-label={p.id}
-            title={p.id}
-            onClick={() => props.onSelect(p.id)}
-          >
-            {tileLetters(p.id)}
-            <span className={styles.dot} data-status={dotOf(p)} aria-hidden="true" />
-          </button>
-        </li>
-      ))}
+      {props.projects.map((p, i) => {
+        const tip = tileTip(p, i);
+        return (
+          <li key={p.id}>
+            <button
+              type="button"
+              data-nav
+              className={styles.tile}
+              aria-pressed={props.selected === p.id}
+              aria-disabled={p.available ? undefined : true}
+              aria-label={tip}
+              title={tip}
+              onClick={p.available ? () => props.onSelect(p.id) : undefined}
+            >
+              {tileLetters(p.id)}
+              <span className={styles.dot} data-status={dotOf(p)} aria-hidden="true" />
+            </button>
+          </li>
+        );
+      })}
       <li className={styles.railFoot}>
         <Button
           variant="ghost"

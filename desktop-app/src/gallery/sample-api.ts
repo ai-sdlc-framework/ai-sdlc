@@ -246,11 +246,17 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
     const hoursAgo = (h: number) => new Date(now().getTime() - h * 3600_000).toISOString();
     const board: Record<string, unknown[]> = {
       queued: [
-        { taskId: 'AISDLC-1565', state: 'queued', title: 'Write actions for the desktop app' },
+        {
+          taskId: 'AISDLC-1565',
+          state: 'queued',
+          title: 'Write actions for the desktop app',
+          since: hoursAgo(30),
+        },
         {
           taskId: 'AISDLC-1566',
           state: 'queued',
           title: 'Show the run history for a task beside its pull request',
+          since: hoursAgo(28),
           held: true,
           heldReason: 'waiting on AISDLC-1565',
           waitsOn: ['AISDLC-1565'],
@@ -262,6 +268,7 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
           state: 'inflight',
           title: 'A design system for the desktop app',
           executor: 'executor-1',
+          since: hoursAgo(2),
           prNumber: 3560,
           prState: 'checks-running',
         },
@@ -271,8 +278,14 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
           title: 'Notices that say what happened and what to do next',
           prNumber: 3561,
           prState: 'armed',
+          since: hoursAgo(5),
         },
-        { taskId: 'AISDLC-1602', state: 'inflight', title: 'Keyboard map for every view' },
+        {
+          taskId: 'AISDLC-1602',
+          state: 'inflight',
+          title: 'Keyboard map for every view',
+          since: hoursAgo(1),
+        },
       ],
       done: [
         {
@@ -295,13 +308,22 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
           prNumber: 3550,
           prState: 'checks-failing',
           completedAt: hoursAgo(6),
+          since: hoursAgo(6),
         },
       ],
     };
     return page(board[p.state as string] ?? []);
   },
   'hierarchy.heldPrs': () =>
-    page([{ pr: 3554, state: 'open', holdUntil: 'tomorrow', source: 'landing-record' }]),
+    page([
+      {
+        pr: 3554,
+        state: 'open',
+        holdUntil: 'tomorrow',
+        updatedAt: new Date(now().getTime() - 4 * 3600_000).toISOString(),
+        source: 'landing-record',
+      },
+    ]),
   'backlog.list': () => ({
     items: [
       task('AISDLC-1565', 'To Do', 'Write actions', 'high'),

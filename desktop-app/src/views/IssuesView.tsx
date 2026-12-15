@@ -16,6 +16,7 @@ import {
 import { ageOf } from '../age.js';
 import { now as clock } from '../clock.js';
 import { heldPrFocusId } from '../home/notices.js';
+import { DetailBack, HeaderActions } from '../nav.js';
 import { cx } from '../design/components/cx.js';
 import styles from './Board.module.css';
 import { HeldPrDetail } from './DrillDown.js';
@@ -87,7 +88,7 @@ function ItemRow({
   onSelect: () => void;
 }) {
   const badge = BADGES[group];
-  const age = ageOf(item.completedAt);
+  const age = ageOf(item.since ?? item.completedAt);
   return (
     <ListRow selected={selected}>
       <button
@@ -153,7 +154,13 @@ function Board({ api, project, focusId }: ViewProps) {
           hint?: string;
           count: number;
           items: Item[];
-          extra?: { key: string; text: string; onSelect: () => void }[];
+          extra?: {
+            key: string;
+            pr: number;
+            title: string;
+            age: string | null;
+            onSelect: () => void;
+          }[];
         }[] = [
           {
             group: 'queued',
@@ -168,7 +175,9 @@ function Board({ api, project, focusId }: ViewProps) {
             items: heldItems,
             extra: heldPrs.items.map((h) => ({
               key: heldPrFocusId(h.pr),
-              text: `PR #${h.pr} (${h.state}), held until ${h.holdUntil}`,
+              pr: h.pr,
+              title: `Pull request #${h.pr} (${h.state}), held until ${h.holdUntil}`,
+              age: ageOf(h.updatedAt),
               onSelect: () => setSelected(heldPrFocusId(h.pr)),
             })),
           },
@@ -210,7 +219,8 @@ function Board({ api, project, focusId }: ViewProps) {
                   aria-label={g.name}
                   title={
                     <>
-                      {g.name} ({g.count}){g.hint && <span className={styles.hint}>{g.hint}</span>}
+                      {g.name} <span className={styles.count}>{g.count}</span>
+                      {g.hint && <span className={styles.hint}>{g.hint}</span>}
                     </>
                   }
                 >
@@ -236,7 +246,10 @@ function Board({ api, project, focusId }: ViewProps) {
                             aria-pressed={t.key === selected}
                             onClick={t.onSelect}
                           >
-                            {t.text}
+                            <StatusBadge status="held">held</StatusBadge>
+                            <span className={styles.title}>{t.title}</span>
+                            <span className={styles.pr}>#{t.pr}</span>
+                            {t.age && <span className={styles.age}>{t.age}</span>}
                           </button>
                         </ListRow>
                       ))}
@@ -246,6 +259,7 @@ function Board({ api, project, focusId }: ViewProps) {
               ))}
             </div>
             <aside className={styles.detail} aria-label="Detail">
+              <DetailBack />
               {heldPr ? (
                 <Card title={`PR #${heldPr.pr}`}>
                   <HeldPrDetail pr={heldPr} />
@@ -257,14 +271,17 @@ function Board({ api, project, focusId }: ViewProps) {
                     project={project}
                     taskId={selected}
                     state={current ? BADGES[groupOf(current)].word : undefined}
-                    age={current ? ageOf(current.completedAt) : null}
+                    age={current ? ageOf(current.since ?? current.completedAt) : null}
                     pr={current ? prText(current) : 'no PR'}
                     drill={drillOf()}
                   />
                   {current && <SafeText text={detailText(current) || 'No further detail.'} />}
                 </Card>
               ) : (
-                <EmptyState>Select a task to see its detail.</EmptyState>
+                <EmptyState>
+                  Select an item. A failed or held item opens its verdict, escalation, log tail and
+                  session.
+                </EmptyState>
               )}
             </aside>
           </div>
@@ -325,32 +342,32 @@ export function IssuesView(props: ViewProps) {
   const [state, setState] = useState<'open' | 'completed'>('open');
   return (
     <div>
-      <ButtonGroup label="Issues view">
-        {(['board', 'tasks'] as const).map((t) => (
-          <Button key={t} variant="ghost" aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === 'board' ? 'Board' : 'Backlog tasks by state'}
-          </Button>
-        ))}
-      </ButtonGroup>
-      {tab === 'board' ? (
-        <Board {...props} />
-      ) : (
-        <>
-          <ButtonGroup label="Task state">
-            {(['open', 'completed'] as const).map((s) => (
-              <Button
-                key={s}
-                variant="ghost"
-                aria-pressed={state === s}
-                onClick={() => setState(s)}
-              >
-                {s}
+      <HeaderActions>
+        <div className={styles.viewControls}>
+          <ButtonGroup label="Issues view">
+            {(['board', 'tasks'] as const).map((t) => (
+              <Button key={t} variant="ghost" aria-pressed={tab === t} onClick={() => setTab(t)}>
+                {t === 'board' ? 'Board' : 'Backlog tasks by state'}
               </Button>
             ))}
           </ButtonGroup>
-          <Tasks key={state} {...props} state={state} />
-        </>
-      )}
+          {tab === 'tasks' && (
+            <ButtonGroup label="Task state">
+              {(['open', 'completed'] as const).map((s) => (
+                <Button
+                  key={s}
+                  variant="ghost"
+                  aria-pressed={state === s}
+                  onClick={() => setState(s)}
+                >
+                  {s}
+                </Button>
+              ))}
+            </ButtonGroup>
+          )}
+        </div>
+      </HeaderActions>
+      {tab === 'board' ? <Board {...props} /> : <Tasks key={state} {...props} state={state} />}
     </div>
   );
 }
