@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0069#OQ-5",
+  "draftSha256": "5d4efb38ef82844beafd088ac650564a77abdab7067cb011808635e7ae55f841",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T19:32:21.856Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "MIN_KEEP = 3 in apply.ts",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 27,
+        "quote": "export const MIN_KEEP = 3;"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "applyDream prunes versions with MIN_KEEP",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/apply.ts",
+        "line": 144,
+        "quote": "const pruned = prune(liveDir, opts.keep ?? MIN_KEEP);"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "BACKUP_KEEP = 14 in backup.ts",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/backup.ts",
+        "line": 16,
+        "quote": "export const BACKUP_KEEP = 14;"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "Nothing prunes archive/ or report files today: the only deletions in memory-dream are versions prune, backup prune, lock removal, and removal of a dispositioned archive file inside the new output folder at apply",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE \"(rmSync|unlinkSync|rmdirSync|rm\\()\" pipeline-cli/src/memory-dream/ --include=\"*.ts\" --exclude=\"*.test.ts\"",
+        "output": "pipeline-cli/src/memory-dream//synthesis.ts:176:function hasTerm(text: string, term: string): boolean {\npipeline-cli/src/memory-dream//synthesis.ts:210:    if (hasTerm(outAll, term) && !hasTerm(srcSquashed, term)) {\npipeline-cli/src/memory-dream//apply.ts:18:  rmSync,\npipeline-cli/src/memory-dream//apply.ts:19:  unlinkSync,\npipeline-cli/src/memory-dream//apply.ts:61:    unlinkSync(lock);\npipeline-cli/src/memory-dream//apply.ts:81:  for (const v of drop) rmSync(join(versionsDirFor(liveDir), v), { recursive: true, force: true });\npipeline-cli/src/memory-dream//apply.ts:129:      rmSync(join(opts.outputDir, 'archive', n.file), { force: true });\npipeline-cli/src/memory-dream//backup.ts:11:import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';\npipeline-cli/src/memory-dream//backup.ts:59:  for (const d of drop) rmSync(join(root, d), { recursive: true, force: true });\npipeline-cli/src/memory-dream//backup.ts:84:  for (const d of drop) rmSync(join(root, d), { recursive: true, force: true });\n",
+        "ranAt": "2026-12-15T19:32:21.857Z"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "Output folders are written as <dir>.dream-<stamp>",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 65,
+        "quote": ".dream-${stamp}"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": ".gitignore ignores .claude/memory.dream-*",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".gitignore",
+        "line": 160,
+        "quote": ".claude/memory.dream-*"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "carryForwardUntouched keeps the live archive/ across dreams",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/run.ts",
+        "line": 112,
+        "quote": "earlier dreams' archived notes, kept on disk"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "Sessions do not load archived notes (RFC-0069)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 266,
+        "quote": "Sessions do not load archived notes: the harness reads the index, and"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "RFC-0069 section 4 has the nightly job producing output folder, report and run record",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_drafts/rfc-0069/RFC-0069-memory-lifecycle-nightly-dream.md",
+        "line": 299,
+        "quote": "5. **Output**: the output folder, report and meta file, as today, plus a run record in"
+      }
+    },
+    {
+      "id": "d1",
+      "claim": "apply.ts exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "pipeline-cli/src/memory-dream/apply.ts",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/apply.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "claim": "backup.ts exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "pipeline-cli/src/memory-dream/backup.ts",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/backup.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "claim": "run.ts exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "pipeline-cli/src/memory-dream/run.ts",
+      "exists": {
+        "path": "pipeline-cli/src/memory-dream/run.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "claim": "Archived notes cost only a few kilobytes of disk each, so unbounded archive growth is acceptable",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f7", "f8"],
+      "falsifiedBy": "Measured archive/ size on a real memory folder growing beyond tens of MB"
+    },
+    {
+      "id": "a2",
+      "claim": "A pruned archive would be unrecoverable after two weeks because backups keep 14",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f3"],
+      "falsifiedBy": "Backups retained longer than 14 days or backup not covering archive/"
+    }
+  ]
+}
