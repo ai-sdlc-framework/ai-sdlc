@@ -122,6 +122,45 @@ describe('integration — executePipeline (full Step 0-13)', () => {
     ).toBe(true);
   });
 
+  it('leaves the task open and flags the PR when acceptance evidence is missing', async () => {
+    writeTaskFile(tmp, {
+      id: 'AISDLC-101',
+      title: 'missing evidence task',
+      status: 'To Do',
+      acceptanceCriteria: ['ship a thing', 'verify it works'],
+    });
+    mkdirSync(join(tmp, '.worktrees', 'aisdlc-101'), { recursive: true });
+    const runner = makeHappyRunner();
+
+    const result = await executePipeline({
+      taskId: 'AISDLC-101',
+      workDir: tmp,
+      spawner: makeApprovingSpawner({ ...goodDev, acceptanceCriteriaMet: [] }),
+      runner: runner.toRunner(),
+      skipFinalizeCommit: true,
+      maxReviewIterations: 2,
+    });
+
+    expect(result.outcome).toBe('needs-human-attention');
+    expect(result.prUrl).toBe('https://github.com/owner/repo/pull/42');
+    expect(result.notes).toContain('unresolved acceptance criteria: #1, #2');
+    expect(existsSync(join(tmp, 'backlog', 'tasks', 'aisdlc-101 - missing-evidence-task.md'))).toBe(
+      true,
+    );
+    expect(
+      existsSync(join(tmp, 'backlog', 'completed', 'aisdlc-101 - missing-evidence-task.md')),
+    ).toBe(false);
+    const create = runner.calls.find(
+      (c) => c.command === 'gh' && c.args[0] === 'pr' && c.args[1] === 'create',
+    );
+    expect(create).toBeDefined();
+    expect(create!.args[create!.args.indexOf('--title') + 1]).toContain('[needs-human-attention]');
+    expect(create!.args[create!.args.indexOf('--body') + 1]).toContain('#1, #2');
+    expect(
+      runner.calls.some((c) => c.command === 'gh' && c.args[0] === 'pr' && c.args[1] === 'ready'),
+    ).toBe(false);
+  });
+
   // ── AISDLC-199 — worktree-local lifecycle edits ─────────────────────
   //
   // Regression: prior to AISDLC-199, Step 4 `beginTask({ workDir })` patched
