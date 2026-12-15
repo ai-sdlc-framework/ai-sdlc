@@ -23,6 +23,7 @@ import {
   computeBranchName,
   coerceReviewerVerdict,
   finalizeTask,
+  mergeAcceptanceCriteriaMet,
   claimedGreenButRed,
   formatVerifyFeedback,
   iterateReviewLoop,
@@ -232,6 +233,7 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
   let finalAggregated: AggregatedVerdict | null = null;
   let aborted: string | null = null;
   let cause: PipelineResult['cause'];
+  let unresolvedCriteria: number[] = [];
   let worktreeCreated = false;
   // AISDLC-200 — `setupCompleted` flips true once Steps 3-4 BOTH succeed.
   // The best-effort worktree removal in the `finally` only fires when this
@@ -521,7 +523,14 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
             : 'developer-failed';
           return abort(opts, branch.branch, branch.worktreePath, null, aborted, outcome);
         }
-        initialDev = reparsed.developer;
+        initialDev = {
+          ...reparsed.developer,
+          acceptanceCriteriaMet: mergeAcceptanceCriteriaMet(
+            task,
+            initialDev.acceptanceCriteriaMet,
+            reparsed.developer.acceptanceCriteriaMet,
+          ),
+        };
       }
     }
 
@@ -629,7 +638,7 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
     }
 
     // Step 10 — finalize (skipped when needs-human-attention)
-    await finalizeTask({
+    const finalized = await finalizeTask({
       taskId: opts.taskId,
       workDir: opts.workDir,
       worktreePath: branch.worktreePath,
@@ -645,6 +654,13 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
       sourceKind,
       ...(resume ? { resume: true } : {}),
     });
+    unresolvedCriteria = finalized.outstandingAcceptanceCriteria;
+    const needsHumanAttention = loop.needsHumanAttention || unresolvedCriteria.length > 0;
+    if (unresolvedCriteria.length > 0) {
+      logger.warn(
+        `[ai-sdlc] Step 10: task ${opts.taskId} has unresolved acceptance criteria: #${unresolvedCriteria.join(', #')}; leaving it open and flagging the PR [needs-human-attention]`,
+      );
+    }
 
     // AISDLC-393 (round 2, AC-2 fix) — explicit pre-push synthetic-file
     // removal. Step 4 wrote a transient allowlist marker into
@@ -680,7 +696,10 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
       task,
       developerReturn: loop.finalDeveloperReturn,
       verdict: loop.finalVerdict,
-      needsHumanAttention: loop.needsHumanAttention,
+      needsHumanAttention,
+      ...(unresolvedCriteria.length > 0
+        ? { outstandingAcceptanceCriteria: unresolvedCriteria }
+        : {}),
       // The advisory results describe the first dev run and first review round.
       // After a review iteration the code and findings have changed, so they
       // are not carried into the PR body.
@@ -730,7 +749,7 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
       aborted = push.reason ?? 'PR creation failed';
     } else {
       prUrl = push.prUrl;
-      outcome = loop.needsHumanAttention ? 'needs-human-attention' : 'approved';
+      outcome = needsHumanAttention ? 'needs-human-attention' : 'approved';
     }
 
     // Bug 2 (AISDLC-354) — auto-promote to ready + arm auto-merge when verdict is APPROVED.
@@ -870,6 +889,10 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
   // the operator visibility into partial-cleanup state. Original abort
   // reason takes precedence; warnings are appended.
   let finalNotes: string | undefined = aborted ?? undefined;
+  if (unresolvedCriteria.length > 0) {
+    const note = `unresolved acceptance criteria: #${unresolvedCriteria.join(', #')}`;
+    finalNotes = finalNotes ? `${finalNotes} | ${note}` : note;
+  }
   if (cleanupWarnings.length > 0) {
     const warnings = `cleanup warnings: ${cleanupWarnings.join('; ')}`;
     finalNotes = finalNotes ? `${finalNotes} | ${warnings}` : warnings;

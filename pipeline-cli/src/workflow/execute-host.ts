@@ -10,6 +10,12 @@ import { dirname, join } from 'node:path';
 import { defaultArtifactsDir, resolveProjectRoot } from '../routing/artifacts-dir.js';
 import { consumeDeveloperRound } from '../dispatch/board.js';
 import { parseDeveloperReturn } from '../steps/06-parse-dev-return.js';
+import { isTaskFileCompleted } from '../steps/01-validate.js';
+import {
+  mergeAcceptanceCriteriaMet,
+  normalizeAcceptanceCriteriaMet,
+  outstandingAcceptanceCriteria,
+} from '../steps/10-finalize.js';
 import { formatFeedback } from '../steps/08-aggregate-verdicts.js';
 import { DEFAULT_MAX_ITERATIONS } from '../steps/09-iterate.js';
 import { ccrRefusalMessage, detectCcr, parseExecuteArg } from '../next-step/args.js';
@@ -290,7 +296,7 @@ class ExecuteHost implements EngineHost {
           filesChanged: [],
           commitSha: head.code === 0 ? head.stdout.trim() : null,
           verifications: { build: 'skipped', test: 'skipped', lint: 'skipped', format: 'skipped' },
-          acceptanceCriteriaMet: [],
+          acceptanceCriteriaMet: mergeAcceptanceCriteriaMet(state.task),
           notes: decision.note,
         };
         return { kind: 'ok', covers: [...INIT_COVERS, 'develop', 'parse-dev-return'] };
@@ -327,7 +333,14 @@ class ExecuteHost implements EngineHost {
         detail: 'machine verify run red; developer fix round',
       };
     }
-    state.developer = gate.developer;
+    state.developer = {
+      ...gate.developer,
+      acceptanceCriteriaMet: mergeAcceptanceCriteriaMet(
+        state.task,
+        state.developer?.acceptanceCriteriaMet,
+        gate.developer.acceptanceCriteriaMet,
+      ),
+    };
     recordDeveloperResponseOf(state);
     if (await this.overBudgetIterate(run)) {
       return {
@@ -458,6 +471,22 @@ class ExecuteHost implements EngineHost {
   private async finalize(): Promise<StepOutcome> {
     const { ctx, deps } = this;
     const state = this.s;
+    if (!state.needsHumanAttention) {
+      const alreadyCompleted = isTaskFileCompleted(state.taskId, state.worktreePath);
+      const criteriaCheck = normalizeAcceptanceCriteriaMet(
+        state.task,
+        state.developer?.acceptanceCriteriaMet ?? [],
+      );
+      const outstanding = alreadyCompleted
+        ? []
+        : outstandingAcceptanceCriteria(state.task, criteriaCheck);
+      if (outstanding.length > 0) {
+        state.needsHumanAttention = true;
+        ctx.logger.warn(
+          `Step 10: unresolved acceptance criteria #${outstanding.join(', #')}; routing to needs-human-attention and leaving the task open`,
+        );
+      }
+    }
     if (!state.needsHumanAttention) {
       const lease = deps.leasePreflight(ctx, state);
       if (lease.status === 'refused') {

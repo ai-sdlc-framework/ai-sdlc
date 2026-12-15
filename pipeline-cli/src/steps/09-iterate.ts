@@ -18,6 +18,7 @@ import { buildDeveloperPrompt } from './05-build-dev-prompt.js';
 import { parseDeveloperReturnWithRetry } from './06-parse-dev-return.js';
 import { buildReviewPrompts } from './07-build-review-prompts.js';
 import { aggregateVerdicts, formatFeedback } from './08-aggregate-verdicts.js';
+import { mergeAcceptanceCriteriaMet } from './10-finalize.js';
 import {
   recordDeveloperResponse,
   loadReviewState,
@@ -129,7 +130,14 @@ export async function iterateReviewLoop(
       // Treat as developer failure; bail out of the loop with current verdict.
       break;
     }
-    currentDev = parsedDev.developer;
+    currentDev = {
+      ...parsedDev.developer,
+      acceptanceCriteriaMet: mergeAcceptanceCriteriaMet(
+        opts.task,
+        currentDev.acceptanceCriteriaMet,
+        parsedDev.developer.acceptanceCriteriaMet,
+      ),
+    };
     // AISDLC-725: the next round's reviewers see the developer's reply to their findings.
     try {
       recordDeveloperResponse(
