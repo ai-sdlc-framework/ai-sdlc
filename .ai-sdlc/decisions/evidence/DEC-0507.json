@@ -1,61 +1,274 @@
 {
   "schemaVersion": 1,
-  "ref": "rfc-0068-npm",
-  "draftSha256": "1f88a670c68097e2caf4394d69feb7232b7a4cb8ab2b6befe848bca666520ac7",
-  "researchedBy": "general-purpose (opus) + web-fetch",
-  "researchedAt": "2026-12-14T16:01:59Z",
+  "ref": "DEC-0507",
+  "draftSha256": "0b5456242cdb88b04aa73f158f0e6cd24457806c79124702d7ba60ff56b01c8d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-15T02:40:00Z",
   "entries": [
     {
       "id": "f1",
       "kind": "fact",
-      "claim": "The OS job resolves @ai-sdlc/control-service relative to pipeline-cli's own install.",
       "status": "checked",
+      "claim": "control-service-job.ts resolves @ai-sdlc/control-service via createRequire from pipeline-cli's own location",
       "source": {
         "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
         "line": 45,
-        "quote": "createRequire(import.meta.url).resolve(CONTROL_SERVICE_PACKAGE)"
+        "quote": "const entry = createRequire(import.meta.url).resolve(CONTROL_SERVICE_PACKAGE);"
       }
     },
     {
       "id": "f2",
       "kind": "fact",
-      "claim": "The job bakes in the absolute node binary of the installing process.",
       "status": "checked",
+      "claim": "The absolute main.js path and process.execPath are baked into the job argv (and so the plist)",
       "source": {
         "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
         "line": 128,
-        "quote": "controlServiceArgs(process.execPath, main, registryFilePath(configDir))"
+        "quote": "const args = controlServiceArgs(process.execPath, main, registryFilePath(configDir));"
       }
     },
     {
       "id": "f3",
       "kind": "fact",
-      "claim": "release.yml already publishes npm packages with id-token provenance.",
       "status": "checked",
+      "claim": "Install fails with 'not installed' when the package cannot be resolved",
       "source": {
-        "file": ".github/workflows/release.yml",
-        "line": 96,
-        "quote": "id-token: write # npm provenance"
+        "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
+        "line": 123,
+        "quote": "`${CONTROL_SERVICE_PACKAGE} is not installed: nothing was written."
       }
     },
     {
       "id": "f4",
       "kind": "fact",
-      "claim": "The desktop app takes no Tauri plugins today, so a shell-plugin sidecar would break that stance.",
       "status": "checked",
+      "claim": "pipeline-cli has no dependency on @ai-sdlc/control-service",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
+        "line": 8,
+        "quote": "`@ai-sdlc/control-service` is found by resolving it; pipeline-cli has no dependency on it."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "control-service/package.json is private",
+      "source": {
+        "file": "control-service/package.json",
+        "line": 4,
+        "quote": "\"private\": true,"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No package.json other than control-service's own mentions @ai-sdlc/control-service",
+      "source": {
+        "command": "grep -rl \"@ai-sdlc/control-service\" --include=package.json . | grep -v node_modules",
+        "output": "control-service/package.json",
+        "ranAt": "2026-12-15T02:15:00Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "src-tauri/Cargo.toml depends on tauri only (no plugins, no shell)",
       "source": {
         "file": "desktop-app/src-tauri/Cargo.toml",
         "line": 15,
-        "quote": "# No plugins: no shell, no file-system, no opener, no http."
+        "quote": "# No plugins: no shell, no file-system, no opener, no http. The core has one command."
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Cargo.toml [dependencies] lists tauri",
+      "source": {
+        "file": "desktop-app/src-tauri/Cargo.toml",
+        "line": 17,
+        "quote": "tauri = { version = \"2\", features = [] }"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1574 is dispatchable: false pending npm trusted publishers",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1574 - publish the control contract and control service packages.md",
+        "line": 18,
+        "quote": "dispatchable: false"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1574 flips when the operator records the npm trusted publishers",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1574 - publish the control contract and control service packages.md",
+        "line": 19,
+        "quote": "npm trusted publishers for @ai-sdlc/control-contract and @ai-sdlc/control-service"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Plugin cache paths are versioned and old versions remain on disk",
+      "source": {
+        "command": "ls ~/.claude/plugins/cache/*/ai-sdlc/",
+        "output": "0.41.0\n0.42.0\n0.46.0\n0.48.0\n0.49.0\n0.50.0\n0.51.0\n0.7.0",
+        "ranAt": "2026-12-15T02:14:00Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Tauri Node sidecar guide uses @yao-pkg/pkg",
+      "source": {
+        "url": "https://v2.tauri.app/learn/sidecar-nodejs/",
+        "readAt": "2026-12-15T02:16:00Z",
+        "quote": "npm add @yao-pkg/pkg --save-dev"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Tauri Node sidecar guide requires the shell plugin",
+      "source": {
+        "url": "https://v2.tauri.app/learn/sidecar-nodejs/",
+        "readAt": "2026-12-15T02:16:00Z",
+        "quote": "Without the plugin being initialized and configured the example won't work."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "release.yml has an npm publish step (pnpm -r publish with provenance, NPM_TOKEN)",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 124,
+        "quote": "- run: pnpm -r publish --no-git-checks --provenance"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "control-service-job.ts exists",
+      "what": "pipeline-cli/src/hierarchy/control-service-job.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/control-service-job.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "AISDLC-1574 is filed and must land first",
+      "what": "AISDLC-1574 publish task",
+      "prerequisite": "AISDLC-1574"
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "release.yml publish job exists",
+      "what": ".github/workflows/release.yml",
+      "exists": {
+        "path": ".github/workflows/release.yml"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0476 exists and records npm trusted publishers as an unmet operator (class c) precondition",
+      "source": {
+        "record": "DEC-0476"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0476 decision-opened event: no record the operator added npm trusted publishers; class (c)",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-10T19-47-22.106Z__DEC-0476__decision-opened__433dca8c7e0a.json",
+        "line": 1,
+        "quote": "no record that the operator added npm trusted publishers for the 7 @ai-sdlc packages"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1574 removes private: true from both packages and adds them to release.yml",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1574 - publish the control contract and control service packages.md",
+        "line": 34,
+        "quote": "Remove `private: true` from both packages"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1574 is blocked on trusted publishers (and also on the decision to publish the first version)",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1574 - publish the control contract and control service packages.md",
+        "line": 22,
+        "quote": "Waits on the operator: npm trusted publishers for the two new packages"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "cli-hierarchy service install installs the launchd job",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
+        "line": 3,
+        "quote": "per machine runs `@ai-sdlc/control-service` for every registered project. `cli-hierarchy service install`"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The job is a launchd agent that runs independent of the app (KeepAlive, own plist)",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-service-job.ts",
+        "line": 76,
+        "quote": "<key>RunAtLoad</key><true/>"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pnpm publish does not publish private packages, including under --recursive",
+      "source": {
+        "url": "https://pnpm.io/cli/publish",
+        "readAt": "2026-12-15T02:35:00Z",
+        "quote": "including private packages, which are still not published."
       }
     },
     {
       "id": "a1",
       "kind": "assumption",
-      "claim": "An npm package installed to a fixed prefix gives the OS job a path that survives plugin updates, unlike the versioned plugin cache.",
       "status": "checked",
-      "restsOn": ["f1", "f3"],
-      "falsifiedBy": "The fixed-prefix install still breaks after an npm or node upgrade in a dogfood test."
+      "claim": "the operator registers npm trusted publishers for the control packages; rests on AISDLC-1574 being blocked only on that; falsified if they decline.",
+      "restsOn": ["f9", "f10", "f18"],
+      "falsifiedBy": "the operator declines to register the npm trusted publishers, or AISDLC-1574 is found blocked on something else"
     }
   ]
 }
