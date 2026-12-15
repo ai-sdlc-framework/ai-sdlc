@@ -21,6 +21,12 @@ export interface FakeProject {
   fileDiff?: unknown;
   /** The reply of `config.files`. */
   config?: unknown;
+  /** Task ids of failed items on the board. */
+  failedItems?: string[];
+  /** Task ids with an escalation that has no answer. */
+  escalations?: string[];
+  /** Numbers of open PRs that carry a hold. */
+  heldPrs?: number[];
 }
 
 /** A stand-in for the local control service: speaks the frames of the contract over fake sockets. */
@@ -155,6 +161,32 @@ export class FakeService {
           cursor: null,
           total: p?.sessions.length ?? 0,
         });
+      case 'hierarchy.boardItems': {
+        const state = (JSON.parse(raw) as { params?: { state?: string } }).params?.state;
+        const items =
+          state === 'failed'
+            ? (p?.failedItems ?? []).map((taskId) => ({ taskId, state: 'failed', title: taskId }))
+            : [];
+        return result({ items, cursor: null, total: items.length });
+      }
+      case 'hierarchy.escalations': {
+        const items = (p?.escalations ?? []).map((taskId) => ({
+          taskId,
+          file: `${taskId}-1.json`,
+          answered: false,
+          message: `help with ${taskId}`,
+        }));
+        return result({ items, cursor: null, total: items.length });
+      }
+      case 'hierarchy.heldPrs': {
+        const items = (p?.heldPrs ?? []).map((pr) => ({
+          pr,
+          state: 'open',
+          holdUntil: '2026-12-20T00:00:00.000Z',
+          source: 'landing-record',
+        }));
+        return result({ items, cursor: null, total: items.length });
+      }
       case 'hierarchy.boardCounts':
         return result({ queued: 0, inflight: 0, done: 0, failed: p?.failed ?? 0 });
     }

@@ -9,6 +9,10 @@ import {
   readBoardItems,
   readHeldPrs,
   readPaneTail,
+  readTaskEscalation,
+  readTaskLogTail,
+  readTaskVerdict,
+  readUnansweredEscalations,
   readRoster,
   readSessionStatus,
   readWatchdogSummary,
@@ -80,6 +84,11 @@ const readHandlers: Handlers = {
   'hierarchy.paneTail': (p, ctx) => ({
     tail: readPaneTail(target(ctx), p.session, p.lines, ctx.run) ?? null,
   }),
+
+  'hierarchy.verdict': (p, ctx) => readTaskVerdict(target(ctx), p.taskId),
+  'hierarchy.escalations': (p, ctx) => readUnansweredEscalations(target(ctx), p),
+  'hierarchy.escalation': (p, ctx) => readTaskEscalation(target(ctx), p.taskId),
+  'hierarchy.logTail': (p, ctx) => readTaskLogTail(target(ctx), p.taskId, p.lines),
 
   'decisions.list': (p, ctx) => listDecisionsPage({ projectRoot: ctx.projectRoot, ...p }),
   'decisions.show': (p, ctx) =>

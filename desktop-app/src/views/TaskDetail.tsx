@@ -2,6 +2,7 @@ import type { CallResponse } from '@ai-sdlc/control-contract';
 import { RowId, StateBadge } from '../design/index.js';
 import { useNavigate } from '../nav.js';
 import type { ViewApi } from '../service.js';
+import { DrillDown, type HeldInfo } from './DrillDown.js';
 import { Markdown } from './Markdown.js';
 import styles from './TaskDetail.module.css';
 import { useLoaded, useRefreshOn } from './use-view.js';
@@ -219,10 +220,13 @@ export function TaskDetail({
   state,
   age,
   pr,
+  drill,
 }: {
   api: ViewApi;
   project: string;
   taskId: string;
+  /** Set for a failed or held item: adds the drill-down after the task's own sections. */
+  drill?: { held?: HeldInfo };
   /** The board's short state word, when the board lists the task. */
   state?: string;
   age?: string | null;
@@ -273,6 +277,9 @@ export function TaskDetail({
         ),
       )}
       {task.sectionsTruncated && <p className={styles.short}>The text is cut to its size limit.</p>}
+      {drill && (
+        <DrillDown key={task.id} api={api} project={project} taskId={task.id} held={drill.held} />
+      )}
     </article>
   );
 }

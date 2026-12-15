@@ -111,6 +111,7 @@ describe('connection', () => {
         waiting: 3,
         running: 2,
         failed: 2,
+        notices: 3,
       }),
     );
     const calls = fake.requests.slice(before).map((r) => r.call);
@@ -138,6 +139,7 @@ describe('project list kept current from events', () => {
         waiting: 3,
         running: 2,
         failed: 0,
+        notices: 3,
       }),
     );
   });
@@ -158,6 +160,7 @@ describe('project list kept current from events', () => {
         waiting: 1,
         running: 0,
         failed: 1,
+        notices: 1,
       }),
     );
   });

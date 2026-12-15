@@ -11,10 +11,18 @@ import {
 import { ageOf } from '../age.js';
 import type { WaitingItem, WaitingKind } from './waiting.js';
 
-const STATUS = { decision: 'waiting', failed: 'failed', held: 'held' } as const;
+const STATUS = {
+  decision: 'waiting',
+  escalation: 'waiting',
+  failed: 'failed',
+  'held-pr': 'held',
+  held: 'held',
+} as const;
 const WORD: Record<WaitingKind, string> = {
   decision: 'decision',
+  escalation: 'escalation',
   failed: 'failed',
+  'held-pr': 'held PR',
   held: 'held',
 };
 

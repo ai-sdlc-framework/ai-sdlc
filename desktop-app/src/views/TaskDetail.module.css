@@ -176,3 +176,14 @@
 .article {
   min-width: 0;
 }
+
+.drillRoot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.drill {
+  scroll-margin-top: var(--space-4);
+}
