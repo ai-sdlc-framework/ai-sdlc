@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1631
 title: 'fix(desktop-app): the session hierarchy controls move from Settings to the top of the Sessions view'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:

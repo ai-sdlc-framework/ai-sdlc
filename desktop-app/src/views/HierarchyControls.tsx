@@ -1,5 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Card, Dialog, ErrorState, Notice, TextField } from '../design/index.js';
+import type { CallResponse } from '@ai-sdlc/control-contract';
+import {
+  Button,
+  Card,
+  Dialog,
+  ErrorState,
+  KeyValueList,
+  Notice,
+  StateBadge,
+  TextField,
+} from '../design/index.js';
 import type { ViewProps } from './use-view.js';
 import { callWrite } from './write.js';
 import styles from './HierarchyControls.module.css';
@@ -31,11 +41,35 @@ const WHAT: Record<Kind, { title: string; verb: string; effect: (p: Pending) => 
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+type SessionRow = CallResponse<'hierarchy.status'>['items'][number];
+
+/** The sessions that are not gone, by role: "2 running: planner, 1 executor". */
+function runningText(live: SessionRow[]): string {
+  if (live.length === 0) return 'none running';
+  const byRole = new Map<string, number>();
+  for (const r of live) byRole.set(r.entry.role, (byRole.get(r.entry.role) ?? 0) + 1);
+  const roles = [...byRole].map(([role, n]) =>
+    role === 'executor'
+      ? plural(n, 'executor', 'executors')
+      : n === 1
+        ? role
+        : `${n} ${role} sessions`,
+  );
+  return `${live.length} running: ${roles.join(', ')}`;
+}
+
 /**
  * Start, stop and restart the project's hierarchy, hold the board and resume it. Stop and restart
  * ask first and say what is in flight; hold asks for a reason. Every refusal shows its reason.
+ * `sessions` is the view's last read, null before there is one. No read says whether the board is
+ * held, so the chip speaks of the sessions only and every button stays available.
  */
-export function HierarchyControls({ api, project }: ViewProps) {
+export function HierarchyControls({
+  api,
+  project,
+  sessions,
+}: ViewProps & { sessions: SessionRow[] | null }) {
+  const live = sessions?.filter((r) => r.state !== 'gone');
   const [executors, setExecutors] = useState('0');
   const [holding, setHolding] = useState(false);
   const [reason, setReason] = useState('');
@@ -131,9 +165,22 @@ export function HierarchyControls({ api, project }: ViewProps) {
   }
 
   return (
-    <Card aria-label="Hierarchy controls">
-      <h3>Hierarchy</h3>
+    <Card aria-label="Hierarchy controls" className={styles.card}>
+      <div className={styles.head}>
+        <h3 className={styles.title}>Session hierarchy</h3>
+        {live && (
+          <StateBadge word={live.length > 0 ? 'running' : 'stopped'}>
+            {live.length > 0 ? 'sessions running' : 'stopped'}
+          </StateBadge>
+        )}
+      </div>
       <div className={styles.controls}>
+        {live && (
+          <KeyValueList
+            className={styles.facts}
+            items={[{ key: 'sessions', label: 'Sessions', value: runningText(live) }]}
+          />
+        )}
         <form className={styles.row} onSubmit={start} noValidate>
           <label className={styles.field}>
             <span>Executors</span>
@@ -162,6 +209,9 @@ export function HierarchyControls({ api, project }: ViewProps) {
             Resume
           </Button>
         </form>
+        <p className={styles.hint}>
+          Hold stops new claims and relaunches; running work finishes and still reports.
+        </p>
         {holding && (
           <form className={styles.row} onSubmit={hold}>
             <label className={styles.field}>

@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
 import { DecisionsView, recommendationReason } from './DecisionsView.js';
-import { SettingsView, WorktreesView } from './ControlViews.js';
+import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
 import { evidenceBlock } from './AnswerForm.js';
 import { WaitingContext } from '../nav.js';
 
@@ -423,11 +423,12 @@ describe('no component shows a CLI command to copy', () => {
   });
 });
 
-// ── Settings: start, stop, restart, hold, resume ─────────────────────────────
+// ── Sessions: start, stop, restart, hold, resume ─────────────────────────────
 
 function hierarchyApi(over: Handlers = {}) {
   return createStubApi({
     'config.files': () => ({ ok: true, maxBytes: 100, files: [] }),
+    'hierarchy.status': () => ({ items: [], cursor: null, total: 0 }),
     'hierarchy.roster': () => ({ items: [], cursor: null, total: 3 }),
     'hierarchy.boardCounts': () => ({ queued: 1, inflight: 2, done: 0, failed: 0 }),
     'hierarchy.up': () => ({ ok: true, started: [{}, {}], existing: [{}], warnings: [] }),
@@ -445,11 +446,13 @@ function hierarchyApi(over: Handlers = {}) {
   });
 }
 const writes = (s: ReturnType<typeof hierarchyApi>) =>
-  s.calls.filter((c) => c.name.startsWith('hierarchy.') && !/roster|boardCounts/.test(c.name));
+  s.calls.filter(
+    (c) => c.name.startsWith('hierarchy.') && !/status|roster|boardCounts/.test(c.name),
+  );
 
-describe('hierarchy controls in Settings (AC7)', () => {
-  const settings = async (s: ReturnType<typeof hierarchyApi>) => {
-    const el = await mount(<SettingsView api={s.api} project={P} />);
+describe('hierarchy controls in Sessions (AC7)', () => {
+  const sessions = async (s: ReturnType<typeof hierarchyApi>) => {
+    const el = await mount(<SessionsView api={s.api} project={P} />);
     await vi.waitFor(() =>
       expect(el.querySelector('[aria-label="Hierarchy controls"]')).not.toBeNull(),
     );
@@ -458,7 +461,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
 
   it('starts with the executor count', async () => {
     const s = hierarchyApi();
-    const el = await settings(s);
+    const el = await sessions(s);
     await type(el.querySelector('input[aria-label="Executors to start"]') as HTMLInputElement, '2');
     await click(button('Start'));
     expect(writes(s).map((c) => [c.name, c.params])).toEqual([['hierarchy.up', { executors: 2 }]]);
@@ -467,7 +470,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
 
   it('refuses a count out of range without calling', async () => {
     const s = hierarchyApi();
-    const el = await settings(s);
+    const el = await sessions(s);
     await type(
       el.querySelector('input[aria-label="Executors to start"]') as HTMLInputElement,
       '40',
@@ -483,7 +486,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
   ] as const) {
     it(`${verb} needs a confirmation that says what is in flight`, async () => {
       const s = hierarchyApi();
-      const el = await settings(s);
+      const el = await sessions(s);
       await click(button(verb, el));
       expect(writes(s)).toHaveLength(0);
       const dialog = document.querySelector('[role="dialog"]')!;
@@ -507,7 +510,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
         throw new Error('no board');
       },
     });
-    const el = await settings(s);
+    const el = await sessions(s);
     await click(button('Stop', el));
     expect(text(document.querySelector('[role="dialog"]'))).toContain(
       'What is in flight could not be read (no board)',
@@ -525,7 +528,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
         skipped: [],
       }),
     });
-    const el = await settings(s);
+    const el = await sessions(s);
     await click(button('Stop', el));
     await click(button('Stop', document.querySelector('[role="dialog"]')!));
     await vi.waitFor(() =>
@@ -544,7 +547,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
         refused: [{ name: 'ai-sdlc-planner', reason: 'not started by up' }],
       }),
     });
-    const el = await settings(s);
+    const el = await sessions(s);
     await click(button('Stop', el));
     await click(button('Stop', document.querySelector('[role="dialog"]')!));
     await vi.waitFor(() => expect(text(el)).toContain('ai-sdlc-planner (not started by up)'));
@@ -552,7 +555,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
 
   it('hold asks for a reason, cannot be sent empty, and resume lifts it', async () => {
     const s = hierarchyApi();
-    const el = await settings(s);
+    const el = await sessions(s);
     await click(button('Hold', el));
     expect(button('Hold the board', el).disabled).toBe(true);
     const input = el.querySelector('input[aria-label="Reason for the hold"]') as HTMLInputElement;
@@ -575,7 +578,7 @@ describe('hierarchy controls in Settings (AC7)', () => {
       'hierarchy.resume': () => ({ ok: true, resumed: false }),
       'hierarchy.hold': () => ({ ok: false, reason: 'the reason is too long' }),
     });
-    const el = await settings(s);
+    const el = await sessions(s);
     await click(button('Hold', el));
     await click(button('Cancel', el));
     expect(el.querySelector('input[aria-label="Reason for the hold"]')).toBeNull();
@@ -588,6 +591,67 @@ describe('hierarchy controls in Settings (AC7)', () => {
     await vi.waitFor(() => expect(text(el.querySelector('[role="alert"]'))).toContain('too long'));
     await click(button('Resume', el));
     await vi.waitFor(() => expect(text(el)).toContain('The board was not held.'));
+  });
+});
+
+describe('where the hierarchy controls are (AISDLC-1631)', () => {
+  const controls = (el: Element) => el.querySelector('[aria-label="Hierarchy controls"]');
+  const row = (role: string, state: string) => ({
+    entry: { role, name: `ai-sdlc-${role}-${state}`, status: 'running' },
+    state,
+    attached: false,
+  });
+
+  it('puts them above the session list, with the running sessions by role', async () => {
+    const items = [
+      row('planner', 'idle'),
+      row('executor', 'busy'),
+      row('executor', 'idle'),
+      row('executor', 'gone'),
+      row('reviewer', 'busy'),
+      row('reviewer', 'idle'),
+    ];
+    const s = hierarchyApi({
+      'hierarchy.status': () => ({ items, cursor: null, total: items.length }),
+    });
+    const el = await mount(<SessionsView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(el.querySelector('table')).not.toBeNull());
+    expect(
+      controls(el)!.compareDocumentPosition(el.querySelector('table')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
+    expect(text(controls(el))).toContain('Session hierarchy');
+    expect(text(controls(el))).toContain('sessions running');
+    expect(text(controls(el))).toContain('5 running: planner, 2 executors, 2 reviewer sessions');
+    expect(text(controls(el))).toContain('Hold stops new claims and relaunches');
+  });
+
+  it('keeps them when no session is registered', async () => {
+    const el = await mount(<SessionsView api={hierarchyApi().api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('No session is registered.'));
+    expect(text(controls(el))).toContain('stopped');
+    expect(text(controls(el))).toContain('none running');
+    expect(button('Start', el).disabled).toBe(false);
+  });
+
+  it('keeps them, without a state, when the sessions cannot be read', async () => {
+    const s = hierarchyApi({
+      'hierarchy.status': () => {
+        throw new Error('no tmux');
+      },
+    });
+    const el = await mount(<SessionsView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('Could not read sessions'));
+    expect(controls(el)).not.toBeNull();
+    expect(text(controls(el))).not.toMatch(/stopped|running:|none running/);
+  });
+
+  it('shows none of them in Settings', async () => {
+    const s = hierarchyApi();
+    const el = await mount(<SettingsView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('no configuration files'));
+    expect(controls(el)).toBeNull();
+    expect(el.querySelectorAll('button, input')).toHaveLength(0);
   });
 });
 

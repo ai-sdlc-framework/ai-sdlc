@@ -8,10 +8,16 @@
   overflow-wrap: anywhere;
 }
 
+.sessions {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
 .split {
   display: flex;
   flex-direction: column;
-  /* Fills the content area; the terminal pane inside has a zero flex basis, so what it shows
-     never makes this taller. */
-  min-height: 100%;
+  /* Fills what the controls leave of the content area; the terminal pane inside has a zero flex
+     basis, so what it shows never makes this taller. */
+  flex: 1 0 auto;
 }
