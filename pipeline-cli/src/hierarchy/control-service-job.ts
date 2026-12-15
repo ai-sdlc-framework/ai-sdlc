@@ -8,12 +8,13 @@
  * `@ai-sdlc/control-service` is found by resolving it; pipeline-cli has no dependency on it.
  */
 
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import { repoRootOfBoard } from '../dispatch/board.js';
 import {
@@ -39,14 +40,73 @@ const xml = (s: string): string =>
 
 const homeOf = (deps: Pick<HierarchyDeps, 'env'>): string => deps.env.HOME || os.homedir();
 
-/** The service entry point (`dist/main.js`), or undefined when the package cannot be resolved. */
-export function resolveControlServiceMain(): string | undefined {
+/** The monorepo sibling `control-service/`, found by walking up from `startDir`. */
+function findCheckoutSibling(startDir: string): string | undefined {
+  let dir = path.resolve(startDir);
+  for (;;) {
+    const pkg = path.join(dir, 'control-service', 'package.json');
+    if (existsSync(pkg)) {
+      try {
+        const name = (JSON.parse(readFileSync(pkg, 'utf-8')) as { name?: unknown }).name;
+        if (name === CONTROL_SERVICE_PACKAGE) return path.join(dir, 'control-service');
+      } catch {
+        /* not our package */
+      }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+/**
+ * The service entry point (`dist/main.js`): the resolvable package first, then the checkout sibling.
+ * Undefined when neither exists.
+ * @throws when the checkout sibling exists but is not built.
+ */
+export function resolveControlServiceMain(
+  startDir: string = path.dirname(fileURLToPath(import.meta.url)),
+  resolvePackage: (name: string) => string = (name) => createRequire(import.meta.url).resolve(name),
+): string | undefined {
   try {
-    const entry = createRequire(import.meta.url).resolve(CONTROL_SERVICE_PACKAGE);
+    const entry = resolvePackage(CONTROL_SERVICE_PACKAGE);
     return path.join(path.dirname(entry), 'main.js');
   } catch {
+    /* not resolvable: try the checkout */
+  }
+  const sibling = findCheckoutSibling(startDir);
+  if (!sibling) return undefined;
+  const main = path.join(sibling, 'dist', 'main.js');
+  if (!existsSync(main)) {
+    throw new Error(
+      `${sibling} is not built: nothing was written. Run \`pnpm --filter @ai-sdlc/control-service build\`, then \`cli-hierarchy service install\` again.`,
+    );
+  }
+  return main;
+}
+
+/**
+ * Registers the git work tree root of the working directory when it has a `.ai-sdlc/` directory.
+ * Returns the root, or undefined when the working directory is not in such a tree.
+ */
+export function registerCurrentProject(deps: HierarchyDeps): string | undefined {
+  let root = '';
+  try {
+    root = (
+      deps.run('git', ['rev-parse', '--show-toplevel'], { cwd: deps.cwd })?.stdout ?? ''
+    ).trim();
+  } catch {
+    /* not a git work tree */
+  }
+  if (!root || !existsSync(path.join(root, '.ai-sdlc'))) {
+    deps.log(
+      'no ai-sdlc project here, so none was registered; add one later from the desktop app (add project) or run `cli-hierarchy service install` inside the project',
+    );
     return undefined;
   }
+  const added = registerProject(registryFilePath(controlConfigDir(deps.env, homeOf(deps))), root);
+  deps.log(added ? `registered ${root}` : `${root} already registered`);
+  return root;
 }
 
 /** The argv of the job: the real node, the service entry and the absolute registry file. */

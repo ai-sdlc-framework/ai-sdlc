@@ -157,6 +157,7 @@ import {
   installControlServiceJob,
   removeControlServiceJob,
   type ServiceJobOptions,
+  registerCurrentProject,
 } from '../hierarchy/control-service-job.js';
 import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
 import { formatChannelStatus, sendChannel, sendNotice } from '../hierarchy/watchdog-channel.js';
@@ -1265,6 +1266,7 @@ export async function runHierarchyCli(
         if (sub === 'install') {
           try {
             installControlServiceJob(deps, extras.service);
+            registerCurrentProject(deps);
           } catch (err) {
             process.stderr.write(`cli-hierarchy service: ${(err as Error).message}\n`);
             return 1;
