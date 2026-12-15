@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1627
 title: 'fix(release): the desktop-app release PR passes format check and the release test'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
