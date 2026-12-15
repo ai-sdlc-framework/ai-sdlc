@@ -4,9 +4,11 @@ import {
   ErrorState,
   KeyValueList,
   RowMeta,
+  Splitter,
   StateBadge,
   StatusBadge,
   Table,
+  useSplitWidth,
 } from '../design/index.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import { ageOf } from '../age.js';
@@ -22,6 +24,15 @@ import {
   useRefreshOn,
   type ViewProps,
 } from './use-view.js';
+
+/** The list pane's width in rem; the values match the stylesheet's default and limits. */
+const SPLIT = {
+  storageKey: 'ai-sdlc.split.decisions',
+  property: '--split-list',
+  defaultRem: 33.75,
+  minRem: 15,
+  restRem: 28.5,
+};
 
 type Rec = Record<string, unknown>;
 export const str = (v: unknown): string | null =>
@@ -267,7 +278,7 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
                 {opened ? `Opened ${opened}${age ? ` (${age} ago)` : ''}` : 'Opening not recorded'}
               </span>
             </p>
-            {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} />}
+            {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} wide />}
             <h3>Research</h3>
             <Research
               id={id}
@@ -330,11 +341,13 @@ function DecisionRow({
         aria-label={`${id} ${str(rec(d.spec).summary) ?? '(no summary)'}`}
         onClick={onOpen}
       >
-        <StateBadge word={d.status.lifecycle} />
-        <span className={styles.mono}>{id}</span>
+        <span className={styles.meta}>
+          <StateBadge word={d.status.lifecycle} />
+          <span className={styles.mono}>{id}</span>
+          {isOpen && <ResearchState ev={ev} />}
+          {age && <RowMeta>{age}</RowMeta>}
+        </span>
         <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
-        {isOpen && <ResearchState ev={ev} />}
-        {age && <RowMeta>{age}</RowMeta>}
       </button>
     </li>
   );
@@ -353,6 +366,7 @@ export function DecisionsView(props: ViewProps) {
       el.focus();
     }
   };
+  const split = useSplitWidth(SPLIT);
   const paged = usePaged(
     async (cursor) => {
       const r = await api.call('decisions.list', { cursor, limit: PAGE_SIZE }, project);
@@ -370,7 +384,7 @@ export function DecisionsView(props: ViewProps) {
           { name: 'Answered and withdrawn', items: items.filter((d) => !isOpen(d)) },
         ];
         return (
-          <div className={styles.split}>
+          <div className={styles.split} ref={split.ref}>
             <section className={styles.left} aria-label="Decision list">
               {groups.map((g) => (
                 <section key={g.name} aria-label={`${g.name} decisions`}>
@@ -396,6 +410,7 @@ export function DecisionsView(props: ViewProps) {
                 </section>
               ))}
             </section>
+            <Splitter label="Width of the decision list" split={split} />
             <section
               ref={detail}
               className={styles.right}

@@ -60,6 +60,15 @@
   gap: var(--space-2);
 }
 
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.rationale {
+  width: 100%;
+}
+
 .actions {
   display: flex;
   gap: var(--space-2);

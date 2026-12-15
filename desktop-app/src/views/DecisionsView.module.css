@@ -1,16 +1,23 @@
 .split {
   display: grid;
+  /* --split-list is set only once the operator has moved the splitter. */
   grid-template-columns:
-    minmax(calc(var(--size-sidebar) * 1.5), calc(var(--size-sidebar) * 2.25))
+    clamp(
+      var(--size-sidebar),
+      var(--split-list, calc(var(--size-sidebar) * 2.25)),
+      calc(100% - var(--size-pane-min) - var(--space-2))
+    )
+    auto
     minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   height: 100%;
 }
 
 .left {
   overflow: auto;
+  min-width: 0;
   padding: var(--space-3) var(--space-4);
-  border-right: var(--border-width) solid var(--color-border);
 }
 
 .right {
@@ -46,17 +53,25 @@
 
 .row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
+  gap: var(--space-3);
+  align-items: flex-start;
   width: 100%;
   min-height: var(--size-row);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--color-text);
   text-align: left;
+}
+
+/* One fixed width for every row, so the summaries line up. */
+.meta {
+  display: flex;
+  flex: 0 0 var(--size-row-meta);
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
 }
 
 .row:hover {
@@ -69,7 +84,7 @@
 }
 
 .summary {
-  flex: 1 1 var(--size-menu);
+  flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }

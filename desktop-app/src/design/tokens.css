@@ -283,6 +283,8 @@
   --size-column: 14rem;
   --size-pr-col: 10rem;
   --size-age-col: 2.75rem;
+  --size-row-meta: 7rem;
+  --size-pane-min: 28rem;
   --size-code-height: 24rem;
 
   --motion-fast: 100ms;

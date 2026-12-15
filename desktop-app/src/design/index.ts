@@ -25,3 +25,4 @@ export { TextField, Toolbar } from './components/Field.js';
 export { ActionMenu, ChoiceMenu, Dialog, Tooltip } from './components/Overlays.js';
 export { ThemeMenu } from './components/ThemeMenu.js';
 export { THEME_PREFERENCES, applyTheme, type ThemePreference } from './theme.js';
+export { Splitter, useSplitWidth, type SplitWidthOptions } from './components/Splitter.js';

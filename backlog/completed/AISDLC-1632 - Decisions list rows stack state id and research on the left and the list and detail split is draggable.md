@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1632
 title: 'fix(desktop-app): Decisions list rows stack state, id and research on the left, and the list and detail split is draggable'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15'
 labels:
@@ -31,15 +31,53 @@ Out of scope: buttons that start research on a decision ("Run research again", "
 
 ## Acceptance Criteria
 
-- [ ] #1 View tests: a decision row renders the state, id, research state and age inside one left column before the summary; the row's accessible name is unchanged; `j`/`k` and Enter still move and open.
-- [ ] #2 Splitter tests: the separator has its ARIA role and values; arrow keys change the list width within the clamp; double click restores the default; the width persists across a remount.
-- [ ] #3 The decision body and the rationale text area fill the detail pane's width (test on the computed style or class, not a pixel count).
+- [x] #1 View tests: a decision row renders the state, id, research state and age inside one left column before the summary; the row's accessible name is unchanged; `j`/`k` and Enter still move and open.
+- [x] #2 Splitter tests: the separator has its ARIA role and values; arrow keys change the list width within the clamp; double click restores the default; the width persists across a remount.
+- [x] #3 The decision body and the rationale text area fill the detail pane's width (test on the computed style or class, not a pixel count).
 - [ ] #4 The PR body shows screenshots of the Decisions view at 1920x1080 light and dark and at 1200px wide, one with the splitter dragged wide and one narrow, placed next to the operator's 2026-12-15 screenshot, and lists every remaining difference with its reason.
-- [ ] #5 Only token colours and sizes from `desktop-app/src/design/tokens.css` are used (the existing styling test passes); `pnpm dark-code:check` passes.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #5 Only token colours and sizes from `desktop-app/src/design/tokens.css` are used (the existing styling test passes); `pnpm dark-code:check` passes.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "desktop decisions view layout"` returned no entries on 2026-12-15.
 - **Operator, 2026-12-15:** the request quoted in the Five-step review, with the screenshot of the Decisions view.
 - **Records.** RFC-0066 and DEC-0482 (closed write set, unchanged: the splitter is local UI state), AISDLC-1613 (Decisions view matches the mockup), AISDLC-1631 (Sessions view; no shared file with this task).
+
+## Final Summary
+
+## Summary
+
+Decision rows now stack state, id, research state and age in one left column, with the summary taking the rest of the row. The list/detail border is a draggable, keyboard-operable splitter that remembers its width, and the decision body and rationale field fill the detail pane. Draft PR opened.
+
+## Changes
+
+- desktop-app/src/views/DecisionsView.tsx
+- desktop-app/src/views/DecisionsView.module.css
+- desktop-app/src/views/SafeText.tsx
+- desktop-app/src/views/SafeText.module.css
+- desktop-app/src/views/AnswerForm.tsx
+- desktop-app/src/views/AnswerForm.module.css
+- desktop-app/src/design/components/Splitter.tsx
+- desktop-app/src/design/components/Splitter.module.css
+- desktop-app/src/design/index.ts
+- desktop-app/src/design/tokens.css
+- desktop-app/src/views/decisions-split.test.tsx
+- desktop-app/docs/screenshots/decisions/
+
+## Design decisions
+
+AC4 is only partly met. The PR has 1920x1080 light and dark, 1200px, wide-splitter and narrow-splitter screenshots, a before image rendered from main, and the list of differences. The operator's own 2026-12-15 screenshot is not embedded, because it is a personal desktop capture and the repository is public; the operator can attach it in a PR comment. The screenshots are headless Chrome renders with sample data, not the Tauri app. The rationale control is still a single-line input; only its width changed. The detail pane minimum is 28rem because 20rem squeezed the research table at 1200px. The full verification run and dark-code:check ran before the rebase onto origin/main, which added one backlog-filing commit; the pre-push hook passed after it. The task file in the worktree has an uncommitted status change (To Do to In Progress) that I did not make and left out of the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
