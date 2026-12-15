@@ -40,6 +40,7 @@ import {
   type EpisodeView,
   type OwnerTotals,
 } from '../kpi/episode-view.js';
+import { scribeSuffix } from './answer-authority.js';
 import { foldDecisionEvents } from './projection.js';
 import type {
   AutoExpiredEvent,
@@ -168,6 +169,10 @@ export interface DigestAnswered {
   rationale: string;
   answeredAt: string;
   answeredBy: string;
+  /** AISDLC-1612 — the process that wrote the answer, when it differs from the principal. */
+  recordedBy?: string;
+  /** AISDLC-1612 — the operator prompt quote a session cited to answer in the operator's name. */
+  operatorPromptQuote?: string;
   /** AISDLC-1576 — the answer this one replaced (a reversal); absent for a first answer. */
   replaced?: { chosenOptionId: string; answeredBy: string };
   reverse: string;
@@ -350,6 +355,12 @@ export function buildOperatorDigest(
       rationale: oneLine(ans.rationale),
       answeredAt: ans.ts,
       answeredBy: ans.type === 'auto-expired' ? 'auto-expired' : (ans.by ?? 'unknown'),
+      ...(ans.type === 'operator-answered' && ans.recordedBy && ans.recordedBy !== ans.by
+        ? { recordedBy: ans.recordedBy }
+        : {}),
+      ...(ans.type === 'operator-answered' && ans.operatorPrompt
+        ? { operatorPromptQuote: ans.operatorPrompt.quote }
+        : {}),
       ...(replacedAnswers.has(id)
         ? {
             replaced: {
@@ -495,7 +506,10 @@ export function renderOperatorDigestMarkdown(d: OperatorDigest): string {
   for (const a of d.answered) {
     lines.push(
       `- **${a.decisionId}** (class ${a.decisionClass}) ${a.summary}`,
-      `  - chose \`${a.chosenOptionId}\`: ${a.chosenDescription} (by ${a.answeredBy})`,
+      `  - chose \`${a.chosenOptionId}\`: ${a.chosenDescription} (by ${a.answeredBy}${scribeSuffix(a.answeredBy, a.recordedBy)})`,
+      ...(a.operatorPromptQuote !== undefined
+        ? [`  - operator prompt: "${a.operatorPromptQuote}"`]
+        : []),
       ...(a.replaced !== undefined
         ? [
             `  - reversed: replaced \`${a.replaced.chosenOptionId}\` (by ${a.replaced.answeredBy}); current answer by ${a.answeredBy}`,

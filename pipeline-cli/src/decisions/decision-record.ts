@@ -245,6 +245,8 @@ export interface DecisionStatus {
   lifecycle: DecisionLifecycle;
   answeredOptionId?: string | null;
   answeredBy?: string | null;
+  /** AISDLC-1612: who wrote the answer (the scribe) when known; `answeredBy` is the principal. */
+  answeredRecordedBy?: string | null;
   answeredAt?: string | null;
   supersededBy?: string | null;
   /** AISDLC-1576: the answer a later answer replaced (a reversal), when one did. */
@@ -420,6 +422,22 @@ export interface OperatorAnsweredEvent extends DecisionEventEnvelope {
    * agent.
    */
   surfacingAgent?: string;
+  /**
+   * AISDLC-1612 — the scribe: the verified identity of the process that wrote this answer (the
+   * roster session name, or `terminal` for a caller outside the roster). `by` is the principal.
+   * Absent on older records.
+   */
+  recordedBy?: string;
+  /** AISDLC-1612 — the typed operator prompt that delegated an operator-rank answer to a session. */
+  operatorPrompt?: OperatorPromptEvidence;
+}
+
+/** AISDLC-1612 — the transcript line an operator-rank answer written by a session cites. */
+export interface OperatorPromptEvidence {
+  uuid: string;
+  sessionId: string;
+  timestamp: string;
+  quote: string;
 }
 
 /**

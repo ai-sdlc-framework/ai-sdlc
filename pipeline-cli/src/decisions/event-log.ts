@@ -44,6 +44,7 @@ import {
   type DecisionPriority,
   type EscalationTier,
   type OperatorAnsweredEvent,
+  type OperatorPromptEvidence,
   type SupersededEvent,
   type DecisionWithdrawnEvent,
   type KpiAcknowledgedEvent,
@@ -670,6 +671,10 @@ export interface AnswerDecisionInput {
   surfacingAgent?: string;
   /** Actor email / login identifier. */
   by?: string;
+  /** AISDLC-1612 — verified identity of the writing process. */
+  recordedBy?: string;
+  /** AISDLC-1612 — the typed operator prompt a delegated operator answer cites. */
+  operatorPrompt?: OperatorPromptEvidence;
   now?: Date;
 }
 
@@ -693,6 +698,8 @@ export function makeOperatorAnsweredEvent(input: AnswerDecisionInput): OperatorA
   if (input.contextRef !== undefined) event.contextRef = input.contextRef;
   if (input.surfacingAgent !== undefined) event.surfacingAgent = input.surfacingAgent;
   if (input.by !== undefined) event.by = input.by;
+  if (input.recordedBy !== undefined) event.recordedBy = input.recordedBy;
+  if (input.operatorPrompt !== undefined) event.operatorPrompt = input.operatorPrompt;
   return event;
 }
 

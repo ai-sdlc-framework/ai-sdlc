@@ -72,11 +72,11 @@ While a question is being prepared the draft and ledger live under `.ai-sdlc/art
 
 A decision cannot be asked or answered on an unchecked fact. Three gates refuse (they do not warn), and all three run the one checker, `pipeline-cli/attestation-core/evidence-ledger-core.mjs` (dependency-free, so the governance gate runs it with no build). Every refusal names the failing ledger entries and the re-check command, `node pipeline-cli/bin/cli-decisions.mjs evidence check <ledger>`.
 
-| Gate | Where | Refuses unless |
-| --- | --- | --- |
-| Question | PreToolUse hook on `AskUserQuestion` (`ai-sdlc-plugin/hooks/question-gate.js`, `lib/evidence-gate.js`) | every question's text carries an `Evidence: <ledger path>` line, and `cli-decisions evidence check <ledger> --draft <question text>` passes, so the ledger's `draftSha256` matches the question text without that line. A checker that cannot run refuses too. The one exception is a question whose `header` is exactly `Preference` (naming, formatting, ordering); it passes and its full text is written to the question-gate log (`.ai-sdlc/artifacts/_question-gate/`). The `/ai-sdlc setup` first-run merge question also passes, logged the same way, but only on its exact `Agent merge` header and exact text (`SETUP_QUESTIONS`, pinned to `commands/setup.md` by a test). |
-| Decision | `cli-decisions add` and `answer` | `add` gets `--evidence <ledger>` that passes, except `--source subagent-escalation` (an escalation is the question, not the answer); the ledger is stored as `.ai-sdlc/decisions/evidence/DEC-NNNN.json` (in the filing PR with `--file`). `answer` needs a passing ledger recorded under that path or one given with `--evidence` (which wins, and is then stored there). The recorded one is the local copy, else `origin/main`, else the open add filing branch (AISDLC-1500); this applies to every decision, including those opened before the gate, operator answers and autonomous ones. |
-| RFC resolution | `checkOqResolutionMarkers` in `scripts/check-rfc-docs.mjs` (governance gate `--oq-scan`) | a newly added Open Questions resolution marker cites `Evidence: .ai-sdlc/decisions/evidence/<file>.json` on its own line or the next, and that ledger is part of the diff or already on the base and passes. The approval rule (AISDLC-764) still applies on top. |
+| Gate           | Where                                                                                                  | Refuses unless                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Question       | PreToolUse hook on `AskUserQuestion` (`ai-sdlc-plugin/hooks/question-gate.js`, `lib/evidence-gate.js`) | every question's text carries an `Evidence: <ledger path>` line, and `cli-decisions evidence check <ledger> --draft <question text>` passes, so the ledger's `draftSha256` matches the question text without that line. A checker that cannot run refuses too. The one exception is a question whose `header` is exactly `Preference` (naming, formatting, ordering); it passes and its full text is written to the question-gate log (`.ai-sdlc/artifacts/_question-gate/`). The `/ai-sdlc setup` first-run merge question also passes, logged the same way, but only on its exact `Agent merge` header and exact text (`SETUP_QUESTIONS`, pinned to `commands/setup.md` by a test). |
+| Decision       | `cli-decisions add` and `answer`                                                                       | `add` gets `--evidence <ledger>` that passes, except `--source subagent-escalation` (an escalation is the question, not the answer); the ledger is stored as `.ai-sdlc/decisions/evidence/DEC-NNNN.json` (in the filing PR with `--file`). `answer` needs a passing ledger recorded under that path or one given with `--evidence` (which wins, and is then stored there). The recorded one is the local copy, else `origin/main`, else the open add filing branch (AISDLC-1500); this applies to every decision, including those opened before the gate, operator answers and autonomous ones.                                                                                       |
+| RFC resolution | `checkOqResolutionMarkers` in `scripts/check-rfc-docs.mjs` (governance gate `--oq-scan`)               | a newly added Open Questions resolution marker cites `Evidence: .ai-sdlc/decisions/evidence/<file>.json` on its own line or the next, and that ledger is part of the diff or already on the base and passes. The approval rule (AISDLC-764) still applies on top.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 `ai-sdlc doctor` warns (`decision-rubric-shadow`) when a personal copy of the rubric in `~/.claude/skills/` would shadow the plugin skill and so skip this step.
 
@@ -191,6 +191,27 @@ Every question settled without the operator is an entry of a delivered report: a
 - **Veto.** Each button in the report copies one command, `cli-decisions digest-review --report <json> --entry <id> --action reverse|ok [--option <id>]`. A reverse of an auto-answer or session-decided record runs `cli-decisions answer DEC-NNNN <other option> --by operator --rationale "operator veto"` and confirms it with `cli-decisions show`; a reverse of a check-2 entry never touches the matched DEC, queues the message "operator veto: DEC-NNNN does not answer ...; ask the operator" for the originating session in `<board>/message-requests/` (refused, and the entry veto-failed, when that session is not in the roster), which the dispatch hooks module delivers through `$.session.send` on its next tick (`cli-hierarchy send` delivers nothing since AISDLC-1464), and labels the gate log `veto:not-duplicate`. The entry is marked vetoed only when every step succeeded; a failed step is shown in the report as `veto-failed`. `OK` marks the entry reviewed.
 - **Orientation.** `cli-decisions digest-status` (planner step 3) prints `N delivered, none reviewed` while delivered entries have neither a reverse nor an OK, and nothing otherwise.
 
+## Principal, scribe and delegation evidence (AISDLC-1612)
+
+An answered event holds two facts. `by` is the **principal**: whose decision it is, and the only field authority is read from (`answerAuthority`). `recordedBy` is the **scribe**: the verified identity of the process that wrote the event (the roster session name from `lookupCaller`, or `terminal` for a caller outside the roster). `cli-decisions show` and the operator digest print "by <principal>, recorded by <scribe>" when they differ. Older events have no `recordedBy` and project unchanged.
+
+A session cannot claim `--by operator` (AISDLC-1576). When the operator answers in a roster session, such as the planner, the session may cite the prompt:
+
+```bash
+cli-decisions answer DEC-NNNN <option> --by operator --rationale "<why>" \
+  --operator-prompt <transcript-line-uuid> --quote "<words the operator typed>"
+```
+
+The answer is recorded at operator rank only when all of these hold; otherwise it is refused naming the failing condition:
+
+- the calling session's transcript (the harness registry gives its session id, and the file is `~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`) has a line with that `uuid`, `type: "user"`, `origin.kind: "human"`, `promptSource: "typed"` and no `isMeta: true`;
+- the message text, with every `<system-reminder>`, `<task-notification>` and `<pasted_content>` block removed, contains the quote (whitespace-normalised, at least 3 words);
+- the prompt is newer than the decision's `opened` event.
+
+The event stores `operatorPrompt: { uuid, sessionId, timestamp, quote }`, and the digest prints the quote, so the operator sees every answer made in their name. Without the flags the AISDLC-1576 cap is unchanged. A delegated answer also passes the escalation tier check, since the operator answered.
+
+**What this proves:** the quoted words sit in a prompt the harness tagged as typed by a human in this session, after the decision was opened, outside any injected or pasted block. **What it does not prove:** that a person typed it. A process with shell access could forge a transcript line or edit the file. The check raises the bar from typing a string to tampering with a harness-owned file, and the digest quote is the detective control. No gate requires a class (c) decision to be answered at operator rank today, and "a caller outside the roster is the operator" is unchanged.
+
 ## Weakening decisions: the control stays on a lapse
 
 A decision that weakens a control (removes or loosens a hook, gate, required check, review or attestation requirement, merge restriction or role restriction, or moves a governance default in the permissive direction) is tagged when it is added:
@@ -226,10 +247,10 @@ An answer is not final (AISDLC-1576). **Authority order: operator above planner 
 
 Two verbs close a decision without recording any of its options as chosen. They mean different things, so pick the true one.
 
-| Verb | Use when | Requires | Lifecycle |
-| --- | --- | --- | --- |
-| `supersede` | a later decision overruled this one | `--by DEC-NNNN`, `--reason` | `superseded` |
-| `withdraw` | the question is moot (what it asked about is gone or fixed) and nothing overruled it | `--reason`, `--actor` | `withdrawn` |
+| Verb        | Use when                                                                             | Requires                    | Lifecycle    |
+| ----------- | ------------------------------------------------------------------------------------ | --------------------------- | ------------ |
+| `supersede` | a later decision overruled this one                                                  | `--by DEC-NNNN`, `--reason` | `superseded` |
+| `withdraw`  | the question is moot (what it asked about is gone or fixed) and nothing overruled it | `--reason`, `--actor`       | `withdrawn`  |
 
 ```bash
 node pipeline-cli/bin/cli-decisions.mjs withdraw DEC-NNNN --reason "<why it is moot>" --actor <who>

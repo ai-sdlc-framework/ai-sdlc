@@ -140,6 +140,29 @@ describe('buildOperatorDigest', () => {
     expect(md.match(/recommended:/g)).toHaveLength(2);
   });
 
+  it('AISDLC-1612: shows the scribe and the cited operator prompt when they differ', () => {
+    const delegated = {
+      ...(answered('DEC-1', '2026-10-04T12:00:00.000Z') as unknown as Record<string, unknown>),
+      by: 'operator',
+      recordedBy: 'planner-1',
+      operatorPrompt: { uuid: 'u', sessionId: 's', timestamp: 't', quote: 'defer the Apple ID' },
+    } as unknown as DecisionEvent;
+    const same = {
+      ...(answered('DEC-3', '2026-10-04T12:00:00.000Z') as unknown as Record<string, unknown>),
+      recordedBy: 'planner',
+    } as unknown as DecisionEvent;
+    const d = buildOperatorDigest(
+      [opened('DEC-1'), delegated, opened('DEC-3'), same],
+      '2026-10-03T00:00:00.000Z',
+      NOW,
+    );
+    const md = renderOperatorDigestMarkdown(d);
+    expect(md).toContain('(by operator, recorded by planner-1)');
+    expect(md).toContain('  - operator prompt: "defer the Apple ID"');
+    expect(md).toContain('(by planner)');
+    expect(d.answered.find((a) => a.decisionId === 'DEC-3')!.recordedBy).toBeUndefined();
+  });
+
   it('renders empty sections', () => {
     const md = renderOperatorDigestMarkdown(buildOperatorDigest([], '2026-10-03T00:00:00Z', NOW));
     expect(md).toContain('## Decided (0)');
