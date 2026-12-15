@@ -239,7 +239,7 @@ export function buildGraph(projectRoot: string, sel: GraphSelection, embedder?: 
   }
 }
 
-const q = (s: string): string => `"${s.replace(/"/g, '\\"')}"`;
+const q = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 const mermaidId = (s: string): string => `n_${s.replace(/[^A-Za-z0-9_]/g, '_')}`;
 
 export function renderGraph(g: Graph, format: 'mermaid' | 'dot' | 'json'): string {

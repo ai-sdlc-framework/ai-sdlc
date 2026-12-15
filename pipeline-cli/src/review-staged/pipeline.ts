@@ -354,12 +354,21 @@ export type PlanStagedReviewResult =
     }
   | { status: 'retry'; rejections: Rejection[]; retryNote: string };
 
+/** The body of a whole-text code fence (optionally tagged `json`), or null; linear, no backtracking. */
+function unfence(text: string): string | null {
+  if (!text.startsWith('```') || !text.endsWith('\n```')) return null;
+  const nl = text.indexOf('\n');
+  if (nl < 0 || nl >= text.length - 4) return null;
+  const tag = text.slice(3, nl).trim();
+  if (tag !== '' && tag !== 'json') return null;
+  return text.slice(nl + 1, text.length - 4);
+}
+
 /** Pull the JSON object out of a model's final message, tolerating a code fence. */
 export function extractJsonObject(text: string | undefined): unknown {
   if (text === undefined) return undefined;
   const trimmed = text.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/);
-  const candidate = fenced?.[1] ?? trimmed;
+  const candidate = unfence(trimmed) ?? trimmed;
   try {
     return JSON.parse(candidate);
   } catch {

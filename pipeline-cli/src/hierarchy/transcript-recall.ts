@@ -84,7 +84,7 @@ export function oneLine(raw: string, max: number): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/<!--/g, '<! --')
-    .replace(/-->/g, '-- >')
+    .replace(/--!?>/g, '-- >')
     .trim();
   return cleaned.length > max ? `${cleaned.slice(0, max)}...` : cleaned;
 }

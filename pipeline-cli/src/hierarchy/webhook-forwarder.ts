@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { HierarchyDeps } from './types.js';
+import { trimDashes } from './watchdog-job.js';
 
 export const FORWARDER_LABEL_PREFIX = 'com.ai-sdlc.webhook';
 /** The GitHub kinds the receiver records (`WEBHOOK_EVENT_KINDS` minus the canary kinds); AISDLC-1399 added `push`. */
@@ -61,11 +62,11 @@ const uid = (): number => (typeof process.getuid === 'function' ? process.getuid
 export function forwarderLabel(deps: HierarchyDeps): string {
   const abs = path.resolve(deps.boardDir);
   const hash = createHash('sha1').update(abs).digest('hex').slice(0, 8);
-  const name = path
+  const slug = path
     .basename(abs)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-');
+  const name = trimDashes(slug);
   return `${FORWARDER_LABEL_PREFIX}.${name ? `${name}-` : ''}${hash}`;
 }
 

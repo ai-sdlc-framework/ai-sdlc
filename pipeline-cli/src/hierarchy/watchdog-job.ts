@@ -33,15 +33,24 @@ const uid = (): number => (typeof process.getuid === 'function' ? process.getuid
 const xml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Strip leading and trailing dashes without a backtracking regex (linear). */
+export function trimDashes(s: string): string {
+  let start = 0;
+  let end = s.length;
+  while (start < end && s[start] === '-') start++;
+  while (end > start && s[end - 1] === '-') end--;
+  return s.slice(start, end);
+}
+
 /** `com.ai-sdlc.watchdog.<board dir name>-<hash of its absolute path>`: one per project (AISDLC-1256). */
 export function watchdogLabel(boardDir: string): string {
   const abs = path.resolve(boardDir);
   const hash = createHash('sha1').update(abs).digest('hex').slice(0, 8);
-  const name = path
+  const slug = path
     .basename(abs)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[^a-z0-9]+/g, '-');
+  const name = trimDashes(slug);
   return `${WATCHDOG_LABEL_PREFIX}.${name ? `${name}-` : ''}${hash}`;
 }
 

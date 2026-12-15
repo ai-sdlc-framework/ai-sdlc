@@ -190,7 +190,7 @@ export function closeSupersededPr(
       listed.status === 0
         ? readJson<{ number: number; title?: string; headRefName?: string }[]>(listed.stdout)
         : undefined;
-    const re = new RegExp(`\\b${taskId.replace(/[.]/g, '\\.')}(?![\\d.])`, 'i');
+    const re = new RegExp(`\\b${taskId.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}(?![\\d.])`, 'i');
     const carried = prs?.some(
       (p) => p.number !== pr && (re.test(p.title ?? '') || re.test(p.headRefName ?? '')),
     );

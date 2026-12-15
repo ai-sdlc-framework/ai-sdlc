@@ -408,7 +408,7 @@ async function leasePushOwnRebase(
  * `origin/<branch>` and, when it is an ancestor of HEAD, push plainly. Returns the push result
  * plus the observed shas, or `remote: null` when the remote head could not be read.
  */
-async function fastForwardPush(
+export async function fastForwardPush(
   opts: PushAndPrStepOptions,
   runner: Runner,
 ): Promise<{
@@ -417,6 +417,8 @@ async function fastForwardPush(
   head: string | null;
 }> {
   const cwd = opts.worktreePath;
+  // A branch that starts with `-` would be read by git as an option (CodeQL second-order injection).
+  if (opts.branch.startsWith('-')) return { result: null, remote: null, head: null };
   const fetched = await runner('git', ['fetch', 'origin', opts.branch], {
     cwd,
     allowFailure: true,
@@ -451,11 +453,12 @@ async function fastForwardPush(
  * return that head as the lease. `forcePushMode: never` is reported as `policyNever` so a
  * refusal can name the policy. Protected or malformed branches never get a lease.
  */
-async function firstPushLease(
+export async function firstPushLease(
   opts: PushAndPrStepOptions,
   runner: Runner,
 ): Promise<{ sha: string | null; policyNever: boolean }> {
   const none = { sha: null, policyNever: false };
+  if (opts.branch.startsWith('-')) return none;
   const ls = await runner('git', ['ls-remote', '--heads', 'origin', opts.branch], {
     cwd: opts.worktreePath,
     allowFailure: true,

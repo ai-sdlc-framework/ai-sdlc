@@ -1222,7 +1222,7 @@ export function findNewOqResolutionMarkerEntries(fromContent, toContent) {
 
 /** `Evidence: .ai-sdlc/decisions/evidence/<file>.json` in a resolution (AISDLC-1452). */
 export const OQ_EVIDENCE_CITATION_REGEX = new RegExp(
-  `Evidence:\\s*\`?(${DECISION_EVIDENCE_DIR.replace(/[.]/g, '\\.')}/[A-Za-z0-9._-]+\\.json)`,
+  `Evidence:\\s*\`?(${DECISION_EVIDENCE_DIR.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}/[A-Za-z0-9._-]+\\.json)`,
 );
 
 /** The ledger a new resolution marker cites on its own line or the next, or null. */
