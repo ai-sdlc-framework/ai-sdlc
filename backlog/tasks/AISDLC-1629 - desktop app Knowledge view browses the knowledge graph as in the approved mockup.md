@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1629
 title: 'feat(desktop-app): the Knowledge view browses the knowledge graph as in the approved mockup (tree, graph, entry detail)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:

@@ -278,6 +278,7 @@
   --size-measure: 72ch;
   --size-dialog: 30rem;
   --size-dialog-height: 85vh;
+  --size-viewport: 100vh;
   --size-menu: 12rem;
   --size-column: 14rem;
   --size-pr-col: 10rem;

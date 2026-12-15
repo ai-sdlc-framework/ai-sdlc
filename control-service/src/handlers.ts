@@ -23,7 +23,13 @@ import {
   showDecision,
   showDecisionEvidence,
 } from '@ai-sdlc/pipeline-cli/decisions-read';
-import { knowledgeGraph, knowledgeQuery, knowledgeRelated } from '@ai-sdlc/pipeline-cli/knowledge';
+import {
+  knowledgeGet,
+  knowledgeGraph,
+  knowledgeQuery,
+  knowledgeRelated,
+  knowledgeTree,
+} from '@ai-sdlc/pipeline-cli/knowledge';
 import { listBacklogTasks, showBacklogTask } from '@ai-sdlc/pipeline-cli/backlog';
 import {
   listWorktrees,
@@ -103,6 +109,8 @@ const readHandlers: Handlers = {
     return knowledgeRelated(ctx.projectRoot, id, rest);
   },
   'knowledge.graph': (p, ctx) => knowledgeGraph(ctx.projectRoot, p),
+  'knowledge.tree': (p, ctx) => knowledgeTree(ctx.projectRoot, p),
+  'knowledge.get': (p, ctx) => ({ entry: knowledgeGet(ctx.projectRoot, p.id) }),
 
   'backlog.list': (p, ctx) => {
     const { state, ...page } = p;

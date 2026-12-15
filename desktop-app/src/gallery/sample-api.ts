@@ -1,6 +1,7 @@
 import type { ControlEvent } from '@ai-sdlc/control-contract';
 import { now } from '../clock.js';
 import type { ServiceStore, ViewApi } from '../service.js';
+import { knowledgeSample } from './sample-knowledge.js';
 
 /** Sample data for the gallery: what the service would answer, with no service behind it. */
 
@@ -66,7 +67,7 @@ export const sampleTaskDetail = {
   ],
 };
 
-const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
+const handlers: Record<string, (params: Record<string, unknown>, project: string) => unknown> = {
   meta: () => ({
     serviceVersion: '0.1.0',
     contractVersion: '1.2.0',
@@ -204,16 +205,10 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
     nextOffset: null,
   }),
   'knowledge.query': () =>
-    offsetPage([{ id: 'k1', contentHash: 'h', score: 0.9, citations: [], tokens: 1 }]),
-  'knowledge.related': () =>
-    offsetPage([{ id: 'k9', type: 'cites', depth: 1, from: 'k1', direction: 'out' }]),
-  'knowledge.graph': () => ({
-    nodes: ['k1', 'k9'],
-    edges: [{ src: 'k1', type: 'cites', dst: 'k9' }],
-    depth: 2,
-    depthLimited: false,
-    nodesLimited: false,
-  }),
+    offsetPage([{ id: 'k-0412', contentHash: 'h', score: 0.9, citations: [], tokens: 1 }]),
+  'knowledge.tree': (p, project) => knowledgeSample('knowledge.tree', p, project),
+  'knowledge.get': (p, project) => knowledgeSample('knowledge.get', p, project),
+  'knowledge.graph': (p, project) => knowledgeSample('knowledge.graph', p, project),
   'worktrees.diffSummary': () => ({
     ok: true,
     files: [
@@ -423,10 +418,10 @@ const handlers: Record<string, (params: Record<string, unknown>) => unknown> = {
 
 /** A `ViewApi` that answers from the sample data; an unknown call fails like a refused one. */
 export const sampleApi: ViewApi = {
-  call: ((name: string, params: Record<string, unknown>) => {
+  call: ((name: string, params: Record<string, unknown>, project: string) => {
     const h = handlers[name];
     return h
-      ? Promise.resolve(h(params ?? {}))
+      ? Promise.resolve(h(params ?? {}, project))
       : Promise.reject(new Error(`no sample for ${name}`));
   }) as ViewApi['call'],
   subscribeEvents: (_listener: (event: ControlEvent) => void) => () => undefined,

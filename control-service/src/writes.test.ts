@@ -133,7 +133,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
         'worktrees.openInEditor',
       ].sort(),
     );
-    expect(CONTRACT_VERSION).toBe('1.4.0');
+    expect(CONTRACT_VERSION).toBe('1.5.0');
   });
 
   it('serves a handler for each of them and none for anything a client may invent', async () => {

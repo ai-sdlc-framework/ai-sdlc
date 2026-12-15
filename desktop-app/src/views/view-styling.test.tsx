@@ -66,20 +66,13 @@ describe('every view uses the design system (no browser-default look)', () => {
       await vi.waitFor(() => expect(el.textContent).toContain('Backlog tasks by state'));
     },
     Knowledge: async (el) => {
-      const input = el.querySelector('input')!;
-      await act(async () => {
-        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-        set.call(input, 'limit');
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      await act(async () => {
-        el.querySelector('form')!.dispatchEvent(
-          new Event('submit', { bubbles: true, cancelable: true }),
-        );
-      });
-      await vi.waitFor(() => expect(buttonNamed(el, 'Open k1')).toBeDefined());
-      await click(buttonNamed(el, 'Open k1'));
-      await vi.waitFor(() => expect(el.textContent).toContain('k1 cites k9'));
+      await vi.waitFor(() => expect(buttonNamed(el, 'Systems')).toBeDefined());
+      await click(buttonNamed(el, 'Systems'));
+      await click(buttonNamed(el, 'constraint'));
+      await vi.waitFor(() => expect(buttonNamed(el, 'k-0412')).toBeDefined());
+      await click(buttonNamed(el, 'k-0412'));
+      await vi.waitFor(() => expect(el.textContent).toContain('Relations'));
+      await vi.waitFor(() => expect(el.querySelector('[data-id="k-0412"]')).not.toBeNull());
     },
     Memories: async (el) => {
       await click(buttonNamed(el, 'Read a.md'));
@@ -99,7 +92,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     Decisions: 'Who decides a dependency limit',
     Plans: 'Local control service',
     Tasks: 'AISDLC-1590',
-    Knowledge: 'press Enter to find entries',
+    Knowledge: 'Systems',
     Memories: 'Pattern C routing races',
     Sessions: 'ai-sdlc-executor-1',
     Worktrees: 'aisdlc-1600',
