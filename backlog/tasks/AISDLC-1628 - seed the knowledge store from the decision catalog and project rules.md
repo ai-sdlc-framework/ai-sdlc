@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1628
 title: 'feat(context): seed the knowledge store from the decision catalog and project rules'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:
