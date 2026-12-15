@@ -68,6 +68,8 @@ import {
   checkKnowledgeScopeRange,
 } from '../knowledge/scope-check.js';
 import { INGEST_SOURCES, ingestSource, type IngestSource } from '../knowledge/ingest-sources.js';
+import { importDecisions } from '../knowledge/import-decisions.js';
+import { projectAll } from '../decisions/projection.js';
 import { ingestMemoryForProject } from '../knowledge/ingest-memory.js';
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
 import { sectionsToEntries } from '../knowledge/ingest-sections.js';
@@ -1114,6 +1116,24 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           generatedFile: args.file as string | undefined,
           allowlistedCommands: config.allowlistedCommands,
           actor: resolveActor(projectDir),
+        });
+        reportIngest(r, ['created', 'updated', 'unchanged']);
+      },
+    )
+    .command(
+      'import <source>',
+      'Seed the store from the decision catalog: one entry per answered decision, idempotent by decision id (AISDLC-1628)',
+      (y) =>
+        y
+          .positional('source', { type: 'string', choices: ['decisions'], demandOption: true })
+          .option('observed', { type: 'string', default: now().toISOString().slice(0, 10) }),
+      async (args) => {
+        const projectDir = String(args['project-dir']);
+        const { store } = knowledgeCtx(projectDir);
+        const { decisions } = projectAll({ workDir: projectDir });
+        const r = await importDecisions(store, decisions, {
+          observed: String(args.observed),
+          principal: resolveActor(projectDir).principal,
         });
         reportIngest(r, ['created', 'updated', 'unchanged']);
       },
