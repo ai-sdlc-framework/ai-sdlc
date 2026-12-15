@@ -1,0 +1,20 @@
+.splitter {
+  width: var(--space-2);
+  min-height: 0;
+  cursor: col-resize;
+  touch-action: none;
+  /* The line sits in the middle; the whole strip takes the pointer. */
+  background: linear-gradient(var(--color-border), var(--color-border)) center / var(--border-width)
+    100% no-repeat;
+}
+
+.splitter:hover,
+.splitter:active {
+  background: linear-gradient(var(--color-accent), var(--color-accent)) center /
+    var(--focus-ring-width) 100% no-repeat;
+}
+
+.splitter:focus-visible {
+  background: var(--color-accent);
+  outline-offset: 0;
+}

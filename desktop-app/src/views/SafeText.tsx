@@ -1,4 +1,5 @@
 import { CodeBlock } from '../design/index.js';
+import { cx } from '../design/components/cx.js';
 import styles from './SafeText.module.css';
 
 /**
@@ -7,7 +8,16 @@ import styles from './SafeText.module.css';
  * an image address stays visible text. No anchor, image or frame is created from it, so a link
  * opens nothing by itself and no remote resource loads.
  */
-export function SafeText({ text, label = 'Text' }: { text: string; label?: string }) {
+export function SafeText({
+  text,
+  label = 'Text',
+  wide,
+}: {
+  text: string;
+  label?: string;
+  /** Fill the width of the pane instead of stopping at the reading measure. */
+  wide?: boolean;
+}) {
   const lines = text.split('\n');
   const blocks: { heading: number; text: string }[] = [];
   for (const line of lines) {
@@ -17,13 +27,18 @@ export function SafeText({ text, label = 'Text' }: { text: string; label?: strin
   // A short string is row text: no box, no scroll region. Only a document gets the bordered block.
   if (blocks.length === 1 && blocks[0]!.heading === 0) {
     return (
-      <span data-testid="safe-text" className={styles.short}>
+      <span data-testid="safe-text" className={cx(styles.short, wide && styles.full)}>
         {blocks[0]!.text}
       </span>
     );
   }
   return (
-    <CodeBlock as="div" data-testid="safe-text" aria-label={label} className={styles.document}>
+    <CodeBlock
+      as="div"
+      data-testid="safe-text"
+      aria-label={label}
+      className={wide ? styles.full : styles.document}
+    >
       {blocks.map((b, i) =>
         b.heading > 0 ? (
           <strong key={i} className={styles.heading}>

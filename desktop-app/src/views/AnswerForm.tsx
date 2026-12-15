@@ -177,9 +177,10 @@ export function AnswerForm(
             if (line.trim() !== '') void send(asking, line.trim());
           }}
         >
-          <label>
+          <label className={styles.field}>
             <span>{question(asking)}</span>
             <TextField
+              className={styles.rationale}
               aria-label={question(asking)}
               value={line}
               maxLength={4000}
