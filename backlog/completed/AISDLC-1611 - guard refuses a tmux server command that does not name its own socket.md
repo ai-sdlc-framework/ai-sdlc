@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1611
 title: 'fix(hooks): refuse a tmux kill-server or kill-session that does not name its own socket'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-14'
 labels:
@@ -39,12 +39,12 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 Deny tests: `tmux kill-server`; `tmux kill-session -t =x`; `export TMUX_TMPDIR=$(mktemp -d); tmux new-session -d -s s cat; tmux kill-server` (the exact incident shape); `cd /tmp && tmux kill-ses -t x`; `/opt/homebrew/bin/tmux kill-server`.
-- [ ] #2 Allow tests: `tmux -L test kill-server`; `tmux -S /tmp/x/sock kill-session -t =a`; `env -u TMUX tmux -L t kill-server`. Deny tests also cover `TMUX_TMPDIR=/tmp/x tmux kill-server` and `env -u TMUX tmux kill-server`.
-- [ ] #3 None tests (no refusal): `echo "tmux kill-server"`; a heredoc body containing `tmux kill-server`; `grep -rn kill-server .`; `git commit -m "guard tmux kill-server"`; `tmux ls`; `tmux attach -t =a`; `tmux new-session -d -s a`; a command with unbalanced quotes.
-- [ ] #4 A hook-level test drives `enforce-blocked-actions.sh` with a Bash tool input for one deny case and one none case, and checks the PreToolUse deny output and the pass-through.
-- [ ] #5 The prompt rule renders once in the developer prompt (prompt-rules test) and the governance reference lists the guard.
-- [ ] #6 `control-service/src/terminal.test.ts` (AISDLC-1566 branch, not yet on main) is not affected: the guard reads Bash tool input only, not Node child processes. State this in the PR body.
+- [x] #1 Deny tests: `tmux kill-server`; `tmux kill-session -t =x`; `export TMUX_TMPDIR=$(mktemp -d); tmux new-session -d -s s cat; tmux kill-server` (the exact incident shape); `cd /tmp && tmux kill-ses -t x`; `/opt/homebrew/bin/tmux kill-server`.
+- [x] #2 Allow tests: `tmux -L test kill-server`; `tmux -S /tmp/x/sock kill-session -t =a`; `env -u TMUX tmux -L t kill-server`. Deny tests also cover `TMUX_TMPDIR=/tmp/x tmux kill-server` and `env -u TMUX tmux kill-server`.
+- [x] #3 None tests (no refusal): `echo "tmux kill-server"`; a heredoc body containing `tmux kill-server`; `grep -rn kill-server .`; `git commit -m "guard tmux kill-server"`; `tmux ls`; `tmux attach -t =a`; `tmux new-session -d -s a`; a command with unbalanced quotes.
+- [x] #4 A hook-level test drives `enforce-blocked-actions.sh` with a Bash tool input for one deny case and one none case, and checks the PreToolUse deny output and the pass-through.
+- [x] #5 The prompt rule renders once in the developer prompt (prompt-rules test) and the governance reference lists the guard.
+- [x] #6 `control-service/src/terminal.test.ts` (AISDLC-1566 branch, not yet on main) is not affected: the guard reads Bash tool input only, not Node child processes. State this in the PR body.
 
 ## Context
 
@@ -52,3 +52,34 @@ dispatchable: true
 - **Operator decision (2026-12-14, in the planner session):** file the guard, ship it on by default so client repositories get it, and dispatch nothing until it is in place (drain held by the planner).
 - **Knowledge store.** `cli-context query` for "tmux kill-server guard hook", "PreToolUse hook guard" and "lease push guard" returned no entries on 2026-12-14.
 - **Pattern.** `lib/lease-push-guard.js` (positively parse, injected context, pure tests); DEC-0267 / AISDLC-1014 for what a command guard must not do.
+
+## Final Summary
+
+## Summary
+
+Fixed the four failing tests. The tmux deny message now ends with a 'Next step' that names -L or -S. The tmux-socket prompt rule now says a hook refuses it. I synced that rule into agents/developer.md and commands/executor.md. I raised the start-context ceiling from 7650 to 7800, with the reason in the test comment: the required tmux-socket rule adds about 100 tokens to the SessionStart block.
+
+## Changes
+
+- ai-sdlc-plugin/hooks/enforce-blocked-actions.js
+- ai-sdlc-plugin/hooks/lib/prompt-rules.js
+- ai-sdlc-plugin/agents/developer.md
+- ai-sdlc-plugin/commands/executor.md
+- scripts/measure-start-context.test.mjs
+
+## Design decisions
+
+Resumed round: committed only, no rebase, push or PR. pnpm test passes all 4110 tests. The prompt-rules drift test and the rule-enforcement test also failed along the way; syncing the rendered blocks and adding the word 'hook' to the rule fixed both.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
