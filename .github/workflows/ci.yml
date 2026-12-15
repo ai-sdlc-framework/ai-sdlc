@@ -217,6 +217,8 @@ jobs:
         with:
           node-version: 22
       - name: Dry run into the job summary
+        env:
+          DEPENDABOT_ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
         run: |
           {
             echo '### Unfiled security alerts'
@@ -226,6 +228,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: File tasks
         if: vars.AI_SDLC_FILE_SECURITY_FINDINGS == '1'
+        env:
+          DEPENDABOT_ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -105,6 +105,63 @@ test('listOpenAlerts merges both endpoints', () => {
   assert.equal(calls.length, 2);
 });
 
+function withToken(value, fn) {
+  const prev = process.env.DEPENDABOT_ALERTS_TOKEN;
+  if (value === undefined) delete process.env.DEPENDABOT_ALERTS_TOKEN;
+  else process.env.DEPENDABOT_ALERTS_TOKEN = value;
+  try {
+    return fn();
+  } finally {
+    if (prev === undefined) delete process.env.DEPENDABOT_ALERTS_TOKEN;
+    else process.env.DEPENDABOT_ALERTS_TOKEN = prev;
+  }
+}
+
+test('dependabot call gets GH_TOKEN from DEPENDABOT_ALERTS_TOKEN, code scanning does not', () => {
+  const envs = {};
+  const fake = (args, env) => {
+    envs[args[3].includes('code-scanning') ? 'cs' : 'dep'] = env;
+    return [[]];
+  };
+  withToken('tok', () => listOpenAlerts('o/r', fake));
+  assert.equal(envs.dep.GH_TOKEN, 'tok');
+  assert.equal(envs.cs, undefined);
+});
+
+test('child env is unchanged when DEPENDABOT_ALERTS_TOKEN is unset or empty', () => {
+  for (const v of [undefined, '']) {
+    const envs = [];
+    withToken(v, () =>
+      listOpenAlerts('o/r', (args, env) => {
+        envs.push(env);
+        return [[]];
+      }),
+    );
+    assert.deepEqual(envs, [undefined, undefined]);
+  }
+});
+
+test('a 403 on the dependabot call names the secret and the permission', () => {
+  const fake = (args) => {
+    if (args[3].includes('dependabot')) {
+      throw new Error('gh: Resource not accessible by integration (HTTP 403)');
+    }
+    return [[]];
+  };
+  assert.throws(
+    () => listOpenAlerts('o/r', fake),
+    /DEPENDABOT_ALERTS_TOKEN.*Dependabot alerts: Read-only/s,
+  );
+});
+
+test('a non-403 dependabot failure is rethrown unchanged', () => {
+  const fake = (args) => {
+    if (args[3].includes('dependabot')) throw new Error('boom');
+    return [[]];
+  };
+  assert.throws(() => listOpenAlerts('o/r', fake), /boom/);
+});
+
 test('dedupe is boundary-aware: filed #94 does not suppress #9', () => {
   const mk = (n) => ({ source: 'dependabot', number: n, severity: 'low', summary: 's', url: 'u' });
   const existing = `Marker: ${alertMarker('dependabot', 94)}\n`;

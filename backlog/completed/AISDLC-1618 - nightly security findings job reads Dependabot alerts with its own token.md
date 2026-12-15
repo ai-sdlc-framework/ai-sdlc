@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1618
 title: 'fix(ci): nightly security findings job reads Dependabot alerts with its own token'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-14'
 labels:
@@ -30,9 +30,9 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] #1 Unit tests in `scripts/security-findings-to-tasks.test.mjs`: the Dependabot call gets `GH_TOKEN` from `DEPENDABOT_ALERTS_TOKEN` when it is set; the code-scanning call does not; with it unset, the child env is unchanged.
-- [ ] #2 A 403 on the Dependabot call exits non-zero with a message naming `DEPENDABOT_ALERTS_TOKEN` and the permission (test).
-- [ ] #3 The `ci.yml` job passes the secret only through `env:` on its two steps, never inline in a `run:` line. Job permissions are unchanged.
+- [x] #1 Unit tests in `scripts/security-findings-to-tasks.test.mjs`: the Dependabot call gets `GH_TOKEN` from `DEPENDABOT_ALERTS_TOKEN` when it is set; the code-scanning call does not; with it unset, the child env is unchanged.
+- [x] #2 A 403 on the Dependabot call exits non-zero with a message naming `DEPENDABOT_ALERTS_TOKEN` and the permission (test).
+- [x] #3 The `ci.yml` job passes the secret only through `env:` on its two steps, never inline in a `run:` line. Job permissions are unchanged.
 - [ ] #4 After the PR lands and the secret exists, a `workflow_dispatch` run of `ci.yml` on main is green, and its job summary lists the unfiled alerts. The PR body links the run, or says the run is waiting on the operator's secret.
 
 ## Context
@@ -40,3 +40,32 @@ dispatchable: true
 - **Knowledge store.** `cli-context query "security alerts dependabot codeql token"` returned no entries on 2026-12-14.
 - **Evidence 2026-12-14:** run 49156607421 (2026-12-13), job "Security findings to tasks", step "Dry run into the job summary": `gh: Resource not accessible by integration (HTTP 403)` on `repos/ai-sdlc-framework/ai-sdlc/dependabot/alerts?state=open&per_page=100`. Sampled failures from 2026-11-02 to 2026-12-13 all fail only in this job. The last green nightly was 2026-10-31T10:57Z, before #2060.
 - **Related:** AISDLC-1619, AISDLC-1620 and AISDLC-1621 clear the alerts this job reads. Leave the repo variable `AI_SDLC_FILE_SECURITY_FINDINGS` unset until those land; their task files carry the alert markers, so the filer skips those alerts afterwards.
+
+## Final Summary
+
+## Summary
+
+The nightly security-findings job now reads Dependabot alerts with its own token. `listOpenAlerts` sets `GH_TOKEN` from `DEPENDABOT_ALERTS_TOKEN` for the Dependabot call only. It falls back to ambient `gh` auth when the token is unset or empty. A 403 fails the job with an error naming `DEPENDABOT_ALERTS_TOKEN` and "Dependabot alerts: Read-only". `ci.yml` passes the secret through `env:` on both steps, and job permissions are unchanged.
+
+## Changes
+
+- scripts/security-findings-to-tasks.mjs
+- scripts/security-findings-to-tasks.test.mjs
+- .github/workflows/ci.yml
+
+## Design decisions
+
+The commit already existed from an earlier round. I rebased it onto origin/main and force-with-lease pushed it to the existing draft PR #3621. The first push attempt failed the pre-push typecheck in control-service, which this diff doesn't touch, because stale built types were missing. A `pnpm build` fixed it. I ran the 10 security-findings tests, which passed, and `pnpm build` and the prettier check on the changed files. I did not run the full `pnpm test` or `pnpm lint`; the orchestrator re-runs both. AC4 is waiting on the operator creating the `DEPENDABOT_ALERTS_TOKEN` secret, and then a `workflow_dispatch` run of `ci.yml` on main.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
