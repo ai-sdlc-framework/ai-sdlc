@@ -8,6 +8,17 @@ describe('defaultRunner', () => {
     expect(r.code).toBe(0);
   });
 
+  it('passes branch-like args with a space, a semicolon and a leading dash verbatim (no shell)', async () => {
+    const argv = ['-x; touch /tmp/pwned', 'feat/a b;c', '--force-with-lease=refs/heads/-a b;c:abc'];
+    const r = await defaultRunner('node', [
+      '-e',
+      'process.stdout.write(JSON.stringify(process.argv.slice(1)))',
+      '--',
+      ...argv,
+    ]);
+    expect(JSON.parse(r.stdout)).toEqual(argv);
+  });
+
   it('returns code + stderr when allowFailure=true', async () => {
     const r = await defaultRunner('node', ['-e', 'process.stderr.write("oops"); process.exit(2)'], {
       allowFailure: true,

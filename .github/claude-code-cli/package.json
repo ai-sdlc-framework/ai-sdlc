@@ -1,0 +1,8 @@
+{
+  "name": "claude-code-cli-pin",
+  "private": true,
+  "description": "Lockfile-pinned Claude Code CLI used by the plugin-validate CI job (npm ci verifies integrity hashes).",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.309"
+  }
+}

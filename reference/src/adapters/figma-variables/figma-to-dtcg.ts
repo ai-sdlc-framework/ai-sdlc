@@ -104,6 +104,16 @@ function nameToParts(name: string): string[] {
 
 const UNSAFE_PATH_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
+/** Define an own, enumerable property; never walks or writes through the prototype chain. */
+function setOwn(target: DesignTokenSet, key: string, value: DesignTokenSet | DesignToken): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
 /**
  * Set a nested value in a DesignTokenSet using a path array.
  */
@@ -114,11 +124,11 @@ function setNestedToken(target: DesignTokenSet, parts: string[], token: DesignTo
   for (let i = 0; i < parts.length - 1; i++) {
     const key = parts[i];
     if (!(key in current) || typeof current[key] !== 'object' || '$type' in current[key]) {
-      current[key] = {};
+      setOwn(current, key, {});
     }
     current = current[key] as DesignTokenSet;
   }
-  current[parts[parts.length - 1]] = token;
+  setOwn(current, parts[parts.length - 1], token);
 }
 
 /**

@@ -13,7 +13,7 @@ vi.mock('./local-pr-diff.js', async (orig) => ({
 }));
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -2494,9 +2494,7 @@ describe('defaultBacklogAuditWriter (DEC-0072)', () => {
         reason: 'x',
       };
       defaultBacklogAuditWriter(dir)(rec);
-      const out = execFileSync('cat', [join(dir, '_governance', 'merge-audit-2026-10-10.jsonl')], {
-        encoding: 'utf8',
-      });
+      const out = readFileSync(join(dir, '_governance', 'merge-audit-2026-10-10.jsonl'), 'utf8');
       expect(JSON.parse(out.trim()).governanceSensitivePaths).toEqual(['.github/x.yml']);
       writeFileSync(join(dir, 'blocker'), 'x');
       expect(() => defaultBacklogAuditWriter(join(dir, 'blocker'))(rec)).not.toThrow();
