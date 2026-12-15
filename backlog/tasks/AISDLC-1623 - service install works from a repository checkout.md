@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1623
 title: 'fix(hierarchy): cli-hierarchy service install works from a repository checkout and registers the current project'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-14'
 labels:
