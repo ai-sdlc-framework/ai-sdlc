@@ -20,6 +20,7 @@ import {
   calls,
   isCallName,
   terminalCallNames,
+  writeCallNames,
   type TerminalCallName,
   type TerminalFrame,
   requestFrame,
@@ -33,6 +34,8 @@ import { handlers, type HandlerContext, type ProjectCallName } from './handlers.
 import { addProject, operatorIdentity } from './writes.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
 import { startWatcher, type Watcher } from './watcher.js';
+import { isViewFile } from './view-files.js';
+import { createReadCache, type ReadCache } from './read-cache.js';
 import { createTerminals, type TerminalOptions } from './terminal.js';
 
 export interface ControlServiceOptions {
@@ -83,6 +86,7 @@ interface Served extends ServedProject {
   ctx?: HandlerContext;
   seq: number;
   watcher?: Watcher;
+  cache: ReadCache;
 }
 
 export interface ControlService {
@@ -178,7 +182,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       const available = existsSync(w.root);
       let p = served.get(w.root);
       if (!p) {
-        p = { id, root: w.root, available, seq: 0 };
+        p = { id, root: w.root, available, seq: 0, cache: createReadCache() };
         served.set(w.root, p);
       }
       p.id = id;
@@ -186,6 +190,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       if (!available) {
         p.watcher?.close();
         p.watcher = undefined;
+        p.cache.clear();
         p.ctx = undefined;
         continue;
       }
@@ -217,17 +222,29 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     }
   }
 
-  /** Events: one per burst of changes under a source, numbered per project. */
+  /** Events: one per burst of changes to what a view reads under a source, numbered per project. */
   function watchProject(p: Served): Watcher {
     return startWatcher({
       debounceMs: opts.debounceMs,
       onChange: (source: EventSource) => emit(p, source),
+      onDirty: (source: EventSource) => p.cache.clear(source),
       targets: [
-        { source: 'board', dir: path.join(p.root, '.ai-sdlc', 'dispatch') },
-        { source: 'decisions', dir: path.join(p.root, '.ai-sdlc', '_decisions') },
+        {
+          source: 'board',
+          dir: path.join(p.root, '.ai-sdlc', 'dispatch'),
+          accepts: (rel) => isViewFile('board', rel),
+        },
+        // Board reads show task titles and what is done on main; no event is sent for them.
+        { source: 'board', dir: path.join(p.root, 'backlog'), silent: true },
+        {
+          source: 'decisions',
+          dir: path.join(p.root, '.ai-sdlc', '_decisions'),
+          accepts: (rel) => isViewFile('decisions', rel),
+        },
         {
           source: 'orchestrator',
           dir: path.resolve(p.root, process.env.ARTIFACTS_DIR ?? 'artifacts', '_orchestrator'),
+          accepts: (rel) => isViewFile('orchestrator', rel),
         },
       ],
     });
@@ -357,7 +374,16 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
               p: unknown,
               c: HandlerContext,
             ) => unknown;
-            result = handler(parsed.data, target.ctx!);
+            const load = () => handler(parsed.data, target.ctx!);
+            if ((writeCallNames as readonly string[]).includes(call)) {
+              target.cache.clear();
+              result = load();
+            } else {
+              // A directory that is not watched reports no change: nothing is kept then.
+              const watched =
+                target.watcher?.watching('board') && target.watcher.watching('decisions');
+              result = watched ? target.cache.read(call, parsed.data, load) : load();
+            }
           }
         }
       } catch (err) {

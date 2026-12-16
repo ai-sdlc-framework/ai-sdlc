@@ -28,31 +28,43 @@ type Load<T> =
   { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; value: T };
 
 /**
+ * How often the open Sessions view reads again. A session's state comes from tmux and the session
+ * registry, which the service does not watch, so no event reports that a window died or went idle.
+ */
+export const SESSIONS_POLL_MS = 10_000;
+
+/**
  * Reads with `read` when it mounts and again on an event of the project from one of `sources`
- * (or after a gap in the events). A failed read keeps what was shown and says so.
+ * (or after a gap in the events). A failed read keeps what was shown and says so. With `pollMs` it
+ * also reads at that interval while mounted, unless the window is hidden or a read is in flight.
  */
 function useRead<T>(
   api: ViewApi,
   project: string,
   read: () => Promise<T>,
   sources: readonly EventSource[],
+  pollMs?: number,
 ): { load: Load<T>; stale: string | null } {
   const [load, setLoad] = useState<Load<T>>({ kind: 'loading' });
   const [stale, setStale] = useState<string | null>(null);
   const readRef = useRef(read);
   readRef.current = read;
   const generation = useRef(0);
+  const inFlight = useRef(false);
   const run = useCallback(() => {
     // A late answer of an older read never replaces a newer one.
     const mine = ++generation.current;
+    inFlight.current = true;
     readRef.current().then(
       (value) => {
         if (mine !== generation.current) return;
+        inFlight.current = false;
         setStale(null);
         setLoad({ kind: 'ready', value });
       },
       (e: unknown) => {
         if (mine !== generation.current) return;
+        inFlight.current = false;
         const message = e instanceof Error ? e.message : String(e);
         setLoad((prev) => {
           if (prev.kind === 'ready') {
@@ -71,6 +83,14 @@ function useRead<T>(
     });
     // `sources` is a constant of the view that passes it.
   }, [api, project, run]);
+  useEffect(() => {
+    if (pollMs === undefined) return;
+    const timer = setInterval(() => {
+      // A slow read is waited for: a newer one would discard its answer.
+      if (!inFlight.current && document.visibilityState !== 'hidden') run();
+    }, pollMs);
+    return () => clearInterval(timer);
+  }, [pollMs, run]);
   return { load, stale };
 }
 
@@ -146,6 +166,7 @@ export function SessionsView({
       return rows;
     },
     ['board', 'orchestrator'],
+    SESSIONS_POLL_MS,
   );
   return (
     <div className={styles.sessions}>

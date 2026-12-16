@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App.js';
 import { FakeService, type FakeProject } from '../__test-helpers/fake-service.js';
 import { createServiceStore } from '../service.js';
+import { SESSIONS_POLL_MS } from './ControlViews.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,6 +15,8 @@ afterEach(() => {
   stop?.();
   root = null;
   document.body.innerHTML = '';
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const base: FakeProject = { id: 'alpha', decisions: [], sessions: [], failed: 0 };
@@ -77,6 +80,36 @@ describe('Sessions view', () => {
     });
     await vi.waitFor(() => expect(text(el)).not.toContain('ai-sdlc-planner'));
     expect(fake.requests.map((r) => r.call)).not.toContain('hierarchy.paneTail');
+  });
+
+  it('reads again while open and visible, with no event, and stops when closed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const fake = new FakeService();
+    fake.projects = [{ ...base, statusRows: rows }];
+    const el = await open(fake, 'Sessions');
+    await vi.waitFor(() => expect(text(el)).toContain('busy, attached'));
+    const reads = () => fake.requests.filter((r) => r.call === 'hierarchy.status').length;
+    const poll = () => act(async () => void vi.advanceTimersByTime(SESSIONS_POLL_MS));
+
+    // The window of the executor dies: no watched file changes, so no event is sent.
+    fake.projects[0]!.statusRows = [{ ...rows[0]!, state: 'gone', attached: false }];
+    await poll();
+    await vi.waitFor(() => expect(text(el)).not.toContain('busy, attached'));
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    let before = reads();
+    await poll();
+    expect(reads()).toBe(before);
+    visibility.mockReturnValue('visible');
+    await poll();
+    expect(reads()).toBe(before + 1);
+
+    await click(
+      [...el.querySelectorAll('nav li button')].find((b) => b.textContent?.startsWith('Settings')),
+    );
+    before = reads();
+    await poll();
+    expect(reads()).toBe(before);
   });
 
   it('ignores an event of another source, and says when there is none', async () => {

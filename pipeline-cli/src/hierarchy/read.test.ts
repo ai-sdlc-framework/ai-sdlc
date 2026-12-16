@@ -30,7 +30,7 @@ import {
 } from './read.js';
 import { writeLanding, type LandingRecord } from './reconcile.js';
 import { readRosterChecked, writeRoster } from './roster.js';
-import { hierarchyStatus, readHierarchyStatus, repairHierarchy } from './status.js';
+import { hierarchyStatus, readHierarchyStatus, readStatusRows, repairHierarchy } from './status.js';
 import type { CommandRunner, HierarchyDeps, RosterEntry } from './types.js';
 import { spawnedExecutorName } from './validate.js';
 
@@ -173,6 +173,10 @@ describe('the status read writes nothing (AC2)', () => {
     const r = hierarchyStatus(deps);
     expect(r.rows[0]?.entry.paneId).toBe('%1946');
     expect(readRosterChecked(board).roster.sessions[0]?.paneId).toBe('%1946');
+  });
+
+  it('the rows alone equal the rows of the full report (AISDLC-1638)', () => {
+    expect(readStatusRows(deps)).toEqual(readHierarchyStatus(deps).rows);
   });
 
   it('the read calls start no gh process even when asked to', () => {

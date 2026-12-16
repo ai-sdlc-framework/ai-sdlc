@@ -20,7 +20,7 @@ import {
   withoutBoardWrites,
 } from '../dispatch/board.js';
 import type { QueueCounts } from '../dispatch/types.js';
-import { readHierarchyStatus, type StatusRow } from './status.js';
+import { readStatusRows, type StatusRow } from './status.js';
 import { isFilingBranch } from './filing-branches.js';
 import { holdDates } from './hold-until.js';
 import { listLanding, recordLastActionAt, type LandingRecord } from './reconcile.js';
@@ -145,7 +145,7 @@ export function readSessionStatus(
   opts: PageOptions = {},
   run?: CommandRunner,
 ): Page<StatusRow> {
-  return paginate(readHierarchyStatus(readDeps(target, run)).rows, opts);
+  return paginate(readStatusRows(readDeps(target, run)), opts);
 }
 
 /** Queue, inflight, done and failed counts of the board. */
