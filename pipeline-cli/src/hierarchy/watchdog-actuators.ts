@@ -94,7 +94,13 @@ export function createRepairActuators(
       if (!manifest) return { ok: true, detail: 'no longer claimed' };
       const delivered = deliveredPr(boardDir, manifest, hierarchy);
       if (delivered.error !== undefined) {
-        return { ok: false, detail: `not requeued, PR lookup failed: ${delivered.error}` };
+        // Not a failed repair: one gh error is replayed from the read cache for minutes and must
+        // not exhaust the retry budget of a dead claim.
+        return {
+          ok: false,
+          skipped: true,
+          detail: `not requeued, PR lookup failed: ${delivered.error}`,
+        };
       }
       if (delivered.pr !== undefined) {
         writeVerdict(boardDir, {

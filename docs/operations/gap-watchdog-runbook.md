@@ -69,7 +69,7 @@ The block is optional and the committed file does not carry it. It is read from 
 
 **Board hold.** `requeue-claim` does not run while the board is held, whoever set the hold (`cli-hierarchy hold`, the canary, the budget pacer). The other three run under a hold; detection and reports go on. A requeue skipped for a hold is recorded as `skipped` with `holdReason`.
 
-A repair that fails is retried on the next run at most three times in a row; then the open-gap line says it needs a person. Every attempt is a `repairAttempt` line in `watchdog.jsonl`.
+A `requeue-claim` whose PR lookup fails is recorded as `skipped` and asked again on a later run. A repair that fails is retried on the next run at most three times in a row; then the open-gap line says it needs a person. Every attempt is a `repairAttempt` line in `watchdog.jsonl`.
 
 **Restarts on evidence.** Separately from the catalogue, the watchdog restarts one component whose liveness row is bad: the dispatch host, the reconcile scheduler, or the webhook receiver (rules in `watchdog-restarts.ts`). It never restarts the planner or an executor, never reports `judgment` DOWN as a restart, never restarts a busy session, and restarts a component at most once per 30 minutes. A component still bad after two restarts is an escalation.
 

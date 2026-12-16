@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { writeHold } from './hold.js';
 import { HANDOFF_ROWS } from './handoff-table.js';
+import { GH_NEGATIVE_TTL_MS } from './gh-read-cache.js';
 import { createRepairActuators } from './watchdog-actuators.js';
 import { REPAIR_IDS, type RepairActuators } from './watchdog-repairs.js';
 import { runWatchdog, openGapLines } from './watchdog.js';
@@ -335,10 +336,32 @@ describe('the repair catalogue', () => {
       silent(dir);
       const r = run(dir, actuators(dir, gh(stdout, status)));
       expect(r.repairs![0]).toMatchObject({
-        result: 'failed',
+        result: 'skipped',
         detail: expect.stringMatching(/PR lookup failed/),
       });
       expect(queued(dir)).toBe(false);
+    });
+
+    it('requeues once gh recovers, however many runs the lookup failed', () => {
+      const dir = board();
+      silent(dir);
+      let clock = Date.now();
+      const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+      try {
+        const runner = gh('', 1);
+        const act = actuators(dir, runner);
+        for (let i = 0; i < 5; i++) {
+          expect(run(dir, act).repairs![0]).toMatchObject({ result: 'skipped' });
+        }
+        // the failed read is replayed from the cache, not asked again on every run
+        expect(runner).toHaveBeenCalledTimes(1);
+        runner.mockImplementation(() => ({ status: 0, stdout: '[]', stderr: '' }));
+        clock += GH_NEGATIVE_TTL_MS;
+        expect(run(dir, act).repairs![0]).toMatchObject({ result: 'done' });
+        expect(queued(dir)).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
     });
   });
 
