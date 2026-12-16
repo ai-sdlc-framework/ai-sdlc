@@ -41,10 +41,19 @@
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
-  /* The emulator keeps the session's own size: a larger one scrolls, a smaller one sits top-left. */
-  overflow: auto;
-  padding: var(--space-3) var(--space-5);
+  /* The emulator fits this box; nothing of it may push the box larger. */
+  overflow: hidden;
+  position: relative;
   background: var(--color-bg);
+}
+
+/* The fit addon takes the host's height and width as they are and subtracts only the emulator
+   element's own padding, so the padding lives here: on the host it would clip the last rows.
+   It is taken out of the flow so that the rows it holds never make the pane or the page taller. */
+.term :global(.xterm) {
+  position: absolute;
+  inset: 0;
+  padding: var(--space-3) var(--space-5);
 }
 
 .term[hidden] {

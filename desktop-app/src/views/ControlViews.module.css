@@ -8,10 +8,17 @@
   overflow-wrap: anywhere;
 }
 
+/* The view shares the content area with its title, so it takes what the title leaves: a height of
+   100% would push the bottom of the terminal below the fold. */
+*:has(> .sessions) {
+  display: flex;
+  flex-direction: column;
+}
+
 .sessions {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  flex: 1 0 auto;
 }
 
 .split {
