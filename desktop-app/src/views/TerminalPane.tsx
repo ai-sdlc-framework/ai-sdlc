@@ -15,22 +15,24 @@ type State =
   | { kind: 'unavailable'; reason: string }
   | { kind: 'refused'; reason: string }
   | { kind: 'ended' }
-  | { kind: 'detached' };
+  | { kind: 'moved' };
 
 /**
  * The terminal of one session: xterm.js attached to the session through the service (RFC-0066
  * OQ-4). The pane never starts a shell; it shows what the service sends for the terminal it
  * opened and sends back the keys a person types. The emulator fits the pane and the session's
- * window takes that size while attached (AISDLC-1635). Detach opens the session in the Terminal app and
- * ends the attachment; the session keeps running.
+ * window takes that size while attached (AISDLC-1635). Close ends the attachment and removes the
+ * pane (`onClose`; unmounting closes the terminal). Open in Terminal opens the session in the
+ * Terminal app and ends the attachment. The session keeps running either way.
  */
 export function TerminalPane(props: {
   api: ViewApi;
   project: string;
   session: string;
   createTerm?: CreateTerm;
+  onClose: () => void;
 }) {
-  const { api, project, session } = props;
+  const { api, project, session, onClose } = props;
   const createTerm = props.createTerm ?? createXterm;
   const host = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLElement>(null);
@@ -141,7 +143,7 @@ export function TerminalPane(props: {
     };
   }, [api, project, session, createTerm, round]);
 
-  const detach = useCallback(async () => {
+  const openInTerminal = useCallback(async () => {
     setRefusal(null);
     const r = await callWrite(api, 'hierarchy.openTerminal', { session }, project);
     if (!r.ok) {
@@ -150,13 +152,35 @@ export function TerminalPane(props: {
       return;
     }
     current.current?.close();
-    setState({ kind: 'detached' });
+    setState({ kind: 'moved' });
   }, [api, project, session]);
 
   const attached = state.kind === 'attached';
+  const closeButton = (variant: 'ghost' | 'secondary') => (
+    <Button variant={variant} aria-label={`Close terminal for ${session}`} onClick={onClose}>
+      Close
+    </Button>
+  );
+  const openButton = (variant: 'ghost' | 'secondary') => (
+    <Button
+      variant={variant}
+      aria-label={`Open ${session} in Terminal`}
+      onClick={() => void openInTerminal()}
+    >
+      Open in Terminal
+    </Button>
+  );
   return (
     <section ref={pane} className={styles.pane} aria-label={`Terminal for ${session}`}>
-      <div className={styles.head}>
+      {/* Escape closes from the header only: inside the terminal it belongs to the agent. */}
+      <div
+        className={styles.head}
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || e.defaultPrevented) return;
+          e.preventDefault();
+          onClose();
+        }}
+      >
         <span className={styles.name}>{session}</span>
         {attached ? (
           <StatusBadge status="done">attached</StatusBadge>
@@ -169,9 +193,8 @@ export function TerminalPane(props: {
             : ''}
         </span>
         <span className={styles.spacer} />
-        <Button variant="ghost" onClick={() => void detach()}>
-          Detach
-        </Button>
+        {openButton('ghost')}
+        {closeButton('ghost')}
       </div>
       {refusal && <ErrorState>{refusal}</ErrorState>}
       {state.kind === 'unavailable' && (
@@ -180,7 +203,7 @@ export function TerminalPane(props: {
             <strong>The terminal is unavailable.</strong> {state.reason} Everything else works; open
             the session in the Terminal app instead.
           </ErrorState>
-          <Button onClick={() => void detach()}>Detach</Button>
+          {openButton('secondary')}
         </div>
       )}
       {state.kind === 'refused' && (
@@ -194,10 +217,11 @@ export function TerminalPane(props: {
           <Button onClick={() => setRound((n) => n + 1)}>Attach again</Button>
         </div>
       )}
-      {state.kind === 'detached' && (
+      {state.kind === 'moved' && (
         <div className={styles.message}>
           <Notice>Detached. The session keeps running in the Terminal app.</Notice>
           <Button onClick={() => setRound((n) => n + 1)}>Attach again</Button>
+          {closeButton('secondary')}
         </div>
       )}
       <div

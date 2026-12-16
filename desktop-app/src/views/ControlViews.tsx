@@ -129,6 +129,8 @@ export function SessionsView({
   createTerm,
 }: ViewProps & { createTerm?: CreateTerm }) {
   const [selected, setSelected] = useState<string | null>(null);
+  // The Attach button of the shown session: focus returns to it when the pane closes.
+  const attachButton = useRef<HTMLButtonElement | null>(null);
   const state = useRead(
     api,
     project,
@@ -189,7 +191,10 @@ export function SessionsView({
                         variant="ghost"
                         data-nav
                         aria-pressed={selected === r.entry.name}
-                        onClick={() => setSelected(r.entry.name)}
+                        onClick={(e) => {
+                          attachButton.current = e.currentTarget;
+                          setSelected(selected === r.entry.name ? null : r.entry.name);
+                        }}
                       >
                         Attach
                         <span className="visually-hidden"> {r.entry.name}</span>
@@ -205,6 +210,10 @@ export function SessionsView({
                 project={project}
                 session={selected}
                 createTerm={createTerm}
+                onClose={() => {
+                  setSelected(null);
+                  attachButton.current?.focus();
+                }}
               />
             )}
           </div>

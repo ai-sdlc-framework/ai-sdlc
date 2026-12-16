@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1636
 title: 'fix(desktop-app): the in-app terminal gets a Close button, and Detach is renamed "Open in Terminal"'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:

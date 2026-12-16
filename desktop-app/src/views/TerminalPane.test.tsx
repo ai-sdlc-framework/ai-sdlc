@@ -139,7 +139,7 @@ describe('the session terminal', () => {
     await vi.waitFor(() => expect(h.calls('terminal.open')).toHaveLength(2));
   });
 
-  it('shows the reason when the terminal is unavailable, with Detach in the message', async () => {
+  it('shows the reason when the terminal is unavailable, with Open in Terminal in the message', async () => {
     const h = setup({
       'terminal.open': () => ({ ok: false, unavailable: true, reason: 'no prebuilt node-pty' }),
     });
@@ -149,7 +149,7 @@ describe('the session terminal', () => {
     await vi.waitFor(() => expect(text(el)).toContain('The terminal is unavailable.'));
     expect(text(el)).toContain('no prebuilt node-pty');
     const message = el.querySelector('[role="alert"]')!.parentElement!;
-    await click(button('Detach', message));
+    await click(button('Open in Terminal', message));
     expect(h.calls('hierarchy.openTerminal')).toEqual([{ session: NAME }]);
     await vi.waitFor(() => expect(text(el)).toContain('Detached.'));
   });
@@ -171,14 +171,73 @@ describe('the session terminal', () => {
     await vi.waitFor(() => expect(text(el)).toContain(NAME));
   });
 
-  it('Detach opens the Terminal app, closes the attachment and the session keeps running', async () => {
+  it('Open in Terminal opens the Terminal app, closes the attachment and the session keeps running', async () => {
     const h = setup();
     const el = await attach(h);
-    await click(button('Detach', el));
+    await click(button('Open in Terminal', el));
     expect(h.calls('hierarchy.openTerminal')).toEqual([{ session: NAME }]);
     await vi.waitFor(() => expect(h.calls('terminal.close')).toEqual([{ terminal: 't1' }]));
     expect(text(el)).toContain('Detached. The session keeps running');
     expect(h.calls('hierarchy.down')).toEqual([]);
+    // The notice keeps Attach again and gains Close; the header has the other Close.
+    const notice = button('Attach again', el).parentElement!;
+    await click(button('Close', notice));
+    expect(el.querySelector('section[aria-label^="Terminal for"]')).toBeNull();
+  });
+
+  const pane = (el: Element) => el.querySelector('section[aria-label^="Terminal for"]');
+  const named = (el: Element, name: string) =>
+    el.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+  const press = (target: Element, key: string) =>
+    act(
+      async () => void target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })),
+    );
+
+  it('names both header buttons, and no button says Detach', async () => {
+    const h = setup();
+    const el = await attach(h);
+    expect(named(el, `Close terminal for ${NAME}`).textContent).toBe('Close');
+    expect(named(el, `Open ${NAME} in Terminal`).textContent).toBe('Open in Terminal');
+    expect([...el.querySelectorAll('button')].map(text)).not.toContain('Detach');
+  });
+
+  it('Close ends the terminal, removes the pane and opens nothing', async () => {
+    const h = setup();
+    const el = await attach(h);
+    await click(named(el, `Close terminal for ${NAME}`));
+    expect(h.calls('terminal.close')).toEqual([{ terminal: 't1' }]);
+    expect(h.t.state.disposed).toBe(1);
+    expect(pane(el)).toBeNull();
+    expect(h.calls('hierarchy.openTerminal')).toEqual([]);
+    expect(h.calls('hierarchy.down')).toEqual([]);
+    const toggle = button(/Attach/, el);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('Attach on the shown session closes it, and attaches again after that', async () => {
+    const h = setup();
+    const el = await attach(h);
+    await click(button(/Attach/, el));
+    expect(pane(el)).toBeNull();
+    expect(h.calls('terminal.close')).toEqual([{ terminal: 't1' }]);
+    expect(h.calls('hierarchy.openTerminal')).toEqual([]);
+    await click(button(/Attach/, el));
+    await vi.waitFor(() => expect(h.calls('terminal.open')).toHaveLength(2));
+    expect(pane(el)).not.toBeNull();
+  });
+
+  it('Escape closes from the pane header, never from inside the terminal', async () => {
+    const h = setup();
+    const el = await attach(h);
+    const header = named(el, `Close terminal for ${NAME}`);
+    await press(el.querySelector('[data-terminal]')!, 'Escape');
+    await press(header, 'Enter');
+    expect(pane(el)).not.toBeNull();
+    expect(h.calls('terminal.close')).toEqual([]);
+    await press(header, 'Escape');
+    expect(pane(el)).toBeNull();
+    expect(h.calls('terminal.close')).toEqual([{ terminal: 't1' }]);
   });
 
   it('keeps the attachment when the Terminal app cannot be opened', async () => {
@@ -186,7 +245,7 @@ describe('the session terminal', () => {
       'hierarchy.openTerminal': () => ({ ok: false, reason: 'not supported on win32' }),
     });
     const el = await attach(h);
-    await click(button('Detach', el));
+    await click(button('Open in Terminal', el));
     await vi.waitFor(() => expect(text(el)).toContain('not supported on win32'));
     expect(h.calls('terminal.close')).toEqual([]);
     expect(text(el)).toContain('attached');
