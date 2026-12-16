@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1650
 title: 'fix(desktop-app): an attached terminal stays attached when you switch views and come back'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16'
 labels:
