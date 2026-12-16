@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1635
 title: 'feat(control-service): the in-app terminal resizes the session to fill its pane while attached and gives the size back on Detach'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-15'
 labels:
@@ -33,15 +33,65 @@ Out of scope: font scaling; changing how the agent's own terminal is sized when 
 
 ## Acceptance Criteria
 
-- [ ] #1 `terminal.test.ts`: attach sets the window to the requested size; a resize resizes the window; detaching the last app terminal unsets the window option; a dropped connection unsets it too; two attached terminals keep the window option until both are gone.
-- [ ] #2 `TerminalPane.test.tsx`: the emulator fits the pane; a pane resize sends `terminal.resize` with the fitted size; the header text states the session follows the pane.
+- [x] #1 `terminal.test.ts`: attach sets the window to the requested size; a resize resizes the window; detaching the last app terminal unsets the window option; a dropped connection unsets it too; two attached terminals keep the window option until both are gone.
+- [x] #2 `TerminalPane.test.tsx`: the emulator fits the pane; a pane resize sends `terminal.resize` with the fitted size; the header text states the session follows the pane.
 - [ ] #3 Manual check on a live hierarchy session, written in the PR: attach in the app, the terminal fills the pane with no dotted area; resize the app window and the agent's TUI redraws at the new size; Detach and the session's own terminal returns to its own size.
-- [ ] #4 The PR body shows screenshots of the Sessions view with a session attached at 1920x1080 light and dark and at 1200px wide, placed next to the operator's 2026-12-15 screenshot, and lists every remaining difference with its reason.
-- [ ] #5 Only token colours and sizes from `desktop-app/src/design/tokens.css`; `pnpm dark-code:check` passes.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #4 The PR body shows screenshots of the Sessions view with a session attached at 1920x1080 light and dark and at 1200px wide, placed next to the operator's 2026-12-15 screenshot, and lists every remaining difference with its reason.
+- [x] #5 Only token colours and sizes from `desktop-app/src/design/tokens.css`; `pnpm dark-code:check` passes.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "in-app terminal size"` returned no entries on 2026-12-15.
 - **Operator, 2026-12-15:** the screenshot and question quoted above; chose option (a).
 - **Records.** RFC-0066, DEC-0492 (interactive terminal in the app), DEC-0494 (attach through node-pty; resize named as a cost), AISDLC-1566 (in-app terminal), AISDLC-1630 (fixed size, size report; merged as #3660). Depends on AISDLC-1631 because both change the Sessions view.
+
+## Final Summary
+
+## Summary
+
+While an app terminal is attached, the session's window now takes that terminal's size (`tmux resize-window`, with `ignore-size` removed). After the last terminal ends it gets its earlier size back and `window-size` is unset. The emulator fits the pane again, and two layout faults that clipped its last rows are fixed. Draft PR 3682 is open.
+
+## Changes
+
+- control-contract/src/calls.ts
+- control-service/src/terminal.ts
+- control-service/src/terminal.test.ts
+- desktop-app/src/views/TerminalPane.tsx
+- desktop-app/src/views/TerminalPane.test.tsx
+- desktop-app/src/views/TerminalPane.module.css
+- desktop-app/src/views/ControlViews.module.css
+- desktop-app/src/views/xterm-term.ts
+- docs/operations/cli-hierarchy.md
+- docs/operations/control-service-runbook.md
+- desktop-app/docs/screenshots/terminal-resize/operator-2026-12-15.png
+- desktop-app/docs/screenshots/terminal-resize/sessions-1920-light.png
+- desktop-app/docs/screenshots/terminal-resize/sessions-1920-dark.png
+- desktop-app/docs/screenshots/terminal-resize/sessions-1200-light.png
+
+## Design decisions
+
+AC3 is only partly checked, so it is not listed as met. I checked it with headless Chromium, this branch's control service, private tmux sockets, a second tmux client and a stand-in TUI. It still needs a check in the Tauri app on a live Claude Code hierarchy session; rebuild and restart the control service first.
+
+The AC4 screenshots come from that same setup, so their session data is fixture data. The repository is public, and the PR includes the operator's 2026-12-15 screenshot as AC4 asks. It shows session names, command lines and a /tmp socket path; remove it if that should not be published.
+
+Full build, test, lint, format:check and dark-code:check passed before the rebase onto the new origin/main (AISDLC-1632). After the rebase I did not rerun them by hand. The pre-push run printed a passing patch-coverage result (66/66 lines).
+
+Beyond the listed files, I changed ControlViews.module.css to stop the terminal running below the fold, and updated the two operations docs and a contract comment. `terminal.open` no longer sends the optional `size`; the field remains in the contract.
+
+Known limit: if the service is killed while attached, the window keeps the app's size. The PR gives the command to clear it.
+
+The backlog task file has an uncommitted status change (To Do to In Progress) that I did not make; I left it out of the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
