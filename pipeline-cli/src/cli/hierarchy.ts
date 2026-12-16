@@ -1309,6 +1309,8 @@ export async function runHierarchyCli(
             createComponentActuators({ ...deps, boardDir: flags['board-dir'] as string }),
           extras.componentRestarts?.readers,
         );
+        // AISDLC-1642: the requeue repair's PR read shares the board's gh cache.
+        useGhReadCacheDir(flags['board-dir'] as string);
         const report = runWatchdogLocked(flags['board-dir'] as string, {
           now: deps.now,
           componentRestarts,

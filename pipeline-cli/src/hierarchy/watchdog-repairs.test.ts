@@ -12,12 +12,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { writeHold } from './hold.js';
 import { HANDOFF_ROWS } from './handoff-table.js';
+import { GH_NEGATIVE_TTL_MS } from './gh-read-cache.js';
 import { createRepairActuators } from './watchdog-actuators.js';
 import { REPAIR_IDS, type RepairActuators } from './watchdog-repairs.js';
 import { runWatchdog, openGapLines } from './watchdog.js';
 import { settleMessageRequests, writeMessageRequest } from './message-request.js';
 import { acquireReconcileLock, releaseReconcileLock } from './reconcile-lock.js';
 import type { WatchdogDeps } from './watchdog.js';
+import type { HierarchyDeps } from './types.js';
 
 const NOW = new Date('2026-12-09T12:00:00Z');
 const OLD = '2026-12-09T10:00:00Z';
@@ -219,6 +221,148 @@ describe('the repair catalogue', () => {
     writeFileSync(path.join(reqDir, '2-b.json'), JSON.stringify({ to: 'x', text: 'reenter' }));
     expect(act.retryControlLine('2-b').detail).toBe('delivered');
     expect(act.rebuildForwarder()).toMatchObject({ ok: false });
+  });
+
+  describe('a claim that already delivered (AISDLC-1642)', () => {
+    const BRANCH = 'ai-sdlc/aisdlc-9-x';
+    const silent = (dir: string, extra: Record<string, unknown> = {}): void => {
+      writeFileSync(
+        path.join(dir, 'inflight', 'AISDLC-9.dispatch.json'),
+        JSON.stringify({
+          schemaVersion: 'v1',
+          taskId: 'AISDLC-9',
+          branch: BRANCH,
+          dispatchedAt: OLD,
+          ...extra,
+        }),
+      );
+      writeFileSync(
+        path.join(dir, 'inflight', 'AISDLC-9.state.json'),
+        JSON.stringify({ lastHeartbeat: OLD }),
+      );
+    };
+    const landing = (dir: string, extra: Record<string, unknown>): void => {
+      mkdirSync(path.join(dir, 'landing'), { recursive: true });
+      writeFileSync(
+        path.join(dir, 'landing', '42.json'),
+        JSON.stringify({ pr: 42, headBranch: BRANCH, history: [], ...extra }),
+      );
+    };
+    const gh = (stdout: string, status = 0) => vi.fn(() => ({ status, stdout, stderr: '' }));
+    const actuators = (dir: string, runner: ReturnType<typeof gh>) =>
+      createRepairActuators(dir, { run: runner, cwd: dir } as unknown as HierarchyDeps, {
+        now: () => NOW,
+      });
+    const verdict = (dir: string) =>
+      JSON.parse(readFileSync(path.join(dir, 'done', 'AISDLC-9.verdict.json'), 'utf8'));
+    const queued = (dir: string): boolean =>
+      existsSync(path.join(dir, 'queue', 'AISDLC-9.dispatch.json'));
+
+    it.each([
+      ['an open', { state: 'pending' }],
+      ['a merged', { state: 'merged', landed: OLD }],
+    ])('retires a claim with %s PR as a success, with no gh call', (_name, record) => {
+      const dir = board();
+      silent(dir);
+      landing(dir, record);
+      const runner = gh('[]');
+      const r = run(dir, actuators(dir, runner));
+      expect(r.repairs![0]).toMatchObject({ repair: 'requeue-claim', result: 'done' });
+      expect(verdict(dir)).toMatchObject({ taskId: 'AISDLC-9', outcome: 'success', prNumber: 42 });
+      expect(queued(dir)).toBe(false);
+      expect(existsSync(path.join(dir, 'inflight', 'AISDLC-9.dispatch.json'))).toBe(false);
+      expect(runner).not.toHaveBeenCalled();
+    });
+
+    it('reads the stored PR snapshot with no gh call', () => {
+      const dir = board();
+      silent(dir);
+      writeFileSync(
+        path.join(dir, 'pr-snapshot.json'),
+        JSON.stringify({ fetchedAt: OLD, prs: [{ number: 43, headRefName: BRANCH }] }),
+      );
+      const runner = gh('[]');
+      run(dir, actuators(dir, runner));
+      expect(verdict(dir).prNumber).toBe(43);
+      expect(runner).not.toHaveBeenCalled();
+    });
+
+    it.each(['OPEN', 'MERGED'])('asks gh for a PR no record names yet (%s)', (state) => {
+      const dir = board();
+      silent(dir);
+      const runner = gh(JSON.stringify([{ number: 44, state }]));
+      run(dir, actuators(dir, runner));
+      expect(verdict(dir).prNumber).toBe(44);
+      expect(queued(dir)).toBe(false);
+      expect(runner).toHaveBeenCalledTimes(1);
+    });
+
+    it('requeues a claim with no PR, asking gh once, and keeps the retry limit', () => {
+      const dir = board();
+      silent(dir);
+      const runner = gh(JSON.stringify([{ number: 45, state: 'CLOSED' }]));
+      const act = actuators(dir, runner);
+      run(dir, act);
+      expect(queued(dir)).toBe(true);
+      run(dir, act);
+      expect(runner).toHaveBeenCalledTimes(1);
+
+      const limited = board();
+      silent(limited, { retryCount: 2 });
+      const other = gh('[]');
+      const again = actuators(limited, other);
+      for (let i = 0; i < 3; i++) run(limited, again);
+      expect(queued(limited)).toBe(false);
+      // three failed attempts on one claim share one cached read
+      expect(other).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([{ resume: { prNumber: 42 } }, { fixesPr: 42 }])(
+      'requeues a fix round whose PR was open before the claim (%o)',
+      (extra) => {
+        const dir = board();
+        silent(dir, extra);
+        landing(dir, { state: 'real-failure' });
+        run(dir, actuators(dir, gh(JSON.stringify([{ number: 42, state: 'OPEN' }]))));
+        expect(queued(dir)).toBe(true);
+      },
+    );
+
+    it.each([
+      ['fails', '', 1],
+      ['is unreadable', 'not json', 0],
+    ])('does not requeue when the PR read %s', (_name, stdout, status) => {
+      const dir = board();
+      silent(dir);
+      const r = run(dir, actuators(dir, gh(stdout, status)));
+      expect(r.repairs![0]).toMatchObject({
+        result: 'skipped',
+        detail: expect.stringMatching(/PR lookup failed/),
+      });
+      expect(queued(dir)).toBe(false);
+    });
+
+    it('requeues once gh recovers, however many runs the lookup failed', () => {
+      const dir = board();
+      silent(dir);
+      let clock = Date.now();
+      const spy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
+      try {
+        const runner = gh('', 1);
+        const act = actuators(dir, runner);
+        for (let i = 0; i < 5; i++) {
+          expect(run(dir, act).repairs![0]).toMatchObject({ result: 'skipped' });
+        }
+        // the failed read is replayed from the cache, not asked again on every run
+        expect(runner).toHaveBeenCalledTimes(1);
+        runner.mockImplementation(() => ({ status: 0, stdout: '[]', stderr: '' }));
+        clock += GH_NEGATIVE_TTL_MS;
+        expect(run(dir, act).repairs![0]).toMatchObject({ result: 'done' });
+        expect(queued(dir)).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   it('never stops a session or removes a file that is not its own marker', () => {

@@ -80,6 +80,14 @@ function readJson<T>(file: string): T | undefined {
   }
 }
 
+/** The open PR of this repository on `branch` in the stored snapshot; reads the disk only. */
+export function snapshotPrForBranch(boardDir: string, branch: string): number | undefined {
+  const prs = readJson<Snapshot>(snapshotPath(boardDir))?.prs;
+  if (!Array.isArray(prs)) return undefined;
+  const hit = prs.find((p) => p['headRefName'] === branch && p['isCrossRepository'] !== true);
+  return typeof hit?.['number'] === 'number' ? hit['number'] : undefined;
+}
+
 /** Event record names: `<repo>#<pr>@<sha>:<kind>:<delivery>.json`, URI encoded. */
 export function eventEntries(
   boardDir: string,

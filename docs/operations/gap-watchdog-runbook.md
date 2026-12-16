@@ -63,13 +63,13 @@ The block is optional and the committed file does not carry it. It is read from 
 | Repair | What it does |
 | --- | --- |
 | `fallback-tick` | Fires the scheduler tick on any pending hand-off, so a brief with an empty queue is picked up. |
-| `requeue-claim` | Moves a claim whose executor is gone (dead pid or no heartbeat) back to the queue. |
+| `requeue-claim` | Moves a claim whose executor is gone (dead pid or no heartbeat) back to the queue, or records it as a success when its branch already has an open or merged PR. |
 | `rebuild-forwarder` | Runs the existing webhook repair on the forwarder agent. |
 | `retry-control-line` | Sends a `reenter` control line again, once the reconcile lock is free. |
 
 **Board hold.** `requeue-claim` does not run while the board is held, whoever set the hold (`cli-hierarchy hold`, the canary, the budget pacer). The other three run under a hold; detection and reports go on. A requeue skipped for a hold is recorded as `skipped` with `holdReason`.
 
-A repair that fails is retried on the next run at most three times in a row; then the open-gap line says it needs a person. Every attempt is a `repairAttempt` line in `watchdog.jsonl`.
+A `requeue-claim` whose PR lookup fails is recorded as `skipped` and asked again on a later run. A repair that fails is retried on the next run at most three times in a row; then the open-gap line says it needs a person. Every attempt is a `repairAttempt` line in `watchdog.jsonl`.
 
 **Restarts on evidence.** Separately from the catalogue, the watchdog restarts one component whose liveness row is bad: the dispatch host, the reconcile scheduler, or the webhook receiver (rules in `watchdog-restarts.ts`). It never restarts the planner or an executor, never reports `judgment` DOWN as a restart, never restarts a busy session, and restarts a component at most once per 30 minutes. A component still bad after two restarts is an escalation.
 

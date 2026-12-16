@@ -50,6 +50,11 @@ export interface RepairAttempt {
 export interface RepairOutcome {
   ok: boolean;
   detail?: string;
+  /**
+   * The repair could not tell whether to act, so it did nothing. Recorded as `skipped`, which does not
+   * count toward {@link MAX_REPAIR_FAILURES}: the next run asks again (AISDLC-1642).
+   */
+  skipped?: boolean;
 }
 
 /** What the repairs act through. The CLI wires the real ones; tests pass fakes. */
@@ -167,9 +172,10 @@ export function runRepairs(
         }
         attempt = {
           ...base,
-          result: outcome.ok ? 'done' : 'failed',
+          result: outcome.skipped ? 'skipped' : outcome.ok ? 'done' : 'failed',
           ...(outcome.detail ? { detail: outcome.detail } : {}),
         };
+        if (outcome.skipped) item.repairReport = outcome.detail;
       }
       recordRepairAttempt(boardDir, attempt);
       attempts.push(attempt);
