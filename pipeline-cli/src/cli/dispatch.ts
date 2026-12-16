@@ -678,7 +678,8 @@ export async function runDispatchCli(
             try {
               const facts = pass();
               if (facts) {
-                out(runReconcile(facts));
+                // AISDLC-1644: no report here; stdout is reconcile.log and the report is ~60 KB.
+                runReconcile(facts);
                 logRows(facts);
               }
             } finally {
@@ -838,9 +839,15 @@ export async function runDispatchCli(
 
     case 'backup': {
       const cwd = deps.cwd ?? process.cwd();
-      const result = backupBoard(boardDir, flags['backup-dir'] ?? backupDirFor(cwd), clockNow());
-      out(result);
-      return 0;
+      try {
+        out(backupBoard(boardDir, flags['backup-dir'] ?? backupDirFor(cwd), clockNow()));
+        return 0;
+      } catch (err) {
+        process.stderr.write(
+          `cli-dispatch backup: ${err instanceof Error ? err.message : String(err)}\n`,
+        );
+        return 1;
+      }
     }
 
     case 'peek': {

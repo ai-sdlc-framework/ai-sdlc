@@ -6,7 +6,18 @@
  * `pr-snapshot.json`; `cli-hierarchy status` prints the table from the landing records.
  */
 
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -30,6 +41,37 @@ export interface PrRow {
 
 export const reconcileLogPath = (boardDir: string): string =>
   path.join(boardDir, 'log', 'reconcile.log');
+
+/** Size cap of `reconcile.log`; one rotated `reconcile.log.1` of the same size is kept. */
+export const RECONCILE_LOG_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * AISDLC-1644: copy the newest `maxBytes` of an over-cap log to `reconcile.log.1` and truncate it.
+ * Truncating in place keeps the scheduler's O_APPEND stdout and stderr descriptor valid.
+ */
+export function rotateReconcileLog(
+  boardDir: string,
+  maxBytes: number = RECONCILE_LOG_MAX_BYTES,
+): boolean {
+  const file = reconcileLogPath(boardDir);
+  let size: number;
+  try {
+    size = statSync(file).size;
+  } catch {
+    return false;
+  }
+  if (size <= maxBytes) return false;
+  const tail = Buffer.alloc(maxBytes);
+  const fd = openSync(file, 'r');
+  try {
+    readSync(fd, tail, 0, maxBytes, size - maxBytes);
+  } finally {
+    closeSync(fd);
+  }
+  writeFileSync(`${file}.1`, tail);
+  truncateSync(file, 0);
+  return true;
+}
 
 /** Why the record sits in its state: the failing line, ruling or note, else the state. */
 export function rowReason(r: LandingRecord): string {
@@ -67,6 +109,7 @@ export function formatRow(row: PrRow): string {
 
 /** Append one row per PR to the reconcile log. */
 export function appendReconcileLog(boardDir: string, rows: readonly PrRow[], now: Date): void {
+  rotateReconcileLog(boardDir);
   if (rows.length === 0) return;
   const file = reconcileLogPath(boardDir);
   mkdirSync(path.dirname(file), { recursive: true });

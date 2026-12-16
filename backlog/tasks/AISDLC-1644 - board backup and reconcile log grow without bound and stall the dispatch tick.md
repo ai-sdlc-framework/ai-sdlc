@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1644
 title: Board backup and reconcile log grow without bound and stall the dispatch tick
-status: To Do
+status: In Progress
 priority: high
 created_date: '2026-12-16 16:30'
 updated_date: '2026-12-16 16:30'
