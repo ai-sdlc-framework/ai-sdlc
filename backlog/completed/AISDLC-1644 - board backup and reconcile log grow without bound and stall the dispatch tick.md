@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1644
 title: Board backup and reconcile log grow without bound and stall the dispatch tick
-status: In Progress
+status: Done
 priority: high
 created_date: '2026-12-16 16:30'
 updated_date: '2026-12-16 16:30'
@@ -38,9 +38,44 @@ Workaround applied: arcana-website's `reconcile.log` was copied to `~/.ai-sdlc/l
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A `reconcile --watch` running for a week with an unchanged PR set writes no repeated full-records snapshot per pass, and reconcile.log stays under a documented size cap
-- [ ] #2 The board backup excludes `log/` and append-only call logs; a test asserts the excluded paths are absent from the archive
-- [ ] #3 The tick never runs tar itself: a slow backup cannot make a tick exceed the host run limit (test with a backup stub that sleeps past 30 s)
-- [ ] #4 Stale `<date>.tar.gz.tmp-<pid>` files whose pid is not running are removed by the next backup attempt
-- [ ] #5 A backup that keeps failing is surfaced once (status line or watchdog row) rather than retried every tick
+- [x] #1 A `reconcile --watch` running for a week with an unchanged PR set writes no repeated full-records snapshot per pass, and reconcile.log stays under a documented size cap
+- [x] #2 The board backup excludes `log/` and append-only call logs; a test asserts the excluded paths are absent from the archive
+- [x] #3 The tick never runs tar itself: a slow backup cannot make a tick exceed the host run limit (test with a backup stub that sleeps past 30 s)
+- [x] #4 Stale `<date>.tar.gz.tmp-<pid>` files whose pid is not running are removed by the next backup attempt
+- [x] #5 A backup that keeps failing is surfaced once (status line or watchdog row) rather than retried every tick
 <!-- AC:END -->
+
+## Final Summary
+
+## Summary
+
+Watch-mode reconcile no longer prints the full report, and reconcile.log is capped at 10 MB with one rotated copy. The board backup now runs as a detached child at most once a day from the tick, without logs or call logs. It sweeps stale temp files and shows one status line while it keeps failing.
+
+## Changes
+
+- pipeline-cli/src/dispatch/board-recovery.ts
+- pipeline-cli/src/dispatch/board-recovery.test.ts
+- pipeline-cli/src/hierarchy/pr-rows.ts
+- pipeline-cli/src/cli/dispatch.ts
+- pipeline-cli/src/cli/dispatch-reconcile-watch.test.ts
+- pipeline-cli/src/cli/hierarchy.ts
+- docs/operations/board-recovery.md
+- docs/operations/cli-hierarchy.md
+- backlog/tasks/AISDLC-1644 - board backup and reconcile log grow without bound and stall the dispatch tick.md
+
+## Design decisions
+
+Build, test, lint and format:check ran before the rebase onto origin/main; the pre-push checks passed after it, with 100% patch coverage. The committed task file carries only the In Progress status change that was already in the worktree; it has not been moved to backlog/completed/. A running reconcile scheduler must be restarted to pick up the change. A transient backup failure is now retried the next day. The backup status line is not in `status --json`. Per-PR rows are still logged every pass, bounded by the size cap.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy send: no delivery path from this CLI to 'uds:/tmp/cc-socks/7550.sock' (live socket uds:/tmp/cc-socks/custom.sock): the harness publishes no soc...)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
