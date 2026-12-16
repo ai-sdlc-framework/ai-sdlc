@@ -2,16 +2,23 @@
  * The real actuators of the watchdog repair catalogue (AISDLC-1526). Each one acts through an existing
  * path: the reaper's `requeueInflight`, the webhook repair, and a fresh message request. None stops a
  * session or removes a file other than its own marker.
+ *
+ * AISDLC-1642: a claim whose branch already has an open or merged PR delivered before its executor
+ * died. It is retired with a success verdict, never requeued.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { now as clockNow } from '../clock.js';
-import { readInflightManifest, requeueInflight } from '../dispatch/board.js';
+import { readInflightManifest, requeueInflight, writeVerdict } from '../dispatch/board.js';
 import { DEFAULT_REQUEUE_RETRY_LIMIT } from '../dispatch/session-reaper.js';
+import type { DispatchManifest } from '../dispatch/types.js';
+import { cachedGh, GH_READ_TTL_MS } from './gh-read-cache.js';
 import { writeMessageRequest, MESSAGE_REQUEST_DIR } from './message-request.js';
+import { snapshotPrForBranch } from './pr-snapshot.js';
 import { acquireReconcileLock, releaseReconcileLock } from './reconcile-lock.js';
+import { listLanding } from './reconcile.js';
 import type { RepairActuators, RepairOutcome } from './watchdog-repairs.js';
 import type { HierarchyDeps } from './types.js';
 import { webhookHealth } from './webhook.js';
@@ -21,6 +28,58 @@ export interface ActuatorOptions {
   now?: () => Date;
   /** Replaces the webhook repair and its health reading (tests). */
   webhook?: { repair: WebhookRepair; health: () => Parameters<WebhookRepair['eligible']>[0] };
+}
+
+/** `pr` absent: no open or merged PR. `error`: GitHub could not be asked, so delivery is unknown. */
+type PrLookup = { pr?: number; error?: string };
+
+/**
+ * The open or merged PR of a claim's branch: the landing records, then the stored PR snapshot, and
+ * only when neither names one a cached `gh` read (a PR opened since the last reconcile pass). This
+ * runs only when a claim is about to be requeued, not on every tick.
+ */
+function deliveredPr(
+  boardDir: string,
+  manifest: DispatchManifest,
+  hierarchy: HierarchyDeps | undefined,
+): PrLookup {
+  const { branch } = manifest;
+  if (!branch) return {};
+  // A re-entry or fix round starts with its PR already open: that PR is not evidence of delivery.
+  const before = [manifest.resume?.prNumber, manifest.fixesPr];
+  const found = (pr: number | undefined): pr is number => pr !== undefined && !before.includes(pr);
+
+  const landing = listLanding(boardDir)
+    .filter((r) => r.headBranch === branch && !r.closedUnlanded)
+    .map((r) => r.pr)
+    .find(found);
+  if (landing !== undefined) return { pr: landing };
+  const open = snapshotPrForBranch(boardDir, branch);
+  if (found(open)) return { pr: open };
+  if (!hierarchy) return {};
+
+  const r = cachedGh(
+    hierarchy.run,
+    `claim-pr:${branch}`,
+    ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'number,state,isCrossRepository'],
+    { cwd: hierarchy.cwd, events: true },
+    GH_READ_TTL_MS,
+  );
+  if (r.status !== 0) return { error: r.stderr.trim() || `gh exited ${r.status}` };
+  try {
+    const rows = JSON.parse(r.stdout) as {
+      number: number;
+      state: string;
+      isCrossRepository?: boolean;
+    }[];
+    const pr = rows
+      .filter((p) => p.isCrossRepository !== true && /^(OPEN|MERGED)$/.test(p.state))
+      .map((p) => p.number)
+      .find(found);
+    return pr === undefined ? {} : { pr };
+  } catch {
+    return { error: 'unreadable gh output' };
+  }
 }
 
 export function createRepairActuators(
@@ -33,6 +92,23 @@ export function createRepairActuators(
     requeueClaim: (taskId): RepairOutcome => {
       const manifest = readInflightManifest(boardDir, taskId);
       if (!manifest) return { ok: true, detail: 'no longer claimed' };
+      const delivered = deliveredPr(boardDir, manifest, hierarchy);
+      if (delivered.error !== undefined) {
+        return { ok: false, detail: `not requeued, PR lookup failed: ${delivered.error}` };
+      }
+      if (delivered.pr !== undefined) {
+        writeVerdict(boardDir, {
+          schemaVersion: 'v1',
+          taskId,
+          outcome: 'success',
+          prNumber: delivered.pr,
+          pushedBranch: manifest.branch,
+          completedAt: now().toISOString(),
+          workerId: manifest.workerId ?? 'watchdog',
+          notes: `written by the watchdog requeue-claim repair: the executor is gone and PR #${delivered.pr} exists for ${manifest.branch}`,
+        });
+        return { ok: true, detail: `delivered as PR #${delivered.pr}, not requeued` };
+      }
       const prior = Number.isInteger(manifest.retryCount) ? (manifest.retryCount as number) : 0;
       if (prior + 1 > DEFAULT_REQUEUE_RETRY_LIMIT) {
         return {
