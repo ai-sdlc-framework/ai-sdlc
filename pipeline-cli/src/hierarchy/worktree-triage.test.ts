@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { classifyResiduePath, parseStatusZ, realWork } from './worktree-residue.js';
@@ -242,9 +243,54 @@ describe('runWorktreeTriage', () => {
     expect(again).toEqual([]);
     const launched: string[] = [];
     expect(dispatch([keptOf('w1'), keptOf('w2')], launched, 10 * TRIAGE_RETRY_MS)).toBe(false);
-    // Once the worktree is no longer kept, its route record goes.
+    // Once the worktree is gone, its route record goes.
+    git(repo, 'worktree', 'remove', '--force', dirty);
     dispatch([], []);
-    expect(existsSync(join(triageDir(board), 'routed', 'w1.json'))).toBe(false);
+    expect(routedWorktrees(board)).toEqual(['w2']);
+    // A new branch in a kept worktree is new work.
+    dispatch([keptOf('w2', { branch: 'ai-sdlc/other' })], []);
+    expect(routedWorktrees(board)).toEqual([]);
+  });
+
+  it('does not tell the planner again after a sweep that left a routed worktree out', async () => {
+    put(addWorktree('w1'), 'src/new.ts');
+    trigger(['w1']);
+    const lines: string[] = [];
+    await run(lines);
+    // A gh or git failure: the worktree is on disk but not in `kept`.
+    dispatch([], []);
+    expect(routedWorktrees(board)).toEqual(['w1']);
+    const launched: string[] = [];
+    trigger(['w1']);
+    expect(dispatch([keptOf('w1')], launched, 10 * TRIAGE_RETRY_MS)).toBe(false);
+    await run(lines);
+    expect(lines).toHaveLength(1);
+  });
+
+  it('retries an unfiled gitignore fix after the worktrees are gone', async () => {
+    put(addWorktree('r1'), 'pkg/dist/a.js');
+    trigger(['r1']);
+    const failing = () =>
+      runWorktreeTriage({
+        boardDir: board,
+        repoRoot: repo,
+        archiveRoot: archives,
+        now: () => 1_000_000,
+        notifyPlanner: () => {},
+        fileFix: () => {
+          throw new Error('offline');
+        },
+      });
+    expect(await failing()).toMatchObject({ removed: ['r1'], filedPatterns: [] });
+
+    const launched: string[] = [];
+    expect(dispatch([], launched, 1_000_000 + 1)).toBe(false);
+    expect(dispatch([], launched, 1_000_000 + TRIAGE_RETRY_MS)).toBe(true);
+    const filed: string[][] = [];
+    expect((await run([], filed))?.filedPatterns).toEqual(['dist/']);
+    expect(filed).toEqual([['dist/']]);
+    expect(dispatch([], launched, 10 * TRIAGE_RETRY_MS)).toBe(false);
+    expect(launched).toHaveLength(1);
   });
 
   it('retries the planner line, skips a claimed worktree and honours the lock', async () => {
@@ -286,6 +332,24 @@ describe('runWorktreeTriage', () => {
       },
     });
     expect(report).toMatchObject({ removed: ['r1'], filedPatterns: [] });
+  });
+
+  it.each([
+    [['dist/']],
+    [['node_modules']],
+    [['.ai-sdlc/transcripts/']],
+    [['.ai-sdlc/artifacts/', '.DS_Store', 'node_modules']],
+  ])('writes a fix task the real DoR check accepts: %j', (patterns) => {
+    const task = gitignoreFixTask(patterns);
+    const file = join(repo, 'backlog', 'tasks', task.fileName);
+    put(repo, `backlog/tasks/${task.fileName}`, task.markdown);
+    const bin = fileURLToPath(new URL('../../bin/cli-dor-check.mjs', import.meta.url));
+    // Throws on a non-zero exit, which is what makes cli-file refuse the task.
+    execFileSync(process.execPath, [bin, '--task', file], {
+      cwd: repo,
+      env: makeGitEnv(),
+      stdio: 'pipe',
+    });
   });
 
   it('writes a fix task whose id follows the patterns', () => {

@@ -8,7 +8,8 @@
  * planner once. It is rule-based code, not a model session: anything the rules do not
  * recognise is real work, and the planner is the agent that judges it.
  *
- * The sweep owns `state.json`; a run owns `routed/` and `gitignore-filed.json`.
+ * The sweep owns `state.json` and drops stale `routed/` records; a run writes `routed/`,
+ * `gitignore-filed.json` and `gitignore-pending.json`.
  *
  * @module hierarchy/worktree-triage
  */
@@ -57,12 +58,19 @@ interface TrackedKept extends KeptWorktree {
   dispatchedAt?: string;
 }
 type TriageState = Record<string, TrackedKept>;
+interface PendingFix {
+  patterns?: string[];
+  attemptedAt?: string;
+}
 
 export const triageDir = (boardDir: string): string => join(boardDir, 'worktree-triage');
 const statePath = (boardDir: string): string => join(triageDir(boardDir), 'state.json');
 const routePath = (boardDir: string, taskId: string): string =>
   join(triageDir(boardDir), 'routed', `${taskId}.json`);
 const filedPath = (boardDir: string): string => join(triageDir(boardDir), 'gitignore-filed.json');
+/** Patterns found but not filed yet; survives the removal of the worktrees that showed them. */
+const pendingPath = (boardDir: string): string =>
+  join(triageDir(boardDir), 'gitignore-pending.json');
 const lockPath = (boardDir: string): string => join(triageDir(boardDir), 'running.lock');
 
 function readJson<T>(file: string, fallback: T): T {
@@ -144,12 +152,35 @@ export interface DispatchTriageOptions {
   log?: (line: string) => void;
 }
 
+/**
+ * A route record lasts while its worktree exists on the same branch. Missing from `kept` is
+ * not enough: a sweep leaves out what it could not evaluate (gh or git failure, a claim).
+ */
+function pruneRoutes(boardDir: string, kept: readonly KeptWorktree[]): void {
+  for (const id of routedWorktrees(boardDir)) {
+    const file = routePath(boardDir, id);
+    const rec = readJson<{ branch?: string; path?: string }>(file, {});
+    const now = kept.find((k) => k.taskId === id);
+    const gone = now ? now.branch !== rec.branch : !rec.path || !existsSync(rec.path);
+    if (gone) rmSync(file, { force: true });
+  }
+}
+
+/** True when a fix is still unfiled and its last attempt is older than the retry delay. */
+function fixRetryDue(boardDir: string, nowMs: number): boolean {
+  const { patterns, attemptedAt } = readJson<PendingFix>(pendingPath(boardDir), {});
+  if (!patterns?.length) return false;
+  return !attemptedAt || nowMs - Date.parse(attemptedAt) >= TRIAGE_RETRY_MS;
+}
+
 /** Record this sweep's kept worktrees and start one triage run when a trigger holds. */
 export function dispatchTriageIfDue(opts: DispatchTriageOptions): boolean {
   const { boardDir, kept } = opts;
   const prior = readJson<TriageState>(statePath(boardDir), {});
-  if (kept.length === 0 && Object.keys(prior).length === 0) return false;
   const nowMs = (opts.now ?? Date.now)();
+  pruneRoutes(boardDir, kept);
+  const retryFix = fixRetryDue(boardDir, nowMs);
+  if (kept.length === 0 && Object.keys(prior).length === 0 && !retryFix) return false;
   const threshold = opts.threshold ?? WORKTREE_SWEEP_DEFAULTS.triageThreshold;
 
   const state: TriageState = {};
@@ -161,30 +192,20 @@ export function dispatchTriageIfDue(opts: DispatchTriageOptions): boolean {
       ...(old?.dispatchedAt ? { dispatchedAt: old.dispatchedAt } : {}),
     };
   }
-  // A route record lives only as long as its worktree is kept on the same branch.
-  const routedDir = join(triageDir(boardDir), 'routed');
-  if (existsSync(routedDir)) {
-    for (const file of readdirSync(routedDir)) {
-      const id = file.replace(/\.json$/, '');
-      const rec = readJson<{ branch?: string }>(join(routedDir, file), {});
-      if (state[id]?.branch !== rec.branch) rmSync(join(routedDir, file), { force: true });
-    }
-  }
-
   const pending = Object.values(state).filter(
     (k) =>
       !existsSync(routePath(boardDir, k.taskId)) &&
       (!k.dispatchedAt || nowMs - Date.parse(k.dispatchedAt) >= TRIAGE_RETRY_MS),
   );
-  const due =
+  const entriesDue =
     pending.length > 0 &&
     (kept.length >= threshold || pending.some((k) => k.closedOrLanded && k.sweeps >= 2));
-  if (!due || runInProgress(boardDir)) {
+  if ((!entriesDue && !retryFix) || runInProgress(boardDir)) {
     writeJson(statePath(boardDir), state);
     return false;
   }
 
-  const stamped = pending.map((k) => k.taskId);
+  const stamped = entriesDue ? pending.map((k) => k.taskId) : [];
   for (const id of stamped) state[id]!.dispatchedAt = new Date(nowMs).toISOString();
   writeJson(statePath(boardDir), state);
   const started = (opts.launch ?? launchTriageDetached)(boardDir, opts.repoRoot);
@@ -194,7 +215,7 @@ export function dispatchTriageIfDue(opts: DispatchTriageOptions): boolean {
   }
   opts.log?.(
     started
-      ? `worktree triage dispatched for ${stamped.join(', ')}`
+      ? `worktree triage dispatched for ${stamped.join(', ') || 'the unfiled .gitignore fix'}`
       : 'warning: worktree triage could not be started; the next sweep retries',
   );
   return started;
@@ -370,7 +391,6 @@ export async function runWorktreeTriage(opts: TriageRunOptions): Promise<TriageR
   }
 
   const report: TriageReport = { removed: [], routed: [], skipped: [], filedPatterns: [] };
-  const gaps = new Set<string>();
   try {
     const state = readJson<TriageState>(statePath(boardDir), {});
     const archiveDir = join(
@@ -395,6 +415,7 @@ export async function runWorktreeTriage(opts: TriageRunOptions): Promise<TriageR
         }
         writeJson(routePath(boardDir, k.taskId), {
           branch: k.branch,
+          path: k.path,
           at: new Date(nowMs).toISOString(),
           files: found ? realWork(found.entries) : [],
         });
@@ -419,21 +440,33 @@ export async function runWorktreeTriage(opts: TriageRunOptions): Promise<TriageR
         report.skipped.push(k.taskId);
         continue;
       }
-      for (const p of missing) gaps.add(p);
+      if (missing.length > 0) {
+        // Written per removal: the evidence is gone, so the patterns must outlive this run.
+        const held = readJson<PendingFix>(pendingPath(boardDir), {}).patterns ?? [];
+        writeJson(pendingPath(boardDir), { patterns: [...new Set([...held, ...missing])] });
+      }
       report.removed.push(k.taskId);
       log(`${k.taskId}: residue archived to ${dest}; worktree removed, branch ${k.branch} kept`);
     }
 
     const filed = readJson<string[]>(filedPath(boardDir), []);
-    const fresh = [...gaps].filter((p) => !filed.includes(p)).sort();
+    const held = readJson<PendingFix>(pendingPath(boardDir), {}).patterns ?? [];
+    const fresh = held.filter((p) => !filed.includes(p)).sort();
     if (fresh.length > 0) {
       try {
         await opts.fileFix(fresh);
         writeJson(filedPath(boardDir), [...filed, ...fresh]);
         report.filedPatterns = fresh;
+        rmSync(pendingPath(boardDir), { force: true });
       } catch (err) {
+        writeJson(pendingPath(boardDir), {
+          patterns: fresh,
+          attemptedAt: new Date(now()).toISOString(),
+        });
         log(`gitignore fix not filed (${fresh.join(', ')}): ${(err as Error).message}`);
       }
+    } else {
+      rmSync(pendingPath(boardDir), { force: true });
     }
   } finally {
     rmSync(lockPath(boardDir), { force: true });
@@ -461,7 +494,7 @@ export function gitignoreFixTask(patterns: readonly string[]): {
     '',
     '## Description',
     '',
-    'Worktree triage found generated files that git does not ignore, so their worktrees were kept for unsaved files. Add these lines to the repository .gitignore:',
+    'The worktree triage of `@ai-sdlc/pipeline-cli` (`cli-hierarchy triage-worktrees`) found generated files that git does not ignore, so their worktrees were kept for unsaved files. Add these lines to the repository .gitignore:',
     '',
     '```',
     ...patterns,

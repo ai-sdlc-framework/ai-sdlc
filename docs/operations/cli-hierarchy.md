@@ -2320,7 +2320,8 @@ Windows, under `spec.hierarchy.worktrees` in `.ai-sdlc/pr-lifecycle.yaml` (base 
 After each sweep the dispatch tick starts one detached `cli-hierarchy triage-worktrees` run when
 the kept-unsaved count reaches `triageThreshold`, or when a worktree whose PR closed or whose
 task is in `backlog/completed/` is still kept one sweep later. A worktree already dispatched is
-not dispatched again for an hour, and one already routed is never re-reported. The run is
+not dispatched again for an hour. One already routed is not re-reported while the worktree exists
+on the same branch, including after a sweep that could not evaluate it. The run is
 rule-based code, not a model session. Output goes to `<board-dir>/worktree-triage/run.log`.
 
 - **Residue only** (every change is an untracked ai-sdlc runtime file, dependency directory or
@@ -2330,7 +2331,9 @@ rule-based code, not a model session. Output goes to `<board-dir>/worktree-triag
   archived.
 - **Gitignore gap** (residue the main checkout does not ignore): one `cli-file task --pr` filing
   names the missing patterns across all worktrees; a pattern is filed once. The committed
-  ledgers (`.ai-sdlc/reviews/`, `.ai-sdlc/transcript-leaves/`) are never proposed (AISDLC-967).
+  ledgers (`.ai-sdlc/reviews/`, `.ai-sdlc/transcript-leaves/`) are never proposed (AISDLC-967). A
+  filing that fails stays in `<board-dir>/worktree-triage/gitignore-pending.json` and is retried
+  hourly, also after the worktrees that showed the gap are gone.
 - **Real work** (a tracked change, any other untracked file, or a commit not on origin): the
   worktree is never removed. The planner gets one line with the files, branch, PR state and age.
 
