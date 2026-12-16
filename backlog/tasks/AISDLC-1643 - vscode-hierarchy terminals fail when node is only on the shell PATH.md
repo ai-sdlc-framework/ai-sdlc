@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1643
 title: vscode-hierarchy terminals fail when node is only on the shell PATH (nvm)
-status: To Do
+status: In Progress
 priority: medium
 created_date: '2026-12-16 16:15'
 updated_date: '2026-12-16 16:15'
