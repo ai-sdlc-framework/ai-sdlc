@@ -16,7 +16,7 @@ export interface WatcherOptions {
   targets: WatchTarget[];
   /** Called once per burst of changes under a source. */
   onChange: (source: EventSource) => void;
-  /** Called at every counted change, before the burst closes (cache invalidation). */
+  /** Called at every accepted notification, before the burst closes (cache invalidation). */
   onDirty?: (source: EventSource) => void;
   /** Quiet time that closes a burst. Default {@link DEFAULT_DEBOUNCE_MS} of the source. */
   debounceMs?: number;
@@ -44,6 +44,8 @@ function signature(file: string): string {
   try {
     const s = statSync(file);
     if (s.isDirectory()) return 'dir';
+    // Reading a FIFO would block the event loop and a device never ends: neither is opened.
+    if (!s.isFile()) return `other:${s.mtimeMs}`;
     if (s.size > MAX_HASHED_BYTES) return `${s.size}:${s.mtimeMs}`;
     return createHash('sha1').update(readFileSync(file)).digest('base64');
   } catch {
@@ -91,7 +93,9 @@ export function startWatcher(opts: WatcherOptions): Watcher {
       if (target.accepts && !target.accepts(relPath)) return;
       const file = path.join(dir, relPath);
       const now = signature(file);
-      if (seen.get(file) === now) return;
+      // A file that changed and changed back before this notification reads as unchanged, yet
+      // what was read in between is stale: caches are dropped, only the event is left out.
+      if (seen.get(file) === now) return void opts.onDirty?.(target.source);
       seen.set(file, now);
     }
     notify(target);

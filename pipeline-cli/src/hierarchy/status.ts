@@ -349,10 +349,27 @@ export function readHierarchyStatus(
   deps: HierarchyDeps,
   _opts: { rosterOnly?: boolean } = {},
 ): StatusResult {
-  return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps));
+  return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps, false));
 }
 
-function readHierarchyStatusUnscoped(deps: HierarchyDeps): StatusResult {
+/**
+ * The session rows of {@link readHierarchyStatus} without the rest of the report (backlog scan,
+ * gh call log, KPI lines), which costs most of it: a reader that polls needs only these
+ * (AISDLC-1638).
+ */
+export function readStatusRows(deps: HierarchyDeps): StatusRow[] {
+  return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps, true).rows);
+}
+
+function readHierarchyStatusUnscoped(deps: HierarchyDeps, rowsOnly: false): StatusResult;
+function readHierarchyStatusUnscoped(
+  deps: HierarchyDeps,
+  rowsOnly: true,
+): Pick<StatusResult, 'rows'>;
+function readHierarchyStatusUnscoped(
+  deps: HierarchyDeps,
+  rowsOnly: boolean,
+): StatusResult | Pick<StatusResult, 'rows'> {
   const checked = readRosterChecked(deps.boardDir);
   const { rejected } = checked;
   let roster = checked.roster;
@@ -384,24 +401,6 @@ function readHierarchyStatusUnscoped(deps: HierarchyDeps): StatusResult {
 
   const wantedNode = readNvmrc(deps.cwd);
   const thresholdsByRole = resolveThresholds(deps.boardDir);
-  let budgetNow: BudgetStatus | undefined;
-  try {
-    budgetNow = budgetStatus(deps.boardDir, deps.now().getTime());
-  } catch {
-    /* an unreadable usage file must not break status */
-  }
-  const modelFallbackNow = plannerFallbackLine(deps);
-  const boardHold = readHold(deps.boardDir) ?? undefined;
-  let resourcesNow: ReturnType<HierarchyDeps['resources']> | undefined;
-  try {
-    resourcesNow = deps.resources();
-  } catch {
-    /* an unmeasurable machine adds no load limit */
-  }
-  const capNow = executorCap(deps.boardDir, deps.now().getTime(), deps.env, budgetNow, {
-    ...(resourcesNow ? { resources: resourcesNow } : {}),
-    live: dynamicExecutors(deps.boardDir).length,
-  });
   const rotateRequests = readRotateRequests(deps.boardDir);
   const rotations = readLastRotations(deps.boardDir);
   const overSince = readLoopState(deps.boardDir).overSince ?? {};
@@ -519,6 +518,25 @@ function readHierarchyStatusUnscoped(deps: HierarchyDeps): StatusResult {
     rows.filter((r) => r.permissionPrompt).map((r) => r.entry.name),
     deps.now(),
   );
+  if (rowsOnly) return { rows };
+  let budgetNow: BudgetStatus | undefined;
+  try {
+    budgetNow = budgetStatus(deps.boardDir, deps.now().getTime());
+  } catch {
+    /* an unreadable usage file must not break status */
+  }
+  const modelFallbackNow = plannerFallbackLine(deps);
+  const boardHold = readHold(deps.boardDir) ?? undefined;
+  let resourcesNow: ReturnType<HierarchyDeps['resources']> | undefined;
+  try {
+    resourcesNow = deps.resources();
+  } catch {
+    /* an unmeasurable machine adds no load limit */
+  }
+  const capNow = executorCap(deps.boardDir, deps.now().getTime(), deps.env, budgetNow, {
+    ...(resourcesNow ? { resources: resourcesNow } : {}),
+    live: dynamicExecutors(deps.boardDir).length,
+  });
   let unbriefed: string[] = [];
   let unbriefedWaiting: UnbriefedScan['waiting'] = [];
   try {

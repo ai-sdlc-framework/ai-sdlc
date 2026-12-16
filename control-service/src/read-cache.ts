@@ -3,7 +3,9 @@ import { now } from './clock.js';
 
 /**
  * The reads answered from the watched directories alone (plus task files, covered by the age
- * limit). A call that reads tmux, git or the home directory is never listed.
+ * limit). A call that reads tmux, git or the home directory is never listed. One input is not
+ * watched: the file-overlap hold of `hierarchy.boardItems` also depends on the diffs of inflight
+ * worktrees, so `held` and `heldReason` can lag by up to {@link MAX_CACHED_MS}.
  */
 const CACHED: ReadonlySet<CallName> = new Set<CallName>([
   'hierarchy.boardItems',

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
@@ -16,6 +17,7 @@ import { createReadCache, MAX_CACHED_MS } from './read-cache.js';
 import { startControlService, type ControlService } from './server.js';
 import { isViewFile } from './view-files.js';
 import { startWatcher, type Watcher } from './watcher.js';
+import { defaultSeam, type WriteSeam } from './writes.js';
 
 const DEBOUNCE = 250;
 let service: ControlService | undefined;
@@ -102,6 +104,76 @@ describe('an idle service (AISDLC-1638)', () => {
     expect(await count()).toBe(before + 1);
     appendDecision(fx.root, 41);
     await until(() => events.some((e) => e.source === 'decisions'));
+  });
+
+  it('reads again straight after a write call', async () => {
+    const fx = createFixture();
+    const queued = path.join(fx.board, 'queue', 'AISDLC-9997.dispatch.json');
+    // Stands for a write whose file notification has not been delivered yet.
+    const hold = () => {
+      writeFileSync(
+        queued,
+        JSON.stringify({ taskId: 'AISDLC-9997', dispatchedAt: '2026-12-15T00:00:00Z' }),
+      );
+      return { ok: true, held: { reason: 'r', by: 'operator:dom' } };
+    };
+    service = await startControlService({
+      projectRoot: fx.root,
+      port: 0,
+      tokenFile: fx.tokenFile,
+      home: fx.home,
+      seam: {
+        ...defaultSeam,
+        writeDeps: (() => ({})) as unknown as WriteSeam['writeDeps'],
+        hold: hold as unknown as WriteSeam['hold'],
+      },
+    });
+    const o = await open(service);
+    closeSocket = () => o.ws.close();
+    await o.client.connect();
+    const project = service.projectId;
+    const count = async () => (await o.client.call('hierarchy.boardCounts', {}, project)).queued;
+    const before = await count();
+    // Both frames leave together, so no file notification is handled between them.
+    const written = o.client.call('hierarchy.hold', { reason: 'r' }, project);
+    const [, after] = await Promise.all([written, count()]);
+    expect(after).toBe(before + 1);
+  });
+
+  it('keeps no answer while a watched directory is missing', async () => {
+    const fx = createFixture();
+    rmSync(path.join(fx.root, '.ai-sdlc', '_decisions'), { recursive: true, force: true });
+    service = await startControlService({
+      projectRoot: fx.root,
+      port: 0,
+      tokenFile: fx.tokenFile,
+      home: fx.home,
+    });
+    const o = await open(service);
+    closeSocket = () => o.ws.close();
+    await o.client.connect();
+    const count = async () =>
+      (await o.client.call('hierarchy.boardCounts', {}, service!.projectId)).queued;
+    const before = await count();
+    writeFileSync(
+      path.join(fx.board, 'queue', 'AISDLC-9998.dispatch.json'),
+      JSON.stringify({ taskId: 'AISDLC-9998', dispatchedAt: '2026-12-15T00:00:00Z' }),
+    );
+    expect(await count()).toBe(before + 1);
+  });
+
+  it.skipIf(process.platform === 'win32')('never opens a FIFO under a watched folder', async () => {
+    const dir = tmpDir('control-fifo-');
+    const seen: string[] = [];
+    watcher = startWatcher({
+      targets: [{ source: 'board', dir }],
+      onChange: (s) => seen.push(s),
+      debounceMs: 20,
+    });
+    await sleep(100);
+    // Opening it to read would block this process until a writer came.
+    expect(spawnSync('mkfifo', [path.join(dir, 'pipe.json')]).status).toBe(0);
+    await until(() => seen.length >= 1);
   });
 
   it('makes no event of a task file change, which only drops what was read', async () => {

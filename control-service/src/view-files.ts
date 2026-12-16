@@ -12,6 +12,8 @@ const SCRATCH = /\.tmp(-[\w-]+)?$|\.lock$|\.log$/;
  * view shows. The board directory is written every few seconds by the host tick, the watchdog,
  * usage sampling, heartbeats and logs; reporting those made an idle service re-read the board
  * without end (AISDLC-1638). A new read call that reads another board file adds it here.
+ * `watchdog-report.json` is left out on purpose: `hierarchy.watchdog` reads it, but every watchdog
+ * run rewrites it with a new time, and no view makes that call. A client that does asks again.
  */
 export function isViewFile(source: EventSource, relPath: string): boolean {
   const parts = relPath.split(/[\\/]/);
