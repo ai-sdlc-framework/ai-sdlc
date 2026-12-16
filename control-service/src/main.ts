@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from './args.js';
+import { watchForOrphaning } from './orphan.js';
 import { startControlService } from './server.js';
 
 // The process entry. Its behaviour is tested from a child process (no-writes.test.ts) and its
@@ -21,7 +22,9 @@ process.stdout.write(
 );
 
 const stop = (): void => {
+  stopWatching();
   void service.close().then(() => process.exit(0));
 };
+const stopWatching = watchForOrphaning(args, stop);
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

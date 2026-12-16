@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1638
 title: 'fix(control-service): the control service uses about half a CPU core while idle'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:
