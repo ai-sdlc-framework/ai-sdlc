@@ -53,7 +53,7 @@ What the rule does not cover: it is a static matcher over the text of a call. A 
 
 ## 7. The in-app terminal
 
-`terminal.open` attaches a pseudo-terminal to a roster session's tmux session: `tmux attach-session -f ignore-size -t =<session>`, never a shell. It needs `node-pty`, an optional dependency of `control-service/` only. When it cannot be loaded the call answers `unavailable` with the reason; the app shows "The terminal is unavailable." and says that everything else works, with a Detach button that opens the session in the Terminal app (`hierarchy.openTerminal`). Output reaches only the connection that opened the terminal and is never logged. Closing the connection ends its terminals; the tmux sessions keep running.
+`terminal.open` attaches a pseudo-terminal to a roster session's tmux session: `tmux attach-session -t =<session>`, never a shell. While attached, the session's window takes the size of the app's terminal and gets its own size back after the last one ends (see [the size rule](cli-hierarchy.md)). It needs `node-pty`, an optional dependency of `control-service/` only. When it cannot be loaded the call answers `unavailable` with the reason; the app shows "The terminal is unavailable." and says that everything else works, with a Detach button that opens the session in the Terminal app (`hierarchy.openTerminal`). Output reaches only the connection that opened the terminal and is never logged. Closing the connection ends its terminals; the tmux sessions keep running.
 
 ## 8. The watchdog's liveness item
 

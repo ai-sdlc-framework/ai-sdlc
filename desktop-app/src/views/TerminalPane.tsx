@@ -20,7 +20,8 @@ type State =
 /**
  * The terminal of one session: xterm.js attached to the session through the service (RFC-0066
  * OQ-4). The pane never starts a shell; it shows what the service sends for the terminal it
- * opened and sends back the keys a person types. Detach opens the session in the Terminal app and
+ * opened and sends back the keys a person types. The emulator fits the pane and the session's
+ * window takes that size while attached (AISDLC-1635). Detach opens the session in the Terminal app and
  * ends the attachment; the session keeps running.
  */
 export function TerminalPane(props: {
@@ -94,10 +95,9 @@ export function TerminalPane(props: {
         }
         if (r.ok) {
           id = r.terminal;
-          // The emulator shows the session at the session window's own size.
-          if (r.size) term.setSize(r.size.cols, r.size.rows);
-          const now = r.size ?? size;
-          setState({ kind: 'attached', cols: now.cols, rows: now.rows });
+          setState({ kind: 'attached', ...sent });
+          // A resize while the open call was on its way had no terminal to go to.
+          if (sent.cols !== size.cols || sent.rows !== size.rows) send('terminal.resize', sent);
           for (const f of early.splice(0)) if (f.terminal === id) show(f);
           term.focus();
         } else if ('unavailable' in r) {
@@ -111,8 +111,8 @@ export function TerminalPane(props: {
           setState({ kind: 'refused', reason: e instanceof Error ? e.message : String(e) });
         }
       });
-    // Refit only when the window or the split changes the pane's size, never because the
-    // emulator's own output changed the host (that was the growth loop).
+    // Refit when the window, the split or the sidebar changes the pane's size. The pane is
+    // observed, never the host: the emulator's own output must not drive a refit (growth loop).
     const refit = () => void term.fit();
     window.addEventListener('resize', refit);
     let observer: ResizeObserver | undefined;
@@ -164,7 +164,9 @@ export function TerminalPane(props: {
           <StatusBadge status="failed">not attached</StatusBadge>
         )}
         <span className={styles.muted}>
-          {attached ? `${state.cols} × ${state.rows} · the session keeps its own window size` : ''}
+          {attached
+            ? `${state.cols} × ${state.rows} · the session follows this pane while attached`
+            : ''}
         </span>
         <span className={styles.spacer} />
         <Button variant="ghost" onClick={() => void detach()}>

@@ -7,6 +7,8 @@ import { findEntry } from './writes.js';
 
 /** The part of a pseudo-terminal the service uses. */
 export interface Pty {
+  /** The process id of the tmux client, when the library gives one. */
+  pid?: number;
   onData(listener: (data: string) => void): void;
   onExit(listener: () => void): void;
   write(data: string): void;
@@ -30,15 +32,17 @@ export type PtyLoad = { spawn: SpawnPty } | { reason: string };
  * The program every terminal runs, with exactly this argument list (never a shell). The session
  * name is an entry of the project's roster; `=` makes tmux match it exactly.
  *
- * The size rule: the app's client must not change the size of the window the agent runs in.
- * `ignore-size` keeps the client out of the sizing while another client is attached, but tmux
- * falls back to it when it is the only one, so the service also sets the window's `window-size`
- * to `manual` (the window keeps its current size) for as long as a terminal is attached to it, and
- * unsets it after the last one ends. Both are options of tmux, not keys sent to the agent.
+ * The size rule (AISDLC-1635): while a terminal of the app is attached to a session, the session's
+ * window takes the size of the most recently resized app terminal (`resize-window`, which also sets
+ * the window's `window-size` to `manual`, so the agent's own client, still attached, does not take
+ * it back). With several app terminals on one session the last one resized wins and the others show
+ * tmux's dotted fill for the overflow. After the last one ends the service detaches its client,
+ * restores the size the window had, and unsets `window-size`, so tmux sizes the window from the
+ * clients that remain. These are commands to tmux, not keys sent to the agent.
  */
 export const TMUX_PROGRAM = 'tmux';
 export function attachArgs(tmuxSession: string): string[] {
-  return ['attach-session', '-f', 'ignore-size', '-t', `=${tmuxSession}`];
+  return ['attach-session', '-t', `=${tmuxSession}`];
 }
 
 /**
@@ -97,16 +101,24 @@ function readTmux(args: string[], env: Record<string, string>): string {
   return r.status === 0 ? r.stdout : '';
 }
 
-/** Parses the `<cols> <rows>` line `display-message` printed; undefined when it is not one. */
-export function parseWindowSize(out: string): { cols: number; rows: number } | undefined {
-  const m = /^(\d+) (\d+)\s*$/.exec(out);
+export interface WindowState {
+  cols: number;
+  rows: number;
+  /** The rows a client gives to the status line, which the window cannot use. */
+  statusRows: number;
+}
+
+/** Parses the `<cols> <rows> <status>` line `display-message` printed; undefined when not one. */
+export function parseWindowState(out: string): WindowState | undefined {
+  const m = /^(\d+) (\d+) (on|off|\d+)\s*$/.exec(out);
   if (!m) return undefined;
   const cols = Number(m[1]);
   const rows = Number(m[2]);
-  return cols >= 1 && rows >= 1 ? { cols, rows } : undefined;
+  const statusRows = m[3] === 'on' ? 1 : m[3] === 'off' ? 0 : Number(m[3]);
+  return cols >= 1 && rows >= 1 ? { cols, rows, statusRows } : undefined;
 }
 
-/** Runs tmux with `args`; a failure leaves the attach to proceed with `ignore-size` alone. */
+/** Runs tmux with `args`; a failure leaves the terminal attached at the window's own size. */
 function runTmux(args: string[], env: Record<string, string>): void {
   spawnSync(TMUX_PROGRAM, args, { env, stdio: 'ignore', timeout: 5000 });
 }
@@ -135,8 +147,8 @@ export function createTerminals(opts: TerminalOptions = {}) {
   const byConnection = new Map<object, Map<string, Held>>();
   const runSizeCommand = opts.tmux ?? runTmux;
   const readTmuxAnswer = opts.tmuxRead ?? readTmux;
-  /** The terminals attached per tmux session, for the size rule. */
-  const attached = new Map<string, number>();
+  /** Per tmux session: the terminals attached and what the window was before the first one. */
+  const attached = new Map<string, { count: number; before: WindowState | undefined }>();
   let counter = 0;
   let loaded: Promise<PtyLoad> | undefined;
 
@@ -154,7 +166,7 @@ export function createTerminals(opts: TerminalOptions = {}) {
     const held = byConnection.get(connection)?.get(id);
     if (!held) return;
     byConnection.get(connection)!.delete(id);
-    unpin(held.tmuxSession);
+    release(held.tmuxSession, held.pty.pid);
     try {
       held.pty.kill();
     } catch {
@@ -164,21 +176,69 @@ export function createTerminals(opts: TerminalOptions = {}) {
 
   const target = (tmuxSession: string) => ['-t', `=${tmuxSession}:`];
 
-  /** Pins the window at its size while a terminal of the app is attached to it. */
-  function pin(tmuxSession: string): void {
-    const n = attached.get(tmuxSession) ?? 0;
-    attached.set(tmuxSession, n + 1);
-    if (n === 0)
-      runSizeCommand(
-        ['set-option', '-w', ...target(tmuxSession), 'window-size', 'manual'],
+  /** Counts a terminal in; the first one remembers the window as it was. */
+  function hold(tmuxSession: string): void {
+    const held = attached.get(tmuxSession);
+    if (held) return void (held.count += 1);
+    const before = parseWindowState(
+      readTmuxAnswer(
+        [
+          'display-message',
+          '-p',
+          ...target(tmuxSession),
+          '#{window_width} #{window_height} #{status}',
+        ],
         childEnv(),
-      );
+      ),
+    );
+    attached.set(tmuxSession, { count: 1, before });
   }
 
-  function unpin(tmuxSession: string): void {
-    const n = (attached.get(tmuxSession) ?? 0) - 1;
-    if (n > 0) return void attached.set(tmuxSession, n);
+  /** Sizes the window so that a client of `cols` x `rows` shows all of it and nothing else. */
+  function fitWindow(tmuxSession: string, cols: number, rows: number): void {
+    const height = Math.max(1, rows - (attached.get(tmuxSession)?.before?.statusRows ?? 0));
+    runSizeCommand(
+      ['resize-window', ...target(tmuxSession), '-x', String(cols), '-y', String(height)],
+      childEnv(),
+    );
+  }
+
+  /**
+   * Detaches the app's own client now: killing its process is asynchronous, and a client still
+   * attached when `window-size` is unset would give the window its size for good.
+   */
+  function detachClient(tmuxSession: string, pid: number): void {
+    const clients = readTmuxAnswer(
+      ['list-clients', '-t', `=${tmuxSession}`, '-F', '#{client_pid} #{client_name}'],
+      childEnv(),
+    );
+    const own = clients.split('\n').find((line) => line.startsWith(`${pid} `));
+    if (own) runSizeCommand(['detach-client', '-t', own.slice(`${pid} `.length)], childEnv());
+  }
+
+  /** Counts a terminal out; after the last one the window goes back to its remaining clients. */
+  function release(tmuxSession: string, pid: number | undefined): void {
+    const held = attached.get(tmuxSession);
+    if (!held) return;
+    held.count -= 1;
+    if (held.count > 0) return;
     attached.delete(tmuxSession);
+    if (pid !== undefined) detachClient(tmuxSession, pid);
+    // With no client left tmux keeps the current size, so put the earlier one back first.
+    const { before } = held;
+    if (before) {
+      runSizeCommand(
+        [
+          'resize-window',
+          ...target(tmuxSession),
+          '-x',
+          String(before.cols),
+          '-y',
+          String(before.rows),
+        ],
+        childEnv(),
+      );
+    }
     runSizeCommand(['set-option', '-w', '-u', ...target(tmuxSession), 'window-size'], childEnv());
   }
 
@@ -203,7 +263,7 @@ export function createTerminals(opts: TerminalOptions = {}) {
     if ('reason' in lib)
       return { ok: false as const, unavailable: true as const, reason: lib.reason };
     let pty: Pty;
-    pin(entry.tmuxSession);
+    hold(entry.tmuxSession);
     try {
       pty = lib.spawn(TMUX_PROGRAM, attachArgs(entry.tmuxSession), {
         cols: p.cols,
@@ -212,7 +272,7 @@ export function createTerminals(opts: TerminalOptions = {}) {
         env: childEnv(),
       });
     } catch (err) {
-      unpin(entry.tmuxSession);
+      release(entry.tmuxSession, undefined);
       return refuse(`could not attach: ${err instanceof Error ? err.message : String(err)}`);
     }
     counter += 1;
@@ -231,16 +291,11 @@ export function createTerminals(opts: TerminalOptions = {}) {
     });
     pty.onExit(() => {
       if (!mine.delete(id)) return;
-      unpin(entry.tmuxSession);
+      release(entry.tmuxSession, pty.pid);
       sink.send({ kind: 'terminal', terminal: id, exited: true });
     });
-    const size = parseWindowSize(
-      readTmuxAnswer(
-        ['display-message', '-p', ...target(entry.tmuxSession), '#{window_width} #{window_height}'],
-        childEnv(),
-      ),
-    );
-    return size ? { ok: true as const, terminal: id, size } : { ok: true as const, terminal: id };
+    fitWindow(entry.tmuxSession, p.cols, p.rows);
+    return { ok: true as const, terminal: id };
   }
 
   function lookup(connection: object, id: string): Held | undefined {
@@ -271,6 +326,7 @@ export function createTerminals(opts: TerminalOptions = {}) {
           const held = lookup(connection, p.terminal);
           if (!held) return refuse('not-a-terminal-of-this-connection');
           held.pty.resize(p.cols, p.rows);
+          fitWindow(held.tmuxSession, p.cols, p.rows);
           return { ok: true as const };
         }
         case 'terminal.close': {

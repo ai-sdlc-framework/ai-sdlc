@@ -9,7 +9,7 @@ import {
   TMUX_PROGRAM,
   attachArgs,
   loadNodePty,
-  parseWindowSize,
+  parseWindowState,
   type Pty,
   type PtyLoad,
 } from './terminal.js';
@@ -106,57 +106,105 @@ describe('terminal calls with a stand-in pseudo-terminal', () => {
     expect(f.spawned).toEqual([
       {
         file: 'tmux',
-        args: ['attach-session', '-f', 'ignore-size', '-t', `=${NAME}`],
+        args: ['attach-session', '-t', `=${NAME}`],
         cols: 80,
         rows: 24,
       },
     ]);
     expect(TMUX_PROGRAM).toBe('tmux');
-    expect(attachArgs('x')).toEqual(['attach-session', '-f', 'ignore-size', '-t', '=x']);
+    expect(attachArgs('x')).toEqual(['attach-session', '-t', '=x']);
   });
 
-  it('reports the session window size with the attach, and keeps ignore-size and manual', async () => {
+  const size = (cols: number, rows: number) => [
+    'resize-window',
+    '-t',
+    `=${NAME}:`,
+    '-x',
+    String(cols),
+    '-y',
+    String(rows),
+  ];
+  const unset = ['set-option', '-w', '-u', '-t', `=${NAME}:`, 'window-size'];
+
+  async function sizing(window = '132 41 off\n') {
     const f = fakeLoad();
     const ran: string[][] = [];
-    const read: string[][] = [];
-    const { a } = await start({
+    const started = await start({
       loadPty: f.load,
       tmux: (args) => void ran.push(args),
-      tmuxRead: (args) => {
-        read.push(args);
-        return '132 41\n';
-      },
+      tmuxRead: (args) => (args[0] === 'display-message' ? window : ''),
     });
-    const r = await a.client.call('terminal.open', { session: NAME, cols: 80, rows: 24 });
-    expect(r).toEqual({ ok: true, terminal: 't1', size: { cols: 132, rows: 41 } });
-    expect(read).toEqual([
-      ['display-message', '-p', '-t', `=${NAME}:`, '#{window_width} #{window_height}'],
-    ]);
-    expect(f.spawned[0]!.args).toContain('ignore-size');
-    expect(ran).toEqual([['set-option', '-w', '-t', `=${NAME}:`, 'window-size', 'manual']]);
+    const attach = async (cols: number, rows: number) =>
+      (
+        (await started.a.client.call('terminal.open', { session: NAME, cols, rows })) as {
+          terminal: string;
+        }
+      ).terminal;
+    return { ...started, f, ran, attach };
+  }
+
+  it('sets the window to the requested size on attach and on resize (size rule)', async () => {
+    const { a, ran, attach } = await sizing();
+    const terminal = await attach(80, 24);
+    expect(ran).toEqual([size(80, 24)]);
+    await a.client.call('terminal.resize', { terminal, cols: 100, rows: 30 });
+    expect(ran).toEqual([size(80, 24), size(100, 30)]);
   });
 
-  it('omits the size when tmux does not answer with one', () => {
-    expect(parseWindowSize('')).toBeUndefined();
-    expect(parseWindowSize('0 0\n')).toBeUndefined();
-    expect(parseWindowSize('80 24')).toEqual({ cols: 80, rows: 24 });
+  it('leaves the status line out of the window height', async () => {
+    const { ran, attach } = await sizing('132 41 on\n');
+    await attach(80, 24);
+    expect(ran).toEqual([size(80, 23)]);
   });
 
-  it('pins the window size while terminals are attached and unpins after the last (size rule)', async () => {
+  it('keeps the option until the last terminal detaches, then gives the size back', async () => {
+    const { a, ran, attach } = await sizing();
+    const one = await attach(40, 10);
+    const two = await attach(50, 12);
+    await a.client.call('terminal.close', { terminal: one });
+    expect(ran).toEqual([size(40, 10), size(50, 12)]);
+    await a.client.call('terminal.close', { terminal: two });
+    expect(ran.slice(2)).toEqual([size(132, 41), unset]);
+  });
+
+  it('unsets the option when the connection drops, and when the client ends itself', async () => {
+    const { a, f, ran, attach, service } = await sizing();
+    await attach(40, 10);
+    a.ws.close();
+    await until(() => ran.length === 3, 'release on close');
+    expect(ran.slice(1)).toEqual([size(132, 41), unset]);
+    const b = await open(service);
+    await b.client.connect();
+    toClose.push(() => void b.ws.close());
+    await b.client.call('terminal.open', { session: NAME, cols: 40, rows: 10 });
+    f.ptys[1]!.exit();
+    expect(ran.slice(4)).toEqual([size(132, 41), unset]);
+  });
+
+  it('detaches its own client before the option is unset', async () => {
     const f = fakeLoad();
     const ran: string[][] = [];
-    const { a } = await start({ loadPty: f.load, tmux: (args) => void ran.push(args) });
-    const one = (await a.client.call('terminal.open', { session: NAME, cols: 40, rows: 10 })) as {
+    const { a } = await start({
+      loadPty: async () => {
+        const lib = await f.load();
+        if ('reason' in lib) return lib;
+        return { spawn: (...args) => Object.assign(lib.spawn(...args), { pid: 42 }) };
+      },
+      tmux: (args) => void ran.push(args),
+      tmuxRead: (args) => (args[0] === 'list-clients' ? '7 /dev/a\n42 /dev/b\n' : ''),
+    });
+    const r = (await a.client.call('terminal.open', { session: NAME, cols: 40, rows: 10 })) as {
       terminal: string;
     };
-    const two = (await a.client.call('terminal.open', { session: NAME, cols: 40, rows: 10 })) as {
-      terminal: string;
-    };
-    expect(ran).toEqual([['set-option', '-w', '-t', `=${NAME}:`, 'window-size', 'manual']]);
-    await a.client.call('terminal.close', { terminal: one.terminal });
-    expect(ran).toHaveLength(1);
-    await a.client.call('terminal.close', { terminal: two.terminal });
-    expect(ran[1]).toEqual(['set-option', '-w', '-u', '-t', `=${NAME}:`, 'window-size']);
+    await a.client.call('terminal.close', { terminal: r.terminal });
+    expect(ran.slice(1)).toEqual([['detach-client', '-t', '/dev/b'], unset]);
+  });
+
+  it('reads the window state tmux answers with', () => {
+    expect(parseWindowState('')).toBeUndefined();
+    expect(parseWindowState('0 0 on\n')).toBeUndefined();
+    expect(parseWindowState('80 24 off')).toEqual({ cols: 80, rows: 24, statusRows: 0 });
+    expect(parseWindowState('80 24 2\n')).toEqual({ cols: 80, rows: 24, statusRows: 2 });
   });
 
   it('refuses a name that is not in the roster and starts no process (AC3)', async () => {
@@ -384,44 +432,56 @@ live('a terminal attached to a real tmux session on a private socket', () => {
     await a.client.call('terminal.close', { terminal });
   });
 
-  it('does not change the size of the window other readers see (AC5)', async () => {
-    if ('reason' in pty) return expect.fail(pty.reason);
-    session(120, 40);
-    const ruler = 'r'.repeat(100);
-    tmux('send-keys', '-t', `=${NAME}:`, ruler, 'Enter');
-    await until(
-      () => tmux('capture-pane', '-p', '-t', `=${NAME}:`).stdout.includes(ruler),
-      'ruler',
+  const dims = () =>
+    tmux(
+      'display-message',
+      '-p',
+      '-t',
+      `=${NAME}:`,
+      '#{window_width}x#{window_height}',
+    ).stdout.trim();
+  const option = () => tmux('show-options', '-w', '-t', `=${NAME}:`, 'window-size').stdout.trim();
+  const clients = () => tmux('list-clients', '-t', `=${NAME}`).stdout.trim();
+
+  /** The agent's own terminal: a client of a second, private tmux server. */
+  async function ownTerminal(cols: number, rows: number): Promise<void> {
+    const outer = ['-L', 'outer', '-f', '/dev/null'];
+    tmux(
+      ...outer,
+      'new-session',
+      '-d',
+      '-x',
+      String(cols),
+      '-y',
+      String(rows),
+      `env -u TMUX tmux attach-session -t '=${NAME}'`,
     );
-    const widest = () =>
-      Math.max(
-        ...tmux('capture-pane', '-p', '-t', `=${NAME}:`)
-          .stdout.split('\n')
-          .map((l) => l.length),
-      );
-    const before = widest();
-    const dims = () =>
-      tmux(
-        'display-message',
-        '-p',
-        '-t',
-        `=${NAME}:`,
-        '#{window_width}x#{window_height}',
-      ).stdout.trim();
-    expect(before).toBe(100);
-    expect(dims()).toBe('120x40');
-    const { a, framesA } = await startReal();
-    const r = (await a.client.call('terminal.open', { session: NAME, cols: 40, rows: 10 })) as {
-      terminal: string;
-    };
-    await until(() => framesA.length > 0, 'the attach to draw');
-    expect(tmux('list-clients', '-t', `=${NAME}:`).stdout.trim()).not.toBe('');
-    await a.client.call('terminal.resize', { terminal: r.terminal, cols: 30, rows: 8 });
-    await new Promise((res) => setTimeout(res, 300));
-    expect(widest()).toBe(before);
-    expect(dims()).toBe('120x40');
-    await a.client.call('terminal.close', { terminal: r.terminal });
-  });
+    toClose.push(() => void tmux(...outer, 'kill-server'));
+    await until(() => clients() !== '', "the agent's own client");
+  }
+
+  for (const own of [false, true]) {
+    it(`sizes the window to the app terminal and gives it back (own client: ${own})`, async () => {
+      if ('reason' in pty) return expect.fail(pty.reason);
+      session(120, 40);
+      tmux('set-option', '-t', `=${NAME}:`, 'status', 'on');
+      if (own) await ownTerminal(110, 35);
+      const before = dims();
+      const { a, framesA } = await startReal();
+      const r = (await a.client.call('terminal.open', { session: NAME, cols: 60, rows: 20 })) as {
+        terminal: string;
+      };
+      await until(() => framesA.length > 0, 'the attach to draw');
+      expect(dims()).toBe('60x19');
+      await a.client.call('terminal.resize', { terminal: r.terminal, cols: 150, rows: 45 });
+      expect(dims()).toBe('150x44');
+      await a.client.call('terminal.close', { terminal: r.terminal });
+      await until(() => dims() === before, `the size to return to ${before}, not ${dims()}`);
+      await new Promise((res) => setTimeout(res, 300));
+      expect(dims()).toBe(before);
+      expect(option()).toBe('');
+    });
+  }
 
   it('ends the pseudo-terminal when the connection closes and leaves the session running (AC6)', async () => {
     if ('reason' in pty) return expect.fail(pty.reason);

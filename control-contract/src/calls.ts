@@ -777,7 +777,7 @@ export const calls = {
       z.object({
         ok: z.literal(true),
         terminal: z.string(),
-        /** The session window's own size, when the service could read it. */
+        /** Not sent since AISDLC-1635: the session window takes the requested size. */
         size: z.object({ cols: z.number().int().min(1), rows: z.number().int().min(1) }).optional(),
       }),
       z.object({ ok: z.literal(false), unavailable: z.literal(true), reason: z.string() }),
@@ -790,7 +790,7 @@ export const calls = {
     request: z.object({ terminal: nonEmpty, data: z.string().min(1).max(MAX_TERMINAL_INPUT) }),
     response: z.union([z.object({ ok: z.literal(true) }), refusal]),
   },
-  /** Sets the size of the app's own client; the size of the agent's window does not change. */
+  /** Sets the size of the app's client; the session's window takes it while attached. */
   'terminal.resize': {
     write: true,
     request: z.object({ terminal: nonEmpty, cols: terminalCols, rows: terminalRows }),

@@ -63,10 +63,6 @@ function fakeTerm() {
       state.fits += 1;
       return state.size;
     },
-    setSize: (cols, rows) => {
-      state.size = { cols, rows };
-      resize({ cols, rows });
-    },
     focus: () => void (state.focused += 1),
     dispose: () => void (state.disposed += 1),
   };
@@ -220,24 +216,30 @@ describe('the session terminal', () => {
 });
 
 describe('the terminal pane size', () => {
-  it('sets the emulator to the session size the service reports and sends it once', async () => {
-    const h = setup({
-      'terminal.open': () => ({ ok: true, terminal: 't1', size: { cols: 132, rows: 41 } }),
-    });
+  it('fits the emulator to the pane and says the session follows it', async () => {
+    const h = setup();
     const el = await attach(h);
-    expect(h.t.state.size).toEqual({ cols: 132, rows: 41 });
-    expect(text(el)).toContain('132 × 41');
-    expect(h.calls('terminal.resize')).toEqual([{ terminal: 't1', cols: 132, rows: 41 }]);
-    // Lines written to it do not change the pane's own height.
-    const pane = el.querySelector('section[aria-label^="Terminal for"]') as HTMLElement;
-    const before = pane.className;
-    for (let i = 0; i < 30; i++) {
-      await act(async () =>
-        h.s.emitTerminal({ kind: 'terminal', terminal: 't1', data: `l${i}\r\n` }),
-      );
-    }
-    expect(pane.className).toBe(before);
-    expect(h.calls('terminal.resize')).toHaveLength(1);
+    expect(h.t.state.fits).toBeGreaterThan(0);
+    expect(text(el)).toContain('100 × 30 · the session follows this pane while attached');
+    // A pane resize refits, and the emulator's new size goes to the service.
+    await act(async () => h.t.resize(160, 48));
+    expect(h.calls('terminal.resize')).toEqual([{ terminal: 't1', cols: 160, rows: 48 }]);
+    expect(text(el)).toContain('160 × 48');
+  });
+
+  it('sends a size that changed while the open call was on its way', async () => {
+    let release: (v: unknown) => void = () => {};
+    const gate = new Promise((r) => (release = r));
+    const h = setup({ 'terminal.open': () => gate });
+    const el = await mount(<SessionsView api={h.s.api} project="p" createTerm={() => h.t.term} />);
+    await vi.waitFor(() => expect(text(el)).toContain(NAME));
+    await click(button(/Attach/, el));
+    await act(async () => h.t.resize(90, 20));
+    expect(h.calls('terminal.resize')).toEqual([]);
+    await act(async () => release({ ok: true, terminal: 't1' }));
+    await vi.waitFor(() =>
+      expect(h.calls('terminal.resize')).toEqual([{ terminal: 't1', cols: 90, rows: 20 }]),
+    );
   });
 
   it('sends nothing when the size is unchanged', async () => {
@@ -281,20 +283,6 @@ describe('the terminal pane size', () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
-
-  it('keeps the session size when it fits', () => {
-    const term = createXterm();
-    const host = document.createElement('div');
-    document.body.append(host);
-    try {
-      term.open(host);
-    } catch {
-      // jsdom has no canvas
-    }
-    term.setSize(120, 40);
-    expect(term.fit()).toEqual({ cols: 120, rows: 40 });
-    term.dispose();
   });
 });
 
