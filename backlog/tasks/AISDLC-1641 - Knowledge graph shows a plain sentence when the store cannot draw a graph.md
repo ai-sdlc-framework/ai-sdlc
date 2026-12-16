@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1641
 title: "fix(desktop-app): the Knowledge graph shows a plain sentence, not a CLI error, when the project's store cannot draw a graph"
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:
