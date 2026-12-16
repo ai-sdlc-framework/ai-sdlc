@@ -396,6 +396,35 @@ function Legend() {
   );
 }
 
+/** The search row of the tree column; without `onSearch` the field is disabled, with no button. */
+function SearchBar(props: { onSearch?: (draft: string) => void }) {
+  const [draft, setDraft] = useState('');
+  const disabled = !props.onSearch;
+  return (
+    <Toolbar
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        props.onSearch?.(draft);
+      }}
+    >
+      <TextField
+        type="search"
+        aria-label="Search the knowledge store"
+        placeholder="Search entries"
+        disabled={disabled}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      {!disabled && (
+        <Button type="submit" variant="primary">
+          Search
+        </Button>
+      )}
+    </Toolbar>
+  );
+}
+
 function EmptyStore({ trunks }: { trunks: string[] }) {
   return (
     <div className={styles.grid}>
@@ -403,12 +432,7 @@ function EmptyStore({ trunks }: { trunks: string[] }) {
         <div className={styles.treeHead}>
           <span>0 entries</span>
         </div>
-        <TextField
-          type="search"
-          aria-label="Search the knowledge store"
-          placeholder="Search entries"
-          disabled
-        />
+        <SearchBar />
         <div className={styles.treeBody} role="tree" aria-label="Trunks">
           {trunks.map((t) => (
             <div key={t} className={`${styles.node} ${styles.trunk} ${styles.disabled}`}>
@@ -488,7 +512,6 @@ function GraphBar(props: {
 
 export function KnowledgeView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board']);
-  const [draft, setDraft] = useState('');
   const [text, setText] = useState<string | null>(null);
   const [entry, setEntry] = useState<string | null>(focusId ?? null);
   const [focus, setFocus] = useState<string | null>(focusId ?? null);
@@ -550,24 +573,7 @@ export function KnowledgeView({ api, project, focusId }: ViewProps) {
         <div className={styles.treeHead}>
           <span>{tree.kind === 'ready' ? `${tree.value.all} entries` : ''}</span>
         </div>
-        <Toolbar
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setText(draft.trim() === '' ? null : draft.trim());
-          }}
-        >
-          <TextField
-            type="search"
-            aria-label="Search the knowledge store"
-            placeholder="Search entries"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button type="submit" variant="primary">
-            Search
-          </Button>
-        </Toolbar>
+        <SearchBar onSearch={(d) => setText(d.trim() === '' ? null : d.trim())} />
         <div className={styles.treeBody} ref={treeBody}>
           <LoadedBody loaded={tree} what="the knowledge store">
             {(t) => (

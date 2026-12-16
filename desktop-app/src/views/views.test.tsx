@@ -1093,6 +1093,25 @@ describe('KnowledgeView', () => {
     expect([...el.querySelectorAll('button')]).toEqual([]);
   });
 
+  it('puts the search field in the same toolbar with an empty store and with entries', async () => {
+    const container = async (all: number) => {
+      const s = createStubApi(handlers({ 'knowledge.tree': () => treeOf(all) }));
+      const el = await mount(<KnowledgeView api={s.api} project={P} />);
+      await flush();
+      const field = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+      const bar = field.parentElement!;
+      expect(bar.getAttribute('role')).toBe('search');
+      expect(bar.parentElement!.getAttribute('aria-label')).toBe('Knowledge tree');
+      return { className: bar.className, disabled: field.disabled };
+    };
+    const empty = await container(0);
+    act(() => root!.unmount());
+    const filled = await container(3);
+    expect(empty.className).toBe(filled.className);
+    expect(empty.disabled).toBe(true);
+    expect(filled.disabled).toBe(false);
+  });
+
   it('refreshes on a board event and states a failed call', async () => {
     const s = createStubApi(handlers());
     await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
