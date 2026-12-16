@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0504",
+  "draftSha256": "0339a7356feb16a74ec112b17a4c925a7ac99b50b5d32dddc18f4db37a7b2a71",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-16T17:40:00.000Z",
+  "entries": [
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "AISDLC-1577 is in backlog/completed/ on main",
+      "status": "checked",
+      "what": "task file",
+      "exists": {
+        "path": "backlog/completed/AISDLC-1577 - dispatch tick failures name their cause and their escalation files close when ticks recover.md"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "AISDLC-1577 is a filed task",
+      "status": "checked",
+      "what": "task",
+      "prerequisite": "AISDLC-1577"
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "DEC-0504 escalation exists with options accept-split and hold",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0504"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "AC1 requires 50 ticks on a board with 20 or more open PRs",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1577 - dispatch tick failures name their cause and their escalation files close when ticks recover.md",
+        "line": 55,
+        "quote": "- [ ] #1 Before any other change, tick timing is logged and the PR body gives the measured duration of each step over at least 50 ticks on a board with 20 or more open PRs"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "AC1 not met; nothing measured",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1577 - dispatch tick failures name their cause and their escalation files close when ticks recover.md",
+        "line": 86,
+        "quote": "- AC1: the 50-tick measurement on a board with 20 or more open PRs needs real host ticks on the live board."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "AC4 (sweep parse-failure cause) is open on the completed task",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1577 - dispatch tick failures name their cause and their escalation files close when ticks recover.md",
+        "line": 58,
+        "quote": "- [ ] #4 The cause of the 2026-12-12 `[step-0-sweep]` parse failures is named"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "close-tick-files is still to run on the live board after landing",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1577 - dispatch tick failures name their cause and their escalation files close when ticks recover.md",
+        "line": 90,
+        "quote": "Still to do after landing: run `cli-hierarchy close-tick-files` on the live board"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "tick-log.jsonl emitter from AISDLC-1577",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/tick-log.ts",
+        "line": 20,
+        "quote": "export const TICK_LOG_FILE = 'tick-log.jsonl';"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "cli-hierarchy close-tick-files exists",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1709,
+        "quote": "case 'close-tick-files': {"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The board will reach 20+ open PRs again (it held that many during earlier drains)",
+      "status": "checked",
+      "restsOn": ["f2", "f3"],
+      "falsifiedBy": "open PRs stay under 20 (gh pr list shows 3 open now); the follow-up then measures what exists and says so"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The follow-up filed with the answer will be picked up from the queue",
+      "status": "checked",
+      "restsOn": ["f3"],
+      "falsifiedBy": "the follow-up stays unclaimed on the board queue list"
+    }
+  ]
+}
