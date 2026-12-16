@@ -18,6 +18,7 @@ import {
   readComponentLiveness,
   readControlLine,
   readDecisionAtOperator,
+  readDiskGrowth,
   readEscalationToAnswer,
   readFailedVerdict,
   readMergeToLanded,
@@ -46,6 +47,7 @@ export type LimitRule =
   | { kind: 'host-tick' }
   | { kind: 'worktree-removal' }
   | { kind: 'machine' }
+  | { kind: 'disk' }
   | { kind: 'person' };
 
 export interface HandoffRow {
@@ -197,6 +199,16 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     repairId: 'rebuild-forwarder',
     read: readComponentLiveness,
   },
+  {
+    id: 'disk-growth',
+    name: 'Disk growth',
+    marker: 'disk-report.json',
+    owner: 'planner',
+    limit: { kind: 'disk' },
+    outcome: 'report',
+    repairId: null,
+    read: readDiskGrowth,
+  },
 ];
 
 export interface ResolvedLimit {
@@ -245,6 +257,8 @@ export function resolveLimit(row: HandoffRow, ctx: WatchdogContext): ResolvedLim
             : '.ai-sdlc/pr-lifecycle.yaml hierarchy.worktrees.noPrGraceMs',
       };
     }
+    case 'disk':
+      return { seconds: 0, source: 'code constants (DISK_LIMITS): a crossed size is the gap' };
     case 'machine':
     case 'person': {
       const override = (WATCHDOG_OVERRIDABLE_ROWS as readonly string[]).includes(row.id)

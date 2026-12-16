@@ -7,6 +7,7 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { describeMetric, isCrossed, readDiskReport } from './disk-report.js';
 import path from 'node:path';
 
 import { budgetStatus } from './budget.js';
@@ -553,4 +554,20 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
     }
   }
   return out;
+}
+
+/** AISDLC-1646: each crossed disk limit of the report the tick refreshes. */
+export function readDiskGrowth(ctx: WatchdogContext): PendingItem[] {
+  const report = readDiskReport(ctx.boardDir);
+  if (!report) return [];
+  return [
+    ...report.metrics
+      .filter((m) => isCrossed(m) && m.key !== 'oldProcesses')
+      .map((m) => ({ id: `${m.key}:${m.path}`, since: null, detail: describeMetric(m) })),
+    ...report.oldProcesses.map((p) => ({
+      id: `oldProcess:${p.pid}`,
+      since: null,
+      detail: `pid ${p.pid} runs plugin ${p.version} (installed ${p.installed}) from ${p.path}; run ${p.restart}`,
+    })),
+  ];
 }

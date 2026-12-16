@@ -1,0 +1,369 @@
+/**
+ * What the hierarchy holds on disk, per board and per machine, against a stated
+ * limit for each figure (AISDLC-1646). Read by `ai-sdlc doctor` (live) and by the
+ * `disk-growth` watchdog row, which reads the file the dispatch tick refreshes, so
+ * the watchdog itself walks nothing and starts no process.
+ *
+ * Sizes are allocated blocks, each inode counted once. `node_modules` is reported
+ * apart: pnpm clones share blocks with the store and `stat` cannot tell, so its
+ * size is an upper bound and no limit counts it. A walk that runs out of time is
+ * `partial`, and its sizes are lower bounds.
+ *
+ * @module hierarchy/disk-report
+ */
+
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { now as clockNow } from '../clock.js';
+import { WORKTREE_SWEEP_DEFAULTS } from '../steps/00-worktree-disposition.js';
+
+export const DISK_REPORT_FILE = 'disk-report.json';
+/** The tick measures again once the report is older than this. */
+export const DISK_REPORT_MAX_AGE_MS = 60 * 60 * 1000;
+const WALK_BUDGET_MS = 20_000;
+const MIB = 1024 ** 2;
+const GIB = 1024 ** 3;
+const DAY_MS = 86_400_000;
+
+export const DISK_LIMITS = {
+  worktreeCount: WORKTREE_SWEEP_DEFAULTS.ceiling,
+  worktreeBytes: 10 * GIB,
+  worktreeAgeDays: 14,
+  logBytes: 500 * MIB,
+  boardBackupBytes: 2 * GIB,
+  pipelineBuildBytes: 1 * GIB,
+  usageBytes: 1 * GIB,
+  pluginVersions: 3,
+  oldProcesses: 0,
+} as const;
+
+export type DiskUnit = 'bytes' | 'count' | 'days';
+
+export interface DiskMetric {
+  key: keyof typeof DISK_LIMITS;
+  scope: 'board' | 'machine';
+  label: string;
+  path: string;
+  value: number;
+  limit: number;
+  unit: DiskUnit;
+  detail?: string;
+}
+
+export interface OldProcess {
+  pid: number;
+  version: string;
+  installed: string;
+  path: string;
+  restart: string;
+}
+
+export interface DiskReport {
+  measuredAt: string;
+  /** The walk ran out of time: sizes are lower bounds. */
+  partial: boolean;
+  metrics: DiskMetric[];
+  oldProcesses: OldProcess[];
+  /** Cache versions no install names and no process runs. */
+  prunableVersions: string[];
+}
+
+export interface DiskReportOptions {
+  repoRoot: string;
+  boardDir: string;
+  home: string;
+  /** `ps -axo pid=,command=` output; empty when it could not be read. */
+  psOutput: string;
+  now?: Date;
+  budgetMs?: number;
+}
+
+interface Size {
+  bytes: number;
+  nodeModulesBytes: number;
+}
+
+interface Walk {
+  deadline: number;
+  partial: boolean;
+  seen: Set<string>;
+}
+
+/** Allocated bytes under `root`; symlinks are never followed. */
+function walk(root: string, w: Walk): Size {
+  const size: Size = { bytes: 0, nodeModulesBytes: 0 };
+  const stack: Array<{ path: string; dep: boolean }> = [{ path: root, dep: false }];
+  while (stack.length > 0) {
+    if (clockNow().getTime() > w.deadline) {
+      w.partial = true;
+      break;
+    }
+    const { path, dep } = stack.pop()!;
+    let st;
+    try {
+      st = lstatSync(path);
+    } catch {
+      continue;
+    }
+    if (st.isDirectory()) {
+      let names: string[] = [];
+      try {
+        names = readdirSync(path);
+      } catch {
+        // unreadable: counts as empty
+      }
+      for (const n of names) {
+        stack.push({ path: join(path, n), dep: dep || n === 'node_modules' });
+      }
+    } else if (st.nlink > 1) {
+      const id = `${st.dev}:${st.ino}`;
+      if (w.seen.has(id)) continue;
+      w.seen.add(id);
+    }
+    const allocated = (st.blocks ?? 0) * 512;
+    if (dep) size.nodeModulesBytes += allocated;
+    else size.bytes += allocated;
+  }
+  return size;
+}
+
+const names = (dir: string): string[] => {
+  try {
+    return readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+
+const dirs = (dir: string): string[] =>
+  names(dir).filter((n) => {
+    try {
+      return lstatSync(join(dir, n)).isDirectory();
+    } catch {
+      return false;
+    }
+  });
+
+function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Versions the `ai-sdlc@*` entries of the plugin registry name. */
+function installedVersions(home: string): string[] {
+  try {
+    const reg = JSON.parse(
+      readFileSync(join(home, '.claude', 'plugins', 'installed_plugins.json'), 'utf8'),
+    ) as { plugins?: Record<string, Array<{ version?: unknown }>> };
+    return Object.entries(reg.plugins ?? {})
+      .filter(([k]) => k.startsWith('ai-sdlc@'))
+      .flatMap(([, v]) => v)
+      .map((e) => e.version)
+      .filter((v): v is string => typeof v === 'string');
+  } catch {
+    return [];
+  }
+}
+
+const CACHE_PROCESS = /(\S*plugins\/cache\/[^/\s]+\/ai-sdlc\/(\d+\.\d+\.\d+))\/\S*cli-[\w-]+\.mjs/;
+
+/** Board-serving plugin processes, with the version each runs. */
+export function parsePluginProcesses(
+  psOutput: string,
+): Array<{ pid: number; version: string; path: string; boardDir: string }> {
+  const out = [];
+  for (const line of psOutput.split('\n')) {
+    const pid = /^\s*(\d+)\s/.exec(line);
+    const m = CACHE_PROCESS.exec(line);
+    const board = /--board-dir[ =](.+?)(?= --|$)/.exec(line);
+    if (!pid || !m || !board) continue;
+    out.push({ pid: Number(pid[1]), path: m[1]!, version: m[2]!, boardDir: board[1]!.trim() });
+  }
+  return out;
+}
+
+export function collectDiskReport(opts: DiskReportOptions): DiskReport {
+  const now = opts.now ?? clockNow();
+  const w: Walk = {
+    deadline: clockNow().getTime() + (opts.budgetMs ?? WALK_BUDGET_MS),
+    partial: false,
+    seen: new Set(),
+  };
+  const metrics: DiskMetric[] = [];
+  const add = (
+    key: keyof typeof DISK_LIMITS,
+    scope: DiskMetric['scope'],
+    label: string,
+    path: string,
+    value: number,
+    unit: DiskUnit,
+    detail?: string,
+  ): void => {
+    metrics.push({
+      key,
+      scope,
+      label,
+      path,
+      value,
+      limit: DISK_LIMITS[key],
+      unit,
+      ...(detail ? { detail } : {}),
+    });
+  };
+  const measured = (path: string): number => {
+    const s = walk(path, w);
+    return s.bytes + s.nodeModulesBytes;
+  };
+
+  // Logs and backups first: they are cheap, so a slow worktree walk never starves them.
+  const logs = names(opts.boardDir).filter((n) => /\.(log|jsonl)(\.\d+)?$/.test(n));
+  add(
+    'logBytes',
+    'board',
+    'logs',
+    opts.boardDir,
+    logs.reduce((n, f) => n + measured(join(opts.boardDir, f)), 0),
+    'bytes',
+  );
+  const backups = join(opts.home, '.ai-sdlc', 'board-backups');
+  add('boardBackupBytes', 'board', 'board backups', backups, measured(backups), 'bytes');
+  const builds = join(opts.repoRoot, '.ai-sdlc', 'pipeline-builds');
+  add('pipelineBuildBytes', 'board', 'pipeline builds', builds, measured(builds), 'bytes');
+  const usage = join(opts.home, '.ai-sdlc', 'usage');
+  add('usageBytes', 'machine', 'usage ledger', usage, measured(usage), 'bytes');
+
+  const installed = installedVersions(opts.home);
+  const newest = [...installed].sort(compareVersions).pop();
+  const processes = parsePluginProcesses(opts.psOutput);
+  const cacheRoot = join(opts.home, '.claude', 'plugins', 'cache');
+  const versions = dirs(cacheRoot).flatMap((m) =>
+    dirs(join(cacheRoot, m, 'ai-sdlc')).map((v) => ({
+      version: v,
+      path: join(cacheRoot, m, 'ai-sdlc', v),
+    })),
+  );
+  const used = new Set([...installed, ...processes.map((p) => p.version)]);
+  const prunable = installed.length > 0 ? versions.filter((v) => !used.has(v.version)) : [];
+  add(
+    'pluginVersions',
+    'machine',
+    'plugin cache versions',
+    cacheRoot,
+    versions.length,
+    'count',
+    versions.map((v) => v.version).join(', '),
+  );
+  const oldProcesses: OldProcess[] = newest
+    ? processes
+        .filter((p) => compareVersions(p.version, newest) < 0)
+        .map((p) => ({
+          pid: p.pid,
+          version: p.version,
+          installed: newest,
+          path: p.path,
+          restart: `cli-hierarchy restart --all --board-dir ${p.boardDir}`,
+        }))
+    : [];
+  add(
+    'oldProcesses',
+    'machine',
+    'processes on an older plugin version',
+    cacheRoot,
+    oldProcesses.length,
+    'count',
+  );
+
+  const worktrees = join(opts.repoRoot, '.worktrees');
+  const entries = dirs(worktrees);
+  let bytes = 0;
+  let deps = 0;
+  let oldest = 0;
+  for (const entry of entries) {
+    const path = join(worktrees, entry);
+    try {
+      const st = lstatSync(path);
+      const born = st.birthtimeMs > 0 ? Math.min(st.birthtimeMs, st.mtimeMs) : st.mtimeMs;
+      oldest = Math.max(oldest, now.getTime() - born);
+    } catch {
+      // vanished
+    }
+    const s = walk(path, w);
+    bytes += s.bytes;
+    deps += s.nodeModulesBytes;
+  }
+  add('worktreeCount', 'board', 'worktrees', worktrees, entries.length, 'count');
+  add(
+    'worktreeBytes',
+    'board',
+    'worktree size without node_modules',
+    worktrees,
+    bytes,
+    'bytes',
+    `node_modules: up to ${formatValue(deps, 'bytes')}, shared with the pnpm store where cloned`,
+  );
+  add(
+    'worktreeAgeDays',
+    'board',
+    'oldest worktree age',
+    worktrees,
+    Math.floor(oldest / DAY_MS),
+    'days',
+  );
+
+  return {
+    measuredAt: now.toISOString(),
+    partial: w.partial,
+    metrics,
+    oldProcesses,
+    prunableVersions: prunable.map((v) => v.path),
+  };
+}
+
+export function formatValue(value: number, unit: DiskUnit): string {
+  if (unit === 'days') return `${value} day(s)`;
+  if (unit === 'count') return String(value);
+  return value >= GIB ? `${(value / GIB).toFixed(1)} GiB` : `${(value / MIB).toFixed(1)} MiB`;
+}
+
+export const isCrossed = (m: DiskMetric): boolean => m.value > m.limit;
+
+/** `label: value (limit L) at path`, the one wording doctor and the watchdog share. */
+export function describeMetric(m: DiskMetric): string {
+  return `${m.label}: ${formatValue(m.value, m.unit)} (limit ${formatValue(m.limit, m.unit)}) at ${m.path}${m.detail ? `; ${m.detail}` : ''}`;
+}
+
+export function readDiskReport(boardDir: string): DiskReport | undefined {
+  try {
+    const r = JSON.parse(readFileSync(join(boardDir, DISK_REPORT_FILE), 'utf8')) as DiskReport;
+    return Array.isArray(r.metrics) ? r : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Measure and write the report when the stored one is missing or old. */
+export function refreshDiskReport(
+  opts: Omit<DiskReportOptions, 'psOutput'> & { ps: () => string },
+): boolean {
+  const now = opts.now ?? clockNow();
+  const at = Date.parse(readDiskReport(opts.boardDir)?.measuredAt ?? '');
+  if (Number.isFinite(at) && now.getTime() - at < DISK_REPORT_MAX_AGE_MS) return false;
+  const report = collectDiskReport({ ...opts, now, psOutput: opts.ps() });
+  mkdirSync(opts.boardDir, { recursive: true });
+  const target = join(opts.boardDir, DISK_REPORT_FILE);
+  writeFileSync(`${target}.tmp-${process.pid}`, JSON.stringify(report) + '\n');
+  renameSync(`${target}.tmp-${process.pid}`, target);
+  return true;
+}

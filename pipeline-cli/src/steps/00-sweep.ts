@@ -34,6 +34,11 @@
  * to `rm -rf` plus `git worktree prune`. A failed removal is reported, never counted
  * as swept.
  *
+ * ## Kept worktrees of delivered work hold source only (AISDLC-1646)
+ *
+ * A worktree the sweep keeps, whose task is delivered or landed and which no
+ * executor holds, has `node_modules` and git-ignored build output removed.
+ *
  * ## Only registered worktrees are touched (AISDLC-1412)
  *
  * `git worktree list --porcelain` in the repository is the single source of
@@ -62,6 +67,8 @@ import { dirname, join, resolve } from 'node:path';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import type { KeptWorktree, SweepResult } from '../types.js';
 import { listInflight } from '../hierarchy/inflight.js';
+import { listLanding } from '../hierarchy/reconcile.js';
+import { pruneWorktreeOutput } from './worktree-prune.js';
 import {
   WORKTREE_SWEEP_DEFAULTS,
   isRemoval,
@@ -121,6 +128,19 @@ function taskLanded(workDir: string, entry: string): boolean {
     });
   } catch {
     return false;
+  }
+}
+
+/** Lowercase ids of tasks whose landing record says delivered or landed. */
+function deliveredTasks(boardDir: string): Set<string> {
+  try {
+    return new Set(
+      listLanding(boardDir)
+        .filter((r) => r.taskId && (r.delivered || r.landed))
+        .map((r) => r.taskId!.toLowerCase()),
+    );
+  } catch {
+    return new Set();
   }
 }
 
@@ -752,6 +772,24 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
   }
 
   if (!opts.dryRun) {
+    const delivered = deliveredTasks(boardDir);
+    for (const f of found) {
+      if (isProtected(f) || !existsSync(f.wt) || swept.some((s) => s.worktreePath === f.wt)) {
+        continue;
+      }
+      const done =
+        delivered.has(f.entry.toLowerCase()) ||
+        resolved.get(f.branch)?.state === 'MERGED' ||
+        taskLanded(opts.workDir, f.entry);
+      if (!done) continue;
+      const pruned = await pruneWorktreeOutput(f.wt, runner);
+      if (pruned.length > 0) {
+        log.info(
+          `[step-0-sweep] ${f.branch}: removed reinstallable output from kept worktree ${f.wt}: ${pruned.join(', ')}`,
+        );
+      }
+    }
+
     // Removed worktrees drop out of the cache immediately.
     for (const s of swept) delete cache[s.branch];
     if (JSON.stringify(cache) !== JSON.stringify(oldCache)) writeCache(cachePath, cache);

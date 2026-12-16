@@ -26,7 +26,11 @@ import { withWorktreeMutex, type WithWorktreeMutexOptions } from '../runtime/wor
 import type { SetupWorktreeResult } from '../types.js';
 import type { OrchestratorEvent } from '../orchestrator/events.js';
 import { ensureWorkspaceBuilt } from './ensure-workspace-built.js';
-import { ensureWorktreeHooks, type HooksCheckFs } from './hooks-check.js';
+import {
+  ensureWorktreeHooks,
+  restoreWorktreeDependencies,
+  type HooksCheckFs,
+} from './hooks-check.js';
 
 /** Canonical truthy values for feature flags (per CLAUDE.md feature-flag conventions). */
 function isFlagEnabled(value: string | undefined): boolean {
@@ -612,6 +616,7 @@ export async function setupWorktree(opts: SetupWorktreeOptions): Promise<SetupWo
     if (resumedHooks.status === 'missing') {
       throw new Error(`Step 3 refused to continue for ${opts.taskId}: ${resumedHooks.message}`);
     }
+    await restoreWorktreeDependencies(runner, opts.worktreePath);
     // AISDLC-1111: a resumed worktree may predate a rebase; build only when stale or incomplete.
     if (existsSync(join(opts.worktreePath, 'node_modules'))) {
       await ensureWorkspaceBuilt(opts.worktreePath, {
