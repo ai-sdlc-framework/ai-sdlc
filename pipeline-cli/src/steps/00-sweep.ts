@@ -60,7 +60,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
-import type { SweepResult } from '../types.js';
+import type { KeptWorktree, SweepResult } from '../types.js';
 import { listInflight } from '../hierarchy/inflight.js';
 import {
   WORKTREE_SWEEP_DEFAULTS,
@@ -107,6 +107,32 @@ export interface SweepStatusRecord {
   failed: number;
   /** Task ids (directory names) of worktrees kept because they hold unsaved work. */
   keptUnsaved: string[];
+  /** Age of the oldest of them (AISDLC-1645); absent when none is kept. */
+  oldestKeptAgeMs?: number;
+}
+
+/** True when the task file for `entry` is in `backlog/completed/`. */
+function taskLanded(workDir: string, entry: string): boolean {
+  const id = entry.toLowerCase();
+  try {
+    return readdirSync(join(workDir, 'backlog', 'completed')).some((f) => {
+      const name = f.toLowerCase();
+      return name.startsWith(`${id} `) || name === `${id}.md`;
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** Age of a worktree directory: since creation where the filesystem records it. */
+function keptAgeMs(wt: string, nowMs: number): number {
+  try {
+    const st = statSync(wt);
+    const born = st.birthtimeMs > 0 ? Math.min(st.birthtimeMs, st.mtimeMs) : st.mtimeMs;
+    return Math.max(0, nowMs - born);
+  } catch {
+    return 0;
+  }
 }
 
 /** Append-only removal log, relative to the board directory (AISDLC-1519). */
@@ -431,7 +457,20 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
 
   const swept: SweepResult['swept'] = [];
   const failed: NonNullable<SweepResult['failed']> = [];
-  const keptUnsaved: string[] = [];
+  const kept: KeptWorktree[] = [];
+  const keep = (
+    f: { entry: string; wt: string; branch: string },
+    prState: KeptWorktree['prState'],
+  ): void => {
+    kept.push({
+      taskId: f.entry,
+      path: f.wt,
+      branch: f.branch,
+      prState,
+      closedOrLanded: prState === 'CLOSED' || taskLanded(opts.workDir, f.entry),
+      ageMs: keptAgeMs(f.wt, nowMs),
+    });
+  };
 
   let entries: string[];
   try {
@@ -592,7 +631,7 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
     // Cap eviction never takes unsaved work (AISDLC-1519).
     if (await hasUnsaved(wt, runner)) {
       log.info(`[step-0-sweep] ${branch}: keep-unsaved at ${wt}; not evicted by the cap`);
-      keptUnsaved.push(entry);
+      keep(f, 'OPEN');
       return;
     }
     if (opts.dryRun) {
@@ -647,7 +686,7 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
       if (unsaved) {
         disposition = worktreeDisposition({ ...facts, unsaved }, config);
         log.info(`[step-0-sweep] ${branch}: ${disposition} at ${wt}; not removed`);
-        keptUnsaved.push(entry);
+        keep(f, prState);
       }
     }
     if (disposition === 'keep-open-pr') keptOpen.push({ f, headAge: headAge ?? 0 });
@@ -722,7 +761,8 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
         count,
         eligible: failed.length,
         failed: failed.length,
-        keptUnsaved,
+        keptUnsaved: kept.map((k) => k.taskId),
+        ...(kept.length > 0 ? { oldestKeptAgeMs: Math.max(...kept.map((k) => k.ageMs)) } : {}),
       };
       // Under .git so it is never an untracked file in the parent (Step 0.5 would stop on it).
       const p = join(opts.workDir, SWEEP_STATUS_FILE);
@@ -735,7 +775,7 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
   return {
     swept,
     ...(failed.length > 0 ? { failed } : {}),
-    ...(keptUnsaved.length > 0 ? { keptUnsaved } : {}),
+    ...(kept.length > 0 ? { keptUnsaved: kept.map((k) => k.taskId), kept } : {}),
   };
 }
 

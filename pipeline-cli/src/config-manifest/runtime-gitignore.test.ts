@@ -84,3 +84,12 @@ describe('runtime-gitignore (AISDLC-1407)', () => {
     expect(text).toContain('.ai-sdlc/knowledge-protected/');
   });
 });
+
+describe('worktree residue paths in the adopter ignore list (AISDLC-1645)', () => {
+  it('ignores verdicts, artifacts and transcripts, never the committed review ledgers', () => {
+    for (const p of ['.ai-sdlc/verdicts/', '.ai-sdlc/artifacts/', '.ai-sdlc/transcripts/']) {
+      expect(RUNTIME_GITIGNORE_PATHS).toContain(p);
+    }
+    expect(gitignoreCovers(RUNTIME_GITIGNORE_PATHS.join('\n'), '.ai-sdlc/reviews/')).toBe(false);
+  });
+});

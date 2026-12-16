@@ -74,6 +74,30 @@ describe('runParentUpkeep worktree sweep (AISDLC-1108)', () => {
     }
   });
 
+  it('hands the sweep result to triage and survives a throwing hook (AISDLC-1645)', async () => {
+    const { dir, fake } = setup();
+    try {
+      const seen: unknown[] = [];
+      const warned: string[] = [];
+      const r = await runParentUpkeep({
+        workDir: dir,
+        runner: fake.toRunner(),
+        pluginScriptsDir: dir,
+        exists: () => false,
+        logger: { info: () => {}, warn: (m) => warned.push(m) },
+        onSwept: (kept) => {
+          seen.push(kept);
+          throw new Error('boom');
+        },
+      });
+      expect(r.ok).toBe(true);
+      expect(seen).toEqual([[]]);
+      expect(warned).toContain('worktree triage dispatch failed: boom');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('skipSweep leaves the worktrees alone', async () => {
     const { dir, fake } = setup();
     try {

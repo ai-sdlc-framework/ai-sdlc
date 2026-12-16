@@ -47,6 +47,28 @@ describe('worktree status (AISDLC-1108)', () => {
     expect(worktreeStatus(deps).eligible).toBe(0);
   });
 
+  it('lists the worktrees routed to the planner (AISDLC-1645)', () => {
+    const deps = mk();
+    mkdirSync(join(dir, '.git'), { recursive: true });
+    writeFileSync(
+      join(dir, SWEEP_STATUS_FILE),
+      JSON.stringify({ count: 1, keptUnsaved: ['w1'], oldestKeptAgeMs: 0 }),
+    );
+    mkdirSync(join(dir, 'board', 'worktree-triage', 'routed'), { recursive: true });
+    writeFileSync(join(dir, 'board', 'worktree-triage', 'routed', 'w1.json'), '{}');
+    const status = worktreeStatus({ ...deps, boardDir: join(dir, 'board') });
+    expect(formatWorktrees(status)).toContain(
+      'worktrees with real work, routed to the planner: w1',
+    );
+  });
+
+  it('prints the kept count with the oldest age (AISDLC-1645)', () => {
+    const w = { count: 3, eligible: 0, failed: 0, keptUnsaved: ['a'], ceiling: 40 };
+    expect(formatWorktrees({ ...w, oldestKeptAgeMs: 12.5 * 86_400_000 })[1]).toBe(
+      'worktrees kept (unsaved work, triage handles them): 1 kept, oldest 12d: a',
+    );
+  });
+
   it('prints the count line, and an alarm only above the ceiling', () => {
     expect(
       formatWorktrees({ count: 40, eligible: 1, failed: 1, keptUnsaved: [], ceiling: 40 }),

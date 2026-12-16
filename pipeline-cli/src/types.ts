@@ -266,6 +266,19 @@ export class StepError extends Error {
 
 // ── Step 0 — Sweep ───────────────────────────────────────────────────
 
+/** A worktree the sweep kept for unsaved work (AISDLC-1645). */
+export interface KeptWorktree {
+  /** Directory name, the lower-case task id. */
+  taskId: string;
+  path: string;
+  branch: string;
+  prState: 'OPEN' | 'MERGED' | 'CLOSED' | null;
+  /** The PR closed unmerged, or the task file is in `backlog/completed/`. */
+  closedOrLanded: boolean;
+  /** Age of the directory. */
+  ageMs: number;
+}
+
 export interface SweepResult {
   swept: Array<{
     worktreePath: string;
@@ -286,6 +299,8 @@ export interface SweepResult {
   failed?: Array<{ worktreePath: string; branch: string; reason: string }>;
   /** AISDLC-1519 — worktrees kept because they hold unsaved work, by task id (directory name). */
   keptUnsaved?: string[];
+  /** The same worktrees with the facts triage needs (AISDLC-1645). */
+  kept?: KeptWorktree[];
 }
 
 // ── Step 1 — Validate task ───────────────────────────────────────────

@@ -39,6 +39,7 @@ import {
   runHierarchyCli,
 } from './hierarchy.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
 
 // AISDLC-1442: a tick runs capability liveness; here it must never file into the real catalog.
@@ -2557,6 +2558,14 @@ describe('sweep-worktrees (AISDLC-1108)', () => {
     expect(logs.at(-1)).toBe('would remove 0 worktree(s); branches are never deleted.');
     expect(await runHierarchyCli(['sweep-worktrees'], overrides({ cwd }))).toBe(0);
     expect(logs.at(-1)).toBe('removed 0 worktree(s); branches are never deleted.');
+    expect(logs.at(-2)).toBe('unsaved work: 0 kept');
+  });
+
+  it('triage-worktrees runs with nothing dispatched (AISDLC-1645)', async () => {
+    const cwd = path.join(tmp, 'repo');
+    fs.mkdirSync(cwd, { recursive: true });
+    expect(await runHierarchyCli(['triage-worktrees'], overrides({ cwd }))).toBe(0);
+    expect(logs.at(-1)).toBe('{"removed":[],"routed":[],"skipped":[],"filedPatterns":[]}');
   });
 });
 
@@ -2961,5 +2970,81 @@ describe('handoff read warns of a newer RESUME HERE in another day (AISDLC-1575 
     // a pinned write goes to the named dated file
     const wrote = await run(['handoff', 'write', '--pin', day('2026_12_12')]);
     expect(JSON.parse(wrote.trim().split('\n').pop() ?? '').file).toBe(day('2026_12_12'));
+  });
+});
+
+describe('triage-worktrees dispatch run (AISDLC-1645)', () => {
+  const git = (dir: string, ...args: string[]) =>
+    execFileSync('git', args, { cwd: dir, env: makeGitEnv(), stdio: 'pipe' });
+
+  /** A repo with one dispatched worktree per name, each holding one untracked file. */
+  const setup = (files: Record<string, string>) => {
+    const cwd = path.join(fs.realpathSync(tmp), 'triage-repo');
+    fs.mkdirSync(cwd, { recursive: true });
+    git(cwd, 'init', '-b', 'main');
+    git(cwd, 'commit', '--allow-empty', '-m', 'init');
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const state: Record<string, unknown> = {};
+    for (const [id, file] of Object.entries(files)) {
+      const wt = path.join(cwd, '.worktrees', id);
+      git(cwd, 'worktree', 'add', '-b', `ai-sdlc/${id}`, wt);
+      fs.mkdirSync(path.dirname(path.join(wt, file)), { recursive: true });
+      fs.writeFileSync(path.join(wt, file), 'x');
+      state[id] = {
+        taskId: id,
+        path: wt,
+        branch: `ai-sdlc/${id}`,
+        prState: null,
+        closedOrLanded: false,
+        ageMs: 0,
+        sweeps: 2,
+        dispatchedAt: new Date(0).toISOString(),
+      };
+    }
+    const triage = path.join(tmp, 'dispatch', 'worktree-triage');
+    fs.mkdirSync(triage, { recursive: true });
+    fs.writeFileSync(path.join(triage, 'state.json'), JSON.stringify(state));
+    return { cwd, triage };
+  };
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('leaves real work unrecorded while there is no planner to tell', async () => {
+    const { cwd, triage } = setup({ w1: 'src/new.ts' });
+    expect(await runHierarchyCli(['triage-worktrees'], overrides({ cwd }))).toBe(0);
+    expect(logs.at(-1)).toContain('"skipped":["w1"]');
+    expect(fs.existsSync(path.join(triage, 'routed', 'w1.json'))).toBe(false);
+  });
+
+  it('tells the planner socket and files the gitignore fix through cli-file', async () => {
+    vi.stubEnv('HOME', path.join(tmp, 'home'));
+    const { cwd, triage } = setup({ w1: 'src/new.ts', r1: 'pkg/dist/a.js' });
+    writeRoster(path.join(tmp, 'dispatch'), {
+      schemaVersion: 'v1',
+      sessions: [projectEntry('alpha', 'planner', 'planner', 1)],
+    });
+    const socket = path.join(tmp, 'planner.sock');
+    fs.writeFileSync(socket, '');
+    const handoff = path.join(tmp, 'dispatch', 'handoff');
+    fs.mkdirSync(handoff, { recursive: true });
+    fs.writeFileSync(
+      path.join(handoff, 'address-alpha-planner.json'),
+      JSON.stringify(`uds:${socket}`),
+    );
+    const sendSocket = vi.fn(async () => {});
+    const ghRun = vi.fn((_cmd: string, _args: readonly string[]) => ({
+      status: 1,
+      stdout: '',
+      stderr: 'offline',
+    }));
+    expect(
+      await runHierarchyCli(['triage-worktrees'], overrides({ cwd }), { sendSocket, ghRun }),
+    ).toBe(0);
+    expect(sendSocket).toHaveBeenCalledOnce();
+    expect(fs.existsSync(path.join(triage, 'routed', 'w1.json'))).toBe(true);
+    expect(ghRun.mock.calls[0]![1].slice(1, 2)).toEqual(['task']);
+    expect(logs.join('\n')).toContain(
+      'gitignore fix not filed (dist/): cli-file task failed: offline',
+    );
   });
 });

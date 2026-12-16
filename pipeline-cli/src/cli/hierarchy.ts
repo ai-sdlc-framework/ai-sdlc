@@ -203,6 +203,7 @@ import {
   formatBriefStatus,
   notifyDispatch,
   type BriefSender,
+  formatKept,
   formatStatus,
   hasStuckViolation,
   hierarchyAttach,
@@ -321,6 +322,13 @@ import {
 } from '../hierarchy/tick-failures.js';
 import { runParentUpkeep, type ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
 import { sweepDue, sweepMergedWorktrees } from '../steps/00-sweep.js';
+import {
+  dispatchTriageIfDue,
+  gitignoreFixTask,
+  runWorktreeTriage,
+  triageDir,
+} from '../hierarchy/worktree-triage.js';
+import { createSocketSender } from '../hierarchy/send.js';
 import { PluginScriptsNotFoundError, resolvePluginScriptsDir } from './next-step.js';
 import {
   fileTurnBudgetDecision,
@@ -346,6 +354,7 @@ Commands:
   orient     One budgeted orientation for a role: orient --role planner
   brief-status  Show each unfinished brief's done and total task counts (--all includes finished ones)
   sweep-worktrees  Remove merged, closed, no-PR and stale worktrees (branches are never deleted); --dry-run lists only
+  triage-worktrees Archive and remove kept worktrees holding only residue; route real work to the planner
   down       Stop sessions and return their inflight manifests to the queue
   clear      Empty an executor's context between tasks and restart its loop
   model-unavailable  Mark a model unusable until a time so the planner steps down (model-unavailable <model> --until <ISO> [--reason <t>] | <model> --clear)
@@ -1263,8 +1272,46 @@ export async function runHierarchyCli(
         const verb = flags['dry-run'] === 'true' ? 'would remove' : 'removed';
         for (const s of swept.swept) deps.log(`${verb} ${s.worktreePath} (${s.disposition})`);
         for (const f of swept.failed ?? []) deps.log(`FAILED ${f.worktreePath}: ${f.reason}`);
+        const ages = (swept.kept ?? []).map((k) => k.ageMs);
+        deps.log(
+          `unsaved work: ${formatKept(ages.length, ages.length > 0 ? Math.max(...ages) : undefined)}`,
+        );
         deps.log(`${verb} ${swept.swept.length} worktree(s); branches are never deleted.`);
         return (swept.failed?.length ?? 0) > 0 ? 1 : 0;
+      }
+      case 'triage-worktrees': {
+        // AISDLC-1645: the run the sweep dispatches; safe to repeat by hand.
+        const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
+        const boardDir = deps.boardDir;
+        const report = await runWorktreeTriage({
+          boardDir,
+          repoRoot,
+          sentinelMs: loadPrLifecycleConfig(repoRoot).hierarchy.worktrees.sentinelMs,
+          // Awaited: this process exits right after, and an unsent line is never retried.
+          notifyPlanner: async (text) => {
+            let sent: void | Promise<void> = undefined;
+            createPlannerNotifier(boardDir, deps.run, extras.sendBrief, (address, line) => {
+              sent = (extras.sendSocket ?? createSocketSender)(address, line);
+              return sent;
+            })(text);
+            await sent;
+          },
+          fileFix: (patterns) => {
+            const task = gitignoreFixTask(patterns);
+            const file = path.join(triageDir(boardDir), task.fileName);
+            writeFileSync(file, task.markdown, 'utf-8');
+            const bin = fileURLToPath(new URL('../../bin/cli-file.mjs', import.meta.url));
+            const r = (extras.ghRun ?? deps.run)(process.execPath, [bin, 'task', file, '--pr'], {
+              cwd: repoRoot,
+            });
+            if (r?.status !== 0) {
+              throw new Error(`cli-file task failed: ${(r?.stderr ?? '').trim() || 'no output'}`);
+            }
+          },
+          log: deps.log,
+        });
+        deps.log(JSON.stringify(report ?? { skipped: 'a triage run is already going' }));
+        return 0;
       }
       case 'service': {
         // AISDLC-1561: the control service as an operating-system job; never started by `up`.
@@ -2078,6 +2125,17 @@ export async function runHierarchyCli(
                     knownOpenBranches: open,
                     worktreeConfig: wtConfig,
                     skipSweep,
+                    // AISDLC-1645: a sweep that kept worktrees may dispatch one triage run.
+                    onSwept: (kept) => {
+                      dispatchTriageIfDue({
+                        boardDir: deps.boardDir,
+                        repoRoot,
+                        kept,
+                        threshold: wtConfig.triageThreshold,
+                        now: () => deps.now().getTime(),
+                        log: timer.note,
+                      });
+                    },
                     // AISDLC-1577: upkeep lines go to the tick log; stdout holds the JSON result only.
                     logger: { info: timer.note, warn: timer.note },
                   });

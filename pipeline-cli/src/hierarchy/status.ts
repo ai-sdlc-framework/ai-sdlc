@@ -13,6 +13,7 @@ import { collectVerdicts, listBoard, peekQueue, withoutBoardWrites } from '../di
 import { readHold, type Hold } from './hold.js';
 import { formatSchedulerHook } from './scheduler-hook.js';
 import { listHeld } from './held-triage.js';
+import { routedWorktrees } from './worktree-triage.js';
 import { formatWaiting, scanUnbriefed, type UnbriefedScan } from './auto-brief.js';
 import type { QueueCounts } from '../dispatch/types.js';
 import { readDownFailures } from './down-failures.js';
@@ -227,6 +228,10 @@ export interface StatusResult {
     failed: number;
     /** Task ids of worktrees kept because they hold unsaved work. */
     keptUnsaved: string[];
+    /** Age of the oldest kept worktree (AISDLC-1645). */
+    oldestKeptAgeMs?: number;
+    /** Kept worktrees routed to the planner for real work. */
+    routed?: string[];
     ceiling: number;
   };
   /** AISDLC-1351: why this board will never merge, one line per cause; absent when merging is configured. */
@@ -243,6 +248,7 @@ export interface StatusResult {
  */
 export function worktreeStatus(deps: HierarchyDeps): NonNullable<StatusResult['worktrees']> {
   const ceiling = loadPrLifecycleConfig(deps.cwd).hierarchy.worktrees.ceiling;
+  const routed = routedWorktrees(deps.boardDir);
   try {
     const p = join(deps.cwd, SWEEP_STATUS_FILE);
     if (existsSync(p)) {
@@ -252,6 +258,8 @@ export function worktreeStatus(deps: HierarchyDeps): NonNullable<StatusResult['w
         eligible: r.eligible ?? 0,
         failed: r.failed ?? 0,
         keptUnsaved: Array.isArray(r.keptUnsaved) ? r.keptUnsaved : [],
+        ...(typeof r.oldestKeptAgeMs === 'number' ? { oldestKeptAgeMs: r.oldestKeptAgeMs } : {}),
+        ...(routed.length > 0 ? { routed } : {}),
         ceiling,
       };
     }
@@ -269,6 +277,13 @@ export function worktreeStatus(deps: HierarchyDeps): NonNullable<StatusResult['w
   return { count, eligible: 0, failed: 0, keptUnsaved: [], ceiling };
 }
 
+/** `3 kept, oldest 12d`; the age is left out when no sweep has recorded it. */
+export function formatKept(count: number, oldestAgeMs: number | undefined): string {
+  return oldestAgeMs === undefined
+    ? `${count} kept`
+    : `${count} kept, oldest ${Math.floor(oldestAgeMs / 86_400_000)}d`;
+}
+
 /** Labelled worktree counts, the kept-unsaved list, and an alarm line above the ceiling. */
 export function formatWorktrees(w: StatusResult['worktrees']): string[] {
   if (!w) return [];
@@ -276,7 +291,12 @@ export function formatWorktrees(w: StatusResult['worktrees']): string[] {
     `worktrees: ${w.count} (${w.eligible} still eligible for removal, ${w.failed} last removal failed, ${w.keptUnsaved.length} kept with unsaved work)`,
   ];
   if (w.keptUnsaved.length > 0) {
-    lines.push(`worktrees kept (unsaved work, a person decides): ${w.keptUnsaved.join(', ')}`);
+    lines.push(
+      `worktrees kept (unsaved work, triage handles them): ${formatKept(w.keptUnsaved.length, w.oldestKeptAgeMs)}: ${w.keptUnsaved.join(', ')}`,
+    );
+  }
+  if (w.routed) {
+    lines.push(`worktrees with real work, routed to the planner: ${w.routed.join(', ')}`);
   }
   if (w.count > w.ceiling) {
     lines.push(

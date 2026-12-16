@@ -8,7 +8,7 @@
  * (`remove-no-pr`, `remove-closed`, `remove-stale`, `remove-cap`) of a worktree with
  * unsaved work (uncommitted or untracked files, or commits not on origin) is
  * `keep-unsaved` instead: the sweep never deletes it by age or cap, `cli-hierarchy
- * status` lists it and a person decides. Branches are never deleted here.
+ * status` lists it and `hierarchy/worktree-triage.ts` handles it (AISDLC-1645). Branches are never deleted here.
  *
  * @module steps/00-worktree-disposition
  */
@@ -34,6 +34,8 @@ export interface WorktreeSweepConfig {
   staleMs: number;
   /** A `.active-task` sentinel younger than this keeps the worktree. */
   sentinelMs: number;
+  /** Kept-unsaved worktrees on a board that dispatch one triage run (AISDLC-1645). */
+  triageThreshold: number;
 }
 
 const HOUR_MS = 3_600_000;
@@ -44,6 +46,7 @@ export const WORKTREE_SWEEP_DEFAULTS: WorktreeSweepConfig = {
   noPrGraceMs: 6 * HOUR_MS,
   staleMs: 14 * 24 * HOUR_MS,
   sentinelMs: 24 * HOUR_MS,
+  triageThreshold: 3,
 };
 
 export interface WorktreeFacts {
