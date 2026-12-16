@@ -45,7 +45,9 @@ import {
 import { ADD_PROJECT, ProjectRail } from './Rail.js';
 import { pickFolder as defaultPickFolder } from './pick-folder.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
+import { AttachedTerminal } from './views/attached-terminal.js';
 import { ProjectView } from './views/index.js';
+import type { CreateTerm } from './views/xterm-term.js';
 import { ZOOM_EVENT, hasNativeMenu, zoomBy, type ZoomStep } from './zoom.js';
 import { cx } from './design/components/cx.js';
 import styles from './App.module.css';
@@ -234,12 +236,15 @@ export function App({
   store,
   initialProject = null,
   pickFolder = defaultPickFolder,
+  createTerm,
 }: {
   store: ServiceStore;
   /** Opens the native folder picker; resolves to the chosen folder, or null when cancelled. */
   pickFolder?: () => Promise<string | null>;
   /** The project that is open at first; the gallery uses it to show a view. */
   initialProject?: string | null;
+  /** The terminal emulator; tests replace it. */
+  createTerm?: CreateTerm;
 }) {
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selected, setSelected] = useState<string | null>(initialProject);
@@ -472,8 +477,13 @@ export function App({
     };
   }, []);
 
+  // The attached terminal outlives the views and the waiting list, not a change of project.
+  const keepsTerminal = (id: string) =>
+    (selected === null || selected === id) &&
+    !snap.projects.some((p) => p.id === id && !p.available);
+
   return (
-    <>
+    <AttachedTerminal api={store.api} keeps={keepsTerminal} createTerm={createTerm}>
       <a
         className="skip-link"
         href="#content"
@@ -617,6 +627,6 @@ export function App({
           </ContentPane>
         )}
       </AppShell>
-    </>
+    </AttachedTerminal>
   );
 }

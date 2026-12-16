@@ -93,7 +93,8 @@ export const createXterm: CreateTerm = () => {
   return {
     open: (host) => {
       const apply = () => {
-        term.options.theme = terminalTheme(host);
+        // A host that is off the page resolves no token; the root of the document still does.
+        term.options.theme = terminalTheme(host.isConnected ? host : document.documentElement);
       };
       apply();
       unwatch = watchTheme(apply);
