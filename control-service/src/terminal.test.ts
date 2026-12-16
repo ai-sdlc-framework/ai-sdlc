@@ -409,8 +409,13 @@ afterAll(() => {
 const live = tmuxHere ? describe : describe.skip;
 
 live('a terminal attached to a real tmux session on a private socket', () => {
+  /**
+   * Each test gets its own tmux server, on its own socket: a client that an earlier test's
+   * pseudo-terminal is still ending can then not attach here and give the window its size.
+   */
   function session(w = 120, h = 40, command = 'cat'): void {
-    tmux('kill-session', '-t', `=${NAME}`);
+    tmux('kill-server');
+    tmuxEnv.TMUX_TMPDIR = mkdtempSync(`${tmuxDir}/s`);
     const r = tmux('new-session', '-d', '-s', NAME, '-x', String(w), '-y', String(h), command);
     expect(r.status, r.stderr).toBe(0);
   }
