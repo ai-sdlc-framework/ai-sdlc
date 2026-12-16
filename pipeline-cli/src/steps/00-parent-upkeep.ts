@@ -18,6 +18,7 @@
 
 import { join } from 'node:path';
 import type { Runner } from '../runtime/exec.js';
+import type { KeptWorktree, SweepResult } from '../types.js';
 import { changedPathsOf, PARENT_DIRTY_CAUSE, parentDirtyMessage } from './parent-dirty.js';
 
 export { changedPathsOf, PARENT_DIRTY_CAUSE, parentDirtyMessage };
@@ -43,6 +44,8 @@ export interface ParentUpkeepOptions {
   worktreeConfig?: WorktreeSweepConfig;
   /** Skip the worktree sweep this call (every-N-ticks pacing); the rest of the upkeep runs. */
   skipSweep?: boolean;
+  /** Called after a sweep that ran, with what it kept for unsaved work (AISDLC-1645). */
+  onSwept?: (kept: readonly KeptWorktree[]) => void;
 }
 
 export type ParentUpkeepResult =
@@ -75,7 +78,7 @@ export async function runParentUpkeep(opts: ParentUpkeepOptions): Promise<Parent
       };
     }
   }
-  const sweep = opts.skipSweep
+  const sweep: SweepResult = opts.skipSweep
     ? { swept: [] }
     : await sweepMergedWorktrees({
         workDir,
@@ -84,6 +87,13 @@ export async function runParentUpkeep(opts: ParentUpkeepOptions): Promise<Parent
         ...(opts.worktreeConfig ? { config: opts.worktreeConfig } : {}),
         ...(logger ? { logger } : {}),
       });
+  if (!opts.skipSweep) {
+    try {
+      opts.onSwept?.(sweep.kept ?? []);
+    } catch (err) {
+      logger?.warn(`worktree triage dispatch failed: ${(err as Error).message}`);
+    }
+  }
   for (const s of sweep.swept) logger?.info(`Swept worktree: ${JSON.stringify(s)}`);
   for (const f of sweep.failed ?? []) logger?.warn(`Worktree removal failed: ${JSON.stringify(f)}`);
 

@@ -288,7 +288,7 @@ A `docs site pin: skipped` or `docs site pin: failed` line (AISDLC-1316) appears
 A `worktrees: <count> (<e> still eligible for removal, <f> last removal failed, <k> kept with unsaved work)` line (AISDLC-1108, AISDLC-1519)
 gives the registered worktrees the last sweep saw (unregistered directories are ignored by the sweep and not counted), how many it
 still classed removable, how many removals failed, and how many were kept as `keep-unsaved`; a following
-`worktrees kept (unsaved work, a person decides):` line lists those by task id. The numbers come from the last sweep's
+`worktrees kept (unsaved work, triage handles them):` line gives the kept count, the age of the oldest and the task ids (AISDLC-1645). The numbers come from the last sweep's
 record in `.git/ai-sdlc-sweep-status.json`; above the ceiling
 (`hierarchy.worktrees.ceiling`, default 40) an `ALARM:` line follows. `--json` carries the same under `worktrees`.
 A `gh calls last hour` line (AISDLC-963) gives the total `gh` calls in the last hour, the three largest callers by
@@ -645,7 +645,17 @@ cli-hierarchy sweep-worktrees [--dry-run]
 ```
 
 `--dry-run` lists what would go and removes nothing. Prints one line per worktree with its
-disposition and a total. Branches are never deleted. Exit `0`, or `1` when a removal failed.
+disposition, the kept-unsaved count with the oldest age, and a total. Branches are never deleted. Exit `0`, or `1` when a removal failed.
+
+### `triage-worktrees`
+
+Run the triage of kept worktrees that the sweep dispatches (AISDLC-1645; see
+[Triage of kept worktrees](#triage-of-kept-worktrees-aisdlc-1645)). It acts only on worktrees the
+sweep has dispatched, and prints a JSON report.
+
+```bash
+cli-hierarchy triage-worktrees
+```
 
 ### `orient`
 
@@ -2282,7 +2292,7 @@ dirty tree, because the work is on `main`. Every other removal (`remove-no-pr`, 
 `remove-stale` and the cap's `remove-cap`) of a worktree with unsaved work, meaning uncommitted
 or untracked files or commits not reachable from `origin`, is `keep-unsaved` instead; when git
 cannot say, the tree counts as unsaved. The sweep never deletes a `keep-unsaved` worktree by age
-or cap; `cli-hierarchy status` lists them by task id and a person decides, and
+or cap; `cli-hierarchy status` lists them by task id, triage (below) handles them, and
 `/ai-sdlc:cleanup <task-id>` still removes one on request. Removal runs
 `git worktree remove --force` and checks its exit code; when git refuses, the sweep falls back
 to `rm -rf` plus `git worktree prune` and reports it; a removal that fails both ways is reported
@@ -2303,6 +2313,29 @@ Windows, under `spec.hierarchy.worktrees` in `.ai-sdlc/pr-lifecycle.yaml` (base 
 | `noPrGraceMs`     | `21600000` (6 h)    | Grace for a branch with no PR                                  |
 | `staleMs`         | `1209600000` (14 d) | Open-PR worktree with no head change this long is removed      |
 | `sentinelMs`      | `86400000` (24 h)   | A `.active-task` sentinel younger than this keeps the worktree |
+| `triageThreshold` | `3`                 | Kept-unsaved worktrees that dispatch one triage run            |
+
+### Triage of kept worktrees (AISDLC-1645)
+
+After each sweep the dispatch tick starts one detached `cli-hierarchy triage-worktrees` run when
+the kept-unsaved count reaches `triageThreshold`, or when a worktree whose PR closed or whose
+task is in `backlog/completed/` is still kept one sweep later. A worktree already dispatched is
+not dispatched again for an hour. One already routed is not re-reported while the worktree exists
+on the same branch, including after a sweep that could not evaluate it. The run is
+rule-based code, not a model session. Output goes to `<board-dir>/worktree-triage/run.log`.
+
+- **Residue only** (every change is an untracked ai-sdlc runtime file, dependency directory or
+  build output, and every commit is on origin): the files are archived to
+  `~/.ai-sdlc/worktree-residue/<repo>/<worktree>.tar.gz` and the worktree is removed. The branch
+  is kept. Files inside a real dependency directory are listed in `<archive>.files.txt` and not
+  archived.
+- **Gitignore gap** (residue the main checkout does not ignore): one `cli-file task --pr` filing
+  names the missing patterns across all worktrees; a pattern is filed once. The committed
+  ledgers (`.ai-sdlc/reviews/`, `.ai-sdlc/transcript-leaves/`) are never proposed (AISDLC-967). A
+  filing that fails stays in `<board-dir>/worktree-triage/gitignore-pending.json` and is retried
+  hourly, also after the worktrees that showed the gap are gone.
+- **Real work** (a tracked change, any other untracked file, or a commit not on origin): the
+  worktree is never removed. The planner gets one line with the files, branch, PR state and age.
 
 ## VS Code users
 

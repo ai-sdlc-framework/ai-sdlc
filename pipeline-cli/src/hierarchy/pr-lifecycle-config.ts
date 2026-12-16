@@ -213,6 +213,7 @@ export function parsePrLifecycleConfig(text: string | null): PrLifecycleConfig {
           noPrGraceMs: pick(wt?.noPrGraceMs, w.noPrGraceMs),
           staleMs: pick(wt?.staleMs, w.staleMs),
           sentinelMs: pick(wt?.sentinelMs, w.sentinelMs),
+          triageThreshold: pick(wt?.triageThreshold, w.triageThreshold, true),
         },
         ...(scheduledRestart ? { scheduledRestart } : {}),
       },

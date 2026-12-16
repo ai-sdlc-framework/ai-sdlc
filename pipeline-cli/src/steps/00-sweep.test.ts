@@ -701,3 +701,25 @@ describe('unsaved work is never swept (AISDLC-1519)', () => {
     expect(lines[0].path).toContain('.worktrees');
   });
 });
+
+describe('kept worktrees for triage (AISDLC-1645)', () => {
+  it('reports each kept worktree with PR state, landed flag and oldest age', async () => {
+    mk('wt-closed');
+    mk('wt-landed');
+    age('wt-landed', 48);
+    mkdirSync(join(tmp, 'backlog', 'completed'), { recursive: true });
+    writeFileSync(join(tmp, 'backlog', 'completed', 'wt-landed - done.md'), '');
+    mkdirSync(join(tmp, '.git'), { recursive: true });
+    const fake = wtRunner([pr(1, 'CLOSED', 'ai-sdlc/wt-closed')], undefined, (f) =>
+      f.on(/^git -C .+ status --porcelain/, ok('?? src/a.ts\n')),
+    );
+    const result = await sweepMergedWorktrees({ workDir: tmp, runner: fake.toRunner() });
+
+    const byId = Object.fromEntries((result.kept ?? []).map((k) => [k.taskId, k]));
+    expect(byId['wt-closed']).toMatchObject({ prState: 'CLOSED', closedOrLanded: true });
+    expect(byId['wt-landed']).toMatchObject({ prState: null, closedOrLanded: true });
+    expect(byId['wt-landed']!.ageMs).toBeGreaterThan(47 * 3_600_000);
+    const record = JSON.parse(readFileSync(join(tmp, SWEEP_STATUS_FILE), 'utf8'));
+    expect(record.oldestKeptAgeMs).toBeGreaterThan(47 * 3_600_000);
+  });
+});

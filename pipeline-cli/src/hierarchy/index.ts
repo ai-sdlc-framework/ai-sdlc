@@ -403,4 +403,4 @@ export {
   type PageOptions,
   type ReadTarget,
 } from './read.js';
-export { readHierarchyStatus, repairHierarchy } from './status.js';
+export { formatKept, readHierarchyStatus, repairHierarchy } from './status.js';
