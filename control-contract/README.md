@@ -16,6 +16,12 @@ The `meta` call returns the service version and the contract version. `createCon
 calls `meta` and throws `UnsupportedContractError` when the service reports a major version the
 client does not know.
 
+## Error reasons
+
+A failed response carries a `code`, a `message` and, for a cause a client words itself, an optional
+`reason` (contract 1.7.0, `ERROR_REASONS`). `store-read-unsupported`: the project's knowledge store
+does not serve this kind of read. A client shows the message for a reason it does not know.
+
 ## Calls
 
 Every call is a read except the nine in the closed write set below, which the contract marks `write: true` (`writeCallNames`). A list is paged and every response is bounded.

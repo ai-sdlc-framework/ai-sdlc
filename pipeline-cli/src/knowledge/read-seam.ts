@@ -36,6 +36,9 @@ import type {
   RelatedOptions,
 } from './retrieval/types.js';
 
+/** Thrown when the project's store does not serve a read; a client words this case itself. */
+export { RetrievalBackendError as StoreReadUnsupportedError } from './retrieval/service.js';
+
 export const MAX_GRAPH_DEPTH = 3;
 export const MAX_GRAPH_NODES = 200;
 

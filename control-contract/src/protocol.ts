@@ -15,6 +15,16 @@ export const ERROR_CODES = [
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 /**
+ * Why a `failed` call failed, for the causes a client words itself. A client shows its own text for
+ * a reason it knows and the error's message for any other.
+ */
+export const ERROR_REASONS = {
+  /** The project's knowledge store does not serve this kind of read (graph, related entries). */
+  storeReadUnsupported: 'store-read-unsupported',
+} as const;
+export type ErrorReason = (typeof ERROR_REASONS)[keyof typeof ERROR_REASONS];
+
+/**
  * A request frame: one call by name with its parameters. `project` names the project the call is for;
  * it may be left out only when the service serves exactly one project.
  */
@@ -38,7 +48,12 @@ const responseError = z.object({
   kind: z.literal('response'),
   id: z.union([z.string(), z.number(), z.null()]),
   ok: z.literal(false),
-  error: z.object({ code: z.enum(ERROR_CODES), message: z.string() }),
+  error: z.object({
+    code: z.enum(ERROR_CODES),
+    message: z.string(),
+    // Text, not an enum: a client must be able to read a reason added after it was built.
+    reason: z.string().optional(),
+  }),
 });
 
 const eventFrame = z.object({ kind: z.literal('event'), event: controlEvent });

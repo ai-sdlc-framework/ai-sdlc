@@ -19,6 +19,7 @@ const RUNTIME_NAMES = [
   'KnowledgeBackendError',
   'MAX_GRAPH_DEPTH',
   'MAX_GRAPH_NODES',
+  'StoreReadUnsupportedError',
   'knowledgeGet',
   'knowledgeGraph',
   'knowledgeQuery',

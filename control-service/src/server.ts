@@ -26,8 +26,11 @@ import {
   requestFrame,
   type ControlEvent,
   type ErrorCode,
+  ERROR_REASONS,
+  type ErrorReason,
   type EventSource,
 } from '@ai-sdlc/control-contract';
+import { StoreReadUnsupportedError } from '@ai-sdlc/pipeline-cli/knowledge';
 import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
 import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
@@ -277,8 +280,25 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     ws.send(JSON.stringify(frame));
   }
 
-  function fail(ws: WebSocket, id: string | number | null, code: ErrorCode, message: string): void {
-    reply(ws, { kind: 'response', id, ok: false, error: { code, message } });
+  function fail(
+    ws: WebSocket,
+    id: string | number | null,
+    code: ErrorCode,
+    message: string,
+    reason?: ErrorReason,
+  ): void {
+    reply(ws, { kind: 'response', id, ok: false, error: { code, message, reason } });
+  }
+
+  /** The answer to a call that threw, naming the cause when a client words it itself. */
+  function failCall(ws: WebSocket, id: string | number, err: unknown): void {
+    fail(
+      ws,
+      id,
+      'failed',
+      err instanceof Error ? err.message : String(err),
+      err instanceof StoreReadUnsupportedError ? ERROR_REASONS.storeReadUnsupported : undefined,
+    );
   }
 
   /** The project a call is for: the one it names, or the only one there is. */
@@ -387,7 +407,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
           }
         }
       } catch (err) {
-        return fail(ws, id, 'failed', err instanceof Error ? err.message : String(err));
+        return failCall(ws, id, err);
       }
       Promise.resolve(result).then(
         (value) => {
@@ -400,7 +420,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
           }
           if (ws.readyState === ws.OPEN) ws.send(text);
         },
-        (err: unknown) => fail(ws, id, 'failed', err instanceof Error ? err.message : String(err)),
+        (err: unknown) => failCall(ws, id, err),
       );
     });
   });
