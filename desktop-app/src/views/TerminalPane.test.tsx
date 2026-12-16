@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -271,6 +273,82 @@ describe('the session terminal', () => {
     root = null;
     await act(async () => release({ ok: true, terminal: 't9' }));
     expect(h.calls('terminal.close')).toEqual([{ terminal: 't9' }]);
+  });
+});
+
+describe('refused terminal input', () => {
+  const alerts = (el: Element) => [...el.querySelectorAll('[role="alert"]')].map(text);
+
+  it('shows a refusal on one line and clears it on the next successful input', async () => {
+    let answer: unknown = { ok: false, reason: 'not-a-terminal-of-this-connection' };
+    const h = setup({ 'terminal.input': () => answer });
+    const el = await attach(h);
+    await act(async () => h.t.type('a'));
+    await act(async () => h.t.type('b'));
+    expect(alerts(el)).toEqual([
+      'Your keys did not reach the session: not-a-terminal-of-this-connection',
+    ]);
+    answer = { ok: true };
+    await act(async () => h.t.type('c'));
+    expect(alerts(el)).toEqual([]);
+  });
+
+  it('shows the message of a rejected input call and of a refused resize', async () => {
+    const h = setup({
+      'terminal.input': () => {
+        throw new Error('connection closed');
+      },
+      'terminal.resize': () => ({ ok: false, reason: 'no-such-window' }),
+    });
+    const el = await attach(h);
+    await act(async () => h.t.type('a'));
+    expect(alerts(el)).toEqual(['Your keys did not reach the session: connection closed']);
+    await act(async () => h.t.resize(90, 20));
+    expect(alerts(el)).toEqual(['The session did not take the new size: no-such-window']);
+  });
+
+  it('ignores the answer for a terminal the pane has left', async () => {
+    let release: (v: unknown) => void = () => {};
+    const gate = new Promise((r) => (release = r));
+    const h = setup({ 'terminal.input': () => gate });
+    const el = await attach(h);
+    await act(async () => h.t.type('a'));
+    await click(button('Open in Terminal', el));
+    await vi.waitFor(() => expect(text(el)).toContain('Detached.'));
+    await act(async () => release({ ok: false, reason: 'late' }));
+    expect(alerts(el)).toEqual([]);
+  });
+});
+
+describe('terminal focus', () => {
+  const down = (target: Element) => {
+    const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    act(() => void target.dispatchEvent(e));
+    return e;
+  };
+
+  it('focuses the emulator on a mouse-down in the terminal area, not on a header button', async () => {
+    const h = setup();
+    const el = await attach(h);
+    const area = el.querySelector('[data-terminal]')!;
+    const base = h.t.state.focused;
+    const inner = area.appendChild(document.createElement('div'));
+    expect(down(inner).defaultPrevented).toBe(true);
+    down(area);
+    expect(h.t.state.focused).toBe(base + 2);
+    const header = el.querySelector(`button[aria-label="Close terminal for ${NAME}"]`)!;
+    expect(down(header).defaultPrevented).toBe(false);
+    expect(h.t.state.focused).toBe(base + 2);
+  });
+
+  it('draws the focus border over the area while focus is inside it, without moving anything', () => {
+    const css = readFileSync(join(__dirname, 'TerminalPane.module.css'), 'utf8');
+    const rule = /\.term:focus-within::after \{([^}]*)\}/.exec(css)![1]!;
+    expect(rule).toContain('box-shadow: inset 0 0 0 var(--focus-ring-width) var(--color-text)');
+    expect(rule).toContain('position: absolute');
+    expect(rule).toContain('pointer-events: none');
+    // Nothing that changes the box the emulator is fitted to.
+    expect(css).not.toMatch(/\.term:focus(-within)? \{/);
   });
 });
 

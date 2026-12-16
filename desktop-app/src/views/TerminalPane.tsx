@@ -9,6 +9,11 @@ import styles from './TerminalPane.module.css';
 /** The most characters one input call carries (the contract's limit). */
 const INPUT_CHUNK = 16 * 1024;
 
+const SEND_REFUSED = {
+  'terminal.input': 'Your keys did not reach the session',
+  'terminal.resize': 'The session did not take the new size',
+} as const;
+
 type State =
   | { kind: 'connecting' }
   | { kind: 'attached'; cols: number; rows: number }
@@ -39,7 +44,7 @@ export function TerminalPane(props: {
   const [state, setState] = useState<State>({ kind: 'connecting' });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  const current = useRef<{ id: string | null; close: () => void } | null>(null);
+  const current = useRef<{ close: () => void; focus: () => void } | null>(null);
 
   useEffect(() => {
     setState({ kind: 'connecting' });
@@ -64,8 +69,14 @@ export function TerminalPane(props: {
     // The size the service last heard about: an unchanged size sends nothing.
     let sent = { cols: size.cols, rows: size.rows };
     const send = (name: 'terminal.input' | 'terminal.resize', params: object) => {
-      if (id === null) return;
-      api.call(name, { terminal: id, ...params } as never, project).catch(() => undefined);
+      const to = id;
+      if (to === null) return;
+      void callWrite(api, name, { terminal: to, ...params } as never, project).then((r) => {
+        // An answer for a terminal the pane has left says nothing about the current one.
+        if (id !== to) return;
+        if (!r.ok) setRefusal(`${SEND_REFUSED[name]}: ${r.reason}`);
+        else if (name === 'terminal.input') setRefusal(null);
+      });
     };
     term.onData((data) => {
       for (let at = 0; at < data.length; at += INPUT_CHUNK) {
@@ -85,7 +96,7 @@ export function TerminalPane(props: {
       if (was !== null)
         api.call('terminal.close', { terminal: was }, project).catch(() => undefined);
     };
-    current.current = { id: null, close };
+    current.current = { close, focus: () => term.focus() };
     api
       .call('terminal.open', { session, cols: size.cols, rows: size.rows }, project)
       .then((r) => {
@@ -224,7 +235,13 @@ export function TerminalPane(props: {
           {closeButton('secondary')}
         </div>
       )}
+      {/* A click anywhere in the terminal area gives the keyboard back to the emulator. */}
       <div
+        onMouseDown={(e) => {
+          // Without this the browser's own mouse-down takes the focus away again.
+          e.preventDefault();
+          current.current?.focus();
+        }}
         ref={host}
         className={styles.term}
         data-terminal=""

@@ -44,7 +44,18 @@
   /* The emulator fits this box; nothing of it may push the box larger. */
   overflow: hidden;
   position: relative;
+  isolation: isolate;
   background: var(--color-bg);
+}
+
+/* The focus border is drawn over the area, so the emulator never resizes or shifts for it. */
+.term:focus-within::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  box-shadow: inset 0 0 0 var(--focus-ring-width) var(--color-text);
+  pointer-events: none;
 }
 
 /* The fit addon takes the host's height and width as they are and subtracts only the emulator
