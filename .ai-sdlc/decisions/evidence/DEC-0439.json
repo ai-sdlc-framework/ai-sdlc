@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0439",
+  "draftSha256": "fb580da01fd2045ea89cfb9f3c923c881a917fd49c30b3ec3342278184c11092",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-16T17:40:40.342Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "DEC-0439 is open: rewrite CLI for faster startup; ceiling about 6% machine CPU (AISDLC-1441); options opt-a, opt-b, opt-c",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0439"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Report upper bound is about 5.7% of machine CPU, about 0.27 core",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 126,
+        "quote": "| **upper bound** | **about 480** | **about 5.7 %**, about 0.27 of a core on average |"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "About 4.6% is our own module loading (about 273 ms per spawn)",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 124,
+        "quote": "| of which our module loading (about 273 ms per spawn) | about 390 | about 4.6 % |"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Node runtime itself is about 0.5%; shim node loggers a further about 0.6% (so the rewrite-only remainder is about 1.1%, not 0.5%)",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 123,
+        "quote": "| of which the node runtime itself (26 ms minus 1 ms per spawn) | about 45 | about 0.5 % |"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Module-loading part is reachable in node via lazy imports or compile cache",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 128,
+        "quote": "(lazy imports per subcommand, a bundled entry) or caching compiled code (`module.enableCompileCache()`, node 22.1 and later)"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The report scaled a 29.5 minute sample; the full 24 h sample was not run",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 36,
+        "quote": "The full 24 h sample was not run in the developer session that produced this report"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "node CLI --help costs 299 ms CPU; node -e 0 26 ms",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 116,
+        "quote": "`node -e 0` costs 26 ms of CPU; `node pipeline-cli/bin/cli-decisions.mjs --help` costs 299 ms"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Report offers opt-a no rewrite plus task to cut node startup and remeasure, recommended",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 143,
+        "quote": "- **opt-a (recommended):** no rewrite. File a task to cut node CLI startup inside the current stack"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Report says no build work follows without an operator decision and escalated as DEC-0439",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 141,
+        "quote": "Escalated to the operator under `dependency-limit:process-startup` as DEC-0439"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The task AISDLC-1441 was an operator-directed question about whether a rewrite (for example in Rust) is warranted",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/aisdlc-1441 - measure the process and machine load cost of our tooling.md",
+        "line": 19,
+        "quote": "The operator is considering rewriting underlying tech (for example in Rust) and needs evidence first."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The control service exists for the desktop app",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/control-service-runbook.md",
+        "line": 7,
+        "quote": "The control service (`@ai-sdlc/control-service`, the program `ai-sdlc-control-service`) is one Node process per machine."
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Dependency-limit scope: operator-routed, so a decision record is the right frame",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 33,
+        "quote": "Dependency limits are operator-routed (DEC-0433)"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "measurement report",
+      "status": "checked",
+      "what": "data source",
+      "exists": {
+        "path": "docs/operations/process-load-measurement-2026-11.md"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "measurement script",
+      "status": "checked",
+      "what": "tool",
+      "exists": {
+        "path": "scripts/measure-process-load.mjs"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "pipeline-cli bin entries",
+      "status": "checked",
+      "what": "CLI entries",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-decisions.mjs"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "Measurement task AISDLC-1441",
+      "status": "checked",
+      "what": "task filed",
+      "prerequisite": "AISDLC-1441"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Lazy imports and the compile cache recover most of the 4.6%",
+      "status": "checked",
+      "restsOn": ["f3", "f5", "f7"],
+      "falsifiedBy": "Remeasure shows node CLI --help startup above about 150 ms"
+    }
+  ]
+}
