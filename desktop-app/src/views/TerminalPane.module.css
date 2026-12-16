@@ -56,6 +56,11 @@
   padding: var(--space-3) var(--space-5);
 }
 
+/* xterm.css paints the viewport black; the terminal is one colour with the pane around it. */
+.term :global(.xterm .xterm-viewport) {
+  background-color: var(--color-bg);
+}
+
 .term[hidden] {
   display: none;
 }

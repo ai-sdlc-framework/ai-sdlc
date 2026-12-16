@@ -131,6 +131,20 @@ describe('design tokens', () => {
     });
   }
 
+  it('keeps every terminal ANSI colour readable on the terminal background', () => {
+    // The dark values are mostly the xterm.js defaults, which are held to the 3:1 of UI parts.
+    for (const [tokens, min] of [
+      [light, 4.5],
+      [dark, 3],
+    ] as const) {
+      const ansi = Object.keys(tokens).filter((k) => k.startsWith('--terminal-ansi-'));
+      expect(ansi).toHaveLength(16);
+      for (const k of ansi) {
+        expect(contrast(tokens[k]!, tokens['--color-bg']!), k).toBeGreaterThanOrEqual(min);
+      }
+    }
+  });
+
   it('never gives a task-row badge the exact failed, held or done status color', () => {
     for (const tokens of [light, dark]) {
       const status = new Set(
