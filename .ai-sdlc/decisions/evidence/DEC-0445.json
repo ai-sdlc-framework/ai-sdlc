@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0445",
+  "draftSha256": "17cfa7bd8ec659e0b4a68c14877fe0a437c086bde6f3207cc8d158f81129fb10",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-16T17:40:40.342Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "DEC-0445 records core quota exhaustion at about 06:37Z on 2026-11-27 (5000/h, shared user token) with options a to d",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0445"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Option a is accept with no change; b attribute and cut top caller with no throttle; c separate GitHub App installation token per hierarchy; d operator-approved throttle",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0445"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "gh-calls.jsonl has 91,496 lines, first at 2026-12-08T17:39Z, last 2026-12-16T17:39Z",
+      "status": "checked",
+      "source": {
+        "command": "wc -l .ai-sdlc/dispatch/gh-calls.jsonl; head -c 120; tail -c 120",
+        "output": "91496 lines; first \"at\":\"2026-12-08T17:39:36.518Z\"; last \"at\":\"2026-12-16T17:39:29.901Z\"",
+        "ranAt": "2026-12-16T17:40:40.342Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "No line is marked rateLimited:true; 3129 lines carry rateLimited:false; no line contains \"rate limit exceeded\", \"secondary rate\" or \"abuse detection\"",
+      "status": "checked",
+      "source": {
+        "command": "grep -c '\"rateLimited\":true' / grep -c '\"rateLimited\":false' / grep -ci 'rate limit exceeded\\|secondary rate\\|abuse detection' on gh-calls.jsonl",
+        "output": "0 / 3129 / 0",
+        "ranAt": "2026-12-16T17:40:40.342Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The ledger records every gh call a hierarchy session makes, with session field (per-session attribution) and rateLimited",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 296,
+        "quote": "quota for the core and graphql buckets (`gh api rate_limit`, not metered). The source is `<board-dir>/gh-calls.jsonl`, one"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Ledger is written by the runner and by a gh shim put first on each session PATH",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 298,
+        "quote": "`runtime/exec.ts` and by a `gh` shim that `up` puts first on each session PATH (`<board-dir>/bin/gh`, which execs the real"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "rateLimited is true when the text says rate limit exceeded, secondary rate limit or abuse detection",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1521,
+        "quote": "`rateLimited` (`true` when the text says `rate limit exceeded`, `secondary rate limit` or `abuse detection`)"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The gate workflow writes a gh-quota artifact for the Actions token, not local sessions",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1628,
+        "quote": "the summary and a `gh-quota-*` artifact (a gh-calls ledger line, token"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "DEC-0519 body says dispatch polls gh at about 2,700 calls an hour while the feed is down; DEC-0519 is answered (restart-feed) 2026-12-16T16:01Z",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0519"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "A throttle, cap or degraded mode against a dependency limit needs the operator decision record; credentials are class (c)",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 33,
+        "quote": "No throttle, sleep, spacing, cap or degraded mode ships against the limit without the operator's decision record"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The gh-forward webhook feed exists",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 483,
+        "quote": "cli-hierarchy webhook up [--port <n>] [--feed gh-forward|tunnel|none"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "gh call ledger file",
+      "status": "checked",
+      "what": "data source",
+      "exists": {
+        "path": ".ai-sdlc/dispatch/gh-calls.jsonl"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "gh-usage module reading the ledger",
+      "status": "checked",
+      "what": "emitter/reader",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/gh-usage.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "gh-calls writer module",
+      "status": "checked",
+      "what": "emitter",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/gh-calls.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "hierarchy doc",
+      "status": "checked",
+      "what": "documentation",
+      "exists": {
+        "path": "docs/operations/cli-hierarchy.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The 2026-11-27 exhaustion came from load that is gone",
+      "status": "checked",
+      "restsOn": ["f3", "f4"],
+      "falsifiedBy": "Any rateLimited:true line in gh-calls.jsonl (it only covers 2026-12-08 on, not the 2026-11-27 window)"
+    }
+  ]
+}
