@@ -17,7 +17,8 @@ export const JUDGMENT_LIVENESS_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
  * `neutral`: decided without asking the provider by design (or a rejected answer), so it says
  * nothing about reachability. `failing`: counts against the layer after a provider call.
  * `provider-error` is classified per error kind and is listed here as `failing`. A test fails
- * when the reference runtime emits a reason missing from this map.
+ * when the reference runtime emits a reason missing from this map, or a catalog `precheck`
+ * returns one that is not a designed abstain.
  */
 export const ABSTAIN_LIVENESS: Readonly<Record<string, 'neutral' | 'failing'>> = {
   disabled: 'failing',
@@ -27,12 +28,26 @@ export const ABSTAIN_LIVENESS: Readonly<Record<string, 'neutral' | 'failing'>> =
   'answer-mismatch': 'neutral',
   'definition-circuit-open': 'neutral',
   'state-too-large': 'neutral',
+  'no-question': 'neutral',
+  'unsupported-options': 'neutral',
 };
 
 /** Abstains the runtime decides itself, one definition at a time, without any provider call. */
-const DESIGNED_ABSTAIN = new Set(['definition-circuit-open', 'state-too-large']);
+const DESIGNED_ABSTAIN = new Set([
+  'definition-circuit-open',
+  'state-too-large',
+  'no-question',
+  'unsupported-options',
+]);
 
-const NOT_A_CALL = new Set(['disabled', 'provider-error', 'answer-mismatch', ...DESIGNED_ABSTAIN]);
+/** A definition's `precheck` kept the input away from the provider on purpose (AISDLC-1634). */
+const EXCLUDED_PREFIX = 'excluded:';
+
+function isDesignedAbstain(reason: string): boolean {
+  return reason.startsWith(EXCLUDED_PREFIX) || DESIGNED_ABSTAIN.has(reason);
+}
+
+const NOT_A_CALL = new Set(['disabled', 'provider-error', 'answer-mismatch']);
 
 /** Consecutive outage-kind failures (with no success since) that report the layer down. */
 export const JUDGMENT_DOWN_CONSECUTIVE_FAILURES = 3;
@@ -66,7 +81,7 @@ export function isProviderCall(e: JudgmentLogEntry): boolean {
   if (e.cacheHit) return false;
   if (e.latencyMs === null || !(e.latencyMs > 0)) return false;
   const reason = outcomeReason(e);
-  return reason === undefined || !NOT_A_CALL.has(reason);
+  return reason === undefined || !(NOT_A_CALL.has(reason) || isDesignedAbstain(reason));
 }
 
 /** Kind of a `provider-error` record; old lines without `errorKind` count as an outage kind. */
@@ -79,7 +94,9 @@ function providerErrorKind(e: JudgmentLogEntry): string | undefined {
 function isNeutral(e: JudgmentLogEntry): boolean {
   if (decidedByConfig(e) || e.cacheHit) return true;
   const reason = outcomeReason(e);
-  if (reason !== undefined && ABSTAIN_LIVENESS[reason] === 'neutral') return true;
+  if (reason !== undefined) {
+    if (isDesignedAbstain(reason) || ABSTAIN_LIVENESS[reason] === 'neutral') return true;
+  }
   const kind = providerErrorKind(e);
   return kind !== undefined && kind !== 'unknown' && !OUTAGE_KINDS.has(kind);
 }
@@ -139,10 +156,7 @@ export function judgmentLiveness(artifactsDir: string, now: Date): JudgmentLiven
     return { state: 'down', since: failing[0]!.ts, reason: whyNotLive(failing.at(-1)!) };
   }
   const nonConfig = entries.filter((e) => !decidedByConfig(e));
-  if (
-    nonConfig.length > 0 &&
-    nonConfig.every((e) => DESIGNED_ABSTAIN.has(outcomeReason(e) ?? ''))
-  ) {
+  if (nonConfig.length > 0 && nonConfig.every((e) => isDesignedAbstain(outcomeReason(e) ?? ''))) {
     return { state: 'idle', since: nonConfig[0]!.ts, reason: outcomeReason(nonConfig.at(-1)!)! };
   }
   return {

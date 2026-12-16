@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1634
 title: 'fix(pipeline-cli): judgment liveness reports the layer down after a designed precheck exclusion (excluded:class-c)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:

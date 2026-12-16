@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -298,16 +298,73 @@ describe('designed abstains are not an outage (AISDLC-1605)', () => {
       rec({ ts: `2026-11-26T09:0${i}:00Z`, outcome: { kind: 'abstain', reason } }),
     );
 
-  it.each(['definition-circuit-open', 'state-too-large'])(
-    'stays live after a call followed by 5x %s',
-    (reason) => {
-      writeLog('2026-11-26', [call, ...abstains(reason)]);
-      expect(judgmentLiveness(dir, NOW)).toEqual({
-        state: 'live',
-        lastCallAt: '2026-11-26T08:00:00Z',
-      });
-    },
-  );
+  /** Every string a catalog `precheck` can return, read from the catalog sources. */
+  const precheckReasons = (): string[] => {
+    const catalog = new URL('../../../reference/src/judgment/catalog/', import.meta.url);
+    const reasons: string[] = [];
+    for (const file of readdirSync(fileURLToPath(catalog))) {
+      if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue;
+      const src = readFileSync(fileURLToPath(new URL(file, catalog)), 'utf8');
+      for (const [, body] of src.matchAll(/^ {2}precheck\(.*\{\n([\s\S]*?)^ {2}\},/gm)) {
+        for (const [, value] of body!.matchAll(/\breturn\s+([^;]+);/g)) {
+          if (value === 'undefined') continue;
+          // A computed reason cannot be enumerated here: keep precheck returns literal.
+          expect(value, file).toMatch(/^'[^']+'$/);
+          reasons.push(value!.slice(1, -1));
+        }
+      }
+    }
+    return reasons;
+  };
+
+  it.each([
+    'definition-circuit-open',
+    'state-too-large',
+    'excluded:class-c',
+    'excluded:rfc-open-question',
+  ])('stays live after a call followed by 5x %s', (reason) => {
+    writeLog('2026-11-26', [call, ...abstains(reason)]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'live',
+      lastCallAt: '2026-11-26T08:00:00Z',
+    });
+  });
+
+  it('reports idle, not down, for only excluded records (AISDLC-1634)', () => {
+    writeLog('2026-11-26', [
+      ...abstains('excluded:rfc-open-question', 1),
+      rec({ ts: '2026-11-26T09:30:00Z', outcome: { kind: 'abstain', reason: 'excluded:class-c' } }),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'idle',
+      since: '2026-11-26T09:00:00Z',
+      reason: 'excluded:class-c',
+    });
+  });
+
+  it('still reports down when disabled follows an exclusion (AISDLC-1634)', () => {
+    writeLog('2026-11-26', [
+      call,
+      ...abstains('excluded:class-c', 1),
+      rec({ ts: '2026-11-26T10:00:00Z' }),
+    ]);
+    expect(judgmentLiveness(dir, NOW)).toEqual({
+      state: 'down',
+      since: '2026-11-26T10:00:00Z',
+      reason: 'disabled',
+    });
+  });
+
+  it('never classifies a catalog precheck reason as failing (AISDLC-1634)', () => {
+    const reasons = precheckReasons();
+    expect(reasons).toContain('excluded:class-c');
+    for (const reason of reasons) {
+      writeLog('2026-11-26', [call, ...abstains(reason, 1)]);
+      expect(judgmentLiveness(dir, NOW).state, reason).toBe('live');
+      writeLog('2026-11-26', abstains(reason, 1));
+      expect(judgmentLiveness(dir, NOW).state, reason).toBe('idle');
+    }
+  });
 
   it('reports idle, not down, for only circuit-open records', () => {
     writeLog('2026-11-26', abstains('definition-circuit-open'));
