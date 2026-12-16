@@ -27,7 +27,8 @@ type State =
  * OQ-4). The pane never starts a shell; it shows what the service sends for the terminal it
  * opened and sends back the keys a person types. The emulator fits the pane and the session's
  * window takes that size while attached (AISDLC-1635). Close ends the attachment and removes the
- * pane (`onClose`; unmounting closes the terminal). Open in Terminal opens the session in the
+ * pane (`onClose`; unmounting closes the terminal). The pane stays mounted while another view is
+ * shown (`attached-terminal.tsx`). Open in Terminal opens the session in the
  * Terminal app and ends the attachment. The session keeps running either way.
  */
 export function TerminalPane(props: {
@@ -35,16 +36,22 @@ export function TerminalPane(props: {
   project: string;
   session: string;
   createTerm?: CreateTerm;
+  /** False while another view is shown: the terminal stays open and keeps its size. */
+  shown: boolean;
   onClose: () => void;
 }) {
-  const { api, project, session, onClose } = props;
+  const { api, project, session, shown, onClose } = props;
+  // Set while the pane is off the page, and until it has taken its size again: no other refit.
+  const parked = useRef(!shown);
+  const wasShown = useRef(shown);
+  if (!shown) parked.current = true;
   const createTerm = props.createTerm ?? createXterm;
   const host = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLElement>(null);
   const [state, setState] = useState<State>({ kind: 'connecting' });
   const [refusal, setRefusal] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  const current = useRef<{ close: () => void; focus: () => void } | null>(null);
+  const current = useRef<{ close: () => void; focus: () => void; reshow: () => void } | null>(null);
 
   useEffect(() => {
     setState({ kind: 'connecting' });
@@ -56,11 +63,17 @@ export function TerminalPane(props: {
     const size = term.fit();
     let id: string | null = null;
     let cancelled = false;
+    let ended = false;
+    // True while `reshow` fits: it sends the size itself, once.
+    let reshowing = false;
     // Output can arrive before the answer of the open call names the terminal.
     const early: TerminalFrame[] = [];
     const show = (f: TerminalFrame) => {
       if ('data' in f) term.write(f.data);
-      else if (!cancelled) setState({ kind: 'ended' });
+      else if (!cancelled) {
+        ended = true;
+        setState({ kind: 'ended' });
+      }
     };
     const unsubscribe = api.subscribeTerminal((f) => {
       if (id === null) early.push(f);
@@ -84,6 +97,7 @@ export function TerminalPane(props: {
       }
     });
     term.onResize(({ cols, rows }) => {
+      if (reshowing) return;
       if (cols !== sent.cols || rows !== sent.rows) {
         sent = { cols, rows };
         send('terminal.resize', { cols, rows });
@@ -96,7 +110,17 @@ export function TerminalPane(props: {
       if (was !== null)
         api.call('terminal.close', { terminal: was }, project).catch(() => undefined);
     };
-    current.current = { close, focus: () => term.focus() };
+    const reshow = () => {
+      parked.current = false;
+      if (ended) return;
+      reshowing = true;
+      const { cols, rows } = term.fit();
+      reshowing = false;
+      sent = { cols, rows };
+      send('terminal.resize', sent);
+      setState((s) => (s.kind === 'attached' ? { kind: 'attached', cols, rows } : s));
+    };
+    current.current = { close, focus: () => term.focus(), reshow };
     api
       .call('terminal.open', { session, cols: size.cols, rows: size.rows }, project)
       .then((r) => {
@@ -126,7 +150,10 @@ export function TerminalPane(props: {
       });
     // Refit when the window, the split or the sidebar changes the pane's size. The pane is
     // observed, never the host: the emulator's own output must not drive a refit (growth loop).
-    const refit = () => void term.fit();
+    // A pane that is off the page has no size to fit to.
+    const refit = () => {
+      if (!parked.current) term.fit();
+    };
     window.addEventListener('resize', refit);
     let observer: ResizeObserver | undefined;
     const paneEl = pane.current;
@@ -134,7 +161,8 @@ export function TerminalPane(props: {
       let last = '';
       observer = new ResizeObserver((entries) => {
         const box = entries[entries.length - 1]?.contentRect;
-        if (!box) return;
+        // 0 by 0 is a pane off the page: it is not a size to remember or to fit.
+        if (!box || (box.width === 0 && box.height === 0)) return;
         const key = `${Math.round(box.width)}x${Math.round(box.height)}`;
         if (key === last) return;
         const first = last === '';
@@ -153,6 +181,22 @@ export function TerminalPane(props: {
       term.dispose();
     };
   }, [api, project, session, createTerm, round]);
+
+  // Back on the page: the session takes the pane's size again.
+  useEffect(() => {
+    const back = shown && !wasShown.current;
+    wasShown.current = shown;
+    if (!back) return;
+    // The emulator draws again from the next frame; a fit before that loses the last lines.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => current.current?.reshow());
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [shown]);
 
   const openInTerminal = useCallback(async () => {
     setRefusal(null);
