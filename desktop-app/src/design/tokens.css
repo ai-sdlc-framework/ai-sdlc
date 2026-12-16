@@ -76,6 +76,23 @@
   --badge-scope-6-fg: #8022c3;
   --badge-scope-7-fg: #b21f81;
 
+  --terminal-ansi-black: #16171a;
+  --terminal-ansi-red: #b3261e;
+  --terminal-ansi-green: #17622f;
+  --terminal-ansi-yellow: #7a4a00;
+  --terminal-ansi-blue: #0b4f8a;
+  --terminal-ansi-magenta: #7a2a8a;
+  --terminal-ansi-cyan: #0e6a74;
+  --terminal-ansi-white: #50525a;
+  --terminal-ansi-bright-black: #62646c;
+  --terminal-ansi-bright-red: #c62828;
+  --terminal-ansi-bright-green: #1a7a38;
+  --terminal-ansi-bright-yellow: #8a5a00;
+  --terminal-ansi-bright-blue: #1a5fc2;
+  --terminal-ansi-bright-magenta: #8e3aa8;
+  --terminal-ansi-bright-cyan: #0a6f7a;
+  --terminal-ansi-bright-white: #6b6d75;
+
   --shadow-sm: 0 1px 2px rgb(22 23 26 / 8%);
   --shadow-md: 0 4px 12px rgb(22 23 26 / 12%);
   --shadow-lg: 0 12px 32px rgb(22 23 26 / 20%);
@@ -150,6 +167,23 @@
     --badge-scope-6-fg: #c28aea;
     --badge-scope-7-fg: #e87dc4;
 
+    --terminal-ansi-black: #686b73;
+    --terminal-ansi-red: #cc0000;
+    --terminal-ansi-green: #4e9a06;
+    --terminal-ansi-yellow: #c4a000;
+    --terminal-ansi-blue: #3465a4;
+    --terminal-ansi-magenta: #8d6491;
+    --terminal-ansi-cyan: #06989a;
+    --terminal-ansi-white: #d3d7cf;
+    --terminal-ansi-bright-black: #888b95;
+    --terminal-ansi-bright-red: #ef2929;
+    --terminal-ansi-bright-green: #8ae234;
+    --terminal-ansi-bright-yellow: #fce94f;
+    --terminal-ansi-bright-blue: #729fcf;
+    --terminal-ansi-bright-magenta: #ad7fa8;
+    --terminal-ansi-bright-cyan: #34e2e2;
+    --terminal-ansi-bright-white: #eeeeec;
+
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
     --shadow-md: 0 4px 12px rgb(0 0 0 / 50%);
     --shadow-lg: 0 12px 32px rgb(0 0 0 / 60%);
@@ -223,6 +257,23 @@
   --badge-scope-5-fg: #939aec;
   --badge-scope-6-fg: #c28aea;
   --badge-scope-7-fg: #e87dc4;
+
+  --terminal-ansi-black: #686b73;
+  --terminal-ansi-red: #cc0000;
+  --terminal-ansi-green: #4e9a06;
+  --terminal-ansi-yellow: #c4a000;
+  --terminal-ansi-blue: #3465a4;
+  --terminal-ansi-magenta: #8d6491;
+  --terminal-ansi-cyan: #06989a;
+  --terminal-ansi-white: #d3d7cf;
+  --terminal-ansi-bright-black: #888b95;
+  --terminal-ansi-bright-red: #ef2929;
+  --terminal-ansi-bright-green: #8ae234;
+  --terminal-ansi-bright-yellow: #fce94f;
+  --terminal-ansi-bright-blue: #729fcf;
+  --terminal-ansi-bright-magenta: #ad7fa8;
+  --terminal-ansi-bright-cyan: #34e2e2;
+  --terminal-ansi-bright-white: #eeeeec;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 50%);

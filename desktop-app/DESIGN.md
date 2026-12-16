@@ -246,6 +246,12 @@ the dot.
 - **Control Edge** (`control-edge`): the 1px edge of a field or secondary button, at 3:1 against the
   surface.
 
+### Terminal
+
+The in-app terminal takes its background, text, cursor and selection from Window, Ink and the
+selected-row fill, and its 16 ANSI colors from `--terminal-ansi-*`. The dark set is the xterm.js
+default except the two blacks; the light set is darkened for a light background.
+
 ### Named Rules
 
 **The Status-Only Rule.** Amber, blue, violet, red and green appear only where they state the

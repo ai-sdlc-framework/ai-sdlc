@@ -41,6 +41,7 @@ token to `0ms`.
 | `--color-accent`, `--color-on-accent`               | the primary action and links; text drawn on it        |
 | `--color-focus`                                     | the `:focus-visible` ring                             |
 | `--color-danger`, `--color-on-danger`               | destructive action; text drawn on it                  |
+| `--terminal-ansi-*`                                 | the 16 ANSI colors of the in-app terminal             |
 | `--status-<state>-fg/-bg/-solid`                    | waiting, running, held, failed, done: text, tint, dot |
 | `--font-sans`, `--font-mono`                        | the system stacks; monospace for ids, code, logs      |
 | `--font-size-xs` .. `--font-size-2xl`               | the type scale (0.75rem to 1.5rem)                    |
