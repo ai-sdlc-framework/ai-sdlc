@@ -6,6 +6,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,10 @@ import {
   applyRebuild,
   backlogTaskIds,
   backupBoard,
+  formatBoardBackupStatus,
+  launchBoardBackupDetached,
+  readBackupState,
+  sweepStaleBackupTmp,
   boardIsEmpty,
   boardRecoveryHint,
   classifyRebuild,
@@ -164,7 +169,7 @@ describe('backup rotation', () => {
       expect(r.status).toBe('written');
     }
     expect(backupBoard(board, dir, new Date('2026-10-09T23:00:00Z')).status).toBe('skipped-today');
-    expect(readdirSync(dir).sort()).toHaveLength(7);
+    expect(readdirSync(dir).filter((f) => f.endsWith('.tar.gz'))).toHaveLength(7);
     expect(readdirSync(dir)).not.toContain('2026-10-01.tar.gz');
     expect(backupBoard(path.join(tmp(), 'empty'), dir, new Date()).status).toBe('skipped-empty');
     expect(rotateBackups(path.join(dir, 'nope'))).toEqual([]);
@@ -200,5 +205,102 @@ describe('boardRecoveryHint', () => {
     writeFileSync(path.join(board, 'done', 'AISDLC-1.verdict.json'), '{}');
     expect(boardIsEmpty(board)).toBe(false);
     expect(boardRecoveryHint(board, root)).toBeNull();
+  });
+});
+
+describe('backup size, launch and failure record (AISDLC-1644)', () => {
+  const board = (): string => {
+    const dir = tmp();
+    mkdirSync(path.join(dir, 'queue'), { recursive: true });
+    writeFileSync(path.join(dir, 'queue', 'a.dispatch.json'), '{}');
+    return dir;
+  };
+  const day1 = new Date('2026-10-01T00:00:00Z');
+  const day2 = new Date('2026-10-02T00:00:00Z');
+  const day3 = new Date('2026-10-03T00:00:00Z');
+  const DEAD_PID = 2 ** 22 + 12345;
+
+  it('leaves logs and append-only call logs out of the archive', () => {
+    const b = board();
+    mkdirSync(path.join(b, 'log'));
+    mkdirSync(path.join(b, 'gh-cache'));
+    const excluded = [
+      'log/reconcile.log',
+      'gh-cache/x.json',
+      'webhook-forward.log',
+      'gh-calls.jsonl',
+      'gh-calls.jsonl.quota-x',
+      'watchdog.jsonl',
+      'tick-log.jsonl',
+    ];
+    for (const f of [...excluded, 'board-events.jsonl']) writeFileSync(path.join(b, f), 'x');
+    const { file } = backupBoard(b, path.join(tmp(), 'backups'), day1);
+    const listed = execFileSync('tar', ['-tzf', file!], { encoding: 'utf-8' }).split('\n');
+    expect(listed).toContain('./queue/a.dispatch.json');
+    expect(listed).toContain('./board-events.jsonl');
+    for (const f of excluded) expect(listed).not.toContain(`./${f}`);
+  });
+
+  it('removes temp files of dead processes only', () => {
+    const dir = tmp();
+    const dead = `2026-09-30.tar.gz.tmp-${DEAD_PID}`;
+    const live = `2026-09-30.tar.gz.tmp-${process.pid}`;
+    for (const f of [dead, live]) writeFileSync(path.join(dir, f), 'x');
+    backupBoard(board(), dir, day1);
+    expect(existsSync(path.join(dir, dead))).toBe(false);
+    expect(existsSync(path.join(dir, live))).toBe(true);
+    expect(sweepStaleBackupTmp(path.join(dir, 'nope'))).toEqual([]);
+  });
+
+  it('returns without waiting for a backup that sleeps past the tick limit', () => {
+    const stub = path.join(tmp(), 'sleep.mjs');
+    writeFileSync(stub, 'setTimeout(() => {}, 45_000);');
+    const dir = path.join(tmp(), 'backups');
+    const b = board();
+    const started = Date.now();
+    const pid = launchBoardBackupDetached(b, b, dir, day1, { binPath: stub });
+    try {
+      expect(Date.now() - started).toBeLessThan(10_000);
+      expect(pid).toBeDefined();
+      // The next ticks of the day start nothing.
+      expect(launchBoardBackupDetached(b, b, dir, day1, { binPath: stub })).toBeUndefined();
+    } finally {
+      if (pid) process.kill(pid, 'SIGKILL');
+    }
+  });
+
+  it('starts nothing for an empty board, a missing script or a still-running attempt', () => {
+    const dir = path.join(tmp(), 'backups');
+    const b = board();
+    expect(launchBoardBackupDetached(tmp(), b, dir, day1)).toBeUndefined();
+    expect(launchBoardBackupDetached(b, b, dir, day1, { binPath: '/nope' })).toBeUndefined();
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      path.join(dir, 'state.json'),
+      JSON.stringify({ day: '2026-10-01', pid: 1, failures: 0 }),
+    );
+    expect(launchBoardBackupDetached(b, b, dir, day2, { isAlive: () => true })).toBeUndefined();
+    expect(formatBoardBackupStatus(dir, day2, () => true)).toEqual([]);
+    expect(formatBoardBackupStatus(dir, day2, () => false)[0]).toContain('did not finish');
+  });
+
+  it('counts failing days, reports one status line and clears it on success', () => {
+    const dir = path.join(tmp(), 'backups');
+    const b = board();
+    expect(formatBoardBackupStatus(dir, day1)).toEqual([]);
+    const oldPath = process.env.PATH;
+    process.env.PATH = tmp();
+    try {
+      expect(() => backupBoard(b, dir, day1)).toThrow();
+      expect(() => backupBoard(b, dir, day2)).toThrow();
+    } finally {
+      process.env.PATH = oldPath;
+    }
+    expect(readBackupState(dir)).toMatchObject({ failures: 2, outcome: 'failed' });
+    const lines = formatBoardBackupStatus(dir, day2);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('failing (2 in a row, last attempt 2026-10-02)');
+    backupBoard(b, dir, day3);
+    expect(formatBoardBackupStatus(dir, day3)).toEqual([]);
   });
 });

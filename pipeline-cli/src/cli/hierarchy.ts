@@ -121,7 +121,11 @@ import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
 import { enqueueTasks, type EnqueueEntry } from '../dispatch/enqueue.js';
 import { completedTaskIdsOnMain } from '../dispatch/retire-landed.js';
 import { requeueFailed } from '../dispatch/requeue.js';
-import { backupBoard, backupDirFor } from '../dispatch/board-recovery.js';
+import {
+  backupDirFor,
+  formatBoardBackupStatus,
+  launchBoardBackupDetached,
+} from '../dispatch/board-recovery.js';
 import { now as clockNow } from '../clock.js';
 import { mainCheckoutRoot } from '../hierarchy/trusted-root.js';
 import { runDemo, type DemoDeps } from '../hierarchy/demo.js';
@@ -1123,6 +1127,8 @@ export async function runHierarchyCli(
           for (const line of formatHeldPrs(heldPrs, deps.now().getTime())) deps.log(line);
           for (const line of formatWatchdogStatus(deps.boardDir, deps.now())) deps.log(line);
           for (const line of formatChannelStatus(deps.boardDir)) deps.log(line);
+          for (const line of formatBoardBackupStatus(backupDirFor(deps.cwd), deps.now()))
+            deps.log(line);
           for (const line of formatScheduledRestartStatus(
             deps.boardDir,
             restartSchedule,
@@ -1968,10 +1974,16 @@ export async function runHierarchyCli(
             // AISDLC-1243: a failed verdict whose task landed anyway is retired.
             completedOnMain: extras.completedOnMain ?? (() => completedTaskIdsOnMain(repoRoot)),
             // AISDLC-1130: once a day the board is tarred under ~/.ai-sdlc/board-backups/.
+            // AISDLC-1644: detached, so a slow tar never counts against the tick's run limit.
             boardBackup:
               extras.boardBackup ??
               (() => {
-                backupBoard(deps.boardDir, backupDirFor(repoRoot), deps.now());
+                launchBoardBackupDetached(
+                  deps.boardDir,
+                  repoRoot,
+                  backupDirFor(repoRoot),
+                  deps.now(),
+                );
               }),
             // AISDLC-1442: RFC-0049 section 9.3 runs on the live dispatch path, once per tick.
             capabilityLiveness:

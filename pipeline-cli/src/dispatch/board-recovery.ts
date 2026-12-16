@@ -7,11 +7,21 @@
  * verdict it writes carries `rebuilt: true` so it is never mistaken for an executor's own.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 import type { CommandRunner } from '../hierarchy/types.js';
@@ -21,6 +31,20 @@ import type { DispatchManifest, DispatchVerdict } from './types.js';
 
 /** Backups kept per repository. */
 export const BACKUPS_KEPT = 7;
+/** How long `tar` may run; the tick's backup is a detached child, so no host limit applies. */
+export const BACKUP_TIMEOUT_MS = 10 * 60_000;
+/**
+ * AISDLC-1644: logs, append-only call logs and caches. They are telemetry, not board state,
+ * and can reach gigabytes.
+ */
+export const BACKUP_EXCLUDES: readonly string[] = [
+  './log',
+  './*.log',
+  './gh-calls.jsonl*',
+  './watchdog.jsonl*',
+  './tick-log.jsonl*',
+  './gh-cache',
+];
 
 /** One pull request as the rebuild reads it from the single `gh pr list` call. */
 export interface RebuildPr {
@@ -236,10 +260,72 @@ export interface BackupResult {
   pruned: string[];
 }
 
+/** The last backup attempt, in `<backupDir>/state.json`. */
+export interface BackupState {
+  day: string;
+  /** Pid of the attempting process; absent between the launch and the child's start. */
+  pid?: number;
+  /** Failed attempts in a row before this state. */
+  failures: number;
+  /** Absent while the attempt runs, or when its process was killed. */
+  outcome?: 'ok' | 'failed';
+  error?: string;
+}
+
+const backupStateFile = (backupDir: string): string => path.join(backupDir, 'state.json');
+const dayOf = (now: Date): string => now.toISOString().slice(0, 10);
+const backupFileFor = (backupDir: string, now: Date): string =>
+  path.join(backupDir, `${dayOf(now)}.tar.gz`);
+
+function pidRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+export function readBackupState(backupDir: string): BackupState | undefined {
+  try {
+    const s = JSON.parse(readFileSync(backupStateFile(backupDir), 'utf-8')) as BackupState;
+    return typeof s.day === 'string' && typeof s.failures === 'number' ? s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeBackupState(backupDir: string, state: BackupState): void {
+  const file = backupStateFile(backupDir);
+  const tmp = `${file}.tmp-${process.pid}`;
+  writeFileSync(tmp, JSON.stringify(state) + '\n');
+  renameSync(tmp, file);
+}
+
+/** Failures in a row, counting an earlier attempt that never recorded an outcome. */
+function failuresOf(s: BackupState | undefined): number {
+  if (s === undefined || s.outcome === 'ok') return 0;
+  return s.outcome === 'failed' ? s.failures : s.failures + 1;
+}
+
+/** Remove `<date>.tar.gz.tmp-<pid>` files left by a killed backup; returns the removed names. */
+export function sweepStaleBackupTmp(
+  backupDir: string,
+  isAlive: (pid: number) => boolean = pidRunning,
+): string[] {
+  if (!existsSync(backupDir)) return [];
+  const stale = readdirSync(backupDir).filter((f) => {
+    const m = f.match(/^\d{4}-\d{2}-\d{2}\.tar\.gz\.tmp-(\d+)$/);
+    return m !== null && !isAlive(Number(m[1]));
+  });
+  for (const f of stale) rmSync(path.join(backupDir, f), { force: true });
+  return stale;
+}
+
 /**
  * Copy the board to `<backupDir>/<YYYY-MM-DD>.tar.gz` once a day and keep the newest
  * {@link BACKUPS_KEPT}. An empty board is not backed up, so a wiped board never replaces
- * a good copy.
+ * a good copy. The outcome is recorded in `<backupDir>/state.json`.
  */
 export function backupBoard(
   boardDir: string,
@@ -247,19 +333,93 @@ export function backupBoard(
   now: Date,
   keep: number = BACKUPS_KEPT,
 ): BackupResult {
+  sweepStaleBackupTmp(backupDir);
   if (boardIsEmpty(boardDir)) return { status: 'skipped-empty', pruned: [] };
-  const file = path.join(backupDir, `${now.toISOString().slice(0, 10)}.tar.gz`);
+  const file = backupFileFor(backupDir, now);
   if (existsSync(file)) return { status: 'skipped-today', file, pruned: [] };
   mkdirSync(backupDir, { recursive: true });
+  const prior = readBackupState(backupDir);
+  // A launch of today has not started yet: its failure count already covers earlier attempts.
+  const failures =
+    prior?.day === dayOf(now) && prior.outcome === undefined ? prior.failures : failuresOf(prior);
+  const attempt = { day: dayOf(now), pid: process.pid, failures };
+  writeBackupState(backupDir, attempt);
   const tmp = `${file}.tmp-${process.pid}`;
   try {
-    execFileSync('tar', ['-czf', tmp, '-C', boardDir, '.'], { stdio: 'ignore', timeout: 60_000 });
-    execFileSync('mv', [tmp, file]);
+    execFileSync(
+      'tar',
+      ['-czf', tmp, ...BACKUP_EXCLUDES.map((p) => `--exclude=${p}`), '-C', boardDir, '.'],
+      { stdio: 'ignore', timeout: BACKUP_TIMEOUT_MS },
+    );
+    renameSync(tmp, file);
   } catch (err) {
     rmSync(tmp, { force: true });
+    writeBackupState(backupDir, {
+      ...attempt,
+      failures: failures + 1,
+      outcome: 'failed',
+      error: (err as Error).message,
+    });
     throw err;
   }
+  writeBackupState(backupDir, { ...attempt, failures: 0, outcome: 'ok' });
   return { status: 'written', file, pruned: rotateBackups(backupDir, keep) };
+}
+
+export interface LaunchBackupOptions {
+  /** Script run as the backup child; defaults to this package's `cli-dispatch.mjs`. */
+  binPath?: string;
+  isAlive?: (pid: number) => boolean;
+}
+
+/**
+ * AISDLC-1644: the tick's backup. Starts `cli-dispatch backup` detached and never waits.
+ * At most one attempt a day, so a failing backup is not retried every tick. Returns the
+ * child's pid, or undefined when nothing was started.
+ */
+export function launchBoardBackupDetached(
+  boardDir: string,
+  repoRoot: string,
+  backupDir: string,
+  now: Date,
+  opts: LaunchBackupOptions = {},
+): number | undefined {
+  if (boardIsEmpty(boardDir) || existsSync(backupFileFor(backupDir, now))) return undefined;
+  const prior = readBackupState(backupDir);
+  if (prior?.day === dayOf(now)) return undefined;
+  const running = prior?.outcome === undefined && prior?.pid !== undefined;
+  if (running && (opts.isAlive ?? pidRunning)(prior.pid!)) return undefined;
+  const bin = opts.binPath ?? fileURLToPath(new URL('../../bin/cli-dispatch.mjs', import.meta.url));
+  if (!existsSync(bin)) return undefined;
+  mkdirSync(backupDir, { recursive: true });
+  // Written before the spawn: the child records its own pid and outcome.
+  writeBackupState(backupDir, { day: dayOf(now), failures: failuresOf(prior) });
+  const child = spawn(
+    process.execPath,
+    [bin, 'backup', '--board-dir', boardDir, '--backup-dir', backupDir],
+    { cwd: repoRoot, detached: true, stdio: 'ignore' },
+  );
+  child.on('error', () => {});
+  child.unref();
+  return child.pid;
+}
+
+/** One status line while the backup keeps failing, else nothing. */
+export function formatBoardBackupStatus(
+  backupDir: string,
+  now: Date,
+  isAlive: (pid: number) => boolean = pidRunning,
+): string[] {
+  const s = readBackupState(backupDir);
+  if (s === undefined || s.outcome === 'ok') return [];
+  const pending =
+    s.outcome === undefined && (s.pid === undefined ? s.day === dayOf(now) : isAlive(s.pid));
+  const failures = pending ? s.failures : failuresOf(s);
+  if (failures === 0) return [];
+  const why = s.error?.split('\n')[0] ?? 'the last attempt did not finish';
+  return [
+    `board backup: failing (${failures} in a row, last attempt ${s.day}): ${why}; retried once a day`,
+  ];
 }
 
 /** Delete all but the newest `keep` dated backups; returns the deleted file names. */

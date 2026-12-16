@@ -4,7 +4,9 @@ The dispatch board (`.ai-sdlc/dispatch/`) is gitignored runtime state. Its verdi
 
 ## Daily backup
 
-Each dispatch tick (`cli-hierarchy tick`) writes `~/.ai-sdlc/board-backups/<repo-id>/<YYYY-MM-DD>.tar.gz` at most once a day and keeps the newest seven. `<repo-id>` is the checkout directory name plus a short path hash. An empty board is never backed up, so a wiped board cannot replace a good copy. Run one by hand with:
+Each dispatch tick (`cli-hierarchy tick`) starts a detached `cli-dispatch backup` that writes `~/.ai-sdlc/board-backups/<repo-id>/<YYYY-MM-DD>.tar.gz` and keeps the newest seven. The tick never runs `tar` itself. `<repo-id>` is the checkout directory name plus a short path hash. An empty board is never backed up, so a wiped board cannot replace a good copy. The archive leaves out logs and append-only telemetry (`log/`, `*.log`, `gh-calls.jsonl*`, `watchdog.jsonl*`, `tick-log.jsonl*`) and `gh-cache/`.
+
+The tick attempts at most one backup a day, so a failure is not retried until the next day. While the last attempt has failed or did not finish, `cli-hierarchy status` prints one `board backup: failing (...)` line; the record is `state.json` in the backup directory. The next attempt removes `*.tar.gz.tmp-<pid>` files whose process is gone. Run one by hand with:
 
 ```bash
 node pipeline-cli/bin/cli-dispatch.mjs backup [--backup-dir <path>]
