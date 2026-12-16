@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1649
 title: "fix(hierarchy): the land step skips open PRs whose checks are still pending, so a tick stays under the host's 30-second run limit"
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16'
 labels:
