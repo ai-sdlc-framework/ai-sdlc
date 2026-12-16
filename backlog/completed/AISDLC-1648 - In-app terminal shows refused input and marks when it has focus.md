@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1648
 title: 'fix(desktop-app): show refused terminal input in the pane and refocus the terminal on click'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-16'
 labels:
@@ -28,12 +28,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 `TerminalPane` tests: a `terminal.input` call that answers `ok: false` shows its reason in the pane; a rejected call shows the error message; a later successful input clears it; several failures show one line.
-- [ ] #2 `TerminalPane` tests: a mouse-down on the terminal area calls the emulator's `focus()`; a click on a header button does not.
-- [ ] #3 The terminal area has the focus border exactly while focus is inside it (`:focus-within` or equivalent, covered by a test or a CSS assertion), with no change in emulator columns or rows when the border appears.
-- [ ] #4 The PR body shows screenshots of the Sessions view with a session attached at 1920x1080, light and dark, focused and unfocused, next to the approved mockup (`.ai-sdlc/artifacts/_drafts/desktop-mockup-2026-12-14/`), and lists every remaining difference with its reason.
-- [ ] #5 Only token colours and sizes from `desktop-app/src/design/tokens.css`; `pnpm dark-code:check` passes.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `TerminalPane` tests: a `terminal.input` call that answers `ok: false` shows its reason in the pane; a rejected call shows the error message; a later successful input clears it; several failures show one line.
+- [x] #2 `TerminalPane` tests: a mouse-down on the terminal area calls the emulator's `focus()`; a click on a header button does not.
+- [x] #3 The terminal area has the focus border exactly while focus is inside it (`:focus-within` or equivalent, covered by a test or a CSS assertion), with no change in emulator columns or rows when the border appears.
+- [x] #4 The PR body shows screenshots of the Sessions view with a session attached at 1920x1080, light and dark, focused and unfocused, next to the approved mockup (`.ai-sdlc/artifacts/_drafts/desktop-mockup-2026-12-14/`), and lists every remaining difference with its reason.
+- [x] #5 Only token colours and sizes from `desktop-app/src/design/tokens.css`; `pnpm dark-code:check` passes.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -41,3 +41,39 @@ references:
 - **Operator, 2026-12-16:** the two requests quoted above.
 - **Code.** `desktop-app/src/views/TerminalPane.tsx:66-69` (input and resize outcomes dropped), `:104` (the only `term.focus()` call); the service's refusals for input are in `control-service/src/terminal.ts:317-329`.
 - **Records.** RFC-0066, DEC-0492, AISDLC-1566 (in-app terminal), AISDLC-1630, AISDLC-1635, AISDLC-1636, AISDLC-1637 (later terminal pane changes, all landed).
+
+## Final Summary
+
+## Summary
+
+The terminal pane now shows one line with the reason when input or resize is refused or fails, refocuses the emulator on a mouse-down in the terminal area, and draws a 2px token-colour border while focus is inside. Opened as draft PR 3702 with screenshots.
+
+## Changes
+
+- desktop-app/src/views/TerminalPane.tsx
+- desktop-app/src/views/TerminalPane.module.css
+- desktop-app/src/views/TerminalPane.test.tsx
+- desktop-app/docs/screenshots/terminal-focus/app-1920-light-focused.png
+- desktop-app/docs/screenshots/terminal-focus/app-1920-light-unfocused.png
+- desktop-app/docs/screenshots/terminal-focus/app-1920-dark-focused.png
+- desktop-app/docs/screenshots/terminal-focus/app-1920-dark-unfocused.png
+- desktop-app/docs/screenshots/terminal-focus/app-1920-dark-refused.png
+- desktop-app/docs/screenshots/terminal-focus/mockup-light.png
+- desktop-app/docs/screenshots/terminal-focus/mockup-dark.png
+
+## Design decisions
+
+Screenshots come from headless Chrome with gallery sample data and a stub terminal service, not the Tauri WebKit window, so the focus border and click refocus were not checked in the real app. The full verification and dark-code:check ran before the final rebase onto origin/main; the pre-push hook passed after it (affected desktop-app tests, patch coverage 20/20 lines). The task file in the worktree (/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1648/backlog/tasks/) has an uncommitted status change to In Progress that was not made by this run's edits; it is left uncommitted and the task has not been moved to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (Not implemented: HTMLCanvasElement's getContext() method: without installing the canvas npm package)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
