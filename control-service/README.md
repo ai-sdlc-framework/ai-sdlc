@@ -29,6 +29,8 @@ The service watches `.ai-sdlc/dispatch` (the board), `.ai-sdlc/_decisions` (the 
 and `artifacts/_orchestrator` (the orchestrator event files; `$ARTIFACTS_DIR` replaces `artifacts`).
 Only a change to a file the views read counts (`src/view-files.ts`): logs, heartbeats, usage
 samples, tick files, lock and temporary files and rewrites with the same content are not reported.
+Session state comes from tmux and the session registry, which are not watched: the app's Sessions
+view reads it again every 10 s while it is open and visible.
 The board reads are kept per project until such a change (at most 5 minutes;
 a change under `backlog/` drops them too and makes no event). The service exits when the
 project folder and the registry it was started with are both gone.
