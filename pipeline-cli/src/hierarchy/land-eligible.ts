@@ -10,7 +10,8 @@
  *
  * Each landing stamps `landed` on the task's `done/` verdict. A refusal is written once
  * per head sha to `<board>/notes/`, so a standing refusal does not repeat every tick;
- * the attempt itself is repeated, because a pending check turns green later. A review-authority
+ * the attempt itself is repeated, because a pending check turns green later. A PR with a check
+ * still pending is not attempted until the check completes (AISDLC-1649). A review-authority
  * hold (AISDLC-1449, DEC-0440) is the exception: that head is never attempted again.
  */
 
@@ -45,6 +46,8 @@ export interface LandReport {
   landed: { pr: number; taskId?: string; mode: 'merge' | 'arm' }[];
   /** PRs refused, with the reason. */
   refused: { pr: number; reason: string }[];
+  /** PRs not attempted because a check is still pending (AISDLC-1649). */
+  pendingChecks?: number[];
   /** Tasks completed as success because their PR merged on an iterate-needed verdict. */
   autoCompleted?: string[];
   /** Set when the pass did nothing on purpose, naming the key to change (AISDLC-1351). */
@@ -87,6 +90,16 @@ function writeOnce(file: string, text: string): boolean {
   writeFileSync(tmp, text, 'utf-8');
   renameSync(tmp, file);
   return true;
+}
+
+/** True when any rollup entry (CheckRun or StatusContext) has not completed. */
+function hasPendingCheck(rollup: unknown): boolean {
+  if (!Array.isArray(rollup)) return false;
+  return rollup.some((entry) => {
+    const { status, state } = (entry ?? {}) as { status?: unknown; state?: unknown };
+    if (typeof status === 'string') return status !== 'COMPLETED';
+    return state === 'PENDING' || state === 'EXPECTED';
+  });
 }
 
 /** AISDLC-1351: record once that the landing pass is skipped because `operational` lacks the grant. */
@@ -171,6 +184,12 @@ export async function landEligiblePrs(deps: LandDeps): Promise<LandReport> {
     // AISDLC-1449 (DEC-0440): a head held for review authorities is never attempted again;
     // the operator merges it by hand.
     if (sha && existsSync(notesPath(deps.boardDir, pr.number, sha, 'authority-hold'))) continue;
+    // AISDLC-1649: the merge gate takes seconds per PR and the tick has a run limit, so a PR
+    // whose checks are still running is left for a later tick.
+    if (hasPendingCheck(pr.statusCheckRollup)) {
+      report.pendingChecks = [...(report.pendingChecks ?? []), pr.number];
+      continue;
+    }
     // A PR refused on this same fingerprint (head, events, checks) is not re-read for 15 minutes.
     const fingerprint = prFingerprint(deps.boardDir, pr);
     if (refusalStillValid(deps.boardDir, pr.number, fingerprint, now())) continue;
