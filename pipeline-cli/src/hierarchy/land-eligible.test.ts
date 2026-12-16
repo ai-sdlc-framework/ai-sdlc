@@ -227,6 +227,59 @@ describe('landEligiblePrs', () => {
     expect((await landEligiblePrs({ ...deps(gh, never), run: obj })).error).toMatch(/unreadable/);
   });
 
+  it('skips a PR with a check still pending and lists it (AISDLC-1649)', async () => {
+    const pending = [
+      { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: '' },
+      { __typename: 'CheckRun', status: 'QUEUED', conclusion: '' },
+      { __typename: 'CheckRun', status: 'WAITING', conclusion: '' },
+      { __typename: 'StatusContext', state: 'PENDING' },
+      { __typename: 'StatusContext', state: 'EXPECTED' },
+    ];
+    const done = { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' };
+    for (const mode of ['true', 'false'] as const) {
+      const seen: number[] = [];
+      const r = await landEligiblePrs(
+        deps(
+          fakeGh(
+            pending.map((entry, i) => pr(i + 1, { statusCheckRollup: [done, entry] })),
+            mode,
+          ),
+          async (n) => {
+            seen.push(n);
+            return { merged: true, armed: false, reason: 'ok' };
+          },
+        ),
+      );
+      expect(seen).toEqual([]);
+      expect(r).toEqual({ landed: [], refused: [], pendingChecks: [1, 2, 3, 4, 5] });
+    }
+  });
+
+  it('attempts a PR whose checks are complete, empty or missing (AISDLC-1649)', async () => {
+    const seen: number[] = [];
+    const r = await landEligiblePrs(
+      deps(
+        fakeGh(
+          [
+            pr(1, { statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }] }),
+            pr(2, { statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }),
+            pr(3, { statusCheckRollup: [{ state: 'SUCCESS' }, { state: 'FAILURE' }] }),
+            pr(4, { statusCheckRollup: [] }),
+            pr(5),
+            pr(6, { statusCheckRollup: null }),
+          ],
+          'false',
+        ),
+        async (n) => {
+          seen.push(n);
+          return { merged: false, armed: false, reason: 'no' };
+        },
+      ),
+    );
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(r.pendingChecks).toBeUndefined();
+  });
+
   it('does not write notes for a head with no usable sha', async () => {
     await landEligiblePrs(
       deps(fakeGh([pr(1, { headRefOid: 'zz' })], 'false'), async () => ({
