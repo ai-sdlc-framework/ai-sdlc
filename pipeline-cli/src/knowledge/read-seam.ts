@@ -20,13 +20,21 @@ import { openKnowledgeStore, storeOntology, toEntries } from './knowledge-store.
 import type { KnowledgeEntry } from './entry.js';
 import {
   buildDistancedGraph,
+  indexDistancedGraph,
+  indexRelatedEntries,
   queryIndex,
   relatedEntries,
-  type Graph,
-  type GraphSelection,
   type QueryRequest,
 } from './retrieval/service.js';
-import type { Embedder, QueryHit, RelatedHit, RelatedOptions } from './retrieval/types.js';
+import type {
+  DistancedGraph,
+  Embedder,
+  Graph,
+  GraphSelection,
+  QueryHit,
+  RelatedHit,
+  RelatedOptions,
+} from './retrieval/types.js';
 
 export const MAX_GRAPH_DEPTH = 3;
 export const MAX_GRAPH_NODES = 200;
@@ -60,16 +68,35 @@ export async function knowledgeQuery(
   };
 }
 
-/** One page of entries related to `id`; depth is capped at MAX_GRAPH_DEPTH. */
+function boundedRelated(opts: RelatedOptions & PageRequest) {
+  const { offset, limit, ...rel } = opts;
+  const depth = Math.min(Math.max(1, Math.floor(rel.depth ?? 1)), MAX_GRAPH_DEPTH);
+  return { page: { offset, limit }, rel: { ...rel, depth } };
+}
+
+/**
+ * One page of entries related to `id` from the local index; depth is capped at MAX_GRAPH_DEPTH.
+ * `readKnowledgeRelated` also asks a backend that serves relation reads.
+ */
 export function knowledgeRelated(
   projectRoot: string,
   id: string,
   opts: RelatedOptions & PageRequest = {},
   embedder?: Embedder,
 ): Page<RelatedHit> {
-  const { offset, limit, ...rel } = opts;
-  const depth = Math.min(Math.max(1, Math.floor(rel.depth ?? 1)), MAX_GRAPH_DEPTH);
-  return paginate(relatedEntries(projectRoot, id, { ...rel, depth }, embedder), { offset, limit });
+  const { page, rel } = boundedRelated(opts);
+  return paginate(indexRelatedEntries(projectRoot, id, rel, embedder), page);
+}
+
+/** `knowledgeRelated`, answered by the configured backend when it serves relation reads. */
+export async function readKnowledgeRelated(
+  projectRoot: string,
+  id: string,
+  opts: RelatedOptions & PageRequest = {},
+  embedder?: Embedder,
+): Promise<Page<RelatedHit>> {
+  const { page, rel } = boundedRelated(opts);
+  return paginate(await relatedEntries(projectRoot, id, rel, embedder), page);
 }
 
 /** What the desktop app shows of one entry in the tree and on a graph node. */
@@ -162,20 +189,19 @@ export interface KnowledgeGraphRequest extends GraphSelection {
   maxNodes?: number;
 }
 
-/**
- * The graph around an entry (or the filtered store), bounded by depth and node count. A cut keeps
- * the seed entry, then the nearest entries by depth (ties by id).
- */
-export function knowledgeGraph(
-  projectRoot: string,
-  req: KnowledgeGraphRequest = {},
-  embedder?: Embedder,
-): BoundedGraph {
+function graphBounds(req: KnowledgeGraphRequest) {
   const { maxNodes, ...sel } = req;
   const asked = Math.max(1, Math.floor(sel.depth ?? 1));
   const depth = Math.min(asked, MAX_GRAPH_DEPTH);
   const cap = Math.min(Math.max(1, Math.floor(maxNodes ?? MAX_GRAPH_NODES)), MAX_GRAPH_NODES);
-  const g = buildDistancedGraph(projectRoot, { ...sel, depth }, embedder);
+  return { selection: { ...sel, depth }, asked, depth, cap };
+}
+
+function boundGraph(
+  projectRoot: string,
+  { selection: sel, asked, depth, cap }: ReturnType<typeof graphBounds>,
+  g: DistancedGraph,
+): BoundedGraph {
   const store = loadStore(projectRoot);
   const dist = (n: string): number => g.distance.get(n) ?? 0;
   const nodesLimited = g.nodes.length > cap;
@@ -197,6 +223,32 @@ export function knowledgeGraph(
     hidden: g.nodes.length - nodes.length,
     beyond: depth >= MAX_GRAPH_DEPTH ? 0 : g.beyond,
   };
+}
+
+/**
+ * The graph around an entry (or the filtered store) from the local index, bounded by depth and
+ * node count. A cut keeps the seed entry, then the nearest entries by depth (ties by id).
+ * `readKnowledgeGraph` also asks a backend that serves relation reads.
+ */
+export function knowledgeGraph(
+  projectRoot: string,
+  req: KnowledgeGraphRequest = {},
+  embedder?: Embedder,
+): BoundedGraph {
+  const bounds = graphBounds(req);
+  const g = indexDistancedGraph(projectRoot, bounds.selection, embedder);
+  return boundGraph(projectRoot, bounds, g);
+}
+
+/** `knowledgeGraph`, answered by the configured backend when it serves relation reads. */
+export async function readKnowledgeGraph(
+  projectRoot: string,
+  req: KnowledgeGraphRequest = {},
+  embedder?: Embedder,
+): Promise<BoundedGraph> {
+  const bounds = graphBounds(req);
+  const g = await buildDistancedGraph(projectRoot, bounds.selection, embedder);
+  return boundGraph(projectRoot, bounds, g);
 }
 
 export interface KnowledgeTreeRequest extends PageRequest {

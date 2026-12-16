@@ -9,6 +9,7 @@ import {
   openKnowledgeStore,
   storeOntology,
   toEntries,
+  type KnowledgeStore,
 } from '../knowledge-store.js';
 import { expandQuery } from '../ontology.js';
 import {
@@ -23,13 +24,17 @@ import { resolveEmbedder } from './embedder.js';
 import { createRetrievalIndex } from './registry.js';
 import {
   loadKey,
+  type DistancedGraph,
   type Embedder,
-  type GraphEdge,
+  type Graph,
+  type GraphSelection,
   type QueryHit,
   type QueryOptions,
   type RelatedHit,
   type RelatedOptions,
 } from './types.js';
+
+export type { DistancedGraph, Graph, GraphSelection } from './types.js';
 
 function abs(root: string, p: string): string {
   return isAbsolute(p) ? p : join(root, p);
@@ -172,6 +177,15 @@ export function assertIndexBackend(projectRoot: string, command: string): void {
   );
 }
 
+/**
+ * The store that may answer a relation read itself, or null when the local index serves the
+ * backend. A backend without the method is refused by the index functions.
+ */
+function relationStore(projectRoot: string): KnowledgeStore | null {
+  const k = loadKnowledgeConfig(projectRoot);
+  return INDEX_BACKENDS.includes(k.backend) ? null : openKnowledgeStore(k, projectRoot);
+}
+
 function openReady(projectRoot: string, embedder?: Embedder) {
   // Opening a sqlite file creates it, so check first: a missing index is an error, not an empty graph.
   if (!existsSync(abs(projectRoot, loadRetrievalConfig(projectRoot).indexPath))) {
@@ -180,7 +194,20 @@ function openReady(projectRoot: string, embedder?: Embedder) {
   return open(projectRoot, embedder).index;
 }
 
-export function relatedEntries(
+/** Related entries from the backend's `related` method when it has one, else the local index. */
+export async function relatedEntries(
+  projectRoot: string,
+  id: string,
+  opts: RelatedOptions = {},
+  embedder?: Embedder,
+): Promise<RelatedHit[]> {
+  const store = relationStore(projectRoot);
+  if (store?.related) return store.related(id, opts);
+  return indexRelatedEntries(projectRoot, id, opts, embedder);
+}
+
+/** The local-index read; refused on a backend the index does not serve. */
+export function indexRelatedEntries(
   projectRoot: string,
   id: string,
   opts: RelatedOptions = {},
@@ -195,29 +222,19 @@ export function relatedEntries(
   }
 }
 
-export interface GraphSelection {
-  id?: string;
-  depth?: number;
-  trunk?: string;
-  type?: string;
-  /** Relation types kept; empty keeps all. */
-  relations?: readonly string[];
+/** The graph from the backend's `graph` method when it has one, else the local index. */
+export async function buildDistancedGraph(
+  projectRoot: string,
+  sel: GraphSelection,
+  embedder?: Embedder,
+): Promise<DistancedGraph> {
+  const store = relationStore(projectRoot);
+  if (store?.graph) return store.graph(sel);
+  return indexDistancedGraph(projectRoot, sel, embedder);
 }
 
-export interface Graph {
-  nodes: string[];
-  edges: GraphEdge[];
-}
-
-/** A graph with each node's distance from the seed entry and the count of nodes one step further. */
-export interface DistancedGraph extends Graph {
-  /** Steps from the seed entry; every node is 0 when there is no seed. */
-  distance: Map<string, number>;
-  /** Entries one step beyond the requested depth (0 when there is no seed). */
-  beyond: number;
-}
-
-export function buildDistancedGraph(
+/** The local-index read; refused on a backend the index does not serve. */
+export function indexDistancedGraph(
   projectRoot: string,
   sel: GraphSelection,
   embedder?: Embedder,
@@ -266,8 +283,12 @@ export function buildDistancedGraph(
   }
 }
 
-export function buildGraph(projectRoot: string, sel: GraphSelection, embedder?: Embedder): Graph {
-  const { nodes, edges } = buildDistancedGraph(projectRoot, sel, embedder);
+export async function buildGraph(
+  projectRoot: string,
+  sel: GraphSelection,
+  embedder?: Embedder,
+): Promise<Graph> {
+  const { nodes, edges } = await buildDistancedGraph(projectRoot, sel, embedder);
   return { nodes, edges };
 }
 
