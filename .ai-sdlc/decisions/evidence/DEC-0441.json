@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0441",
+  "draftSha256": "7ec436bbf9579665cec6d1fb8687cf0ae7eaf9ae93cdc753653cd4dc124bdfc5",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-16T17:40:00.000Z",
+  "entries": [
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "AISDLC-1405 is in backlog/completed/ on main",
+      "status": "checked",
+      "what": "task file",
+      "exists": {
+        "path": "backlog/completed/AISDLC-1405 - DEC-0091 contradicts the operator ruling on its re-recorded copy DEC-0092.md"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "AISDLC-1405 is a filed task",
+      "status": "checked",
+      "what": "task",
+      "prerequisite": "AISDLC-1405"
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "DEC-0091 shows answered keep-fix-806 by unknown",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0091",
+        "output": "answer:      keep-fix-806 by unknown at 2026-10-13T04:47:09.303Z",
+        "ranAt": "2026-12-16T17:40:00.000Z"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "DEC-0092 is answered delete-guard by operator",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0092",
+        "output": "answer:      delete-guard by operator at 2026-10-11T16:00:11.234Z",
+        "ranAt": "2026-12-16T17:40:00.000Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "DEC-0092 operator ruling exists on main",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0092"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "DEC-0441 is the AISDLC-1405 developer escalation; its body says the executor role policy refuses supersede so dispatch or the planner writes the event",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0441"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The supersede subcommand exists in cli-decisions",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 2991,
+        "quote": "'supersede <id>',"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "An unattributed fallback answer stays supersedable by any decision; supersede keeps history as an appended event",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/answer-authority.ts",
+        "line": 104,
+        "quote": "whose answerer has at least the authority of the target's answerer; the unattributed"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "supersede appends a superseded event (old answer stays in the log)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 2993,
+        "quote": "Appends a `superseded` event."
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "DEC-0092 answered event is on main (events.jsonl)",
+      "status": "checked",
+      "what": "event log",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events.jsonl"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Superseding DEC-0091 by DEC-0092 will succeed and the CLI will print any refusal",
+      "status": "checked",
+      "restsOn": ["f1", "f2", "f6"],
+      "falsifiedBy": "cli-decisions supersede DEC-0091 --by DEC-0092 exits non-zero with a refusal"
+    }
+  ]
+}
