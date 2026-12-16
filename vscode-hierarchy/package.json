@@ -53,6 +53,12 @@
           "default": false,
           "description": "Focus a terminal when it is opened. Off by default so new agents do not steal focus."
         },
+        "aiSdlc.hierarchy.nodePath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path of the node executable the agent terminals run. Empty: the node found by your interactive login shell (nvm, asdf and volta setups apply)."
+        },
         "aiSdlc.hierarchy.pipelineCliBin": {
           "type": "string",
           "scope": "machine",

@@ -2312,6 +2312,12 @@ one level below), each running `node <cli-hierarchy.mjs> attach <name>`. Termina
 are disposed when the agent leaves the roster, and a terminal you close is not reopened until
 the next roster write. `.vscode/extensions.json` recommends it.
 
+`node` is run by absolute path: `aiSdlc.hierarchy.nodePath` when set, else the node your
+interactive login shell (`$SHELL -ilc`) finds, whose `PATH` the terminals also get. So node
+installed only through nvm, asdf or volta works when VS Code is launched from the Dock. When
+neither yields a node, the extension shows one error naming the setting and opens nothing;
+`AI-SDLC: Open all hierarchy agents` retries.
+
 `.vscode/settings.json` (AISDLC-1108) excludes `.worktrees/**`, `**/node_modules/**`,
 `**/dist/**` and `**/coverage/**` from `files.watcherExclude`, `search.exclude` and
 `files.exclude`, so VS Code does not watch or index every worktree. To get the same in every
@@ -2338,7 +2344,8 @@ Run `doctor --fix` (reinstalls a stale vsix; it never reloads the window), then
 **Settings.** `aiSdlc.hierarchy.enabled` (default `true`; `false` stops a window opening
 terminals), `aiSdlc.hierarchy.autoOpen` (`true`), `aiSdlc.hierarchy.focusNew` (`false`),
 `aiSdlc.hierarchy.pipelineCliBin` (absolute `cli-hierarchy.mjs`, used only when it is not under
-the repository's `pipeline-cli/bin` or the Claude plugin cache). Commands: `AI-SDLC: Open all
+the repository's `pipeline-cli/bin` or the Claude plugin cache), `aiSdlc.hierarchy.nodePath`
+(empty; absolute node executable). Commands: `AI-SDLC: Open all
 hierarchy agents` and `AI-SDLC: Close all hierarchy agents`.
 
 **Troubleshooting.**
