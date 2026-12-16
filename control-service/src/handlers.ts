@@ -31,10 +31,10 @@ import {
 } from '@ai-sdlc/pipeline-cli/decisions-read';
 import {
   knowledgeGet,
-  knowledgeGraph,
   knowledgeQuery,
-  knowledgeRelated,
   knowledgeTree,
+  readKnowledgeGraph,
+  readKnowledgeRelated,
 } from '@ai-sdlc/pipeline-cli/knowledge';
 import { listBacklogTasks, showBacklogTask } from '@ai-sdlc/pipeline-cli/backlog';
 import {
@@ -114,9 +114,9 @@ const readHandlers: Handlers = {
   'knowledge.query': (p, ctx) => knowledgeQuery(ctx.projectRoot, p),
   'knowledge.related': (p, ctx) => {
     const { id, ...rest } = p;
-    return knowledgeRelated(ctx.projectRoot, id, rest);
+    return readKnowledgeRelated(ctx.projectRoot, id, rest);
   },
-  'knowledge.graph': (p, ctx) => knowledgeGraph(ctx.projectRoot, p),
+  'knowledge.graph': (p, ctx) => readKnowledgeGraph(ctx.projectRoot, p),
   'knowledge.tree': (p, ctx) => knowledgeTree(ctx.projectRoot, p),
   'knowledge.get': (p, ctx) => ({ entry: knowledgeGet(ctx.projectRoot, p.id) }),
 

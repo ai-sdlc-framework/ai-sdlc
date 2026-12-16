@@ -25,6 +25,8 @@ const RUNTIME_NAMES = [
   'knowledgeRelated',
   'knowledgeTree',
   'openKnowledgeStore',
+  'readKnowledgeGraph',
+  'readKnowledgeRelated',
   'registerKnowledgeBackend',
   'WRITE_KINDS',
 ];
@@ -46,6 +48,10 @@ const TYPE_NAMES = [
   'WriteOp',
   'WriteResult',
   'CreateOptions',
+  'DistancedGraph',
+  'GraphEdge',
+  'GraphSelection',
+  'RelatedHit',
 ];
 const INTERNAL = /ingest|promot|retriev/i;
 

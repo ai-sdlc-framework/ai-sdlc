@@ -51,6 +51,12 @@ import {
   type VocabKind,
   type VocabTarget,
 } from './ontology.js';
+import type {
+  DistancedGraph,
+  GraphSelection,
+  RelatedHit,
+  RelatedOptions,
+} from './retrieval/types.js';
 
 /** The two RFC-0053 roots: the git-tracked root and the git-ignored protected root. */
 export type StoreScope = 'tracked' | 'protected';
@@ -206,6 +212,31 @@ export interface KnowledgeStore {
    * files backend declares none, because its roots are already checked.
    */
   localPaths?(): string[];
+  /**
+   * The entries reachable from `id` over typed relation edges, for a backend that answers this
+   * itself. `cli-context related` uses it; without it, only the `files` backend (local index)
+   * serves the command and any other is refused. `opts.depth` defaults to 2, `opts.direction`
+   * to `out`, and an empty or unset `opts.types` follows every type. One hit per entry, at the
+   * depth it was first reached, ordered by depth then id; `id` itself is not a hit.
+   *
+   * A remote implementation maps each edge `{from, type, to, depth}` it walked to
+   * `{id, type, depth, from, direction}`: for `out`, `from` is the edge's `from` and `id` its
+   * `to`; for `in`, `from` is the edge's `to` and `id` its `from`.
+   */
+  related?(id: string, opts?: RelatedOptions): Promise<RelatedHit[]>;
+  /**
+   * The relation subgraph a selection names, for a backend that answers this itself. Used by
+   * `cli-context graph` and the control service; the same fallback as `related`. With
+   * `selection.id`: the entries within `depth` (default 2) steps in either direction,
+   * following only `relations` when given; `distance` holds each node's steps from `id` (0 for
+   * `id`) and `beyond` counts the entries exactly one step further, which are not in `nodes`.
+   * Without it: the non-superseded entries matching `trunk` and `type`, every distance 0 and
+   * `beyond` 0. `nodes` is sorted.
+   *
+   * A remote implementation maps each edge `{from, type, to, depth}` to `{src, type, dst}`
+   * (`from` to `src`, `to` to `dst`) and keeps only edges with both ends in `nodes`.
+   */
+  graph?(selection: GraphSelection): Promise<DistancedGraph>;
   /** Create a new entry; rejected when its location already holds one. Logs `created`. */
   create(
     entry: { fields: Record<string, unknown>; body: string },

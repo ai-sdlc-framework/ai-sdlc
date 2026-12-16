@@ -779,9 +779,9 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
             describe: 'out follows id -> target, in follows target -> id',
           })
           .option('json', { type: 'boolean', default: false }),
-      (args) => {
+      async (args) => {
         try {
-          const hits = relatedEntries(String(args['project-dir']), String(args.id), {
+          const hits = await relatedEntries(String(args['project-dir']), String(args.id), {
             depth: args.depth,
             types: (args.type as string[] | undefined) ?? [],
             direction: args.direction as 'out' | 'in' | 'both',
@@ -822,14 +822,14 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
             choices: ['mermaid', 'dot', 'json'] as const,
             default: 'mermaid',
           }),
-      (args) => {
+      async (args) => {
         try {
           if (!args.id && !args.trunk && !args.type) {
             throw new Error(
               'give an <id> (with --depth), --trunk or --type to select the subgraph',
             );
           }
-          const graph = buildGraph(String(args['project-dir']), {
+          const graph = await buildGraph(String(args['project-dir']), {
             id: args.id,
             depth: args.depth,
             trunk: args.trunk,

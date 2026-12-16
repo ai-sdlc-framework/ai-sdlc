@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1640
 title: 'feat(pipeline-cli): cli-context related and graph use the store backend when it serves relation reads'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:

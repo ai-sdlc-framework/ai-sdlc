@@ -161,11 +161,31 @@ graph LR
   n_a -->|depends-on| n_b
 ```
 
-`related` and `graph` read the local retrieval index, so they run on the `files` backend and
-refuse on any other, `remote` included, with a message naming the backend (never an empty
-result). `query` builds the same index from `store.list()` and is unchanged. Routing `remote`
-through the enterprise relation routes is a follow-up: its edges are `{from,type,to,depth}`
-(local `src,type,dst`) and its query cannot match protected entries.
+Which backends serve `related` and `graph`:
+
+| Backend | Answered by |
+| --- | --- |
+| `files` | the local retrieval index |
+| a registered backend whose store has `related` / `graph` | that method |
+| a registered backend without it | refused with a message naming the backend (never an empty result) |
+
+The two methods are independent: a store with only `graph` serves `graph` and `related` is
+refused. The desktop app's `knowledge.related` and `knowledge.graph` calls follow the same
+rule. `query` is unchanged: it builds the local index from `store.list()`.
+
+A backend module adds them by implementing the optional `KnowledgeStore` methods, with the
+types exported from `@ai-sdlc/pipeline-cli/knowledge`:
+
+```ts
+related?(id: string, opts?: RelatedOptions): Promise<RelatedHit[]>;
+graph?(selection: GraphSelection): Promise<DistancedGraph>;
+```
+
+The doc comments on `KnowledgeStore` give the contract (defaults, order, `distance` and
+`beyond`). A service whose edges are `{from,type,to,depth}` maps each one to
+`{src: from, type, dst: to}` for `graph`, and to a `RelatedHit` whose `from` is the entry the
+hop started at and whose `id` is the entry it reached. An open-source install ships no backend
+with these methods.
 
 ### Embedder
 

@@ -62,6 +62,32 @@ export interface GraphEdge {
   dst: string;
 }
 
+/** What a graph read selects: the neighbourhood of `id`, else the entries of `trunk` and `type`. */
+export interface GraphSelection {
+  id?: string;
+  /** Steps from `id`; default 2. */
+  depth?: number;
+  trunk?: string;
+  type?: string;
+  /** Relation types kept; empty keeps all. */
+  relations?: readonly string[];
+}
+
+export interface Graph {
+  /** Entry ids, sorted. */
+  nodes: string[];
+  /** Edges with both ends in `nodes`. */
+  edges: GraphEdge[];
+}
+
+/** A graph with each node's distance from the seed entry and the count of nodes one step further. */
+export interface DistancedGraph extends Graph {
+  /** Steps from the seed entry; every node is 0 when there is no seed. */
+  distance: Map<string, number>;
+  /** Entries one step beyond the requested depth (0 when there is no seed). */
+  beyond: number;
+}
+
 export interface RetrievalIndex {
   readonly kind: string;
   /** Replace the index contents with the given entries (rebuild from source of truth). */

@@ -4,10 +4,20 @@
  * against `KnowledgeStore` and register a backend (RFC-0053 amendment, DEC-0427).
  *
  * Only the seam is exported: the store contract, the entry and event shapes it carries, and
- * the backend registry. Ingest, promotion and retrieval stay internal.
+ * the backend registry, and the shapes of its optional relation reads. Ingest, promotion and
+ * the retrieval index stay internal.
  */
 export type { KnowledgeEntry, KnowledgeRelation, Scope } from './entry.js';
 export type { KnowledgeEvent, KnowledgeEventKind } from './log.js';
+export type {
+  DistancedGraph,
+  Graph,
+  GraphEdge,
+  GraphSelection,
+  RelatedHit,
+  RelatedOptions,
+  RelationDirection,
+} from './retrieval/types.js';
 export {
   KnowledgeBackendError,
   openKnowledgeStore,
@@ -37,6 +47,8 @@ export {
   knowledgeQuery,
   knowledgeRelated,
   knowledgeTree,
+  readKnowledgeGraph,
+  readKnowledgeRelated,
   MAX_GRAPH_DEPTH,
   MAX_GRAPH_NODES,
   type BoundedGraph,
