@@ -10,7 +10,8 @@ import * as vscode from 'vscode';
 
 import { buildRecord, removeRecords, writeRecords, type RecordFs } from './activation.js';
 import { now } from './clock.js';
-import { Reconciler, type TerminalHandle } from './reconciler.js';
+import { loginShellLookup, NodeResolver } from './node-resolve.js';
+import { Reconciler, type TerminalHandle, type TerminalSpec } from './reconciler.js';
 import { findRosterFiles, parseRosterNames, repoRootOf, resolveHierarchyBin } from './roster.js';
 import type { RosterFs } from './roster.js';
 
@@ -32,6 +33,15 @@ function config(): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration('aiSdlc.hierarchy');
 }
 
+function isExecutable(file: string): boolean {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
 const recordFs: RecordFs = {
   write: (file, text) => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -47,12 +57,25 @@ export function activate(context: vscode.ExtensionContext): void {
   const handles = new Map<TerminalHandle, vscode.Terminal>();
   const reconcilers = new Map<string, Reconciler>();
 
+  const nodeResolver = new NodeResolver({
+    setting: () => config().get<string>('nodePath', ''),
+    isExecutable,
+    lookup: () =>
+      loginShellLookup(
+        process.env.SHELL || vscode.env.shell || '/bin/sh',
+        vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir(),
+      ),
+    hostPath: process.env.PATH ?? '',
+    onError: (message) => void vscode.window.showErrorMessage(message),
+  });
+
   const terminalApi = (cwd: string) => ({
-    create: (spec: { name: string; command: string; args: string[]; focus: boolean }) => {
+    create: (spec: TerminalSpec) => {
       const terminal = vscode.window.createTerminal({
         name: spec.name,
         shellPath: spec.command,
         shellArgs: spec.args,
+        env: spec.env,
         cwd,
         isTransient: true,
       });
@@ -79,6 +102,7 @@ export function activate(context: vscode.ExtensionContext): void {
             setting: config().get<string>('pipelineCliBin', ''),
             fs: realFs,
           }),
+        resolveNode: () => nodeResolver.current(),
         focusNew: () => config().get<boolean>('focusNew', false),
       });
       reconcilers.set(rosterFile, r);
@@ -86,7 +110,17 @@ export function activate(context: vscode.ExtensionContext): void {
     return r;
   };
 
+  // Node is resolved first; the roster is read afterwards so a change made meanwhile wins.
   const sync = (rosterFile: string, rosterWrite: boolean): void => {
+    if (!config().get<boolean>('autoOpen', true)) return;
+    if (!fs.existsSync(rosterFile)) {
+      reconcilerFor(rosterFile).closeAll();
+      return;
+    }
+    void nodeResolver.resolve().then(() => apply(rosterFile, rosterWrite));
+  };
+
+  const apply = (rosterFile: string, rosterWrite: boolean): void => {
     if (!config().get<boolean>('autoOpen', true)) return;
     const r = reconcilerFor(rosterFile);
     if (!fs.existsSync(rosterFile)) {
@@ -132,7 +166,9 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
     }),
-    vscode.commands.registerCommand('aiSdlc.hierarchy.openAll', () => {
+    vscode.commands.registerCommand('aiSdlc.hierarchy.openAll', async () => {
+      nodeResolver.retryIfFailed();
+      await nodeResolver.resolve();
       for (const file of rosters()) {
         let text: string;
         try {
@@ -148,6 +184,7 @@ export function activate(context: vscode.ExtensionContext): void {
       for (const r of reconcilers.values()) r.closeAll();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('aiSdlc.hierarchy.nodePath')) nodeResolver.reset();
       if (e.affectsConfiguration('aiSdlc.hierarchy')) for (const f of rosters()) sync(f, false);
     }),
   );

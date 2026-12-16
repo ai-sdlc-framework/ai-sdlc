@@ -3,6 +3,8 @@
  * hands it a narrow terminal API, so every rule here is unit-testable without the runtime.
  */
 
+import type { NodeRuntime } from './node-resolve.js';
+
 /** Handle of an opened terminal. */
 export interface TerminalHandle {
   dispose(): void;
@@ -12,10 +14,12 @@ export interface TerminalHandle {
 export interface TerminalSpec {
   /** Agent (tmux window) name; also the terminal title. */
   name: string;
-  /** Executable to launch. */
+  /** Absolute executable to launch. */
   command: string;
   /** Arguments, `[<cli-hierarchy.mjs>, 'attach', <name>]`. */
   args: string[];
+  /** Environment added to the terminal. */
+  env: Record<string, string>;
   /** Focus the terminal when created. */
   focus: boolean;
 }
@@ -29,8 +33,8 @@ export interface TerminalApi {
 export interface ReconcilerOptions {
   /** Absolute `cli-hierarchy.mjs` path, or undefined when none could be resolved. */
   resolveBin(): string | undefined;
-  /** Node executable to run the bin with. */
-  node?: string;
+  /** Resolved node runtime, or undefined while unresolved (nothing is opened then). */
+  resolveNode(): NodeRuntime | undefined;
   /** Focus newly created terminals. */
   focusNew(): boolean;
 }
@@ -105,11 +109,13 @@ export class Reconciler {
   private openOne(name: string): void {
     if (this.open.has(name) || this.closedByUser.has(name)) return;
     const bin = this.options.resolveBin();
-    if (!bin) return;
+    const runtime = this.options.resolveNode();
+    if (!bin || !runtime) return;
     const handle = this.api.create({
       name,
-      command: this.options.node ?? 'node',
+      command: runtime.node,
       args: [bin, 'attach', name],
+      env: { PATH: runtime.path },
       focus: this.options.focusNew(),
     });
     this.open.set(name, handle);

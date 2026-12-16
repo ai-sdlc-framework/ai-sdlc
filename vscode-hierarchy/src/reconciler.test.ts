@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import type { NodeRuntime } from './node-resolve.js';
 import { Reconciler, type TerminalHandle, type TerminalSpec } from './reconciler.js';
+
+const RUNTIME = { node: '/nvm/bin/node', path: '/nvm/bin:/usr/bin' };
 
 function setup(...args: [] | [string | undefined]) {
   const bin = args.length ? args[0] : '/repo/pipeline-cli/bin/cli-hierarchy.mjs';
@@ -9,6 +12,7 @@ function setup(...args: [] | [string | undefined]) {
   const handles = new Map<string, TerminalHandle>();
   let focus = false;
   let currentBin = bin;
+  let runtime: NodeRuntime | undefined = RUNTIME;
   const r = new Reconciler(
     {
       create: (spec) => {
@@ -18,7 +22,7 @@ function setup(...args: [] | [string | undefined]) {
         return h;
       },
     },
-    { resolveBin: () => currentBin, focusNew: () => focus },
+    { resolveBin: () => currentBin, resolveNode: () => runtime, focusNew: () => focus },
   );
   return {
     r,
@@ -27,6 +31,7 @@ function setup(...args: [] | [string | undefined]) {
     handles,
     setFocus: (f: boolean) => (focus = f),
     setBin: (b: string | undefined) => (currentBin = b),
+    setRuntime: (n: NodeRuntime | undefined) => (runtime = n),
   };
 }
 
@@ -36,7 +41,8 @@ describe('Reconciler', () => {
     t.r.reconcile(['planner', 'executor-a'], { rosterWrite: true });
     expect(t.created.map((c) => c.name)).toEqual(['planner', 'executor-a']);
     expect(t.created[0]).toMatchObject({
-      command: 'node',
+      command: '/nvm/bin/node',
+      env: { PATH: '/nvm/bin:/usr/bin' },
       args: ['/repo/pipeline-cli/bin/cli-hierarchy.mjs', 'attach', 'planner'],
       focus: false,
     });
@@ -143,20 +149,20 @@ describe('Reconciler', () => {
     expect(t.created).toHaveLength(1);
   });
 
-  it('passes the focusNew setting and a custom node through', () => {
+  it('passes the focusNew setting through', () => {
     const t = setup();
     t.setFocus(true);
     t.r.reconcile(['planner']);
     expect(t.created[0]?.focus).toBe(true);
   });
 
-  it('uses the injected node executable', () => {
-    const created: TerminalSpec[] = [];
-    const r = new Reconciler(
-      { create: (s) => (created.push(s), { dispose: () => {} }) },
-      { resolveBin: () => '/b.mjs', focusNew: () => false, node: '/usr/bin/node' },
-    );
-    r.reconcile(['planner']);
-    expect(created[0]?.command).toBe('/usr/bin/node');
+  it('opens nothing without a resolved node, then opens once it resolves', () => {
+    const t = setup();
+    t.setRuntime(undefined);
+    t.r.reconcile(['planner']);
+    expect(t.created).toHaveLength(0);
+    t.setRuntime(RUNTIME);
+    t.r.reconcile(['planner']);
+    expect(t.created).toHaveLength(1);
   });
 });
