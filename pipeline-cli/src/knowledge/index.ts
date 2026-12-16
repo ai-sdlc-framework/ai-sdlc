@@ -51,6 +51,7 @@ export {
   readKnowledgeRelated,
   MAX_GRAPH_DEPTH,
   MAX_GRAPH_NODES,
+  StoreReadUnsupportedError,
   type BoundedGraph,
   type KnowledgeEntryDetail,
   type KnowledgeGraphRequest,

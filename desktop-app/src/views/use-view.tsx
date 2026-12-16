@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { EventSource } from '@ai-sdlc/control-contract';
+import { ControlCallError, type EventSource } from '@ai-sdlc/control-contract';
 import { Button, EmptyState, ErrorState, LoadingState, RowMeta } from '../design/index.js';
 import type { ViewApi } from '../service.js';
 
@@ -44,7 +44,9 @@ export function useRefreshOn(api: ViewApi, project: string, sources: readonly Ev
 }
 
 export type Loaded<T> =
-  { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; value: T };
+  | { kind: 'loading' }
+  | { kind: 'failed'; message: string; reason?: string }
+  | { kind: 'ready'; value: T };
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -57,7 +59,13 @@ export function useLoaded<T>(load: () => Promise<T>, deps: readonly unknown[]): 
     let live = true;
     loadRef.current().then(
       (value) => live && setState({ kind: 'ready', value }),
-      (e: unknown) => live && setState({ kind: 'failed', message: messageOf(e) }),
+      (e: unknown) =>
+        live &&
+        setState({
+          kind: 'failed',
+          message: messageOf(e),
+          reason: e instanceof ControlCallError ? e.reason : undefined,
+        }),
     );
     return () => {
       live = false;

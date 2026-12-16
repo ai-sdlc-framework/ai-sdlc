@@ -1,5 +1,6 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { ControlCallError, ERROR_REASONS } from '@ai-sdlc/control-contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
 import { DecisionsView } from './DecisionsView.js';
@@ -1110,6 +1111,31 @@ describe('KnowledgeView', () => {
     expect(empty.className).toBe(filled.className);
     expect(empty.disabled).toBe(true);
     expect(filled.disabled).toBe(false);
+  });
+
+  it('says in plain words that the store cannot show a graph', async () => {
+    const s = createStubApi(
+      handlers({
+        'knowledge.graph': () =>
+          Promise.reject(
+            new ControlCallError(
+              'failed',
+              "cli-context graph is not available on the 'remote' backend",
+              ERROR_REASONS.storeReadUnsupported,
+            ),
+          ),
+      }),
+    );
+    const el = await mount(<KnowledgeView api={s.api} project={P} focusId="k1" />);
+    await flush();
+    const pane = el.querySelector('[aria-label="Knowledge graph"]') as HTMLElement;
+    expect(pane.textContent).toBe(
+      "This project's knowledge store can't show a graph yet. The tree and entry detail still work.",
+    );
+    expect(text(el)).not.toContain('cli-');
+    expect(text(el)).not.toContain('backend');
+    expect(el.querySelector('[aria-label="Entry k1"]')).not.toBeNull();
+    expect(el.querySelector('[aria-label="Knowledge tree"] [role="tree"]')).not.toBeNull();
   });
 
   it('refreshes on a board event and states a failed call', async () => {

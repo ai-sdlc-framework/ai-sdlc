@@ -21,6 +21,8 @@ export class ControlCallError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    /** One of `ERROR_REASONS` when the service names the cause. */
+    readonly reason?: string,
   ) {
     super(message);
     this.name = 'ControlCallError';
@@ -132,7 +134,7 @@ export function createControlClient(transport: Transport, opts: ClientOptions = 
     if (!p) return;
     pending.delete(frame.id);
     if (!frame.ok) {
-      p.reject(new ControlCallError(frame.error.code, frame.error.message));
+      p.reject(new ControlCallError(frame.error.code, frame.error.message, frame.error.reason));
       return;
     }
     const parsed = calls[p.name].response.safeParse(frame.result);

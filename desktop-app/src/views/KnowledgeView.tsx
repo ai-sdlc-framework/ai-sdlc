@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CallResponse } from '@ai-sdlc/control-contract';
+import { ERROR_REASONS, type CallResponse } from '@ai-sdlc/control-contract';
 import {
   Button,
   EmptyState,
@@ -598,24 +598,31 @@ export function KnowledgeView({ api, project, focusId }: ViewProps) {
         ) : (
           <>
             <section className={styles.graphPane} aria-label="Knowledge graph">
-              <LoadedBody loaded={graph} what="the graph">
-                {(g) =>
-                  g === null ? null : (
-                    <>
-                      <GraphBar center={entry} graph={g} depth={depth} onDepth={setDepth} />
-                      <KnowledgeGraph
-                        graph={g}
-                        center={entry}
-                        focus={focus !== null && g.nodes.includes(focus) ? focus : entry}
-                        onFocus={setFocus}
-                        onOpen={select}
-                        onEscape={goBackToTree}
-                      />
-                      <Legend />
-                    </>
-                  )
-                }
-              </LoadedBody>
+              {graph.kind === 'failed' && graph.reason === ERROR_REASONS.storeReadUnsupported ? (
+                <EmptyState>
+                  This project's knowledge store can't show a graph yet. The tree and entry detail
+                  still work.
+                </EmptyState>
+              ) : (
+                <LoadedBody loaded={graph} what="the graph">
+                  {(g) =>
+                    g === null ? null : (
+                      <>
+                        <GraphBar center={entry} graph={g} depth={depth} onDepth={setDepth} />
+                        <KnowledgeGraph
+                          graph={g}
+                          center={entry}
+                          focus={focus !== null && g.nodes.includes(focus) ? focus : entry}
+                          onFocus={setFocus}
+                          onOpen={select}
+                          onEscape={goBackToTree}
+                        />
+                        <Legend />
+                      </>
+                    )
+                  }
+                </LoadedBody>
+              )}
             </section>
             <section className={styles.detail} aria-label="Entry detail">
               <LoadedBody loaded={detail} what="the entry">
