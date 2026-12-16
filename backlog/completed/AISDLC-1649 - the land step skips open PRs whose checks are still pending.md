@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1649
 title: "fix(hierarchy): the land step skips open PRs whose checks are still pending, so a tick stays under the host's 30-second run limit"
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-16'
 labels:
@@ -24,10 +24,10 @@ Not a throttle against a dependency limit: nothing is spaced, capped or delayed.
 
 ## Acceptance Criteria
 
-- [ ] #1 `land-eligible.test.ts`: a PR with a CheckRun `IN_PROGRESS` or `QUEUED`, or a StatusContext `PENDING`, is not passed to `deps.land` and is listed in the report's pending set.
-- [ ] #2 A PR whose rollup is all complete (success or failure) is passed to `deps.land` as before; a PR with an empty or missing rollup is too.
-- [ ] #3 The armed-head, authority-hold and refusal-cache behaviour is unchanged (existing tests pass unmodified).
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `land-eligible.test.ts`: a PR with a CheckRun `IN_PROGRESS` or `QUEUED`, or a StatusContext `PENDING`, is not passed to `deps.land` and is listed in the report's pending set.
+- [x] #2 A PR whose rollup is all complete (success or failure) is passed to `deps.land` as before; a PR with an empty or missing rollup is too.
+- [x] #3 The armed-head, authority-hold and refusal-cache behaviour is unchanged (existing tests pass unmodified).
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -35,3 +35,33 @@ Not a throttle against a dependency limit: nothing is spaced, capped or delayed.
 - **Evidence.** `.ai-sdlc/dispatch/tick-log.jsonl` 2026-12-16 17:42:37Z (30192 ms, landEligible 16809) and 17:44:54Z (30082 ms, landEligible 14050); escalation `.ai-sdlc/dispatch/escalations/TICK-1797443107417.json`.
 - **Records.** AISDLC-894 (tick lands eligible PRs), AISDLC-1189, AISDLC-1380 (fingerprint excludes webhook events), AISDLC-1479 and AISDLC-1577 (tick failure reporting), AISDLC-1644 (board backup taken off the tick).
 - **Operator, 2026-12-16:** approved this title.
+
+## Final Summary
+
+## Summary
+
+The land step now skips open PRs that have a check still pending and lists them in `LandReport.pendingChecks`, so tick time no longer grows with PRs that are mid-CI. Draft PR #3714 is open.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/land-eligible.ts
+- pipeline-cli/src/hierarchy/land-eligible.test.ts
+
+## Design decisions
+
+1. The skip applies in both merge and arm mode, as the task specifies. The task's premise that a pending PR would be refused holds only for merge mode. In arm mode, runMergeIfEligible does not evaluate checks, so repos with auto-merge now arm only after checks complete, and a check that never completes keeps that PR unarmed. If early arming should stay, limit the skip to `mode === 'merge'`. This is also stated in the PR body.
+2. /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1649/backlog/tasks/AISDLC-1649 - the land step skips open PRs whose checks are still pending.md has an uncommitted status change (To Do to In Progress) that was already in the worktree. I did not stage it and left it for finalize.
+3. The commit scope is pipeline-cli because commitlint rejects `hierarchy`. The Co-Authored-By line follows CLAUDE.md and the task template.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy send: no delivery path from this CLI to 'uds:/tmp/cc-socks/7550.sock' (live socket uds:/tmp/cc-socks/custom.sock): the harness publishes no soc...)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
