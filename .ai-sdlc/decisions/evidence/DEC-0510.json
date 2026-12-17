@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0510",
+  "draftSha256": "503f0496c44d4299c3a0618642f347b82c91c9381149111678e6f48e65dd344c",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-16T20:30:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "40 CodeQL alerts are open, 9 of them high severity (none critical)",
+      "status": "checked",
+      "source": {
+        "command": "gh api \"repos/ai-sdlc-framework/ai-sdlc/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100\" --paginate, count by rule.security_severity_level",
+        "output": "total 40; high 9 (error/high 3, warning/high 6); medium 31",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Exactly 5 open alerts were created 2026-12-13..12-15: 3x js/bad-tag-filter in desktop-app/scripts/gallery-export.test.ts (12-13), 1x js/bad-tag-filter in pipeline-cli/src/backlog/index.ts (12-14), 1x js/weak-cryptographic-algorithm in pipeline-cli/src/hierarchy/webhook-forwarder.ts (12-15)",
+      "status": "checked",
+      "source": {
+        "command": "same alerts API, filter created_at >= 2026-12-13",
+        "output": "2026-12-15T02:38:00Z js/weak-cryptographic-algorithm webhook-forwarder.ts; 2026-12-14T22:25:30Z js/bad-tag-filter backlog/index.ts; 3x 2026-12-13T21:50:08Z js/bad-tag-filter gallery-export.test.ts",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "js/weak-cryptographic-algorithm in pipeline-cli/src/hierarchy/webhook-forwarder.ts is an open alert created 2026-12-15",
+      "status": "checked",
+      "source": {
+        "command": "same alerts API",
+        "output": "2026-12-15T02:38:00Z js/weak-cryptographic-algorithm pipeline-cli/src/hierarchy/webhook-forwarder.ts high",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "js/second-order-command-line-injection in pipeline-cli/src/cli/file.ts was created 2026-11-30, not in the 5 raised 12-13..12-15; the revised draft no longer cites it",
+      "status": "checked",
+      "source": {
+        "command": "same alerts API",
+        "output": "2026-11-30T23:09:15Z js/second-order-command-line-injection pipeline-cli/src/cli/file.ts (2 instances)",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "DEC-0250 is operator-answered \"full\" at 2026-10-15T22:46:21Z; moves CodeQL PR scanning to main+weekly because per-PR workflow fan-out exhausted the Actions token bucket",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0250"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "codeql.yml has no pull_request trigger, only push to main and a weekly schedule (AISDLC-934, DEC-0250)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/codeql.yml",
+        "line": 4,
+        "quote": "# AISDLC-934 (DEC-0250): no pull_request trigger. Every push to main and a weekly\n# schedule scan all four languages; a pull request starts no CodeQL run, which"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "codeql.yml scans four languages in a matrix",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/codeql.yml",
+        "line": 29,
+        "quote": "        language: [actions, go, javascript-typescript, python]"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "AISDLC-727 is the one-CI-run-per-PR rule; merge gate is ai-sdlc/pr-ready",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 27,
+        "quote": "- One CI run per PR (AISDLC-727): `ai-sdlc-gate.yml`; merge gate is the rollup `ai-sdlc/pr-ready`"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "AISDLC-727 task title",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/aisdlc-727 - ci runs once per pull request retire the duplicate workflow on prs and the auto-rebase cascade.md",
+        "line": 4,
+        "quote": "title: >-\n  CI runs once per pull request: retire the duplicate workflow on PRs and the\n  auto-rebase cascade"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Successful push-to-main CodeQL runs take 4.5-7 minutes wall clock (last 12 successes 12-16: 274-418 s)",
+      "status": "checked",
+      "source": {
+        "command": "gh run list --workflow codeql.yml --limit 40 --json databaseId,createdAt,updatedAt,startedAt,conclusion",
+        "output": "success wall seconds: 386,289,330,315,281,351,329,320,418,287,274,327",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Per-job timing of successful runs: javascript-typescript is the long pole at 5-7 min (287 s and 402 s in two runs), go about 2 min, python about 1 min, actions under 1 min; jobs run in parallel",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/{49859172735,49703206421}/jobs",
+        "output": "49891483136: go 128s, actions 53s, JS/TS 287s, python 61s; 49859172735: python 63s, actions 51s, go 124s, JS/TS 402s",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "codeql.yml",
+      "status": "checked",
+      "what": "existing CodeQL workflow",
+      "exists": {
+        "path": ".github/workflows/codeql.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "ai-sdlc-gate.yml",
+      "status": "checked",
+      "what": "where the CodeQL job would be added",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "AISDLC-727 task",
+      "status": "checked",
+      "what": "one-run-per-PR reference",
+      "exists": {
+        "path": "backlog/completed/aisdlc-727 - ci runs once per pull request retire the duplicate workflow on prs and the auto-rebase cascade.md"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Scorecard alert 128 (SASTID) is open: score 7, 0 commits out of 30 checked with a SAST tool",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/code-scanning/alerts/128",
+        "output": "state open, tool Scorecard, rule SASTID, message 'score is 7: SAST tool detected but not run on all commits: Warn: 0 commits out of 30 are checked with a SAST tool'",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "39 of the 40 open CodeQL alerts were created after DEC-0250 (2026-10-15); the one older alert is 176 (2026-08-14)",
+      "status": "checked",
+      "source": {
+        "command": "alerts API, filter tool CodeQL, created_at < 2026-10-15T22:46",
+        "output": "only alert 176 js/second-order-command-line-injection 2026-08-14",
+        "ranAt": "2026-12-16T20:30:00.000Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "codeql.test.mjs asserts codeql.yml has no pull_request or pull_request_target trigger; gate permissions default to contents: read",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/__tests__/codeql.test.mjs",
+        "line": 31,
+        "quote": "    assert.equal(on.pull_request, undefined);"
+      }
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "One CodeQL job inside the gate keeps one workflow run per PR (AISDLC-727), but adds Actions jobs and API calls per push, the load DEC-0250 cited",
+      "status": "checked",
+      "restsOn": [
+        "f5",
+        "f8"
+      ],
+      "falsifiedBy": "a PR-time CodeQL job in the gate brings back token-bucket rate-limit failures during a drain"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "New merges keep creating alerts, so triage alone will not catch up",
+      "status": "checked",
+      "restsOn": [
+        "f1",
+        "f2"
+      ],
+      "falsifiedBy": "alert creation falls to near zero after the 40 are triaged"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A CodeQL job in the gate adds at most about 10 minutes to pr-ready: push-to-main runs finish in 4.5-7 minutes, JS/TS the long pole, and it runs parallel to other gate jobs. Not verified: Scorecard counting a gate-hosted CodeQL job, and fork PR token limits",
+      "status": "checked",
+      "restsOn": [
+        "f7",
+        "f10",
+        "f11",
+        "f14"
+      ],
+      "falsifiedBy": "a trial PR-time CodeQL job takes more than about 10 minutes, queues behind other gate jobs, or Scorecard SAST stays 0 of 30 afterward"
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "ref": "aisdlc-1633-pacer-early-window-recorded",
-  "draftSha256": "1af66a94b49fe343d6a20395fc4a34bc5beb57e4e7383bd7f94f057c7da2a7d4",
+  "ref": "DEC-0520",
+  "draftSha256": "f0ecd6099b8b2ee9b1c93065debed896d23f8c3eda280bce45690bf406ea4026",
   "researchedBy": "general-purpose (sonnet)",
-  "researchedAt": "2026-12-15T21:47:44.000Z",
+  "researchedAt": "2026-12-16T19:30:00.000Z",
   "entries": [
     {
       "id": "f1",
@@ -95,23 +95,23 @@
     },
     {
       "id": "f9",
-      "claim": "cli-hierarchy resume --budget calls overrideBudget",
+      "claim": "cli-hierarchy resume --budget calls overrideBudget (moved from hierarchy.ts:1536)",
       "kind": "fact",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 1528,
+        "line": 1583,
         "quote": "overrideBudget(deps.boardDir, by, deps.now().toISOString());"
       }
     },
     {
       "id": "f10",
-      "claim": "status exempts an overridden window from the pacer (paces filter on override)",
+      "claim": "status exempts an overridden window from the pacer (override is per window via sameWindow)",
       "kind": "fact",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/hierarchy/budget.ts",
-        "line": 390,
+        "line": 392,
         "quote": ".filter((p): p is WindowPace => p !== undefined && !sameWindow(ov[p.name], p.resetsAt));"
       }
     },
@@ -145,18 +145,18 @@
       "source": {
         "command": "python3 -c \"print(0.1*7*24)\"",
         "output": "16.8",
-        "ranAt": "2026-12-15T21:47:44.000Z"
+        "ranAt": "2026-12-16T19:30:00.000Z"
       }
     },
     {
       "id": "f14",
-      "claim": "2026-12-15 pacer hold began 19:33:03Z (by pacer, 7d 4% vs line, margin 2)",
+      "claim": "First pacer hold of the window began 19:33:03Z with 3% used vs line 0.3% (margin 2)",
       "kind": "fact",
       "status": "checked",
       "source": {
         "file": ".ai-sdlc/dispatch/hold-events.jsonl",
-        "line": 1098,
-        "quote": "\"since\":\"2026-12-15T19:33:03.394Z\",\"by\":\"pacer\""
+        "line": 1075,
+        "quote": "budget: sevenDay 3% is 2.7 points above the line 0.3% (margin 2)"
       }
     },
     {
@@ -193,33 +193,92 @@
       }
     },
     {
-      "id": "f18",
-      "claim": "5-hour window was behind its line by ~22 points (33% vs line 55.6%, behind 22.6) while 7-day 4% vs 1.7%",
+      "id": "f20",
+      "claim": "Last hold event (still held, only sevenDay over margin, so 5-hour window within its margin): 4% vs line 1.6%",
       "kind": "fact",
       "status": "checked",
       "source": {
-        "command": "node pipeline-cli/bin/cli-hierarchy.mjs status --board-dir .ai-sdlc/dispatch | grep BUDGET",
-        "output": "BUDGET 7d 4% (line 1.7%, ahead 2.3 points); 5h 33% (line 55.6%, behind 22.6 points), projected 100% at 2026-12-18T15:51:54.160Z (resets 2026-12-22T19:00:00.055904+00:00) [override active]; FLOOR none",
-        "ranAt": "2026-12-15T21:47:44.000Z"
+        "file": ".ai-sdlc/dispatch/hold-events.jsonl",
+        "line": 1098,
+        "quote": "\"reason\":\"budget: sevenDay 4% is 2.4 points above the line 1.6% (margin 2)\""
       }
     },
     {
-      "id": "f19",
-      "claim": "No open backlog task or decision mentions the pacer or an early-window pacer fix",
+      "id": "f21",
+      "claim": "The override is keyed to the 2026-12-22T19:00Z 7-day reset, so it covers only that window",
       "kind": "fact",
       "status": "checked",
       "source": {
-        "command": "grep -rli \"pacer\\|marginPoints\" backlog/tasks .ai-sdlc/decisions; git grep -il pacer origin/main -- backlog/tasks .ai-sdlc/decisions; git log origin/main -i --grep=pacer --oneline | head -3",
-        "output": "(no matches in backlog/tasks or .ai-sdlc/decisions; only completed history: AISDLC-1072, 1076, 1184, 1319, 1417)",
-        "ranAt": "2026-12-15T21:47:44.000Z"
+        "file": ".ai-sdlc/dispatch/budget-override.json",
+        "line": 2,
+        "quote": "\"sevenDay\": \"2026-12-22T19:00:00.055904+00:00\""
+      }
+    },
+    {
+      "id": "f22",
+      "claim": "pacerAllowance returns unlimited when the budget is overridden",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 43,
+        "quote": "if (!budget || budget.overridden) return Number.POSITIVE_INFINITY;"
+      }
+    },
+    {
+      "id": "f23",
+      "claim": "AISDLC-1633 is still blocked on DEC-0517 (To Do, not dispatchable)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1633 - Budget pacer does not hold the drain in the first hours after a weekly reset.md",
+        "line": 23,
+        "quote": "**Blocked on DEC-0517 (operator, class c: loosens a spending control).**"
+      }
+    },
+    {
+      "id": "f24",
+      "claim": "Linear line at 21:41Z on 2026-12-15 (2.683h after the 19:00Z reset) is 1.6%",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"print(round((21+41/60-19)/168*100,2))\"",
+        "output": "1.6",
+        "ranAt": "2026-12-16T19:30:00.000Z"
+      }
+    },
+    {
+      "id": "f25",
+      "claim": "Current budget state: 7d 22% vs line 18.6%, override active; next reset 2026-12-22T19:00Z",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-hierarchy.mjs orient --role planner --board-dir .ai-sdlc/dispatch | grep BUDGET",
+        "output": "BUDGET 7d 22% (line 18.6%, ahead 3.4 points); 5h 5% (line 16.9%, behind 11.9 points), projected 100% at 2026-12-23T02:29:49.948Z (resets 2026-12-22T19:00:00+00:00) [override active]; FLOOR none",
+        "ranAt": "2026-12-16T19:30:00.000Z"
+      }
+    },
+    {
+      "id": "f26",
+      "claim": "Option a with default margin 2: holds above 12% during the first ~17h (floor 10 + margin 2)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"print(10+2)\"",
+        "output": "12",
+        "ranAt": "2026-12-16T19:30:00.000Z"
       }
     },
     {
       "id": "a1",
-      "claim": "The hold was observed at executor cap 0 limited by pacer allowance at ~21:30Z (live state is now overridden, so the cap-0 line cannot be re-read); it follows from the pacer condition ahead 2.4 > margin 2",
+      "claim": "The hold at ~21:40Z had executor cap 0 limited by pacer allowance (live state is overridden, cap-0 line cannot be re-read); it follows from ahead 2.4 > margin 2",
       "kind": "assumption",
       "status": "checked",
-      "restsOn": ["f11", "f12", "f15"],
+      "restsOn": [
+        "f11",
+        "f12",
+        "f20"
+      ],
       "falsifiedBy": "a tick-log or status capture from 19:33 to 21:45Z showing a nonzero cap or a different limiter"
     }
   ]
