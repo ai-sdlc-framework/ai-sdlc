@@ -8,7 +8,7 @@ labels:
   - desktop-app
   - rfc-0066
 priority: high
-dependencies: [AISDLC-1648, AISDLC-1650]
+dependencies: [AISDLC-1648]
 references:
   - desktop-app/src/views/TerminalPane.tsx
   - desktop-app/src/views/TerminalPane.test.tsx
@@ -33,5 +33,5 @@ references:
 ## Context
 
 - **Knowledge store.** `cli-context query "terminal attach persistent window"` returned no entries on 2026-12-16.
-- **Operator, 2026-12-16:** the report quoted above; approved this title.
-- **Records.** AISDLC-1648 (click refocuses the terminal, focus border), AISDLC-1632 (Splitter), AISDLC-1566, AISDLC-1630. Runs after AISDLC-1648 and AISDLC-1650, which change the same files; reproduce on top of them.
+- **Operator, 2026-12-16:** the report quoted above; approved this title. Later the same day, after AISDLC-1648 landed: "the white border has landed but the focus still isn't working. I'm not able to click into the pane and start typing after I attach the tmux pane". So AISDLC-1648's click-to-refocus did not fix it; reproduce on main with 1648 in.
+- **Records.** AISDLC-1648 (click refocuses the terminal, focus border), AISDLC-1632 (Splitter), AISDLC-1566, AISDLC-1630. Runs after AISDLC-1648 (landed) and before AISDLC-1650, which waits for this task because they change the same files; the operator asked for this one first.
