@@ -126,6 +126,29 @@ describe('AISDLC-1326 plugin-root preamble', () => {
   });
 });
 
+describe('AISDLC-1646 reuse-worktree callers', () => {
+  it('resolve the pipeline-cli bin in the same shell block and stop when that fails', () => {
+    for (const name of ['rebase.md', 'resolve-conflicts.md']) {
+      const body = readFileSync(join(DIR, name), 'utf8');
+      const block = [...body.matchAll(/^```bash\n([\s\S]*?)^```/gm)]
+        .map((m) => m[1])
+        .find((b) => b.includes('reuse-worktree "'));
+      const plugin = tmp();
+      mkdirSync(join(plugin, 'scripts'));
+      writeFileSync(join(plugin, 'scripts/resolve-pipeline-cli.sh'), 'exit 1\n');
+      const snippet = block.slice(block.indexOf('# >>> plugin-root preamble'));
+      const r = spawnSync('bash', ['-c', snippet], {
+        cwd: tmp(),
+        env: { PATH: process.env.PATH, HOME: tmp(), CLAUDE_PLUGIN_DIR: plugin },
+        encoding: 'utf8',
+      });
+      assert.equal(r.status, 1, name);
+      assert.match(r.stderr, /pipeline-cli not found/, name);
+      assert.doesNotMatch(block, /:-pipeline-cli\/bin/, name);
+    }
+  });
+});
+
 describe('AISDLC-1367 plugin root through substituted text', () => {
   const AGENTS = join(DIR, '..', 'agents');
   const agentFiles = readdirSync(AGENTS)
