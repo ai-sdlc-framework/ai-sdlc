@@ -421,6 +421,22 @@ describe('Step 11 — composeBody', () => {
     expect(body).toMatch(/⚠ This PR exceeded the auto-iteration cap/);
   });
 
+  it('reports unresolved acceptance criteria numbers in the warning', () => {
+    const body = composeBody({
+      taskId: 'AISDLC-1',
+      workDir: tmp,
+      worktreePath: tmp,
+      branch: 'b',
+      task,
+      developerReturn: dev,
+      verdict: approved,
+      needsHumanAttention: true,
+      outstandingAcceptanceCriteria: [1, 3],
+    });
+    expect(body).toContain('unresolved acceptance criteria (#1, #3)');
+    expect(body).toContain('not marked Done');
+  });
+
   // AISDLC-393 — GH-issue path: body opens with `Closes #N` (auto-closes
   // the issue on merge) and the footer's `References <taskId>` line is
   // replaced with `Closes #N`.
