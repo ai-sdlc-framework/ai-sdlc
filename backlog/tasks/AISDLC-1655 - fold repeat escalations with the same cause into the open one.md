@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1655
 title: 'fix(hierarchy): fold repeat escalations with the same cause into the open one'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17'
 labels:
