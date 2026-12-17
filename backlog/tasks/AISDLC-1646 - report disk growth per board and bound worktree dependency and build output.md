@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1646
 title: Report disk growth per board and bound worktree dependency and build output
-status: To Do
+status: In Progress
 priority: medium
 created_date: '2026-12-16 17:00'
 updated_date: '2026-12-16 17:00'
