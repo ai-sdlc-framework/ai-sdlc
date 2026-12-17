@@ -18,6 +18,7 @@
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Runner } from '../runtime/exec.js';
+import { resolveImportMethod, type ImportMethod } from './pnpm-import.js';
 
 /** Filesystem reads the check needs; injectable so tests need no real hooks. */
 export interface HooksCheckFs {
@@ -56,6 +57,38 @@ export interface EnsureWorktreeHooksOptions {
   fs?: HooksCheckFs;
   /** Active Node version for the engine message. Default `process.version`. */
   activeNodeVersion?: string;
+  /** `package-import-method` of the install; defaults to {@link resolveImportMethod}. */
+  importMethod?: (worktreePath: string) => ImportMethod;
+}
+
+/**
+ * AISDLC-1646: a kept worktree may have had `node_modules` swept. Reinstall it
+ * from the lockfile; returns whether an install ran.
+ * @throws when the install fails.
+ */
+export async function restoreWorktreeDependencies(
+  runner: Runner,
+  worktreePath: string,
+  importMethod: (worktreePath: string) => ImportMethod = resolveImportMethod,
+): Promise<boolean> {
+  if (
+    existsSync(join(worktreePath, 'node_modules')) ||
+    !existsSync(join(worktreePath, 'pnpm-lock.yaml'))
+  ) {
+    return false;
+  }
+  const r = await runner('pnpm', ['install', '--frozen-lockfile'], {
+    cwd: worktreePath,
+    timeout: INSTALL_TIMEOUT_MS,
+    allowFailure: true,
+    env: { npm_config_package_import_method: importMethod(worktreePath) },
+  });
+  if (r.code !== 0) {
+    throw new Error(
+      `\`pnpm install --frozen-lockfile\` failed in ${worktreePath}:\n${tail(`${r.stdout}\n${r.stderr}`)}`,
+    );
+  }
+  return true;
 }
 
 export interface EnsureWorktreeHooksResult {
@@ -181,6 +214,10 @@ export async function ensureWorktreeHooks(
       cwd: worktreePath,
       timeout: INSTALL_TIMEOUT_MS,
       allowFailure: true,
+      // AISDLC-1646: never `auto`, which can fall back to full copies silently.
+      env: {
+        npm_config_package_import_method: (opts.importMethod ?? resolveImportMethod)(worktreePath),
+      },
     });
     hooksDir = await resolveHooksDir(runner, worktreePath);
     if (hooksDir !== null && hasPrePush(hooksDir, fs)) {

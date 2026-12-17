@@ -83,6 +83,12 @@ import {
   registryFilePath,
   serviceStateFilePath,
 } from '@ai-sdlc/pipeline-cli/control-registry';
+import {
+  collectDiskReport,
+  describeMetric,
+  isCrossed,
+  type DiskReport,
+} from '@ai-sdlc/pipeline-cli/disk-report';
 import { watchdogLabel, watchdogPlistPath } from '@ai-sdlc/pipeline-cli/watchdog-job';
 import { now as clockNow } from '../../clock.js';
 import {
@@ -4033,6 +4039,66 @@ export function checkMemoryDirectory(ctx: DoctorRunContext): DoctorCheckResult {
 
 // ── Registry ──────────────────────────────────────────────────────────────
 
+// ── Check: disk growth per board and per machine (AISDLC-1646) ──────────
+
+const diskReports = new WeakMap<DoctorRunContext, DiskReport>();
+
+/** One walk per doctor run, shared by the board and the machine section. */
+function diskReportFor(ctx: DoctorRunContext): DiskReport {
+  let report = diskReports.get(ctx);
+  if (!report) {
+    const ps = ctx.adapters.runCommand('ps', ['-axo', 'pid=,command=']);
+    report = collectDiskReport({
+      repoRoot: ctx.projectDir,
+      boardDir: join(ctx.projectDir, '.ai-sdlc', 'dispatch'),
+      home: ctx.adapters.homeDir(),
+      psOutput: ps.exitCode === 0 ? ps.stdout : '',
+      now: clockNow(),
+    });
+    diskReports.set(ctx, report);
+  }
+  return report;
+}
+
+function diskResults(ctx: DoctorRunContext, scope: 'board' | 'machine'): DoctorCheckResult[] {
+  const id = `disk-${scope}`;
+  const report = diskReportFor(ctx);
+  const floor = report.partial ? ' (walk timed out: sizes are lower bounds)' : '';
+  return report.metrics
+    .filter((m) => m.scope === scope)
+    .map((m) => ({
+      id,
+      severity: isCrossed(m) ? 'warn' : 'pass',
+      title: `${describeMetric(m)}${floor}`,
+      anonymizableEvidence: { metric: m.key, value: m.value, limit: m.limit },
+    }));
+}
+
+export function checkDiskBoard(ctx: DoctorRunContext): DoctorCheckResult[] {
+  return diskResults(ctx, 'board');
+}
+
+export function checkDiskMachine(ctx: DoctorRunContext): DoctorCheckResult[] {
+  const report = diskReportFor(ctx);
+  const results = diskResults(ctx, 'machine');
+  for (const p of report.oldProcesses) {
+    results.push({
+      id: 'disk-machine',
+      severity: 'warn',
+      title: `pid ${p.pid} runs plugin ${p.version}, older than the installed ${p.installed}, from ${p.path}`,
+      remediation: `Run \`${p.restart}\`.`,
+    });
+  }
+  if (report.prunableVersions.length > 0) {
+    results.push({
+      id: 'disk-machine',
+      severity: 'pass',
+      title: `safe to prune (no install names them, no process runs them): ${report.prunableVersions.join(', ')}`,
+    });
+  }
+  return results;
+}
+
 /**
  * The check registry. See the module docstring for the extension
  * contract. Order here is also render order.
@@ -4348,6 +4414,18 @@ export const DOCTOR_CHECKS: DoctorCheck[] = [
     description:
       'A project with .claude/memory sets autoMemoryDirectory so sessions write there (AISDLC-1395).',
     run: checkMemoryDirectory,
+  },
+  {
+    id: 'disk-board',
+    description:
+      'Disk held by this board: worktrees, logs, backups and pipeline builds, each against a limit (AISDLC-1646).',
+    run: checkDiskBoard,
+  },
+  {
+    id: 'disk-machine',
+    description:
+      'Disk held by this machine: plugin cache versions, usage ledger and processes on an old plugin version (AISDLC-1646).',
+    run: checkDiskMachine,
   },
 ];
 

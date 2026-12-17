@@ -323,6 +323,8 @@ import {
 } from '../hierarchy/tick-failures.js';
 import { runParentUpkeep, type ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
 import { sweepDue, sweepMergedWorktrees } from '../steps/00-sweep.js';
+import { prepareWorktreeForReuse } from '../steps/worktree-reuse.js';
+import { refreshDiskReport } from '../hierarchy/disk-report.js';
 import {
   dispatchTriageIfDue,
   gitignoreFixTask,
@@ -998,6 +1000,7 @@ export async function runHierarchyCli(
       forcePushMode: lease.forcePushMode,
       protectedBranches: lease.protectedBranches,
       ownWorktree: lease.ownWorktree,
+      prepareWorktree: (worktree, id) => prepareWorktreeForReuse(defaultRunner, worktree, id),
       requeue: (id) =>
         requeueFailed(deps.boardDir, id, retryLimit === undefined ? {} : { retryLimit }),
       emit,
@@ -2135,6 +2138,20 @@ export async function runHierarchyCli(
                     skipSweep,
                     // AISDLC-1645: a sweep that kept worktrees may dispatch one triage run.
                     onSwept: (kept) => {
+                      // AISDLC-1646: hourly disk figures for the watchdog's disk-growth row.
+                      try {
+                        refreshDiskReport({
+                          repoRoot,
+                          boardDir: deps.boardDir,
+                          home: deps.env.HOME || os.homedir(),
+                          now: deps.now(),
+                          ps: () =>
+                            deps.run('ps', ['-axo', 'pid=,command='], { cwd: repoRoot })?.stdout ??
+                            '',
+                        });
+                      } catch (err) {
+                        timer.note(`disk report not refreshed: ${(err as Error).message}`);
+                      }
                       dispatchTriageIfDue({
                         boardDir: deps.boardDir,
                         repoRoot,

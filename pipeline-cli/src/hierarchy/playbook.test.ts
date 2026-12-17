@@ -136,6 +136,29 @@ describe('classifyFailure', () => {
 });
 
 describe('mechanical conflict shape: rebase and lease push', () => {
+  it('prepares the kept worktree before any git write (AISDLC-1646)', async () => {
+    const seen: string[] = [];
+    await runPlaybook(
+      verdict(),
+      deps({
+        prepareWorktree: async (worktree, taskId) => {
+          seen.push(`${path.basename(worktree)} ${taskId} ${calls.map((c) => c.args[0]).join()}`);
+        },
+      }),
+    );
+    expect(seen).toEqual(['aisdlc-9 AISDLC-9 branch']);
+  });
+
+  it('escalates when the worktree cannot be prepared (AISDLC-1646)', async () => {
+    const outcome = await runPlaybook(
+      verdict(),
+      deps({ prepareWorktree: () => Promise.reject(new Error('install failed')) }),
+    );
+    expect(outcome.result).toBe('escalated');
+    expect(outcome.reason).toContain('preparing the worktree failed: install failed');
+    expect(calls.some((c) => c.args[0] === 'push')).toBe(false);
+  });
+
   it('rebases onto origin/main and lease-pushes to the task branch only', async () => {
     const outcome = await runPlaybook(verdict(), deps());
     expect(outcome).toMatchObject({ action: 'rebase-push', result: 'done', branch: BRANCH });

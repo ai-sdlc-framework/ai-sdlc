@@ -242,6 +242,54 @@ export function ensureGitignore(projectDir: string, dryRun: boolean, prefix: str
   console.log(`${prefix}  ${dryRun ? 'Would update' : 'updated'} .gitignore`);
 }
 
+const VSCODE_EXCLUDE_KEYS = ['files.watcherExclude', 'search.exclude', 'files.exclude'] as const;
+const VSCODE_EXCLUDE_GLOBS = ['**/.worktrees/**', '**/node_modules/**'] as const;
+
+/**
+ * Exclude `.worktrees` and `node_modules` from the VS Code watcher, search and
+ * file tree (AISDLC-1646). Adds only missing globs; a settings file that is not
+ * plain JSON (comments, trailing commas) is left alone and named.
+ */
+export function ensureVscodeExcludes(
+  projectDir: string,
+  dryRun: boolean,
+  prefix: string = '',
+): void {
+  const path = join(projectDir, '.vscode', 'settings.json');
+  let settings: Record<string, unknown> = {};
+  if (existsSync(path)) {
+    try {
+      const parsed = JSON.parse(String(readFileSync(path, 'utf-8'))) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+      settings = parsed as Record<string, unknown>;
+    } catch {
+      console.log(
+        `${prefix}  skip .vscode/settings.json (not plain JSON): add ${VSCODE_EXCLUDE_GLOBS.join(' and ')} to ${VSCODE_EXCLUDE_KEYS.join(', ')}`,
+      );
+      return;
+    }
+  }
+  let changed = false;
+  for (const key of VSCODE_EXCLUDE_KEYS) {
+    const current = { ...((settings[key] as Record<string, unknown> | undefined) ?? {}) };
+    for (const glob of VSCODE_EXCLUDE_GLOBS) {
+      // A glob the adopter set, `false` included, is theirs.
+      if (glob in current) continue;
+      current[glob] = true;
+      changed = true;
+    }
+    settings[key] = current;
+  }
+  if (!changed) return;
+  if (dryRun) {
+    console.log(`${prefix}  Would update .vscode/settings.json`);
+    return;
+  }
+  mkdirSync(join(projectDir, '.vscode'), { recursive: true });
+  writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf-8');
+  console.log(`${prefix}  updated .vscode/settings.json`);
+}
+
 /**
  * Initialize a single project directory with AI-SDLC config files. `pipeline.yaml`
  * and `agent-role.yaml` are not written here: they come from the config manifest
@@ -276,6 +324,7 @@ function initProject(
       console.log(`${prefix}  ${f.name}`);
     }
     ensureGitignore(projectDir, true, prefix);
+    ensureVscodeExcludes(projectDir, true, prefix);
     return;
   }
 
@@ -294,6 +343,7 @@ function initProject(
   }
 
   ensureGitignore(projectDir, false, prefix);
+  ensureVscodeExcludes(projectDir, false, prefix);
 }
 
 /**
@@ -629,6 +679,7 @@ export const initCommand = new Command('init')
       console.log(`Extending AI-SDLC config with --add ${flags.add}:`);
       console.log('');
       ensureGitignore(projectDir, dryRun);
+      ensureVscodeExcludes(projectDir, dryRun);
       const result = await applyFeatureSelection(projectDir, selection, flags, adapters);
       renderNextSteps(selection, result, adapters, projectDir);
       // Reviewer feedback (round 2, suggestion #5): when the operator
