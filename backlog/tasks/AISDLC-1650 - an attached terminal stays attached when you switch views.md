@@ -8,7 +8,7 @@ labels:
   - desktop-app
   - rfc-0066
 priority: high
-dependencies: [AISDLC-1648]
+dependencies: [AISDLC-1648, AISDLC-1651]
 references:
   - desktop-app/src/App.tsx
   - desktop-app/src/views/ControlViews.tsx
