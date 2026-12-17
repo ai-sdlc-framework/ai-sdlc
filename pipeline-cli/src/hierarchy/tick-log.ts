@@ -43,6 +43,11 @@ function append(boardDir: string, line: TickLogLine): void {
   }
 }
 
+/** One upkeep line from code that holds no tick timer. */
+export function appendUpkeepNote(boardDir: string, msg: string, startedAt: Date): void {
+  append(boardDir, { event: 'upkeep', startedAt: startedAt.toISOString(), msg });
+}
+
 /** The last `tick` or `aborted` line of the log, or undefined. */
 export function lastTickLine(boardDir: string): TickLogLine | undefined {
   let text: string;

@@ -106,7 +106,8 @@ import process from 'node:process';
 import { promoteExpiredDecisions } from '../decisions/escalation-chain.js';
 import { isDecisionCatalogEnabled } from '../decisions/feature-flag.js';
 import { notifyChannel, runDigestProducer } from '../decisions/digest-delivery.js';
-import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
+import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog, retryDecisionSync } from '../hierarchy/decision-sync.js';
 import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
 import {
   archiveFailedVerdict,
@@ -2041,7 +2042,8 @@ export async function runHierarchyCli(
                   artifactsDir: resolveArtifactsDir(repoRoot),
                   emit: (event) => emit(event as HierarchyEvent),
                   nextId: () => nextDecisionIdDurable({ workDir: repoRoot }),
-                  persist: () => persistDecisionLog({ workDir: repoRoot }),
+                  persist: () =>
+                    persistBoardDecisionLog({ workDir: repoRoot, boardDir: deps.boardDir }),
                 });
               }),
             // AISDLC-1446 (RFC-0049 OQ-9): deliver the digest of questions settled without the operator.
@@ -2117,6 +2119,12 @@ export async function runHierarchyCli(
                       );
                     }
                   }
+                  // AISDLC-1653: before the upkeep, so a parent recovery cannot drop unpushed events.
+                  retryDecisionSync({
+                    workDir: repoRoot,
+                    boardDir: deps.boardDir,
+                    openBranches: open,
+                  });
                   return runParentUpkeep({
                     workDir: repoRoot,
                     runner: defaultRunner,
@@ -2203,7 +2211,9 @@ export async function runHierarchyCli(
               },
               notify: stallChannelNotifier(deps.boardDir, deps.run, deps.now),
               repair: makeWebhookRepair(deps),
-              ...(isDecisionCatalogEnabled() ? catalogWebhookEscalation(repoRoot) : {}),
+              ...(isDecisionCatalogEnabled()
+                ? catalogWebhookEscalation(repoRoot, deps.boardDir)
+                : {}),
             },
             ...(isDecisionCatalogEnabled()
               ? {
@@ -2270,7 +2280,11 @@ export async function runHierarchyCli(
                       send: extras.sendBrief ?? createTmuxBriefSender(deps.run),
                       emit,
                     }),
-                    { workDir: repoRoot, persist: () => persistDecisionLog({ workDir: repoRoot }) },
+                    {
+                      workDir: repoRoot,
+                      persist: () =>
+                        persistBoardDecisionLog({ workDir: repoRoot, boardDir: deps.boardDir }),
+                    },
                   )
                 : [],
             ...(reportEveryMs === undefined ? {} : { reportEveryMs }),

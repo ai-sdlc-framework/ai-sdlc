@@ -31,10 +31,10 @@ import {
 import { foldDecisionEvents, isClosedLifecycle } from '../decisions/projection.js';
 import {
   nextDecisionIdDurable,
-  persistDecisionLog,
   remoteScopedDecisionEvents,
   type DurableOpts,
 } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog } from '../hierarchy/decision-sync.js';
 import { readHold } from '../hierarchy/hold.js';
 import { classifyBlockedState, type FlowPr, type FlowReport } from './flow.js';
 import { classifyPr } from './pr-throughput.js';
@@ -498,7 +498,7 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
     });
   }
   if (result.opened.length + result.closed.length + result.duplicates.length > 0) {
-    persistDecisionLog({ workDir, runner, env });
+    persistBoardDecisionLog({ workDir, runner, env, boardDir: deps.boardDir });
   }
   checkAcknowledgements(deps, state, result);
   return finish(deps, state, result);

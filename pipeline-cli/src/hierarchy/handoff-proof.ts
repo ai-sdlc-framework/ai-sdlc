@@ -32,7 +32,8 @@ import {
   withEventLogLock,
 } from '../decisions/event-log.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
-import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
+import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog } from './decision-sync.js';
 import {
   handoffMarkerProblems,
   handoffPath,
@@ -320,7 +321,7 @@ export function escalateUnprovenRotation(
     );
     return decisionId;
   });
-  persistDecisionLog({ workDir });
+  persistBoardDecisionLog({ workDir });
   return id;
 }
 

@@ -28,10 +28,10 @@ import {
 import {
   defaultRunner,
   nextDecisionIdDurable,
-  persistDecisionLog,
   type DurableOpts,
   type GitRunner,
 } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog } from '../hierarchy/decision-sync.js';
 import {
   BLOCKED_STATES,
   readObservations,
@@ -333,7 +333,7 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   for (const [k, at] of Object.entries(state.fired)) {
     if (Date.parse(at) < cutoff) delete state.fired[k];
   }
-  persistDecisionLog(durable);
+  persistBoardDecisionLog({ ...durable, boardDir: deps.boardDir });
   writeState(deps.boardDir, state);
   return result;
 }

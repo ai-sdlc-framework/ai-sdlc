@@ -168,16 +168,37 @@ interface EventEntry {
   line: string;
 }
 
-/** Legacy ledger lines plus per-event files on a ref, as uniform entries. */
+/**
+ * Legacy ledger lines plus per-event files on a ref, as uniform entries. The files are read with one
+ * `cat-file --batch`: one `git show` each took about 15s per ref at 950 files, so the dispatch tick
+ * was stopped at its run limit before the sync pushed (AISDLC-1653).
+ */
 function entriesAtRef(ctx: Ctx, ref: string): EventEntry[] {
   const out: EventEntry[] = [];
   for (const line of showRef(ctx, ref)) out.push({ name: legacyEntryName(line), line });
-  const ls = ctx.run('git', ['ls-tree', '-r', '--name-only', ref, '--', ctx.eventsRel]);
-  if (ls.status === 0) {
-    for (const path of lines(ls.stdout)) {
-      const r = ctx.run('git', ['show', `${ref}:${path}`]);
-      if (r.status === 0) out.push({ name: basename(path), line: r.stdout.trim() });
-    }
+  const ls = ctx.run('git', ['ls-tree', '-r', ref, '--', ctx.eventsRel]);
+  if (ls.status !== 0) return out;
+  // `<mode> blob <sha>\t<path>`
+  const blobs = lines(ls.stdout).map((l) => {
+    const [meta = '', path = ''] = l.split('\t');
+    return { sha: meta.split(' ')[2] ?? '', name: basename(path) };
+  });
+  if (blobs.length === 0) return out;
+  const cat = ctx.run('git', ['cat-file', '--batch'], {
+    input: blobs.map((b) => b.sha).join('\n') + '\n',
+  });
+  const unreadable = (): Error => new Error(`could not read the event files of ${ref}`);
+  if (cat.status !== 0) throw unreadable();
+  // Each record is `<sha> blob <size>\n<content>\n`; the next header ends the content.
+  let at = 0;
+  for (const [i, b] of blobs.entries()) {
+    const header = cat.stdout.indexOf(`${b.sha} blob `, at);
+    const start = cat.stdout.indexOf('\n', header) + 1;
+    const next = blobs[i + 1];
+    const end = next ? cat.stdout.indexOf(`\n${next.sha} blob `, start) : cat.stdout.length;
+    if (header < 0 || start <= 0 || end < 0) throw unreadable();
+    out.push({ name: b.name, line: cat.stdout.slice(start, end).trim() });
+    at = end;
   }
   return out;
 }
@@ -602,38 +623,47 @@ export function persistDecisionLog(opts: DurableOpts): PersistResult {
       }
       const tree = ctx.run('git', ['write-tree'], { env });
       if (tree.status !== 0) throw new Error(`write-tree: ${tree.stderr.trim()}`);
-      const commit = ctx.run(
-        'git',
-        [
-          'commit-tree',
-          tree.stdout.trim(),
-          '-p',
-          'refs/remotes/origin/main',
-          '-m',
-          'chore(decisions): sync decision catalog event log (AISDLC-546)',
-        ],
-        { env },
-      );
-      if (commit.status !== 0) throw new Error(`commit-tree: ${commit.stderr.trim()}`);
-      const sha = commit.stdout.trim();
-
       const prev = ctx.run('git', ['rev-parse', '--verify', '--quiet', syncRef]);
-      const lease =
-        prev.status === 0
-          ? `--force-with-lease=refs/heads/${DECISIONS_SYNC_BRANCH}:${prev.stdout.trim()}`
-          : `--force-with-lease=refs/heads/${DECISIONS_SYNC_BRANCH}:`;
-      const push = ctx.run('git', [
-        'push',
-        '--no-verify',
-        '--quiet',
-        lease,
-        'origin',
-        `${sha}:refs/heads/${DECISIONS_SYNC_BRANCH}`,
-      ]);
-      if (push.status !== 0) throw new Error(`push: ${push.stderr.trim()}`);
+      const rev = (name: string): string => ctx.run('git', ['rev-parse', name]).stdout.trim();
+      // A retry with nothing new must not force-push an identical commit every tick.
+      const unchanged =
+        prev.status === 0 &&
+        rev(`${syncRef}^{tree}`) === tree.stdout.trim() &&
+        rev(`${syncRef}^`) === rev('refs/remotes/origin/main');
+      let sha = prev.stdout.trim();
+      if (!unchanged) {
+        const commit = ctx.run(
+          'git',
+          [
+            'commit-tree',
+            tree.stdout.trim(),
+            '-p',
+            'refs/remotes/origin/main',
+            '-m',
+            'chore(decisions): sync decision catalog event log (AISDLC-546)',
+          ],
+          { env },
+        );
+        if (commit.status !== 0) throw new Error(`commit-tree: ${commit.stderr.trim()}`);
+        sha = commit.stdout.trim();
 
-      const prUrl = openSyncPr(ctx, (opts.now ?? clockNow)(), warn);
-      return { persisted: true, commit: sha, ...(prUrl ? { prUrl } : {}) };
+        const lease =
+          prev.status === 0
+            ? `--force-with-lease=refs/heads/${DECISIONS_SYNC_BRANCH}:${prev.stdout.trim()}`
+            : `--force-with-lease=refs/heads/${DECISIONS_SYNC_BRANCH}:`;
+        const push = ctx.run('git', [
+          'push',
+          '--no-verify',
+          '--quiet',
+          lease,
+          'origin',
+          `${sha}:refs/heads/${DECISIONS_SYNC_BRANCH}`,
+        ]);
+        if (push.status !== 0) throw new Error(`push: ${push.stderr.trim()}`);
+      }
+
+      const pr = openSyncPr(ctx, (opts.now ?? clockNow)(), warn);
+      return { persisted: true, commit: sha, ...pr };
     } finally {
       rmSync(idx, { force: true });
     }
@@ -675,12 +705,42 @@ function writeSyncState(file: string | undefined, state: SyncPrState): void {
   writeFileSync(file, JSON.stringify(state) + '\n', 'utf8');
 }
 
+/** Why no sync pull request may be opened now: inside the gap, or at the daily ceiling. */
+function syncPrLimit(
+  ctx: Ctx,
+  now: Date,
+): { kind: 'gap' | 'ceiling'; reason: string; max: number } | undefined {
+  const limits = resolveSyncPrLimits(loadDecisionsConfig({ workDir: ctx.root }));
+  const state = readSyncState(syncStatePath(ctx));
+  const last = state.lastOpenedAt ? Date.parse(state.lastOpenedAt) : Number.NaN;
+  const max = limits.maxPerDay;
+  if (Number.isFinite(last) && now.getTime() - last < limits.minIntervalMinutes * 60_000) {
+    return {
+      kind: 'gap',
+      max,
+      reason: `inside the ${limits.minIntervalMinutes} minute gap between sync pull requests`,
+    };
+  }
+  const count = state.day === now.toISOString().slice(0, 10) ? (state.count ?? 0) : 0;
+  if (count >= max) {
+    return { kind: 'ceiling', max, reason: `daily ceiling of ${max} sync pull requests reached` };
+  }
+  return undefined;
+}
+
+const ghFailure = (cmd: string, r: RunResult): string =>
+  `${cmd} failed (exit ${String(r.status)}: ${r.stderr.trim().slice(0, 200)})`;
+
 /**
  * AISDLC-1344: spacing and a daily ceiling on opening sync pull requests. Events written inside
  * the gap stay on the branch and ride in the next pull request. At the ceiling one escalation
  * file per day is written for the planner.
  */
-function openSyncPr(ctx: Ctx, now: Date, warn: (m: string) => void): string | undefined {
+function openSyncPr(
+  ctx: Ctx,
+  now: Date,
+  warn: (m: string) => void,
+): { prUrl?: string; reason?: string } {
   const existing = ctx.run('gh', [
     'pr',
     'list',
@@ -693,22 +753,20 @@ function openSyncPr(ctx: Ctx, now: Date, warn: (m: string) => void): string | un
     '--jq',
     '.[0].url',
   ]);
-  if (existing.status !== 0) return undefined; // gh missing / unauthenticated: branch push is enough
-  if (existing.stdout.trim()) return existing.stdout.trim();
+  // gh missing / unauthenticated: the branch push stands, the reason is reported.
+  if (existing.status !== 0) return { reason: ghFailure('gh pr list', existing) };
+  if (existing.stdout.trim()) return { prUrl: existing.stdout.trim() };
 
   const config = loadDecisionsConfig({ workDir: ctx.root });
-  const limits = resolveSyncPrLimits(config);
   const stateFile = syncStatePath(ctx);
   const state = readSyncState(stateFile);
   const day = now.toISOString().slice(0, 10);
-  const last = state.lastOpenedAt ? Date.parse(state.lastOpenedAt) : Number.NaN;
-  if (Number.isFinite(last) && now.getTime() - last < limits.minIntervalMinutes * 60_000) {
-    return undefined; // inside the gap: the branch holds the events for the next pull request
-  }
   const count = state.day === day ? (state.count ?? 0) : 0;
-  if (count >= limits.maxPerDay) {
-    if (state.escalatedDay !== day) {
-      const message = `decisions sync pull request ceiling of ${limits.maxPerDay} per day reached on ${day}; no further sync pull requests are opened today, events stay on ${DECISIONS_SYNC_BRANCH}`;
+  const limit = syncPrLimit(ctx, now);
+  if (limit) {
+    // Inside the gap the branch holds the events for the next pull request.
+    if (limit.kind === 'ceiling' && state.escalatedDay !== day) {
+      const message = `decisions sync pull request ceiling of ${limit.max} per day reached on ${day}; no further sync pull requests are opened today, events stay on ${DECISIONS_SYNC_BRANCH}`;
       try {
         writeEscalationFile({
           boardDir: join(ctx.root, DEFAULT_BOARD_DIR),
@@ -724,7 +782,7 @@ function openSyncPr(ctx: Ctx, now: Date, warn: (m: string) => void): string | un
         );
       }
     }
-    return undefined;
+    return { reason: limit.reason };
   }
   const created = ctx.run('gh', [
     'pr',
@@ -739,12 +797,53 @@ function openSyncPr(ctx: Ctx, now: Date, warn: (m: string) => void): string | un
     '--body',
     'Automated by `cli-decisions` (AISDLC-546). Persists Decision Catalog events (append-only, attestation-exempt `.ai-sdlc/_decisions/`) so a Pattern-C parent reset cannot lose them or reuse a DEC number.',
   ]);
-  if (created.status !== 0) return undefined;
+  if (created.status !== 0) return { reason: ghFailure('gh pr create', created) };
   writeSyncState(stateFile, {
     lastOpenedAt: now.toISOString(),
     day,
     count: count + 1,
     ...(state.escalatedDay ? { escalatedDay: state.escalatedDay } : {}),
   });
-  return created.stdout.trim() || undefined;
+  const prUrl = created.stdout.trim();
+  return prUrl ? { prUrl } : { reason: 'gh pr create printed no url' };
+}
+
+/**
+ * AISDLC-1653: why the dispatch tick should run the sync again, or undefined. Reads local refs only:
+ * a local event file on neither origin/main nor the sync branch, or a sync branch ahead of main with
+ * no open pull request (unless the gap or the ceiling forbids opening one now).
+ */
+export function pendingDecisionSync(
+  opts: DurableOpts & { openBranches?: ReadonlySet<string> },
+): string | undefined {
+  if (isRemotePersistDisabled(opts.env) || isUntrustedProcess()) return undefined;
+  const ctx = makeCtx(opts);
+  if (!ctx) return undefined;
+  const namesAt = (ref: string): Set<string> | undefined => {
+    const r = ctx.run('git', ['ls-tree', '-r', '--name-only', ref, '--', ctx.eventsRel]);
+    return r.status === 0 ? new Set(lines(r.stdout).map((p) => basename(p))) : undefined;
+  };
+  const main = namesAt('refs/remotes/origin/main');
+  if (!main) return undefined;
+  const sync = namesAt(`refs/remotes/origin/${DECISIONS_SYNC_BRANCH}`) ?? new Set<string>();
+  const dir = resolveEventsDir(opts.workDir);
+  const local = (existsSync(dir) ? readdirSync(dir) : []).filter((name) => {
+    if (!name.endsWith('.json') || main.has(name) || sync.has(name)) return false;
+    // A file the sync would drop must not make every tick retry.
+    const line = readFileSync(join(dir, name), 'utf8').trim();
+    return (
+      isValidEventLine(line) &&
+      isCanonicalEventFileName(name, JSON.parse(line) as DecisionEvent, line)
+    );
+  });
+  if (local.length > 0) return `${local.length} local event file(s) not pushed`;
+  if (![...sync].some((name) => !main.has(name))) return undefined;
+  if (opts.openBranches?.has(DECISIONS_SYNC_BRANCH)) return undefined;
+  const now = (opts.now ?? clockNow)();
+  const limit = syncPrLimit(ctx, now);
+  // At the ceiling, one more call is due only while the day's escalation is not yet written.
+  const escalated =
+    readSyncState(syncStatePath(ctx)).escalatedDay === now.toISOString().slice(0, 10);
+  if (limit && (limit.kind === 'gap' || escalated)) return undefined;
+  return `${DECISIONS_SYNC_BRANCH} is ahead of main with no open pull request`;
 }
