@@ -94,6 +94,11 @@ fi
 # Task sentinel: the PreToolUse hook binds the lease push to the task named
 # here (it must match the worktree directory name and the branch prefix).
 [ -s "$WORKTREE_PATH/.active-task" ] || printf '%s\n' "$TASK_ID_LOWER" > "$WORKTREE_PATH/.active-task"
+
+# The sweep removes node_modules and build output from delivered worktrees
+# (AISDLC-1646): put them back and mark the worktree in use before the rebase.
+node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/ai-sdlc-pipeline.mjs" reuse-worktree "$TASK_ID_LOWER" \
+  --worktree-path "$WORKTREE_PATH"
 ```
 
 If `git worktree add` fails because the branch is already checked out

@@ -323,6 +323,7 @@ import {
 } from '../hierarchy/tick-failures.js';
 import { runParentUpkeep, type ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
 import { sweepDue, sweepMergedWorktrees } from '../steps/00-sweep.js';
+import { prepareWorktreeForReuse } from '../steps/worktree-reuse.js';
 import { refreshDiskReport } from '../hierarchy/disk-report.js';
 import {
   dispatchTriageIfDue,
@@ -999,6 +1000,7 @@ export async function runHierarchyCli(
       forcePushMode: lease.forcePushMode,
       protectedBranches: lease.protectedBranches,
       ownWorktree: lease.ownWorktree,
+      prepareWorktree: (worktree, id) => prepareWorktreeForReuse(defaultRunner, worktree, id),
       requeue: (id) =>
         requeueFailed(deps.boardDir, id, retryLimit === undefined ? {} : { retryLimit }),
       emit,

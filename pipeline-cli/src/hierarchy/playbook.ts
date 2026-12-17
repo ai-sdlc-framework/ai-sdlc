@@ -200,6 +200,11 @@ export interface PlaybookDeps {
    * repository. Returns null when it is, otherwise the reason it is not.
    */
   ownWorktree: (worktree: string) => string | null;
+  /**
+   * AISDLC-1646: puts back what the sweep removed and marks the worktree in use,
+   * before a repair pushes from it. Throws when it cannot.
+   */
+  prepareWorktree?: (worktree: string, taskId: string) => Promise<unknown>;
   /** Re-queues a failed task by id; throws when it must not be. */
   requeue: (taskId: string) => { retryCount: number };
   emit: EventEmitter;
@@ -465,6 +470,13 @@ export async function runPlaybook(
   const where = await locate();
   if ('error' in where) return giveUp(c.kind, 'refused', where.error);
   const { worktree, branch } = where;
+
+  try {
+    await deps.prepareWorktree?.(worktree, taskId);
+  } catch (err) {
+    const why = `preparing the worktree failed: ${oneLine(err instanceof Error ? err.message : String(err), 200)}`;
+    return giveUp(c.kind, 'failed', why, branch);
+  }
 
   if (c.kind === 'retrigger-ci') {
     const commit = await git(

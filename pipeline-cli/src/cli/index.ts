@@ -66,6 +66,9 @@ import {
   type RunReconcileOptions,
 } from '../orchestrator/reconcile.js';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { defaultRunner } from '../runtime/exec.js';
+import { prepareWorktreeForReuse } from '../steps/worktree-reuse.js';
 import type { ReviewRoundPlan } from '../incremental-review/review-rounds.js';
 import { beginTask } from '../steps/04-flip-status.js';
 import { buildDeveloperPrompt } from '../steps/05-build-dev-prompt.js';
@@ -493,6 +496,21 @@ export function buildCli(): Argv {
             skipFetch: argv['skip-fetch'] as boolean,
           });
           emit({ ...branch, ...result });
+        },
+      )
+      .command(
+        'reuse-worktree <task-id>',
+        'Ready a kept worktree for another round: reinstall swept output, refresh .active-task',
+        (y) =>
+          y
+            .positional('task-id', { type: 'string', demandOption: true })
+            .option('worktree-path', { type: 'string' }),
+        async (argv) => {
+          const taskId = argv['task-id'] as string;
+          const worktreePath =
+            (argv['worktree-path'] as string | undefined) ??
+            join(argv['work-dir'] as string, '.worktrees', taskId.toLowerCase());
+          emit(await prepareWorktreeForReuse(defaultRunner, worktreePath, taskId));
         },
       )
       // Step 4

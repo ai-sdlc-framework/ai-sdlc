@@ -67,7 +67,14 @@ describe('kept worktree output (AISDLC-1646)', () => {
     put(
       root,
       '.ai-sdlc/dispatch/landing/7.json',
-      JSON.stringify({ pr: 7, taskId: 'AISDLC-1', delivered: 'now', history: [] }),
+      JSON.stringify({
+        pr: 7,
+        kind: 'task',
+        headBranch: 'ai-sdlc/aisdlc-1',
+        taskId: 'AISDLC-1',
+        delivered: 'now',
+        history: [],
+      }),
     );
     await sweepMergedWorktrees({ workDir: root, runner, logger });
     for (const gone of ['node_modules', 'pkg/node_modules', 'pkg/dist']) {
@@ -76,6 +83,29 @@ describe('kept worktree output (AISDLC-1646)', () => {
     for (const kept of ['.env', 'src/a.ts', 'notes.txt', 'dist/kept-tracked.js']) {
       expect(existsSync(join(wt, kept)), kept).toBe(true);
     }
+  });
+
+  it.each([
+    ['docs', 'ai-sdlc/file-aisdlc-1'],
+    ['task', 'ai-sdlc/update-aisdlc-1'],
+  ])('keeps output when only a %s record on %s is delivered', async (kind, headBranch) => {
+    const { root, wt } = repo();
+    put(
+      root,
+      '.ai-sdlc/dispatch/landing/8.json',
+      JSON.stringify({
+        pr: 8,
+        kind,
+        headBranch,
+        taskId: 'AISDLC-1',
+        delivered: 'now',
+        landed: 'now',
+        history: [],
+      }),
+    );
+    await sweepMergedWorktrees({ workDir: root, runner, logger });
+    expect(existsSync(join(wt, 'node_modules'))).toBe(true);
+    expect(existsSync(join(wt, 'pkg/dist'))).toBe(true);
   });
 
   it('names only dependency and build paths as reinstallable', () => {

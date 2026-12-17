@@ -76,6 +76,11 @@ if [ ! -d "$WORKTREE_PATH" ]; then
   mkdir -p .worktrees
   git worktree add "$WORKTREE_PATH" "origin/$BRANCH"
 fi
+
+# The sweep removes node_modules and build output from delivered worktrees
+# (AISDLC-1646): put them back and mark the worktree in use.
+node "${PIPELINE_CLI_BIN:-pipeline-cli/bin}/ai-sdlc-pipeline.mjs" reuse-worktree "$TASK_ID_LOWER" \
+  --worktree-path "$WORKTREE_PATH"
 ```
 
 ## Step 2 — Pre-classify the failure shape

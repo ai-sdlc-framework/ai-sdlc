@@ -66,6 +66,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import type { KeptWorktree, SweepResult } from '../types.js';
+import { isFilingBranch } from '../hierarchy/filing-branches.js';
 import { listInflight } from '../hierarchy/inflight.js';
 import { listLanding } from '../hierarchy/reconcile.js';
 import { pruneWorktreeOutput } from './worktree-prune.js';
@@ -131,12 +132,16 @@ function taskLanded(workDir: string, entry: string): boolean {
   }
 }
 
-/** Lowercase ids of tasks whose landing record says delivered or landed. */
+/**
+ * Lowercase ids of tasks whose landing record says delivered or landed. Filing,
+ * update and close PRs carry the task id but do not deliver the task.
+ */
 function deliveredTasks(boardDir: string): Set<string> {
   try {
     return new Set(
       listLanding(boardDir)
         .filter((r) => r.taskId && (r.delivered || r.landed))
+        .filter((r) => r.kind === 'task' && !isFilingBranch(r.headBranch))
         .map((r) => r.taskId!.toLowerCase()),
     );
   } catch {
