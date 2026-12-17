@@ -29,6 +29,14 @@ export interface EscalationFile {
   logTail: string[];
   /** `gh pr checks` output for the task's pull request; empty when it has none or gh failed. */
   prCheckSummary: string[];
+  /** AISDLC-1655, unclassified messages about a task only: messages folded into this file. */
+  count?: number;
+  /** When the latest folded message arrived. */
+  lastSeenAt?: string;
+  /** The latest folded message; `message` stays the first. */
+  latestMessage?: string;
+  /** When the planner was last to be told about this file. */
+  announcedAt?: string;
 }
 
 export interface EscalationInputs {
@@ -54,10 +62,21 @@ function readJson(file: string): Record<string, unknown> | null {
 /** The same task and message is announced to the planner at most once in this window. */
 export const ESCALATION_NOTIFY_WINDOW_MS = 60 * 60 * 1000;
 
+/** The dispatch host's wording for a message it cannot classify; the group is the sender. */
+const UNCLASSIFIED_RE = /^unclassified message from (.+?): /;
+
+/** AISDLC-1655: the sender of an unclassified message about a known task, or undefined when the key is the text. */
+function foldSender(taskId: string, message: string): string | undefined {
+  return taskId === 'UNKNOWN' ? undefined : UNCLASSIFIED_RE.exec(message)?.[1];
+}
+
 /**
  * AISDLC-1551: an open (unanswered) file for the same task, message and head, of any age, or undefined. An answered
  * file (`answeredAt` or a `.answered` marker) never matches. Unreadable files never match.
  * Without this, a failure that persisted wrote a new file every tick (6,777 on one board).
+ *
+ * AISDLC-1655: an unclassified message about a task matches on sender and task alone, whatever its text or head,
+ * because a session refusing the same work words each reply differently (105 files for one deadlock).
  */
 function findExistingEscalation(
   dir: string,
@@ -73,20 +92,44 @@ function findExistingEscalation(
   }
   const prefix = `${taskId}-`;
   const head = JSON.stringify(failureRecord);
+  const sender = foldSender(taskId, message);
   for (const name of names) {
     if (!name.startsWith(prefix) || !/^\d+\.json$/.test(name.slice(prefix.length))) continue;
     if (names.includes(`${name.slice(0, -'.json'.length)}.answered`)) continue;
     const file = path.join(dir, name);
     const prior = readJson(file);
-    if (prior && prior.taskId === taskId && prior.message === message && !prior.answeredAt) {
+    if (!prior || prior.taskId !== taskId || prior.answeredAt) continue;
+    if (sender !== undefined) {
+      if (foldSender(taskId, String(prior.message)) === sender) return file;
+    } else if (prior.message === message) {
       if (JSON.stringify(prior.failureRecord ?? null) === head) return file;
     }
   }
   return undefined;
 }
 
-/** Write the escalation file, or return the path of the identical one already written. @throws on an invalid task id. */
-export function writeEscalationFile(inputs: EscalationInputs): { file: string } {
+/** Count one more message into an open file. Returns true when the planner was told inside the notify window. */
+function foldMessage(file: string, message: string, now: Date): boolean {
+  const prior = readJson(file) as unknown as EscalationFile;
+  const announced = Date.parse(prior.announcedAt ?? '');
+  const quiet = now.getTime() - announced < ESCALATION_NOTIFY_WINDOW_MS;
+  const body: EscalationFile = {
+    ...prior,
+    count: (prior.count ?? 1) + 1,
+    lastSeenAt: now.toISOString(),
+    latestMessage: message,
+    announcedAt: quiet ? prior.announcedAt : now.toISOString(),
+  };
+  writeFileSync(file, JSON.stringify(body, null, 2) + '\n', 'utf-8');
+  return quiet;
+}
+
+/**
+ * Write the escalation file, or return the path of the open one already written. `quiet` is true when an
+ * unclassified message was folded into a file the planner heard of inside the window: send nothing.
+ * @throws on an invalid task id.
+ */
+export function writeEscalationFile(inputs: EscalationInputs): { file: string; quiet?: boolean } {
   const { boardDir, taskId, message, now, run } = inputs;
   if (!TASK_ID_RE.test(taskId)) throw new Error(`'${taskId}' is not a valid task id`);
   const failureRecord =
@@ -95,7 +138,12 @@ export function writeEscalationFile(inputs: EscalationInputs): { file: string } 
     readJson(path.join(boardDir, 'done', `${taskId}.verdict.json`));
   const dir = path.join(boardDir, 'escalations');
   const existing = findExistingEscalation(dir, taskId, message, failureRecord);
-  if (existing) return { file: existing };
+  const folds = foldSender(taskId, message) !== undefined;
+  if (existing) {
+    return folds
+      ? { file: existing, quiet: foldMessage(existing, message, now) }
+      : { file: existing };
+  }
   const notes = typeof failureRecord?.notes === 'string' ? failureRecord.notes : '';
   const logTail = notes.split('\n').filter(Boolean).slice(-LOG_TAIL_LINES);
   const pr = failureRecord?.prNumber;
@@ -112,6 +160,14 @@ export function writeEscalationFile(inputs: EscalationInputs): { file: string } 
     failureRecord,
     logTail,
     prCheckSummary,
+    ...(folds
+      ? {
+          count: 1,
+          lastSeenAt: now.toISOString(),
+          latestMessage: message,
+          announcedAt: now.toISOString(),
+        }
+      : {}),
   };
   mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${taskId}-${now.getTime()}.json`);

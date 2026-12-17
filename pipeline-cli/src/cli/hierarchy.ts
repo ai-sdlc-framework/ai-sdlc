@@ -1771,13 +1771,18 @@ export async function runHierarchyCli(
           return 2;
         }
         try {
-          const { file } = writeEscalationFile({
+          const { file, quiet } = writeEscalationFile({
             boardDir: deps.boardDir,
             taskId,
             message,
             now: deps.now(),
             run: extras.ghRun ?? deps.run,
           });
+          // AISDLC-1655: a folded repeat inside the window reaches nobody.
+          if (quiet) {
+            deps.log(JSON.stringify({ file, notified: false, quiet }));
+            return 0;
+          }
           // AISDLC-1190: one planner line per new escalation; a send failure never fails the write.
           const notified = notifyEscalation(
             deps.boardDir,

@@ -1071,6 +1071,18 @@ describe('clear, tick and route-decision', () => {
       expect(files.size).toBe(1);
     });
 
+    it('escalation-file folds unclassified repeats and stays quiet (AISDLC-1655)', async () => {
+      seedBoardWithBrief();
+      for (const text of ['one', 'two', 'three', 'four', 'five']) {
+        const message = `unclassified message from executor-a: ${text}`;
+        const argv = ['escalation-file', '--task-id', 'AISDLC-1655', '--message', message];
+        expect(await runHierarchyCli(argv, overrides())).toBe(0);
+      }
+      const out = logs.slice(-5).map((l) => JSON.parse(l) as { file: string; quiet?: boolean });
+      expect(new Set(out.map((o) => o.file)).size).toBe(1);
+      expect(out.map((o) => o.quiet ?? false)).toEqual([false, true, true, true, true]);
+    });
+
     it('escalation-file validates its flags', async () => {
       seedBoardWithBrief();
       const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
