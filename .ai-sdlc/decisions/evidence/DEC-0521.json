@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0521",
+  "draftSha256": "5e5a443e08e5c7c073df348c3b327a3d4e3d758e72dfaa05fb14294521f6f1bb",
+  "researchedBy": "ai-sdlc-planner (claude-opus-5-5)",
+  "researchedAt": "2026-12-17T15:52:19.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "on main 1651 depends on 1648 only",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1651 - after attaching the terminal takes clicks and typing without leaving the app.md",
+        "line": 11,
+        "quote": "dependencies: [AISDLC-1648]"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "on main 1650 depends on 1648 and 1651",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1650 - an attached terminal stays attached when you switch views.md",
+        "line": 11,
+        "quote": "dependencies: [AISDLC-1648, AISDLC-1651]"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "on main 1652 depends on 1648 and 1650",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1652 - open the attached terminal in a separate always-on-top window.md",
+        "line": 11,
+        "quote": "dependencies: [AISDLC-1648, AISDLC-1650]"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "the 1651 queue entry waits on 1650",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"console.log(JSON.stringify(require('./.ai-sdlc/dispatch/queue/AISDLC-1651.dispatch.json').after))\"",
+        "output": "[\"AISDLC-1648\",\"AISDLC-1650\"]",
+        "ranAt": "2026-12-17T15:52:19.000Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "the 1650 queue entry waits on 1651",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"console.log(JSON.stringify(require('./.ai-sdlc/dispatch/queue/AISDLC-1650.dispatch.json').after))\"",
+        "output": "[\"AISDLC-1648\",\"AISDLC-1651\"]",
+        "ranAt": "2026-12-17T15:52:19.000Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "AISDLC-1648 task is filed",
+      "what": "task AISDLC-1648",
+      "prerequisite": "AISDLC-1648",
+      "status": "checked"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "AISDLC-1651 task is filed",
+      "what": "task AISDLC-1651",
+      "prerequisite": "AISDLC-1651",
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "the 1651 queue entry was built from an older task file and main is the intended order",
+      "status": "checked",
+      "restsOn": ["f1", "f4"],
+      "falsifiedBy": "the task author meant 1651 to follow 1650 and main lost that edge by mistake"
+    }
+  ]
+}
