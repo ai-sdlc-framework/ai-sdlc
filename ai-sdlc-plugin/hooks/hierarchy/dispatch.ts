@@ -580,7 +580,13 @@ export async function escalate(
     message,
     ...(await boardArgs(p, state)),
   ]);
-  const file = (parseJson(r.stdout) as Any)?.file ?? '(not written)';
+  const out = parseJson(r.stdout) as Any;
+  // AISDLC-1655: folded into a file the planner already heard of.
+  if (out?.quiet) {
+    note(state, `folded a repeat for ${taskId} into its open escalation`);
+    return;
+  }
+  const file = out?.file ?? '(not written)';
   note(state, `escalated ${taskId} to ${state.plannerName}`);
   await tellPlanner(
     p,

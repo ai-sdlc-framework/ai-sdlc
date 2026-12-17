@@ -138,6 +138,73 @@ describe('writeEscalationFile idempotence (AISDLC-1200)', () => {
   });
 });
 
+describe('writeEscalationFile unclassified folding (AISDLC-1655)', () => {
+  const msg = (text: string, sender = 'executor-a') =>
+    `unclassified message from ${sender}: ${text}`;
+  const go = (minute: number, message: string, taskId = 'AISDLC-20') =>
+    writeEscalationFile({
+      boardDir: board,
+      taskId,
+      message,
+      now: new Date(now.getTime() + minute * 60_000),
+      run: () => ok(''),
+    });
+  const files = () => readdirSync(path.join(board, 'escalations'));
+  const read = (file: string) => JSON.parse(readFileSync(file, 'utf-8'));
+  const texts = ['one', 'two', 'three', 'four', 'five'];
+
+  it('keeps one file with a count, the first createdAt and the latest text', () => {
+    const results = texts.map((t, i) => go(i, msg(t)));
+    expect(files()).toHaveLength(1);
+    expect(results.map((r) => r.quiet ?? false)).toEqual([false, true, true, true, true]);
+    expect(read(results[0]!.file)).toMatchObject({
+      count: 5,
+      createdAt: now.toISOString(),
+      lastSeenAt: new Date(now.getTime() + 4 * 60_000).toISOString(),
+      message: msg('one'),
+      latestMessage: msg('five'),
+    });
+  });
+
+  it('folds across a changed failure record and announces again after the window', () => {
+    const { file } = go(0, msg('one'));
+    writeFileSync(
+      path.join(board, 'failed', 'AISDLC-20.diagnostic.json'),
+      JSON.stringify({ outcome: 'failed' }),
+    );
+    expect(go(61, msg('two'))).toEqual({ file, quiet: false });
+    expect(go(62, msg('three'))).toEqual({ file, quiet: true });
+    expect(read(file).count).toBe(3);
+  });
+
+  it('keeps one file per sender', () => {
+    texts.forEach((t, i) => go(i, msg(t, i % 2 ? 'executor-b' : 'executor-a')));
+    expect(files()).toHaveLength(2);
+  });
+
+  it('opens a new file once the open one is answered, by marker or answeredAt', () => {
+    const first = go(0, msg('one')).file;
+    writeFileSync(first.replace(/\.json$/, '.answered'), '');
+    const second = go(1, msg('two'));
+    expect(second.file).not.toBe(first);
+    expect(second.quiet).toBeUndefined();
+    writeFileSync(
+      second.file,
+      JSON.stringify({ ...read(second.file), answeredAt: now.toISOString() }),
+    );
+    expect(go(2, msg('three')).file).not.toBe(second.file);
+    expect(read(first).count).toBe(1);
+  });
+
+  it('dedupes only identical text when there is no task id', () => {
+    go(0, msg('one'), 'UNKNOWN');
+    go(1, msg('one'), 'UNKNOWN');
+    expect(files()).toHaveLength(1);
+    go(2, msg('two'), 'UNKNOWN');
+    expect(files()).toHaveLength(2);
+  });
+});
+
 describe('notifyEscalation (AISDLC-1190)', () => {
   it('sends one line, not a repeat within the hour, and again after it', () => {
     mkdirSync(path.join(board, 'escalations'), { recursive: true });

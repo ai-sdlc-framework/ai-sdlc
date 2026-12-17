@@ -289,6 +289,21 @@ describe('dispatch host (AISDLC-1035)', () => {
     expect(submits(s)).toHaveLength(0);
   });
 
+  it('sends the planner nothing for a repeat the CLI folded (AISDLC-1655)', async () => {
+    const s = setup();
+    await s.start();
+    await flush();
+    s.$.session.send.mockClear();
+    const run = s.$.process.run.getMockImplementation()!;
+    s.$.process.run.mockImplementation(async (a: any) =>
+      a[2] === 'escalation-file'
+        ? { exitCode: 0, stdout: JSON.stringify({ file: '/b/e.json', quiet: true }) }
+        : run(a),
+    );
+    await s.receive('executor-alpha', 'still refusing AISDLC-3');
+    expect(sends(s)).toHaveLength(0);
+  });
+
   it('pins an absolute --board-dir and --work-dir to the project on every call (AISDLC-1514)', async () => {
     const s = setup();
     await s.start();
