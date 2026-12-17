@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.52.0...orchestrator-v0.53.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* bootstrap smoke never loads a launchd job; doctor removes leaked jobs (AISDLC-1578) ([#3517](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3517)) ([ab30ef0](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ab30ef046000c1a1b38da6778cfd0772f40f91d6))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.53.0
+    * @ai-sdlc/reference bumped to 0.53.0
+
 ## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.51.0...orchestrator-v0.52.0) (2026-12-10)
 
 

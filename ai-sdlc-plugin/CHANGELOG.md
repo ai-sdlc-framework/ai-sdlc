@@ -5,6 +5,29 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.52.0...ai-sdlc-plugin-v0.53.0) (2026-12-17)
+
+
+### Features
+
+* **control-service:** in-app session terminal and a Detach button (AISDLC-1566) ([#3655](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3655)) ([e726e10](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e726e103ee74f60fcd8fd8b4a3fdb1a53c56a32e))
+* **control-service:** write actions behind an executor hook rule (AISDLC-1565) ([#3587](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3587)) ([65eb0b8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/65eb0b8d4dcd857c7c65ed81153df7f0e8134fc9))
+* **pipeline-cli:** answer executor permission prompts by hook, never wait (AISDLC-1549) ([#3425](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3425)) ([458f0a1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/458f0a14e11a7e33a76af4d9626a4315909cf3ba))
+* **pipeline-cli:** cli-context create --propose for unknown terms (AISDLC-1539.5) ([#3426](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3426)) ([1da50c3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1da50c3e4b52a069f452bc107e78158992822041))
+* **pipeline-cli:** context-hygiene vocabulary report (AISDLC-1539.6) ([#3427](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3427)) ([4cd810d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cd810d3b875e06553c41f55db1c5e5e5c614e2f))
+* **pipeline-cli:** planner orientation is one budgeted cli-hierarchy orient call (AISDLC-1546) ([#3433](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3433)) ([1c82970](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1c82970fae0921d78b6a42d71c1cd79c9ae0c812))
+
+
+### Bug Fixes
+
+* **hooks:** planner rotation uses one handoff path, the latest reply and one prompt (AISDLC-1575) ([#3522](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3522)) ([f6199e7](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f6199e7dbe479b190f809422ebcc0d24070c2de0))
+* **hooks:** refuse tmux kill-server and kill-session without a private socket (AISDLC-1611) ([#3610](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3610)) ([1db17ae](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1db17aeeba30b5856559f46a27883528349da921))
+* **hooks:** scope the SessionStart frame rules to the hierarchy role (AISDLC-1544) ([#3430](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3430)) ([61c9551](https://github.com/ai-sdlc-framework/ai-sdlc/commit/61c955117621d731c83dbee1fc5af25d3775c3e9))
+* **pipeline-cli:** bound status --json and drain stdout on exit (AISDLC-1550) ([#3440](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3440)) ([e3a6b9a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e3a6b9a0f7e698ebbe9368f575d6229b7810656a))
+* **pipeline-cli:** one self-closing tick-failure record and a per-step tick log (AISDLC-1577) ([#3498](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3498)) ([298f247](https://github.com/ai-sdlc-framework/ai-sdlc/commit/298f2476b37976d425120bbb4a328d35b2c55c73))
+* **pipeline-cli:** split an oversized reviewer prompt into parts (AISDLC-1589) ([#3529](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3529)) ([d50bb14](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d50bb147f4af8ece31584429f8a1a60839606d15))
+* resolve a conflicted task PR in one push that carries its verdict (AISDLC-1595) ([#3554](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3554)) ([3bb7b36](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3bb7b365ff5e8b94a8c42b73ba17eb1fb5e10d6a))
+
 ## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.51.0...ai-sdlc-plugin-v0.52.0) (2026-12-10)
 
 

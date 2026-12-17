@@ -1,5 +1,15 @@
 # @ai-sdlc/reference
 
+## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.52.0...reference-v0.53.0) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** resolve CodeQL and Scorecard alerts that code can clear (AISDLC-1621) ([#3647](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3647)) ([b519b8d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b519b8db5294dec49ec83e74c874819e71b12c8a))
+* **pipeline-cli:** record why a judgment call failed, report down only on real outage (AISDLC-1597) ([#3558](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3558)) ([e8b4c90](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e8b4c909a581457b22d9db0909786d5adde973c3))
+* **pipeline-cli:** round fractional hunk-risk scores, bump definition to v2 (AISDLC-1606) ([#3575](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3575)) ([ab8f38e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ab8f38e0849bfcaab7ec7c8478731cd27d8d54cb))
+* **reference:** stop billing review.hunk-risk calls that cannot match (AISDLC-1598) ([#3562](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3562)) ([88db07d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/88db07d4682b3e8070a94d8f393dce7394dd1afc))
+
 ## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.51.0...reference-v0.52.0) (2026-12-10)
 
 
