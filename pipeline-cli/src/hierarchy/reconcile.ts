@@ -291,7 +291,8 @@ export /**
 function unownedRepair(f: ReconcilePr): string {
   // Checked first: the reason quotes verdict notes, which could match a later test.
   if (f.unownedReason?.startsWith(ITERATION_CAP_REASON_PREFIX)) {
-    return ` | repair: \`cli-dispatch reenter ${f.prNumber} --developer-round\``;
+    // Without a note, reenter refuses a `pending` or `no-match` PR, which a held draft usually is.
+    return ` | repair: \`cli-dispatch reenter ${f.prNumber} --developer-round --note-file <absolute path>\` (a file naming the open finding)`;
   }
   if (f.unownedReason === DRAFT_NO_CLAIM_REASON && f.taskId) {
     return (

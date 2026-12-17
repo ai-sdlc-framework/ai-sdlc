@@ -3550,7 +3550,9 @@ The note names the repair for each reason (AISDLC-1508):
   re-dispatches the task or lands the PR by hand.
 - **Draft task PR whose verdict in `done/` is `iterate-needed`, with no manifest:** the reason is
   `iteration cap hit: <first 200 characters of the verdict notes>` and the repair is
-  `cli-dispatch reenter <pr> --developer-round`; the planner decides whether to run it.
+  `cli-dispatch reenter <pr> --developer-round --note-file <absolute path>`, where the file names the
+  open finding and sits under the board directory or the system temp directory. The note is required:
+  without it `reenter` refuses a `pending` or `no-match` PR. The planner decides whether to order the round.
 - **Branch with no task id:** file a task and push the work on a `<type>/<task-id>-...` branch, or the
   operator lands it by hand.
 

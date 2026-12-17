@@ -1072,7 +1072,7 @@ describe('gatherFacts trust filter', () => {
       expect(facts[0]!.unownedReason).toBe(reason);
       expect(decide(facts[0]!)).toMatchObject({
         action: 'route-to-planner',
-        note: `unowned: ${reason} | repair: \`cli-dispatch reenter 9 --developer-round\``,
+        note: `unowned: ${reason} | repair: \`cli-dispatch reenter 9 --developer-round --note-file <absolute path>\` (a file naming the open finding)`,
       });
     });
 

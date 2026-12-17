@@ -220,6 +220,23 @@ describe('reenter, a real failure on the head', () => {
     expect(r.kind === 'manifest' && r.resume.developerRound).toBe(true);
   });
 
+  it('an iterate-needed draft with nothing failing needs the note for a developer round (AISDLC-1656)', () => {
+    writeManifest(board, manifest());
+    claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' });
+    completeTask(board, {
+      taskId: TASK,
+      outcome: 'iterate-needed',
+      workerId: 'exec-a',
+      prNumber: 7,
+    });
+    const pending = deps(gh({ checks: [] }));
+    expect(() => reenter({ target: '7', developerRound: true }, pending)).toThrow(
+      /nothing to re-enter/,
+    );
+    const r = reenter({ target: '7', developerRound: true, note: 'open finding' }, pending);
+    expect(r.kind === 'manifest' && r.resume.developerRound).toBe(true);
+  });
+
   it('a CI-round note rides the manifest with developerRound (AISDLC-1231)', () => {
     failTask();
     const note =
