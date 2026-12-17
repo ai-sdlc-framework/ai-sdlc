@@ -56,15 +56,34 @@ export const isAcknowledged = (d: Decision): boolean => firstAcknowledgement(d) 
 const ownerOf = (d: Decision): string =>
   /\bowner ([a-z-]+);/.exec(d.spec.body ?? '')?.[1] ?? 'unknown';
 
+/** Start of the reason the tick gives when it closes a recovered episode. */
+export const recoveryReasonPrefix = (kpi: string): string => `KPI ${kpi} recovered at `;
+
+/**
+ * Whether the tick closed the episode because the KPI recovered: a withdrawal by the tick, or
+ * (records written before AISDLC-1654) its `recovered` answer.
+ */
+export function isTickRecovery(d: Decision): boolean {
+  const { lifecycle, answeredOptionId, answeredBy } = d.status;
+  if (lifecycle === 'answered') {
+    return answeredOptionId === 'recovered' && answeredBy === 'operator-dispatch';
+  }
+  if (lifecycle !== 'withdrawn') return false;
+  const prefix = recoveryReasonPrefix(d.metadata.scope.slice(KPI_SCOPE.length));
+  return d.decisionLog.some(
+    (e) =>
+      e.type === 'decision-withdrawn' &&
+      e.by === 'operator-dispatch' &&
+      e.reason.startsWith(prefix),
+  );
+}
+
 export function episodeView(d: Decision): EpisodeView {
   const closed = isClosedLifecycle(d.status.lifecycle);
   const closedAt = closed
     ? (d.decisionLog.find((e) => CLOSING_EVENTS.includes(e.type))?.ts ?? d.metadata.updated)
     : undefined;
-  const recovered =
-    closed &&
-    d.status.answeredOptionId === 'recovered' &&
-    d.status.answeredBy === 'operator-dispatch';
+  const recovered = isTickRecovery(d);
   const ack = firstAcknowledgement(d);
   const opened = Date.parse(d.metadata.created);
   return {

@@ -6,8 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runDispatchTick, type LoopDeps } from './dispatch-loop.js';
-import { appendDecisionEvent, makeDecisionOpenedEvent } from '../decisions/event-log.js';
-import { listDecisions } from '../decisions/projection.js';
+import { showDecision } from '../cli/decisions.js';
+import {
+  appendDecisionEvent,
+  makeDecisionOpenedEvent,
+  readDecisionEvents,
+} from '../decisions/event-log.js';
+import { buildOperatorDigest } from '../decisions/operator-digest.js';
+import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import {
   catalogWebhookEscalation,
   formatWebhookEscalationBody,
@@ -218,7 +224,7 @@ describe('webhook escalation dedup (AISDLC-1167)', () => {
     body: 'b',
   });
   const open = () =>
-    listDecisions({ workDir: dir }).decisions.filter((d) => d.status.lifecycle !== 'answered');
+    listDecisions({ workDir: dir }).decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle));
   const prev = process.env.AI_SDLC_DECISIONS_NO_REMOTE;
   beforeEach(() => {
     process.env.AI_SDLC_DECISIONS_NO_REMOTE = '1';
@@ -236,7 +242,7 @@ describe('webhook escalation dedup (AISDLC-1167)', () => {
     expect(open()).toHaveLength(1);
   });
 
-  it('recovery answers every open webhook-health record', () => {
+  it('recovery withdraws every open webhook-health record', () => {
     for (const [id, scope] of [
       ['DEC-0001', 'webhook-health:2026-11-03T01:00:00Z'],
       ['DEC-0002', 'webhook-health'],
@@ -257,6 +263,39 @@ describe('webhook escalation dedup (AISDLC-1167)', () => {
     }
     expect(open()).toHaveLength(2);
     catalogWebhookEscalation(dir).closeEpisode!(undefined, 'recovered');
-    expect(open()).toHaveLength(0);
+    expect(listDecisions({ workDir: dir }).decisions.map((d) => d.status.lifecycle)).toEqual([
+      'withdrawn',
+      'withdrawn',
+    ]);
+  });
+
+  it('records recovery as a withdrawal, not an operator answer (AISDLC-1654)', () => {
+    const c = catalogWebhookEscalation(dir);
+    const id = c.escalate!(input('2026-11-02T11:00:00Z'))!;
+    const tick = (cls: WebhookClass) =>
+      runWebhookHealthTick({
+        boardDir: dir,
+        now: () => new Date('2026-11-02T12:00:00Z'),
+        health: () => reading(cls),
+        ...c,
+        escalate: () => id,
+      });
+    tick('down');
+    tick('healthy');
+
+    const shown = showDecision({ projectRoot: dir, decisionId: id });
+    expect(shown.found && shown.decision.status.lifecycle).toBe('withdrawn');
+    const { events } = readDecisionEvents({ workDir: dir });
+    expect(events.filter((e) => e.type === 'operator-answered')).toEqual([]);
+    expect(events.filter((e) => e.type === 'decision-withdrawn')).toEqual([
+      expect.objectContaining({
+        decisionId: id,
+        by: 'framework',
+        reason: 'webhook health recovered at 2026-11-02T12:00:00.000Z',
+      }),
+    ]);
+    const digest = buildOperatorDigest(events, '2026-01-01T00:00:00Z');
+    expect(digest.answered).toEqual([]);
+    expect(digest.withdrawn?.map((w) => w.decisionId)).toEqual([id]);
   });
 });

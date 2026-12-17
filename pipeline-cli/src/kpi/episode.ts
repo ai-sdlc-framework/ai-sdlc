@@ -23,7 +23,7 @@ import {
   appendDecisionEvent,
   eventContentHash,
   makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
+  makeDecisionWithdrawnEvent,
   makeSupersededEvent,
   readDecisionEvents,
   withEventLogLock,
@@ -38,7 +38,12 @@ import {
 import { readHold } from '../hierarchy/hold.js';
 import { classifyBlockedState, type FlowPr, type FlowReport } from './flow.js';
 import { classifyPr } from './pr-throughput.js';
-import { BREACH_STATE_FILENAME, isAcknowledged } from './episode-view.js';
+import {
+  BREACH_STATE_FILENAME,
+  isAcknowledged,
+  isTickRecovery,
+  recoveryReasonPrefix,
+} from './episode-view.js';
 import {
   DEFAULT_ACKNOWLEDGE_WITHIN,
   durationMs,
@@ -281,9 +286,8 @@ function lastClosedEpisode(all: readonly Decision[], kpi: KpiTargetName): Decisi
 
 /** Whether a breach after `previous` is a new one, not the breach that record was opened for. */
 function recoveredSince(previous: Decision, state: KpiState): boolean {
-  const { answeredOptionId, answeredBy } = previous.status;
-  // The tick closes with `recovered` only after a full window within target, on any checkout.
-  if (answeredOptionId === 'recovered' && answeredBy === BY) return true;
+  // The tick closes as recovered only after a full window within target, on any checkout.
+  if (isTickRecovery(previous)) return true;
   return state.lastWithinAt !== undefined && Date.parse(state.lastWithinAt) >= closedAt(previous);
 }
 
@@ -472,10 +476,9 @@ export function runKpiEpisodeTick(deps: KpiEpisodeTickDeps): KpiEpisodeTickResul
     if (now.getTime() - from < durationMs(targets[kpi]!.window)) continue;
     const recoveryHours = f2((from - opened) / 3_600_000);
     appendDecisionEvent(
-      makeOperatorAnsweredEvent({
+      makeDecisionWithdrawnEvent({
         decisionId: oldest.metadata.id,
-        chosenOptionId: 'recovered',
-        rationale: `KPI ${kpi} recovered at ${new Date(from).toISOString()}, ${recoveryHours}h after the episode opened; within target for ${targets[kpi]!.window} (closed ${nowIso}).`,
+        reason: `${recoveryReasonPrefix(kpi)}${new Date(from).toISOString()}, ${recoveryHours}h after the episode opened; within target for ${targets[kpi]!.window} (closed ${nowIso}).`,
         by: BY,
         now,
       }),
