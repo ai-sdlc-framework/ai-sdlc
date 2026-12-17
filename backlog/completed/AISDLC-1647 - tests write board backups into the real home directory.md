@@ -38,7 +38,7 @@ The tick tests in hierarchy.test.ts now write board backups to a temp directory.
 
 - pipeline-cli/src/cli/hierarchy.test.ts
 - pipeline-cli/src/__test-helpers/board-backups-guard.test.ts
-- vitest.board-backups.global-setup.mjs
+- scripts/vitest-board-backups.global-setup.mjs
 - vitest.shared.mjs
 - eslint.config.mjs
 

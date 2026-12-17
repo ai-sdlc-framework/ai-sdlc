@@ -4,13 +4,13 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { repoId } from '../dispatch/board-recovery.js';
 import { removeFixtureDir } from './remove-fixture-dir.js';
 
 const guard = await import(
-  new URL('../../../vitest.board-backups.global-setup.mjs', import.meta.url).href
+  new URL('../../../scripts/vitest-board-backups.global-setup.mjs', import.meta.url).href
 );
 
 let root: string;
@@ -60,6 +60,32 @@ describe('board backup guard', () => {
       write(repoId('/elsewhere/pipeline-cli'), 'state.json');
     });
     expect(leaked).toEqual([]);
+  });
+
+  it('lists the subdirectories, plus the root only for a linked worktree', () => {
+    mkdirSync(path.join(root, 'pkg'));
+    mkdirSync(path.join(root, '.git'));
+    expect(guard.checkoutDirs(root)).not.toContain(root);
+    removeFixtureDir(path.join(root, '.git'));
+    writeFileSync(path.join(root, '.git'), 'gitdir: elsewhere');
+    expect(guard.checkoutDirs(root)).toEqual([path.join(root, 'pkg'), root]);
+  });
+
+  it('fails the run from teardown when an entry appeared under the home directory', () => {
+    const exitCode = process.exitCode;
+    vi.stubEnv('HOME', root);
+    try {
+      const teardown = guard.default();
+      expect(teardown).not.toThrow();
+      mkdirSync(path.join(root, '.ai-sdlc', 'board-backups', 'fixture-0123abcd'), {
+        recursive: true,
+      });
+      expect(teardown).toThrow(/fixture-0123abcd/);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = exitCode;
+      vi.unstubAllEnvs();
+    }
   });
 
   it('reads a missing root as empty', () => {

@@ -15,7 +15,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CHECKOUT = path.dirname(fileURLToPath(import.meta.url));
+const CHECKOUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const safeName = (dir) => path.basename(dir).replace(/[^A-Za-z0-9._-]/g, '_');
 
