@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0476",
+  "draftSha256": "53b1a7c19b85c0fb022d11f4de4e1e32b3cf0297b3b8295707a963f7097bb28a",
+  "researchedBy": "research-subagent (claude-sonnet-5-5)",
+  "researchedAt": "2026-12-17T23:14:20.168Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "release.yml publishes with the NPM_TOKEN secret as NODE_AUTH_TOKEN",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 126,
+        "quote": "NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "the publish step runs pnpm -r publish with --provenance",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 124,
+        "quote": "pnpm -r publish --no-git-checks --provenance"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "the publish-npm job has id-token: write",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 96,
+        "quote": "id-token: write # npm provenance"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "release.yml declares no environment key",
+      "status": "checked",
+      "source": {
+        "command": "grep -c \"environment:\" .github/workflows/release.yml",
+        "output": "0",
+        "ranAt": "2026-12-17T23:14:20.168Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AISDLC-1542 lists the seven packages published by pnpm -r publish",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1542 - Publish npm packages by trusted publishing with no NPM_TOKEN.md",
+        "line": 20,
+        "quote": "`@ai-sdlc/plugin-mcp-server`, `@ai-sdlc/conformance`, `@ai-sdlc/mcp-advisor`, `@ai-sdlc/orchestrator`, `@ai-sdlc/pipeline-cli`, `@ai-sdlc/reference`, `@ai-sdlc/sdk`"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "exactly seven non-private @ai-sdlc workspace packages exist (all 0.53.0); control-contract and control-service are private",
+      "status": "checked",
+      "source": {
+        "command": "for f in $(git ls-files \"*package.json\"); do node -e ...name/private/version...; done | sort",
+        "output": "PUBLIC: conformance, mcp-advisor, orchestrator, pipeline-cli, plugin-mcp-server, reference, sdk (all 0.53.0); private: control-contract, control-service, desktop-app, dogfood, plugin-mods",
+        "ranAt": "2026-12-17T23:14:20.168Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1542 states the trusted publisher settings and the operator-only pre-condition",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1542 - Publish npm packages by trusted publishing with no NPM_TOKEN.md",
+        "line": 22,
+        "quote": "repository `ai-sdlc-framework/ai-sdlc`, workflow file `release.yml`, no environment"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "AISDLC-1542 is still To Do in backlog/tasks (not in completed), with no PR other than the filing PR #3394",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1542 - Publish npm packages by trusted publishing with no NPM_TOKEN.md",
+        "line": 4,
+        "quote": "status: To Do"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "DEC-0476 was opened 2026-12-10 by the dispatched session of AISDLC-1542 (the stop that left the task unchanged)",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0476"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "latest version of all seven is 0.53.0 and its npm publisher (_npmUser) is the operator account, not GitHub Actions",
+      "status": "checked",
+      "source": {
+        "command": "for p in <seven>; do npm view @ai-sdlc/$p _npmUser version dist-tags --json; done",
+        "output": "all seven: _npmUser dominique.legault <dominique@reliablegenius.io>, version 0.53.0, latest 0.53.0",
+        "ranAt": "2026-12-17T23:14:20.168Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "provenance attestation is present (sdk, pipeline-cli, plugin-mcp-server checked), so provenance alone does not show trusted publishing",
+      "status": "checked",
+      "source": {
+        "command": "npm view @ai-sdlc/<p> dist.attestations.provenance.predicateType",
+        "output": "https://slsa.dev/provenance/v1 for each",
+        "ranAt": "2026-12-17T23:14:20.168Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "DEC-0476 is open and records the missing precondition with options confirm and defer",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0476"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "AISDLC-1542 says the failed v0.51.0 publish (2026-12-09) came from an expired NPM_TOKEN, which npm caps at 90 days",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1542 - Publish npm packages by trusted publishing with no NPM_TOKEN.md",
+        "line": 16,
+        "quote": "npm caps a granular write token at 90 days"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "AISDLC-1542 says the NPM_TOKEN secret stays until the operator deletes it after the first successful OIDC publish",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1542 - Publish npm packages by trusted publishing with no NPM_TOKEN.md",
+        "line": 31,
+        "quote": "Leave the `NPM_TOKEN` secret in place"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "AISDLC-1574 is To Do and waits on the operator for trusted publishers for the two new packages",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1574 - publish the control contract and control service packages.md",
+        "line": 22,
+        "quote": "npm trusted publishers for the two new packages (as AISDLC-1542, DEC-0476)"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "release PR #3421 merged 2026-12-17T16:23:53Z and its Release run had Publish npm packages = success while release.yml still used NPM_TOKEN; the published 0.53.0 still shows the operator as publisher",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3421 --json mergedAt; gh run view 50100309410 --json jobs",
+        "output": "mergedAt 2026-12-17T16:23:53Z; Publish npm packages success (Desktop bundle Windows failed, unrelated)",
+        "ranAt": "2026-12-17T23:14:20.168Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "AISDLC-1542 task is filed",
+      "what": "task AISDLC-1542",
+      "prerequisite": "AISDLC-1542",
+      "status": "checked"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "AISDLC-1574 task is filed",
+      "what": "task AISDLC-1574",
+      "prerequisite": "AISDLC-1574",
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "npm trusted publishing is not yet configured, since the operator has not recorded it and the 0.53.0 publish still shows the operator user",
+      "status": "checked",
+      "restsOn": [
+        "f10",
+        "f16"
+      ],
+      "falsifiedBy": "the operator already set the publishers on npmjs.com (settings are not publicly visible) and has not recorded it; the answer yes would then be immediate"
+    }
+  ]
+}

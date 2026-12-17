@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0523",
+  "draftSha256": "e274dfd56d928d0f40de14d1b0bd73a2dfdbb4ebb0553d4dcb478fea71e26df7",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-17T23:15:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "pid 60100 is the planner session, running about 3 days 7 hours",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ps -o pid,etime,args -p 60100",
+        "output": "60100 03-07:46:35 claude --name ai-sdlc-planner --model opus --permission-mode bypassPermissions",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "/tmp/cc-socks/60100.sock exists",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ls -la /tmp/cc-socks/60100.sock",
+        "output": "srw-------@ 1 dominique  wheel  0 Dec 14 08:27 /tmp/cc-socks/60100.sock",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "status shows the planner busy and the last send with receipt missing, UNHEALTHY",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-hierarchy.mjs status --board-dir .ai-sdlc/dispatch",
+        "output": "planner ai-sdlc-planner busy ... delivery to ai-sdlc-planner: last send \"[watchdog-report 1797547505736-e906nh] row pr-held-for-planner\" at 2026-12-17T22:45:11.187Z, receipt missing; UNHEALTHY: socket exists but returned no receipt",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "the planner's receipt for that send is stamped 22:45:11.066Z, before the recorded send time 22:45:11.187Z, outcome forwarded, from operator-dispatch",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/handoff/receipt-ai-sdlc-planner.json .ai-sdlc/dispatch/handoff/sent-ai-sdlc-planner.json",
+        "output": "{\"session\":\"ai-sdlc-planner\",\"from\":\"ai-sdlc-operator-dispatch\",...\"outcome\":\"forwarded\",\"at\":\"2026-12-17T22:45:11.066Z\"} / {\"to\":\"ai-sdlc-planner\",...\"ok\":true,\"at\":\"2026-12-17T22:45:11.187Z\"}",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "the watchdog receipt file for message 1797547505736-e906nh exists, session planner, at 22:45:11.102Z",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/handoff/watchdog-receipts/1797547505736-e906nh.json",
+        "output": "{\"id\":\"1797547505736-e906nh\",\"session\":\"ai-sdlc-planner\",\"at\":\"2026-12-17T22:45:11.102Z\"}",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "receipt state is received only when the receipt time is at or after the send time",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/delivery.ts",
+        "line": 151,
+        "quote": "Date.parse(receipt.at) >= sentAt"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "the send record time is taken when the record is written, after the send",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/hierarchy/dispatch.ts",
+        "line": 410,
+        "quote": "at: new Date().toISOString(),"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "a gap that stays open is reported again every 60 minutes",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-notify.ts",
+        "line": 22,
+        "quote": "export const REPORT_REPEAT_SECONDS = 60 * 60;"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "an unanswered escalation is a pushed item raised again each hour",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-notify.ts",
+        "line": 57,
+        "quote": "if (row.id === 'escalation-to-answer') return true;"
+      }
+    },
+    {
+      "id": "f10",
+      "claim": "nothing is re-sent while a notice is under 60 minutes old",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-notify.ts",
+        "line": 146,
+        "quote": "if (notice && ageS < REPORT_REPEAT_SECONDS) {"
+      }
+    },
+    {
+      "id": "f11",
+      "claim": "the executor-cap item is created only when cap is 0 with claimable queued work",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 532,
+        "quote": "if (cap.cap === 0 && queued > 0 && readHold(ctx.boardDir) === null) {"
+      }
+    },
+    {
+      "id": "f12",
+      "claim": "the executor-cap item is the only executor-cap pushed item, under component-liveness",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog-notify.ts",
+        "line": 63,
+        "quote": "['judgment', 'executor-cap', 'scheduler'].includes(itemId)"
+      }
+    },
+    {
+      "id": "f13",
+      "claim": "status reports executor cap 1 now",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-hierarchy.mjs status --board-dir .ai-sdlc/dispatch",
+        "output": "EXECUTOR CAP 1 (executors.max 3, board ceiling 1, ...; limited by board ceiling)",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f14",
+      "claim": "1,128 planner receipts in the last 24 hours, by hours ago 0..21: 2,1,2,2,1,8,7,60,112,109,111,111,108,103,96,95,86,60,34,13,4,3",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 over .ai-sdlc/dispatch/handoff/watchdog-receipts/*.json 'at' field",
+        "output": "last24h receipts 1128 [(0,2),(1,1),(2,2),(3,2),(4,1),(5,8),(6,7),(7,60),(8,112),(9,109),(10,111),(11,111),(12,108),(13,103),(14,96),(15,95),(16,86),(17,60),(18,34),(19,13),(20,4),(21,3)]",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f15",
+      "claim": "8 receipts in minute 11:30Z on 2026-12-17, the time of the drop report",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 over watchdog-receipts at 2026-12-17T11",
+        "output": "('2026-12-17T11:30', 8)",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f16",
+      "claim": "watchdog deliveries per hour: escalation-to-answer distinct items 10 at 03Z rising to 110 at 11Z-15Z, then 1 at 16Z and none after; other rows 1-2 items",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 over .ai-sdlc/dispatch/watchdog.jsonl deliveries strings, last 24h",
+        "output": "2026-12-17T03 {'escalation-to-answer': 10} ... 2026-12-17T11 {'escalation-to-answer': 110, 'component-liveness': 1, 'pr-held-for-planner': 1} ... 2026-12-17T15 {'escalation-to-answer': 110,...} 2026-12-17T16 {'component-liveness': 1, 'escalation-to-answer': 1, 'disk-growth': 1} ... 2026-12-17T22 {'pr-held-for-planner': 2}",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f17",
+      "claim": "no escalation file under .ai-sdlc/dispatch/escalations lacks an answered marker",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "for each escalations/*.json test -e .answered | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f18",
+      "claim": "DEC-0523 recorded 2026-12-17T11:30:50Z with options unblock, coalesce, leave and dropped ids listed",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0523",
+        "output": "created: 2026-12-17T11:30:50.402Z; scope dependency-limit:claude-code-harness; options unblock (recommended), coalesce, leave; 5 dropped messages reported (1, then 4)",
+        "ranAt": "2026-12-17T23:15:00.000Z"
+      }
+    },
+    {
+      "id": "f19",
+      "claim": "dependency-limit workarounds (throttle, cap, degraded mode) are operator-routed like class (c)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 33,
+        "quote": "No throttle, sleep, spacing, cap or degraded mode ships against the limit without the operator's decision record"
+      }
+    },
+    {
+      "id": "a1",
+      "claim": "The 110-reminder escalation backlog was a one-off and will not build up again; the harness queue limit is not documented in the repo and was not checked",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": [
+        "f14",
+        "f16",
+        "f17"
+      ],
+      "falsifiedBy": "another overflow (a peer-message drop notice) at a time when fewer than about 10 watchdog messages an hour were sent, or a new escalation backlog above 100 items"
+    }
+  ]
+}

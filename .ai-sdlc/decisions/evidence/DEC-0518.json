@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0518",
+  "draftSha256": "88ddeeb487c76de816a79ecd40c8e822c9881ee9b7dbfdd3231fc80f899cb95a",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-17T21:50:00.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The desktop-app job is named \"Desktop app (unsigned macOS build)\", runs on macos-latest and runs only when the desktop_app path filter matches",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 425,
+        "quote": "  desktop-app:\n    name: Desktop app (unsigned macOS build)\n    needs: detect\n    if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.desktop_app == 'true'\n    runs-on: macos-latest"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The job runs design:detect as a step",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 442,
+        "quote": "        run: pnpm --filter @ai-sdlc/desktop-app design:detect"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The job runs test:coverage as a step",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 444,
+        "quote": "        run: pnpm --filter @ai-sdlc/desktop-app test:coverage"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The job also runs tauri:build",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 450,
+        "quote": "        run: pnpm --filter @ai-sdlc/desktop-app tauri:build"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The dmg step uses mac-only tools (hdiutil, codesign, stat -f%z)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 458,
+        "quote": "          { echo \"### Desktop bundle (macOS)\"; for f in \"$B\"/dmg/*.dmg; do echo \"- $(basename \"$f\"): $(stat -f%z \"$f\") bytes\"; done; } >> \"$GITHUB_STEP_SUMMARY\""
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The job has a further step, cargo test on the Rust core, that the draft does not mention",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 468,
+        "quote": "        run: cargo test --manifest-path desktop-app/src-tauri/Cargo.toml"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "design:detect is \"impeccable detect src\" (npm package CLI, no cargo or tauri)",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/package.json",
+        "line": 20,
+        "quote": "    \"design:detect\": \"impeccable detect src\","
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "test:coverage is vitest run --coverage",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/package.json",
+        "line": 16,
+        "quote": "    \"test:coverage\": \"vitest run --coverage\","
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Vitest runs under jsdom (no native or mac dependency in the config)",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/vitest.config.ts",
+        "line": 7,
+        "quote": "    environment: 'jsdom',"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "tauri:build is \"tauri build --no-bundle\"",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/package.json",
+        "line": 19,
+        "quote": "    \"tauri:build\": \"tauri build --no-bundle\","
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "desktop-app is in the pr-ready rollup allowed-skips list",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1607,
+        "quote": "          allowed-skips: >-\n            lint,\n            typecheck,\n            build-test,\n            pipeline-cli-macos,\n            desktop-app,"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The workflow comment says the job is skipped for other PRs and desktop-app is in the rollup allowed-skips (AISDLC-1562)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 424,
+        "quote": "  # macOS runner (the job is skipped; `desktop-app` is in the rollup's allowed-skips). Signing is AISDLC-1573."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "pipeline-cli-macos runs only on the release-please PR per DEC-0472",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 396,
+        "quote": "  # mismatches such as the 2026-10-21 Step 10.5 outage. DEC-0472: runs only on"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "pipeline-cli-macos if-condition limits it to head ref release-please--branches--main",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 406,
+        "quote": "      github.event.pull_request.head.ref == 'release-please--branches--main' &&"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "DEC-0472 exists: answered release-only by operator 2026-12-07 (macOS pipeline-cli tests only on the release PR)",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0472"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "A cancelled job fails the ai-sdlc/pr-ready rollup: alls-green treats failure or cancelled of any job as a fail, even for a job listed in allowed-skips",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1591,
+        "quote": "          #   failure | cancelled (any job) \u2192 fail"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "The job's path filter is desktop-app/**, so a PR that changes files under desktop-app/ triggers it",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 264,
+        "quote": "              - 'desktop-app/**'"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "AISDLC-1651 (terminal focus) lists files under desktop-app/ (desktop-app/src/views/TerminalPane.tsx and others) in its references",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1651 - after attaching the terminal takes clicks and typing without leaving the app.md",
+        "line": 13,
+        "quote": "  - desktop-app/src/views/TerminalPane.tsx"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "AISDLC-1652 (always-on-top window) lists files under desktop-app/ (desktop-app/src-tauri/src/lib.rs and others) in its references",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1652 - open the attached terminal in a separate always-on-top window.md",
+        "line": 15,
+        "quote": "  - desktop-app/src-tauri/src/lib.rs"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "Since 2026-12-14 there were 351 gate runs; the desktop job was cancelled 21 times counting re-run attempts (17 in the latest attempt of a run plus 4 in earlier attempts that a re-run replaced)",
+      "status": "checked",
+      "source": {
+        "command": "gh run list -R ai-sdlc-framework/ai-sdlc --workflow ai-sdlc-gate.yml --created \">=2026-12-14\" --limit 1000; gh api repos/<repo>/actions/runs/<id>/jobs per run (350 job rows); gh api .../runs/<id>/attempts/<n>/jobs for the 8 runs with run_attempt 2",
+        "output": "351 runs; latest-attempt conclusions: skipped 233, success 99, cancelled 17, failure 1; earlier attempts cancelled: 50128275883#1, 49862793683#1, 49663674008#1, 49630129575#1 => 21",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "14 of the 21 cancellations ran about 15 minutes (900 to 911 s) with no runner assigned, and every one of the 14 carries the annotation \"The job was not acquired by Runner of type hosted even after multiple attempts\"",
+      "status": "checked",
+      "source": {
+        "command": "started/completed times from the jobs API; gh api repos/<repo>/check-runs/<job id>/annotations for the 14 job ids",
+        "output": "14 jobs 152092602971 152848760791 152952127258 152969031493 152979072666 152860147255 152993535663 153664161024 153706889107 153754826932 153755680675 153767115677 154568660241 154682464205: annotation count 1 each; runner_name empty",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The other 7 of the 21 cancellations are not runner waits: 5 ended in 0 seconds (runner null), 2 ended after 188 s and 249 s on an assigned GitHub Actions runner",
+      "status": "checked",
+      "source": {
+        "command": "jobs API started_at, completed_at, runner_name for the 7 cancelled jobs",
+        "output": "12-15 04:46, 06:17, 08:09, 09:07, 19:32 (0 s, runner null); 12-15 06:08 188 s and 12-16 05:24 249 s (runner GitHub Actions 1000253319 and 1000254711)",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "PR #3741 (AISDLC-1657), head 33061864c: gate run 50128275883 attempt 1 had the desktop job (154568660241) cancelled 18:38:05Z-18:53:05Z with no runner; attempt 2 (created 21:22:04Z, job 154682464205) was cancelled 21:22:05Z-21:37:05Z with no runner and the not-acquired annotation; the run concluded failure",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/<repo>/actions/runs/50128275883/attempts/1/jobs and /attempts/2/jobs; gh api repos/<repo>/check-runs/154682464205/annotations",
+        "output": "attempt1 154568660241 cancelled 18:38:05Z-18:53:05Z runner_name empty; attempt2 154682464205 cancelled 21:22:05Z-21:37:05Z runner_name empty, runner_id 0; annotation: The job was not acquired by Runner of type hosted even after multiple attempts; run conclusion failure, updated 21:37:19Z",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "On the same head 33061864c a second gate run (50128280246) got a runner for its desktop job after about 5 minutes (created 18:53:37Z, started 18:58:40Z) and it succeeded at 19:05:18Z; the check list holds ai-sdlc/pr-ready failure at 21:37:18Z and success at 19:05:59Z, and PR #3741 shows mergeStateStatus CLEAN",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/<repo>/actions/runs/50128280246/jobs; gh api repos/<repo>/commits/<sha>/check-runs; gh pr view 3741 --json mergeStateStatus,headRefOid",
+        "output": "job 154579590554 success created 18:53:37Z started 18:58:40Z completed 19:05:18Z runner GitHub Actions 1000256291; check-runs: pr-ready failure 21:37:18Z, success 19:05:59Z; mergeStateStatus CLEAN; headRefOid 33061864c0a157186e27e4146aa350c669507208",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f20b",
+      "kind": "fact",
+      "claim": "PR #3715 (AISDLC-1650) is open and conflicting (mergeStateStatus DIRTY, mergeable CONFLICTING); in both its 2026-12-16 gate runs (49892098047, 49892101670) the desktop job was cancelled after about 15 minutes with the not-acquired annotation and ai-sdlc/pr-ready failed at 20:19:03Z and 20:34:26Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3715 --json mergeStateStatus,mergeable,statusCheckRollup; jobs 153755680675 and 153767115677",
+        "output": "DIRTY/CONFLICTING; desktop jobs cancelled 20:03:47Z-20:18:48Z and 20:19:16Z-20:34:18Z; pr-ready FAILURE twice",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "release.yml already builds the macOS dmg again when a desktop-app release is cut (desktop-bundle matrix, macos-latest, bundles dmg)",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 343,361p .github/workflows/release.yml",
+        "output": "desktop-bundle job: matrix name macOS Apple Silicon, os macos-latest, bundles dmg, paths desktop-app/src-tauri/target/release/bundle/dmg/*.dmg",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "There is a single release-please PR (#3738, head release-please--branches--main, open); separate-pull-requests is false, desktop-app is a component of it",
+      "status": "checked",
+      "source": {
+        "command": "gh pr list --search \"head:release-please\" --state all; grep separate-pull-requests release-please-config.json",
+        "output": "#3738 OPEN head release-please--branches--main; \"separate-pull-requests\": false at line 4; desktop-app component at line 92",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "Since 2026-10-01, 6 of the 36 commits touching desktop-app/ also touched desktop-app/src-tauri",
+      "status": "checked",
+      "source": {
+        "command": "git log --since=2026-10-01 --format=%h -- desktop-app | wc -l; git log --since=2026-10-01 --format=%h -- desktop-app/src-tauri | wc -l",
+        "output": "36 and 6",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "AISDLC-1652 lists desktop-app/src-tauri/src/lib.rs among its references, so it edits the Rust side",
+      "status": "checked",
+      "source": {
+        "command": "grep -n src-tauri backlog/tasks/AISDLC-1652*.md",
+        "output": "lines 13-15: desktop-app/src-tauri/tauri.conf.json, capabilities/main.json, src/lib.rs",
+        "ranAt": "2026-12-17T21:50:00.000Z"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "DEC-0518 is open with options rerun, change-runner and release-only, scope dependency-limit:github-actions",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0518"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "ai-sdlc-gate.yml desktop-app job",
+      "status": "checked",
+      "what": "the workflow the pick edits",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "pr-ready rollup allowed-skips",
+      "status": "checked",
+      "what": "list that lets a skipped desktop-app job pass",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "desktop-app package scripts",
+      "status": "checked",
+      "what": "design:detect and test:coverage definitions",
+      "exists": {
+        "path": "desktop-app/package.json"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "design:detect and test:coverage need no macOS: they are a Node CLI (impeccable) and Vitest under jsdom, and neither invokes cargo, tauri or a mac tool",
+      "status": "checked",
+      "restsOn": [
+        "f2",
+        "f3",
+        "f7",
+        "f8",
+        "f9"
+      ],
+      "falsifiedBy": "either step fails on ubuntu-latest (a source scan found only a navigator.platform string test and tauri-config.test.ts reading config files, no darwin or cargo calls)"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The draft says the tauri and dmg build is what remains on macOS, but the job also runs cargo test on the Rust core; under release-only that step either moves to the release PR with the build or must be placed on Linux explicitly",
+      "status": "checked",
+      "restsOn": [
+        "f4",
+        "f6"
+      ],
+      "falsifiedBy": "the follow-up workflow change puts cargo test on ubuntu-latest and it passes there"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Rust side changes less often than the frontend (6 of 36 desktop-app commits), so a macOS-only break found at the release PR is rare enough to accept",
+      "status": "checked",
+      "restsOn": [
+        "f4",
+        "f6",
+        "f27"
+      ],
+      "falsifiedBy": "git log shows desktop-app/src-tauri or tauri config changed in a large share of desktop PRs"
+    }
+  ]
+}
