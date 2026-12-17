@@ -1059,6 +1059,41 @@ describe('gatherFacts trust filter', () => {
         ...extra,
       } as never);
 
+    it('routes an iterate-needed draft to the planner with the notes and repair (AISDLC-1656)', () => {
+      writeVerdict(board, {
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-77',
+        outcome: 'iterate-needed',
+        notes: `one open finding:\n${'x'.repeat(300)}`,
+        completedAt: '2026-10-31T00:00:00.000Z',
+      } as never);
+      const facts = gatherFacts(orphanRun(), '/', board)!;
+      const reason = `iteration cap hit: one open finding: ${'x'.repeat(182)}`;
+      expect(facts[0]!.unownedReason).toBe(reason);
+      expect(decide(facts[0]!)).toMatchObject({
+        action: 'route-to-planner',
+        note: `unowned: ${reason} | repair: \`cli-dispatch reenter 9 --developer-round\``,
+      });
+    });
+
+    it('keeps the no-claim reason for a draft with no verdict and no manifest (AISDLC-1656)', () => {
+      const facts = gatherFacts(orphanRun(), '/', board)!;
+      expect(facts[0]!.unownedReason).toBe(
+        'draft task PR with no live manifest on the board and no done verdict',
+      );
+    });
+
+    it('reports the iteration cap even when the verdict has no notes (AISDLC-1656)', () => {
+      writeVerdict(board, {
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-77',
+        outcome: 'iterate-needed',
+        completedAt: '2026-10-31T00:00:00.000Z',
+      } as never);
+      const facts = gatherFacts(orphanRun(), '/', board)!;
+      expect(facts[0]!.unownedReason).toBe('iteration cap hit: ');
+    });
+
     it('reclaims a draft whose failed verdict records a signed attestation', () => {
       failed({ signedAt: '2026-10-31T00:00:00.000Z' });
       const facts = gatherFacts(orphanRun(), '/', board)!;

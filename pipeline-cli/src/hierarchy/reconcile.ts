@@ -99,6 +99,10 @@ export type PrKind = 'task' | 'docs' | 'decisions-sync' | 'deps' | 'release' | '
 const DRAFT_NO_CLAIM_REASON =
   'draft task PR with no live manifest on the board and no done verdict';
 
+/** AISDLC-1656: a run that stopped wanting more work; followed by the start of its verdict notes. */
+const ITERATION_CAP_REASON_PREFIX = 'iteration cap hit:';
+const ITERATION_CAP_NOTES_MAX = 200;
+
 /** Facts for one PR as the reconciler gathers them. */
 export interface ReconcilePr extends PrFacts {
   title?: string;
@@ -285,6 +289,10 @@ export /**
  * manifest that is already queued: with none it exits 1 ("no queued manifest"), so the note says so.
  */
 function unownedRepair(f: ReconcilePr): string {
+  // Checked first: the reason quotes verdict notes, which could match a later test.
+  if (f.unownedReason?.startsWith(ITERATION_CAP_REASON_PREFIX)) {
+    return ` | repair: \`cli-dispatch reenter ${f.prNumber} --developer-round\``;
+  }
   if (f.unownedReason === DRAFT_NO_CLAIM_REASON && f.taskId) {
     return (
       ` | repair: \`cli-dispatch write-manifest --task-id ${f.taskId} --from-pr ${f.prNumber}\`` +
@@ -2159,7 +2167,14 @@ export function gatherFacts(
         // AISDLC-1139: the failed verdict records a signed attestation, so reviewers approved.
         reclaimable = true;
       } else if (!onBoard) {
-        unownedReason = DRAFT_NO_CLAIM_REASON;
+        // AISDLC-1656: only the planner decides on a re-entry; give it the run's open finding.
+        const last = collectVerdicts(boardDir, { includeFailed: false })
+          .filter((v) => v.taskId.toLowerCase() === taskId.toLowerCase())
+          .pop();
+        unownedReason =
+          last?.outcome === 'iterate-needed'
+            ? `${ITERATION_CAP_REASON_PREFIX} ${(last.notes ?? '').replace(/\s+/g, ' ').trim().slice(0, ITERATION_CAP_NOTES_MAX)}`
+            : DRAFT_NO_CLAIM_REASON;
       }
     }
     const draftHold =
