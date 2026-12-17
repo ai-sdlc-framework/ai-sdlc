@@ -243,6 +243,8 @@ export function PagedBody<T>(props: {
   paged: Paged<T>;
   empty: string;
   what: string;
+  /** Set when the view states its own count. */
+  hideFigure?: boolean;
   children: (items: T[]) => ReactNode;
 }) {
   const { paged } = props;
@@ -264,7 +266,7 @@ export function PagedBody<T>(props: {
   if (paged.items.length === 0) return <EmptyState>{props.empty}</EmptyState>;
   return (
     <div ref={wrap}>
-      <Figure shown={count} total={paged.total} />
+      {!props.hideFigure && <Figure shown={count} total={paged.total} />}
       {props.children(paged.items)}
       {paged.error !== null && (
         <ErrorState>

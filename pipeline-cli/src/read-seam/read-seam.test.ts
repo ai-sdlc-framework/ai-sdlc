@@ -295,6 +295,28 @@ describe('rfcs read seam', () => {
     expect(listRfcs(rfcProject(), { limit: 1 }).nextOffset).toBe(1);
   });
 
+  it('lists plans with open questions first, then newest first, before paging', () => {
+    const root = tmp();
+    const dir = join(root, 'spec', 'rfcs');
+    mkdirSync(dir, { recursive: true });
+    for (const [n, oqs] of [
+      ['0002', 0],
+      ['0010', 2],
+      ['0040', 0],
+      ['0050', 1],
+    ] as const) {
+      const questions = Array.from({ length: oqs }, (_, i) => `${i + 1}. Q${i + 1} — why?`);
+      writeFileSync(
+        join(dir, `RFC-${n}-x.md`),
+        `---\ntitle: T${n}\nlifecycle: Draft\n---\n# T\n\n## Open Questions\n\n${questions.join('\n')}\n`,
+      );
+    }
+    const ids = (page: { offset?: number; limit?: number }) =>
+      listRfcs(root, page).items.map((i) => i.id);
+    expect(ids({})).toEqual(['RFC-0050', 'RFC-0010', 'RFC-0040', 'RFC-0002']);
+    expect(ids({ offset: 1, limit: 2 })).toEqual(['RFC-0010', 'RFC-0040']);
+  });
+
   it('shows an RFC in bounded ranges and a typed not-found', () => {
     const root = rfcProject();
     const first = showRfc(root, 'rfc-0002');

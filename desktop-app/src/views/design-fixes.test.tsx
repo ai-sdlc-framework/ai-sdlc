@@ -205,30 +205,38 @@ describe('selection, details and paging', () => {
     expect(pick().closest('li')!.getAttribute('aria-current')).toBe('true');
   });
 
+  const note = (file: string) => ({ file, name: file, description: 'd', type: 't', bytes: 1 });
+  const pagedNotes = () => ({
+    'memory.list': (p: Record<string, unknown>) =>
+      p.offset === undefined
+        ? { items: [note('a.md'), note('b.md')], total: 3, offset: 0, limit: 2, nextOffset: 2 }
+        : { items: [note('c.md')], total: 3, offset: 2, limit: 2, nextOffset: null },
+  });
+
   it('shows n of total and moves focus to the first new row after Load more', async () => {
-    const s = createStubApi(handlers());
-    const el = await mount(<RfcsView api={s.api} project={P} />);
+    const s = createStubApi(pagedNotes());
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
     expect(text(el.querySelector('[data-testid="figure"]'))).toBe('2 of 3');
     const more = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Load more')!;
     await act(async () => more.click());
     await vi.waitFor(() => expect(text(el.querySelector('[data-testid="figure"]'))).toBe('3 of 3'));
-    expect(document.activeElement?.textContent).toContain('RFC-3');
+    expect(document.activeElement?.textContent).toContain('c.md');
   });
 
   it('keeps the pages already loaded when a change event reloads the list', async () => {
-    const s = createStubApi(handlers());
-    const el = await mount(<RfcsView api={s.api} project={P} />);
+    const s = createStubApi(pagedNotes());
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
     const more = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Load more')!;
     await act(async () => more.click());
-    await vi.waitFor(() => expect(text(el)).toContain('RFC-3'));
+    await vi.waitFor(() => expect(text(el)).toContain('c.md'));
     const before = s.calls.length;
     await act(async () => {
-      s.emit(P, 'board');
-      s.emit(P, 'board');
+      s.emit(P, 'orchestrator');
+      s.emit(P, 'orchestrator');
       await new Promise((r) => setTimeout(r, COALESCE_MS + 100));
     });
-    expect(s.calls.slice(before).filter((c) => c.name === 'rfcs.list')).toHaveLength(2);
-    expect(text(el)).toContain('RFC-3');
+    expect(s.calls.slice(before).filter((c) => c.name === 'memory.list')).toHaveLength(2);
+    expect(text(el)).toContain('c.md');
     expect(text(el.querySelector('[data-testid="figure"]'))).toBe('3 of 3');
   });
 

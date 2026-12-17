@@ -7,7 +7,7 @@ import { DecisionsView } from './DecisionsView.js';
 import { GRAPH_MAX_NODES, KnowledgeView } from './KnowledgeView.js';
 import { IssuesView } from './IssuesView.js';
 import { MemoriesView } from './MemoriesView.js';
-import { RfcsView, stageWord, taskChip } from './RfcsView.js';
+import { PLAN_LIMIT, RfcsView, stageWord, taskChip } from './RfcsView.js';
 import { NavContext } from '../nav.js';
 import { ProjectView } from './index.js';
 import { COALESCE_MS, PAGE_SIZE } from './use-view.js';
@@ -482,10 +482,13 @@ describe('RfcsView', () => {
     openQuestions: n,
   });
   const handlers = (extra = {}) => ({
-    'rfcs.list': (p: Record<string, unknown>) =>
-      p.offset === undefined
-        ? { items: [rfc(1)], total: 2, offset: 0, limit: PAGE_SIZE, nextOffset: 1 }
-        : { items: [rfc(2)], total: 2, offset: 1, limit: PAGE_SIZE, nextOffset: null },
+    'rfcs.list': () => ({
+      items: [rfc(1), rfc(2)],
+      total: 2,
+      offset: 0,
+      limit: PLAN_LIMIT,
+      nextOffset: null,
+    }),
     'rfcs.detail': () => ({
       ok: true,
       id: 'RFC-1',
@@ -525,11 +528,37 @@ describe('RfcsView', () => {
     ...extra,
   });
 
-  it('shows the registry with open questions, pages, and reads one RFC in ranges', async () => {
+  const whole = (count: number, total: number) => ({
+    'rfcs.list': () => ({
+      items: Array.from({ length: count }, (_, i) => rfc(i + 1)),
+      total,
+      offset: 0,
+      limit: PLAN_LIMIT,
+      nextOffset: count < total ? count : null,
+    }),
+  });
+
+  it('renders 30 plans in one list with no Load more control', async () => {
+    const s = createStubApi(whole(30, 30));
+    const el = await mount(<RfcsView api={s.api} project={P} />);
+    expect(s.calls[0]!.params).toEqual({ limit: PLAN_LIMIT });
+    expect(el.querySelectorAll('button[aria-pressed]')).toHaveLength(30);
+    expect(text(el)).toContain('Plans 30');
+    expect(text(el)).not.toContain('Load more');
+    expect(text(el)).not.toContain('The list is cut');
+  });
+
+  it('states that the list is cut when the total is above the limit', async () => {
+    const s = createStubApi(whole(PLAN_LIMIT, PLAN_LIMIT + 5));
+    const el = await mount(<RfcsView api={s.api} project={P} />);
+    expect(text(el)).toContain('The list is cut: showing 200 of 205 plans.');
+    expect(text(el)).not.toContain('Load more');
+  });
+
+  it('shows the registry with open questions and reads one RFC in ranges', async () => {
     const s = createStubApi(handlers());
     const el = await mount(<RfcsView api={s.api} project={P} />);
     expect(text(el)).toContain('RFC-1T11 open question');
-    await click(el, 'Load more');
     expect(text(el)).toContain('2 open questions');
     await click(el, /RFC-1/);
     await act(async () => el.querySelector('summary')!.click());
