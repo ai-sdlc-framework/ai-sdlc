@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-python-v0.7.0...sdk-python-v0.7.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** resolve CodeQL and Scorecard alerts that code can clear (AISDLC-1621) ([#3647](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3647)) ([b519b8d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b519b8db5294dec49ec83e74c874819e71b12c8a))
+
 ## [0.7.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-python-v0.6.0...sdk-python-v0.7.0) (2026-12-01)
 
 

@@ -1,5 +1,90 @@
 # Changelog
 
+## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.52.0...pipeline-cli-v0.53.0) (2026-12-17)
+
+
+### Features
+
+* cli-context related and graph use a serving store backend (AISDLC-1640) ([#3690](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3690)) ([ceb8875](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ceb8875404e15d29b02b55cb320d4e6a917472f7))
+* **control-contract:** add decisions.evidence and hierarchy.boardItems calls (AISDLC-1591) ([#3544](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3544)) ([d82da34](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d82da3412b95f41bceda0d11b464dbd971ea30e0))
+* **control-service:** control contract and local read service (AISDLC-1560) ([#3524](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3524)) ([ba4ae97](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ba4ae9722583458ba5de4da1954221ab2a6a87b3))
+* **control-service:** several projects, the project registry and the service as a job (AISDLC-1561) ([#3526](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3526)) ([c1bafb5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c1bafb5daa61dd380510ceb4516cc58710de0d99))
+* **control-service:** write actions behind an executor hook rule (AISDLC-1565) ([#3587](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3587)) ([65eb0b8](https://github.com/ai-sdlc-framework/ai-sdlc/commit/65eb0b8d4dcd857c7c65ed81153df7f0e8134fc9))
+* **desktop-app:** browse the knowledge graph in the Knowledge view (AISDLC-1629) ([#3654](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3654)) ([477522b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/477522b4e9ae129d2198f934215277c1882c8974))
+* **desktop-app:** in-app notices and drill-down from a failed or held item (AISDLC-1568) ([#3623](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3623)) ([4f4c747](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4f4c7476690fd828407063d0a6425a2dff47ccf4))
+* **desktop-app:** publish unsigned desktop bundles on a desktop-app release (AISDLC-1590) ([#3542](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3542)) ([48117c5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/48117c52f13ffab41b8488dd9496a42daad999fd))
+* **desktop-app:** show stage, summary, questions and tasks per plan (AISDLC-1608) ([#3589](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3589)) ([38ccdc9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/38ccdc97a62e12b8ca9145be92699bd03bdec7e6))
+* **desktop-app:** task detail with metadata, criteria and body sections (AISDLC-1610) ([#3612](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3612)) ([907370b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/907370b0c0d43411ec0eb152892bb13f039f73d7))
+* **desktop-app:** tasks board in flow order with PR state (AISDLC-1609) ([#3588](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3588)) ([ec4afb0](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ec4afb0f634cbe872c49f75bf44a2b4fd1836214))
+* Judgment liveness does not read a cache hit after a provider call as down (AISDLC-1553) ([#3458](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3458)) ([01e1c04](https://github.com/ai-sdlc-framework/ai-sdlc/commit/01e1c0400d857d67e4557099fd18fbad9499e32e))
+* **pipeline-cli:** answer executor permission prompts by hook, never wait (AISDLC-1549) ([#3425](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3425)) ([458f0a1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/458f0a14e11a7e33a76af4d9626a4315909cf3ba))
+* **pipeline-cli:** backlog and worktree read seams (AISDLC-1557) ([#3520](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3520)) ([0f9352b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0f9352bbaf5b11897450d4f51c88e2c9a91f5013))
+* **pipeline-cli:** cli-context create --propose for unknown terms (AISDLC-1539.5) ([#3426](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3426)) ([1da50c3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1da50c3e4b52a069f452bc107e78158992822041))
+* **pipeline-cli:** cli-context export filters and markdown format (AISDLC-1539.7) ([#3422](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3422)) ([5df45ed](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5df45ed5d32ba5a7af14c3fdc124e44d93b43b51))
+* **pipeline-cli:** cli-context related, graph and configurable embedder (AISDLC-1539.8) ([#3432](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3432)) ([2b4fa80](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2b4fa8098b7b06728dc3701f9d0e0f40fe3c5245))
+* **pipeline-cli:** cli-decisions list hides settled decisions unless --all (AISDLC-1545) ([#3431](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3431)) ([e00fc44](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e00fc44c4fe2df1373b8ae9f68ad48b53be24e80))
+* **pipeline-cli:** context-hygiene vocabulary report (AISDLC-1539.6) ([#3427](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3427)) ([4cd810d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cd810d3b875e06553c41f55db1c5e5e5c614e2f))
+* **pipeline-cli:** decisions answer function, paged list and show seams (AISDLC-1555) ([#3506](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3506)) ([3f0fc22](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3f0fc22ecd155f2929829c635571879ab7db678d))
+* **pipeline-cli:** hold a task whose files overlap an inflight task (AISDLC-1596) ([#3545](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3545)) ([b96404b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b96404b65712b16b6695700d9991f560e4e08eda))
+* **pipeline-cli:** knowledge store vocab rename and merge with entries re-pointed (AISDLC-1539.4) ([#3424](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3424)) ([748bcf4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/748bcf4eef7cc09143004277c2972c34814b31da))
+* **pipeline-cli:** knowledge store vocabulary proposals scored by per-store bands (AISDLC-1539.3) ([#3418](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3418)) ([e63ec3b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e63ec3bac2a6f19f059786b3bf23664c5f2f91e4))
+* **pipeline-cli:** knowledge, RFC and memory read seams (AISDLC-1556) ([#3519](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3519)) ([178a2af](https://github.com/ai-sdlc-framework/ai-sdlc/commit/178a2af104291b1582b6d29938f6c530e9c09810))
+* **pipeline-cli:** notify the operator of a decision at the operator tier (AISDLC-1567) ([#3494](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3494)) ([cc9ac53](https://github.com/ai-sdlc-framework/ai-sdlc/commit/cc9ac539a07182b1913389fdb381f0d857797079))
+* **pipeline-cli:** per-PR flow alarms and DIRTY time counted (AISDLC-1594) ([#3559](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3559)) ([2426fdb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2426fdba495e32494846fe49e02962418975b0e4))
+* **pipeline-cli:** planner orientation is one budgeted cli-hierarchy orient call (AISDLC-1546) ([#3433](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3433)) ([1c82970](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1c82970fae0921d78b6a42d71c1cd79c9ae0c812))
+* **pipeline-cli:** seed knowledge store from decisions and rules (AISDLC-1628) ([#3653](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3653)) ([d4599a1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d4599a1d6de21c6e0f2f6ff16ee31758c6441bb4))
+* **pipeline-cli:** side-effect-free status read and ./hierarchy read seam (AISDLC-1554) ([#3497](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3497)) ([8504971](https://github.com/ai-sdlc-framework/ai-sdlc/commit/85049711d78bc1f700a0ba2140c42fbef7f6f144))
+* **pipeline-cli:** stale handoff recall digests only turns after last handoff write (AISDLC-1547) ([#3429](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3429)) ([2aeffdd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2aeffdd0c2b0f0b3030ce03a4d5181e861ab75df))
+* triage worktrees kept for unsaved files (AISDLC-1645) ([#3713](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3713)) ([5aa7624](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5aa7624491c5d3bf933672630373591c71d2b367))
+
+
+### Bug Fixes
+
+* bootstrap smoke never loads a launchd job; doctor removes leaked jobs (AISDLC-1578) ([#3517](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3517)) ([ab30ef0](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ab30ef046000c1a1b38da6778cfd0772f40f91d6))
+* bound the reconcile log and take the board backup off the tick (AISDLC-1644) ([#3698](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3698)) ([7f6bd40](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7f6bd40e6a626e4937d70acb2ccbf0866abf6fe3))
+* **ci:** resolve CodeQL and Scorecard alerts that code can clear (AISDLC-1621) ([#3647](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3647)) ([b519b8d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b519b8db5294dec49ec83e74c874819e71b12c8a))
+* **desktop-app:** match the approved mockup in the decisions view (AISDLC-1613) ([#3615](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3615)) ([876e3bd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/876e3bd254c1f88bbca70741b53d9482558ae3c5))
+* **desktop-app:** shell, projects rail and Tasks board list match the approved mockup (AISDLC-1615) ([#3642](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3642)) ([c5ff51c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c5ff51c91f46c3e27be99b4eac722840d3e226e9))
+* **desktop-app:** show a plain sentence when the store cannot draw a graph (AISDLC-1641) ([#3691](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3691)) ([0aba7c5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0aba7c5adbe9003569e32198803d9c83ad0b78c2))
+* **desktop-app:** task rows show own PR, a title and a scannable layout (AISDLC-1617) ([#3649](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3649)) ([43d2484](https://github.com/ai-sdlc-framework/ai-sdlc/commit/43d248422dd7d3855b226fad076b089e0f68addb))
+* **hooks:** planner rotation uses one handoff path, the latest reply and one prompt (AISDLC-1575) ([#3522](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3522)) ([f6199e7](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f6199e7dbe479b190f809422ebcc0d24070c2de0))
+* **hooks:** scope the SessionStart frame rules to the hierarchy role (AISDLC-1544) ([#3430](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3430)) ([61c9551](https://github.com/ai-sdlc-framework/ai-sdlc/commit/61c955117621d731c83dbee1fc5af25d3775c3e9))
+* keep recorded open-question counts in spec/rfcs (AISDLC-1580) ([#3518](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3518)) ([5ae7c3a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5ae7c3ac2bac79c4839f788fa9324314a010100f))
+* **pipeline-cli:** a failed decision-log sync says why and the next tick retries it (AISDLC-1653) ([#3727](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3727)) ([6513451](https://github.com/ai-sdlc-framework/ai-sdlc/commit/65134518830fbbe4d664c164daf3551486c62156))
+* **pipeline-cli:** answers record principal and scribe, cite a checked prompt (AISDLC-1612) ([#3638](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3638)) ([e26c1aa](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e26c1aae58b349004c732f40457c0b69f155df37))
+* **pipeline-cli:** batch the verdict-ref fetch on resume and keep the heartbeat fresh (AISDLC-1592) ([#3541](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3541)) ([3a92dc7](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3a92dc731fe28e8e048c98aaeb0e911c2f607c95))
+* **pipeline-cli:** bound status --json and drain stdout on exit (AISDLC-1550) ([#3440](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3440)) ([e3a6b9a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e3a6b9a0f7e698ebbe9368f575d6229b7810656a))
+* **pipeline-cli:** cli-file pushes nothing without --pr and gains --check (AISDLC-1579) ([#3523](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3523)) ([8ab8d40](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8ab8d40689818a3d860fdac5481c0240f7fa853f))
+* **pipeline-cli:** declare ajv as a runtime dependency and gate undeclared imports (AISDLC-1559) ([#3521](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3521)) ([b5e8461](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b5e8461d44d63c9cef74c6036932c25295e3950f))
+* **pipeline-cli:** judgment liveness ignores designed abstains (AISDLC-1605) ([#3572](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3572)) ([977cee1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/977cee1737f542c504709c94475430d567f51c61))
+* **pipeline-cli:** judgment liveness treats precheck exclusions as designed abstains (AISDLC-1634) ([#3687](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3687)) ([86a676e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/86a676ef1983476deef9d7fca1e4ccf5a8cd4a1d))
+* **pipeline-cli:** land step skips PRs with pending checks (AISDLC-1649) ([#3714](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3714)) ([3f57c96](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3f57c96f7ff12ab54499760e95fba8c65f6213cb))
+* **pipeline-cli:** loop canary stage deadlines do not count held time (AISDLC-1625) ([#3651](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3651)) ([ab05824](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ab05824e1e86a3e6a3900399a47d7cda5c3df262))
+* **pipeline-cli:** one self-closing tick-failure record and a per-step tick log (AISDLC-1577) ([#3498](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3498)) ([298f247](https://github.com/ai-sdlc-framework/ai-sdlc/commit/298f2476b37976d425120bbb4a328d35b2c55c73))
+* **pipeline-cli:** record recovery closure as a withdrawal, not an operator answer (AISDLC-1654) ([#3724](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3724)) ([6ed44ce](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6ed44ce122c5da4cf2eba81b47c1d15166f3ce97))
+* **pipeline-cli:** record why a judgment call failed, report down only on real outage (AISDLC-1597) ([#3558](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3558)) ([e8b4c90](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e8b4c909a581457b22d9db0909786d5adde973c3))
+* **pipeline-cli:** reenter --note on a task that never ran requeues it fresh (AISDLC-1626) ([#3652](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3652)) ([3875824](https://github.com/ai-sdlc-framework/ai-sdlc/commit/38758249dc5ee99321c97b81df97a9625b24ad69))
+* **pipeline-cli:** repair open cli-file filings and update PRs in place (AISDLC-1601) ([#3557](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3557)) ([00a2799](https://github.com/ai-sdlc-framework/ai-sdlc/commit/00a27993de652b6319cfc95ce6e2f5aab42c38de))
+* **pipeline-cli:** report executor-cap 0 only when work is claimable (AISDLC-1622) ([#3650](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3650)) ([210ce84](https://github.com/ai-sdlc-framework/ai-sdlc/commit/210ce84f702c4344ff4fccc42d6a79d0554afc2f))
+* **pipeline-cli:** resolve high-severity CodeQL alerts in code (AISDLC-1620) ([#3627](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3627)) ([bb6173d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/bb6173db94fbcc7e9d59dd6dac10453cb40aaff0))
+* **pipeline-cli:** reverse an answered decision by authority (AISDLC-1576) ([#3509](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3509)) ([0dca1ef](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0dca1ef07bb02d77d524dd956addc7d019f38cac))
+* **pipeline-cli:** round fractional hunk-risk scores, bump definition to v2 (AISDLC-1606) ([#3575](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3575)) ([ab8f38e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ab8f38e0849bfcaab7ec7c8478731cd27d8d54cb))
+* **pipeline-cli:** service install works from a checkout and registers the project (AISDLC-1623) ([#3629](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3629)) ([ab64e77](https://github.com/ai-sdlc-framework/ai-sdlc/commit/ab64e7705c26c8e126da4eb53414e898453dc4be))
+* **pipeline-cli:** split an oversized reviewer prompt into parts (AISDLC-1589) ([#3529](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3529)) ([d50bb14](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d50bb147f4af8ece31584429f8a1a60839606d15))
+* **pipeline-cli:** start watchdog-restarted sessions in the project root (AISDLC-1552) ([#3443](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3443)) ([58ecca4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/58ecca412ae7baa2618a887acbd5a7f8f968f012))
+* **pipeline-cli:** watchdog stops counting completed and non-task items as gaps (AISDLC-1551) ([#3441](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3441)) ([09e2d19](https://github.com/ai-sdlc-framework/ai-sdlc/commit/09e2d195e9562b812c93a9309cb840d238007b0b))
+* **reference:** stop billing review.hunk-risk calls that cannot match (AISDLC-1598) ([#3562](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3562)) ([88db07d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/88db07d4682b3e8070a94d8f393dce7394dd1afc))
+* resolve a conflicted task PR in one push that carries its verdict (AISDLC-1595) ([#3554](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3554)) ([3bb7b36](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3bb7b365ff5e8b94a8c42b73ba17eb1fb5e10d6a))
+* retire a delivered claim instead of requeueing it (AISDLC-1642) ([#3686](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3686)) ([51cb46a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/51cb46a4383f44d479bb27386facd6e83c0932a7))
+* stop the control service re-reading the board while idle (AISDLC-1638) ([#3683](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3683)) ([17d9890](https://github.com/ai-sdlc-framework/ai-sdlc/commit/17d989052ac9003e06ec4a1f044a9577fb52fc2e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.53.0
+
 ## [0.52.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.51.0...pipeline-cli-v0.52.0) (2026-12-10)
 
 
