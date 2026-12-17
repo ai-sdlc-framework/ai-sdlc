@@ -24,27 +24,13 @@
  * @module cli/decisions
  */
 
-import type { DecisionEvent, OperatorPromptEvidence } from '../decisions/decision-record.js';
-import {
-  checkOperatorPrompt,
-  resolveCallerTranscript,
-  type CallerTranscript,
-} from '../decisions/operator-prompt.js';
+import type { DecisionEvent } from '../decisions/decision-record.js';
 import {
   answerAuthority,
-  answerReplacementRefusal,
-  claimedAuthorityRefusal,
   scribeSuffix,
   supersedeRefusal,
   verifiedAuthority,
 } from '../decisions/answer-authority.js';
-import {
-  defaultDeps,
-  fileDecision,
-  fileDecisionBatch,
-  findRemoteLedger,
-  formatWritten,
-} from './file.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
 import {
   ImportRefusal,
@@ -62,95 +48,74 @@ import {
   rerunFailedCheck,
 } from '../kpi/mitigations.js';
 import { resolveCatalogRoot, resolveWriteRoot } from '../decisions/catalog-root.js';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join as joinPath } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join as joinPath } from 'node:path';
 import { createInterface, type Interface as ReadlineInterface } from 'node:readline';
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
+import type { AggregateCorpusResult } from '../decisions/corpus-aggregator.js';
 import {
-  aggregateDecisionCorpus,
-  appendDecisionEvent,
-  ESCALATION_ROUTES,
-  type EscalationRoute,
-  buildDecisionSupportView,
-  buildPendingExemplarsDigest,
-  buildSubDecisionGraph,
-  clearFatigue,
-  computeStageACoverage,
-  computeTimeboxExpiresAt,
-  DECISION_PRIORITIES,
-  DECISION_SOURCES,
-  decisionCatalogDisabledMessage,
-  disposeAndOptionallyPromote,
-  filterExpiredDecisions,
-  getFatigueStatus,
-  hoursToIsoDuration,
-  isDecisionCatalogEnabled,
-  isDecisionTimeboxExpired,
-  isNotebookSummariesEnabled,
-  isStageCAutoApplyEligible,
-  listDecisions,
-  isSettledLifecycle,
-  loadDecisionsConfig,
   makeAutoExpiredEvent,
   makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   makeSupersededEvent,
   makeDecisionWithdrawnEvent,
   makeKpiAcknowledgedEvent,
-  isClosedLifecycle,
-  makeOverriddenEvent,
-  makeRecommendationIssuedEvent,
-  makeStageCAutoApplyAnsweredEvent,
-  makeStageCCompletedEvent,
   makeTimeboxExtendedEvent,
-  mirrorSubstrateEntry,
-  msRemainingUntil,
-  notebookSummariesDisabledMessage,
-  parseTimebox,
-  projectDecision,
-  isUnattributedFallbackAnswer,
-  promoteAllDisposedPendingExemplars,
-  rankDecisions,
-  readDecisionExemplars,
-  readNotebookSummary,
-  readPendingExemplars,
-  readResearchArtifacts,
-  rejectPendingExemplar,
-  renderDecisionSupportSurface,
-  renderPendingExemplarsDigestMarkdown,
-  renderSubDecisionGraphHtml,
-  renderSubDecisionGraphMermaid,
-  resolveDecisionExemplarsPath,
-  resolveDecisionsConfig,
-  resolveTimeboxConfig,
   resolveEventLogPath,
-  resolveOperatorStatePath,
-  resolvePendingExemplarsPath,
-  resolveResearchSubagentThreshold,
-  resolveStageCRuntimeConfig,
-  runCalibrationSweep,
-  judgeStageA,
-  judgeStageBSignals,
-  DECISION_JUDGMENT_SOURCE_KIND,
-  runBaselineStageA,
-  runStageA,
-  runStageBWithJudgment,
-  runStageC,
-  setFatigue,
-  shouldInvokeResearchSubagent,
-  sortDecisionsByTimeboxUrgency,
-  STAGE_A_COVERAGE_TARGET,
-  TIMEBOX_CATEGORICAL_ALIASES,
-  type AggregateCorpusResult,
+} from '../decisions/event-log.js';
+import {
+  ESCALATION_ROUTES,
+  DECISION_PRIORITIES,
+  DECISION_SOURCES,
+  type EscalationRoute,
   type Decision,
   type DecisionOption,
   type DecisionPriority,
   type DecisionSource,
+} from '../decisions/decision-record.js';
+import {
+  buildDecisionSupportView,
+  buildSubDecisionGraph,
+  renderDecisionSupportSurface,
+  renderSubDecisionGraphHtml,
+  renderSubDecisionGraphMermaid,
   type DecisionSupportView,
-  type PendingExemplar,
-} from '../decisions/index.js';
+} from '../decisions/decision-support-surface.js';
+import {
+  computeTimeboxExpiresAt,
+  hoursToIsoDuration,
+  msRemainingUntil,
+  parseTimebox,
+  TIMEBOX_CATEGORICAL_ALIASES,
+} from '../decisions/timebox.js';
+import {
+  decisionCatalogDisabledMessage,
+  isDecisionCatalogEnabled,
+} from '../decisions/feature-flag.js';
+import {
+  filterExpiredDecisions,
+  isDecisionTimeboxExpired,
+  listDecisions,
+  isSettledLifecycle,
+  isClosedLifecycle,
+  projectDecision,
+  isUnattributedFallbackAnswer,
+  rankDecisions,
+  sortDecisionsByTimeboxUrgency,
+} from '../decisions/projection.js';
+import {
+  isNotebookSummariesEnabled,
+  notebookSummariesDisabledMessage,
+  readNotebookSummary,
+} from '../decisions/notebook-summary.js';
+import {
+  readResearchArtifacts,
+  resolveResearchSubagentThreshold,
+  shouldInvokeResearchSubagent,
+} from '../decisions/research-subagent.js';
+import type { PendingExemplar } from '../decisions/pending-exemplars.js';
 import {
   checkGovernanceFallback,
   deriveGovernanceChange,
@@ -164,23 +129,13 @@ import {
   resolveEventsDir,
 } from '../decisions/event-log.js';
 import {
-  DECISION_EVIDENCE_DIR,
   checkEvidenceLedger,
   draftSha256,
   formatEvidenceRefusal,
-  loadAndCheckLedger,
   checkLedgerText,
-  EVIDENCE_CHECK_COMMAND,
-  formatEvidenceFailures,
+  loadAndCheckLedger,
 } from '../decisions/evidence-ledger.js';
-import { now as clockNow } from '../clock.js';
-import {
-  assertDecisionIdFree,
-  nextDecisionIdDurable,
-  persistDecisionLog,
-} from '../decisions/remote-persist.js';
-import { classifyHumanAttention, fetchHumanAttentionPrs } from '../hierarchy/human-attention.js';
-import { DEFAULT_BOARD_DIR } from '../dispatch/board.js';
+import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import { createSystemRunner } from '../hierarchy/system-runner.js';
 import type { CommandRunner } from '../hierarchy/types.js';
 import {
@@ -189,25 +144,17 @@ import {
   parseExpectation,
   precheckPrState,
 } from '../decisions/escalation-precheck.js';
-import { renderOperatorDigestMarkdown, runOperatorDigest } from '../decisions/operator-digest.js';
-import { digestReviewLine, reviewDigestEntry } from '../decisions/digest-delivery.js';
+
+import type { ChainDeps } from '../decisions/escalation-chain.js';
+
 import {
-  afterAnswer,
-  answerRefusal,
-  callerOf,
-  lookupCaller,
-  createSystemChainDeps,
-  emitRouted,
-  promoteExpiredDecisions,
-  notifyTier,
-  tierSession,
-  type ChainDeps,
-} from '../decisions/escalation-chain.js';
-import { parkInflight, readInflightManifest } from '../dispatch/board.js';
-import { readCorpus, recordOperatorOverride } from '../classifier/substrate/index.js';
-import { createJudgmentRunner } from '../judgment/runner.js';
-import { buildDependencyGraph } from '../deps/dependency-graph.js';
-import { isCompositionEnabled } from '../deps/snapshot.js';
+  AnswerRefused,
+  attributionRefusal,
+  checkPassingLedger,
+  decisionLedgerRel,
+  fail,
+  storeLedgerLocally,
+} from './decisions-ledger.js';
 
 // ── Output helpers ────────────────────────────────────────────────────────────
 
@@ -229,53 +176,9 @@ function effectiveExitCode(requested: unknown, park: boolean): number {
   return park && code === 0 ? 1 : code;
 }
 
-function fail(reason: string, code = 1): never {
-  process.stderr.write(`[cli-decisions] error: ${reason}\n`);
-  process.exit(code);
-}
-
-/** Why an answer was refused; thrown by the ledger checks and caught by {@link answerDecision}. */
-class AnswerRefused extends Error {}
-
-/**
- * AISDLC-1405 — every operator-answered write (`answer`, `resolve`) names who
- * answered and why. An answer with no author and no reason reads like a ruling
- * nobody made: DEC-0091 was answered with its fallback that way, against the
- * operator's answer on its re-recorded copy DEC-0092. Returns the refusal, or null.
- */
-function attributionRefusal(by: unknown, rationale: unknown): string | null {
-  if (typeof by !== 'string' || by.trim() === '') {
-    return '--by is required: name who answered (operator login or session name)';
-  }
-  if (typeof rationale !== 'string' || rationale.trim() === '') {
-    return '--rationale is required: say why this option was chosen';
-  }
-  return null;
-}
-
 function requireAnswerAttribution(by: unknown, rationale: unknown): void {
   const refusal = attributionRefusal(by, rationale);
   if (refusal !== null) fail(refusal);
-}
-
-/** Repo-relative path of a decision's filed evidence ledger (AISDLC-1452). */
-function decisionLedgerRel(decisionId: string): string {
-  return `${DECISION_EVIDENCE_DIR}/${decisionId}.json`;
-}
-
-/**
- * AISDLC-1452 decision gate: the ledger at `ledgerPath` must pass the
- * AISDLC-1451 checker, or the check throws {@link AnswerRefused}, naming the failing
- * entries and the re-check command. Returns the ledger text to store with the decision.
- */
-function checkPassingLedger(what: string, ledgerPath: string, repoRoot: string): string {
-  const r = loadAndCheckLedger(ledgerPath, { repoRoot });
-  if (!r.ok || r.text === null) {
-    throw new AnswerRefused(
-      `${what}: refused, no passing evidence ledger. ${formatEvidenceRefusal(ledgerPath, r.failures)}`,
-    );
-  }
-  return r.text;
 }
 
 function requirePassingLedger(what: string, ledgerPath: string, repoRoot: string): string {
@@ -287,241 +190,7 @@ function requirePassingLedger(what: string, ledgerPath: string, repoRoot: string
   }
 }
 
-/**
- * AISDLC-1500: the ledger `add` recorded for `decisionId`, wherever it put it, checked as in
- * {@link checkPassingLedger}. The first local copy under `roots` wins; else origin/main,
- * else the open add filing branch. Returns its text; refuses naming every place searched.
- */
-function checkRecordedLedger(
-  what: string,
-  decisionId: string,
-  roots: string[],
-  repoRoot: string,
-): string {
-  const rel = decisionLedgerRel(decisionId);
-  const local = [...new Set(roots.map((d) => joinPath(d, rel)))];
-  const localPath = local.find((p) => existsSync(p));
-  if (localPath !== undefined) return checkPassingLedger(what, localPath, repoRoot);
-  const remote = findRemoteLedger(repoRoot, decisionId, rel);
-  if (remote.found === null) {
-    const searched = [...local, ...remote.searched].join('; ');
-    throw new AnswerRefused(
-      `${what}: refused, no passing evidence ledger. ${formatEvidenceRefusal(
-        local[local.length - 1]!,
-        [{ entry: 'ledger', reason: `not found; searched: ${searched}` }],
-      )}\nOr pass one with --evidence <ledger>.`,
-    );
-  }
-  const r = checkLedgerText(remote.found.text, { repoRoot });
-  if (!r.ok) {
-    throw new AnswerRefused(
-      `${what}: refused, no passing evidence ledger. evidence ledger ${remote.found.source} fails:\n${formatEvidenceFailures(r.failures)}\nPass a corrected ledger with --evidence <ledger>; check it first with: ${EVIDENCE_CHECK_COMMAND} <ledger>`,
-    );
-  }
-  return remote.found.text;
-}
-
-/** Store a ledger as the decision's local copy (not --file: the next answer reads it there). */
-function storeLedgerLocally(workDir: string, decisionId: string, text: string): void {
-  const dest = joinPath(workDir, decisionLedgerRel(decisionId));
-  mkdirSync(dirname(dest), { recursive: true });
-  writeFileSync(dest, text);
-}
-
 // ── Library seams (RFC-0066 phase 1; AISDLC-1555) ─────────────────────────────
-
-/** What {@link answerDecision} needs; every path is explicit, nothing reads the cwd. */
-export interface AnswerDecisionInput {
-  /** Project root: the catalog root holding the event log and the evidence ledgers. */
-  projectRoot: string;
-  decisionId: string;
-  optionId: string;
-  /** Who answered (required). */
-  by?: string;
-  /** Why this option was chosen (required). */
-  rationale?: string;
-  /** Path of a passing evidence ledger; without it the recorded ledger is used. */
-  evidence?: string;
-  /** Root the event is written under; defaults to `projectRoot`. */
-  writeRoot?: string;
-  /** Accept a decision that has no local record (the `--file` path validates on origin/main). */
-  allowMissingDecision?: boolean;
-  /** AISDLC-1576: cap a claimed `by` rank at the verified caller (the CLI sets it). */
-  verifyClaim?: boolean;
-  /**
-   * AISDLC-1612: a typed operator prompt (transcript line uuid and a quote from it) that lets a
-   * roster session record `--by operator` at operator rank. Both fields or neither.
-   */
-  operatorPrompt?: { uuid?: string; quote?: string };
-  /** AISDLC-1612: the calling session's transcript; defaults to the harness registry lookup. */
-  transcript?: (callerName: string, workDir: string) => CallerTranscript | undefined;
-  /** Escalation-chain collaborators; defaults to the real ones. */
-  chain?: (workDir: string) => ChainDeps;
-  /** Replaces the local append (the `--file` path files the event through cli-file). */
-  record?: (
-    events: DecisionEvent[],
-    ledgerFiles: Array<{ rel: string; content: string }>,
-  ) => { path: string; filed: boolean; noPrBranch?: string };
-}
-
-export type AnswerDecisionResult =
-  | {
-      ok: true;
-      decisionId: string;
-      chosenOptionId: string;
-      event: DecisionEvent;
-      path: string;
-      filed: boolean;
-      noPrBranch?: string;
-      /** Set when an escalation chain applied: the parked task came back, who was told. */
-      unblocked?: boolean;
-      notified?: unknown;
-    }
-  | { ok: false; reason: string };
-
-/**
- * Answer a decision: attribution, refusal rules, evidence ledger, event append. The one
- * path behind the answer subcommand and the local control service. Never prints or exits.
- */
-export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult {
-  const id = input.decisionId;
-  const optionId = input.optionId;
-  const workDir = input.writeRoot ?? input.projectRoot;
-  const refuse = (reason: string): AnswerDecisionResult => ({ ok: false, reason });
-  if (!/^DEC-\d{4,}$/.test(id)) return refuse(`invalid decision id: ${id} — expected DEC-NNNN`);
-  const attribution = attributionRefusal(input.by, input.rationale);
-  if (attribution !== null) return refuse(attribution);
-  if (!isDecisionCatalogEnabled()) {
-    return refuse(
-      decisionCatalogDisabledMessage() +
-        '\n[cli-decisions] answer: refusing to mutate the event log while the flag is off.',
-    );
-  }
-  const decision = projectDecision(id, { workDir });
-  if (decision === null && !input.allowMissingDecision) return refuse(`decision not found: ${id}`);
-  if (decision?.status.lifecycle === 'withdrawn') {
-    return refuse(`${id} is already withdrawn — refusing to answer.`);
-  }
-  // AISDLC-1576: the claimed --by may not outrank the verified caller (DEC-0039); the CLI opts in.
-  // AISDLC-1612: the scribe is that verified caller; a typed operator prompt delegates operator rank.
-  let recordedBy: string | undefined;
-  let delegated: OperatorPromptEvidence | undefined;
-  const cited = input.operatorPrompt;
-  if (cited !== undefined && !input.verifyClaim) {
-    return refuse(
-      '--operator-prompt needs the caller identity check (use the cli-decisions answer command)',
-    );
-  }
-  if (input.verifyClaim) {
-    let lookup: ReturnType<typeof lookupCaller>;
-    try {
-      lookup = lookupCaller((input.chain ?? createSystemChainDeps)(workDir));
-    } catch {
-      lookup = { caller: null, error: 'identity unavailable' };
-    }
-    recordedBy = lookup.error !== undefined ? 'unverified' : (lookup.caller?.name ?? 'terminal');
-    let verified = verifiedAuthority(lookup);
-    if (cited !== undefined) {
-      if (!cited.uuid || !cited.quote) {
-        return refuse('--operator-prompt and --quote must be given together');
-      }
-      if (answerAuthority(String(input.by)) !== 2) {
-        return refuse('--operator-prompt applies only to an operator answer (--by operator)');
-      }
-      if (lookup.caller === null) {
-        return refuse(
-          '--operator-prompt applies to a roster session; a caller outside the roster already answers as the operator',
-        );
-      }
-      const check = checkOperatorPrompt({
-        uuid: cited.uuid,
-        quote: cited.quote,
-        openedAt: decision?.metadata.created,
-        transcript: (input.transcript ?? defaultTranscript)(lookup.caller.name, workDir),
-      });
-      if (!check.ok) return refuse(check.reason);
-      delegated = check.evidence;
-      verified = 2;
-    }
-    const claimRefusal = claimedAuthorityRefusal(String(input.by), verified);
-    if (claimRefusal) return refuse(claimRefusal);
-  }
-  if (decision?.status.lifecycle === 'answered' && decision.status.answeredOptionId) {
-    // AISDLC-1576: a later answer may reverse an earlier one, by the same or higher authority.
-    const reversal = answerReplacementRefusal(
-      id,
-      { optionId: decision.status.answeredOptionId, by: decision.status.answeredBy },
-      { optionId, by: String(input.by) },
-    );
-    if (reversal) return refuse(reversal);
-  }
-  if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
-    return refuse(
-      `optionId "${optionId}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
-    );
-  }
-  // RFC-0051: an escalated decision is answered only by the tier that owns it.
-  const tier = decision?.status.escalationTier;
-  const chain = tier !== undefined ? (input.chain ?? createSystemChainDeps)(workDir) : undefined;
-  if (tier !== undefined && chain !== undefined && delegated === undefined) {
-    const who = lookupCaller(chain);
-    const refusal = answerRefusal(tier, who.caller, who.error);
-    if (refusal) return refuse(`cannot answer ${id}: ${refusal}`);
-  }
-  // AISDLC-1452 decision gate: no answer without a passing ledger, for every decision.
-  const supplied = typeof input.evidence === 'string' && input.evidence.trim() !== '';
-  let ledgerText: string;
-  try {
-    ledgerText = supplied
-      ? checkPassingLedger(`answer ${id}`, String(input.evidence), input.projectRoot)
-      : checkRecordedLedger(`answer ${id}`, id, [workDir, input.projectRoot], input.projectRoot);
-  } catch (e) {
-    if (e instanceof AnswerRefused) return refuse(e.message);
-    throw e;
-  }
-  const event = makeOperatorAnsweredEvent({
-    decisionId: id,
-    chosenOptionId: optionId,
-    rationale: String(input.rationale),
-    by: String(input.by),
-    ...(recordedBy !== undefined ? { recordedBy } : {}),
-    ...(delegated !== undefined ? { operatorPrompt: delegated } : {}),
-  });
-  const ledgerFiles = supplied ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
-  let recorded: { path: string; filed: boolean; noPrBranch?: string };
-  try {
-    if (input.record) {
-      recorded = input.record([event], ledgerFiles);
-    } else {
-      const path = appendLocally([event], workDir);
-      persistDecisionLog({ workDir });
-      if (supplied) storeLedgerLocally(workDir, id, ledgerText);
-      recorded = { path, filed: false };
-    }
-  } catch (e) {
-    return refuse((e as Error).message);
-  }
-  const after = chain && decision ? afterAnswer(chain, decision) : undefined;
-  return {
-    ok: true,
-    decisionId: id,
-    chosenOptionId: optionId,
-    event,
-    ...recorded,
-    ...(after ? { unblocked: after.unblocked, notified: after.notify } : {}),
-  };
-}
-
-function defaultTranscript(name: string, workDir: string): CallerTranscript | undefined {
-  return resolveCallerTranscript(name, workDir);
-}
-
-/** The one place a decision event reaches the local store; returns the last path written. */
-function appendLocally(events: DecisionEvent[], workDir: string): string {
-  let path = '';
-  for (const e of events) path = appendDecisionEvent(e, { workDir });
-  return path;
-}
 
 /** Largest page a caller can ask for; larger limits are clamped, not honoured. */
 export const DECISION_PAGE_MAX_LIMIT = 100;
@@ -1183,8 +852,14 @@ const ADD_FILE_NEEDS_PR = 'add --file needs --pr: a filing branch without a PR n
 const ANSWER_FILE_NEEDS_PR = 'answer --file needs --pr: a filing branch without a PR never lands';
 
 export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
-  const chainFor = cliDeps.chain ?? createSystemChainDeps;
-  const callerAuthority = (workDir: string) => {
+  const loadChain = async () => {
+    const { createSystemChainDeps } = await import('../decisions/escalation-chain.js');
+    return cliDeps.chain ?? createSystemChainDeps;
+  };
+  const callerAuthority = async (workDir: string) => {
+    const { lookupCaller } = await import('../decisions/escalation-chain.js');
+
+    const chainFor = await loadChain();
     try {
       return verifiedAuthority(lookupCaller(chainFor(workDir)));
     } catch {
@@ -1199,40 +874,6 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
     } catch (e) {
       return fail((e as Error).message);
     }
-  };
-  // AISDLC-1161: one writer for every subcommand; --file hands the in-memory events to cli-file.
-  const recordEvents = (
-    argv: Record<string, unknown>,
-    workDir: string,
-    decisionId: string,
-    events: DecisionEvent[],
-    persist = false,
-    files: Array<{ rel: string; content: string }> = [],
-    requireOpen = false,
-  ): { path: string; filed: boolean; noPrBranch?: string } => {
-    if (argv.file) {
-      const taskId =
-        (typeof argv['task-id'] === 'string' && argv['task-id'].trim()) ||
-        process.env.AI_SDLC_ACTIVE_TASK_ID?.trim() ||
-        'planner';
-      try {
-        const r = fileDecision(workDir, decisionId, {
-          taskId,
-          pr: Boolean(argv.pr),
-          events: events as unknown as Array<Record<string, unknown>>,
-          ...(files.length > 0 ? { files } : {}),
-          ...(requireOpen ? { requireOpen } : {}),
-        });
-        return r.prUrl === null
-          ? { path: r.branch, filed: true, noPrBranch: r.branch }
-          : { path: r.prUrl, filed: true };
-      } catch (e) {
-        return fail((e as Error).message);
-      }
-    }
-    const path = appendLocally(events, workDir);
-    if (persist) persistDecisionLog({ workDir });
-    return { path, filed: false };
   };
   return yargs(hideBin(process.argv))
     .scriptName('cli-decisions')
@@ -1540,6 +1181,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { loadDecisionsConfig, resolveTimeboxConfig } =
+          await import('../decisions/decisions-config.js');
+        const { assertDecisionIdFree, nextDecisionIdDurable } =
+          await import('../decisions/remote-persist.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         // AISDLC-1388: nothing lands a filing branch without a PR.
         if (argv.file && !argv.pr) fail(ADD_FILE_NEEDS_PR);
         const workDir = writeRoot(Boolean(argv.file));
@@ -1725,6 +1372,10 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               'With --file: task id named in the filing commit (default: active task, else planner).',
           }),
       async (argv) => {
+        const { fileDecisionBatch } = await import('./file.js');
+        const { nextDecisionIdDurable } = await import('../decisions/remote-persist.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         if (argv.file && !argv.pr) {
           fail('import --file needs --pr: a filing branch without a PR never lands');
         }
@@ -1883,6 +1534,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { nextDecisionIdDurable } = await import('../decisions/remote-persist.js');
+        const { callerOf, lookupCaller, emitRouted, notifyTier, tierSession } =
+          await import('../decisions/escalation-chain.js');
+        const { parkInflight, readInflightManifest } = await import('../dispatch/board.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
 
         if (!isDecisionCatalogEnabled()) {
@@ -1977,7 +1634,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const park = argv.park === true;
         // The chain's side effects (roster, messages, events, parking) run only when the
         // caller opted in or the scope is class (c); a plain escalate records the route and nothing else.
-        const chain = argv.route !== undefined || park || classC ? chainFor(workDir) : undefined;
+        const chain =
+          argv.route !== undefined || park || classC ? (await loadChain())(workDir) : undefined;
         const raisedBy = chain ? callerOf(chain)?.name : undefined;
 
         // A session may park only a manifest it claimed itself.
@@ -2111,6 +1769,15 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { makeRecommendationIssuedEvent, runBaselineStageA, runStageA } =
+          await import('../decisions/stage-a.js');
+        const { judgeStageA, DECISION_JUDGMENT_SOURCE_KIND } =
+          await import('../decisions/judged.js');
+        const { createJudgmentRunner } = await import('../judgment/runner.js');
+        const { buildDependencyGraph } = await import('../deps/dependency-graph.js');
+        const { isCompositionEnabled } = await import('../deps/snapshot.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         if (!/^DEC-\d{4,}$/.test(id)) {
@@ -2211,6 +1878,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           default: 'text' as const,
         }),
       async (argv) => {
+        const { computeStageACoverage, STAGE_A_COVERAGE_TARGET } =
+          await import('../decisions/stage-a.js');
+        const { buildDependencyGraph } = await import('../deps/dependency-graph.js');
+        const { isCompositionEnabled } = await import('../deps/snapshot.js');
+
         const workDir = String(argv['work-dir']);
         if (!isDecisionCatalogEnabled()) {
           warnToStderr(decisionCatalogDisabledMessage());
@@ -2270,6 +1942,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'markdown' as const,
           }),
       async (argv) => {
+        const { classifyHumanAttention, fetchHumanAttentionPrs } =
+          await import('../hierarchy/human-attention.js');
+        const { renderOperatorDigestMarkdown, runOperatorDigest } =
+          await import('../decisions/operator-digest.js');
+
         const workDir = String(argv['work-dir']);
         const digest = runOperatorDigest({
           workDir,
@@ -2304,7 +1981,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             demandOption: true,
           })
           .option('option', { type: 'string', describe: 'Option a reverse picks.' }),
-      (argv) => {
+      async (argv) => {
+        const { reviewDigestEntry } = await import('../decisions/digest-delivery.js');
+
         let entry;
         try {
           entry = reviewDigestEntry({
@@ -2327,7 +2006,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
       'digest-status',
       'AISDLC-1446 — print `N delivered, none reviewed` when delivered digest entries wait for review; print nothing otherwise.',
       (y) => y,
-      (argv) => {
+      async (argv) => {
+        const { digestReviewLine } = await import('../decisions/digest-delivery.js');
+
         const line = digestReviewLine(String(argv['work-dir']));
         if (line) emitText(line);
       },
@@ -2375,6 +2056,22 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const {
+          isStageCAutoApplyEligible,
+          makeStageCAutoApplyAnsweredEvent,
+          makeStageCCompletedEvent,
+          resolveStageCRuntimeConfig,
+          runStageC,
+        } = await import('../decisions/stage-c.js');
+        const { loadDecisionsConfig } = await import('../decisions/decisions-config.js');
+        const { judgeStageA, judgeStageBSignals, DECISION_JUDGMENT_SOURCE_KIND } =
+          await import('../decisions/judged.js');
+        const { runStageBWithJudgment } = await import('../decisions/stage-b.js');
+        const { createJudgmentRunner } = await import('../judgment/runner.js');
+        const { buildDependencyGraph } = await import('../deps/dependency-graph.js');
+        const { isCompositionEnabled } = await import('../deps/snapshot.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         if (!/^DEC-\d{4,}$/.test(id)) {
@@ -2617,6 +2314,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               'Report the gate decision (would the framework invoke?) based on the current Stage C output + configured threshold. Does not spawn the subagent.',
           }),
       async (argv) => {
+        const { loadDecisionsConfig } = await import('../decisions/decisions-config.js');
+
         const workDir = String(argv['work-dir']);
         const id = String(argv.id);
         if (!/^DEC-\d{4,}$/.test(id)) {
@@ -2783,6 +2482,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { answerDecision } = await import('./decisions-answer.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         // AISDLC-1579: a filing branch without a PR never lands; refuse before any push.
         if (argv.file && !argv.pr) fail(ANSWER_FILE_NEEDS_PR);
         const workDir = writeRoot(Boolean(argv.file));
@@ -2810,7 +2512,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 },
               }
             : {}),
-          chain: chainFor,
+          chain: await loadChain(),
           record: (events, files) => {
             const r = recordEvents(argv, workDir, id, events, true, files);
             const [ledger] = files;
@@ -2859,6 +2561,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { persistDecisionLog } = await import('../decisions/remote-persist.js');
+        const { promoteExpiredDecisions } = await import('../decisions/escalation-chain.js');
+
         const workDir = String(argv['work-dir']);
         if (!isDecisionCatalogEnabled()) {
           warnToStderr(decisionCatalogDisabledMessage());
@@ -2866,7 +2571,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           return;
         }
         const dryRun = argv['dry-run'] === true;
-        const promoted = promoteExpiredDecisions(() => chainFor(workDir), {
+        const promoted = promoteExpiredDecisions(await loadChain().then((c) => () => c(workDir)), {
           workDir,
           dryRun,
           persist: () => persistDecisionLog({ workDir }),
@@ -2924,6 +2629,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const optionId = String(argv.option);
@@ -3026,6 +2733,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const by = String(argv.by);
@@ -3049,7 +2758,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         if (refusal) fail(refusal);
         if (
           decision!.status.lifecycle === 'answered' &&
-          answerAuthority(decision!.status.answeredBy) > callerAuthority(workDir)
+          answerAuthority(decision!.status.answeredBy) > (await callerAuthority(workDir))
         ) {
           fail(
             `${id} was answered by ${decision!.status.answeredBy ?? 'unknown'}, which outranks the calling session; only that authority can supersede it (authority order: operator above planner above every other role)`,
@@ -3096,6 +2805,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const reason = String(argv.reason).trim();
@@ -3163,6 +2874,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const cause = String(argv.cause);
@@ -3231,6 +2944,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { persistDecisionLog } = await import('../decisions/remote-persist.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
@@ -3281,6 +2996,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { persistDecisionLog } = await import('../decisions/remote-persist.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
@@ -3315,6 +3032,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const dryRun = Boolean(argv['dry-run']);
         if (!isDecisionCatalogEnabled()) {
@@ -3417,6 +3136,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { makeOverriddenEvent } = await import('../decisions/stage-c.js');
+        const { mirrorSubstrateEntry } = await import('../decisions/pending-exemplars.js');
+        const { recordOperatorOverride } = await import('../classifier/substrate/override.js');
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         const optionId = String(argv.optionId);
@@ -3551,6 +3275,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             default: 'text' as const,
           }),
       async (argv) => {
+        const { recordEvents } = await import('./decisions-record.js');
+
         const workDir = writeRoot(Boolean(argv.file));
         const id = String(argv.id);
         if (!/^DEC-\d{4,}$/.test(id)) {
@@ -3627,6 +3353,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   default: 'text' as const,
                 }),
             async (argv) => {
+              const { setFatigue } = await import('../decisions/fatigue.js');
+
               const workDir = String(argv['work-dir']);
               // Phase 7 read-write: `fatigue` is a session-state command, NOT a
               // decision-mutating one. It works regardless of the catalog flag
@@ -3659,6 +3387,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 default: 'text' as const,
               }),
             async (argv) => {
+              const { clearFatigue } = await import('../decisions/fatigue.js');
+
               const workDir = String(argv['work-dir']);
               const { path, state } = clearFatigue(workDir);
               if (String(argv.format) === 'json') {
@@ -3679,6 +3409,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 default: 'text' as const,
               }),
             async (argv) => {
+              const { getFatigueStatus, resolveOperatorStatePath } =
+                await import('../decisions/fatigue.js');
+              const { loadDecisionsConfig, resolveDecisionsConfig } =
+                await import('../decisions/decisions-config.js');
+
               const workDir = String(argv['work-dir']);
               // Compose with the project's decisions-config.yaml so the
               // inferFromBehavior flag controls whether the status reflects
@@ -3735,6 +3470,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                     'Override the anchor-promotion threshold (default 3 per OQ-11). Negative-polarity clusters at or above this size surface as anchor candidates.',
                 }),
             async (argv) => {
+              const { aggregateDecisionCorpus } = await import('../decisions/corpus-aggregator.js');
+
               const workDir = String(argv['work-dir']);
               const opts: Parameters<typeof aggregateDecisionCorpus>[0] = { workDir };
               if (typeof argv['anchor-threshold'] === 'number') {
@@ -3802,6 +3539,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   describe: 'Filter by disposition. Default: pending (review queue).',
                 }),
             async (argv) => {
+              const { readPendingExemplars } = await import('../decisions/pending-exemplars.js');
+
               const workDir = String(argv['work-dir']);
               const all = readPendingExemplars(workDir);
               const filtered =
@@ -3833,6 +3572,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   describe: 'Set disposition only; defer promotion to a later `promote-all` batch.',
                 }),
             async (argv) => {
+              const { disposeAndOptionallyPromote } =
+                await import('../decisions/decision-exemplars.js');
+
               const workDir = String(argv['work-dir']);
               const result = disposeAndOptionallyPromote({
                 repoRoot: workDir,
@@ -3872,6 +3614,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 .option('by', { type: 'string' })
                 .option('defer-promote', { type: 'boolean', default: false }),
             async (argv) => {
+              const { disposeAndOptionallyPromote } =
+                await import('../decisions/decision-exemplars.js');
+
               const workDir = String(argv['work-dir']);
               const result = disposeAndOptionallyPromote({
                 repoRoot: workDir,
@@ -3910,6 +3655,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 .option('rationale', { type: 'string' })
                 .option('by', { type: 'string' }),
             async (argv) => {
+              const { rejectPendingExemplar } = await import('../decisions/pending-exemplars.js');
+
               const workDir = String(argv['work-dir']);
               const result = rejectPendingExemplar({
                 repoRoot: workDir,
@@ -3939,6 +3686,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 default: 'text' as const,
               }),
             async (argv) => {
+              const { promoteAllDisposedPendingExemplars } =
+                await import('../decisions/decision-exemplars.js');
+
               const workDir = String(argv['work-dir']);
               const result = promoteAllDisposedPendingExemplars({
                 repoRoot: workDir,
@@ -3973,6 +3723,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   default: 'text' as const,
                 }),
             async (argv) => {
+              const { runCalibrationSweep } = await import('../decisions/calibration-sweep.js');
+
               const workDir = String(argv['work-dir']);
               const result = runCalibrationSweep({
                 repoRoot: workDir,
@@ -4004,6 +3756,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 })
                 .option('oldest-limit', { type: 'number', default: 10 }),
             async (argv) => {
+              const { buildPendingExemplarsDigest, renderPendingExemplarsDigestMarkdown } =
+                await import('../decisions/exemplars-digest.js');
+
               const workDir = String(argv['work-dir']);
               const digest = buildPendingExemplarsDigest({
                 repoRoot: workDir,
@@ -4027,6 +3782,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 default: 'json' as const,
               }),
             async (argv) => {
+              const { readDecisionExemplars, resolveDecisionExemplarsPath } =
+                await import('../decisions/decision-exemplars.js');
+              const { readPendingExemplars, resolvePendingExemplarsPath } =
+                await import('../decisions/pending-exemplars.js');
+              const { readCorpus } = await import('../classifier/substrate/corpus.js');
+
               const workDir = String(argv['work-dir']);
               emit({
                 ok: true,
@@ -4144,7 +3905,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   type: 'string',
                   describe: 'Why the --recommend option is recommended.',
                 }),
-            (argv) => {
+            async (argv) => {
               const id = String(argv.id);
               if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
               if (!isDecisionCatalogEnabled()) fail(decisionCatalogDisabledMessage());
@@ -4182,6 +3943,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   return fail(`cannot read draft ${argv.draft}: ${(e as Error).message}`);
                 }
               }
+              const { defaultDeps, findRemoteLedger, formatWritten } = await import('./file.js');
+              const { now: clockNow } = await import('../clock.js');
+              const { recordEvents } = await import('./decisions-record.js');
               const ledgerPath = String(argv.ledger);
               const checked = loadAndCheckLedger(ledgerPath, {
                 repoRoot,

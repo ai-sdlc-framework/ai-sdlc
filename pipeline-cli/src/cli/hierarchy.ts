@@ -62,7 +62,6 @@
  * not authentication; a session running as the same user can defeat it.
  */
 
-import { formatHeldPrs, listHeldPrs } from '../hierarchy/held-prs.js';
 import { describeHolder, inspectVerifySlots } from '../runtime/verify-slots.js';
 import {
   formatSlowSpans,
@@ -73,11 +72,9 @@ import {
   timingsFiles,
   timingsReport,
 } from '../telemetry/timings.js';
-import { fetchClosedUnmergedPrs } from '../kpi/closed-unmerged.js';
+
 import { executorCap, resolveExecutorsMax } from '../hierarchy/executor-cap.js';
-import { parseHoldUntil, setHoldUntil } from '../hierarchy/hold-until.js';
-import { prHold } from '../hierarchy/pr-hold.js';
-import { PR_HOLD_LABEL } from '../governance/merge-if-eligible.js';
+
 import { clearScaleCeiling, writeScaleCeiling } from '../hierarchy/scale.js';
 import {
   ghCallsPath,
@@ -92,7 +89,7 @@ import {
   parseSince,
   readLedgers,
 } from '../hierarchy/gh-usage.js';
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { launchUsageIngestDetached } from '../usage/launch.js';
 import os from 'node:os';
@@ -100,72 +97,25 @@ import path from 'node:path';
 import { pipelineCliBin } from '../bin-dir.js';
 import { fileURLToPath } from 'node:url';
 import { hotfixTaskId, hotfixTaskMarkdown } from '../hierarchy/canary.js';
-import { runLoopCanaryCommand } from '../hierarchy/loop-canary-run.js';
-import process from 'node:process';
 
-import { promoteExpiredDecisions } from '../decisions/escalation-chain.js';
+import process from 'node:process';
+import { DEFAULT_BOARD_DIR, repoRootOfBoard } from '../dispatch/board-dir.js';
+
 import { isDecisionCatalogEnabled } from '../decisions/feature-flag.js';
-import { notifyChannel, runDigestProducer } from '../decisions/digest-delivery.js';
-import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
-import { persistBoardDecisionLog, retryDecisionSync } from '../hierarchy/decision-sync.js';
-import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
-import {
-  archiveFailedVerdict,
-  collectVerdicts,
-  DEFAULT_BOARD_DIR,
-  peekQueueOrder,
-  repoRootOfBoard,
-  TASK_ID_RE,
-  writeVerdict,
-} from '../dispatch/board.js';
-import { sanitizeVerdict } from '../dispatch/verdict-fields.js';
-import { enqueueTasks, type EnqueueEntry } from '../dispatch/enqueue.js';
-import { completedTaskIdsOnMain } from '../dispatch/retire-landed.js';
-import { requeueFailed } from '../dispatch/requeue.js';
-import {
-  backupDirFor,
-  formatBoardBackupStatus,
-  launchBoardBackupDetached,
-} from '../dispatch/board-recovery.js';
-import { now as clockNow } from '../clock.js';
+
+import type { EnqueueEntry } from '../dispatch/enqueue.js';
+
 import { mainCheckoutRoot } from '../hierarchy/trusted-root.js';
 import { runDemo, type DemoDeps } from '../hierarchy/demo.js';
-import {
-  createPlannerNotifier,
-  plannerSocketAddress,
-  socketExists,
-} from '../hierarchy/planner-notify.js';
-import { heldPlannerRouteCount, listLanding } from '../hierarchy/reconcile.js';
-import { formatOrientation } from '../hierarchy/orient.js';
-import { rowFromRecord } from '../hierarchy/pr-rows.js';
+
 import { isSettledLifecycle, listDecisions } from '../decisions/projection.js';
-import { digestReviewLine } from '../decisions/digest-delivery.js';
+
 import { notifyEscalation, writeEscalationFile } from '../hierarchy/escalation-file.js';
-import {
-  boardDirProblem,
-  formatWatchdogStatus,
-  hasOpenWatchdogGap,
-  boundWatchdogReport,
-  readWatchdogReport,
-  runWatchdogLocked,
-} from '../hierarchy/watchdog.js';
-import { createRepairActuators } from '../hierarchy/watchdog-actuators.js';
-import {
-  createComponentActuators,
-  runComponentRestarts,
-  type ComponentActuators,
-  type ComponentReaders,
-} from '../hierarchy/watchdog-restarts.js';
-import {
-  controlServiceStatus,
-  formatControlServiceStatus,
-  installControlServiceJob,
-  removeControlServiceJob,
-  type ServiceJobOptions,
-  registerCurrentProject,
-} from '../hierarchy/control-service-job.js';
-import { watchdogJobInstalled, watchdogStaleLine } from '../hierarchy/watchdog-job.js';
-import { formatChannelStatus, sendChannel, sendNotice } from '../hierarchy/watchdog-channel.js';
+import type { runWatchdogLocked } from '../hierarchy/watchdog.js';
+
+import type { ComponentActuators, ComponentReaders } from '../hierarchy/watchdog-restarts.js';
+import type { ServiceJobOptions } from '../hierarchy/control-service-job.js';
+
 import {
   fetchUsage,
   overrideBudget,
@@ -174,143 +124,36 @@ import {
   recordUsage,
   type UsageDeps,
 } from '../hierarchy/budget.js';
-import { correctManifestBranch } from '../dispatch/resume.js';
-import { DEFAULT_REQUEUE_RETRY_LIMIT } from '../dispatch/session-reaper.js';
-import { DECISION_ID_RE } from '../dispatch/verdict-fields.js';
-import { resolveGovernanceFromYaml } from '../governance/merge-if-eligible.js';
+
 import {
   attachTmuxSession,
-  checkDispatchCaller,
-  checkOwnWorktreeForOperator,
-  briefHandoffView,
-  handoffPath,
-  readHandoff as readGeneratedHandoff,
-  writeHandoff,
-  noteLedger,
   createGitRunner,
-  createStreamEmitter,
-  type HierarchyEvent,
-  createSystemIdentity,
-  executorStart,
-  hierarchyPaneExited,
-  hierarchySpawn,
-  reapOrphanExecutorSessions,
-  executorSessionGone,
-  resolveCaller,
   createSystemRunner,
-  createTmuxBriefSender,
-  generateBrief,
-  briefStatus,
-  formatBriefStatus,
-  notifyDispatch,
-  type BriefSender,
-  formatKept,
-  formatStatus,
-  hasStuckViolation,
-  hierarchyAttach,
-  hierarchyDown,
-  hierarchyRegister,
-  hierarchyRestart,
-  hierarchyRestartAll,
-  writeRestartRequest,
-  hierarchyStatus,
-  hierarchyTerminals,
-  loadOperationalPolicy,
-  markPrReady,
-  markReadyAfterCodeql,
-  codeqlRunsOnPullRequests,
-  buildStuckPrDecision,
-  fileStuckPrDecision,
-  resolveStuckTimeboxHours,
-  desktopNotice,
-  createLander,
-  landEligiblePrs,
-  readMergeAuthors,
-  type LandReport,
-  checkRepoMatch,
-  readRosterChecked,
-  readReceivedSenders,
-  pruneReceivedLog,
-  checkSendTarget,
-  defaultResolveDeps,
-  DeadAddressError,
-  noDeliveryPathMessage,
-  resolveDeliveryTarget,
-  readSessionRegistry,
-  readRotateRequests,
-  settleMessageRequests,
-  writeRotateRequest,
-  type SocketSender,
-  rosterProject,
-  readParentHead,
-  runDispatchTick,
-  hostTickStale,
-  paneHasLiveNextStep,
-  findOpenPrNumber,
-  paneInfo,
-  fetchHumanAttentionPrs,
-  runPlaybook,
-  NAMED_STEPS,
-  type PlaybookDeps,
-  type RepairFinishDeps,
-  runStallNotice,
-  DEFAULT_STALL_NOTICE_MINUTES,
-  SAFE_SESSION_NAME,
-  systemResourceSnapshot,
-  managedSettingsFile,
-  type AsyncCommandRunner,
-  type CommandRunner,
-  type DispatchCallerInputs,
-  type ForcePushMode,
-  type GitRunner,
-  type HierarchyDeps,
-  type HierarchyRole,
-  type IdentityDeps,
-  type OperationalPolicy,
-  webhookDown,
-  webhookServe,
-  webhookUp,
-  webhookStatus,
-  webhookPersistence,
-  webhookGate,
-  webhookHealth,
-  parseFeed,
-  trackPrActivity,
-  catalogWebhookEscalation,
-  makeWebhookRepair,
-  stallChannelNotifier,
-  formatWebhookStatus,
-  recallTranscript,
-  resolveTranscriptSource,
-  appendRotationLog,
-  checkHandoffProof,
-  newerResumeElsewhere,
-  escalateUnprovenRotation,
-  markRotation,
-  pendingOperatorQuestion,
-  readRotateRequest,
-  recordDyingTranscript,
-} from '../hierarchy/index.js';
-import { executorLooksBusy } from '../hierarchy/idle-executor.js';
-import { listInflight } from '../hierarchy/inflight.js';
-import {
-  readStaleRecord,
-  recallPrevious,
-  recordHandoffWritten,
-  renderStaleSection,
-  staleHandoffForRead,
-} from '../hierarchy/stale-handoff.js';
-import { loadPrLifecycleConfig } from '../hierarchy/pr-lifecycle-config.js';
-import {
-  formatScheduledRestartStatus,
-  installScheduledRestart,
-  readLastScheduledRun,
-  recordScheduledRun,
-  removeScheduledRestart,
-  showScheduledRestart,
-} from '../hierarchy/scheduled-restart.js';
+} from '../hierarchy/system-runner.js';
+import type { DispatchCallerInputs } from '../hierarchy/dispatch-caller.js';
+import { checkOwnWorktreeForOperator, type ForcePushMode } from '../hierarchy/lease-policy.js';
+import { createStreamEmitter, type HierarchyEvent } from '../hierarchy/emit.js';
+import type { BriefSender } from '../hierarchy/brief-notify.js';
+import { writeRestartRequest } from '../hierarchy/restart-lock.js';
+import type { LandReport } from '../hierarchy/land-eligible.js';
+import { checkRepoMatch, rosterProject } from '../hierarchy/peer-guard.js';
+import { readSessionRegistry } from '../hierarchy/registry.js';
+import { readRotateRequests } from '../hierarchy/rotate-request.js';
+import type { SocketSender } from '../hierarchy/send.js';
+import type { PlaybookDeps, RepairFinishDeps } from '../hierarchy/playbook.js';
+import { systemResourceSnapshot, managedSettingsFile } from '../hierarchy/preflight.js';
+import type {
+  AsyncCommandRunner,
+  CommandRunner,
+  HierarchyDeps,
+  HierarchyRole,
+} from '../hierarchy/types.js';
+import type { GitRunner } from '../hierarchy/trusted-root.js';
+import type { IdentityDeps } from '../hierarchy/caller-identity.js';
+import type { OperationalPolicy } from '../hierarchy/operational.js';
+
 import { createSnapshotRunner, readRefusalReason } from '../hierarchy/pr-snapshot.js';
-import { down, hold, restart, resume, up } from '../hierarchy/seam.js';
+
 import type { RestartAllResult } from '../hierarchy/restart.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
@@ -321,29 +164,16 @@ import {
   recordTickRecovered,
   type TickFailureCause,
 } from '../hierarchy/tick-failures.js';
-import { runParentUpkeep, type ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
-import { sweepDue, sweepMergedWorktrees } from '../steps/00-sweep.js';
+import type { ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
+
 import { prepareWorktreeForReuse } from '../steps/worktree-reuse.js';
 import { refreshDiskReport } from '../hierarchy/disk-report.js';
-import {
-  dispatchTriageIfDue,
-  gitignoreFixTask,
-  runWorktreeTriage,
-  triageDir,
-} from '../hierarchy/worktree-triage.js';
-import { createSocketSender } from '../hierarchy/send.js';
-import { PluginScriptsNotFoundError, resolvePluginScriptsDir } from './next-step.js';
-import {
-  fileTurnBudgetDecision,
-  hasOpenTurnBudgetDecision,
-  loadDispatchTicks,
-  reviewTurnBudget,
-  type TurnBudgetDeps,
-} from '../hierarchy/turn-budget.js';
+
+import type { TurnBudgetDeps } from '../hierarchy/turn-budget.js';
 import { resolveArtifactsDir } from '../routing/artifacts-dir.js';
-import { loadUsageConfig } from '../usage/usage-config.js';
+
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
-import { parseArgv, resolveBaseSha } from './dispatch.js';
+import { parseArgv, resolveBaseSha } from './argv.js';
 import { DEFAULT_HARNESS_BINARY } from '../harness-defaults.js';
 
 const USAGE = `Usage: cli-hierarchy <command> [options]
@@ -592,85 +422,6 @@ function usageDepsOf(over: Partial<UsageDeps> | undefined, now: () => Date): Usa
 }
 
 /**
- * AISDLC-1592: an executor the host calls idle may still run a long `next-step` (a live process under
- * its pane) or hold a claim with a fresh heartbeat; dispatch must not send it `enqueue` then.
- */
-function busyBeyondPane(
-  deps: HierarchyDeps,
-  entry: { name: string; tmuxSession: string; tmuxWindow: string },
-): boolean {
-  return executorLooksBusy(entry.name, listInflight(deps.boardDir), {
-    hasLiveNextStep: () =>
-      paneHasLiveNextStep(
-        deps.run,
-        paneInfo(deps.run, entry.tmuxSession, entry.tmuxWindow).panePid,
-      ),
-    now: deps.now,
-  });
-}
-
-/** Largest handoff text `tick` hands back, in characters. */
-const HANDOFF_MAX_CHARS = 8000;
-
-/**
- * Ask a session's hooks module to rotate (AISDLC-1150): record the request so `status` can show its age.
- * AISDLC-1464: nothing is typed into a pane or written to a socket here. The dispatch module reads the
- * request from the tick result and delivers `rotate` with `$.session.send`, which the target's module
- * consumes; the module's own threshold check rotates it when no dispatch module runs.
- * @throws the roster refusal when the name is not addressable.
- */
-function requestRotate(deps: HierarchyDeps, name: string): void {
-  const { roster } = readRosterChecked(deps.boardDir);
-  const check = checkSendTarget(roster.sessions, name);
-  if (!check.ok) throw new Error(check.reason);
-  // AISDLC-1448: the request carries the RESUME baseline the handoff proof compares against.
-  const entry = roster.sessions.find((e) => e.name === name);
-  if (entry && entry.role !== 'operator-dispatch') {
-    markRotation(entry.role, name, { boardDir: deps.boardDir, now: deps.now });
-  } else writeRotateRequest(deps.boardDir, name, deps.now());
-}
-
-/** File the one escalation for an unproven rotation, log it and raise a desktop notification (AISDLC-1448). */
-function escalateRotation(deps: HierarchyDeps, repoRoot: string, name: string): string {
-  const request = readRotateRequest(deps.boardDir, name);
-  const entry = readRosterChecked(deps.boardDir).roster.sessions.find((e) => e.name === name);
-  const reason =
-    request && entry && entry.role !== 'operator-dispatch'
-      ? checkHandoffProof(entry.role, name, request.at, { boardDir: deps.boardDir, now: deps.now })
-          .reason
-      : 'no rotation request is recorded';
-  const id = escalateUnprovenRotation(repoRoot, name, reason, deps.now());
-  const line = `handoff unproven; not restarting ${name} (${reason}); escalated ${id}`;
-  appendRotationLog(deps.boardDir, deps.now(), line);
-  try {
-    desktopNotice(deps.run, `${name}: ${line}`);
-  } catch {
-    /* the notification is best effort; the escalation and the planner report carry it */
-  }
-  return id;
-}
-
-/**
- * The dispatch handoff, regenerated from board and catalog state after this tick's changes
- * (so it is never stale), or undefined when it cannot be written.
- */
-function dispatchHandoff(deps: HierarchyDeps, name: string): string | undefined {
-  try {
-    const { content } = writeHandoff({
-      role: 'operator-dispatch',
-      name,
-      boardDir: deps.boardDir,
-      now: deps.now,
-    });
-    return content.length > HANDOFF_MAX_CHARS
-      ? `${content.slice(0, HANDOFF_MAX_CHARS)}\n[truncated]`
-      : content;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Whether this session can clear itself. The clear is typed into a tmux pane, so a session
  * outside tmux cannot do it; it must stop instead of polling with a growing context.
  */
@@ -807,66 +558,6 @@ export function firstPositional(argv: readonly string[]): string | undefined {
   return undefined;
 }
 
-/** The system-backed dependencies of `cli-hierarchy demo` (AISDLC-1079). */
-function createDemoDeps(deps: HierarchyDeps, overrides: Partial<DemoDeps> = {}): DemoDeps {
-  const run = createSystemRunner();
-  const binDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../bin');
-  const out = (line: string): void => void process.stdout.write(`${line}\n`);
-  const err = (line: string): void => void process.stderr.write(`${line}\n`);
-  return {
-    run,
-    out,
-    err,
-    now: () => clockNow().getTime(),
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    which: (tool) =>
-      (process.env['PATH'] ?? '').split(path.delimiter).some((dir) => {
-        try {
-          accessSync(path.join(dir, tool), constants.X_OK);
-          return true;
-        } catch {
-          return false;
-        }
-      }),
-    idleExecutors: () =>
-      hierarchyStatus(deps, { rosterOnly: true }).rows.filter(
-        (r) => r.entry.role === 'executor' && r.state === 'idle',
-      ).length,
-    taskState: (taskId) => {
-      const file = findTaskFileRelative(taskId, deps.cwd);
-      if (!file) return null;
-      const head = readFileSync(path.join(deps.cwd, file), 'utf-8').split('\n---')[0] ?? '';
-      return {
-        status: /^status:\s*(.+?)\s*$/m.exec(head)?.[1]?.replace(/^['"]|['"]$/g, '') ?? '',
-        dispatchable: !/^dispatchable:\s*false\s*$/m.test(head),
-      };
-    },
-    cleanCheckout: (ignore) => {
-      const args = ['status', '--porcelain', '--untracked-files=all'];
-      if (ignore) {
-        const rel = path.relative(deps.cwd, path.resolve(deps.cwd, ignore));
-        // A demo output directory inside the checkout must not dirty it on rerun.
-        if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
-          args.push('--', '.', `:(exclude)${rel}`);
-        }
-      }
-      return run('git', args, { cwd: deps.cwd }).stdout.trim() === '';
-    },
-    record: (args) => spawnSync('asciinema', args, { stdio: 'inherit', cwd: deps.cwd }).status ?? 1,
-    binDir,
-    cwd: deps.cwd,
-    media: {
-      run: (cmd, args) => {
-        const r = run(cmd, args, { cwd: deps.cwd });
-        return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
-      },
-      out,
-      err,
-    },
-    ...overrides,
-  };
-}
-
 /**
  * CLI entry point. Returns the intended exit code. Tests call this with
  * synthetic argv and injected dependencies.
@@ -960,12 +651,13 @@ export async function runHierarchyCli(
    * `--worker` is only compared with that result. Runs before anything is read,
    * written or sent. It is not authentication.
    */
-  const dispatchCaller = (
+  const dispatchCaller = async (
     command: string,
     skipCallerIdentity = false,
     allowedRoles?: readonly string[],
-  ): ReturnType<typeof checkDispatchCaller> =>
-    checkDispatchCaller({
+  ): Promise<ReturnType<typeof checkDispatchCaller>> => {
+    const { checkDispatchCaller } = await import('../hierarchy/dispatch-caller.js');
+    return checkDispatchCaller({
       skipCallerIdentity,
       ...(allowedRoles ? { allowedRoles } : {}),
       label: `cli-hierarchy ${command}`,
@@ -979,9 +671,15 @@ export async function runHierarchyCli(
       trustedBoard: extras.trustedBoard,
       installDir: extras.installDir,
     });
+  };
 
   /** Policy, runners and playbook dependencies shared by `tick` and `playbook`. */
-  const playbookSetup = (repoRoot: string, worker: string) => {
+  const playbookSetup = async (repoRoot: string, worker: string) => {
+    const { archiveFailedVerdict, writeVerdict } = await import('../dispatch/board.js');
+    const { requeueFailed } = await import('../dispatch/requeue.js');
+    const { correctManifestBranch } = await import('../dispatch/resume.js');
+    const { loadOperationalPolicy } = await import('../hierarchy/operational.js');
+    const { markPrReady } = await import('../hierarchy/mark-ready.js');
     let policy: OperationalPolicy | undefined;
     const readPolicy = (): OperationalPolicy =>
       (policy ??= loadOperationalPolicy(repoRoot, deps.cwd));
@@ -1030,6 +728,8 @@ export async function runHierarchyCli(
   try {
     switch (subcommand) {
       case 'up': {
+        const { up } = await import('../hierarchy/seam.js');
+
         const result = await up(deps, {
           executors: flags.executors ?? '0',
           ...(flags['planner-model'] === undefined ? {} : { plannerModel: flags['planner-model'] }),
@@ -1080,6 +780,8 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'spawn': {
+        const { hierarchySpawn } = await import('../hierarchy/spawn.js');
+
         const taskArg = firstPositional(argv);
         if (!taskArg) {
           process.stderr.write(`cli-hierarchy: spawn needs a task id\n\n${USAGE}`);
@@ -1096,6 +798,8 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'pane-exited': {
+        const { hierarchyPaneExited } = await import('../hierarchy/pane-exit.js');
+
         const session = firstPositional(argv);
         if (!session) {
           process.stderr.write(`cli-hierarchy: pane-exited needs a session name\n\n${USAGE}`);
@@ -1105,6 +809,27 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'status': {
+        const { formatHeldPrs, listHeldPrs } = await import('../hierarchy/held-prs.js');
+        const { backupDirFor, formatBoardBackupStatus } =
+          await import('../dispatch/board-recovery.js');
+        const { plannerSocketAddress, socketExists } =
+          await import('../hierarchy/planner-notify.js');
+        const { heldPlannerRouteCount } = await import('../hierarchy/reconcile.js');
+        const {
+          formatWatchdogStatus,
+          hasOpenWatchdogGap,
+          boundWatchdogReport,
+          readWatchdogReport,
+        } = await import('../hierarchy/watchdog.js');
+        const { watchdogJobInstalled, watchdogStaleLine } =
+          await import('../hierarchy/watchdog-job.js');
+        const { formatChannelStatus } = await import('../hierarchy/watchdog-channel.js');
+        const { formatStatus, hasStuckViolation, hierarchyStatus } =
+          await import('../hierarchy/status.js');
+        const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+        const { formatScheduledRestartStatus, readLastScheduledRun } =
+          await import('../hierarchy/scheduled-restart.js');
+
         if (!existsSync(deps.boardDir)) {
           process.stderr.write(
             `cli-hierarchy: dispatch board not found; searched ${deps.boardDir}\n`,
@@ -1169,6 +894,9 @@ export async function runHierarchyCli(
           : 0;
       }
       case 'stall-notice': {
+        const { runStallNotice, DEFAULT_STALL_NOTICE_MINUTES } =
+          await import('../hierarchy/stall-notice.js');
+
         const minutes = intFlag(flags, 'minutes');
         if (minutes === null) return 2;
         if (minutes !== undefined && minutes < 1) {
@@ -1188,6 +916,17 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'webhook': {
+        const {
+          webhookDown,
+          webhookServe,
+          webhookUp,
+          webhookStatus,
+          webhookPersistence,
+          webhookHealth,
+          parseFeed,
+          formatWebhookStatus,
+        } = await import('../hierarchy/webhook.js');
+
         const action = firstPositional(argv);
         let feed: ReturnType<typeof parseFeed>;
         try {
@@ -1222,6 +961,8 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'attach': {
+        const { hierarchyAttach } = await import('../hierarchy/attach.js');
+
         const name = firstPositional(argv);
         if (!name) {
           process.stderr.write(`cli-hierarchy: attach needs an agent name\n\n${USAGE}`);
@@ -1230,6 +971,8 @@ export async function runHierarchyCli(
         return hierarchyAttach(name, deps);
       }
       case 'terminals': {
+        const { hierarchyTerminals } = await import('../hierarchy/terminals.js');
+
         if (flags.vscode === undefined) {
           process.stderr.write(`cli-hierarchy: terminals needs --vscode\n\n${USAGE}`);
           return 2;
@@ -1245,6 +988,10 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'brief': {
+        const { createTmuxBriefSender, notifyDispatch } =
+          await import('../hierarchy/brief-notify.js');
+        const { generateBrief } = await import('../hierarchy/brief.js');
+
         const result = generateBrief(
           {
             tasks: flags.tasks === 'true' ? '' : flags.tasks,
@@ -1264,6 +1011,10 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'sweep-worktrees': {
+        const { formatKept } = await import('../hierarchy/status.js');
+        const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+        const { sweepMergedWorktrees } = await import('../steps/00-sweep.js');
+
         // AISDLC-1108: the same disposition rules as the dispatch tick sweep.
         const swept = await sweepMergedWorktrees({
           workDir: deps.cwd,
@@ -1284,6 +1035,12 @@ export async function runHierarchyCli(
         return (swept.failed?.length ?? 0) > 0 ? 1 : 0;
       }
       case 'triage-worktrees': {
+        const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+        const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+        const { gitignoreFixTask, runWorktreeTriage, triageDir } =
+          await import('../hierarchy/worktree-triage.js');
+        const { createSocketSender } = await import('../hierarchy/send.js');
+
         // AISDLC-1645: the run the sweep dispatches; safe to repeat by hand.
         const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
         const boardDir = deps.boardDir;
@@ -1318,6 +1075,14 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'service': {
+        const {
+          controlServiceStatus,
+          formatControlServiceStatus,
+          installControlServiceJob,
+          removeControlServiceJob,
+          registerCurrentProject,
+        } = await import('../hierarchy/control-service-job.js');
+
         // AISDLC-1561: the control service as an operating-system job; never started by `up`.
         const sub = argv[1];
         if (sub === 'install') {
@@ -1347,6 +1112,12 @@ export async function runHierarchyCli(
         return 2;
       }
       case 'watchdog': {
+        const { boardDirProblem, runWatchdogLocked } = await import('../hierarchy/watchdog.js');
+        const { createRepairActuators } = await import('../hierarchy/watchdog-actuators.js');
+        const { createComponentActuators, runComponentRestarts } =
+          await import('../hierarchy/watchdog-restarts.js');
+        const { sendChannel } = await import('../hierarchy/watchdog-channel.js');
+
         // AISDLC-1523: report only. The board directory is never resolved from the working directory.
         if (argv[1] !== 'run') {
           process.stderr.write(
@@ -1391,6 +1162,13 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'orient': {
+        const { listLanding } = await import('../hierarchy/reconcile.js');
+        const { formatOrientation } = await import('../hierarchy/orient.js');
+        const { rowFromRecord } = await import('../hierarchy/pr-rows.js');
+        const { digestReviewLine } = await import('../decisions/digest-delivery.js');
+        const { briefStatus } = await import('../hierarchy/brief-status.js');
+        const { hierarchyStatus } = await import('../hierarchy/status.js');
+
         if (flags.role !== 'planner') {
           process.stderr.write(`cli-hierarchy orient: use 'orient --role planner'\n`);
           return 2;
@@ -1425,12 +1203,18 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'brief-status': {
+        const { briefStatus, formatBriefStatus } = await import('../hierarchy/brief-status.js');
+
         // `--json` has no JSON form here and keeps printing every brief (AISDLC-1537).
         const all = flags.all === 'true' || flags.json === 'true';
         for (const line of formatBriefStatus(briefStatus(deps.boardDir), { all })) deps.log(line);
         return 0;
       }
       case 'down': {
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+        const { down } = await import('../hierarchy/seam.js');
+
         const target = firstPositional(argv) ?? flags.role;
         const who = resolveCaller(
           extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),
@@ -1449,7 +1233,9 @@ export async function runHierarchyCli(
         return result.refused.length > 0 ? 1 : 0;
       }
       case 'clear': {
-        const caller = dispatchCaller('clear');
+        const { requestRotate } = await import('./hierarchy-rotation.js');
+
+        const caller = await dispatchCaller('clear');
         if (!caller.ok) {
           process.stderr.write(`${caller.reason}\n`);
           return 1;
@@ -1470,6 +1256,10 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'scheduled-restart': {
+        const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+        const { installScheduledRestart, removeScheduledRestart, showScheduledRestart } =
+          await import('../hierarchy/scheduled-restart.js');
+
         const action = firstPositional(argv);
         const schedule = loadPrLifecycleConfig(deps.cwd).hierarchy.scheduledRestart;
         if (action === 'install') return installScheduledRestart(deps, schedule);
@@ -1483,11 +1273,18 @@ export async function runHierarchyCli(
       }
       case 'restart':
       case 'register': {
+        const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+        const { hierarchyRegister, hierarchyRestartAll } = await import('../hierarchy/restart.js');
+        const { recordScheduledRun } = await import('../hierarchy/scheduled-restart.js');
+        const { restart } = await import('../hierarchy/seam.js');
+
         // `restart` is open to any roster session or the operator, guarded by a lock
         // (AISDLC-1110); `register` stays a dispatch-session command.
         let callerName: string | undefined;
         if (subcommand === 'register') {
-          const caller = dispatchCaller(subcommand);
+          const caller = await dispatchCaller(subcommand);
           if (!caller.ok) {
             process.stderr.write(`${caller.reason}\n`);
             return 1;
@@ -1558,6 +1355,10 @@ export async function runHierarchyCli(
       }
       case 'hold':
       case 'resume': {
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+        const { hold, resume } = await import('../hierarchy/seam.js');
+
         // The planner (or a human at a shell, who is no roster session) pauses the drain;
         // dispatch and executors never do.
         const who = resolveCaller(
@@ -1592,6 +1393,12 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'pr-hold': {
+        const { parseHoldUntil, setHoldUntil } = await import('../hierarchy/hold-until.js');
+        const { prHold } = await import('../hierarchy/pr-hold.js');
+        const { PR_HOLD_LABEL } = await import('../governance/merge-if-eligible.js');
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+
         // AISDLC-1386: hold one PR for a human; planner or operator only, like `hold`.
         const who = resolveCaller(
           extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),
@@ -1654,6 +1461,9 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'scale': {
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+
         const who = resolveCaller(
           extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),
         );
@@ -1762,6 +1572,8 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'escalation-file': {
+        const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+
         const taskId = flags['task-id'];
         const message = flags.message;
         if (!taskId || taskId === 'true' || !message || message === 'true') {
@@ -1802,6 +1614,9 @@ export async function runHierarchyCli(
         }
       }
       case 'canary': {
+        const { runLoopCanaryCommand } = await import('../hierarchy/loop-canary-run.js');
+        const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+
         const sub = firstPositional(argv);
         if (sub !== 'run') {
           process.stderr.write('cli-hierarchy canary: usage: canary run --no-pr\n');
@@ -1837,6 +1652,70 @@ export async function runHierarchyCli(
         });
       }
       case 'tick': {
+        const { fetchClosedUnmergedPrs } = await import('../kpi/closed-unmerged.js');
+        const { promoteExpiredDecisions } = await import('../decisions/escalation-chain.js');
+        const { notifyChannel, runDigestProducer } =
+          await import('../decisions/digest-delivery.js');
+        const { nextDecisionIdDurable } = await import('../decisions/remote-persist.js');
+        const { persistBoardDecisionLog, retryDecisionSync } =
+          await import('../hierarchy/decision-sync.js');
+        const { runCapabilityLiveness } = await import('../orchestrator/capability-liveness.js');
+        const { peekQueueOrder } = await import('../dispatch/board.js');
+        const { enqueueTasks } = await import('../dispatch/enqueue.js');
+        const { completedTaskIdsOnMain } = await import('../dispatch/retire-landed.js');
+        const { backupDirFor, launchBoardBackupDetached } =
+          await import('../dispatch/board-recovery.js');
+        const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+        const { watchdogJobInstalled } = await import('../hierarchy/watchdog-job.js');
+        const { sendNotice } = await import('../hierarchy/watchdog-channel.js');
+        const { DEFAULT_REQUEUE_RETRY_LIMIT } = await import('../dispatch/session-reaper.js');
+        const { resolveGovernanceFromYaml } = await import('../governance/merge-if-eligible.js');
+        const { createSystemIdentity } = await import('../hierarchy/caller-identity.js');
+        const { hierarchySpawn, reapOrphanExecutorSessions, executorSessionGone } =
+          await import('../hierarchy/spawn.js');
+        const { createTmuxBriefSender } = await import('../hierarchy/brief-notify.js');
+        const { hierarchyDown } = await import('../hierarchy/down.js');
+        const { hierarchyRestart } = await import('../hierarchy/restart.js');
+        const { hierarchyStatus } = await import('../hierarchy/status.js');
+        const { markReadyAfterCodeql, codeqlRunsOnPullRequests } =
+          await import('../hierarchy/mark-ready.js');
+        const { buildStuckPrDecision, fileStuckPrDecision } =
+          await import('../hierarchy/stuck-pr-decision.js');
+        const { resolveStuckTimeboxHours } = await import('../hierarchy/drain-stall.js');
+        const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+        const { createLander, landEligiblePrs, readMergeAuthors } =
+          await import('../hierarchy/land-eligible.js');
+        const { readRosterChecked } = await import('../hierarchy/roster.js');
+        const { settleMessageRequests } = await import('../hierarchy/message-request.js');
+        const { readParentHead, runDispatchTick } = await import('../hierarchy/dispatch-loop.js');
+        const { hostTickStale } = await import('../hierarchy/host-liveness.js');
+        const { paneHasLiveNextStep, findOpenPrNumber } = await import('../hierarchy/stall.js');
+        const { paneInfo } = await import('../hierarchy/tmux.js');
+        const { fetchHumanAttentionPrs } = await import('../hierarchy/human-attention.js');
+        const { runPlaybook } = await import('../hierarchy/playbook.js');
+        const { webhookGate, webhookHealth, trackPrActivity } =
+          await import('../hierarchy/webhook.js');
+        const { catalogWebhookEscalation, stallChannelNotifier } =
+          await import('../hierarchy/webhook-health.js');
+        const { makeWebhookRepair } = await import('../hierarchy/webhook-repair.js');
+        const { resolveTranscriptSource, pendingOperatorQuestion } =
+          await import('../hierarchy/transcript-recall.js');
+        const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+        const { runParentUpkeep } = await import('../steps/00-parent-upkeep.js');
+        const { sweepDue } = await import('../steps/00-sweep.js');
+        const { dispatchTriageIfDue } = await import('../hierarchy/worktree-triage.js');
+        const { PluginScriptsNotFoundError, resolvePluginScriptsDir } =
+          await import('./next-step.js');
+        const {
+          fileTurnBudgetDecision,
+          hasOpenTurnBudgetDecision,
+          loadDispatchTicks,
+          reviewTurnBudget,
+        } = await import('../hierarchy/turn-budget.js');
+        const { loadUsageConfig } = await import('../usage/usage-config.js');
+        const { busyBeyondPane, dispatchHandoff, escalateRotation, requestRotate } =
+          await import('./hierarchy-rotation.js');
+
         // AISDLC-1096: the watch scheduler stands in for a silent host; it ticks only when the
         // host has missed three intervals, checked here, and runs as the roster's dispatch name.
         const byScheduler = flags.by === 'scheduler';
@@ -1845,7 +1724,7 @@ export async function runHierarchyCli(
           // Location checks (main checkout, board-dir, work-dir, install) still run; only the
           // dispatch-session identity requirement is skipped. work-dir must equal the trusted
           // root, so repoRoot below is pinned to it.
-          const caller = dispatchCaller('tick', true);
+          const caller = await dispatchCaller('tick', true);
           if (!caller.ok) {
             process.stderr.write(`${caller.reason}\n`);
             return 1;
@@ -1859,7 +1738,7 @@ export async function runHierarchyCli(
               (e) => e.role === 'operator-dispatch' && e.status === 'running',
             )?.name ?? 'scheduler';
         } else {
-          const caller = dispatchCaller('tick');
+          const caller = await dispatchCaller('tick');
           if (!caller.ok) {
             process.stderr.write(`${caller.reason}\n`);
             return 1;
@@ -1878,7 +1757,7 @@ export async function runHierarchyCli(
           return 2;
         }
         const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
-        const { operational, emit, playbookDeps } = playbookSetup(repoRoot, worker);
+        const { operational, emit, playbookDeps } = await playbookSetup(repoRoot, worker);
         // One PR snapshot per wake, shared by every consumer below (AISDLC-959).
         const wakeGh = createSnapshotRunner(extras.ghRun ?? deps.run, { boardDir: deps.boardDir });
         // AISDLC-1440: cached reads are shared with the reconcile child and later ticks.
@@ -2349,6 +2228,9 @@ export async function runHierarchyCli(
         }
       }
       case 'executor-start': {
+        const { createSystemIdentity } = await import('../hierarchy/caller-identity.js');
+        const { executorStart } = await import('../hierarchy/executor-start.js');
+
         const startWait = intFlag(flags, 'wait');
         if (startWait === null) return 2;
         try {
@@ -2373,6 +2255,8 @@ export async function runHierarchyCli(
         }
       }
       case 'check-repo': {
+        const { readRosterChecked } = await import('../hierarchy/roster.js');
+
         const { roster } = readRosterChecked(deps.boardDir);
         const project = rosterProject(roster.sessions);
         if (!project.ok) {
@@ -2393,6 +2277,24 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'handoff': {
+        const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+        const {
+          briefHandoffView,
+          handoffPath,
+          readHandoff: readGeneratedHandoff,
+          writeHandoff,
+          noteLedger,
+        } = await import('../hierarchy/handoff.js');
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+        const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+        const { resolveTranscriptSource, pendingOperatorQuestion, recordDyingTranscript } =
+          await import('../hierarchy/transcript-recall.js');
+        const { appendRotationLog, checkHandoffProof, newerResumeElsewhere, markRotation } =
+          await import('../hierarchy/handoff-proof.js');
+        const { recordHandoffWritten, renderStaleSection, staleHandoffForRead } =
+          await import('../hierarchy/stale-handoff.js');
+
         const action = firstPositional(argv);
         const role = parseRoleFlag(flags.role);
         const actions = ['write', 'read', 'note', 'mark', 'verify', 'unproven', 'asking'];
@@ -2543,6 +2445,10 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'transcript': {
+        const { recallTranscript, resolveTranscriptSource } =
+          await import('../hierarchy/transcript-recall.js');
+        const { readStaleRecord, recallPrevious } = await import('../hierarchy/stale-handoff.js');
+
         const role = parseRoleFlag(flags.role);
         if (firstPositional(argv) !== 'recall' || !role) {
           process.stderr.write(
@@ -2603,6 +2509,17 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'send': {
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+        const { readRosterChecked } = await import('../hierarchy/roster.js');
+        const { readReceivedSenders, pruneReceivedLog } = await import('../hierarchy/send.js');
+        const {
+          defaultResolveDeps,
+          DeadAddressError,
+          noDeliveryPathMessage,
+          resolveDeliveryTarget,
+        } = await import('../hierarchy/send-resolve.js');
+
         const restartTarget = flags.restart;
         if (restartTarget !== undefined) {
           if (restartTarget === 'true' || !restartTarget) {
@@ -2654,7 +2571,11 @@ export async function runHierarchyCli(
         return 1;
       }
       case 'route-decision': {
-        const caller = dispatchCaller('route-decision');
+        const { TASK_ID_RE } = await import('../dispatch/board.js');
+        const { DECISION_ID_RE } = await import('../dispatch/verdict-fields.js');
+        const { SAFE_SESSION_NAME } = await import('../hierarchy/caller-identity.js');
+
+        const caller = await dispatchCaller('route-decision');
         if (!caller.ok) {
           process.stderr.write(`${caller.reason}\n`);
           return 1;
@@ -2700,7 +2621,11 @@ export async function runHierarchyCli(
         return 0;
       }
       case 'playbook': {
-        const caller = dispatchCaller('playbook');
+        const { collectVerdicts, TASK_ID_RE } = await import('../dispatch/board.js');
+        const { sanitizeVerdict } = await import('../dispatch/verdict-fields.js');
+        const { runPlaybook, NAMED_STEPS } = await import('../hierarchy/playbook.js');
+
+        const caller = await dispatchCaller('playbook');
         if (!caller.ok) {
           process.stderr.write(`${caller.reason}\n`);
           return 1;
@@ -2728,7 +2653,7 @@ export async function runHierarchyCli(
           return 1;
         }
         const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
-        const { playbookDeps } = playbookSetup(repoRoot, caller.name);
+        const { playbookDeps } = await playbookSetup(repoRoot, caller.name);
         const outcome = await runPlaybook(
           sanitizeVerdict(failure).verdict,
           playbookDeps(undefined),
@@ -2738,6 +2663,8 @@ export async function runHierarchyCli(
         return outcome.result === 'done' ? 0 : 1;
       }
       case 'demo': {
+        const { createDemoDeps } = await import('./hierarchy-demo-deps.js');
+
         return await runDemo(firstPositional(argv), flags, createDemoDeps(deps, extras.demo));
       }
       default:

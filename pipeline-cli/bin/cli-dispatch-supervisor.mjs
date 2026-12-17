@@ -17,8 +17,12 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { exitAfterFlush } from '../dist/cli/exit-flush.js';
-import { runDispatchSupervisorCli } from '../dist/cli/dispatch-supervisor.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { exitAfterFlush } = await import('../dist/cli/exit-flush.js');
+const { runDispatchSupervisorCli } = await import('../dist/cli/dispatch-supervisor.js');
 
 runDispatchSupervisorCli().then(
   (code) => exitAfterFlush(code),

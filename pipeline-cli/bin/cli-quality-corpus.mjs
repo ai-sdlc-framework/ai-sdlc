@@ -17,7 +17,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runQualityCorpusCli } from '../dist/cli/quality-corpus.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runQualityCorpusCli } = await import('../dist/cli/quality-corpus.js');
 
 runQualityCorpusCli().catch((err) => {
   process.stderr.write(`[cli-quality-corpus] error: ${err?.message ?? String(err)}\n`);

@@ -146,6 +146,24 @@ Escalated to the operator under `dependency-limit:process-startup` as DEC-0439 (
 
 opt-a and opt-b are compatible.
 
+## Remeasure after the startup cut (AISDLC-1658, DEC-0439 opt-a)
+
+Three entries (`cli-hierarchy`, `cli-decisions`, `cli-dispatch`) now import a subcommand's modules inside its handler, and every `bin/cli-*.mjs` shim turns on `module.enableCompileCache()` (node default directory, under the OS temp) before it loads its CLI.
+
+Before is `main` at `b7ccaf99c`, after is this change. Both builds ran back to back on the same machine (12 CPUs, 1 min load average between 6 and 9), median of 20 runs, after-figures with a warm compile cache.
+
+| command | before wall ms | after wall ms | before CPU ms | after CPU ms |
+| --- | --- | --- | --- | --- |
+| `cli-decisions --help` | 292.5 | 114.2 | 386 | 133 |
+| `cli-hierarchy --help` | 354.3 | 54.2 | 419 | 54 |
+| `cli-hierarchy orient --role planner` | 1719.7 | 1634.8 | 2306 | 2140 |
+| `cli-dispatch help` | 250.7 | 42.5 | 318 | 44 |
+| `node -e 0` (floor) | 28.1 | 24.8 | 26 | 25 |
+
+`--help` is now below the 150 ms point at which DEC-0439 brings a compiled rewrite back for decision. A subcommand that reads the board or the roster still loads `@ai-sdlc/reference` (about 120 ms to import on its own), so real subcommands gain far less than `--help`: `orient` is mostly its own work. Splitting that package into subpath entries would be the next startup lever.
+
+The compile cache alone, on the old build, took about 40 to 60 ms of wall time off each `--help`.
+
 ## Rerunning
 
 Rerun the three commands above for a full 24 h window during a normal drain (for example after the call-volume work lands), keep the generated markdown, and compare the Totals section with the one above. The sampler costs one `ps` spawn per second (its own `ps` children are excluded from the figures); the sampler process itself is excluded too.

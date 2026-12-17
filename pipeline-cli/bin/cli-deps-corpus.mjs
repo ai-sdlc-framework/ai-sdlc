@@ -13,7 +13,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runDepsCorpusCli } from '../dist/cli/deps-corpus.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runDepsCorpusCli } = await import('../dist/cli/deps-corpus.js');
 
 runDepsCorpusCli().catch((err) => {
   process.stderr.write(`[cli-deps-corpus] error: ${err?.message ?? String(err)}\n`);

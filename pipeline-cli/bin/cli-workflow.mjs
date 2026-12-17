@@ -4,7 +4,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runWorkflowCli } from '../dist/cli/workflow.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runWorkflowCli } = await import('../dist/cli/workflow.js');
 
 runWorkflowCli().catch((err) => {
   process.stderr.write(`[cli-workflow] error: ${err?.message ?? String(err)}\n`);

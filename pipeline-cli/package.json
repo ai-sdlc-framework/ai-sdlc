@@ -139,8 +139,8 @@
       "import": "./dist/decisions/index.js"
     },
     "./decisions-read": {
-      "types": "./dist/cli/decisions.d.ts",
-      "import": "./dist/cli/decisions.js"
+      "types": "./dist/cli/decisions-read.d.ts",
+      "import": "./dist/cli/decisions-read.js"
     },
     "./orchestrator": {
       "types": "./dist/orchestrator/index.d.ts",

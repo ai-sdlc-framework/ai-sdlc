@@ -9,7 +9,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runMemoryDreamCli } from '../dist/cli/memory-dream.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runMemoryDreamCli } = await import('../dist/cli/memory-dream.js');
 
 runMemoryDreamCli().catch((err) => {
   process.stderr.write(`[cli-memory-dream] error: ${err?.message ?? String(err)}\n`);

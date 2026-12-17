@@ -10,7 +10,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runClassifyBudgetCli } from '../dist/cli/classify-budget.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runClassifyBudgetCli } = await import('../dist/cli/classify-budget.js');
 
 runClassifyBudgetCli().catch((err) => {
   process.stderr.write(`[cli-classify-budget] error: ${err?.message ?? String(err)}\n`);

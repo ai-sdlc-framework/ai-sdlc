@@ -7,7 +7,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runUcvgCli } from '../dist/cli/ucvg.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runUcvgCli } = await import('../dist/cli/ucvg.js');
 
 runUcvgCli().catch((err) => {
   process.stderr.write(`[cli-ucvg] error: ${err?.message ?? String(err)}\n`);

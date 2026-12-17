@@ -13,7 +13,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runOrchestratorCorpusCli } from '../dist/cli/orchestrator-corpus.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runOrchestratorCorpusCli } = await import('../dist/cli/orchestrator-corpus.js');
 
 runOrchestratorCorpusCli().catch((err) => {
   process.stderr.write(`[cli-orchestrator-corpus] error: ${err?.message ?? String(err)}\n`);
