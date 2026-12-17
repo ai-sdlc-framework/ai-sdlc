@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import type { HierarchyDeps } from './types.js';
 import { forwarderLabel, forwarderPersistence, forwarderPlistPath } from './webhook-forwarder.js';
-import { runWebhookHealthTick, type WebhookEscalationInput } from './webhook-health.js';
+import {
+  formatWebhookEscalationBody,
+  runWebhookHealthTick,
+  type WebhookEscalationInput,
+} from './webhook-health.js';
 import { makeWebhookRepair, redactSecrets } from './webhook-repair.js';
 import type { WebhookHealth } from './webhook.js';
 
@@ -302,32 +306,141 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     config: { url: 'https://webhook-forwarder.github.com/hook' },
     last_response: { code: 404 },
   };
-  const withHooks = (s: ReturnType<typeof setup>): void => {
+  type Reply = { status: number; stdout: string; stderr: string };
+  const ok = (stdout = ''): Reply => ({ status: 0, stdout, stderr: '' });
+  /** A repository with one forwarder hook; `after` is its code once pinged. */
+  const withHooks = (
+    s: ReturnType<typeof setup>,
+    opts: { before?: number; after?: number; list?: Reply; ping?: Reply; del?: Reply } = {},
+  ): void => {
+    const hook = (code: number) => ({ ...ORPHAN, last_response: { code } });
     const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
     (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) => {
-      if (f === 'gh' && a[0] === 'api' && a[1]?.endsWith('/hooks')) {
-        s.calls.push([f, a]);
-        return { status: 0, stdout: JSON.stringify([ORPHAN]), stderr: '' };
-      }
-      return base(f, a);
+      if (f !== 'gh' || a[0] !== 'api') return base(f, a);
+      s.calls.push([f, a]);
+      if (a.includes('DELETE')) return opts.del ?? ok();
+      if (a.includes('POST')) return opts.ping ?? ok();
+      if (a[1]?.endsWith('/hooks'))
+        return opts.list ?? ok(JSON.stringify([hook(opts.before ?? 404)]));
+      return ok(JSON.stringify(hook(opts.after ?? 404)));
     };
   };
+  const writeLog = (text: string): void => {
+    const file = path.join(dir, 'webhook-forward.log');
+    writeFileSync(file, text);
+    utimesSync(file, new Date(nowMs), new Date(nowMs));
+  };
+  const loop422 = (): void =>
+    writeLog('Error: error creating webhook: HTTP 422: Hook already exists on this repository\n');
+  const pings = (calls: Call[]): number => calls.filter(([, a]) => a.includes('POST')).length;
   const deletes = (calls: Call[]): number => calls.findIndex(([, a]) => a.includes('DELETE'));
   const kickIdx = (calls: Call[]): number =>
     calls.findIndex(([f, a]) => f === 'launchctl' && a[0] === 'kickstart');
 
-  it('deletes stale cli hooks before the kickstart when the log ends in Hook already exists (AC1)', () => {
+  it('deletes a hook with a stale 200 that fails the ping, before the kickstart (AISDLC-1660 AC1)', () => {
     const s = setup({ plist: 'current' });
-    withHooks(s);
-    writeFileSync(
-      path.join(dir, 'webhook-forward.log'),
-      'Error: error creating webhook: HTTP 422: Validation Failed Hook already exists on this repository\n',
-    );
+    withHooks(s, { before: 200, after: 404 });
+    loop422();
     const r = makeWebhookRepair(s.deps).run();
-    expect(r).toMatchObject({ action: 'kickstart', ok: true });
+    expect(r).toMatchObject({ action: 'kickstart', ok: true, removedHooks: 1 });
+    expect(s.calls.some(([, a]) => a.includes('repos/o/r/hooks/7/pings'))).toBe(true);
     expect(deletes(s.calls)).toBeGreaterThan(-1);
     expect(deletes(s.calls)).toBeLessThan(kickIdx(s.calls));
     expect(r.detail).toContain('1 stale cli hook');
+  });
+
+  it('keeps a hook that answers the ping and says so (AISDLC-1660 AC2)', () => {
+    const s = setup({ plist: 'current' });
+    withHooks(s, { before: 200, after: 200 });
+    loop422();
+    const r = makeWebhookRepair(s.deps).run();
+    expect(pings(s.calls)).toBe(1);
+    expect(deletes(s.calls)).toBe(-1);
+    expect(r.detail).toContain('answered the ping (200)');
+  });
+
+  it('sends no ping and no delete when the log is not failing, also on reinstall (AISDLC-1660 AC3)', () => {
+    for (const plist of ['current', 'old'] as const) {
+      const s = setup({ plist });
+      withHooks(s);
+      writeLog('websocket: close 1006 (abnormal closure)\n');
+      const r = makeWebhookRepair(s.deps).run();
+      expect(r.ok).toBe(true);
+      expect(pings(s.calls)).toBe(0);
+      expect(deletes(s.calls)).toBe(-1);
+      expect(r.hookNote).toContain('422 loop');
+    }
+  });
+
+  it('puts each hook cleanup failure in the attempt detail (AISDLC-1660 AC4)', () => {
+    const bad = (stderr: string): Reply => ({ status: 1, stdout: '', stderr });
+    for (const [opts, want] of [
+      [{ list: bad('HTTP 403') }, 'hook list failed: exit 1: HTTP 403'],
+      [{ list: ok('not json') }, 'hook list reply could not be parsed'],
+      [{ list: ok('{}') }, 'hook list reply could not be parsed'],
+      [{ ping: bad('HTTP 500') }, 'ping of hook 7 failed: exit 1: HTTP 500'],
+      [{ del: bad('HTTP 404') }, 'delete of hook 7 failed: exit 1: HTTP 404'],
+    ] as const) {
+      const s = setup({ plist: 'current' });
+      withHooks(s, opts);
+      loop422();
+      const r = makeWebhookRepair(s.deps).run();
+      expect(r.detail).toContain(want);
+      expect(r.removedHooks).toBeUndefined();
+    }
+  });
+
+  it('reports a failed or unparsable reread and an unresolved repository (AISDLC-1660 AC4)', () => {
+    for (const [reread, want] of [
+      [{ status: 1, stdout: '', stderr: 'boom' }, 'reread of hook 7 failed: exit 1: boom'],
+      [ok('nope'), 'reread of hook 7 could not be parsed'],
+    ] as const) {
+      const s = setup({ plist: 'current' });
+      withHooks(s);
+      const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
+      (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) =>
+        a[1] === 'repos/o/r/hooks/7' ? reread : base(f, a);
+      loop422();
+      expect(makeWebhookRepair(s.deps).run().detail).toContain(want);
+      expect(deletes(s.calls)).toBe(-1);
+    }
+    const s = setup({ plist: 'current' });
+    const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
+    (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) =>
+      a[0] === 'repo' ? { status: 1, stdout: '', stderr: '' } : base(f, a);
+    loop422();
+    expect(makeWebhookRepair(s.deps).run().detail).toContain('cannot resolve the repository');
+  });
+
+  it('a failed kickstart with empty stderr records exit code and stdout (AISDLC-1660 AC5)', () => {
+    const s = setup({ plist: 'current' });
+    const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
+    (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) =>
+      a[0] === 'kickstart'
+        ? { status: 37, stdout: '\nOperation already in progress\n', stderr: '' }
+        : base(f, a);
+    expect(makeWebhookRepair(s.deps).run().detail).toContain(
+      'failed: exit 37: Operation already in progress',
+    );
+  });
+
+  it('the decision text claims removal only when a hook was removed (AISDLC-1660 AC6)', () => {
+    for (const [after, claims] of [
+      [404, true],
+      [200, false],
+    ] as const) {
+      const s = setup({ plist: 'current' });
+      withHooks(s, { after });
+      loop422();
+      const body = formatWebhookEscalationBody(reading(), {
+        attempts: [makeWebhookRepair(s.deps).run()],
+      });
+      expect(body.includes('Self-repair removed 1 stale forwarder hook')).toBe(claims);
+      expect(body.includes('removed no stale forwarder hook (hook 7 answered')).toBe(!claims);
+    }
+    expect(formatWebhookEscalationBody(reading())).toContain(
+      'removed no stale forwarder hook (no hook check ran)',
+    );
   });
 
   it('leaves a foreign or 2xx cli hook alone and a failing forwarder is eligible (AISDLC-1516)', () => {
@@ -356,18 +469,6 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     h.class = 'down';
     h.signals.forwarderFailing = true;
     expect(makeWebhookRepair(s.deps, 'darwin').eligible(h)).toBe(true);
-  });
-
-  it('after a websocket close 1006 the restart is preceded by hook cleanup (AC3)', () => {
-    const s = setup({ plist: 'current' });
-    withHooks(s);
-    writeFileSync(
-      path.join(dir, 'webhook-forward.log'),
-      'Error: error receiving json event: websocket: close 1006 (abnormal closure): unexpected EOF\n',
-    );
-    makeWebhookRepair(s.deps).run();
-    expect(deletes(s.calls)).toBeLessThan(kickIdx(s.calls));
-    expect(deletes(s.calls)).toBeGreaterThan(-1);
   });
 
   it('a record with feed none but this board agent plist is eligible and records gh-forward (AC2)', () => {

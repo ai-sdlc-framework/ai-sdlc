@@ -90,6 +90,14 @@ function readState(boardDir: string): State {
   }
 }
 
+/** What self-repair did about the stale hook: a removal is claimed only when one happened. */
+function hookOutcome(attempts: RepairAttempt[]): string {
+  const removed = attempts.reduce((n, a) => n + (a.removedHooks ?? 0), 0);
+  if (removed > 0) return `Self-repair removed ${removed} stale forwarder hook(s)`;
+  const reason = [...attempts].reverse().find((a) => a.hookNote)?.hookNote;
+  return `Self-repair removed no stale forwarder hook (${reason ?? 'no hook check ran'})`;
+}
+
 /** The escalation body: the cause, the fix and who runs it. */
 export function formatWebhookEscalationBody(
   h: WebhookHealth,
@@ -113,7 +121,7 @@ export function formatWebhookEscalationBody(
     `Webhook health is ${h.class}: ${h.reasons.join('; ') || 'see signals'}.`,
     `Signals: ${JSON.stringify(h.signals)}.`,
     'Dispatch keeps working by polling gh (about 2,700 calls an hour), which is the rate-limit pressure.',
-    `Self-repair restarts the forwarder and removes its stale hook on its own; it could not restore deliveries. To fix by hand, restart the feed with \`${webhookFixCommand(h.signals.receiverPort)}\` ` +
+    `${hookOutcome(repairs?.attempts ?? [])}; deliveries are not restored. To fix by hand, restart the feed with \`${webhookFixCommand(h.signals.receiverPort)}\` ` +
       'and record it with `cli-hierarchy webhook up --feed gh-forward`, or re-register the repository hook ' +
       '(secret equal to AI_SDLC_WEBHOOK_SECRET). If the receiver itself is down run `cli-hierarchy webhook up`.',
     ...tried,

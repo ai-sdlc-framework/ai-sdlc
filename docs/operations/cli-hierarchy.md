@@ -523,8 +523,9 @@ launchd agent (`com.ai-sdlc.webhook.<project-slug>`, KeepAlive, plist in `~/Libr
 `gh webhook forward --repo <owner>/<repo> --events pull_request,check_suite,check_run,workflow_run,status,pull_request_review,push --url http://127.0.0.1:<port>/webhooks/github --secret $AI_SDLC_WEBHOOK_SECRET`,
 so the feed survives a closed terminal, sleep and a network drop. The hook secret must equal the receiver's, or
 every delivery is a 401; a missing `AI_SDLC_WEBHOOK_SECRET` is therefore an error. Before loading, `webhook up`
-deletes stale hooks named `cli` on the repository (a forwarder that died uncleanly leaves one, and the next start
-fails with `HTTP 422 Hook already exists`); hooks of any other name are never touched. `webhook status` reads the
+deletes stale hooks named `cli` on the forwarder url (a forwarder that died uncleanly leaves one, and the next start
+fails with `HTTP 422 Hook already exists`). Each such hook is pinged and reread first and is deleted only when the ping
+is not answered with 2xx; no other hook is touched. `webhook status` reads the
 feed from the agent label (`launchctl print`), not a recorded pid, and `webhook down` unloads the agent, deletes
 the plist and removes any leftover `cli` hook. Without launchd (Linux, Windows) `webhook up` prints the forwarder
 command and loads nothing: run it under your own supervisor (a systemd unit with `Restart=always`, or a restart
@@ -548,9 +549,12 @@ gui/<uid>/<label>`, or, when the installed agent file differs from the current s
 least 5 minutes apart; each is recorded in `<board-dir>/webhook-health.json`. A decision is opened only when the
 attempts are used up or the agent file is out of date with the secret unset; its body lists the attempts and the tail
 of `webhook-forward.log` with the secret redacted (the secret is never written to the state file either). An arriving
-event returns the class to `healthy`, resets the attempt count and answers the open decision. Before each kickstart the repair deletes the repository's leftover `cli` hooks (as `webhook up` does), because a forwarder
-that dies on a websocket drop (`close 1006`) leaves its hook on GitHub and every launchd restart would fail with
-`HTTP 422 Hook already exists`. A record with feed `none` (or a `gh-forward` record with no `agent`) is repaired too when
+event returns the class to `healthy`, resets the attempt count and answers the open decision. A forwarder that dies on
+a websocket drop (`close 1006`) leaves its hook on GitHub and every launchd restart fails with
+`HTTP 422 Hook already exists`. When the forwarder log shows that loop, the repair pings each `cli` hook on the
+forwarder url, rereads it and deletes it unless the ping was answered with 2xx, before the restart. Without the loop it
+sends no ping and no delete, so a live forwarder on another machine is not removed for a quiet repository. Each attempt
+records why a hook was kept or the cleanup failed, and the decision says a hook was removed only when one was. A record with feed `none` (or a `gh-forward` record with no `agent`) is repaired too when
 this board's own agent plist exists and the log shows one of those failures; a successful repair records `gh-forward`
 with the agent label. The repair never asks the operator to restart the service: the escalation point is the decision
 opened after 3 attempts in 60 minutes did not restore deliveries, or when the repair is blocked (no recorded port, or
