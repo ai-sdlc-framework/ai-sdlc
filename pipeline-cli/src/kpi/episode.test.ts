@@ -19,6 +19,7 @@ import {
   resolveDecisionsDir,
 } from '../decisions/event-log.js';
 import { listDecisions } from '../decisions/projection.js';
+import { episodeViews } from './episode-view.js';
 import {
   defaultRunner,
   DECISIONS_SYNC_BRANCH,
@@ -229,7 +230,9 @@ describe('runKpiEpisodeTick', () => {
     const r = tick(7, WITHIN);
     expect(r.closed).toEqual([{ kpi: 'open-task-prs', decisionId: first, recoveryHours: 1 }]);
     expect(formatKpiEpisodes(r)[0]).toContain('recovered after 1h');
-    expect(episodes()[0].status.lifecycle).toBe('answered');
+    expect(episodes()[0].status.lifecycle).toBe('withdrawn');
+    expect(episodes()[0].decisionLog.map((e) => e.type)).not.toContain('operator-answered');
+    expect(episodeViews(episodes())[0].recovered).toBe(true);
     expect(JSON.stringify(episodes()[0].decisionLog)).toContain(
       'recovered at 2026-03-01T03:00:00.000Z',
     );

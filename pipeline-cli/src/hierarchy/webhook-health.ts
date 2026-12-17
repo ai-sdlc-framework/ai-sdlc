@@ -13,7 +13,7 @@ import path from 'node:path';
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
+  makeDecisionWithdrawnEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
@@ -56,7 +56,7 @@ export interface WebhookHealthTickDeps {
   health: () => WebhookHealth | undefined;
   /** Files the escalation and returns its decision id. */
   escalate?: (input: WebhookEscalationInput) => string | undefined;
-  /** Answers the open webhook-health decisions (the remembered id, if any, is a hint only). */
+  /** Withdraws the open webhook-health decisions (the remembered id, if any, is a hint only). */
   closeEpisode?: (decisionId: string | undefined, note: string) => void;
   /** The stall-notice channel (desktop notification and digest line). */
   notify?: (message: string) => void;
@@ -138,7 +138,7 @@ export function runWebhookHealthTick(deps: WebhookHealthTickDeps): WebhookHealth
     // Close only on proof: an event received after the episode started.
     const at = h.signals.lastEventAt ? Date.parse(h.signals.lastEventAt) : NaN;
     if (state.since && !(at > Date.parse(state.since))) return { health: h };
-    // Every open webhook-health record is answered, not only the one this file remembers.
+    // Every open webhook-health record is withdrawn, not only the one this file remembers.
     // The attempt count is not carried over: a delivery resets it.
     deps.closeEpisode?.(state.decisionId, `webhook health recovered at ${nowIso}`);
     writeState(deps.boardDir, { class: 'healthy' });
@@ -274,12 +274,8 @@ export function catalogWebhookEscalation(
     closeEpisode: (_decisionId, note) => {
       for (const decisionId of openWebhookDecisionIds(workDir)) {
         appendDecisionEvent(
-          makeOperatorAnsweredEvent({
-            decisionId,
-            chosenOptionId: 'restart-feed',
-            rationale: note,
-            by: 'operator-dispatch',
-          }),
+          // Nobody answered it: the condition cleared (AISDLC-1654).
+          makeDecisionWithdrawnEvent({ decisionId, reason: note, by: 'framework' }),
           { workDir },
         );
       }
