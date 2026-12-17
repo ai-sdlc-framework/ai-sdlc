@@ -24,6 +24,8 @@ export const sharedTestConfig = {
   // tests themselves should stay under 2 s (use fake timers, not real waits).
   testTimeout: 30000,
   hookTimeout: 30000,
+  // AISDLC-1647: fails the run when it created anything under ~/.ai-sdlc/board-backups.
+  globalSetup: [fileURLToPath(new URL('./vitest.board-backups.global-setup.mjs', import.meta.url))],
   setupFiles: [
     // Incident 2026-10-30: strip inherited GIT_DIR & co. before any test shells out to git.
     fileURLToPath(new URL('./vitest.git-env.setup.mjs', import.meta.url)),

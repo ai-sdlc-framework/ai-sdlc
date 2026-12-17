@@ -47,6 +47,13 @@ vi.mock('../orchestrator/capability-liveness.js', () => ({
   runCapabilityLiveness: vi.fn(() => ({ degraded: [], filed: [] })),
 }));
 
+// AISDLC-1647: a tick backs up the board; here it goes to a temp dir, never the real home.
+const backups = vi.hoisted(() => ({ dir: '' }));
+vi.mock('../dispatch/board-recovery.js', async (original) => ({
+  ...(await original<typeof import('../dispatch/board-recovery.js')>()),
+  backupDirFor: () => backups.dir,
+}));
+
 let tmp: string;
 let logs: string[];
 let calls: string[][];
@@ -75,6 +82,7 @@ function overrides(over: Partial<HierarchyDeps> = {}): Partial<HierarchyDeps> {
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), 'hierarchy-cli-'));
+  backups.dir = path.join(tmp, 'board-backups');
   logs = [];
   calls = [];
 });
