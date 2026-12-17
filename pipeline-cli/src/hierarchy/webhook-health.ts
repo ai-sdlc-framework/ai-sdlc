@@ -17,7 +17,8 @@ import {
   withEventLogLock,
 } from '../decisions/event-log.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
-import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
+import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog } from './decision-sync.js';
 import { desktopNotice } from './stall-notice.js';
 import type { CommandRunner } from './types.js';
 import type { WebhookClass, WebhookHealth } from './webhook.js';
@@ -237,6 +238,7 @@ function openWebhookDecisionIds(workDir: string): string[] {
 /** File and close the operational escalation in the decision catalog (the `cli-decisions escalate --route operational` record). */
 export function catalogWebhookEscalation(
   workDir: string,
+  boardDir?: string,
 ): Pick<WebhookHealthTickDeps, 'escalate' | 'closeEpisode'> {
   return {
     escalate: (input) => {
@@ -268,7 +270,7 @@ export function catalogWebhookEscalation(
         );
         return id;
       });
-      persistDecisionLog({ workDir });
+      persistBoardDecisionLog({ workDir, ...(boardDir ? { boardDir } : {}) });
       return decisionId;
     },
     closeEpisode: (_decisionId, note) => {
@@ -279,7 +281,7 @@ export function catalogWebhookEscalation(
           { workDir },
         );
       }
-      persistDecisionLog({ workDir });
+      persistBoardDecisionLog({ workDir, ...(boardDir ? { boardDir } : {}) });
     },
   };
 }

@@ -14,7 +14,8 @@
 import { readModelCalls, type ModelCallRecord } from '@ai-sdlc/reference';
 
 import { appendDecisionEvent, makeDecisionOpenedEvent } from '../decisions/event-log.js';
-import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
+import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog } from './decision-sync.js';
 import { listDecisions } from '../decisions/projection.js';
 import type { DecisionOption } from '../decisions/decision-record.js';
 import { readRecentEvents } from '../orchestrator/events.js';
@@ -128,7 +129,7 @@ export function fileTurnBudgetDecision(workDir: string, input: TurnBudgetDecisio
     }),
     { workDir },
   );
-  persistDecisionLog({ workDir });
+  persistBoardDecisionLog({ workDir });
   return decisionId;
 }
 

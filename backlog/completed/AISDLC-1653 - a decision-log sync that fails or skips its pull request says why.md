@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1653
 title: 'fix(decisions): a decision-log sync that fails or skips its pull request says why in the dispatch log, and the next tick retries it'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-16'
 labels:
@@ -28,11 +28,11 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 The PR body names why DEC-0519's later events did not sync on 2026-12-16, with evidence.
-- [ ] #2 Tests: a sync that returns `persisted: false` writes one `upkeep` line with the reason; a push with no PR and none open writes one line too.
-- [ ] #3 Tests: a tick with unsynced local event files calls `persistDecisionLog` once; with none, it does not.
-- [ ] #4 The gap and daily ceiling tests pass unchanged.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 The PR body names why DEC-0519's later events did not sync on 2026-12-16, with evidence.
+- [x] #2 Tests: a sync that returns `persisted: false` writes one `upkeep` line with the reason; a push with no PR and none open writes one line too.
+- [x] #3 Tests: a tick with unsynced local event files calls `persistDecisionLog` once; with none, it does not.
+- [x] #4 The gap and daily ceiling tests pass unchanged.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -40,3 +40,40 @@ references:
 - **Evidence.** DEC-0519 event files `.ai-sdlc/_decisions/events/2026-12-16T*__DEC-0519__*.json`; sync branch commit `f4ef8fbd5`; sync PR #3712 (opened by hand); `.git/decisions-sync-state.json` (`lastOpenedAt` 2026-12-15T23:04:31Z, count 3).
 - **Records.** AISDLC-546 (sync branch), AISDLC-928, AISDLC-1135, AISDLC-1343 (escalation chain), AISDLC-1469.
 - **Operator, 2026-12-16:** approved this title.
+
+## Final Summary
+
+## Summary
+
+The decision-log sync now reads the event files of a ref with one `git cat-file --batch`, writes a `[decision-sync]` upkeep line when it does not push or gets no pull request, and is retried by the dispatch tick. Draft PR #3727 is open.
+
+## Changes
+
+- pipeline-cli/src/decisions/remote-persist.ts
+- pipeline-cli/src/hierarchy/decision-sync.ts
+- pipeline-cli/src/hierarchy/decision-sync.test.ts
+- pipeline-cli/src/hierarchy/tick-log.ts
+- pipeline-cli/src/hierarchy/webhook-health.ts
+- pipeline-cli/src/hierarchy/turn-budget.ts
+- pipeline-cli/src/hierarchy/handoff-proof.ts
+- pipeline-cli/src/hierarchy/stuck-pr-decision.ts
+- pipeline-cli/src/cli/hierarchy.ts
+- pipeline-cli/src/kpi/episode.ts
+- pipeline-cli/src/kpi/pr-alarms.ts
+
+## Design decisions
+
+Cause of the three later DEC-0519 events not syncing: one `git show` per event file took about 15s per pass at 951 files, two passes (about 30s) while the sync branch existed, and the ticks that wrote those events (10:05, 14:05, 16:01Z) are all `aborted` in tick-log.jsonl. The missing PR at 09:36Z is only partly explained: `openSyncPr` discarded gh failures and the evidence cannot say which step failed; that path now logs the reason and is retried. AC 3 is tested on `retryDecisionSync`, not through a full `cli-hierarchy tick`; its wiring lines are covered by the patch-coverage gate. A sync with nothing new no longer force-pushes an identical commit. The task file's uncommitted `In Progress` status change in the worktree was left uncommitted. 16 old `.git/decisions-sync-index-*` files in the parent checkout look like leftovers of killed syncs and were not removed.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (task class: no task file path; using uncategorized)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

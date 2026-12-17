@@ -6,7 +6,8 @@
 
 import type { DecisionOption } from '../decisions/decision-record.js';
 import { appendDecisionEvent, makeDecisionOpenedEvent } from '../decisions/event-log.js';
-import { nextDecisionIdDurable, persistDecisionLog } from '../decisions/remote-persist.js';
+import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
+import { persistBoardDecisionLog } from './decision-sync.js';
 import { computeTimeboxExpiresAt, hoursToIsoDuration, parseTimebox } from '../decisions/timebox.js';
 import type { StuckPrRecord } from './drain-stall.js';
 
@@ -69,6 +70,6 @@ export function fileStuckPrDecision(
     }),
     { workDir },
   );
-  persistDecisionLog({ workDir });
+  persistBoardDecisionLog({ workDir });
   return decisionId;
 }
