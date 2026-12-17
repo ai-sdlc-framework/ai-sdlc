@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1660
 title: "fix(hierarchy): webhook self-repair pings the forwarder's hook before judging it stale, and reports what it really did"
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-17'
 labels:
@@ -33,13 +33,13 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 Test: a `cli` hook on the forwarder url whose `last_response.code` is 200, with the forwarder log in the 422 loop and a ping that leaves code 404, is deleted before the kickstart.
-- [ ] #2 Test: the same hook whose ping leaves code 200 is kept, and the attempt detail says it answered the ping.
-- [ ] #3 Test: with the forwarder log not failing, no ping and no delete are sent.
-- [ ] #4 Test: a failed hook list, an unparsable reply and a failed delete each put their reason in the attempt detail.
-- [ ] #5 Test: a kickstart failing with empty stderr records its exit code and stdout.
-- [ ] #6 Test: the health decision text claims removal only when the attempt removed a hook.
-- [ ] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Test: a `cli` hook on the forwarder url whose `last_response.code` is 200, with the forwarder log in the 422 loop and a ping that leaves code 404, is deleted before the kickstart.
+- [x] #2 Test: the same hook whose ping leaves code 200 is kept, and the attempt detail says it answered the ping.
+- [x] #3 Test: with the forwarder log not failing, no ping and no delete are sent.
+- [x] #4 Test: a failed hook list, an unparsable reply and a failed delete each put their reason in the attempt detail.
+- [x] #5 Test: a kickstart failing with empty stderr records its exit code and stdout.
+- [x] #6 Test: the health decision text claims removal only when the attempt removed a hook.
+- [x] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -47,3 +47,35 @@ references:
 - **Evidence.** ai-sdlc-enterprise board: `gh-calls.jsonl` (repair calls 15:16-15:27Z, manual DELETE of hook 726115857 at 16:03:29Z), `webhook-health.json` (three `kickstart ... failed: ` attempts), `webhook-forward.log` (422 loop); the replacement hook 726355592 has name `cli` and the forwarder url, matching the test's name and url checks.
 - **Records.** AISDLC-1516 (orphaned hook recovery), AISDLC-1285, AISDLC-1399; DEC-0106 and DEC-0107 in ai-sdlc-enterprise.
 - **Operator, 2026-12-17:** approved this title.
+
+## Final Summary
+
+## Summary
+
+Webhook self-repair now pings and rereads the forwarder's `cli` hook before judging it stale, only while the log shows the 422 loop. Each attempt records what was removed or why not, and the decision text claims a removal only when one happened. Opened as draft PR #3739.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/webhook-forwarder.ts
+- pipeline-cli/src/hierarchy/webhook-repair.ts
+- pipeline-cli/src/hierarchy/webhook-health.ts
+- pipeline-cli/src/hierarchy/webhook-repair.test.ts
+- pipeline-cli/src/hierarchy/webhook.test.ts
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+(1) Because cleanup is now gated on the 422 loop, the first restart after a `websocket: close 1006` no longer cleans hooks; the next attempt does, once the 422 shows. I removed the older AISDLC-1516 test that expected cleanup on 1006. (2) `webhook up` and `webhook down` also use the ping-then-judge check. (3) The reread follows the ping by 2 seconds; if GitHub has not recorded the result by then, a stale 200 keeps the hook until the next attempt. (4) The task file at /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1660/backlog/tasks/ has an uncommitted status change to In Progress that was there before my work. I did not commit it or move the task to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy send: no delivery path from this CLI to 'uds:/tmp/cc-socks/7550.sock' (live socket uds:/tmp/cc-socks/custom.sock): the harness publishes no soc...)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
