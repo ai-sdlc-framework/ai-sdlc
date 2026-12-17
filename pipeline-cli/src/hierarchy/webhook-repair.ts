@@ -17,6 +17,8 @@ import {
   installForwarder,
   agentDomain,
   deleteStaleCliHooks,
+  describeFailure,
+  forwarderLogFailing,
   renderPlist,
   resolveRealGh,
   resolveRepo,
@@ -29,6 +31,10 @@ export interface RepairAttempt {
   action: 'kickstart' | 'reinstall' | 'blocked';
   ok: boolean;
   detail?: string;
+  /** Stale `cli` hooks this attempt deleted. */
+  removedHooks?: number;
+  /** Why this attempt deleted none. */
+  hookNote?: string;
 }
 
 /** What the tick needs from a repair implementation. */
@@ -158,6 +164,26 @@ export function makeWebhookRepair(
       }
       const secret = deps.env[WEBHOOK_SECRET_ENV];
       const redact = (t: string): string => redactSecrets(t, [secret]);
+      let hooks: Pick<RepairAttempt, 'removedHooks' | 'hookNote'> = {};
+      let hookDetail = '';
+      // Ping and delete only in the 422 loop: a quiet repository may have a live forwarder elsewhere.
+      const cleanHooks = (): void => {
+        if (!forwarderLogFailing(deps)) {
+          hooks = {
+            hookNote: 'the forwarder log does not show the 422 loop, so no hook was checked',
+          };
+          return;
+        }
+        const { removed, reasons } = deleteStaleCliHooks(deps);
+        const why = redact(reasons.join('; '));
+        hooks =
+          removed > 0
+            ? { removedHooks: removed }
+            : { hookNote: why || 'no cli hook on the forwarder url was found' };
+        hookDetail = why ? `; hook cleanup: ${why}` : '';
+      };
+      const removedText = (): string =>
+        hooks.removedHooks ? ` after removing ${hooks.removedHooks} stale cli hook(s)` : '';
       try {
         const installed = (() => {
           try {
@@ -180,17 +206,19 @@ export function makeWebhookRepair(
               detail: `the agent file is out of date and ${WEBHOOK_SECRET_ENV} is not set, so it cannot be rewritten`,
             };
           }
-          installForwarder(deps, secret, port, platform);
+          cleanHooks();
+          installForwarder(deps, secret, port, platform, { cleanHooks: false });
           if (adopt) recordFeed(deps.boardDir, { kind: 'gh-forward', agent: label });
-          return { at, action: 'reinstall', ok: true, detail: `rewrote and reloaded ${label}` };
+          return {
+            at,
+            action: 'reinstall',
+            ok: true,
+            detail: redact(`rewrote and reloaded ${label}${removedText()}${hookDetail}`),
+            ...hooks,
+          };
         }
         // A dropped websocket leaves its `cli` hook behind; a restart into it fails with HTTP 422.
-        let removed = 0;
-        try {
-          removed = deleteStaleCliHooks(deps, resolveRepo(deps));
-        } catch {
-          /* repository unresolved: nothing to clean */
-        }
+        cleanHooks();
         const r = deps.run('launchctl', ['kickstart', '-k', agentDomain(label)], {
           cwd: deps.cwd,
         });
@@ -201,17 +229,21 @@ export function makeWebhookRepair(
           action: 'kickstart',
           ok,
           detail: redact(
-            ok
-              ? `kickstart -k ${label}${removed > 0 ? ` after removing ${removed} stale cli hook(s)` : ''}`
-              : `kickstart -k ${label} failed: ${(r?.stderr ?? '').trim().split('\n')[0] ?? ''}`,
+            (ok
+              ? `kickstart -k ${label}${removedText()}`
+              : `kickstart -k ${label} failed${removedText()}: ${describeFailure(r)}`) + hookDetail,
           ),
+          ...hooks,
         };
       } catch (e) {
         return {
           at,
           action: 'reinstall',
           ok: false,
-          detail: redact((e as Error).message.split('\n')[0] ?? 'repair failed'),
+          detail: redact(
+            `${(e as Error).message.split('\n')[0] ?? 'repair failed'}${removedText()}${hookDetail}`,
+          ),
+          ...hooks,
         };
       }
     },

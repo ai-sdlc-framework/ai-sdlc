@@ -186,37 +186,94 @@ interface RepoHook {
   last_response?: { code?: number | null };
 }
 
-/** The forwarder's own orphan: a `cli` hook on the forwarder url whose last response is not 2xx (AISDLC-1516). */
-const isOrphanForwarderHook = (h: RepoHook): boolean => {
-  const code = h.last_response?.code;
-  const ok = typeof code === 'number' && code >= 200 && code < 300;
-  return h.name === 'cli' && h.config?.url === FORWARDER_HOOK_URL && !ok;
-};
+/** A `cli` hook on the forwarder url: the one `gh webhook forward` registers. */
+const isForwarderHook = (h: RepoHook): boolean =>
+  h?.name === 'cli' && h.config?.url === FORWARDER_HOOK_URL;
+
+/** `exit <status>: <first non-empty line of stderr, else stdout>` of a failed command. */
+export function describeFailure(r: ReturnType<HierarchyDeps['run']> | undefined): string {
+  const first = (t: string | undefined): string | undefined =>
+    (t ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .find(Boolean);
+  const line = first(r?.stderr) ?? first(r?.stdout) ?? 'no output';
+  return `exit ${r?.status ?? 'unknown'}: ${line}`;
+}
+
+/** Give the outside world a moment (launchd starting a job, GitHub delivering a ping). */
+function pause(deps: HierarchyDeps): void {
+  if (deps.sleepMs) deps.sleepMs(2000);
+  else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+}
+
+export interface HookCleanup {
+  /** Hooks deleted. */
+  removed: number;
+  /** Why a hook was kept or the cleanup failed. */
+  reasons: string[];
+}
 
 /**
  * Delete the forwarder's own orphaned hook (`HTTP 422 Hook already exists`): a `cli` hook on
- * the forwarder url whose last response is not 2xx. Any other hook is left alone.
- * Returns the number deleted.
+ * the forwarder url that does not answer a ping with 2xx (AISDLC-1516, AISDLC-1660). The stored
+ * `last_response` of a quiet repository can be a success from before the forwarder died, so the
+ * hook is pinged and reread before it is judged. Any other hook is left alone.
  */
-export function deleteStaleCliHooks(deps: HierarchyDeps, repo: string): number {
-  const r = deps.run('gh', ['api', `repos/${repo}/hooks`, '--paginate'], { cwd: deps.cwd });
-  if (r?.status !== 0) return 0;
+export function deleteStaleCliHooks(deps: HierarchyDeps, repo?: string): HookCleanup {
+  const out: HookCleanup = { removed: 0, reasons: [] };
+  let name: string;
+  try {
+    name = repo ?? resolveRepo(deps);
+  } catch (e) {
+    out.reasons.push((e as Error).message);
+    return out;
+  }
+  const api = (...args: string[]) => deps.run('gh', ['api', ...args], { cwd: deps.cwd });
+  const list = api(`repos/${name}/hooks`, '--paginate');
+  if (list?.status !== 0) {
+    out.reasons.push(`hook list failed: ${describeFailure(list)}`);
+    return out;
+  }
   let hooks: RepoHook[];
   try {
-    const parsed = JSON.parse(r.stdout || '[]');
-    hooks = Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(list.stdout || '[]');
+    if (!Array.isArray(parsed)) throw new Error('not a list');
+    hooks = parsed as RepoHook[];
   } catch {
-    return 0;
+    out.reasons.push('hook list reply could not be parsed');
+    return out;
   }
-  let n = 0;
   for (const h of hooks) {
-    if (!isOrphanForwarderHook(h) || typeof h.id !== 'number') continue;
-    const d = deps.run('gh', ['api', '-X', 'DELETE', `repos/${repo}/hooks/${h.id}`], {
-      cwd: deps.cwd,
-    });
-    if (d?.status === 0) n += 1;
+    if (!isForwarderHook(h) || typeof h.id !== 'number') continue;
+    const url = `repos/${name}/hooks/${h.id}`;
+    const ping = api('-X', 'POST', `${url}/pings`);
+    if (ping?.status !== 0) {
+      out.reasons.push(`ping of hook ${h.id} failed: ${describeFailure(ping)}`);
+      continue;
+    }
+    pause(deps);
+    const read = api(url);
+    if (read?.status !== 0) {
+      out.reasons.push(`reread of hook ${h.id} failed: ${describeFailure(read)}`);
+      continue;
+    }
+    let code: number | null | undefined;
+    try {
+      code = (JSON.parse(read.stdout ?? '') as RepoHook).last_response?.code;
+    } catch {
+      out.reasons.push(`reread of hook ${h.id} could not be parsed`);
+      continue;
+    }
+    if (typeof code === 'number' && code >= 200 && code < 300) {
+      out.reasons.push(`hook ${h.id} answered the ping (${code}), kept`);
+      continue;
+    }
+    const d = api('-X', 'DELETE', url);
+    if (d?.status === 0) out.removed += 1;
+    else out.reasons.push(`delete of hook ${h.id} failed: ${describeFailure(d)}`);
   }
-  return n;
+  return out;
 }
 
 /** How long a forwarder log line counts as current (minutes). */
@@ -310,6 +367,8 @@ export function installForwarder(
   secret: string | undefined,
   port: number,
   platform: NodeJS.Platform = process.platform,
+  /** Self-repair cleans hooks itself, and only in the 422 loop (AISDLC-1660). */
+  { cleanHooks = true }: { cleanHooks?: boolean } = {},
 ): boolean {
   if (!secret) throw new Error('AI_SDLC_WEBHOOK_SECRET is not set: the hook secret must match it');
   const repo = resolveRepo(deps);
@@ -323,8 +382,11 @@ export function installForwarder(
     return false;
   }
   args[0] = resolveRealGh(deps);
-  const removed = deleteStaleCliHooks(deps, repo);
-  if (removed > 0) deps.log(`removed ${removed} stale cli hook(s) on ${repo}`);
+  if (cleanHooks) {
+    const { removed, reasons } = deleteStaleCliHooks(deps, repo);
+    if (removed > 0) deps.log(`removed ${removed} stale cli hook(s) on ${repo}`);
+    for (const reason of reasons) deps.log(`stale hook cleanup: ${reason}`);
+  }
   const label = forwarderLabel(deps);
   const plist = forwarderPlistPath(deps, label);
   mkdirSync(path.dirname(plist), { recursive: true });
@@ -351,8 +413,7 @@ export function installForwarder(
     );
   }
   // Loaded is not alive: give the job a moment, then require launchd to have it running.
-  if (deps.sleepMs) deps.sleepMs(2000);
-  else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  pause(deps);
   const st = forwarderAgentState(deps, label);
   if (!st.running) {
     const logFile = path.join(deps.boardDir, 'webhook-forward.log');
@@ -384,10 +445,7 @@ export function removeLegacyForwarder(deps: HierarchyDeps): void {
 export function removeForwarder(deps: HierarchyDeps, label = forwarderLabel(deps)): void {
   deps.run('launchctl', ['bootout', agentDomain(label)], { cwd: deps.cwd });
   rmSync(forwarderPlistPath(deps, label), { force: true });
-  try {
-    const n = deleteStaleCliHooks(deps, resolveRepo(deps));
-    if (n > 0) deps.log(`removed ${n} leftover cli hook(s)`);
-  } catch {
-    /* repository unresolved: nothing to clean */
-  }
+  const { removed, reasons } = deleteStaleCliHooks(deps);
+  if (removed > 0) deps.log(`removed ${removed} leftover cli hook(s)`);
+  for (const reason of reasons) deps.log(`leftover hook cleanup: ${reason}`);
 }
