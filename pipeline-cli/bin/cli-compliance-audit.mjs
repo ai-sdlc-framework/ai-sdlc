@@ -9,7 +9,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runComplianceAuditCli } from '../dist/cli/compliance-audit.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runComplianceAuditCli } = await import('../dist/cli/compliance-audit.js');
 
 runComplianceAuditCli().catch((err) => {
   process.stderr.write(`[cli-compliance-audit] error: ${err?.message ?? String(err)}\n`);

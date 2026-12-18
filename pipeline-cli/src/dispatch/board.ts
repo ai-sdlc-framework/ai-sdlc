@@ -60,9 +60,9 @@ import {
   type SweepResult,
   type WorkerKind,
 } from './types.js';
+import { DEFAULT_BOARD_DIR, repoRootOfBoard } from './board-dir.js';
 
-/** Default `boardDir` when callers don't override (resolved against cwd). */
-export const DEFAULT_BOARD_DIR = '.ai-sdlc/dispatch';
+export { DEFAULT_BOARD_DIR, repoRootOfBoard };
 
 /** Filename suffix the dispatch protocol uses for manifests. */
 const MANIFEST_SUFFIX = '.dispatch.json';
@@ -384,16 +384,6 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
     onBoardTaskIds,
     busyGroups,
   };
-}
-
-/** `<root>/.ai-sdlc/dispatch` -> `<root>` when that root has a backlog; else undefined. */
-export function repoRootOfBoard(boardDir: string): string | undefined {
-  const resolved = path.resolve(boardDir);
-  if (path.basename(resolved) !== 'dispatch') return undefined;
-  const parent = path.dirname(resolved);
-  if (path.basename(parent) !== '.ai-sdlc') return undefined;
-  const root = path.dirname(parent);
-  return existsSync(path.join(root, 'backlog')) ? root : undefined;
 }
 
 /**

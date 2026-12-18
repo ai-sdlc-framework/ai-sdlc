@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // AISDLC-1161: every subcommand that appends a decision event must resolve its write root
 // through resolveWriteRoot (via the writeRoot helper), so AISDLC-874 holds for every writer.
 describe('decision writers use the write root (AISDLC-1161)', () => {
-  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'decisions.ts'), 'utf8');
+  const here = dirname(fileURLToPath(import.meta.url));
+  const src = readFileSync(join(here, 'decisions.ts'), 'utf8');
   const commands = [...src.matchAll(/^ {4}\.command\(\n {6}'([^']+)'/gm)].map((m) => ({
     name: m[1],
     index: m.index,
@@ -52,6 +53,11 @@ describe('decision writers use the write root (AISDLC-1161)', () => {
   });
 
   it('recordEvents is the only direct appendDecisionEvent caller', () => {
-    expect(src.match(/appendDecisionEvent\(/g)).toHaveLength(1);
+    // AISDLC-1658: the writer lives in the modules split off decisions.ts.
+    const all = readdirSync(here)
+      .filter((f) => /^decisions.*\.ts$/.test(f) && !f.endsWith('.test.ts'))
+      .map((f) => readFileSync(join(here, f), 'utf8'))
+      .join('\n');
+    expect(all.match(/appendDecisionEvent\(/g)).toHaveLength(1);
   });
 });

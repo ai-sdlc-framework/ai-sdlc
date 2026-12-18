@@ -17,7 +17,8 @@ import { readLanding } from '../hierarchy/reconcile.js';
 import type { CommandRunner } from '../hierarchy/types.js';
 import type { IdentityDeps } from '../hierarchy/caller-identity.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { reconcilerRunner, runDispatchCli, type DispatchCliDeps } from './dispatch.js';
+import { runDispatchCli, type DispatchCliDeps } from './dispatch.js';
+import { reconcilerRunner } from './dispatch-reenter.js';
 
 const TASK = 'AISDLC-950';
 const BRANCH = 'ai-sdlc/aisdlc-950-x';

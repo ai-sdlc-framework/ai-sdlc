@@ -18,7 +18,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runQualityCli } from '../dist/cli/quality.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runQualityCli } = await import('../dist/cli/quality.js');
 
 runQualityCli().catch((err) => {
   process.stderr.write(`[cli-quality] error: ${err?.message ?? String(err)}\n`);

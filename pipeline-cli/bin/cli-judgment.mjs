@@ -6,7 +6,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runJudgmentCli } from '../dist/cli/judgment.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runJudgmentCli } = await import('../dist/cli/judgment.js');
 
 runJudgmentCli()
   .then((code) => {

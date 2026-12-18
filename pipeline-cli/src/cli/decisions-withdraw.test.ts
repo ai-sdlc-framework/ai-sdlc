@@ -21,8 +21,8 @@ import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const stub = vi.hoisted(() => ({ lifecycle: 'open' }));
 
-vi.mock('../decisions/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../decisions/index.js')>()),
+vi.mock('../decisions/projection.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../decisions/projection.js')>()),
   projectDecision: () => ({ spec: { options: [] }, status: { lifecycle: stub.lifecycle } }),
 }));
 

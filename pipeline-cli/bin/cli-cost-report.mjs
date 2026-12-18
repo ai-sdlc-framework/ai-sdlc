@@ -14,7 +14,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runCostReportCli } from '../dist/cli/cost-report.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runCostReportCli } = await import('../dist/cli/cost-report.js');
 
 runCostReportCli().catch((err) => {
   process.stderr.write(`[cli-cost-report] error: ${err?.message ?? String(err)}\n`);

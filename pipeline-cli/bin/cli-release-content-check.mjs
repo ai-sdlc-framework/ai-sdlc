@@ -5,8 +5,12 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { exitAfterFlush } from '../dist/cli/exit-flush.js';
-import { runReleaseContentCheckCli } from '../dist/cli/release-content-check.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { exitAfterFlush } = await import('../dist/cli/exit-flush.js');
+const { runReleaseContentCheckCli } = await import('../dist/cli/release-content-check.js');
 
 runReleaseContentCheckCli()
   .then((code) => exitAfterFlush(code))

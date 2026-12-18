@@ -10,12 +10,12 @@ import { join } from 'node:path';
 
 import {
   DECISION_PAGE_MAX_LIMIT,
-  answerDecision,
   buildDecisionsCli,
   listDecisionsPage,
   showDecision,
   showDecisionEvidence,
 } from './decisions.js';
+import { answerDecision } from './decisions-answer.js';
 import { resolveEventsDir } from '../decisions/event-log.js';
 import type { ChainDeps } from '../decisions/escalation-chain.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -23,8 +23,8 @@ import { writePassingLedger } from '../__test-helpers/evidence-ledger-fixture.js
 
 const stub = vi.hoisted(() => ({ escalated: false }));
 
-vi.mock('../decisions/index.js', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../decisions/index.js')>();
+vi.mock('../decisions/projection.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../decisions/projection.js')>();
   return {
     ...real,
     projectDecision: (...args: Parameters<typeof real.projectDecision>) => {

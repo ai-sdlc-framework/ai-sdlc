@@ -12,7 +12,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runDorCorpusCli } from '../dist/cli/dor-corpus.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runDorCorpusCli } = await import('../dist/cli/dor-corpus.js');
 
 runDorCorpusCli().catch((err) => {
   process.stderr.write(`[cli-dor-corpus] error: ${err?.message ?? String(err)}\n`);

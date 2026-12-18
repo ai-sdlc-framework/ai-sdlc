@@ -11,7 +11,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runIncrementalDecideCli } from '../dist/cli/incremental-decide.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runIncrementalDecideCli } = await import('../dist/cli/incremental-decide.js');
 
 runIncrementalDecideCli().catch((err) => {
   process.stderr.write(`[cli-incremental-decide] error: ${err?.message ?? String(err)}\n`);

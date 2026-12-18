@@ -5,7 +5,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runImportSpecCli } from '../dist/cli/import-spec.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runImportSpecCli } = await import('../dist/cli/import-spec.js');
 
 runImportSpecCli().catch((err) => {
   process.stderr.write(`[cli-import-spec] error: ${err?.message ?? String(err)}\n`);

@@ -162,140 +162,51 @@
 
 import { openEpisodeRepairFirst } from '../kpi/mitigations.js';
 import { execFileSync, spawn } from 'node:child_process';
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import { fileURLToPath } from 'node:url';
 
-import {
-  claimNext,
-  claimWithWait,
-  collectVerdicts,
-  DEFAULT_BOARD_DIR,
-  enqueueTasks,
-  evaluatePushOnly,
-  formatResumeFeedback,
-  MAX_NOTE_CHARS,
-  listBoard,
-  rankingShadow,
-  loadEligibilityContext,
-  listResumeSignals,
-  OneClaimPerWorkerError,
-  UndeliveredPrError,
-  peekQueue,
-  peekQueueOrder,
-  reprioritizeQueued,
-  probeIterationBudget,
-  dropFinishedClaim,
-  readInflightManifest,
-  readQueuedManifest,
-  readResumeSignal,
-  removeResumeSignal,
-  requeueFailed,
-  requeueStaleInflight,
-  removeVerdict,
-  TASK_ID_RE,
-  sweepStaleHeartbeats,
-  retireQueued,
-  unblockManifest,
-  blockQueued,
-  writeHeartbeat,
-  writeIterationExhaustedDiagnostic,
-  replaceQueuedBranch,
-  writeManifest,
-  writeResumeSignal,
-  writeVerdict,
-} from '../dispatch/index.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
-import { checkHeadVerdict } from '../next-step/head-envelope.js';
+
 import { formatSessionLine, listSessions, recordAgentSession } from '../dispatch/sessions.js';
-import { assertClaimHolder, completeTask, splitIdList } from '../dispatch/complete.js';
-import { guardedRelease } from '../dispatch/release-guard.js';
-import {
-  completedTaskIdsOnMain,
-  fetchedCompletedOnMain,
-  retireLandedSweep,
-} from '../dispatch/retire-landed.js';
-import { clearRuling, setRuling } from '../dispatch/ruling.js';
+
 import { classifyAndRecord, type PrFacts } from '../hierarchy/pr-state.js';
-import {
-  commandExecutor,
-  gatherFacts,
-  listLanding,
-  reconcile,
-  gatherMainHealth,
-  gatherDocsBump,
-  type ReconcilePr,
-} from '../hierarchy/reconcile.js';
-import { autoEnqueueFiled, readTaskOnMain } from '../hierarchy/filing-enqueue.js';
-import { readBlockedPaths } from '../hierarchy/auto-brief.js';
+import type { ReconcilePr } from '../hierarchy/reconcile.js';
+
 import { commentLandedIssues } from '../hierarchy/landed-issue-comments.js';
-import { createPlannerNotifier } from '../hierarchy/planner-notify.js';
-import {
-  acquireReconcileLock,
-  acquireReconcileLockWithin,
-  describeReconcileLockHolder,
-  RECONCILE_LOCK_WAIT_MS,
-  releaseReconcileLock,
-} from '../hierarchy/reconcile-lock.js';
-import { gatherPrFacts } from '../hierarchy/pr-facts.js';
-import { annotateSnapshot, appendReconcileLog, rowsForOpen } from '../hierarchy/pr-rows.js';
+
+import { acquireReconcileLock, releaseReconcileLock } from '../hierarchy/reconcile-lock.js';
+
 import { createSnapshotRunner } from '../hierarchy/pr-snapshot.js';
 import { useGhReadCacheDir } from '../hierarchy/gh-read-cache.js';
-import { reenter, type ReenterResult } from '../hierarchy/reenter.js';
-import { attachPlannerNote } from '../dispatch/resume.js';
-import { decideResumeReview } from '../next-step/resume-decision.js';
+
 import { defaultRunner } from '../runtime/exec.js';
-import { loadPrLifecycleConfig } from '../hierarchy/pr-lifecycle-config.js';
-import { startHostWatch } from '../hierarchy/host-liveness.js';
+
 import { startScheduler } from '../hierarchy/scheduler.js';
-import { resolveStuckAfterMinutes } from '../hierarchy/drain-stall.js';
-import { desktopNotice } from '../hierarchy/stall-notice.js';
+
 import { now as clockNow } from '../clock.js';
-import { closeSupersededPr } from '../hierarchy/superseded.js';
-import { unlandTask } from '../dispatch/unland.js';
+
 import { createSystemRunner } from '../hierarchy/system-runner.js';
 import { isFilingBranch } from '../hierarchy/filing-branches.js';
 import type { CommandRunner } from '../hierarchy/types.js';
-import { DEFAULT_REQUEUE_RETRY_LIMIT } from '../dispatch/session-reaper.js';
-import { checkDispatchCaller, loadOperational, type IdentityDeps } from '../hierarchy/index.js';
-import { nextSubId } from '../dispatch/subid.js';
-import {
-  applyRebuild,
-  backlogTaskIds,
-  backupBoard,
-  backupDirFor,
-  classifyRebuild,
-  listAllPrs,
-  restoreBoard,
-} from '../dispatch/board-recovery.js';
+
+import type { IdentityDeps } from '../hierarchy/caller-identity.js';
+
+import type { BoardEntry } from '../dispatch/board.js';
 import type {
-  BoardEntry,
   ClaimResult,
-  EnqueueEntry,
   DispatchManifest,
   DispatchVerdict,
   InflightHeartbeat,
   ResumeSignal,
   VerdictOutcome,
   WorkerKind,
-} from '../dispatch/index.js';
-import { loadDispatchConfig } from '../dispatch/recommend-worker.js';
-import {
-  briefToEnqueueEntries,
-  findUnresolvedAfter,
-  parseBrief,
-  resolveCallerRole,
-  type HierarchyRole,
-} from '../hierarchy/index.js';
+} from '../dispatch/types.js';
+import type { EnqueueEntry } from '../dispatch/enqueue.js';
+
+import type { HierarchyRole } from '../hierarchy/types.js';
 import {
   countInFlightBgAgents,
   DEFAULT_IN_SESSION_AGENT_MAX_SESSIONS,
@@ -305,48 +216,16 @@ import {
   writeBgAgentRequest,
 } from '../orchestrator/dispatch-bg-agent.js';
 import {
-  type BlockedPrSignature,
   classifyReverifyBatch,
   readPassiveTickState,
   resolveReverifyK,
   updatePassiveTickState,
   writePassiveTickState,
+  type BlockedPrSignature,
 } from '../orchestrator/stale-cache-reverify.js';
+import { parseArgv, resolveBaseSha } from './argv.js';
 
-/**
- * Read a feedback note from a file under the board directory or the temp
- * directory; anything else, a non-regular file, or one larger than the note limit
- * (4 bytes per character at most) is refused with a reason.
- */
-function readNoteFile(file: string, boardDir: string): { note: string } | { error: string } {
-  try {
-    const real = realpathSync(path.resolve(file));
-    const roots = [boardDir, os.tmpdir()].map((r) => {
-      try {
-        return realpathSync(r);
-      } catch {
-        return path.resolve(r);
-      }
-    });
-    if (
-      !roots.some((r) => real === r || real.startsWith(r.endsWith(path.sep) ? r : r + path.sep))
-    ) {
-      return {
-        error: `--note-file must be under the board directory or ${os.tmpdir()}; write the note there, or pass it with --note`,
-      };
-    }
-    const st = statSync(real);
-    if (!st.isFile()) return { error: '--note-file is not a regular file' };
-    if (st.size > MAX_NOTE_CHARS * 4) {
-      return {
-        error: `--note-file is larger than the ${MAX_NOTE_CHARS}-character note limit; shorten the note`,
-      };
-    }
-    return { note: readFileSync(real, 'utf-8') };
-  } catch {
-    return { error: '--note-file could not be read' };
-  }
-}
+export { parseArgv, resolveBaseSha };
 
 /** Parse an optional integer flag. Returns null (after writing an error) when malformed. */
 function intFlag(flags: Record<string, string>, name: string): number | undefined | null {
@@ -368,6 +247,8 @@ async function predictResumePath(
   workDir: string,
   taskId: string,
 ): Promise<'unchanged' | 'delta' | 'full'> {
+  const { decideResumeReview } = await import('../next-step/resume-decision.js');
+
   const worktree = path.join(workDir, '.worktrees', taskId.toLowerCase());
   if (!existsSync(path.join(worktree, '.git'))) return 'full';
   const d = await decideResumeReview({ workDir, runner: defaultRunner }, worktree);
@@ -375,41 +256,17 @@ async function predictResumePath(
 }
 
 /**
- * Minimal argv parser — yargs would be overkill for a JSON-out CLI.
- * Returns `{ subcommand, flags }`. Flags: any token starting with `--`
- * consumes the next token as its value; bare flags (no `=`) become `'true'`.
- */
-export function parseArgv(argv: readonly string[]): {
-  subcommand: string;
-  flags: Record<string, string>;
-} {
-  const [subcommand = '', ...rest] = argv;
-  const flags: Record<string, string> = {};
-  for (let i = 0; i < rest.length; i++) {
-    const token = rest[i];
-    if (!token || !token.startsWith('--')) continue;
-    const key = token.slice(2);
-    const next = rest[i + 1];
-    if (next === undefined || next.startsWith('--')) {
-      flags[key] = 'true';
-    } else {
-      flags[key] = next;
-      i++;
-    }
-  }
-  return { subcommand, flags };
-}
-
-/**
  * The worker name for a task: an explicit `--worker` / `--worker-id`, else the
  * name recorded on the inflight manifest at claim time, so a claim, its
  * heartbeats and its completion all carry the same value.
  */
-function resolveWorkerId(
+async function resolveWorkerId(
   boardDir: string,
   flags: Record<string, string>,
   taskId: string,
-): string | undefined {
+): Promise<string | undefined> {
+  const { readInflightManifest } = await import('../dispatch/board.js');
+
   const explicit = flags['worker'] ?? flags['worker-id'];
   if (explicit !== undefined && explicit !== '' && explicit !== 'true') return explicit;
   try {
@@ -472,6 +329,8 @@ function listOpenPrFiles(workDir: string): string[] {
  * compared; a push-only resume is "carried forward, else review".
  */
 export async function headVerdictCovers(workDir: string, worktree: string): Promise<boolean> {
+  const { checkHeadVerdict } = await import('../next-step/head-envelope.js');
+
   try {
     const s = await checkHeadVerdict({ workDir, runner: defaultRunner }, worktree);
     return s.status === 'present' || s.status === 'carried';
@@ -499,6 +358,8 @@ export async function runDispatchCli(
 
   switch (subcommand) {
     case 'classify-prs': {
+      const { gatherPrFacts } = await import('../hierarchy/pr-facts.js');
+
       let facts: unknown;
       try {
         if (flags['input'] === undefined) {
@@ -522,6 +383,8 @@ export async function runDispatchCli(
     }
 
     case 'pr-facts': {
+      const { gatherPrFacts } = await import('../hierarchy/pr-facts.js');
+
       // AISDLC-913: the classify-prs input, built here with a real mergeStateStatus and failing line.
       const facts = gatherPrFacts(createSystemRunner(), deps.cwd ?? process.cwd(), boardDir);
       if (facts === undefined) {
@@ -535,6 +398,27 @@ export async function runDispatchCli(
     }
 
     case 'reconcile': {
+      const { enqueueTasks } = await import('../dispatch/enqueue.js');
+      const { fetchedCompletedOnMain } = await import('../dispatch/retire-landed.js');
+      const {
+        commandExecutor,
+        gatherFacts,
+        listLanding,
+        reconcile,
+        gatherMainHealth,
+        gatherDocsBump,
+      } = await import('../hierarchy/reconcile.js');
+      const { autoEnqueueFiled, readTaskOnMain } = await import('../hierarchy/filing-enqueue.js');
+      const { readBlockedPaths } = await import('../hierarchy/auto-brief.js');
+      const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+      const { annotateSnapshot, appendReconcileLog, rowsForOpen } =
+        await import('../hierarchy/pr-rows.js');
+      const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+      const { startHostWatch } = await import('../hierarchy/host-liveness.js');
+      const { resolveStuckAfterMinutes } = await import('../hierarchy/drain-stall.js');
+      const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+      const { reconcilerRunner } = await import('./dispatch-reenter.js');
+
       // RFC-0054: one coded pass over the open PRs; `--watch` keeps the scheduler running.
       const cliBin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../bin');
       const cwd = deps.cwd ?? process.cwd();
@@ -701,6 +585,8 @@ export async function runDispatchCli(
     }
 
     case 'close-superseded': {
+      const { closeSupersededPr } = await import('../hierarchy/superseded.js');
+
       // AISDLC-1011 (DEC-0266): the one close path; exit 3 when the PR is not provably superseded.
       const pr = Number.parseInt(argv[1] ?? '', 10);
       if (Number.isNaN(pr)) {
@@ -722,6 +608,9 @@ export async function runDispatchCli(
     }
 
     case 'rule': {
+      const { TASK_ID_RE } = await import('../dispatch/board.js');
+      const { clearRuling, setRuling } = await import('../dispatch/ruling.js');
+
       // AISDLC-903: keep a planner ruling on the task so it outlives the dispatch session's clears.
       const taskId = argv[1] && !argv[1].startsWith('--') ? argv[1] : (flags['task-id'] ?? '');
       if (!TASK_ID_RE.test(taskId)) {
@@ -759,6 +648,9 @@ export async function runDispatchCli(
     }
 
     case 'reprioritize': {
+      const { reprioritizeQueued } = await import('../dispatch/reprioritize.js');
+      const { readQueuedManifest } = await import('../dispatch/board.js');
+
       const positional = argv[1] && !argv[1].startsWith('--') ? argv[1] : undefined;
       const taskId = flags['task-id'] ?? positional;
       const rawPriority = flags['priority'];
@@ -792,6 +684,9 @@ export async function runDispatchCli(
     }
 
     case 'rebuild': {
+      const { applyRebuild, backlogTaskIds, classifyRebuild, listAllPrs } =
+        await import('../dispatch/board-recovery.js');
+
       // AISDLC-1130: derive done/failed/queued entries from GitHub PR state and backlog/.
       if (flags['from-github'] !== 'true') {
         process.stderr.write('cli-dispatch rebuild: --from-github is required\n');
@@ -824,6 +719,8 @@ export async function runDispatchCli(
     }
 
     case 'restore': {
+      const { restoreBoard } = await import('../dispatch/board-recovery.js');
+
       const backup = requireFlag(flags, 'backup');
       try {
         restoreBoard(path.resolve(backup), boardDir, flags['force'] === 'true');
@@ -838,6 +735,8 @@ export async function runDispatchCli(
     }
 
     case 'backup': {
+      const { backupBoard, backupDirFor } = await import('../dispatch/board-recovery.js');
+
       const cwd = deps.cwd ?? process.cwd();
       try {
         out(backupBoard(boardDir, flags['backup-dir'] ?? backupDirFor(cwd), clockNow()));
@@ -851,6 +750,8 @@ export async function runDispatchCli(
     }
 
     case 'peek': {
+      const { peekQueue, peekQueueOrder } = await import('../dispatch/board.js');
+
       if (flags['order'] !== undefined) {
         out(peekQueueOrder(boardDir));
         return 0;
@@ -860,6 +761,11 @@ export async function runDispatchCli(
     }
 
     case 'claim': {
+      const { claimNext, OneClaimPerWorkerError, UndeliveredPrError } =
+        await import('../dispatch/board.js');
+      const { claimWithWait } = await import('../dispatch/claim-wait.js');
+      const { formatResumeFeedback } = await import('../dispatch/resume.js');
+
       const kind = flags['worker-kind'];
       if (!kind) {
         process.stderr.write('cli-dispatch claim: --worker-kind is required\n');
@@ -924,6 +830,8 @@ export async function runDispatchCli(
     }
 
     case 'collect-verdicts': {
+      const { collectVerdicts } = await import('../dispatch/board.js');
+
       const includeFailed = flags['include-failed'] === 'true' || flags['include-failed'] === '1';
       const verdicts = collectVerdicts(boardDir, { includeFailed });
       out(verdicts);
@@ -931,6 +839,10 @@ export async function runDispatchCli(
     }
 
     case 'write-verdict': {
+      const { writeVerdict } = await import('../dispatch/board.js');
+      const { assertClaimHolder } = await import('../dispatch/complete.js');
+      const { resolveCallerRole } = await import('../hierarchy/caller-identity.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const outcome = requireFlag(flags, 'outcome') as VerdictOutcome;
       // An executor caller must name itself and must hold the claim, exactly as
@@ -962,7 +874,7 @@ export async function runDispatchCli(
           return 1;
         }
       } else {
-        workerId = resolveWorkerId(boardDir, flags, taskId) ?? `worker-${process.pid}`;
+        workerId = (await resolveWorkerId(boardDir, flags, taskId)) ?? `worker-${process.pid}`;
       }
       const verdict: DispatchVerdict = {
         schemaVersion: 'v1',
@@ -1006,6 +918,8 @@ export async function runDispatchCli(
     }
 
     case 'complete': {
+      const { completeTask, splitIdList } = await import('../dispatch/complete.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const outcome = requireFlag(flags, 'outcome');
       const workerId = requireFlag(flags, 'worker');
@@ -1042,6 +956,8 @@ export async function runDispatchCli(
     }
 
     case 'record-agent': {
+      const { TASK_ID_RE } = await import('../dispatch/board.js');
+
       // AISDLC-564: persist the recovery key (agentId) of a dispatched subagent.
       const taskId = requireFlag(flags, 'task-id');
       const agentId = requireFlag(flags, 'agent-id');
@@ -1078,6 +994,8 @@ export async function runDispatchCli(
     }
 
     case 'next-subid': {
+      const { nextSubId } = await import('../dispatch/subid.js');
+
       const parent = argv[1] && !argv[1].startsWith('--') ? argv[1] : flags['task-id'];
       if (!parent) {
         process.stderr.write('cli-dispatch next-subid: a task id is required\n');
@@ -1106,6 +1024,8 @@ export async function runDispatchCli(
     }
 
     case 'write-resume-signal': {
+      const { writeResumeSignal } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const feedback = requireFlag(flags, 'feedback');
       const signal: ResumeSignal = {
@@ -1138,6 +1058,8 @@ export async function runDispatchCli(
     }
 
     case 'read-resume-signal': {
+      const { readResumeSignal } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const signal = readResumeSignal(boardDir, taskId);
       if (!signal) {
@@ -1149,6 +1071,8 @@ export async function runDispatchCli(
     }
 
     case 'remove-resume-signal': {
+      const { removeResumeSignal } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       removeResumeSignal(boardDir, taskId);
       out({ ok: true });
@@ -1156,6 +1080,8 @@ export async function runDispatchCli(
     }
 
     case 'list-resume-signals': {
+      const { listResumeSignals } = await import('../dispatch/board.js');
+
       // MAJOR #3 (iteration-2 review): filesystem-durable resume discovery.
       // The Worker scans this list BEFORE falling back to its
       // AI_SDLC_DISPATCH_RESUME_TASK_ID env var so a Worker-session restart
@@ -1167,6 +1093,8 @@ export async function runDispatchCli(
     }
 
     case 'probe-iteration-budget': {
+      const { probeIterationBudget } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const probe = probeIterationBudget(boardDir, taskId);
       // Strip the manifest from the JSON output — the manifest is already
@@ -1183,6 +1111,8 @@ export async function runDispatchCli(
     }
 
     case 'write-iteration-exhausted': {
+      const { writeIterationExhaustedDiagnostic } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const iterationsAttempted = Number.parseInt(requireFlag(flags, 'iterations-attempted'), 10);
       const iterationBudget = Number.parseInt(requireFlag(flags, 'iteration-budget'), 10);
@@ -1200,6 +1130,8 @@ export async function runDispatchCli(
     }
 
     case 'push-only-check': {
+      const { evaluatePushOnly } = await import('../dispatch/resume.js');
+
       // AISDLC-849: the executor's push-only gate. A missing verdict file is not a
       // refusal when the branch content still matches an approval envelope: the
       // verdict step runs (verdictMissing) instead of a developer rerun.
@@ -1214,6 +1146,9 @@ export async function runDispatchCli(
     }
 
     case 'remove-verdict': {
+      const { removeVerdict } = await import('../dispatch/board.js');
+      const { unlandTask } = await import('../dispatch/unland.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const from = (flags['from'] ?? 'done') as 'done' | 'failed';
       // AISDLC-868: `--from failed` also drops the failed/ manifest when asked
@@ -1257,8 +1192,11 @@ export async function runDispatchCli(
     }
 
     case 'heartbeat': {
+      const { writeHeartbeat } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
-      const workerId = resolveWorkerId(boardDir, flags, taskId) ?? requireFlag(flags, 'worker-id');
+      const workerId =
+        (await resolveWorkerId(boardDir, flags, taskId)) ?? requireFlag(flags, 'worker-id');
       const workerKind = requireFlag(flags, 'worker-kind') as WorkerKind;
       const hb: InflightHeartbeat = {
         taskId,
@@ -1275,6 +1213,8 @@ export async function runDispatchCli(
     }
 
     case 'sweep': {
+      const { sweepStaleHeartbeats } = await import('../dispatch/board.js');
+
       const staleMs = intFlag(flags, 'stale-ms');
       if (staleMs === null) return 2;
       const result = sweepStaleHeartbeats(boardDir, { staleMs });
@@ -1283,6 +1223,10 @@ export async function runDispatchCli(
     }
 
     case 'retire-landed': {
+      const { completedTaskIdsOnMain, retireLandedSweep } =
+        await import('../dispatch/retire-landed.js');
+      const { listLanding } = await import('../hierarchy/reconcile.js');
+
       // AISDLC-1428: a task whose file is not completed on main has not landed.
       out(
         retireLandedSweep(
@@ -1295,6 +1239,9 @@ export async function runDispatchCli(
     }
 
     case 'release': {
+      const { dropFinishedClaim, TASK_ID_RE } = await import('../dispatch/board.js');
+      const { guardedRelease } = await import('../dispatch/release-guard.js');
+
       const taskId = requireFlag(flags, 'task-id');
       if (
         TASK_ID_RE.test(taskId) &&
@@ -1323,6 +1270,8 @@ export async function runDispatchCli(
     }
 
     case 'dequeue': {
+      const { retireQueued } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const reason = flags['reason'];
       if (!reason || reason === 'true') {
@@ -1341,6 +1290,8 @@ export async function runDispatchCli(
     }
 
     case 'write-manifest': {
+      const { replaceQueuedBranch, writeManifest } = await import('../dispatch/board.js');
+
       // AISDLC-901: correct the branch of an already queued manifest.
       const branchFlag = flags['branch'];
       const fromPr = flags['from-pr'];
@@ -1422,7 +1373,7 @@ export async function runDispatchCli(
       // Previously the yaml field was non-functional: the CLI always used 4
       // and the operator's `inSessionAgentMaxSessions: 6` setting was silently
       // ignored.
-      const yamlMaxSessions = resolveYamlInSessionAgentMaxSessions(flags, boardDir);
+      const yamlMaxSessions = await resolveYamlInSessionAgentMaxSessions(flags, boardDir);
       const fallback = yamlMaxSessions ?? DEFAULT_IN_SESSION_AGENT_MAX_SESSIONS;
       const maxSessions = parseMaxSessions(flags, fallback);
       const inFlight = countInFlightBgAgents(boardDir);
@@ -1581,6 +1532,12 @@ export async function runDispatchCli(
     }
 
     case 'enqueue': {
+      const { enqueueTasks } = await import('../dispatch/enqueue.js');
+      const { loadEligibilityContext } = await import('../dispatch/board.js');
+      const { briefToEnqueueEntries, findUnresolvedAfter } =
+        await import('../hierarchy/dispatch-loop.js');
+      const { parseBrief } = await import('../hierarchy/brief-format.js');
+
       const workDir = path.resolve(flags['work-dir'] ?? '.');
       try {
         let entries: EnqueueEntry[];
@@ -1637,6 +1594,8 @@ export async function runDispatchCli(
     }
 
     case 'board': {
+      const { listBoard, rankingShadow } = await import('../dispatch/board.js');
+
       const entries = listBoard(boardDir);
       if (flags['json'] === 'true') {
         out(entries);
@@ -1649,6 +1608,8 @@ export async function runDispatchCli(
     }
 
     case 'block': {
+      const { TASK_ID_RE, blockQueued } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       const reason = requireFlag(flags, 'reason');
       if (!TASK_ID_RE.test(taskId)) {
@@ -1666,6 +1627,8 @@ export async function runDispatchCli(
     }
 
     case 'unblock': {
+      const { TASK_ID_RE, unblockManifest } = await import('../dispatch/board.js');
+
       const taskId = requireFlag(flags, 'task-id');
       if (!TASK_ID_RE.test(taskId)) {
         process.stderr.write(`cli-dispatch unblock: '${taskId}' is not a valid task id\n`);
@@ -1680,6 +1643,8 @@ export async function runDispatchCli(
     }
 
     case 'reap': {
+      const { requeueStaleInflight } = await import('../dispatch/session-reaper.js');
+
       const opts: Parameters<typeof requeueStaleInflight>[1] = {};
       const staleMs = intFlag(flags, 'stale-ms');
       const retryLimit = intFlag(flags, 'retry-limit');
@@ -1707,6 +1672,12 @@ export async function runDispatchCli(
     }
 
     case 'requeue': {
+      const { requeueFailed } = await import('../dispatch/requeue.js');
+      const { TASK_ID_RE } = await import('../dispatch/board.js');
+      const { DEFAULT_REQUEUE_RETRY_LIMIT } = await import('../dispatch/session-reaper.js');
+      const { checkDispatchCaller } = await import('../hierarchy/dispatch-caller.js');
+      const { loadOperational } = await import('../hierarchy/operational.js');
+
       const taskId = requireFlag(flags, 'task-id');
       if (!TASK_ID_RE.test(taskId)) {
         process.stderr.write(`cli-dispatch requeue: '${taskId}' is not a valid task id\n`);
@@ -1767,6 +1738,8 @@ export async function runDispatchCli(
     }
 
     case 'reenter': {
+      const { runReenter } = await import('./dispatch-reenter.js');
+
       const run = runReenter(argv, flags, boardDir, deps, 'session');
       if (!run.ok) {
         process.stderr.write(`${run.message}\n`);
@@ -1791,6 +1764,11 @@ export async function runDispatchCli(
     }
 
     case 'reentry-note': {
+      const { attachPlannerNote } = await import('../dispatch/resume.js');
+      const { checkDispatchCaller } = await import('../hierarchy/dispatch-caller.js');
+      const { loadOperational } = await import('../hierarchy/operational.js');
+      const { readNoteFile } = await import('./dispatch-reenter.js');
+
       // AISDLC-1454: the planner hands a conflict resolution to a queued re-entry; it pushes nothing.
       const first = argv[1] !== undefined && !argv[1].startsWith('--') ? argv[1] : undefined;
       const target = first ?? flags['task-id'] ?? '';
@@ -1865,185 +1843,6 @@ export async function runDispatchCli(
   }
 }
 
-/** Outcome of {@link runReenter}: the result, or the exit code and the refusal line. */
-type ReenterRun =
-  | { ok: false; code: number; message: string }
-  | { ok: true; result: ReenterResult; developerRound: boolean; workDir: string };
-
-/**
- * AISDLC-1488: how a session that may not run `reenter` asks the dispatch session for it. The dispatch hooks
- * module parses exactly this line from the planner session and runs the command (`classify` in
- * `ai-sdlc-plugin/hooks/hierarchy/dispatch.ts`).
- */
-export const REENTER_REQUEST_HINT =
-  'The planner asks for it by sending the dispatch session the single line ' +
-  '`reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]`';
-
-/**
- * The `reenter` subcommand up to its result, shared by the CLI and the reconciler.
- *
- * `startedBy` is a code-level argument, never read from argv, the environment or a file:
- * `'session'` (the CLI) requires the caller to be the running dispatch session, or, for
- * `reenter <pr> --executor-round` only, the planner (AISDLC-1481; that form holds the reconcile lock);
- * `'reconciler'` is passed only by {@link reconcilerRunner}, which the reconcile pass
- * builds for its own actions (AISDLC-1453). Both run the location checks (main checkout,
- * trusted board, install location) and the operational `requeue` grant.
- */
-function runReenter(
-  argv: readonly string[],
-  flags: Record<string, string>,
-  boardDir: string,
-  deps: DispatchCliDeps,
-  startedBy: 'session' | 'reconciler',
-): ReenterRun {
-  const fail = (code: number, message: string): ReenterRun => ({ ok: false, code, message });
-  const first = argv[1] !== undefined && !argv[1].startsWith('--') ? argv[1] : undefined;
-  const target = first ?? flags['pr'] ?? flags['task-id'] ?? '';
-  if (!target || target === 'true') {
-    return fail(2, 'cli-dispatch reenter: pass a pull request number or a task id');
-  }
-  let note = flags['note'];
-  if (note === undefined && flags['note-file']) {
-    const read = readNoteFile(flags['note-file'], boardDir);
-    if ('error' in read) return fail(2, `cli-dispatch reenter: ${read.error}`);
-    note = read.note;
-  }
-  if (note === 'true') {
-    return fail(2, 'cli-dispatch reenter: --note <text> (or --note-file <path>) needs a value');
-  }
-  const cwd = deps.cwd ?? process.cwd();
-  // AISDLC-1481: the reconciler routes a no-match PR to the planner, so the planner may order
-  // the executor round on a PR. Every other form keeps the dispatch session only.
-  const executorRoundOnPr =
-    startedBy === 'session' &&
-    flags['executor-round'] !== undefined &&
-    flags['developer-round'] === undefined &&
-    flags['push-only'] === undefined &&
-    /^#?\d+$/.test(target.trim());
-  const caller =
-    startedBy === 'reconciler'
-      ? // The reconcile pass carries the trust the tick already has; the location checks
-        // still run (no `identity` here, so they are never skipped).
-        checkDispatchCaller({
-          label: 'cli-dispatch reenter',
-          cwd,
-          boardDir,
-          workDir: flags['work-dir'],
-          worker: RECONCILER_WORKER,
-          trustedBoard: deps.trustedBoard,
-          installDir: deps.installDir,
-          skipCallerIdentity: true,
-        })
-      : checkDispatchCaller({
-          label: 'cli-dispatch reenter',
-          cwd,
-          boardDir,
-          workDir: flags['work-dir'],
-          worker: flags['worker'],
-          identity: deps.identity,
-          trustedBoard: deps.trustedBoard,
-          installDir: deps.installDir,
-          ...(executorRoundOnPr ? { allowedRoles: ['operator-dispatch', 'planner'] } : {}),
-        });
-  if (!caller.ok) {
-    // AISDLC-1488: the planner asks by sending the dispatch session this one line; its host runs it.
-    const ask = startedBy === 'session' ? `. ${REENTER_REQUEST_HINT}` : '';
-    return fail(1, `${caller.reason}${ask}`);
-  }
-  // Sending a PR back to an executor is a kind of requeue: the same grant applies.
-  const granted = deps.operational ?? loadOperational(cwd, cwd);
-  if (!granted.has('requeue')) {
-    return fail(
-      1,
-      'cli-dispatch reenter: refused; the repository policy does not grant requeue to the dispatch session. ' +
-        'Raise it with `cli-decisions escalate` so the decision is recorded and routed',
-    );
-  }
-  const workDir = path.resolve(flags['work-dir'] ?? cwd);
-  const developerRound = flags['developer-round'] !== undefined;
-  // The session's executor round never runs inside a reconcile pass: it holds the lock.
-  // AISDLC-1518: it waits for the pass to end, up to a bound, instead of being refused at once.
-  if (executorRoundOnPr) {
-    const waitFlag = Number(flags['lock-wait-ms'] ?? process.env['AI_SDLC_REENTER_LOCK_WAIT_MS']);
-    const waitMs = Number.isFinite(waitFlag) && waitFlag >= 0 ? waitFlag : RECONCILE_LOCK_WAIT_MS;
-    if (!acquireReconcileLockWithin(boardDir, waitMs, { sleep: deps.sleepSync })) {
-      return fail(
-        1,
-        `cli-dispatch reenter: refused; a reconcile pass still holds ${path.join(boardDir, 'reconcile.lock')} ` +
-          `(${describeReconcileLockHolder(boardDir)}) after waiting ${waitMs} ms; the host retries it on the next tick`,
-      );
-    }
-  }
-  try {
-    const result = reenter(
-      {
-        target,
-        ...(note === undefined ? {} : { note }),
-        ...(developerRound ? { developerRound: true } : {}),
-        ...(flags['push-only'] !== undefined ? { pushOnly: true } : {}),
-        ...(flags['executor-round'] !== undefined ? { executorRound: true } : {}),
-        ...(flags['decision'] && flags['decision'] !== 'true'
-          ? { decisionId: flags['decision'] }
-          : {}),
-      },
-      {
-        boardDir,
-        run: deps.ghRun ?? createSystemRunner(),
-        cwd: workDir,
-        reenteredBy: caller.name,
-        resolveBaseSha: () => flags['base-sha'] ?? resolveBaseSha(workDir),
-        resolveTaskFile: (id) => findTaskFileRelative(id, workDir),
-      },
-    );
-    return { ok: true, result, developerRound, workDir };
-  } catch (err) {
-    return fail(1, `cli-dispatch reenter: ${err instanceof Error ? err.message : String(err)}`);
-  } finally {
-    if (executorRoundOnPr) releaseReconcileLock(boardDir);
-  }
-}
-
-/** Name the reconciler's re-entries record as `reenteredBy`. */
-export const RECONCILER_WORKER = 'reconciler';
-
-/**
- * AISDLC-1453: the runner the reconcile pass hands its action executor. A re-entry the
- * reconciler orders (`land-prep`, `review-resume`, `push-only-reenter`, the developer round)
- * runs in this process instead of a child `cli-dispatch reenter`, which would walk its parent
- * processes for a claude session and refuse when the host runs the pass. Every other
- * command goes to `base` unchanged. Only the exact argv `actionCommands` builds is matched.
- */
-export function reconcilerRunner(
-  base: CommandRunner,
-  cliBin: string,
-  deps: DispatchCliDeps,
-): CommandRunner {
-  const dispatchBin = path.join(cliBin, 'cli-dispatch.mjs');
-  return (file, args, options) => {
-    if (file !== 'node' || args[0] !== dispatchBin || args[1] !== 'reenter') {
-      return base(file, args, options);
-    }
-    const argv = args.slice(1);
-    const { flags } = parseArgv(argv);
-    const run = runReenter(argv, flags, resolveBoardDir(flags), deps, 'reconciler');
-    return run.ok
-      ? { status: 0, stdout: `${JSON.stringify({ ok: true, ...run.result })}\n`, stderr: '' }
-      : { status: run.code, stdout: '', stderr: `${run.message}\n` };
-  };
-}
-
-/** Commit the manifests of a batch are based on: `origin/main`, else `HEAD`. */
-export function resolveBaseSha(workDir: string): string {
-  for (const ref of ['origin/main', 'HEAD']) {
-    try {
-      return execFileSync('git', ['rev-parse', ref], { cwd: workDir, encoding: 'utf-8' }).trim();
-    } catch {
-      /* try the next ref */
-    }
-  }
-  throw new Error('cannot resolve a base commit; pass --base-sha <sha>');
-}
-
 /** Render the board listing: one line per manifest, grouped by state. */
 export function formatBoard(entries: readonly BoardEntry[]): string {
   if (entries.length === 0) return 'board is empty\n';
@@ -2094,10 +1893,12 @@ function parseMaxSessions(flags: Record<string, string>, fallback: number): numb
  *
  * Tests can pass `--work-dir <tmp>` explicitly to drive the yaml load.
  */
-function resolveYamlInSessionAgentMaxSessions(
+async function resolveYamlInSessionAgentMaxSessions(
   flags: Record<string, string>,
   boardDir: string,
-): number | undefined {
+): Promise<number | undefined> {
+  const { loadDispatchConfig } = await import('../dispatch/recommend-worker.js');
+
   const explicit = flags['work-dir'];
   let workDir: string | undefined = explicit ? path.resolve(explicit) : undefined;
   if (!workDir) {

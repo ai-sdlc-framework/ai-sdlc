@@ -5,7 +5,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runDecisionsCli } from '../dist/cli/decisions.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runDecisionsCli } = await import('../dist/cli/decisions.js');
 
 runDecisionsCli().catch((err) => {
   process.stderr.write(`[cli-decisions] error: ${err?.message ?? String(err)}\n`);

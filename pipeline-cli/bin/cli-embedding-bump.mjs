@@ -10,7 +10,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runEmbeddingBumpCli } from '../dist/cli/embedding-bump.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runEmbeddingBumpCli } = await import('../dist/cli/embedding-bump.js');
 
 runEmbeddingBumpCli().catch((err) => {
   process.stderr.write(`[cli-embedding-bump] error: ${err?.message ?? String(err)}\n`);

@@ -6,7 +6,11 @@
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).
 import '../dist/cli/command-span.js';
-import { runCaptureCli } from '../dist/cli/capture.js';
+import { enableCompileCache } from 'node:module';
+
+// AISDLC-1658: the CLI loads after the compile cache is on (node default directory, under the OS temp).
+enableCompileCache?.();
+const { runCaptureCli } = await import('../dist/cli/capture.js');
 
 runCaptureCli().catch((err) => {
   process.stderr.write(`[cli-capture] error: ${err?.message ?? String(err)}\n`);
