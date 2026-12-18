@@ -29,7 +29,11 @@ import { foldDecisionEvents } from '../decisions/projection.js';
 import { buildOperatorDigest } from '../decisions/operator-digest.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { withEvidence, writePassingLedger } from '../__test-helpers/evidence-ledger-fixture.js';
+import {
+  PASSING_LEDGER,
+  withEvidence,
+  writePassingLedger,
+} from '../__test-helpers/evidence-ledger-fixture.js';
 
 // AISDLC-1576: answering checks the caller's verified authority; the test process must read as
 // an operator terminal, not as a descendant of a live roster session.
@@ -593,6 +597,119 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
       expect(errs.join('')).toMatch(/origin\/main:\S+ \(fetch failed: /);
       expect(errs.join('')).toContain('gh pr list failed: boom');
+    },
+    T,
+  );
+
+  const OTHER_LEDGER = { ...PASSING_LEDGER, ref: 'researched-later' };
+  const attach = (ledger: unknown, ...extra: string[]): Promise<void> =>
+    runBare(
+      'evidence',
+      'attach',
+      'DEC-0001',
+      writePassingLedger(ledger),
+      ...extra,
+      '--file',
+      '--pr',
+    );
+  const RECOMMEND = ['--recommend', 'opt-b', '--reason', 'cheaper'];
+  const shownOn = (ref: string): string => git(parent, 'show', `origin/${ref}:${LEDGER}`);
+  /** Put an opened decision (and optionally its answer) on main. */
+  function openOnMain(answered = false): void {
+    appendDecisionEvent(
+      makeDecisionOpenedEvent({
+        decisionId: 'DEC-0001',
+        by: 'test',
+        source: 'ad-hoc',
+        scope: 'workspace',
+        summary: 's',
+        options: [
+          { id: 'opt-a', description: 'a' },
+          { id: 'opt-b', description: 'b' },
+        ],
+      } as Parameters<typeof makeDecisionOpenedEvent>[0]),
+      { workDir: parent },
+    );
+    if (answered) {
+      appendDecisionEvent(
+        makeOperatorAnsweredEvent({
+          decisionId: 'DEC-0001',
+          chosenOptionId: 'opt-a',
+          by: 'planner',
+          rationale: 'r',
+        }),
+        { workDir: parent },
+      );
+    }
+    git(parent, 'add', '.');
+    git(parent, 'commit', '-m', 'open');
+    git(parent, 'push', 'origin', 'HEAD:main');
+  }
+
+  it(
+    'AISDLC-1661 AC-5: evidence attach --file --pr files the ledger and writes no local copy',
+    async () => {
+      openOnMain();
+      const before = ids(join(parent, EVENTS)).length;
+      await attach(OTHER_LEDGER);
+      git(parent, 'fetch', 'origin');
+      const branch = remoteBranch('ai-sdlc/file-dec-0001-evidence-');
+      expect(shownOn(branch)).toContain('researched-later');
+      expect(existsSync(join(parent, LEDGER))).toBe(false);
+      expect(ids(join(parent, EVENTS))).toHaveLength(before);
+      expect(outs.join('')).toContain('evidence ledger attached: DEC-0001');
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1661: attach appends to the open add PR and says it replaced the ledger; a later one replaces the recommendation',
+    async () => {
+      const branch = await fileAdd();
+      await attach(OTHER_LEDGER, ...RECOMMEND);
+      expect(outs.join('')).toContain('evidence ledger replaced: DEC-0001');
+      await new Promise((r) => setTimeout(r, 5));
+      await attach(OTHER_LEDGER, '--recommend', 'opt-a', '--reason', 'after all');
+      git(parent, 'fetch', 'origin');
+      expect(shownOn(branch)).toContain('researched-later');
+      expect(remoteFiles(branch).filter((f) => f.includes('research-recommendation'))).toHaveLength(
+        2,
+      );
+      await expect(attach(OTHER_LEDGER, '--recommend', 'zz', '--reason', 'r')).rejects.toThrow(
+        'process.exit(1)',
+      );
+      expect(errs.join('')).toContain('option zz is not an option of DEC-0001');
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1661: attach --file refuses a ledger main already has, an unknown id and an answered decision',
+    async () => {
+      openOnMain();
+      await attach(OTHER_LEDGER);
+      git(parent, 'fetch', 'origin');
+      const branch = remoteBranch('ai-sdlc/file-dec-0001-evidence-');
+      git(parent, 'push', 'origin', `refs/remotes/origin/${branch}:refs/heads/main`);
+      await expect(attach(OTHER_LEDGER)).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('origin/main already has this DEC-0001 ledger');
+      await expect(
+        runBare('evidence', 'attach', 'DEC-0099', writePassingLedger(), '--file', '--pr'),
+      ).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('no decision-opened event for DEC-0099');
+    },
+    T,
+  );
+
+  it(
+    'AISDLC-1661: attach --file checks the state on origin/main, not only locally',
+    async () => {
+      openOnMain(true);
+      // the local store lags main: no decision here
+      git(parent, 'rm', '-rq', EVENTS);
+      await expect(attach(OTHER_LEDGER)).rejects.toThrow('process.exit(1)');
+      expect(errs.join('')).toContain('DEC-0001 is answered, not open');
+      expect(ghCalls()).not.toContain('pr create');
     },
     T,
   );

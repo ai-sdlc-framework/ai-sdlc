@@ -185,6 +185,10 @@
       "required": ["lifecycle"],
       "additionalProperties": false,
       "properties": {
+        "recommendationReason": {
+          "type": "string",
+          "description": "AISDLC-1661 — why spec.recommendedOptionId is recommended, when research attached it."
+        },
         "lifecycle": {
           "type": "string",
           "enum": ["proposed", "open", "deferred", "answered", "superseded", "archived", "withdrawn"],
@@ -282,7 +286,8 @@
               "routing-changed",
               "decision-withdrawn",
               "kpi-acknowledged",
-              "kpi-mitigation"
+              "kpi-mitigation",
+              "research-recommendation"
             ],
             "description": "OQ-1 event-type set. Schema evolution = additive only."
           },

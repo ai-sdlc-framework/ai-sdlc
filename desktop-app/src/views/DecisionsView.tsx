@@ -57,14 +57,17 @@ export function openedAt(decision: {
 }
 
 /**
- * The reason the decision record carries for its recommendation: the rationale of the Stage C
- * recommendation when it names the recommended option. Null when the record has none.
+ * The reason the decision record carries for its recommendation: the research reason when one was
+ * attached (AISDLC-1661), else the rationale of the Stage C recommendation when it names the
+ * recommended option. Null when the record has none.
  */
 export function recommendationReason(
   decision: { status?: unknown },
   recommendedId: string | undefined,
 ): string | null {
   if (!recommendedId) return null;
+  const researched = str(rec(decision.status).recommendationReason);
+  if (researched) return researched;
   const stageC = rec(rec(rec(decision.status).evaluation).stageC);
   const recommendation = rec(stageC.recommendation);
   return str(recommendation.optionId) === recommendedId ? str(recommendation.rationale) : null;

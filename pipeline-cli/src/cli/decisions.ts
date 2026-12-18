@@ -167,6 +167,7 @@ import {
   EVIDENCE_CHECK_COMMAND,
   formatEvidenceFailures,
 } from '../decisions/evidence-ledger.js';
+import { now as clockNow } from '../clock.js';
 import {
   assertDecisionIdFree,
   nextDecisionIdDurable,
@@ -1201,6 +1202,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
     events: DecisionEvent[],
     persist = false,
     files: Array<{ rel: string; content: string }> = [],
+    requireOpen = false,
   ): { path: string; filed: boolean; noPrBranch?: string } => {
     if (argv.file) {
       const taskId =
@@ -1213,6 +1215,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           pr: Boolean(argv.pr),
           events: events as unknown as Array<Record<string, unknown>>,
           ...(files.length > 0 ? { files } : {}),
+          ...(requireOpen ? { requireOpen } : {}),
         });
         return r.prUrl === null
           ? { path: r.branch, filed: true, noPrBranch: r.branch }
@@ -4050,7 +4053,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
     )
     .command(
       'evidence',
-      'AISDLC-1451 (DEC-0442) — the evidence ledger a research subagent writes before a decision question is asked: check it, or hash the draft it covers.',
+      'AISDLC-1451 (DEC-0442) — the evidence ledger a research subagent writes before a decision question is asked: check it, hash the draft it covers, or attach it to an open decision.',
       (sub) =>
         sub
           .command(
@@ -4115,7 +4118,123 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               emitText(draftSha256(text));
             },
           )
-          .demandCommand(1, 'An evidence subcommand is required (check | hash).')
+          .command(
+            'attach <id> <ledger>',
+            'AISDLC-1661 — attach a passing evidence ledger (and optionally its recommendation) to an open decision. Records no answer. With --file --pr the ledger is filed on its own branch and PR.',
+            (y) =>
+              y
+                .positional('id', { type: 'string', demandOption: true })
+                .positional('ledger', { type: 'string', demandOption: true })
+                .option('draft', {
+                  type: 'string',
+                  describe:
+                    'The draft question the ledger covers; its hash must equal draftSha256.',
+                })
+                .option('recommend', {
+                  type: 'string',
+                  describe: 'Option id the research recommends (needs --reason).',
+                })
+                .option('reason', {
+                  type: 'string',
+                  describe: 'Why the --recommend option is recommended.',
+                }),
+            (argv) => {
+              const id = String(argv.id);
+              if (!/^DEC-\d{4,}$/.test(id)) fail(`invalid decision id: ${id} — expected DEC-NNNN`);
+              if (!isDecisionCatalogEnabled()) fail(decisionCatalogDisabledMessage());
+              if (argv.file && !argv.pr) {
+                fail('evidence attach --file needs --pr: a filing branch without a PR never lands');
+              }
+              const recommend = argv.recommend;
+              const reason = typeof argv.reason === 'string' ? argv.reason.trim() : '';
+              if (recommend !== undefined && reason === '') fail('--recommend needs --reason');
+              if (recommend === undefined && argv.reason !== undefined) {
+                fail('--reason needs --recommend');
+              }
+              const repoRoot = String(argv['work-dir']);
+              const workDir = writeRoot(Boolean(argv.file));
+              const decision = projectDecision(id, { workDir: repoRoot });
+              // Under --file the decision may exist only on origin; fileDecision checks it there.
+              if (decision === null && !argv.file) fail(`decision not found: ${id}`);
+              if (decision !== null && decision.status.lifecycle !== 'open') {
+                fail(`${id} is ${decision.status.lifecycle}, not open; nothing attached`);
+              }
+              if (
+                recommend !== undefined &&
+                decision !== null &&
+                !decision.spec.options.some((o) => o.id === recommend)
+              ) {
+                fail(
+                  `--recommend "${recommend}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
+                );
+              }
+              let draftText: string | undefined;
+              if (typeof argv.draft === 'string') {
+                try {
+                  draftText = readFileSync(argv.draft, 'utf8');
+                } catch (e) {
+                  return fail(`cannot read draft ${argv.draft}: ${(e as Error).message}`);
+                }
+              }
+              const ledgerPath = String(argv.ledger);
+              const checked = loadAndCheckLedger(ledgerPath, {
+                repoRoot,
+                ...(draftText !== undefined ? { draftText } : {}),
+              });
+              if (!checked.ok || checked.text === null) {
+                fail(
+                  `evidence attach ${id}: refused, no passing evidence ledger. ${formatEvidenceRefusal(ledgerPath, checked.failures)}`,
+                );
+              }
+              const text = checked.text;
+              const rel = decisionLedgerRel(id);
+              const replaced =
+                [workDir, repoRoot].some((d) => existsSync(joinPath(d, rel))) ||
+                (Boolean(argv.file) && findRemoteLedger(repoRoot, id, rel).found !== null);
+              const events: DecisionEvent[] =
+                recommend === undefined
+                  ? []
+                  : [
+                      {
+                        eventVersion: 'v1',
+                        type: 'research-recommendation',
+                        ts: clockNow().toISOString(),
+                        decisionId: id,
+                        recommendedOptionId: recommend,
+                        reason,
+                      },
+                    ];
+              let filed: { path: string } | undefined;
+              if (argv.file) {
+                filed = recordEvents(
+                  argv,
+                  workDir,
+                  id,
+                  events,
+                  true,
+                  [{ rel, content: text }],
+                  true,
+                );
+              } else {
+                if (events.length > 0) recordEvents(argv, workDir, id, events, true);
+                storeLedgerLocally(workDir, id, text);
+              }
+              emitText(
+                `evidence ledger ${replaced ? 'replaced' : 'attached'}: ${id}${filed ? ` (${filed.path})` : ''}`,
+              );
+              if (recommend !== undefined) {
+                const openingStands =
+                  decision?.spec.recommendedOptionId !== undefined &&
+                  decision.status.recommendationReason === undefined;
+                emitText(
+                  openingStands
+                    ? `  recommendation recorded, but the opening recommendation (${decision.spec.recommendedOptionId}) stands`
+                    : `  recommended: ${recommend}`,
+                );
+              }
+            },
+          )
+          .demandCommand(1, 'An evidence subcommand is required (check | hash | attach).')
           .strict(),
     )
     .demandCommand(1, 'A subcommand is required. Run with --help for the list.')

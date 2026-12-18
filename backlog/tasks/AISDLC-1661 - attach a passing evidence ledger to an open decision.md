@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1661
 title: 'feat(decisions): attach a passing evidence ledger and its recommendation to an open decision'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17'
 labels:

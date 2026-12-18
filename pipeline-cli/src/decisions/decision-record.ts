@@ -66,6 +66,8 @@ export const DECISION_EVENT_TYPES = [
   'kpi-acknowledged',
   // AISDLC-1534 — a mitigation action taken, or a request to the planner, on a KPI breach episode.
   'kpi-mitigation',
+  // AISDLC-1661 — the research step's recommendation, attached after the decision opened.
+  'research-recommendation',
 ] as const;
 export type DecisionEventType = (typeof DECISION_EVENT_TYPES)[number];
 
@@ -243,6 +245,8 @@ export interface DecisionCapacity {
 
 export interface DecisionStatus {
   lifecycle: DecisionLifecycle;
+  /** AISDLC-1661 — why `spec.recommendedOptionId` is recommended, when research set it. */
+  recommendationReason?: string;
   answeredOptionId?: string | null;
   answeredBy?: string | null;
   /** AISDLC-1612: who wrote the answer (the scribe) when known; `answeredBy` is the principal. */
@@ -481,6 +485,7 @@ export type DecisionEvent =
   | DecisionWithdrawnEvent
   | KpiAcknowledgedEvent
   | KpiMitigationEvent
+  | ResearchRecommendationEvent
   | (DecisionEventEnvelope & {
       type: Exclude<
         DecisionEventType,
@@ -496,6 +501,7 @@ export type DecisionEvent =
         | 'decision-withdrawn'
         | 'kpi-acknowledged'
         | 'kpi-mitigation'
+        | 'research-recommendation'
       >;
     } & Record<string, unknown>);
 
@@ -931,6 +937,18 @@ export interface RecommendationIssuedEvent extends DecisionEventEnvelope {
   resolvedByStageB?: boolean;
 }
 
+// ── research-recommendation event (AISDLC-1661) ──────────────────────────────
+
+/**
+ * The research step's recommendation, recorded by `cli-decisions evidence attach` together with a
+ * passing ledger. It answers nothing and changes no lifecycle state.
+ */
+export interface ResearchRecommendationEvent extends DecisionEventEnvelope {
+  type: 'research-recommendation';
+  recommendedOptionId: string;
+  reason: string;
+}
+
 // ── Validators ───────────────────────────────────────────────────────────────
 
 const ID_PATTERN = /^DEC-[0-9]{4,}$/;
@@ -995,6 +1013,18 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.by !== 'string' || r.by.trim().length === 0) {
       return 'kpi-acknowledged: by is required';
+    }
+  }
+
+  if (r.type === 'research-recommendation') {
+    if (
+      typeof r.recommendedOptionId !== 'string' ||
+      !OPTION_ID_PATTERN.test(r.recommendedOptionId)
+    ) {
+      return `research-recommendation: recommendedOptionId must match ${OPTION_ID_PATTERN}`;
+    }
+    if (typeof r.reason !== 'string' || r.reason.trim().length === 0) {
+      return 'research-recommendation: reason is required';
     }
   }
 

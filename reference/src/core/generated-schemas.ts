@@ -2498,6 +2498,11 @@ export const decisionV1Schema = {
       required: ['lifecycle'],
       additionalProperties: false,
       properties: {
+        recommendationReason: {
+          type: 'string',
+          description:
+            'AISDLC-1661 — why spec.recommendedOptionId is recommended, when research attached it.',
+        },
         lifecycle: {
           type: 'string',
           enum: ['proposed', 'open', 'deferred', 'answered', 'superseded', 'archived', 'withdrawn'],
@@ -2601,6 +2606,7 @@ export const decisionV1Schema = {
               'decision-withdrawn',
               'kpi-acknowledged',
               'kpi-mitigation',
+              'research-recommendation',
             ],
             description: 'OQ-1 event-type set. Schema evolution = additive only.',
           },

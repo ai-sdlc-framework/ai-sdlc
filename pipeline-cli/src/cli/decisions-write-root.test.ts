@@ -25,6 +25,7 @@ describe('decision writers use the write root (AISDLC-1161)', () => {
         'answer',
         'auto-expire',
         'escalate',
+        'evidence',
         'extend',
         'import',
         'kpi-ack',
