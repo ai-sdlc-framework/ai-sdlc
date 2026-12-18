@@ -38,7 +38,13 @@ import {
   supersedeRefusal,
   verifiedAuthority,
 } from '../decisions/answer-authority.js';
-import { fileDecision, fileDecisionBatch, findRemoteLedger } from './file.js';
+import {
+  defaultDeps,
+  fileDecision,
+  fileDecisionBatch,
+  findRemoteLedger,
+  formatWritten,
+} from './file.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
 import {
   ImportRefusal,
@@ -4218,6 +4224,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               } else {
                 if (events.length > 0) recordEvents(argv, workDir, id, events, true);
                 storeLedgerLocally(workDir, id, text);
+                // An unformatted local copy would fail format:check (DEC-0526).
+                formatWritten(defaultDeps, repoRoot, workDir, [rel]);
               }
               emitText(
                 `evidence ledger ${replaced ? 'replaced' : 'attached'}: ${id}${filed ? ` (${filed.path})` : ''}`,

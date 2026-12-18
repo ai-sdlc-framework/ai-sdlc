@@ -4,9 +4,18 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { buildDecisionsCli, showDecision, showDecisionEvidence } from './decisions.js';
 import { projectDecision } from '../decisions/projection.js';
@@ -272,6 +281,23 @@ describe('evidence attach (AISDLC-1661)', () => {
     expect(out.join('')).toMatch(/evidence ledger attached: DEC-0001/);
     await attach(writeLedger('A = 1'));
     expect(out.join('')).toMatch(/evidence ledger replaced: DEC-0001/);
+  });
+
+  it('writes a prettier-conformant local copy of an unformatted ledger', async () => {
+    const prettier = join(
+      dirname(createRequire(import.meta.url).resolve('prettier/package.json')),
+      'bin',
+      'prettier.cjs',
+    );
+    mkdirSync(join(tmp, 'node_modules', '.bin'), { recursive: true });
+    symlinkSync(prettier, join(tmp, 'node_modules', '.bin', 'prettier'));
+    await run(...ADD);
+    await attach(writeLedger('A = 1'));
+    expect(spawnSync(prettier, ['--check', stored()], { encoding: 'utf8' }).status).toBe(0);
+    expect(showDecisionEvidence({ projectRoot: tmp, decisionId: 'DEC-0001' })).toMatchObject({
+      status: 'ledger',
+      ok: true,
+    });
   });
 
   it('refuses a failing ledger, naming every failing entry, and writes nothing', async () => {
