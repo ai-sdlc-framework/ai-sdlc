@@ -192,10 +192,7 @@
       "kind": "assumption",
       "claim": "One CodeQL job inside the gate keeps one workflow run per PR (AISDLC-727), but adds Actions jobs and API calls per push, the load DEC-0250 cited",
       "status": "checked",
-      "restsOn": [
-        "f5",
-        "f8"
-      ],
+      "restsOn": ["f5", "f8"],
       "falsifiedBy": "a PR-time CodeQL job in the gate brings back token-bucket rate-limit failures during a drain"
     },
     {
@@ -203,10 +200,7 @@
       "kind": "assumption",
       "claim": "New merges keep creating alerts, so triage alone will not catch up",
       "status": "checked",
-      "restsOn": [
-        "f1",
-        "f2"
-      ],
+      "restsOn": ["f1", "f2"],
       "falsifiedBy": "alert creation falls to near zero after the 40 are triaged"
     },
     {
@@ -214,12 +208,7 @@
       "kind": "assumption",
       "claim": "A CodeQL job in the gate adds at most about 10 minutes to pr-ready: push-to-main runs finish in 4.5-7 minutes, JS/TS the long pole, and it runs parallel to other gate jobs. Not verified: Scorecard counting a gate-hosted CodeQL job, and fork PR token limits",
       "status": "checked",
-      "restsOn": [
-        "f7",
-        "f10",
-        "f11",
-        "f14"
-      ],
+      "restsOn": ["f7", "f10", "f11", "f14"],
       "falsifiedBy": "a trial PR-time CodeQL job takes more than about 10 minutes, queues behind other gate jobs, or Scorecard SAST stays 0 of 30 afterward"
     }
   ]

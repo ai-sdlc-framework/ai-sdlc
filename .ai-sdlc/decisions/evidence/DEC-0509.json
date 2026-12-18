@@ -1,330 +1,315 @@
 {
- "schemaVersion": 1,
- "ref": "DEC-0509",
- "draftSha256": "78aabf5fc9e4cfebf0e33786199e98174d09cc1cdbacabb1f2f9ae11afc42b5a",
- "researchedBy": "general-purpose (sonnet)",
- "researchedAt": "2026-12-17T02:15:00Z",
- "entries": [
-  {
-   "id": "f1",
-   "kind": "fact",
-   "claim": "Scorecard CII-Best-Practices scores in-progress badge 2, passing 5, silver 7, gold 10, so an in-progress badge counts for partial credit",
-   "status": "checked",
-   "source": {
-    "url": "https://github.com/ossf/scorecard/blob/main/docs/checks.md",
-    "readAt": "2026-12-17T02:15:00Z",
-    "quote": "- [gold badge](https://www.bestpractices.dev/criteria/2): 10\n- [silver badge](https://www.bestpractices.dev/criteria/1): 7\n- [passing badge](https://www.bestpractices.dev/criteria/0): 5\n- in progress badge: 2"
-   }
-  },
-  {
-   "id": "f2",
-   "kind": "fact",
-   "claim": "Scorecard reads the badge level by the repo Git URL via the Best Practices badge API",
-   "status": "checked",
-   "source": {
-    "url": "https://github.com/ossf/scorecard/blob/main/docs/checks.md",
-    "readAt": "2026-12-17T02:15:00Z",
-    "quote": "The check uses the URL for the Git repo and the OpenSSF Best Practices badge API."
-   }
-  },
-  {
-   "id": "f3",
-   "kind": "fact",
-   "claim": "The badge is free, a self-certification",
-   "status": "checked",
-   "source": {
-    "url": "https://www.bestpractices.dev/en",
-    "readAt": "2026-12-17T02:15:00Z",
-    "quote": "Projects can voluntarily self-certify, at no cost, by using this web application to explain how they follow each best practice."
-   }
-  },
-  {
-   "id": "f4",
-   "kind": "fact",
-   "claim": "Sign-in to bestpractices.dev is with GitHub",
-   "status": "checked",
-   "source": {
-    "url": "https://www.bestpractices.dev/en/login",
-    "readAt": "2026-12-17T02:15:00Z",
-    "quote": "Log in with GitHub will automatically perform a sign up if necessary."
-   }
-  },
-  {
-   "id": "f5",
-   "kind": "fact",
-   "claim": "The passing-level criteria page lists 67 criteria (MUST, SHOULD and SUGGESTED combined)",
-   "status": "checked",
-   "source": {
-    "command": "curl -sL https://www.bestpractices.dev/en/criteria/0 | sed 's/<[^>]*>/ /g' | grep -o -E '\\[ *[a-z_0-9]+ *\\]' | sort -u | wc -l",
-    "output": "67",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "f6",
-   "kind": "fact",
-   "claim": "Code scanning alert 127 is the CII-Best-Practices rule and is open",
-   "status": "checked",
-   "source": {
-    "command": "gh api repos/ai-sdlc-framework/ai-sdlc/code-scanning/alerts/127",
-    "output": "state: open; rule.id: CIIBestPracticesID; full_description: Determines if the project has an OpenSSF (formerly CII) Best Practices Badge.; help: Remediation: Sign up for the OpenSSF Best Practices program",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "f7",
-   "kind": "fact",
-   "claim": "The repo runs a Scorecard workflow that publishes results",
-   "status": "checked",
-   "source": {
-    "file": ".github/workflows/scorecard.yml",
-    "line": 1,
-    "quote": "name: OpenSSF Scorecard"
-   }
-  },
-  {
-   "id": "f8",
-   "kind": "fact",
-   "claim": "The repo has an Apache 2.0 LICENSE",
-   "status": "checked",
-   "source": {
-    "file": "LICENSE",
-    "line": 1,
-    "quote": "Apache License"
-   }
-  },
-  {
-   "id": "f9",
-   "kind": "fact",
-   "claim": "The repo has a SECURITY.md with a vulnerability reporting route",
-   "status": "checked",
-   "source": {
-    "file": "SECURITY.md",
-    "line": 17,
-    "quote": "**Report via GitHub Security Advisory:** [Open a private advisory]"
-   }
-  },
-  {
-   "id": "f10",
-   "kind": "fact",
-   "claim": "CI runs automated tests (Build & Test job running pnpm test:coverage)",
-   "status": "checked",
-   "source": {
-    "file": ".github/workflows/ai-sdlc-gate.yml",
-    "line": 374,
-    "quote": "- run: pnpm test:coverage"
-   }
-  },
-  {
-   "id": "f11",
-   "kind": "fact",
-   "claim": "The repository is public with issues enabled",
-   "status": "checked",
-   "source": {
-    "command": "gh api repos/ai-sdlc-framework/ai-sdlc --jq '{has_issues,private,visibility}'",
-    "output": "{\"has_issues\":true,\"private\":false,\"visibility\":\"public\"}",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "f12",
-   "kind": "fact",
-   "claim": "AISDLC-1621 triaged alert 127 (escalated, left open) and names DEC-0509",
-   "status": "checked",
-   "source": {
-    "file": "backlog/completed/AISDLC-1621 - resolve the medium CodeQL and Scorecard alerts.md",
-    "line": 89,
-    "quote": "CIIBestPracticesID is DEC-0509: it needs the operator to register the repo for the OpenSSF badge."
-   }
-  },
-  {
-   "id": "f13",
-   "kind": "fact",
-   "claim": "README has no OpenSSF/Scorecard/bestpractices badge today",
-   "status": "checked",
-   "source": {
-    "command": "grep -n -i -E 'scorecard|bestpractices|openssf' README.md",
-    "output": "(no output; badges at lines 7-12 are License, CI, Spec, Coverage, Docs, PRs Welcome)",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "f14",
-   "kind": "fact",
-   "claim": "SECURITY.md states main requires 0 human approvals (relevant to passing review criteria)",
-   "status": "checked",
-   "source": {
-    "file": "SECURITY.md",
-    "line": 10,
-    "quote": "Main requires 0 human approvals; the review signal is a signed three-reviewer attestation"
-   }
-  },
-  {
-   "id": "f15",
-   "kind": "fact",
-   "claim": "DEC-0509 exists on main",
-   "status": "checked",
-   "source": {
-    "record": "DEC-0509"
-   }
-  },
-  {
-   "id": "d1",
-   "kind": "dependency",
-   "claim": "Scorecard workflow",
-   "status": "checked",
-   "what": "scorecard.yml workflow",
-   "exists": {
-    "path": ".github/workflows/scorecard.yml"
-   }
-  },
-  {
-   "id": "d2",
-   "kind": "dependency",
-   "claim": "Task AISDLC-1621 triage",
-   "status": "checked",
-   "what": "completed task file",
-   "exists": {
-    "path": "backlog/completed/AISDLC-1621 - resolve the medium CodeQL and Scorecard alerts.md"
-   }
-  },
-  {
-   "id": "d3",
-   "kind": "dependency",
-   "claim": "LICENSE",
-   "status": "checked",
-   "what": "license file",
-   "exists": {
-    "path": "LICENSE"
-   }
-  },
-  {
-   "id": "d4",
-   "kind": "dependency",
-   "claim": "SECURITY.md",
-   "status": "checked",
-   "what": "security policy",
-   "exists": {
-    "path": "SECURITY.md"
-   }
-  },
-  {
-   "id": "f16",
-   "kind": "fact",
-   "claim": "The public Scorecard result (run 2026-12-14, total 7.2) gives CII-Best-Practices score 0",
-   "status": "checked",
-   "source": {
-    "command": "curl -sL https://api.securityscorecards.dev/projects/github.com/ai-sdlc-framework/ai-sdlc",
-    "output": "CII-Best-Practices score 0; date 2026-12-14T21:24:30Z; total score 7.2",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "f17",
-   "kind": "fact",
-   "claim": "two_person_review (50% of changes reviewed by a person other than the author) is a GOLD-level criterion, not passing",
-   "status": "checked",
-   "source": {
-    "url": "https://www.bestpractices.dev/en/criteria",
-    "readAt": "2026-12-17T02:15:00Z",
-    "quote": "Gold ... The project MUST have at least 50% of all proposed modifications reviewed before release by a person other than the author ... [ two_person_review ]"
-   }
-  },
-  {
-   "id": "f18",
-   "kind": "fact",
-   "claim": "Passing criterion vulnerabilities_fixed_60_days: no unpatched medium-or-higher vulnerabilities publicly known for more than 60 days",
-   "status": "checked",
-   "source": {
-    "url": "https://github.com/coreinfrastructure/best-practices-badge/blob/main/docs/criteria.md",
-    "readAt": "2026-12-17T02:15:00Z",
-    "quote": "There MUST be no unpatched vulnerabilities of medium or higher severity that have been publicly known for more than 60 days."
-   }
-  },
-  {
-   "id": "f19",
-   "kind": "fact",
-   "claim": "46 open code-scanning alerts rated medium/high exist now: 36 medium, 10 high, oldest created 2026-05-30 (tool alerts, not necessarily publicly known vulnerabilities)",
-   "status": "checked",
-   "source": {
-    "command": "gh api 'repos/ai-sdlc-framework/ai-sdlc/code-scanning/alerts?state=open&per_page=100' --jq '[.[]|select(.rule.security_severity_level==\"high\" or .rule.security_severity_level==\"critical\" or .rule.security_severity_level==\"medium\")]|length'",
-    "output": "46 (high 10, medium 36, oldest 2026-05-30T23:21:04Z)",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "a1",
-   "kind": "assumption",
-   "claim": "The repository already meets most passing-level criteria so the questionnaire is a few hours of answers, not new engineering",
-   "status": "checked",
-   "restsOn": [
-    "f5",
-    "f8",
-    "f9",
-    "f10",
-    "f11",
-    "f17",
-    "f18",
-    "f20",
-    "f22",
-    "f19"
-   ],
-   "falsifiedBy": "The questionnaire turns up unmet passing MUSTs, most likely vulnerabilities_fixed_60_days given open medium alerts, or release-notes / contribution URL criteria"
-  },
-  {
-   "id": "a2",
-   "kind": "assumption",
-   "claim": "Adopters read the Scorecard total, so a low score on this check works against the project",
-   "status": "checked",
-   "restsOn": [
-    "f1",
-    "f7",
-    "f16"
-   ],
-   "falsifiedBy": "Adopters do not look at Scorecard"
-  },
-  {
-   "id": "f20",
-   "kind": "fact",
-   "claim": "CONTRIBUTING.md line 29 links https://github.com/ai-sdlc/ai-sdlc/issues/new, but that repo returns 404 (the repo is ai-sdlc-framework/ai-sdlc); PULL_REQUEST_TEMPLATE.md line 12 has the same link",
-   "status": "checked",
-   "source": {
-    "file": "CONTRIBUTING.md",
-    "line": 29,
-    "quote": "https://github.com/ai-sdlc/ai-sdlc/issues/new"
-   }
-  },
-  {
-   "id": "f21",
-   "kind": "fact",
-   "claim": "gh api repos/ai-sdlc/ai-sdlc returns 404 Not Found",
-   "status": "checked",
-   "source": {
-    "command": "gh api repos/ai-sdlc/ai-sdlc --jq .full_name",
-    "output": "{\"message\":\"Not Found\",\"status\":\"404\"}",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "f22",
-   "kind": "fact",
-   "claim": "The passing criteria page (criteria/0) has no non-author review criterion; two_person_review is on the gold page (criteria/2)",
-   "status": "checked",
-   "source": {
-    "command": "curl -sL https://www.bestpractices.dev/en/criteria/0 | grep -c two_person_review ; curl -sL .../criteria/2 | grep -o two_person_review",
-    "output": "criteria/0: 0 matches; criteria/2: two_person_review found",
-    "ranAt": "2026-12-17T02:15:00Z"
-   }
-  },
-  {
-   "id": "d5",
-   "kind": "dependency",
-   "claim": "CONTRIBUTING.md",
-   "status": "checked",
-   "what": "contributing guide",
-   "exists": {
-    "path": "CONTRIBUTING.md"
-   }
-  }
- ]
+  "schemaVersion": 1,
+  "ref": "DEC-0509",
+  "draftSha256": "78aabf5fc9e4cfebf0e33786199e98174d09cc1cdbacabb1f2f9ae11afc42b5a",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-17T02:15:00Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Scorecard CII-Best-Practices scores in-progress badge 2, passing 5, silver 7, gold 10, so an in-progress badge counts for partial credit",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/ossf/scorecard/blob/main/docs/checks.md",
+        "readAt": "2026-12-17T02:15:00Z",
+        "quote": "- [gold badge](https://www.bestpractices.dev/criteria/2): 10\n- [silver badge](https://www.bestpractices.dev/criteria/1): 7\n- [passing badge](https://www.bestpractices.dev/criteria/0): 5\n- in progress badge: 2"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Scorecard reads the badge level by the repo Git URL via the Best Practices badge API",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/ossf/scorecard/blob/main/docs/checks.md",
+        "readAt": "2026-12-17T02:15:00Z",
+        "quote": "The check uses the URL for the Git repo and the OpenSSF Best Practices badge API."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The badge is free, a self-certification",
+      "status": "checked",
+      "source": {
+        "url": "https://www.bestpractices.dev/en",
+        "readAt": "2026-12-17T02:15:00Z",
+        "quote": "Projects can voluntarily self-certify, at no cost, by using this web application to explain how they follow each best practice."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Sign-in to bestpractices.dev is with GitHub",
+      "status": "checked",
+      "source": {
+        "url": "https://www.bestpractices.dev/en/login",
+        "readAt": "2026-12-17T02:15:00Z",
+        "quote": "Log in with GitHub will automatically perform a sign up if necessary."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The passing-level criteria page lists 67 criteria (MUST, SHOULD and SUGGESTED combined)",
+      "status": "checked",
+      "source": {
+        "command": "curl -sL https://www.bestpractices.dev/en/criteria/0 | sed 's/<[^>]*>/ /g' | grep -o -E '\\[ *[a-z_0-9]+ *\\]' | sort -u | wc -l",
+        "output": "67",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Code scanning alert 127 is the CII-Best-Practices rule and is open",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/code-scanning/alerts/127",
+        "output": "state: open; rule.id: CIIBestPracticesID; full_description: Determines if the project has an OpenSSF (formerly CII) Best Practices Badge.; help: Remediation: Sign up for the OpenSSF Best Practices program",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The repo runs a Scorecard workflow that publishes results",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/scorecard.yml",
+        "line": 1,
+        "quote": "name: OpenSSF Scorecard"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The repo has an Apache 2.0 LICENSE",
+      "status": "checked",
+      "source": {
+        "file": "LICENSE",
+        "line": 1,
+        "quote": "Apache License"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The repo has a SECURITY.md with a vulnerability reporting route",
+      "status": "checked",
+      "source": {
+        "file": "SECURITY.md",
+        "line": 17,
+        "quote": "**Report via GitHub Security Advisory:** [Open a private advisory]"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "CI runs automated tests (Build & Test job running pnpm test:coverage)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 374,
+        "quote": "- run: pnpm test:coverage"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The repository is public with issues enabled",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc --jq '{has_issues,private,visibility}'",
+        "output": "{\"has_issues\":true,\"private\":false,\"visibility\":\"public\"}",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "AISDLC-1621 triaged alert 127 (escalated, left open) and names DEC-0509",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1621 - resolve the medium CodeQL and Scorecard alerts.md",
+        "line": 89,
+        "quote": "CIIBestPracticesID is DEC-0509: it needs the operator to register the repo for the OpenSSF badge."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "README has no OpenSSF/Scorecard/bestpractices badge today",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -i -E 'scorecard|bestpractices|openssf' README.md",
+        "output": "(no output; badges at lines 7-12 are License, CI, Spec, Coverage, Docs, PRs Welcome)",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "SECURITY.md states main requires 0 human approvals (relevant to passing review criteria)",
+      "status": "checked",
+      "source": {
+        "file": "SECURITY.md",
+        "line": 10,
+        "quote": "Main requires 0 human approvals; the review signal is a signed three-reviewer attestation"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "DEC-0509 exists on main",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0509"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "Scorecard workflow",
+      "status": "checked",
+      "what": "scorecard.yml workflow",
+      "exists": {
+        "path": ".github/workflows/scorecard.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "Task AISDLC-1621 triage",
+      "status": "checked",
+      "what": "completed task file",
+      "exists": {
+        "path": "backlog/completed/AISDLC-1621 - resolve the medium CodeQL and Scorecard alerts.md"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "LICENSE",
+      "status": "checked",
+      "what": "license file",
+      "exists": {
+        "path": "LICENSE"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "SECURITY.md",
+      "status": "checked",
+      "what": "security policy",
+      "exists": {
+        "path": "SECURITY.md"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The public Scorecard result (run 2026-12-14, total 7.2) gives CII-Best-Practices score 0",
+      "status": "checked",
+      "source": {
+        "command": "curl -sL https://api.securityscorecards.dev/projects/github.com/ai-sdlc-framework/ai-sdlc",
+        "output": "CII-Best-Practices score 0; date 2026-12-14T21:24:30Z; total score 7.2",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "two_person_review (50% of changes reviewed by a person other than the author) is a GOLD-level criterion, not passing",
+      "status": "checked",
+      "source": {
+        "url": "https://www.bestpractices.dev/en/criteria",
+        "readAt": "2026-12-17T02:15:00Z",
+        "quote": "Gold ... The project MUST have at least 50% of all proposed modifications reviewed before release by a person other than the author ... [ two_person_review ]"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "Passing criterion vulnerabilities_fixed_60_days: no unpatched medium-or-higher vulnerabilities publicly known for more than 60 days",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/coreinfrastructure/best-practices-badge/blob/main/docs/criteria.md",
+        "readAt": "2026-12-17T02:15:00Z",
+        "quote": "There MUST be no unpatched vulnerabilities of medium or higher severity that have been publicly known for more than 60 days."
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "46 open code-scanning alerts rated medium/high exist now: 36 medium, 10 high, oldest created 2026-05-30 (tool alerts, not necessarily publicly known vulnerabilities)",
+      "status": "checked",
+      "source": {
+        "command": "gh api 'repos/ai-sdlc-framework/ai-sdlc/code-scanning/alerts?state=open&per_page=100' --jq '[.[]|select(.rule.security_severity_level==\"high\" or .rule.security_severity_level==\"critical\" or .rule.security_severity_level==\"medium\")]|length'",
+        "output": "46 (high 10, medium 36, oldest 2026-05-30T23:21:04Z)",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The repository already meets most passing-level criteria so the questionnaire is a few hours of answers, not new engineering",
+      "status": "checked",
+      "restsOn": ["f5", "f8", "f9", "f10", "f11", "f17", "f18", "f20", "f22", "f19"],
+      "falsifiedBy": "The questionnaire turns up unmet passing MUSTs, most likely vulnerabilities_fixed_60_days given open medium alerts, or release-notes / contribution URL criteria"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Adopters read the Scorecard total, so a low score on this check works against the project",
+      "status": "checked",
+      "restsOn": ["f1", "f7", "f16"],
+      "falsifiedBy": "Adopters do not look at Scorecard"
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "CONTRIBUTING.md line 29 links https://github.com/ai-sdlc/ai-sdlc/issues/new, but that repo returns 404 (the repo is ai-sdlc-framework/ai-sdlc); PULL_REQUEST_TEMPLATE.md line 12 has the same link",
+      "status": "checked",
+      "source": {
+        "file": "CONTRIBUTING.md",
+        "line": 29,
+        "quote": "https://github.com/ai-sdlc/ai-sdlc/issues/new"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "gh api repos/ai-sdlc/ai-sdlc returns 404 Not Found",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc/ai-sdlc --jq .full_name",
+        "output": "{\"message\":\"Not Found\",\"status\":\"404\"}",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "The passing criteria page (criteria/0) has no non-author review criterion; two_person_review is on the gold page (criteria/2)",
+      "status": "checked",
+      "source": {
+        "command": "curl -sL https://www.bestpractices.dev/en/criteria/0 | grep -c two_person_review ; curl -sL .../criteria/2 | grep -o two_person_review",
+        "output": "criteria/0: 0 matches; criteria/2: two_person_review found",
+        "ranAt": "2026-12-17T02:15:00Z"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "CONTRIBUTING.md",
+      "status": "checked",
+      "what": "contributing guide",
+      "exists": {
+        "path": "CONTRIBUTING.md"
+      }
+    }
+  ]
 }

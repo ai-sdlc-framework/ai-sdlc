@@ -198,10 +198,7 @@
       "kind": "assumption",
       "claim": "npm trusted publishing is not yet configured, since the operator has not recorded it and the 0.53.0 publish still shows the operator user",
       "status": "checked",
-      "restsOn": [
-        "f10",
-        "f16"
-      ],
+      "restsOn": ["f10", "f16"],
       "falsifiedBy": "the operator already set the publishers on npmjs.com (settings are not publicly visible) and has not recorded it; the answer yes would then be immediate"
     }
   ]

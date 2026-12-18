@@ -219,11 +219,7 @@
       "claim": "The 110-reminder escalation backlog was a one-off and will not build up again; the harness queue limit is not documented in the repo and was not checked",
       "kind": "assumption",
       "status": "checked",
-      "restsOn": [
-        "f14",
-        "f16",
-        "f17"
-      ],
+      "restsOn": ["f14", "f16", "f17"],
       "falsifiedBy": "another overflow (a peer-message drop notice) at a time when fewer than about 10 watchdog messages an hour were sent, or a new escalation backlog above 100 items"
     }
   ]
