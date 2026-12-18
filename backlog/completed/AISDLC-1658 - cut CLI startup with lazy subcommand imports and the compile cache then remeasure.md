@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1658
 title: 'perf(pipeline-cli): cut CLI startup with lazy subcommand imports and the compile cache, then remeasure (DEC-0439)'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-17'
 labels:
@@ -30,14 +30,46 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 PR body has the baseline and after numbers (median of 20) for the three cases.
-- [ ] #2 The report doc has the before/after table.
-- [ ] #3 All CLI tests pass with no change in output for every subcommand.
-- [ ] #4 A test or lint rule fails if a top-level static import of a subcommand module is added back to a changed entry.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 PR body has the baseline and after numbers (median of 20) for the three cases.
+- [x] #2 The report doc has the before/after table.
+- [x] #3 All CLI tests pass with no change in output for every subcommand.
+- [x] #4 A test or lint rule fails if a top-level static import of a subcommand module is added back to a changed entry.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Knowledge store.** `cli-context query "CLI startup"` checked on 2026-12-17; no entries cited.
 - **Records.** DEC-0439 (answer `opt-a`), AISDLC-1441 and its report `docs/operations/process-load-measurement-2026-11.md`.
 - **Operator, 2026-12-17:** approved this title.
+
+## Final Summary
+
+## Summary
+
+Rebased AISDLC-1658 onto origin/main (9333a4f3e, #3752) and resolved the `decisions.ts` conflict, keeping both the lazy subcommand imports and the new `evidence attach` subcommand. Nothing was pushed; draft PR #3742 already exists and the pipeline pushes.
+
+## Changes
+
+- pipeline-cli/src/cli/decisions.ts
+- pipeline-cli/src/cli/decisions-record.ts
+
+## Design decisions
+
+Conflict resolution: the `evidence attach` handler is now async and loads `file.js`, `clock.js` and `decisions-record.js` with `await import()` inside the handler. `loadAndCheckLedger` comes from the already-static `evidence-ledger` import. The `requireOpen` parameter that #3752 added to the inline `recordEvents` moved into `decisions-record.ts`. The `lazy-imports.test.ts` allowlist did not need to change.
+
+Head is 874517e1a (the review ledger commit), on top of the perf commit 66b76daf3. The earlier review ledger predates this conflict resolution. The branch needs a force-with-lease push.
+
+I did not rerun the startup benchmark in this round, so the before/after numbers in the PR body and report doc are from before the rebase.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
