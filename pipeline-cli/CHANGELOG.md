@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.53.0...pipeline-cli-v0.54.0) (2026-12-18)
+
+
+### Features
+
+* attach an evidence ledger and recommendation to an open decision (AISDLC-1661) ([#3752](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3752)) ([9333a4f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9333a4f3ef39a23a31fe1b1691757fb8c5d2173c))
+* **pipeline-cli:** report disk growth and bound kept worktree output (AISDLC-1646) ([#3720](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3720)) ([2db3b1e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2db3b1e2a0227d0fcd148eba7af359c58a13ca27))
+* show research running, failed and re-run on the Decisions screen (AISDLC-1662) ([#3757](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3757)) ([c3ef12a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c3ef12abe3e740ed5490365d0f055ec8456fbb67))
+
+
+### Bug Fixes
+
+* **desktop-app:** list plans with open questions first, then newest (AISDLC-1657) ([#3741](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3741)) ([d318b55](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d318b55ecd1ceadaae0a6e4af39d59d4764fa8f4))
+* ping the forwarder hook before judging it stale (AISDLC-1660) ([#3739](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3739)) ([b7ccaf9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b7ccaf99cc5431e50ff37d5241c81684b241e317))
+* **pipeline-cli:** fold repeat unclassified escalations into the open one (AISDLC-1655) ([#3736](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3736)) ([6f7ea23](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6f7ea236233a1bd3dc8b4a07deb3b74065957451))
+* **pipeline-cli:** name the iteration cap when routing a held draft PR (AISDLC-1656) ([#3740](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3740)) ([2de9df9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2de9df9cda051b0a90a2c66e89dc9c0ffd80c7b2))
+
+
+### Performance Improvements
+
+* cut CLI startup with lazy subcommand imports and the compile cache (AISDLC-1658) ([#3742](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3742)) ([caed9cc](https://github.com/ai-sdlc-framework/ai-sdlc/commit/caed9cc0b71e3cce00a430a220d8d71515156cfb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.54.0
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.52.0...pipeline-cli-v0.53.0) (2026-12-17)
 
 
