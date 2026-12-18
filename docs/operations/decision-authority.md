@@ -68,6 +68,15 @@ Unchecked facts and unverified dependencies were the two largest causes of rever
 
 While a question is being prepared the draft and ledger live under `.ai-sdlc/artifacts/_evidence/<ref>/` (git-ignored). **When the decision is filed, the passing ledger is stored as `.ai-sdlc/decisions/evidence/DEC-NNNN.json`** in the same PR, and an RFC resolution cites it with an `Evidence:` line. The rubric skill's step 3 has the subagent prompt and an example ledger.
 
+**After a passing research run for a decision that is already open** (opened by an escalation, or researched later), the next step is to attach the ledger and the research recommendation (AISDLC-1661). Without this the desktop Decisions screen offers no option to choose:
+
+```
+node pipeline-cli/bin/cli-decisions.mjs evidence attach DEC-NNNN <ledger> [--draft <draft.md>] \
+  --recommend <optionId> --reason "<why>" --file --pr
+```
+
+It refuses a decision that is missing or not open, a ledger that fails `evidence check`, and an option the decision does not have. It replaces an earlier ledger and says so, records no answer, and changes no lifecycle state. Without `--file` it writes the local copy only. A recommendation recorded by the opening event stands.
+
 ### The three evidence gates (AISDLC-1452)
 
 A decision cannot be asked or answered on an unchecked fact. Three gates refuse (they do not warn), and all three run the one checker, `pipeline-cli/attestation-core/evidence-ledger-core.mjs` (dependency-free, so the governance gate runs it with no build). Every refusal names the failing ledger entries and the re-check command, `node pipeline-cli/bin/cli-decisions.mjs evidence check <ledger>`.

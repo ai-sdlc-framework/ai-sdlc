@@ -28,6 +28,7 @@ import {
   type DecisionOpenedEvent,
   type DecisionPriority,
   type RecommendationIssuedEvent,
+  type ResearchRecommendationEvent,
   type OperatorAnsweredEvent,
   type OverriddenEvent,
   type RoutingChangedEvent,
@@ -179,6 +180,29 @@ function applyEvent(
         priority: rec.prioritySignal,
         ...(rec.routing !== undefined ? { routing: rec.routing } : {}),
       },
+      decisionLog: [...current.decisionLog, event],
+    };
+  }
+
+  if (event.type === 'research-recommendation') {
+    // AISDLC-1661 — applies to an open decision whose opening event recommended nothing; a later
+    // one replaces an earlier one. Otherwise it is only logged.
+    if (current === null) return null;
+    const res = event as ResearchRecommendationEvent;
+    const applies =
+      current.status.lifecycle === 'open' &&
+      (current.spec.recommendedOptionId === undefined ||
+        current.status.recommendationReason !== undefined) &&
+      current.spec.options.some((o) => o.id === res.recommendedOptionId);
+    return {
+      ...current,
+      metadata: { ...current.metadata, updated: event.ts },
+      ...(applies
+        ? {
+            spec: { ...current.spec, recommendedOptionId: res.recommendedOptionId },
+            status: { ...current.status, recommendationReason: res.reason },
+          }
+        : {}),
       decisionLog: [...current.decisionLog, event],
     };
   }

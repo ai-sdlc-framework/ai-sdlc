@@ -393,6 +393,7 @@ describe('the answer form (AC7)', () => {
     expect(recommendationReason(rec, 'opt-a')).toBeNull();
     expect(recommendationReason(rec, undefined)).toBeNull();
     expect(recommendationReason(decisionRecord(false), 'opt-b')).toBeNull();
+    expect(recommendationReason({ status: { recommendationReason: 'r' } }, 'opt-a')).toBe('r');
   });
 });
 

@@ -4,11 +4,22 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-import { buildDecisionsCli } from './decisions.js';
+import { buildDecisionsCli, showDecision, showDecisionEvidence } from './decisions.js';
+import { projectDecision } from '../decisions/projection.js';
+import { validateDecisionEvent } from '../decisions/decision-record.js';
 import { draftSha256 } from '../decisions/evidence-ledger.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
@@ -237,5 +248,177 @@ describe('decision gate (AISDLC-1452)', () => {
     await run(...ADD, '--source', 'subagent-escalation');
     await expect(answer('--evidence', writeLedger('nope'))).rejects.toThrow(/exit\(1\)/);
     expect(err.join('')).toMatch(/answer DEC-0001: refused/);
+  });
+});
+
+describe('evidence attach (AISDLC-1661)', () => {
+  const ADD = [
+    'add',
+    '--summary',
+    'Pick a store',
+    '--scope',
+    'workspace',
+    '--option',
+    'a:A',
+    '--option',
+    'b:B',
+    '--source',
+    'subagent-escalation',
+  ];
+  const stored = (): string => join(tmp, '.ai-sdlc', 'decisions', 'evidence', 'DEC-0001.json');
+  const attach = (ledger: string, ...extra: string[]): Promise<void> =>
+    run('evidence', 'attach', 'DEC-0001', ledger, ...extra);
+  const project = () => projectDecision('DEC-0001', { workDir: tmp })!;
+
+  it('writes the ledger so showDecisionEvidence passes, changing no state', async () => {
+    await run(...ADD);
+    await attach(writeLedger('A = 1'), '--draft', join(tmp, 'draft.md'));
+    expect(existsSync(stored())).toBe(true);
+    const shown = showDecisionEvidence({ projectRoot: tmp, decisionId: 'DEC-0001' });
+    expect(shown).toMatchObject({ status: 'ledger', ok: true });
+    expect(project().status.lifecycle).toBe('open');
+    expect(project().decisionLog).toHaveLength(1);
+    expect(out.join('')).toMatch(/evidence ledger attached: DEC-0001/);
+    await attach(writeLedger('A = 1'));
+    expect(out.join('')).toMatch(/evidence ledger replaced: DEC-0001/);
+  });
+
+  it('writes a prettier-conformant local copy of an unformatted ledger', async () => {
+    const prettier = join(
+      dirname(createRequire(import.meta.url).resolve('prettier/package.json')),
+      'bin',
+      'prettier.cjs',
+    );
+    mkdirSync(join(tmp, 'node_modules', '.bin'), { recursive: true });
+    symlinkSync(prettier, join(tmp, 'node_modules', '.bin', 'prettier'));
+    await run(...ADD);
+    await attach(writeLedger('A = 1'));
+    expect(spawnSync(prettier, ['--check', stored()], { encoding: 'utf8' }).status).toBe(0);
+    expect(showDecisionEvidence({ projectRoot: tmp, decisionId: 'DEC-0001' })).toMatchObject({
+      status: 'ledger',
+      ok: true,
+    });
+  });
+
+  it('refuses a failing ledger, naming every failing entry, and writes nothing', async () => {
+    await run(...ADD);
+    writeFileSync(join(tmp, 'draft.md'), 'Pick B.\n');
+    await expect(
+      attach(
+        writeLedger('A = 2'),
+        '--draft',
+        join(tmp, 'draft.md'),
+        '--recommend',
+        'a',
+        '--reason',
+        'r',
+      ),
+    ).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toMatch(/f1: quote not found/);
+    expect(err.join('')).toMatch(/ledger: draftSha256 does not match/);
+    expect(existsSync(stored())).toBe(false);
+    expect(project().decisionLog).toHaveLength(1);
+  });
+
+  it('refuses an unreadable draft and a draft with another hash', async () => {
+    await run(...ADD);
+    const ledger = writeLedger('A = 1');
+    await expect(attach(ledger, '--draft', join(tmp, 'none.md'))).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/cannot read draft/);
+    writeFileSync(join(tmp, 'draft.md'), 'Pick B.\n');
+    await expect(attach(ledger, '--draft', join(tmp, 'draft.md'))).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/draftSha256 does not match/);
+    expect(existsSync(stored())).toBe(false);
+  });
+
+  it('refuses an unknown, invalid, answered or withdrawn decision', async () => {
+    const ledger = writeLedger('A = 1');
+    await expect(run('evidence', 'attach', 'DEC-0009', ledger)).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/decision not found: DEC-0009/);
+    await expect(run('evidence', 'attach', 'nope', ledger)).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/invalid decision id/);
+    await run(...ADD);
+    await run(
+      'answer',
+      'DEC-0001',
+      'a',
+      '--by',
+      'op@test',
+      '--rationale',
+      'r',
+      '--evidence',
+      ledger,
+    );
+    await expect(attach(ledger)).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/DEC-0001 is answered, not open/);
+    await run(...ADD);
+    await run('withdraw', 'DEC-0002', '--reason', 'moot', '--actor', 'op@test');
+    await expect(run('evidence', 'attach', 'DEC-0002', ledger)).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/DEC-0002 is withdrawn, not open/);
+  });
+
+  it('--recommend sets the projected option and reason; a later attach replaces it', async () => {
+    await run(...ADD);
+    const ledger = writeLedger('A = 1');
+    await attach(ledger, '--recommend', 'b', '--reason', 'B is cheaper');
+    expect(project().spec.recommendedOptionId).toBe('b');
+    expect(project().status.recommendationReason).toBe('B is cheaper');
+    await new Promise((r) => setTimeout(r, 5));
+    await attach(ledger, '--recommend', 'a', '--reason', 'A after all');
+    expect(project().spec.recommendedOptionId).toBe('a');
+    expect(project().status.recommendationReason).toBe('A after all');
+    expect(project().status.lifecycle).toBe('open');
+    expect(showDecision({ projectRoot: tmp, decisionId: 'DEC-0001' })).toMatchObject({
+      recommendedOptionId: 'a',
+    });
+  });
+
+  it('keeps the recommendation of the opening event', async () => {
+    await run(...ADD, '--recommended', 'a');
+    await attach(writeLedger('A = 1'), '--recommend', 'b', '--reason', 'r');
+    expect(project().spec.recommendedOptionId).toBe('a');
+    expect(project().status.recommendationReason).toBeUndefined();
+    expect(out.join('')).toMatch(/opening recommendation \(a\) stands/);
+  });
+
+  it('refuses a bad option id, a missing --reason, a lone --reason and --file without --pr', async () => {
+    await run(...ADD);
+    const ledger = writeLedger('A = 1');
+    const refused = async (re: RegExp, ...extra: string[]): Promise<void> => {
+      await expect(attach(ledger, ...extra)).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(re);
+    };
+    await refused(/valid options: a, b/, '--recommend', 'z', '--reason', 'r');
+    await refused(/--recommend needs --reason/, '--recommend', 'a');
+    await refused(/--reason needs --recommend/, '--reason', 'r');
+    await refused(/needs --pr/, '--file');
+    expect(existsSync(stored())).toBe(false);
+    expect(project().decisionLog).toHaveLength(1);
+  });
+
+  it('refuses while the catalog flag is off', async () => {
+    const prev = process.env.AI_SDLC_DECISION_CATALOG;
+    process.env.AI_SDLC_DECISION_CATALOG = 'off';
+    try {
+      await expect(attach(writeLedger('A = 1'))).rejects.toThrow(/exit/);
+      expect(existsSync(stored())).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env.AI_SDLC_DECISION_CATALOG;
+      else process.env.AI_SDLC_DECISION_CATALOG = prev;
+    }
+  });
+
+  it('validates the research-recommendation event', () => {
+    const base = {
+      eventVersion: 'v1',
+      type: 'research-recommendation',
+      ts: '2026-12-17T00:00:00Z',
+      decisionId: 'DEC-0001',
+    };
+    expect(validateDecisionEvent({ ...base, recommendedOptionId: 'a', reason: 'r' })).toBeNull();
+    expect(validateDecisionEvent({ ...base, reason: 'r' })).toMatch(/recommendedOptionId/);
+    expect(validateDecisionEvent({ ...base, recommendedOptionId: 'a', reason: ' ' })).toMatch(
+      /reason is required/,
+    );
   });
 });

@@ -218,7 +218,11 @@ export function parseLogStrict(text: string, label: string): ParsedLog {
  * moves a decision operational -> design -> operator, one `routing-changed` per lapsed tier.
  * Their duplicate key adds the move, so only a double write of the same move collides.
  */
-export const REPEATABLE_EVENT_TYPES: ReadonlySet<string> = new Set(['routing-changed']);
+export const REPEATABLE_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'routing-changed',
+  // AISDLC-1661 — a later evidence attach replaces the recommendation.
+  'research-recommendation',
+]);
 
 /** Duplicate key: `decisionId|type`, plus `|fromTier>toTier` for a repeatable type. */
 export function pairKey(e: Record<string, unknown>): string {
@@ -226,6 +230,7 @@ export function pairKey(e: Record<string, unknown>): string {
   // AISDLC-1576: an answer is identified by its option and answerer; see `pairCounts`.
   if (e.type === 'operator-answered') return `${base}|${String(e.chosenOptionId)}|${String(e.by)}`;
   if (!REPEATABLE_EVENT_TYPES.has(String(e.type))) return base;
+  if (e.type === 'research-recommendation') return `${base}|${String(e.ts)}`;
   return `${base}|${String(e.fromTier)}>${String(e.toTier)}`;
 }
 
@@ -1021,6 +1026,25 @@ export function findRemoteLedger(
   return { found: null, searched };
 }
 
+/** AISDLC-1661: true when origin/main holds each file with the same JSON (formatting aside). */
+function mainHoldsFiles(
+  deps: FileDeps,
+  repo: string,
+  files: Array<{ rel: string; content: string }>,
+): boolean {
+  const canonical = (text: string): string => {
+    try {
+      return JSON.stringify(JSON.parse(text));
+    } catch {
+      return text;
+    }
+  };
+  return files.every(({ rel, content }) => {
+    const shown = deps.exec('git', ['show', `origin/main:${rel}`], repo);
+    return shown.status === 0 && canonical(shown.stdout) === canonical(content);
+  });
+}
+
 /** AISDLC-1499: true when every event line is on a freshly fetched origin/main. */
 function mainCarries(deps: FileDeps, repo: string, lines: string[]): boolean {
   git(deps, repo, 'fetch', 'origin', 'main');
@@ -1044,7 +1068,13 @@ function mainCarries(deps: FileDeps, repo: string, lines: string[]): boolean {
  * merged without them: the stranded branch is deleted (leased on the pushed sha) and the caller
  * files them again from origin/main. Throws when neither can be established.
  */
-function appendLanded(deps: FileDeps, repo: string, filing: OpenFiling, lines: string[]): boolean {
+function appendLanded(
+  deps: FileDeps,
+  repo: string,
+  filing: OpenFiling,
+  lines: string[],
+  files: Array<{ rel: string; content: string }>,
+): boolean {
   const view = deps.exec('gh', ['pr', 'view', filing.prUrl, '--json', 'state'], repo);
   let state: unknown;
   try {
@@ -1063,7 +1093,7 @@ function appendLanded(deps: FileDeps, repo: string, filing: OpenFiling, lines: s
         `the event(s) are not filed`,
     );
   }
-  if (mainCarries(deps, repo, lines)) return true;
+  if (mainCarries(deps, repo, lines) && mainHoldsFiles(deps, repo, files)) return true;
   const sha = git(deps, repo, 'rev-parse', `refs/remotes/origin/${filing.branch}`).trim();
   const del = deps.exec(
     'git',
@@ -1089,6 +1119,7 @@ const BRANCH_KINDS: Readonly<Record<string, string>> = {
   'decision-opened': 'add',
   'operator-answered': 'answer',
   'decision-withdrawn': 'withdrawn',
+  'research-recommendation': 'evidence',
 };
 
 /**
@@ -1166,6 +1197,11 @@ export function fileDecision(
     events?: Array<Record<string, unknown>>;
     /** AISDLC-1452: extra repo-relative files (the decision's evidence ledger) committed with the events. */
     files?: Array<{ rel: string; content: string }>;
+    /**
+     * AISDLC-1661: an evidence attach. Refused unless the decision is open over every known event;
+     * `files` alone (no new event) may then be filed.
+     */
+    requireOpen?: boolean;
   },
   deps: FileDeps = defaultDeps,
 ): { branch: string; prUrl: string | null } {
@@ -1218,6 +1254,14 @@ export function fileDecision(
     }
   }
   assertStateAllows(decisionId, [...mainEvents, ...local.events], inMemory);
+  if (opts.requireOpen) {
+    const prior = [...mainEvents, ...local.events].filter((e) => !inMemory.includes(e));
+    const lc = foldDecisionEvents(prior as unknown as DecisionEvent[]).get(decisionId)?.status
+      .lifecycle;
+    if (lc !== undefined && lc !== 'open') {
+      throw new FileRefusal(`${decisionId} is ${lc}, not open; nothing filed`);
+    }
+  }
   const onMainPairs = pairCounts(mainEvents);
   assertNoDuplicatePairs(local.events, 'local log', onMainPairs, decisionId);
   const own = local.events.filter((e) => e.decisionId === decisionId);
@@ -1232,12 +1276,16 @@ export function fileDecision(
     } else if ((onMainPairs.get(pairKey(e)) ?? 0) > 0) {
       throw new FileRefusal(`duplicate (decisionId, type) pair ${decisionId} ${String(e.type)}`);
     }
-    if (e.type === 'operator-answered' && opened) {
+    const picked =
+      e.type === 'operator-answered'
+        ? e.chosenOptionId
+        : e.type === 'research-recommendation'
+          ? e.recommendedOptionId
+          : undefined;
+    if (picked !== undefined && opened) {
       const valid = (opened.options as Array<{ id: string }> | undefined) ?? [];
-      if (!valid.some((o) => o.id === e.chosenOptionId)) {
-        throw new FileRefusal(
-          `option ${String(e.chosenOptionId)} is not an option of ${decisionId}`,
-        );
+      if (!valid.some((o) => o.id === picked)) {
+        throw new FileRefusal(`option ${String(picked)} is not an option of ${decisionId}`);
       }
     }
   }
@@ -1267,16 +1315,20 @@ export function fileDecision(
   );
   for (const t of treeShown) onMainHashes.add(eventContentHash(t));
   const fresh = lines.filter((l) => !onMainHashes.has(eventContentHash(l)));
-  if (fresh.length === 0) {
+  const filesOnly = fresh.length === 0 && opts.requireOpen === true && !!opts.files?.length;
+  if (fresh.length === 0 && !filesOnly) {
     throw new FileRefusal(`origin/main already has every ${decisionId} event; nothing to file`);
+  }
+  if (filesOnly && mainHoldsFiles(deps, repo, opts.files ?? [])) {
+    throw new FileRefusal(`origin/main already has this ${decisionId} ledger; nothing to file`);
   }
   // Legacy log only when this repo has no events/ directory and still keeps a legacy log.
   const useLegacy = !existsSync(resolveEventsDir(repo)) && (hasLegacy || mainShow.status === 0);
   const slug = decisionId.toLowerCase();
   // AISDLC-1249: one branch per event type and minute, so an answer never collides with the
   // merged add branch GitHub leaves on origin.
-  const lastType = String(JSON.parse(fresh[fresh.length - 1]).type);
-  const kind = BRANCH_KINDS[lastType] ?? lastType;
+  const lastType = filesOnly ? '' : String(JSON.parse(fresh[fresh.length - 1]).type);
+  const kind = filesOnly ? 'evidence' : (BRANCH_KINDS[lastType] ?? lastType);
   const now = clockNow();
   const hhmm = `${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}`;
   const branchName = `file-${slug}-${kind}-${hhmm}`;
@@ -1285,7 +1337,7 @@ export function fileDecision(
     branch: `ai-sdlc/${branchName}`,
     worktreeDir: branchName,
     subject: `chore(decisions): record ${decisionId} (${opts.taskId})`,
-    prBody: `Appends the ${decisionId} event(s) to the decision log.\n\nThe whole log was parsed and checked for duplicate (decisionId, type) pairs before commit.\n\nGenerated by cli-file (AISDLC-801).`,
+    prBody: `${filesOnly ? `Attaches the evidence ledger of ${decisionId}.` : `Appends the ${decisionId} event(s) to the decision log.`}\n\nThe whole log was parsed and checked for duplicate (decisionId, type) pairs before commit.\n\nGenerated by cli-file (AISDLC-801).`,
     pr: opts.pr,
     ...(filing ? { onto: { branch: filing.branch, prUrl: filing.prUrl } } : {}),
     materialise(wt) {
@@ -1296,6 +1348,7 @@ export function fileDecision(
         return rel;
       });
       formatWritten(deps, repo, wt, extra);
+      if (filesOnly) return extra;
       if (useLegacy) {
         appendEvents(wt, fresh, `log for ${decisionId}`, onMainPairs, decisionId);
         return [EVENT_LOG_REL, ...extra];
@@ -1304,7 +1357,7 @@ export function fileDecision(
     },
   });
   // AISDLC-1499: always with a PR, since the caller was relying on the add PR to carry the event.
-  if (filing && !appendLanded(deps, repo, filing, fresh)) {
+  if (filing && !appendLanded(deps, repo, filing, fresh, opts.files ?? [])) {
     return fileDecision(repo, decisionId, { ...opts, pr: true }, deps);
   }
   // AISDLC-950: per-event files only; the legacy log is tracked and appended to, so it is kept.
