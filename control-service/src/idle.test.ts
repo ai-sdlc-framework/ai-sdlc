@@ -231,11 +231,14 @@ describe('an idle service (AISDLC-1638)', () => {
       'failed/A.diagnostic.json',
       'escalations/A-1.answered',
       'landing/12.json',
+      'research',
+      'research/DEC-0001.json',
       'hierarchy.json',
       '.hold',
     ]) {
       expect(isViewFile('board', rel)).toBe(true);
     }
+    expect(isViewFile('board', 'research/DEC-0001.json.tmp-1234')).toBe(false);
     expect(isViewFile('decisions', 'events.jsonl')).toBe(true);
     expect(isViewFile('decisions', 'events/a.json')).toBe(true);
     expect(isViewFile('decisions', 'events.jsonl.lock')).toBe(false);

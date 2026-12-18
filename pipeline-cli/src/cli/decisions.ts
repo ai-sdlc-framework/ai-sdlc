@@ -3991,9 +3991,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 storeLedgerLocally(workDir, id, text);
                 // An unformatted local copy would fail format:check (DEC-0526).
                 formatWritten(defaultDeps, repoRoot, workDir, [rel]);
-                // AISDLC-1662: the ledger answers the research request.
-                const { clearResearchRecord } = await import('../decisions/research-request.js');
-                clearResearchRecord({ projectRoot: repoRoot }, id);
+                // AISDLC-1662: the ledger answers the research request. A ledger written to a task
+                // worktree is not yet where the app reads, so the record stays until it arrives.
+                if (workDir === repoRoot) {
+                  const { clearResearchRecord } = await import('../decisions/research-request.js');
+                  clearResearchRecord({ projectRoot: repoRoot }, id);
+                }
               }
               emitText(
                 `evidence ledger ${replaced ? 'replaced' : 'attached'}: ${id}${filed ? ` (${filed.path})` : ''}`,

@@ -110,6 +110,23 @@ describe('research request record', () => {
   });
 });
 
+describe('a request that outlives its decision', () => {
+  it.each(['requested', 'running', 'failed'])(
+    'ignores a %s record once the decision is not open',
+    async (status) => {
+      seed('DEC-0001');
+      const id = { ...target(), decisionId: 'DEC-0001' };
+      requestResearch({ ...id, by: 'o' });
+      if (status === 'running') markResearchRunning({ ...id, session: 's' });
+      if (status === 'failed') markResearchFailed({ ...id, reason: 'r' });
+      expect(readResearchState(id).state).toBe(status);
+      await run('withdraw', 'DEC-0001', '--reason', 'moot', '--actor', 'planner');
+      expect(readResearchState(id).state).toBe('none');
+      expect(listOpenResearchRequests(target())).toEqual([]);
+    },
+  );
+});
+
 describe('the research-request subcommand', () => {
   it('requests, marks running and failed, and reports a refusal', async () => {
     seed('DEC-0001');
@@ -123,9 +140,7 @@ describe('the research-request subcommand', () => {
     expect(err.join('')).toMatch(/research-request request: decision not found/);
   });
 
-  it('clears the record when the ledger is attached', async () => {
-    seed('DEC-0001');
-    requestResearch({ ...target(), decisionId: 'DEC-0001', by: 'o' });
+  const passingLedger = (): string => {
     const ledger = path.join(tmp, 'ledger.json');
     const ranAt = '2026-12-01T00:00:00.000Z';
     writeFileSync(
@@ -147,34 +162,66 @@ describe('the research-request subcommand', () => {
         ],
       }),
     );
-    await run('evidence', 'attach', 'DEC-0001', ledger);
-    expect(existsSync(path.join(tmp, '.ai-sdlc', 'dispatch', 'research', 'DEC-0001.json'))).toBe(
-      false,
-    );
+    return ledger;
+  };
+
+  it('clears the record when the ledger is attached', async () => {
+    seed('DEC-0001');
+    requestResearch({ ...target(), decisionId: 'DEC-0001', by: 'o' });
+    await run('evidence', 'attach', 'DEC-0001', passingLedger());
+    expect(readResearchRecord(target(), 'DEC-0001')).toBeNull();
+  });
+
+  it('keeps the record when the ledger goes to a task worktree', async () => {
+    seed('DEC-0001');
+    const worktree = path.join(tmp, '.worktrees', 't-1');
+    mkdirSync(worktree, { recursive: true });
+    vi.stubEnv('AI_SDLC_ACTIVE_TASK_ID', 't-1');
+    requestResearch({ ...target(), decisionId: 'DEC-0001', by: 'o' });
+    await run('evidence', 'attach', 'DEC-0001', passingLedger());
+    expect(
+      existsSync(path.join(worktree, '.ai-sdlc', 'decisions', 'evidence', 'DEC-0001.json')),
+    ).toBe(true);
+    expect(readResearchState({ ...target(), decisionId: 'DEC-0001' }).state).toBe('requested');
   });
 });
+
+const orient = async (): Promise<string> => {
+  const lines: string[] = [];
+  const boardDir = path.join(tmp, '.ai-sdlc', 'dispatch');
+  const code = await runHierarchyCli(['orient', '--role', 'planner'], {
+    boardDir,
+    cwd: tmp,
+    env: {},
+    resolveRoot: (c: string) => c,
+    run: () => ({ status: 1, stdout: '', stderr: '' }),
+    registryDir: path.join(boardDir, 'sessions'),
+    resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 4 }),
+    loadPolicy: () => ({ forcePushMode: 'lease' as const, operational: [] }),
+    now: () => new Date('2026-12-02T00:00:00.000Z'),
+    log: (l: string) => lines.push(l),
+  });
+  expect(code).toBe(0);
+  return lines.join('\n');
+};
 
 describe('planner orientation (AC3)', () => {
   it('lists an open research request', async () => {
     seed('DEC-0001');
     requestResearch({ ...target(), decisionId: 'DEC-0001', by: 'o', note: 'check the limit' });
-    const lines: string[] = [];
-    const boardDir = path.join(tmp, '.ai-sdlc', 'dispatch');
-    const code = await runHierarchyCli(['orient', '--role', 'planner'], {
-      boardDir,
-      cwd: tmp,
-      env: {},
-      resolveRoot: (c: string) => c,
-      run: () => ({ status: 1, stdout: '', stderr: '' }),
-      registryDir: path.join(boardDir, 'sessions'),
-      resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 4 }),
-      loadPolicy: () => ({ forcePushMode: 'lease' as const, operational: [] }),
-      now: () => new Date('2026-12-02T00:00:00.000Z'),
-      log: (l: string) => lines.push(l),
-    });
-    expect(code).toBe(0);
-    const text = lines.join('\n');
+    const text = await orient();
     expect(text).toContain('research requests: 1 open');
     expect(text).toMatch(/DEC-0001 requested since .*: check the limit/);
+  });
+
+  it('keeps a note and a session with line breaks on one line', async () => {
+    seed('DEC-0001');
+    const id = { ...target(), decisionId: 'DEC-0001' };
+    requestResearch({ ...id, by: 'o', note: 'one\r\nfake note line' });
+    markResearchRunning({ ...id, session: 'planner\r\nfake session line' });
+    const text = await orient();
+    expect(text).toMatch(
+      /DEC-0001 running since .* by planner fake session line: one fake note line/,
+    );
   });
 });

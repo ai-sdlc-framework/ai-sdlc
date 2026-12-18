@@ -174,7 +174,7 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
           `research requests: ${research.length} open; run the decision-rubric research step, mark it with \`cli-decisions research-request running|failed <id>\`, attach the ledger with \`cli-decisions evidence attach <id> <ledger>\``,
           ...research.map(
             (r) =>
-              `  ${r.decisionId} ${r.status} since ${r.requestedAt}${r.session ? ` by ${r.session}` : ''}${
+              `  ${r.decisionId} ${r.status} since ${r.requestedAt}${r.session ? ` by ${r.session.replace(/[\r\n]+/g, ' ')}` : ''}${
                 r.note ? `: ${clip(r.note, 100)}` : ''
               }`,
           ),

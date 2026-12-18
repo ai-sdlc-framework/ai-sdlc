@@ -177,7 +177,7 @@ function answeredByLedger(ledger: string, record: ResearchRecord): boolean {
 
 /**
  * The research state of a decision. A request record counts until a ledger written after it is
- * on disk; with no record the ledger (when there is one) decides.
+ * on disk or its decision is no longer open; with no record the ledger (when there is one) decides.
  */
 export function readResearchState(target: ResearchTarget & { decisionId: string }): ResearchState {
   const { decisionId } = target;
@@ -185,7 +185,11 @@ export function readResearchState(target: ResearchTarget & { decisionId: string 
   const ledger = join(target.projectRoot, decisionLedgerRel(decisionId));
   const hasLedger = existsSync(ledger);
   const record = readResearchRecord(target, decisionId);
-  if (record && !(hasLedger && answeredByLedger(ledger, record))) {
+  if (
+    record &&
+    !(hasLedger && answeredByLedger(ledger, record)) &&
+    notOpenReason(target, decisionId) === null
+  ) {
     const { requestedAt } = record;
     if (record.status === 'running') {
       return {
@@ -238,7 +242,6 @@ export function listOpenResearchRequests(target: ResearchTarget): ResearchRecord
     const decisionId = name.slice(0, -'.json'.length);
     const record = readResearchRecord(target, decisionId);
     if (!record || record.status === 'failed') continue;
-    if (notOpenReason(target, decisionId) !== null) continue;
     const state = readResearchState({ ...target, decisionId }).state;
     if (state === 'requested' || state === 'running') out.push(record);
   }
