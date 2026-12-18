@@ -366,13 +366,7 @@
       "kind": "assumption",
       "claim": "design:detect and test:coverage need no macOS: they are a Node CLI (impeccable) and Vitest under jsdom, and neither invokes cargo, tauri or a mac tool",
       "status": "checked",
-      "restsOn": [
-        "f2",
-        "f3",
-        "f7",
-        "f8",
-        "f9"
-      ],
+      "restsOn": ["f2", "f3", "f7", "f8", "f9"],
       "falsifiedBy": "either step fails on ubuntu-latest (a source scan found only a navigator.platform string test and tauri-config.test.ts reading config files, no darwin or cargo calls)"
     },
     {
@@ -380,10 +374,7 @@
       "kind": "assumption",
       "claim": "The draft says the tauri and dmg build is what remains on macOS, but the job also runs cargo test on the Rust core; under release-only that step either moves to the release PR with the build or must be placed on Linux explicitly",
       "status": "checked",
-      "restsOn": [
-        "f4",
-        "f6"
-      ],
+      "restsOn": ["f4", "f6"],
       "falsifiedBy": "the follow-up workflow change puts cargo test on ubuntu-latest and it passes there"
     },
     {
@@ -391,11 +382,7 @@
       "kind": "assumption",
       "claim": "Rust side changes less often than the frontend (6 of 36 desktop-app commits), so a macOS-only break found at the release PR is rare enough to accept",
       "status": "checked",
-      "restsOn": [
-        "f4",
-        "f6",
-        "f27"
-      ],
+      "restsOn": ["f4", "f6", "f27"],
       "falsifiedBy": "git log shows desktop-app/src-tauri or tauri config changed in a large share of desktop PRs"
     }
   ]

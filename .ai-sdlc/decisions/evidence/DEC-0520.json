@@ -274,11 +274,7 @@
       "claim": "The hold at ~21:40Z had executor cap 0 limited by pacer allowance (live state is overridden, cap-0 line cannot be re-read); it follows from ahead 2.4 > margin 2",
       "kind": "assumption",
       "status": "checked",
-      "restsOn": [
-        "f11",
-        "f12",
-        "f20"
-      ],
+      "restsOn": ["f11", "f12", "f20"],
       "falsifiedBy": "a tick-log or status capture from 19:33 to 21:45Z showing a nonzero cap or a different limiter"
     }
   ]
