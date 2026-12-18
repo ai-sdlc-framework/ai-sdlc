@@ -1,5 +1,19 @@
 # @ai-sdlc/sdk
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-typescript-v0.53.0...sdk-typescript-v0.54.0) (2026-12-18)
+
+
+### Miscellaneous
+
+* **sdk-typescript:** Synchronize node-packages versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.54.0
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-typescript-v0.52.0...sdk-typescript-v0.53.0) (2026-12-17)
 
 

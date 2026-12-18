@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.1.0...desktop-app-v0.2.0) (2026-12-18)
+
+
+### Features
+
+* attach an evidence ledger and recommendation to an open decision (AISDLC-1661) ([#3752](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3752)) ([9333a4f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9333a4f3ef39a23a31fe1b1691757fb8c5d2173c))
+* show research running, failed and re-run on the Decisions screen (AISDLC-1662) ([#3757](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3757)) ([c3ef12a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c3ef12abe3e740ed5490365d0f055ec8456fbb67))
+
+
+### Bug Fixes
+
+* **desktop-app:** list plans with open questions first, then newest (AISDLC-1657) ([#3741](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3741)) ([d318b55](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d318b55ecd1ceadaae0a6e4af39d59d4764fa8f4))
+
 ## 0.1.0 (2026-12-17)
 
 

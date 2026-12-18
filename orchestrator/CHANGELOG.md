@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.53.0...orchestrator-v0.54.0) (2026-12-18)
+
+
+### Features
+
+* **pipeline-cli:** report disk growth and bound kept worktree output (AISDLC-1646) ([#3720](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3720)) ([2db3b1e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2db3b1e2a0227d0fcd148eba7af359c58a13ca27))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.54.0
+    * @ai-sdlc/reference bumped to 0.54.0
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.52.0...orchestrator-v0.53.0) (2026-12-17)
 
 
