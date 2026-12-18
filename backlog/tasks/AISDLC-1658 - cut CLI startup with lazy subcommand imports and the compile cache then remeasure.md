@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1658
 title: 'perf(pipeline-cli): cut CLI startup with lazy subcommand imports and the compile cache, then remeasure (DEC-0439)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17'
 labels:
