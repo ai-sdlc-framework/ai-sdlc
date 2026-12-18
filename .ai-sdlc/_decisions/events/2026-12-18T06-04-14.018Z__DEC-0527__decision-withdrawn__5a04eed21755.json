@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-18T06:04:14.018Z","decisionId":"DEC-0527","reason":"Moot: ai-sdlc-executor-aisdlc-1658 finished its task (verdict success at 2026-12-18T06:01:50Z, PR #3742) and is no longer on the roster, so there is no unrecorded state to hand off or restart. Same precedent as DEC-0505.","by":"ai-sdlc-planner"}
