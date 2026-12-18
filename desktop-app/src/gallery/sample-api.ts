@@ -120,6 +120,11 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     recommendedOptionId: 'opt-a',
     ledgerPath: '/x/DEC-0468.json',
   }),
+  'decisions.researchStatus': (p) => ({
+    state: 'ledger',
+    decisionId: p.decisionId,
+    ok: true,
+  }),
   'decisions.evidence': () => ({
     status: 'ledger',
     decisionId: 'DEC-0468',

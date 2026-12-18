@@ -1,7 +1,9 @@
-import { useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
+  Button,
   EmptyState,
   ErrorState,
+  LoadingState,
   KeyValueList,
   RowMeta,
   Splitter,
@@ -12,7 +14,8 @@ import {
 } from '../design/index.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import { ageOf } from '../age.js';
-import { AnswerForm } from './AnswerForm.js';
+import { AnswerForm, type Research as ResearchStatus } from './AnswerForm.js';
+import { callWrite } from './write.js';
 import { SafeText } from './SafeText.js';
 import styles from './DecisionsView.module.css';
 import {
@@ -99,20 +102,35 @@ export function counterArguments(decision: { status?: unknown }): string[] {
 type Ev = ReturnType<typeof useEvidence>;
 type Claim = Extract<CallResponse<'decisions.evidence'>, { status: 'ledger' }>['claims'][number];
 
-function useEvidence({ api, project, id }: ViewProps & { id: string }) {
+/** `version` changes when the research record or the decisions changed; both are read again. */
+function useEvidence({ api, project, id, version }: ViewProps & { id: string; version: number }) {
   return useLoaded(
     () => api.call('decisions.evidence', { decisionId: id }, project),
-    [api, project, id],
+    [api, project, id, version],
+  );
+}
+
+function useResearch({ api, project, id, version }: ViewProps & { id: string; version: number }) {
+  return useLoaded(
+    () => api.call('decisions.researchStatus', { decisionId: id }, project),
+    [api, project, id, version],
   );
 }
 
 /** The research state of a decision in its list row: a dot and a word. */
-function ResearchState({ ev }: { ev: Ev }) {
-  if (ev.kind !== 'ready') return <RowMeta>reading</RowMeta>;
-  const v = ev.value;
-  if (v.status === 'ledger' && v.ok) return <StatusBadge status="done">researched</StatusBadge>;
-  if (v.status === 'no-ledger') return <StateBadge word="no ledger" />;
-  return <StatusBadge status="failed">ledger failed</StatusBadge>;
+function ResearchState({ research }: { research: ResearchStatus }) {
+  if (research.kind === 'loading') return <RowMeta>reading</RowMeta>;
+  if (research.kind === 'failed') return <RowMeta>research unknown</RowMeta>;
+  const v = research.value;
+  if (v.state === 'none') return <StateBadge word="no research" />;
+  if (v.state === 'requested') return <StatusBadge status="waiting">requested</StatusBadge>;
+  if (v.state === 'running') return <StatusBadge status="running">researching</StatusBadge>;
+  if (v.state === 'failed') return <StatusBadge status="failed">research failed</StatusBadge>;
+  return v.ok ? (
+    <StatusBadge status="done">researched</StatusBadge>
+  ) : (
+    <StatusBadge status="failed">ledger failed</StatusBadge>
+  );
 }
 
 /** What the ledger says of the research, in one banner. */
@@ -125,7 +143,7 @@ function Banner({ id, ev }: { id: string; ev: Ev }) {
       </ErrorState>
     );
   const v = ev.value;
-  if (v.status === 'no-ledger') return <EmptyState>No evidence ledger is recorded.</EmptyState>;
+  if (v.status === 'no-ledger') return <EmptyState>No research yet.</EmptyState>;
   if (v.status === 'malformed')
     return (
       <ErrorState>
@@ -135,14 +153,21 @@ function Banner({ id, ev }: { id: string; ev: Ev }) {
   const total = v.claims.length;
   if (!v.ok) {
     const bad = v.claims.filter((c) => c.result === 'failed').length;
+    // A failure that names no claim (the ledger as a whole) has no row in the claims table.
+    const whole = v.failures.filter((f) => !v.claims.some((c) => c.id === f.entry));
     return (
-      <p className={styles.banner} data-ledger="failed" role="alert">
-        <StatusBadge status="failed">failed</StatusBadge>
-        <span data-testid={`evidence-result-${id}`}>
-          The ledger failed: {bad} of {total} claims did not hold, so the recommendation is not
-          trusted.
-        </span>
-      </p>
+      <>
+        <p className={styles.banner} data-ledger="failed" role="alert">
+          <StatusBadge status="failed">failed</StatusBadge>
+          <span data-testid={`evidence-result-${id}`}>
+            The ledger failed: {bad} of {total} claims did not hold, so the recommendation is not
+            trusted.
+          </span>
+        </p>
+        {whole.map((f) => (
+          <SafeText key={`${f.entry} ${f.reason}`} text={`${f.entry}: ${f.reason}`} />
+        ))}
+      </>
     );
   }
   const age = ageOf(v.researchedAt);
@@ -205,12 +230,15 @@ function Research({
   recommended,
   reason,
   against,
+  action,
 }: {
   id: string;
   ev: Ev;
   recommended: string | undefined;
   reason: string | null;
   against: string[];
+  /** Shown directly under the banner, as in the mockup. */
+  action?: ReactNode;
 }) {
   const ledger = ev.kind === 'ready' && ev.value.status === 'ledger' ? ev.value : null;
   const assumptions = (ledger?.claims ?? []).filter((c) => c.kind === 'assumption');
@@ -244,6 +272,7 @@ function Research({
   return (
     <>
       <Banner id={id} ev={ev} />
+      {action}
       {items.length > 0 && <KeyValueList aria-label={`Research of ${id}`} items={items} />}
       {ledger && ledger.claims.length > 0 && (
         <ClaimsTable id={id} claims={ledger.claims} failed={!ledger.ok} />
@@ -252,12 +281,135 @@ function Research({
   );
 }
 
-function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
+/** `3 minutes ago`, or an empty string when the time cannot be read. */
+function since(iso: string): string {
+  const age = ageOf(iso);
+  return age ? ` ${age} ago` : '';
+}
+
+/** The button that records a research request, with the line that says what it does. */
+function RequestResearch({
+  api,
+  project,
+  id,
+  label,
+  note,
+  onRequested,
+}: ViewProps & { id: string; label: string; note: string; onRequested: () => void }) {
+  const [pending, setPending] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  async function send() {
+    setPending(true);
+    setRefusal(null);
+    const r = await callWrite(api, 'decisions.requestResearch', { decisionId: id }, project);
+    setPending(false);
+    if (r.ok) onRequested();
+    else setRefusal(r.reason);
+  }
+  return (
+    <>
+      <div className={styles.request}>
+        <Button disabled={pending} onClick={() => void send()}>
+          {label}
+        </Button>
+        <span className={styles.hint}>{note}</span>
+      </div>
+      {refusal && <ErrorState>{refusal}</ErrorState>}
+    </>
+  );
+}
+
+/** The research block in whichever state the decision's research is. */
+function ResearchPanel(
+  props: ViewProps & {
+    id: string;
+    research: ResearchStatus;
+    ev: Ev;
+    recommended: string | undefined;
+    reason: string | null;
+    against: string[];
+    open: boolean;
+    onRequested: () => void;
+  },
+) {
+  const { id, research, ev, open } = props;
+  if (research.kind === 'loading') return <p className={styles.banner}>Reading the research.</p>;
+  const state = research.kind === 'ready' ? research.value : null;
+  const button = (label: string, note: string) =>
+    open && (
+      <RequestResearch
+        api={props.api}
+        project={props.project}
+        id={id}
+        label={label}
+        note={note}
+        onRequested={props.onRequested}
+      />
+    );
+  if (state?.state === 'requested')
+    return (
+      <p className={styles.banner} role="status">
+        Research requested{since(state.requestedAt)}. The planner has not started it yet.
+      </p>
+    );
+  if (state?.state === 'running')
+    return (
+      <LoadingState elapsed={false}>
+        <span>
+          Research running. Started{since(state.startedAt)} by {state.session}; the ledger is
+          checked when it finishes.
+        </span>
+      </LoadingState>
+    );
+  if (state?.state === 'failed')
+    return (
+      <>
+        <ErrorState>
+          <span>
+            <strong>Research failed.</strong> The research agent stopped before writing a ledger:{' '}
+            {state.reason.replace(/\.+$/, '')}.
+          </span>
+        </ErrorState>
+        {button('Run research again', `Starts a new research agent for ${id}.`)}
+      </>
+    );
+  if (state?.state === 'none')
+    return (
+      <>
+        <EmptyState>No research yet.</EmptyState>
+        {button('Request research', `The planner starts a research agent for ${id}.`)}
+      </>
+    );
+  return (
+    <Research
+      id={id}
+      ev={ev}
+      recommended={props.recommended}
+      reason={props.reason}
+      against={props.against}
+      action={
+        state?.state === 'ledger' &&
+        !state.ok &&
+        button('Run research again', 'The new agent sees which claims failed.')
+      }
+    />
+  );
+}
+
+function DecisionDetail({
+  api,
+  project,
+  id,
+  version,
+}: ViewProps & { id: string; version: number }) {
+  // Bumped after a request of this screen, so its state shows before the watcher reports it.
+  const [requests, setRequests] = useState(0);
   const loaded = useLoaded(
     () => api.call('decisions.show', { decisionId: id }, project),
     [api, project, id],
   );
-  const ev = useEvidence({ api, project, id });
+  const ev = useEvidence({ api, project, id, version: version + requests });
+  const research = useResearch({ api, project, id, version: version + requests });
   return (
     <LoadedBody loaded={loaded} what={`decision ${id}`}>
       {(shown) => {
@@ -283,12 +435,17 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
             </p>
             {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} wide />}
             <h3>Research</h3>
-            <Research
+            <ResearchPanel
+              api={api}
+              project={project}
               id={id}
+              research={research}
               ev={ev}
               recommended={shown.recommendedOptionId}
               reason={reason}
               against={counterArguments(shown.decision)}
+              open={status.lifecycle === 'open'}
+              onRequested={() => setRequests((n) => n + 1)}
             />
             <h3>Answer</h3>
             {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? (
@@ -307,6 +464,7 @@ function DecisionDetail({ api, project, id }: ViewProps & { id: string }) {
                 recommendedId={shown.recommendedOptionId}
                 recommendationReason={reason}
                 evidence={ev}
+                research={research}
                 answered={
                   status.lifecycle !== 'open' && str(status.answeredOptionId)
                     ? { optionId: str(status.answeredOptionId)!, at: str(status.answeredAt) }
@@ -329,10 +487,11 @@ function DecisionRow({
   d,
   selected,
   onOpen,
-}: ViewProps & { d: Item; selected: boolean; onOpen: () => void }) {
+  version,
+}: ViewProps & { d: Item; selected: boolean; onOpen: () => void; version: number }) {
   const id = d.metadata.id;
   const isOpen = d.status.lifecycle === 'open';
-  const ev = useEvidence({ api, project, id });
+  const research = useResearch({ api, project, id, version });
   const age = ageOf(openedAt(d));
   return (
     <li data-lifecycle={d.status.lifecycle}>
@@ -347,7 +506,7 @@ function DecisionRow({
         <span className={styles.meta}>
           <StateBadge word={d.status.lifecycle} />
           <span className={styles.mono}>{id}</span>
-          {isOpen && <ResearchState ev={ev} />}
+          {isOpen && <ResearchState research={research} />}
           {age && <RowMeta>{age}</RowMeta>}
         </span>
         <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
@@ -359,6 +518,8 @@ function DecisionRow({
 export function DecisionsView(props: ViewProps) {
   const { api, project } = props;
   const version = useRefreshOn(api, project, ['decisions']);
+  // A research request record lives on the board.
+  const researchVersion = useRefreshOn(api, project, ['decisions', 'board']);
   const [open, setOpen] = useState<string | null>(props.focusId ?? null);
   // An item opened from elsewhere (the palette, the next waiting item) takes focus when the
   // detail first appears; Enter on a row of the list does not.
@@ -406,6 +567,7 @@ export function DecisionsView(props: ViewProps) {
                           d={d}
                           selected={open === d.metadata.id}
                           onOpen={() => setOpen(d.metadata.id)}
+                          version={researchVersion}
                         />
                       ))}
                     </ul>
@@ -422,7 +584,13 @@ export function DecisionsView(props: ViewProps) {
               tabIndex={-1}
             >
               {open ? (
-                <DecisionDetail key={open} api={api} project={project} id={open} />
+                <DecisionDetail
+                  key={open}
+                  api={api}
+                  project={project}
+                  id={open}
+                  version={researchVersion}
+                />
               ) : (
                 <EmptyState>
                   Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.

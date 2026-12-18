@@ -2,7 +2,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { registerProject } from '@ai-sdlc/pipeline-cli/control-registry';
-import { answerDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { answerDecision, requestResearch } from '@ai-sdlc/pipeline-cli/decisions-read';
 import {
   down,
   hold,
@@ -28,6 +28,7 @@ import { now } from './clock.js';
 /** The functions of the seams the write calls reach. The service adds no write of its own. */
 export interface WriteSeam {
   answerDecision: typeof answerDecision;
+  requestResearch: typeof requestResearch;
   writeDeps: typeof writeDeps;
   up: typeof up;
   down: typeof down;
@@ -39,6 +40,7 @@ export interface WriteSeam {
 
 export const defaultSeam: WriteSeam = {
   answerDecision,
+  requestResearch,
   writeDeps,
   up,
   down,
@@ -206,6 +208,23 @@ export const writeHandlers: {
         chosenOptionId: r.chosenOptionId,
         event: r.event as unknown as Record<string, unknown>,
         ...(r.unblocked === undefined ? {} : { unblocked: r.unblocked }),
+      };
+    }),
+
+  'decisions.requestResearch': (p, ctx) =>
+    guarded(() => {
+      const seam = ctx.seam ?? defaultSeam;
+      const r = seam.requestResearch({
+        projectRoot: ctx.projectRoot,
+        decisionId: p.decisionId,
+        by: ctx.operator,
+        ...(p.note === undefined ? {} : { note: p.note }),
+      });
+      if (!r.ok) return refuse(r.reason);
+      return {
+        ok: true as const,
+        decisionId: r.record.decisionId,
+        requestedAt: r.record.requestedAt,
       };
     }),
 

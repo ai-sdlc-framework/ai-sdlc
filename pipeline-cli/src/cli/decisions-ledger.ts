@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join as joinPath } from 'node:path';
 import { appendDecisionEvent } from '../decisions/event-log.js';
 import {
-  DECISION_EVIDENCE_DIR,
+  decisionLedgerRel,
   formatEvidenceRefusal,
   loadAndCheckLedger,
 } from '../decisions/evidence-ledger.js';
@@ -34,10 +34,7 @@ export function attributionRefusal(by: unknown, rationale: unknown): string | nu
   return null;
 }
 
-/** Repo-relative path of a decision's filed evidence ledger (AISDLC-1452). */
-export function decisionLedgerRel(decisionId: string): string {
-  return `${DECISION_EVIDENCE_DIR}/${decisionId}.json`;
-}
+export { decisionLedgerRel };
 
 /**
  * AISDLC-1452 decision gate: the ledger at `ledgerPath` must pass the

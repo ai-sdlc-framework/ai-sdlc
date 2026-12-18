@@ -64,6 +64,7 @@ function stub(projects: ProjectRow[], byProject: Record<string, ReturnType<typeo
       recommendedOptionId: 'a1',
     }),
     'decisions.evidence': (p) => ({ status: 'no-ledger', decisionId: p.decisionId }),
+    'decisions.researchStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
   });
   const snapshot: Snapshot = { status: { kind: 'connecting' }, projects };
   const store = {
@@ -118,7 +119,7 @@ describe('keyboard model', () => {
     expect(active().getAttribute('aria-label')).toContain('DEC-1');
     expect(el.textContent).toContain('Select a decision. j k move, Enter opens.');
     await act(async () => active().click());
-    await vi.waitFor(() => expect(el.textContent).toContain('No evidence ledger is recorded.'));
+    await vi.waitFor(() => expect(el.textContent).toContain('No research yet.'));
     // Enter on a row opens the detail on the right; focus stays in the list.
     expect(active().dataset.pane).not.toBe('detail');
     expect(active().getAttribute('aria-label')).toContain('DEC-1');

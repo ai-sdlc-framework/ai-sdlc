@@ -9,24 +9,29 @@ import type { CallResponse } from '@ai-sdlc/control-contract';
 import styles from './AnswerForm.module.css';
 
 type Evidence = Loaded<CallResponse<'decisions.evidence'>>;
+export type Research = Loaded<CallResponse<'decisions.researchStatus'>>;
 
 export interface AnswerOption {
   id: string;
   description: string;
 }
 
-/** Why no option may be chosen yet, or null when the evidence ledger passed. */
-export function evidenceBlock(ev: Evidence): string | null {
-  if (ev.kind === 'loading') return 'Checking the evidence.';
+const AFTER_PASS = 'You can answer once the research ledger passes.';
+
+/**
+ * Why no option may be chosen yet, or null when the evidence ledger passed and no research is
+ * outstanding (AISDLC-1662). A research state that cannot be read leaves the ledger to decide.
+ */
+export function evidenceBlock(ev: Evidence, research?: Research): string | null {
+  if (ev.kind === 'loading' || research?.kind === 'loading') return 'Checking the evidence.';
+  const state = research?.kind === 'ready' ? research.value.state : null;
+  if (state === 'requested' || state === 'running') return AFTER_PASS;
+  if (state === 'failed') return 'You can answer once research writes a ledger that passes.';
   if (ev.kind === 'failed') return `Could not read the evidence: ${ev.message}`;
   const v = ev.value;
-  if (v.status === 'no-ledger')
-    return 'No evidence ledger is recorded, so no option can be chosen.';
-  if (v.status === 'malformed')
-    return `The evidence ledger is malformed (${v.message}), so no option can be chosen.`;
-  if (v.ok) return null;
-  const why = v.failures.map((f) => `${f.entry}: ${f.reason}`).join('; ');
-  return `The evidence check failed${why ? ` (${why})` : ''}, so no option can be chosen.`;
+  if (v.status === 'no-ledger') return AFTER_PASS;
+  if (v.status === 'ledger' && v.ok) return null;
+  return 'You can answer once a ledger passes.';
 }
 
 /**
@@ -43,6 +48,8 @@ export function AnswerForm(
     /** The reason the decision record carries for its recommendation, when it has one. */
     recommendationReason: string | null;
     evidence: Evidence;
+    /** The research state; a run that is requested, running or failed closes the answer. */
+    research: Research;
     /** The answer the record already holds. */
     answered: { optionId: string; at: string | null } | null;
   },
@@ -81,7 +88,7 @@ export function AnswerForm(
   }
   if (options.length === 0) return <EmptyState>The decision has no options.</EmptyState>;
 
-  const ledgerBlock = evidenceBlock(evidence);
+  const ledgerBlock = evidenceBlock(evidence, props.research);
   const whoBlock =
     ledgerBlock === null && meta.kind !== 'loading' && operator === null
       ? 'The service did not say who you are, so an answer cannot be recorded.'
@@ -143,7 +150,6 @@ export function AnswerForm(
 
   return (
     <section className={styles.form} aria-label={`Answer ${id}`}>
-      {blocked && <Notice role="status">{blocked}</Notice>}
       <ul className={styles.options} aria-label={`Options of ${id}`}>
         {ordered.map((o) => {
           const recommended = o.id === recommendedId;
@@ -203,6 +209,7 @@ export function AnswerForm(
           </div>
         </form>
       )}
+      {blocked && <Notice role="status">{blocked}</Notice>}
       {refusal && <ErrorState>{refusal}</ErrorState>}
       {asking === null && props.recommendedId && (
         <div className={styles.actions}>

@@ -31,6 +31,15 @@ export interface OrientDecision {
   tier?: string;
 }
 
+/** One open research request (AISDLC-1662). */
+export interface OrientResearch {
+  decisionId: string;
+  status: string;
+  requestedAt: string;
+  session?: string;
+  note?: string;
+}
+
 export interface OrientInput {
   status: StatusResult;
   /** One row per open PR (merge refusal text already folded into `reason`). */
@@ -40,6 +49,8 @@ export interface OrientInput {
   /** `N delivered, none reviewed`, or null. */
   digestLine: string | null;
   briefs: BriefProgress[];
+  /** Research requests still open, oldest first. */
+  research?: OrientResearch[];
 }
 
 interface Section {
@@ -155,6 +166,20 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
     ...design.map((d) => `  ${d.id} ${d.lifecycle}: ${clip(d.summary, 100)}`),
   ];
 
+  const research = input.research ?? [];
+  const researchLines =
+    research.length === 0
+      ? []
+      : [
+          `research requests: ${research.length} open; run the decision-rubric research step, mark it with \`cli-decisions research-request running|failed <id>\`, attach the ledger with \`cli-decisions evidence attach <id> <ledger>\``,
+          ...research.map(
+            (r) =>
+              `  ${r.decisionId} ${r.status} since ${r.requestedAt}${r.session ? ` by ${r.session}` : ''}${
+                r.note ? `: ${clip(r.note, 100)}` : ''
+              }`,
+          ),
+        ];
+
   const outstanding = input.briefs.filter(
     (b) => b.error || b.total === 0 || b.done < b.total,
   ).length;
@@ -166,6 +191,15 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
       { name: 'summary', more: 'cli-hierarchy status', lines: summary },
       ...(health.length > 0
         ? [{ name: 'health', more: 'cli-hierarchy status', lines: health }]
+        : []),
+      ...(researchLines.length > 0
+        ? [
+            {
+              name: 'research requests',
+              more: 'cli-decisions list',
+              lines: researchLines,
+            },
+          ]
         : []),
       { name: 'open PRs', more: 'cli-hierarchy status', lines: prLines },
       {

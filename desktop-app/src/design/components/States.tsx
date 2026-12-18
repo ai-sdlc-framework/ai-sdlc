@@ -14,8 +14,12 @@ export const SLOW_AFTER_S = 3;
 export function LoadingState({
   className,
   children,
+  elapsed = true,
   ...rest
-}: HTMLAttributes<HTMLParagraphElement>) {
+}: HTMLAttributes<HTMLParagraphElement> & {
+  /** Off when the text already says how long the work has been going. */
+  elapsed?: boolean;
+}) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
@@ -25,7 +29,7 @@ export function LoadingState({
     <p role="status" className={cx(styles.state, className)} {...rest}>
       <span className={styles.spinner} aria-hidden="true" />
       {children}
-      {seconds >= SLOW_AFTER_S && <span data-testid="elapsed"> {seconds} s</span>}
+      {elapsed && seconds >= SLOW_AFTER_S && <span data-testid="elapsed"> {seconds} s</span>}
     </p>
   );
 }

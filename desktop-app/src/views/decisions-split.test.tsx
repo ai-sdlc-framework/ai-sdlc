@@ -41,6 +41,7 @@ const api = () =>
       options: [{ id: 'opt-a', description: 'first way' }],
       ledgerPath: '/x.json',
     }),
+    'decisions.researchStatus': () => ({ state: 'ledger', decisionId: 'DEC-1', ok: true }),
     'decisions.evidence': () => ({
       status: 'ledger',
       decisionId: 'DEC-1',

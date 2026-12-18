@@ -26,6 +26,7 @@ import {
 } from '@ai-sdlc/pipeline-cli/hierarchy';
 import {
   listDecisionsPage,
+  readResearchState,
   showDecision,
   showDecisionEvidence,
 } from '@ai-sdlc/pipeline-cli/decisions-read';
@@ -110,6 +111,9 @@ const readHandlers: Handlers = {
 
   'decisions.evidence': (p, ctx) =>
     showDecisionEvidence({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
+
+  'decisions.researchStatus': (p, ctx) =>
+    readResearchState({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
 
   'knowledge.query': (p, ctx) => knowledgeQuery(ctx.projectRoot, p),
   'knowledge.related': (p, ctx) => {

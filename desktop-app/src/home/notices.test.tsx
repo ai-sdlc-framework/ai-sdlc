@@ -174,6 +174,7 @@ describe('opening a notice (AC2)', () => {
         options: [],
       }),
       'decisions.evidence': (p) => ({ status: 'no-ledger', decisionId: p.decisionId }),
+      'decisions.researchStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
     });
     const snapshot: Snapshot = {
       status: { kind: 'connecting' },
