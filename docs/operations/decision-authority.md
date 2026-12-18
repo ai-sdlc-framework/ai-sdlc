@@ -77,6 +77,13 @@ node pipeline-cli/bin/cli-decisions.mjs evidence attach DEC-NNNN <ledger> [--dra
 
 It refuses a decision that is missing or not open, a ledger that fails `evidence check`, and an option the decision does not have. It replaces an earlier ledger and says so, records no answer, and changes no lifecycle state. Without `--file` it writes the local copy only. A recommendation recorded by the opening event stands.
 
+**Research requested from the desktop app (AISDLC-1662).** The Decisions screen records a request (one file per decision in `.ai-sdlc/dispatch/research/`); it starts no agent. `cli-hierarchy orient --role planner` lists the open requests. For each one the planner records the run, runs the decision-rubric research step and attaches the ledger with the command above, which clears the request (a `--file` attach is answered once the ledger lands on disk):
+
+```
+node pipeline-cli/bin/cli-decisions.mjs research-request running DEC-NNNN --session <name>
+node pipeline-cli/bin/cli-decisions.mjs research-request failed DEC-NNNN --reason "<why it stopped>"
+```
+
 ### The three evidence gates (AISDLC-1452)
 
 A decision cannot be asked or answered on an unchecked fact. Three gates refuse (they do not warn), and all three run the one checker, `pipeline-cli/attestation-core/evidence-ledger-core.mjs` (dependency-free, so the governance gate runs it with no build). Every refusal names the failing ledger entries and the re-check command, `node pipeline-cli/bin/cli-decisions.mjs evidence check <ledger>`.

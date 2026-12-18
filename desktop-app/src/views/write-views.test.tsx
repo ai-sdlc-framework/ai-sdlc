@@ -120,6 +120,12 @@ function decisionApi(
         claims: [],
         failures: [],
       },
+    'decisions.researchStatus': () => {
+      const ev = opts.evidence as { status?: string; ok?: boolean } | undefined;
+      return ev?.status === 'no-ledger'
+        ? { state: 'none', decisionId: 'DEC-7' }
+        : { state: 'ledger', decisionId: 'DEC-7', ok: ev?.ok ?? true };
+    },
     'decisions.answer':
       opts.answer ??
       ((p) => ({ ok: true, decisionId: p.decisionId, chosenOptionId: p.optionId, event: {} })),
@@ -289,7 +295,8 @@ describe('the answer form (AC7)', () => {
       },
     });
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-7" />);
-    await vi.waitFor(() => expect(text(el)).toContain('The evidence check failed (f2: no quote)'));
+    await vi.waitFor(() => expect(text(el)).toContain('You can answer once a ledger passes.'));
+    expect(text(el)).toContain('f2: no quote');
     const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li > button')];
     expect(options.map((b) => b.getAttribute('data-option'))).toEqual(['opt-a', 'opt-b', 'opt-c']);
     expect(options.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
@@ -305,21 +312,21 @@ describe('the answer form (AC7)', () => {
     expect(evidenceBlock({ kind: 'failed', message: 'boom' })).toBe(
       'Could not read the evidence: boom',
     );
-    expect(
-      evidenceBlock({ kind: 'ready', value: { status: 'no-ledger', decisionId: 'D' } }),
-    ).toMatch(/No evidence ledger is recorded/);
+    expect(evidenceBlock({ kind: 'ready', value: { status: 'no-ledger', decisionId: 'D' } })).toBe(
+      'You can answer once the research ledger passes.',
+    );
     expect(
       evidenceBlock({
         kind: 'ready',
         value: { status: 'malformed', decisionId: 'D', message: 'bad json' },
       }),
-    ).toMatch(/malformed \(bad json\)/);
+    ).toBe('You can answer once a ledger passes.');
     expect(
       evidenceBlock({
         kind: 'ready',
         value: { status: 'ledger', decisionId: 'D', ok: false, claims: [], failures: [] },
       }),
-    ).toBe('The evidence check failed, so no option can be chosen.');
+    ).toBe('You can answer once a ledger passes.');
     expect(
       evidenceBlock({
         kind: 'ready',

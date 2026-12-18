@@ -29,6 +29,7 @@ import {
   showDecision,
   showDecisionEvidence,
 } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { readResearchState } from '@ai-sdlc/pipeline-cli/research-request';
 import {
   knowledgeGet,
   knowledgeQuery,
@@ -110,6 +111,9 @@ const readHandlers: Handlers = {
 
   'decisions.evidence': (p, ctx) =>
     showDecisionEvidence({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
+
+  'decisions.researchStatus': (p, ctx) =>
+    readResearchState({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
 
   'knowledge.query': (p, ctx) => knowledgeQuery(ctx.projectRoot, p),
   'knowledge.related': (p, ctx) => {

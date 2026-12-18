@@ -669,6 +669,8 @@ One budgeted orientation for a role (AISDLC-1546): the planner's `status`, `brie
 cli-hierarchy orient --role planner
 ```
 
+Open research requests (AISDLC-1662, `requested` or `running`) are listed under `research requests:`; see "Research requested from the desktop app" in [`decision-authority.md`](decision-authority.md).
+
 ### `brief-status`
 
 Print each unfinished brief under `<board-dir>/briefs/` with how many of its tasks hold a verdict in

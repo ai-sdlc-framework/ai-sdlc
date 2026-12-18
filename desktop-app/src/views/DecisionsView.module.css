@@ -133,3 +133,16 @@
 .assumption + .assumption {
   margin-top: var(--space-2);
 }
+
+.request {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block: var(--space-2);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

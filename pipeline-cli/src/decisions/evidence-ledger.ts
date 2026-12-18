@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   checkEvidenceLedger as checkCore,
+  DECISION_EVIDENCE_DIR,
   parseEvidenceLedger,
   type EvidenceCheckOptions,
   type EvidenceCheckResult,
@@ -33,6 +34,11 @@ export {
   type EvidenceCheckResult,
   type EvidenceFailure,
 } from '../../attestation-core/evidence-ledger-core.mjs';
+
+/** Repo-relative path of a decision's filed evidence ledger (AISDLC-1452). */
+export function decisionLedgerRel(decisionId: string): string {
+  return `${DECISION_EVIDENCE_DIR}/${decisionId}.json`;
+}
 
 /** Check one ledger. Never throws; every problem is one failure naming its entry. */
 export function checkEvidenceLedger(

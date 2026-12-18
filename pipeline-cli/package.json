@@ -138,6 +138,10 @@
       "types": "./dist/decisions/index.d.ts",
       "import": "./dist/decisions/index.js"
     },
+    "./research-request": {
+      "types": "./dist/decisions/research-request.d.ts",
+      "import": "./dist/decisions/research-request.js"
+    },
     "./decisions-read": {
       "types": "./dist/cli/decisions-read.d.ts",
       "import": "./dist/cli/decisions-read.js"

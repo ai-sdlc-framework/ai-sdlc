@@ -111,6 +111,12 @@ describe('DecisionsView', () => {
       }),
       'decisions.show': () => shown,
       'decisions.evidence': () => ev,
+      'decisions.researchStatus': () => {
+        const e = ev as { status: string; ok?: boolean };
+        return e.status === 'no-ledger'
+          ? { state: 'none', decisionId: 'DEC-2' }
+          : { state: 'ledger', decisionId: 'DEC-2', ok: e.ok === true };
+      },
       ...extra,
     } as never);
 
@@ -225,10 +231,10 @@ describe('DecisionsView', () => {
   it('states a missing ledger', async () => {
     const s = apiWith({ status: 'no-ledger', decisionId: 'DEC-2' });
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);
-    await vi.waitFor(() => expect(text(el)).toContain('No evidence ledger is recorded.'));
+    await vi.waitFor(() => expect(text(el)).toContain('No research yet.'));
     expect(el.querySelector('details')).toBeNull();
     expect(text(el.querySelector('li[data-lifecycle="open"]') as HTMLElement)).toContain(
-      'no ledger',
+      'no research',
     );
   });
 

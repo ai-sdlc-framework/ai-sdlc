@@ -67,6 +67,8 @@ describe('the contract', () => {
         'config.files',
         'decisions.answer',
         'decisions.evidence',
+        'decisions.requestResearch',
+        'decisions.researchStatus',
         'decisions.list',
         'decisions.show',
         'hierarchy.boardCounts',
@@ -119,6 +121,7 @@ describe('the contract', () => {
     expect([...writeCallNames].sort()).toEqual(
       [
         'decisions.answer',
+        'decisions.requestResearch',
         'hierarchy.down',
         'hierarchy.hold',
         'hierarchy.openTerminal',
@@ -145,7 +148,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.7.0');
+    expect(CONTRACT_VERSION).toBe('1.8.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

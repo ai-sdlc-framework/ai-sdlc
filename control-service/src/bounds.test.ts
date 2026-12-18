@@ -300,6 +300,10 @@ const cases: { [N in ReadCallName]: Case<N> } = {
     request: { decisionId: 'DEC-0002' },
     within: (r) => expect(r.status).toBe('no-ledger'),
   },
+  'decisions.researchStatus': {
+    request: { decisionId: 'DEC-0002' },
+    within: (r) => expect(r.state).toBe('none'),
+  },
   'knowledge.query': {
     request: { text: 'gateways', limit: HUGE },
     within: (r) => {

@@ -456,6 +456,34 @@ export const calls = {
     ]),
   },
 
+  /** The research state of one decision (AISDLC-1662): the request record, else the ledger. */
+  'decisions.researchStatus': {
+    request: z.object({ decisionId: nonEmpty }),
+    response: z.discriminatedUnion('state', [
+      z.object({ state: z.literal('none'), decisionId: z.string() }),
+      z.object({
+        state: z.literal('requested'),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        note: z.string().optional(),
+      }),
+      z.object({
+        state: z.literal('running'),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        startedAt: z.string(),
+        session: z.string(),
+      }),
+      z.object({
+        state: z.literal('failed'),
+        decisionId: z.string(),
+        failedAt: z.string(),
+        reason: z.string(),
+      }),
+      z.object({ state: z.literal('ledger'), decisionId: z.string(), ok: z.boolean() }),
+    ]),
+  },
+
   // ./knowledge
   'knowledge.query': {
     request: z.object({
@@ -688,6 +716,18 @@ export const calls = {
         chosenOptionId: z.string(),
         event: z.looseObject({}),
       }),
+      refusal,
+    ]),
+  },
+  /**
+   * Records a request for research on an open decision; a repeat request replaces it. It starts no
+   * agent: the planner picks the request up (AISDLC-1662).
+   */
+  'decisions.requestResearch': {
+    write: true,
+    request: z.object({ decisionId: nonEmpty, note: z.string().max(4000).optional() }),
+    response: z.union([
+      z.object({ ok: z.literal(true), decisionId: z.string(), requestedAt: z.string() }),
       refusal,
     ]),
   },

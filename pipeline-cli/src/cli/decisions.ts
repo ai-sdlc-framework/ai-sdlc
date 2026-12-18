@@ -136,6 +136,7 @@ import {
   loadAndCheckLedger,
 } from '../decisions/evidence-ledger.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
+import type { ResearchWrite } from '../decisions/research-request.js';
 import { createSystemRunner } from '../hierarchy/system-runner.js';
 import type { CommandRunner } from '../hierarchy/types.js';
 import {
@@ -3990,6 +3991,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 storeLedgerLocally(workDir, id, text);
                 // An unformatted local copy would fail format:check (DEC-0526).
                 formatWritten(defaultDeps, repoRoot, workDir, [rel]);
+                // AISDLC-1662: the ledger answers the research request. A ledger written to a task
+                // worktree is not yet where the app reads, so the record stays until it arrives.
+                if (workDir === repoRoot) {
+                  const { clearResearchRecord } = await import('../decisions/research-request.js');
+                  clearResearchRecord({ projectRoot: repoRoot }, id);
+                }
               }
               emitText(
                 `evidence ledger ${replaced ? 'replaced' : 'attached'}: ${id}${filed ? ` (${filed.path})` : ''}`,
@@ -4008,6 +4015,80 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           )
           .demandCommand(1, 'An evidence subcommand is required (check | hash | attach).')
           .strict(),
+    )
+    .command(
+      'research-request',
+      'AISDLC-1662 — the research request of an open decision: request it, or record that a run is running or failed. Attach the ledger with `evidence attach`.',
+      (sub) => {
+        const load = () => import('../decisions/research-request.js');
+        const report = (verb: string, r: ResearchWrite) => {
+          if (!r.ok) fail(`research-request ${verb}: ${r.reason}`);
+          else emitText(`research ${r.record.status}: ${r.record.decisionId}`);
+        };
+        return sub
+          .command(
+            'request <id>',
+            'Ask for research on an open decision; a repeat request replaces the record.',
+            (y) =>
+              y
+                .positional('id', { type: 'string', demandOption: true })
+                .option('note', { type: 'string', describe: 'A line for the research run.' })
+                .option('by', { type: 'string', default: 'operator' }),
+            async (argv) =>
+              report(
+                'request',
+                (await load()).requestResearch({
+                  projectRoot: String(argv['work-dir']),
+                  decisionId: String(argv.id),
+                  by: String(argv.by),
+                  ...(typeof argv.note === 'string' ? { note: argv.note } : {}),
+                }),
+              ),
+          )
+          .command(
+            'running <id>',
+            'Record that a research run started for a requested decision.',
+            (y) =>
+              y.positional('id', { type: 'string', demandOption: true }).option('session', {
+                type: 'string',
+                demandOption: true,
+                describe: 'Who runs the research.',
+              }),
+            async (argv) =>
+              report(
+                'running',
+                (await load()).markResearchRunning({
+                  projectRoot: String(argv['work-dir']),
+                  decisionId: String(argv.id),
+                  session: String(argv.session),
+                }),
+              ),
+          )
+          .command(
+            'failed <id>',
+            'Record that a research run stopped before attaching a ledger.',
+            (y) =>
+              y.positional('id', { type: 'string', demandOption: true }).option('reason', {
+                type: 'string',
+                demandOption: true,
+                describe: 'Why the run stopped.',
+              }),
+            async (argv) =>
+              report(
+                'failed',
+                (await load()).markResearchFailed({
+                  projectRoot: String(argv['work-dir']),
+                  decisionId: String(argv.id),
+                  reason: String(argv.reason),
+                }),
+              ),
+          )
+          .demandCommand(
+            1,
+            'A research-request subcommand is required (request | running | failed).',
+          )
+          .strict();
+      },
     )
     .demandCommand(1, 'A subcommand is required. Run with --help for the list.')
     .strict()
