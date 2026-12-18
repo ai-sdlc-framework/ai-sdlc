@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0526",
+  "draftSha256": "8bea8f2771626d60d5c1570b205c5e64c93efbe64dcaff68c85614e54bae1eb3",
+  "researchedBy": "ai-sdlc-planner (opus)",
+  "researchedAt": "2026-12-18T04:29:26.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "PR #3751 merged to main as 4eb38f779 and reformatted the 13 ledgers",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %s' 4eb38f779; git diff --stat 4eb38f779~1 4eb38f779 | tail -1",
+        "output": "4eb38f779 fix(decisions): prettier-format the 13 evidence ledgers from #3745 (#3751) / 13 files changed, 3611 insertions(+), 3787 deletions(-)",
+        "ranAt": "2026-12-18T04:29:26.000Z"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "on main at 4eb38f779 the evidence folder passes prettier --check",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "npx prettier --check .ai-sdlc/decisions/evidence/",
+        "output": "Checking formatting... All matched files use Prettier code style!",
+        "ranAt": "2026-12-18T04:29:26.000Z"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": ".prettierignore excludes the decision event log but not the evidence folder, so evidence ledgers are format-checked today",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".prettierignore",
+        "line": 18,
+        "quote": ".ai-sdlc/_decisions/events/"
+      }
+    }
+  ]
+}
