@@ -41,9 +41,17 @@ function summaries(projectRoot: string): Array<RfcSummary & { filePath: string }
   });
 }
 
-/** One page of the RFC registry. */
+/** The number of an RFC id; the template (`RFC-NNNN`) has none and sorts last. */
+const rfcNumber = (id: string): number => Number(/\d+/.exec(id)?.[0] ?? -1);
+
+/** One page of the RFC registry: plans with open questions first, then newest first. */
 export function listRfcs(projectRoot: string, page: PageRequest = {}): Page<RfcSummary> {
-  const p = paginate(summaries(projectRoot), page);
+  const sorted = summaries(projectRoot).sort(
+    (a, b) =>
+      Number(b.openQuestions > 0) - Number(a.openQuestions > 0) ||
+      rfcNumber(b.id) - rfcNumber(a.id),
+  );
+  const p = paginate(sorted, page);
   return {
     ...p,
     items: p.items.map(({ filePath: _f, ...s }) => s),

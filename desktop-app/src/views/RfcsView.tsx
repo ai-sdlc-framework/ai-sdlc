@@ -25,6 +25,9 @@ import {
   type ViewProps,
 } from './use-view.js';
 
+/** The most plans one call returns (the read seam's `MAX_PAGE_LIMIT`). */
+export const PLAN_LIMIT = 200;
+
 /** The template is not an RFC. */
 const isTemplate = (id: string, title: string) => /^RFC-NNNN\b/i.test(`${id} ${title}`.trim());
 
@@ -194,23 +197,16 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board']);
   const [open, setOpen] = useState<string | null>(focusId ?? null);
   const paged = usePaged(
-    async (cursor) => {
-      const r = await api.call(
-        'rfcs.list',
-        { offset: offsetOf(cursor), limit: PAGE_SIZE },
-        project,
-      );
-      return {
-        items: r.items.filter((x) => !isTemplate(x.id, x.title)),
-        next: offsetCursor(r.nextOffset),
-        total: r.total,
-      };
+    async () => {
+      const r = await api.call('rfcs.list', { limit: PLAN_LIMIT }, project);
+      const items = r.items.filter((x) => !isTemplate(x.id, x.title));
+      return { items, next: null, total: r.total - (r.items.length - items.length) };
     },
     [api, project],
     version,
   );
   return (
-    <PagedBody paged={paged} what="RFCs" empty="There are no RFCs.">
+    <PagedBody paged={paged} what="RFCs" empty="There are no RFCs." hideFigure>
       {(items) => {
         const current = items.find((r) => r.id === open);
         return (
@@ -219,6 +215,11 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
               <h2>
                 Plans <span>{paged.total ?? items.length}</span>
               </h2>
+              {(paged.total ?? 0) > items.length && (
+                <p role="status">
+                  The list is cut: showing {items.length} of {paged.total} plans.
+                </p>
+              )}
               <List aria-label="RFCs">
                 {items.map((r) => (
                   <ListRow key={r.id} selected={open === r.id}>
