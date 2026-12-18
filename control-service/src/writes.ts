@@ -2,7 +2,8 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { registerProject } from '@ai-sdlc/pipeline-cli/control-registry';
-import { answerDecision, requestResearch } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { answerDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { requestResearch } from '@ai-sdlc/pipeline-cli/research-request';
 import {
   down,
   hold,

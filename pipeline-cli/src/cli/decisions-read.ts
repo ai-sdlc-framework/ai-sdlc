@@ -8,6 +8,3 @@
 
 export * from './decisions.js';
 export * from './decisions-answer.js';
-// AISDLC-1662: the research request of an open decision, served to the control app.
-export { readResearchState, requestResearch } from '../decisions/research-request.js';
-export type { ResearchState } from '../decisions/research-request.js';

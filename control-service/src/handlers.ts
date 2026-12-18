@@ -26,10 +26,10 @@ import {
 } from '@ai-sdlc/pipeline-cli/hierarchy';
 import {
   listDecisionsPage,
-  readResearchState,
   showDecision,
   showDecisionEvidence,
 } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { readResearchState } from '@ai-sdlc/pipeline-cli/research-request';
 import {
   knowledgeGet,
   knowledgeQuery,
