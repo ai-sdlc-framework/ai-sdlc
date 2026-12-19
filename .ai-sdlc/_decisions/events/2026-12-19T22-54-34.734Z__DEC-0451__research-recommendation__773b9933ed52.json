@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-19T22:54:34.734Z","decisionId":"DEC-0451","recommendedOptionId":"drop-requirement","reason":"Runs only inside the manual score-c command; its one state file is a test run, not a drain."}

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "ref": "capabilities-2026-12-16",
-  "draftSha256": "e75c1cdc95e2416e875f4f015cee0b98e755f2ca44502b23f52dac7b139b0af1",
+  "ref": "capabilities-2026-12-19",
+  "draftSha256": "356b314a62ba1cc765e730c18f102857300d79fb7a35763f2378513daecb6c56",
   "researchedBy": "general-purpose (sonnet)",
-  "researchedAt": "2026-12-17T23:14:05.402Z",
+  "researchedAt": "2026-12-19T22:52:30.000Z",
   "entries": [
     {
       "id": "f1",
@@ -30,7 +30,7 @@
     {
       "id": "f3",
       "kind": "fact",
-      "claim": "The required list ends with estimation.class-assignment (eight entries, lines 11-18)",
+      "claim": "The required list ends with estimation.class-assignment",
       "status": "checked",
       "source": {
         "file": ".ai-sdlc/capabilities.yaml",
@@ -41,12 +41,12 @@
     {
       "id": "f4",
       "kind": "fact",
-      "claim": "Commit a612e66ad (AISDLC-644, PR #2541, 2026-11-07, by the operator) added .ai-sdlc/capabilities.yaml",
+      "claim": "Commit a612e66ad (AISDLC-644, PR #2541, 2026-11-07) added .ai-sdlc/capabilities.yaml",
       "status": "checked",
       "source": {
         "command": "git show -s --format='%h %an %ad %s' a612e66ad; git show a612e66ad --stat --format= | grep capabilities.yaml",
         "output": "a612e66ad Dominique Legault Sat Nov 7 22:44:30 2026 -0700 feat(reference): capability-liveness doctor check, required capabilities and Decisions (AISDLC-644) (#2541)\n .ai-sdlc/capabilities.yaml                         |  18 +++",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
@@ -57,24 +57,24 @@
       "source": {
         "command": "node -e \"console.log(Object.keys(require('./.ai-sdlc/artifacts/_capabilities/state.json').capabilities))\"",
         "output": "[ 'hierarchy.board', 'routing.table' ]",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
       "id": "f6",
       "kind": "fact",
-      "claim": "artifacts/_capabilities/state.json at the repo root holds only dor.stage-b, with 670 shadow and 612 degraded outcomes and last outcome shadow",
+      "claim": "artifacts/_capabilities/state.json at the repo root holds only dor.stage-b, with 681 shadow and 612 degraded outcomes and last outcome shadow",
       "status": "checked",
       "source": {
         "command": "node -e \"console.log(JSON.stringify(require('./artifacts/_capabilities/state.json').capabilities))\"",
-        "output": "{\"dor.stage-b\":{\"counts\":{\"live\":0,\"shadow\":670,\"degraded\":612},\"lastOutcome\":\"shadow\",\"lastDegradedAt\":\"2026-11-27T14:35:22.246Z\",\"lastDegradedReason\":\"disabled\",\"lastShadowAt\":\"2026-12-17T16:13:38.069Z\"}}",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "output": "{\"dor.stage-b\":{\"counts\":{\"live\":0,\"shadow\":681,\"degraded\":612},\"lastOutcome\":\"shadow\",\"lastDegradedAt\":\"2026-11-27T14:35:22.246Z\",\"lastDegradedReason\":\"disabled\",\"lastShadowAt\":\"2026-12-18T03:32:15.229Z\"}}",
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
       "id": "f7",
       "kind": "fact",
-      "claim": "The judgment context defaults the artifacts dir to <cwd>/artifacts (or $ARTIFACTS_DIR) and passes it to the capability reporter",
+      "claim": "The judgment context defaults the artifacts dir to <cwd>/artifacts",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/judgment/context.ts",
@@ -96,11 +96,11 @@
     {
       "id": "f8",
       "kind": "fact",
-      "claim": "The dispatch tick passes resolveArtifactsDir(repoRoot) to capability liveness (line 2050 as of 2de9df9cd)",
+      "claim": "The dispatch tick passes resolveArtifactsDir(repoRoot) to capability liveness (first hit; the liveness call site is the one inside runCapabilityLiveness)",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 2050,
+        "line": 1931,
         "quote": "artifactsDir: resolveArtifactsDir(repoRoot),"
       }
     },
@@ -112,7 +112,7 @@
       "source": {
         "file": "pipeline-cli/src/routing/artifacts-dir.ts",
         "line": 5,
-        "quote": "/** Default project artifacts directory: `<projectRoot>/.ai-sdlc/artifacts` (gitignored runtime output). */"
+        "quote": "`<projectRoot>/.ai-sdlc/artifacts`"
       }
     },
     {
@@ -134,18 +134,18 @@
       "source": {
         "file": "orchestrator/src/cli/commands/doctor-checks.ts",
         "line": 2949,
-        "quote": "title: `required capabilities running in shadow: ${shadow.map(cleanText).join(', ')}\\n${table}`,"
+        "quote": "required capabilities running in shadow:"
       }
     },
     {
       "id": "f12",
       "kind": "fact",
-      "claim": "Docs: fail for degraded/never-observed, warn for shadow",
+      "claim": "Docs: fail for degraded or never-observed, warn for shadow",
       "status": "checked",
       "source": {
         "file": "docs/operations/capability-liveness.md",
         "line": 45,
-        "quote": "capability is `degraded` or `never-observed`, `warn` when one is in `shadow`, and `pass`"
+        "quote": "capability is `degraded` or `never-observed`, `warn` when one is in `shadow`"
       }
     },
     {
@@ -156,13 +156,13 @@
       "source": {
         "file": "docs/operations/capability-liveness.md",
         "line": 48,
-        "quote": "runs; AISDLC-1442) files one Decision per degraded or never-observed required capability"
+        "quote": "files one Decision per degraded or never-observed required capability"
       }
     },
     {
       "id": "f13b",
       "kind": "fact",
-      "claim": "The tick skips any status other than degraded or never-observed (so a shadow capability files no Decision)",
+      "claim": "The tick skips any status other than degraded or never-observed (a shadow capability files no Decision)",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/orchestrator/capability-liveness.ts",
@@ -189,7 +189,7 @@
       "source": {
         "file": "docs/operations/capability-liveness.md",
         "line": 63,
-        "quote": "2. **Drop the requirement.** Remove the id from `spec.required` and merge the change to the"
+        "quote": "2. **Drop the requirement.** Remove the id from `spec.required`"
       }
     },
     {
@@ -217,12 +217,12 @@
     {
       "id": "f16",
       "kind": "fact",
-      "claim": "The judgment key is read from TYPESAFE_API_KEY at call time (the variable is present in .env; value not printed)",
+      "claim": "The judgment key is read from TYPESAFE_API_KEY at call time",
       "status": "checked",
       "source": {
         "file": ".ai-sdlc/judgment-config.yaml",
         "line": 3,
-        "quote": "# Kill switch: AI_SDLC_JUDGMENT=off. The key is read from TYPESAFE_API_KEY at call time."
+        "quote": "The key is read from TYPESAFE_API_KEY at call time."
       }
     },
     {
@@ -233,7 +233,7 @@
       "source": {
         "file": "docs/operations/judgment-layer.md",
         "line": 246,
-        "quote": "rate (`jev` declares USD 0.042 per million input tokens; `openai-compatible` uses"
+        "quote": "`jev` declares USD 0.042 per million input tokens"
       }
     },
     {
@@ -250,7 +250,7 @@
     {
       "id": "f18",
       "kind": "fact",
-      "claim": "Auto-triage is called only from cli/capture.ts (and capture-lifecycle)",
+      "claim": "cli-capture calls autoTriageCapture",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/capture.ts",
@@ -261,7 +261,7 @@
     {
       "id": "f19",
       "kind": "fact",
-      "claim": "PR comment classification is called only from cli/capture.ts",
+      "claim": "cli-capture calls classifyPrCommentsBatch",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/capture.ts",
@@ -281,13 +281,24 @@
       }
     },
     {
+      "id": "f20b",
+      "kind": "fact",
+      "claim": "cli-capture-lifecycle (the other caller of autoTriageCapture and autoInferSeverity) is also gated by the emergent capture flag",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/capture-lifecycle.ts",
+        "line": 46,
+        "quote": "emergent capture is not enabled."
+      }
+    },
+    {
       "id": "f21",
       "kind": "fact",
-      "claim": "Stage C runs only from cli-decisions score-c",
+      "claim": "Stage C runs from cli-decisions score-c",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/decisions.ts",
-        "line": 2327,
+        "line": 2018,
         "quote": "'score-c <id>',"
       }
     },
@@ -298,7 +309,7 @@
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/decisions.ts",
-        "line": 2411,
+        "line": 2118,
         "quote": "const signals = await judgeStageBSignals(decision, workDir, runner, {"
       }
     },
@@ -314,14 +325,36 @@
       }
     },
     {
-      "id": "f24",
+      "id": "f23b",
       "kind": "fact",
-      "claim": "The dor-answer-is-new-concern path has no caller outside dor-answer-capture.ts",
+      "claim": "cli-estimate is gated by the AI_SDLC_ESTIMATION_CALIBRATION flag",
       "status": "checked",
       "source": {
-        "command": "grep -rEn --include='*.ts' --include='*.mjs' --include='*.js' --exclude='*.test.*' --exclude-dir=node_modules --exclude-dir=dist 'processDorAnswer|proposeCapturesFromDorAnswer|classifyDorAnswerSegments|commitDorAnswerCaptures' pipeline-cli ai-sdlc-plugin orchestrator/src | grep -v dor/dor-answer-capture.ts | wc -l",
+        "file": "pipeline-cli/src/estimation/feature-flag.ts",
+        "line": 20,
+        "quote": "export const ESTIMATION_FLAG = 'AI_SDLC_ESTIMATION_CALIBRATION' as const;"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The dor-answer-is-new-concern path has no caller outside dor/dor-answer-capture.ts",
+      "status": "checked",
+      "source": {
+        "command": "grep -rEn --include='*.ts' --include='*.mjs' --include='*.js' --exclude='*.test.*' --exclude-dir=node_modules --exclude-dir=dist 'processDorAnswer|proposeCapturesFromDorAnswer|classifyDorAnswerSegments|commitDorAnswerCaptures' pipeline-cli ai-sdlc-plugin orchestrator/src | grep -v dor/dor-answer-capture.ts | wc -l | tr -d ' '",
         "output": "0",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "ranAt": "2026-12-19T22:52:30.000Z"
+      }
+    },
+    {
+      "id": "f24b",
+      "kind": "fact",
+      "claim": "Nothing outside the capture module and the two capture CLIs imports the capture lifecycle tick or cli-capture-lifecycle",
+      "status": "checked",
+      "source": {
+        "command": "grep -rEln --include='*.ts' --include='*.mjs' --include='*.js' --include='*.yml' --exclude='*.test.*' --exclude-dir=node_modules --exclude-dir=dist 'cli-capture-lifecycle|runLifecycleTick' .github ai-sdlc-plugin pipeline-cli/src orchestrator/src | sort",
+        "output": "pipeline-cli/src/capture/capture-lifecycle.ts\npipeline-cli/src/cli/capture-lifecycle.ts",
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
@@ -332,7 +365,7 @@
       "source": {
         "command": "grep -rIn 'cli-estimate\\|cli-capture\\|score-c\\|score-b' .github ai-sdlc-plugin/agents ai-sdlc-plugin/commands ai-sdlc-plugin/skills ai-sdlc-plugin/hooks pipeline-cli/src/steps pipeline-cli/src/hierarchy 2>/dev/null | grep -v node_modules | grep -v test || true",
         "output": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js:103:  'score-c',",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
@@ -342,45 +375,56 @@
       "status": "checked",
       "source": {
         "command": "cat .ai-sdlc/artifacts/_judgment/log-*.jsonl artifacts/_judgment/log-*.jsonl | grep -o '\"judgmentId\":\"[^\"]*\"' | sort | uniq -c",
-        "output": "14 \"judgmentId\":\"decision.reversibility\"\n1255 \"judgmentId\":\"dev.ac-coverage\"\n1105 \"judgmentId\":\"dor.stage-b\"\n   9 \"judgmentId\":\"operator-question.auto-answer\"\n1720 \"judgmentId\":\"review.hunk-risk\"\n1678 \"judgmentId\":\"review.reviewer-set.selection\"\n2493 \"judgmentId\":\"review.routing\"\n1245 \"judgmentId\":\"triage.injection-screen\"",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "output": "14 \"judgmentId\":\"decision.reversibility\"\n1331 \"judgmentId\":\"dev.ac-coverage\"\n1116 \"judgmentId\":\"dor.stage-b\"\n   9 \"judgmentId\":\"operator-question.auto-answer\"\n1827 \"judgmentId\":\"review.hunk-risk\"\n1690 \"judgmentId\":\"review.reviewer-set.selection\"\n2511 \"judgmentId\":\"review.routing\"\n1321 \"judgmentId\":\"triage.injection-screen\"",
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
       "id": "f26b",
       "kind": "fact",
-      "claim": "The stray state file in pipeline-cli/artifacts has decisions.stage-b-signals at 7 live / 43 degraded with every timestamp between 2026-11-03 04:53 and 04:55 UTC (a 20-second window: a test run, not a drain)",
+      "claim": "The stray state file in pipeline-cli/artifacts has decisions.stage-b-signals at 7 live / 43 degraded with timestamps all on 2026-11-03 around 04:54 UTC (a test run, not a drain)",
       "status": "checked",
       "source": {
         "command": "node -e \"const c=require('./pipeline-cli/artifacts/_capabilities/state.json').capabilities['decisions.stage-b-signals'];console.log(JSON.stringify(c))\"",
         "output": "{\"counts\":{\"live\":7,\"shadow\":0,\"degraded\":43},\"lastOutcome\":\"degraded\",\"lastDegradedAt\":\"2026-11-03T04:54:41.526Z\",\"lastDegradedReason\":\"constant\",\"firstLiveAt\":\"2026-11-03T04:54:23.803Z\",\"lastLiveAt\":\"2026-11-03T04:54:41.524Z\"}",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
       "id": "f27",
       "kind": "fact",
-      "claim": "DEC-0447..0454 were opened 2026-11-27 and none has any event after decision-opened",
+      "claim": "DEC-0447..0454 were opened 2026-11-27; apart from DEC-0452 (answered wire-capability 2026-12-17) none has an event after decision-opened; DEC-0525 was opened 2026-12-17T23:23 after that answer",
       "status": "checked",
       "source": {
-        "command": "ls .ai-sdlc/_decisions/events | grep -E 'DEC-04(4[7-9]|5[0-4])'",
-        "output": "2026-11-27T16-32-21.084Z__DEC-0447__decision-opened__e5a4bac2255d.json\n2026-11-27T16-33-20.636Z__DEC-0448__decision-opened__4b0b6dcd01b0.json\n2026-11-27T16-33-45.101Z__DEC-0449__decision-opened__bde96cb4cd53.json\n2026-11-27T16-34-20.403Z__DEC-0450__decision-opened__f6f97c6d63a4.json\n2026-11-27T16-34-47.000Z__DEC-0451__decision-opened__b296f9e36357.json\n2026-11-27T16-34-47.000Z__DEC-0452__decision-opened__0ef8b6ef334d.json\n2026-11-27T16-36-24.350Z__DEC-0453__decision-opened__282998090d18.json\n2026-11-27T16-37-59.471Z__DEC-0454__decision-opened__efa023bcf25b.json",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "command": "ls .ai-sdlc/_decisions/events | grep -E 'DEC-04(4[7-9]|5[0-4])|DEC-0525'",
+        "output": "2026-11-27T16-32-21.084Z__DEC-0447__decision-opened__e5a4bac2255d.json\n2026-11-27T16-33-20.636Z__DEC-0448__decision-opened__4b0b6dcd01b0.json\n2026-11-27T16-33-45.101Z__DEC-0449__decision-opened__bde96cb4cd53.json\n2026-11-27T16-34-20.403Z__DEC-0450__decision-opened__f6f97c6d63a4.json\n2026-11-27T16-34-47.000Z__DEC-0451__decision-opened__b296f9e36357.json\n2026-11-27T16-34-47.000Z__DEC-0452__decision-opened__0ef8b6ef334d.json\n2026-11-27T16-36-24.350Z__DEC-0453__decision-opened__282998090d18.json\n2026-11-27T16-37-59.471Z__DEC-0454__decision-opened__efa023bcf25b.json\n2026-12-17T23-14-45.390Z__DEC-0452__operator-answered__984005562353.json\n2026-12-17T23-23-38.168Z__DEC-0525__decision-opened__4848ad619dab.json",
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
       "id": "f27b",
       "kind": "fact",
-      "claim": "All eight decisions are still lifecycle open",
+      "claim": "The eight decisions in this question (0447-0451, 0453, 0454, 0525) are all lifecycle open",
       "status": "checked",
       "source": {
-        "command": "for i in 47 48 49 50 51 52 53 54; do node pipeline-cli/bin/cli-decisions.mjs show DEC-04$i | grep -m1 lifecycle; done | sort | uniq -c",
+        "command": "for i in 0447 0448 0449 0450 0451 0453 0454 0525; do node pipeline-cli/bin/cli-decisions.mjs show DEC-$i | grep -m1 lifecycle; done | sort | uniq -c",
         "output": "8   lifecycle:   open",
-        "ranAt": "2026-12-17T23:14:05.402Z"
+        "ranAt": "2026-12-19T22:52:30.000Z"
       }
     },
     {
       "id": "f28",
+      "kind": "fact",
+      "claim": "The tick files at most once per UTC day per capability",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/capability-liveness.md",
+        "line": 49,
+        "quote": "at most once per UTC day"
+      }
+    },
+    {
+      "id": "f29",
       "kind": "fact",
       "claim": "Runtime gitignore lists artifacts/_capabilities/ as written by dor/composite.ts",
       "status": "checked",
@@ -453,10 +497,24 @@
     {
       "id": "a1",
       "kind": "assumption",
-      "claim": "None of the seven capabilities runs in normal operation of the autonomous loop",
+      "claim": "None of the seven capabilities (all but dor.stage-b) runs in normal operation of the autonomous loop",
       "status": "checked",
-      "restsOn": ["f18", "f19", "f21", "f22", "f23", "f24", "f25", "f26", "f26b"],
-      "falsifiedBy": "Any of the seven judgmentIds (capture.*, dor.answer-segment, decision.recommendation, decision.stage-b-signals, estimate.class) appearing in a judgment log during a drain, or an operator or agent routinely running cli-capture, cli-decisions score-c or cli-estimate (invocation by hand or from an unlisted wrapper would not show in the grep)"
+      "restsOn": [
+        "f18",
+        "f19",
+        "f20",
+        "f20b",
+        "f21",
+        "f22",
+        "f23",
+        "f23b",
+        "f24",
+        "f24b",
+        "f25",
+        "f26",
+        "f26b"
+      ],
+      "falsifiedBy": "Any of the seven judgmentIds (capture.*, dor.answer-segment, decision.recommendation, decision.stage-b-signals, estimate.class) appearing in a judgment log during a drain, or an operator or agent routinely running cli-capture, cli-capture-lifecycle, cli-decisions score-c or cli-estimate (invocation by hand or from an unlisted wrapper would not show in the grep)"
     },
     {
       "id": "a2",
@@ -464,7 +522,7 @@
       "claim": "Fixing the judgment-context folder lets dor.stage-b report to .ai-sdlc/artifacts, after which the doctor shows warn (shadow) and the tick files nothing",
       "status": "checked",
       "restsOn": ["f6", "f7", "f10", "f11", "f13b", "f13c", "f15"],
-      "falsifiedBy": "The fix lands but the last outcome is degraded (for example the judgment is disabled) and so the doctor still fails and the tick still files; or ARTIFACTS_DIR is set differently in the tick session than in the judgment runner"
+      "falsifiedBy": "The fix lands but the last outcome is degraded (for example the judgment is disabled) so the doctor still fails and the tick still files; or ARTIFACTS_DIR is set differently in the tick session than in the judgment runner"
     }
   ]
 }
