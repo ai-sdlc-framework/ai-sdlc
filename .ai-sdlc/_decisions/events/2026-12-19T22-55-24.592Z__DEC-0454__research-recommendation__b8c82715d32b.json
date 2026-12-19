@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-19T22:55:24.592Z","decisionId":"DEC-0454","recommendedOptionId":"drop-requirement","reason":"Nothing outside its own module calls it, so no wiring can make it report."}
