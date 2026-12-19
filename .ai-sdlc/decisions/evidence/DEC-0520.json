@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "ref": "DEC-0520",
-  "draftSha256": "f0ecd6099b8b2ee9b1c93065debed896d23f8c3eda280bce45690bf406ea4026",
+  "draftSha256": "b8f224a420050a290f77f9db99606900297b77f5033493e054458f38531af1ee",
   "researchedBy": "general-purpose (sonnet)",
-  "researchedAt": "2026-12-16T19:30:00.000Z",
+  "researchedAt": "2026-12-19T22:52:00.000Z",
   "entries": [
     {
       "id": "f1",
@@ -95,12 +95,12 @@
     },
     {
       "id": "f9",
-      "claim": "cli-hierarchy resume --budget calls overrideBudget (moved from hierarchy.ts:1536)",
+      "claim": "cli-hierarchy resume --budget calls overrideBudget",
       "kind": "fact",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 1583,
+        "line": 1390,
         "quote": "overrideBudget(deps.boardDir, by, deps.now().toISOString());"
       }
     },
@@ -145,18 +145,18 @@
       "source": {
         "command": "python3 -c \"print(0.1*7*24)\"",
         "output": "16.8",
-        "ranAt": "2026-12-16T19:30:00.000Z"
+        "ranAt": "2026-12-19T22:52:00.000Z"
       }
     },
     {
       "id": "f14",
-      "claim": "First pacer hold of the window began 19:33:03Z with 3% used vs line 0.3% (margin 2)",
+      "claim": "First pacer hold began 19:33:03Z with 3% used vs line 0.3% (margin 2); the 5-hour window was also over its margin then",
       "kind": "fact",
       "status": "checked",
       "source": {
         "file": ".ai-sdlc/dispatch/hold-events.jsonl",
         "line": 1075,
-        "quote": "budget: sevenDay 3% is 2.7 points above the line 0.3% (margin 2)"
+        "quote": "sevenDay 3% is 2.7 points above the line 0.3% (margin 2); fiveHour 22% is 11 points above the line 11% (margin 10)"
       }
     },
     {
@@ -244,18 +244,18 @@
       "source": {
         "command": "python3 -c \"print(round((21+41/60-19)/168*100,2))\"",
         "output": "1.6",
-        "ranAt": "2026-12-16T19:30:00.000Z"
+        "ranAt": "2026-12-19T22:52:00.000Z"
       }
     },
     {
       "id": "f25",
-      "claim": "Current budget state: 7d 22% vs line 18.6%, override active; next reset 2026-12-22T19:00Z",
+      "claim": "Current budget state (2026-12-19): 7d 77% vs line 59.4%, override still active; next reset 2026-12-22T19:00Z",
       "kind": "fact",
       "status": "checked",
       "source": {
         "command": "node pipeline-cli/bin/cli-hierarchy.mjs orient --role planner --board-dir .ai-sdlc/dispatch | grep BUDGET",
-        "output": "BUDGET 7d 22% (line 18.6%, ahead 3.4 points); 5h 5% (line 16.9%, behind 11.9 points), projected 100% at 2026-12-23T02:29:49.948Z (resets 2026-12-22T19:00:00+00:00) [override active]; FLOOR none",
-        "ranAt": "2026-12-16T19:30:00.000Z"
+        "output": "BUDGET 7d 77% (line 59.4%, ahead 17.6 points); 5h 9% (line 70.4%, behind 61.4 points), projected 100% at 2026-12-23T18:44:20.745Z (resets 2026-12-22T19:00:00+00:00) [override active]; FLOOR none",
+        "ranAt": "2026-12-19T22:52:00.000Z"
       }
     },
     {
@@ -266,7 +266,7 @@
       "source": {
         "command": "python3 -c \"print(10+2)\"",
         "output": "12",
-        "ranAt": "2026-12-16T19:30:00.000Z"
+        "ranAt": "2026-12-19T22:52:00.000Z"
       }
     },
     {
