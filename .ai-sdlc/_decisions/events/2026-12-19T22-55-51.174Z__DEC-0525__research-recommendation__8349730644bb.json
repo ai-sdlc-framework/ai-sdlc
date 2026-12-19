@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-19T22:55:51.174Z","decisionId":"DEC-0525","recommendedOptionId":"wire-capability","reason":"It already runs (681 shadow outcomes) but writes to <cwd>/artifacts; fixing that folder makes it report where the doctor looks."}
