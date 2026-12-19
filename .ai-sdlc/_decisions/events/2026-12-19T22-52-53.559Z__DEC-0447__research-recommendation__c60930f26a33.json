@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-19T22:52:53.559Z","decisionId":"DEC-0447","recommendedOptionId":"drop-requirement","reason":"Runs only from flag-gated cli-capture commands that are not part of the loop, so it can never report live."}
