@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-19T22:54:10.156Z","decisionId":"DEC-0450","recommendedOptionId":"drop-requirement","reason":"Called only from cli-capture, a manual flag-gated command, so it can never report live."}
