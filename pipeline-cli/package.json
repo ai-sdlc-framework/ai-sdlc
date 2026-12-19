@@ -142,6 +142,10 @@
       "types": "./dist/decisions/research-request.d.ts",
       "import": "./dist/decisions/research-request.js"
     },
+    "./planner-notify": {
+      "types": "./dist/hierarchy/planner-notify.d.ts",
+      "import": "./dist/hierarchy/planner-notify.js"
+    },
     "./decisions-read": {
       "types": "./dist/cli/decisions-read.d.ts",
       "import": "./dist/cli/decisions-read.js"

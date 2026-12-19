@@ -35,6 +35,7 @@ import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
 import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
 import { addProject, operatorIdentity } from './writes.js';
+import { createResearchNotifier, type ResearchNotifierOptions } from './research-notify.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
 import { startWatcher, type Watcher } from './watcher.js';
 import { isViewFile } from './view-files.js';
@@ -77,6 +78,8 @@ export interface ControlServiceOptions {
   tmuxSocket?: HandlerContext['tmuxSocket'];
   /** Replaces the pseudo-terminal library, the limits or the environment of the terminals (tests). */
   terminal?: TerminalOptions;
+  /** Replaces the window, the socket write or the log of the research notice (tests). */
+  researchNotify?: ResearchNotifierOptions;
 }
 
 export interface ServedProject {
@@ -134,6 +137,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const token = generateToken();
   const version = serviceVersion();
   const operator = opts.operator ?? operatorIdentity();
+  const researchNotifier = createResearchNotifier(opts.researchNotify);
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   let boundPort = 0;
   let closing = false;
@@ -210,6 +214,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         launch: opts.launch,
         platform: opts.platform,
         tmuxSocket: opts.tmuxSocket,
+        researchNotifier,
       };
       if (!p.watcher) p.watcher = watchProject(p);
     }
@@ -470,6 +475,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     close: async () => {
       closing = true;
       removeServiceState(stateFile);
+      researchNotifier.flush();
       for (const p of served.values()) p.watcher?.close();
       for (const ws of wss.clients) {
         terminals.release(ws);

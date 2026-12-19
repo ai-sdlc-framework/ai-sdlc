@@ -15,6 +15,8 @@ import { sendToRoster, type SocketSender } from './send.js';
 import { sessionSocketAddress } from './send-resolve.js';
 import type { CommandRunner } from './types.js';
 
+export { createSocketSender, type SocketSender } from './send.js';
+
 /**
  * True when the composer line of a captured pane holds typed text. The composer is the last prompt
  * line (`❯ ...`, optionally inside a box border); a bare prompt is empty.

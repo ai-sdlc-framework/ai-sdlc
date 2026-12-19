@@ -317,6 +317,9 @@ function since(iso: string): string {
   return age ? ` ${age} ago` : '';
 }
 
+/** A request went through; `unreached` is its time when the planner was not told of it. */
+type Requested = (unreached: string | null) => void;
+
 /** The button that records a research request, with the line that says what it does. */
 function RequestResearch({
   api,
@@ -325,7 +328,7 @@ function RequestResearch({
   label,
   note,
   onRequested,
-}: ViewProps & { id: string; label: string; note: string; onRequested: () => void }) {
+}: ViewProps & { id: string; label: string; note: string; onRequested: Requested }) {
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   async function send() {
@@ -333,7 +336,7 @@ function RequestResearch({
     setRefusal(null);
     const r = await callWrite(api, 'decisions.requestResearch', { decisionId: id }, project);
     setPending(false);
-    if (r.ok) onRequested();
+    if (r.ok) onRequested(r.value.plannerReached === false ? r.value.requestedAt : null);
     else setRefusal(r.reason);
   }
   return (
@@ -359,7 +362,8 @@ function ResearchPanel(
     reason: string | null;
     against: string[];
     open: boolean;
-    onRequested: () => void;
+    unreached: string | null;
+    onRequested: Requested;
   },
 ) {
   const { id, research, ev, open } = props;
@@ -379,7 +383,9 @@ function ResearchPanel(
   if (state?.state === 'requested')
     return (
       <p className={styles.banner} role="status">
-        Research requested{since(state.requestedAt)}. The planner has not started it yet.
+        {state.requestedAt === props.unreached
+          ? 'Research requested. The planner is not running; it will see this when it starts.'
+          : `Research requested${since(state.requestedAt)}. The planner has not started it yet.`}
       </p>
     );
   if (state?.state === 'running')
@@ -434,6 +440,7 @@ function DecisionDetail({
 }: ViewProps & { id: string; version: number }) {
   // Bumped after a request of this screen, so its state shows before the watcher reports it.
   const [requests, setRequests] = useState(0);
+  const [unreached, setUnreached] = useState<string | null>(null);
   const loaded = useLoaded(
     () => api.call('decisions.show', { decisionId: id }, project),
     [api, project, id],
@@ -476,7 +483,11 @@ function DecisionDetail({
               reason={reason}
               against={counterArguments(shown.decision)}
               open={status.lifecycle === 'open'}
-              onRequested={() => setRequests((n) => n + 1)}
+              unreached={unreached}
+              onRequested={(at) => {
+                setUnreached(at);
+                setRequests((n) => n + 1);
+              }}
             />
             <h3>Answer</h3>
             {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? (

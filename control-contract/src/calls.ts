@@ -734,13 +734,19 @@ export const calls = {
   },
   /**
    * Records a request for research on an open decision; a repeat request replaces it. It starts no
-   * agent: the planner picks the request up (AISDLC-1662).
+   * agent: the planner picks the request up (AISDLC-1662). The service tells the running planner;
+   * `plannerReached` is false when it could not (AISDLC-1665).
    */
   'decisions.requestResearch': {
     write: true,
     request: z.object({ decisionId: nonEmpty, note: z.string().max(4000).optional() }),
     response: z.union([
-      z.object({ ok: z.literal(true), decisionId: z.string(), requestedAt: z.string() }),
+      z.object({
+        ok: z.literal(true),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        plannerReached: z.boolean().optional(),
+      }),
       refusal,
     ]),
   },

@@ -2,7 +2,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { registerProject } from '@ai-sdlc/pipeline-cli/control-registry';
-import { answerDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
+import { answerDecision, showDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
 import { requestResearch } from '@ai-sdlc/pipeline-cli/research-request';
 import {
   down,
@@ -25,6 +25,7 @@ import {
   type Launch,
 } from './launch.js';
 import { now } from './clock.js';
+import type { ResearchNotifier } from './research-notify.js';
 
 /** The functions of the seams the write calls reach. The service adds no write of its own. */
 export interface WriteSeam {
@@ -68,6 +69,8 @@ export interface WriteContext {
   registered?: (root: string) => { id: string; root: string; available: boolean } | undefined;
   /** Replaces the socket the Terminal app attaches through; null is the default server, undefined detects it (tests). */
   tmuxSocket?: string | null;
+  /** Tells the planner about a research request (the service). */
+  researchNotifier?: ResearchNotifier;
 }
 
 /** The write calls that act on one project's state or launch a program; the terminal calls belong to a connection. */
@@ -120,6 +123,17 @@ export function findEntry<T>(
     cursor = p.cursor;
   }
   return undefined;
+}
+
+/** The summary of a decision; empty when it cannot be read, which never fails a request. */
+function decisionTitle(projectRoot: string, decisionId: string): string {
+  try {
+    const shown = showDecision({ projectRoot, decisionId });
+    const spec = shown.found ? (shown.decision.spec as { summary?: unknown }) : undefined;
+    return typeof spec?.summary === 'string' ? spec.summary : '';
+  } catch {
+    return '';
+  }
 }
 
 async function launchCommand(ctx: WriteContext, cmd: Command): Promise<{ ok: true } | Refusal> {
@@ -213,7 +227,7 @@ export const writeHandlers: {
     }),
 
   'decisions.requestResearch': (p, ctx) =>
-    guarded(() => {
+    guarded(async () => {
       const seam = ctx.seam ?? defaultSeam;
       const r = seam.requestResearch({
         projectRoot: ctx.projectRoot,
@@ -222,10 +236,24 @@ export const writeHandlers: {
         ...(p.note === undefined ? {} : { note: p.note }),
       });
       if (!r.ok) return refuse(r.reason);
+      // The record is written; telling the planner can only change `plannerReached`.
+      let plannerReached = false;
+      try {
+        const { boardDir } = seam.writeDeps({ projectRoot: ctx.projectRoot }, ctx.run);
+        plannerReached =
+          (await ctx.researchNotifier?.notify(
+            boardDir,
+            r.record.decisionId,
+            decisionTitle(ctx.projectRoot, r.record.decisionId),
+          )) ?? false;
+      } catch {
+        /* the request stands; orient lists it */
+      }
       return {
         ok: true as const,
         decisionId: r.record.decisionId,
         requestedAt: r.record.requestedAt,
+        plannerReached,
       };
     }),
 
