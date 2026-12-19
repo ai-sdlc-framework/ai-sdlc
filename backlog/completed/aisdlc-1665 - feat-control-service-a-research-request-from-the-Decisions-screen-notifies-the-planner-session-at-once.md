@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1665
 title: 'feat(control-service): a research request from the Decisions screen notifies the planner session at once instead of waiting for its next orient'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-19'
 labels:
