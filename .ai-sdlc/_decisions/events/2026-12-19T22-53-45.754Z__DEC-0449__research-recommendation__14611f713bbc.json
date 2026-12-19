@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-19T22:53:45.754Z","decisionId":"DEC-0449","recommendedOptionId":"drop-requirement","reason":"Stage C runs only from the manual cli-decisions score-c command, so it can never report live."}
