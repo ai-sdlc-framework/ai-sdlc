@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-19T23:22:34.326Z","decisionId":"DEC-0528","reason":"Expected: PR #3715 (AISDLC-1650) waits by design for AISDLC-1651, whose wrong queue dependency was corrected on 2026-12-19; 1650 rebases and resumes after 1651 lands. The late-PR alarm re-opens on its own if the PR is still late then.","by":"ai-sdlc-planner"}
