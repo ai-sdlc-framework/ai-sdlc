@@ -298,7 +298,7 @@
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/decisions.ts",
-        "line": 2018,
+        "line": 2049,
         "quote": "'score-c <id>',"
       }
     },
@@ -309,7 +309,7 @@
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/decisions.ts",
-        "line": 2118,
+        "line": 2149,
         "quote": "const signals = await judgeStageBSignals(decision, workDir, runner, {"
       }
     },
@@ -524,5 +524,6 @@
       "restsOn": ["f6", "f7", "f10", "f11", "f13b", "f13c", "f15"],
       "falsifiedBy": "The fix lands but the last outcome is degraded (for example the judgment is disabled) so the doctor still fails and the tick still files; or ARTIFACTS_DIR is set differently in the tick session than in the judgment runner"
     }
-  ]
+  ],
+  "draft": "DEC-0447, 0448, 0449, 0450, 0451, 0453, 0454 and 0525: eight required capabilities show as never-observed, so each has an open decision; wire the capability or drop the requirement?\n\nPick per decision: drop-requirement for DEC-0447 (classifier.capture-triage), DEC-0448 (classifier.capture-severity), DEC-0449 (decisions.stage-c-recommendation), DEC-0450 (classifier.pr-comment-is-capture), DEC-0451 (decisions.stage-b-signals), DEC-0453 (estimation.class-assignment) and DEC-0454 (classifier.dor-answer-is-new-concern); wire-capability for DEC-0525 (dor.stage-b), by fixing a reporting folder bug. The recommendation differs by capability on purpose. All eight ids sit in .ai-sdlc/capabilities.yaml, added together by AISDLC-644 (PR #2541, 2026-11-07). DEC-0447 to DEC-0454 were opened 2026-11-27 and have had no event since. DEC-0525 is a repeat of DEC-0452: the planner answered DEC-0452 wire-capability on 2026-12-17, so the tick opened a fresh decision for the same id nine minutes later. The doctor and the dispatch tick read .ai-sdlc/artifacts/_capabilities/state.json, which holds only hierarchy.board and routing.table. dor.stage-b does run: the judgment context writes its reports to artifacts/ under the working directory (the default in pipeline-cli/src/judgment/context.ts), and the state file at the repository root shows 681 shadow and 612 degraded outcomes with the last outcome shadow. That folder bug is still on main, so wiring dor.stage-b means moving where it reports; the doctor then shows a warning for shadow and the tick files nothing, since it files only degraded or never-observed. The other seven run only from commands that nobody runs in the autonomous loop (cli-capture and cli-capture-lifecycle, both behind the AI_SDLC_EMERGENT_CAPTURE flag; cli-decisions score-c; cli-estimate), or from DoR-answer code that nothing calls at all, so they can never report live however they are configured. Requiring them only keeps seven decisions open for good. Cost of dropping: the doctor stops covering those seven; if one joins the loop later, its id has to be added back. Check: the assumption that none of the seven runs in normal operation rests on their call sites being manual commands; it is falsified if any of them appears in the judgment logs during a drain, in which case that one stays required. A stray state file in pipeline-cli/artifacts shows decisions.stage-b-signals with 7 live and 43 degraded outcomes, but every entry falls in one 20-second window on 2026-11-03, which looks like a test run and not a drain. Dropping a required check loosens a monitoring control the operator's commit added, so the drop is the operator's call.\n\n1. Requirement. AISDLC-644 declared all eight required so a silent fallback would be seen. That reason holds for a capability in the loop; for one that never runs there is nothing to see.\n2. Problem. Eight open decisions; seven have no path to closing, and the axis is monitoring coverage against permanent noise in the operator's decision list.\n3. Evidence: ledger in this folder.\n4. Options. Drop seven and fix the folder bug for dor.stage-b; wire all eight (promote each from shadow to enforce on the jev backend, which declares USD 0.042 per million input tokens, key from TYPESAFE_API_KEY, and the seven still never run); keep all eight open as they are. Reject-all: change the check so a capability whose code path never ran is reported as not exercised instead of never-observed; that keeps coverage without the noise, but it is a framework change for adopters and larger than these decisions.\n5. Counter-argument: the strongest case against dropping is that the capture and classifier capabilities exist to run, and dropping their requirement hides that the capture flow is unused. It survives because the requirement does not make them run; whether to put capture into the loop is a separate decision with its own cost. Silent failure: the folder fix lands but dor.stage-b stays in shadow, which the doctor marks warn and does not file; the doctor table shows it.\n6. Domain review: none owns this area beyond the operator.\n"
 }

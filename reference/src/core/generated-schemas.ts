@@ -2167,6 +2167,11 @@ export const decisionEvidenceLedgerV1Schema = {
         'sha256 of the exact draft the research subagent was given, after the shared normalization (`cli-decisions evidence hash <draft-file>`).',
       pattern: '^[0-9a-f]{64}$',
     },
+    draft: {
+      type: 'string',
+      description:
+        'The draft itself, stored when the ledger is filed with `--draft` so the operator can read it (AISDLC-1664). It must hash to draftSha256.',
+    },
     researchedBy: {
       type: 'string',
       minLength: 1,

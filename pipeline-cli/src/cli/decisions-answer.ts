@@ -46,6 +46,8 @@ import {
   checkPassingLedger,
   storeLedgerLocally,
   appendLocally,
+  readDraft,
+  ledgerWithDraft,
 } from './decisions-ledger.js';
 
 /**
@@ -94,6 +96,8 @@ export interface AnswerDecisionInput {
   rationale?: string;
   /** Path of a passing evidence ledger; without it the recorded ledger is used. */
   evidence?: string;
+  /** AISDLC-1664: path of the draft the ledger covers; stored in the ledger. */
+  draft?: string;
   /** Root the event is written under; defaults to `projectRoot`. */
   writeRoot?: string;
   /** Accept a decision that has no local record (the `--file` path validates on origin/main). */
@@ -227,6 +231,15 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     ledgerText = supplied
       ? checkPassingLedger(`answer ${id}`, String(input.evidence), input.projectRoot)
       : checkRecordedLedger(`answer ${id}`, id, [workDir, input.projectRoot], input.projectRoot);
+    if (input.draft !== undefined) {
+      const what = `answer ${id}`;
+      ledgerText = ledgerWithDraft(
+        what,
+        ledgerText,
+        readDraft(what, input.draft),
+        input.projectRoot,
+      );
+    }
   } catch (e) {
     if (e instanceof AnswerRefused) return refuse(e.message);
     throw e;
@@ -239,7 +252,8 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     ...(recordedBy !== undefined ? { recordedBy } : {}),
     ...(delegated !== undefined ? { operatorPrompt: delegated } : {}),
   });
-  const ledgerFiles = supplied ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
+  const storeLedger = supplied || input.draft !== undefined;
+  const ledgerFiles = storeLedger ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
   let recorded: { path: string; filed: boolean; noPrBranch?: string };
   try {
     if (input.record) {
@@ -247,7 +261,7 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     } else {
       const path = appendLocally([event], workDir);
       persistDecisionLog({ workDir });
-      if (supplied) storeLedgerLocally(workDir, id, ledgerText);
+      if (storeLedger) storeLedgerLocally(workDir, id, ledgerText);
       recorded = { path, filed: false };
     }
   } catch (e) {

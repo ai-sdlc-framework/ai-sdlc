@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1664
 title: 'feat(decisions): store the rubric draft with the evidence ledger and show the rubric sections (requirement, problem, cost, options with reject-all, counter-argument) on the Decisions screen'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-19'
 labels:

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -161,11 +162,24 @@ describe('decisions.evidence (AC1)', () => {
     expect(await client.call('decisions.evidence', { decisionId: 'DEC-0002' })).toEqual({
       status: 'no-ledger',
       decisionId: 'DEC-0002',
+      draft: null,
     });
     expect(await client.call('decisions.evidence', { decisionId: '../../etc/passwd' })).toEqual({
       status: 'no-ledger',
       decisionId: '../../etc/passwd',
+      draft: null,
     });
+  });
+
+  it('returns the stored draft of a decision, and null for one without (AISDLC-1664)', async () => {
+    const draft = 'What to pick.\n';
+    const draftSha256 = createHash('sha256').update('What to pick.').digest('hex');
+    putLedger('DEC-0006', JSON.stringify(ledger({ draft, draftSha256 })));
+    putLedger('DEC-0007', JSON.stringify(ledger()));
+    const read = async (decisionId: string) =>
+      (await client.call('decisions.evidence', { decisionId })).draft;
+    expect(await read('DEC-0006')).toBe(draft);
+    expect(await read('DEC-0007')).toBeNull();
   });
 
   it('returns a typed error naming the decision for a malformed ledger', async () => {

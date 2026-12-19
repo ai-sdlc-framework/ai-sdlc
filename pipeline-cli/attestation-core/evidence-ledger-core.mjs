@@ -156,6 +156,13 @@ export function checkEvidenceLedger(ledger, opts) {
       );
     }
   }
+  // AISDLC-1664: a draft stored in the ledger is the one the research covered.
+  if (
+    ledger.draft !== undefined &&
+    (typeof ledger.draft !== 'string' || draftSha256(ledger.draft) !== ledger.draftSha256)
+  ) {
+    fail('ledger', 'the stored draft does not match draftSha256');
+  }
   if (!nonEmpty(ledger.researchedBy)) fail('ledger', 'researchedBy is missing');
   if (!isDate(ledger.researchedAt)) fail('ledger', 'researchedAt must be an ISO date-time');
 

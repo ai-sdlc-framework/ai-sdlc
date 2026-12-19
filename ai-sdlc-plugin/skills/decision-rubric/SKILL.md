@@ -111,6 +111,8 @@ Rules for the research:
 
 A passing ledger is reused when the decision is filed: it is stored as `.ai-sdlc/decisions/evidence/DEC-NNNN.json` (see `docs/operations/decision-authority.md`).
 
+**The draft is stored and shown.** Pass `--draft <draft.md>` whenever the ledger is filed or attached: the text is stored in the ledger, and the operator reads it as "What this is about" on the Decisions screen. Write it for the operator to read, not as notes to yourself: say what a thing is before using its id, and start each step on its own line with its name (`1. Requirement.`, `2. Problem.`, ...) so the screen shows it as a labelled row.
+
 ### 4. Three to four options
 
 A table with option, pros, cons and verdict (or the axis that matters: cost, complexity, rigor). Each option is genuinely different; two flavors of one answer hide the real decision. Include the author's lean, at least one real alternative, and deletion (step 1) where it applies.

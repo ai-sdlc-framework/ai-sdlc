@@ -324,13 +324,27 @@ describe('the answer form (AC7)', () => {
     expect(
       evidenceBlock({
         kind: 'ready',
-        value: { status: 'ledger', decisionId: 'D', ok: false, claims: [], failures: [] },
+        value: {
+          status: 'ledger',
+          decisionId: 'D',
+          ok: false,
+          claims: [],
+          failures: [],
+          draft: null,
+        },
       }),
     ).toBe('You can answer once a ledger passes.');
     expect(
       evidenceBlock({
         kind: 'ready',
-        value: { status: 'ledger', decisionId: 'D', ok: true, claims: [], failures: [] },
+        value: {
+          status: 'ledger',
+          decisionId: 'D',
+          ok: true,
+          claims: [],
+          failures: [],
+          draft: null,
+        },
       }),
     ).toBeNull();
   });
