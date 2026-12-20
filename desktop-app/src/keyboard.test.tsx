@@ -64,6 +64,7 @@ function stub(projects: ProjectRow[], byProject: Record<string, ReturnType<typeo
       recommendedOptionId: 'a1',
     }),
     'decisions.evidence': (p) => ({ status: 'no-ledger', decisionId: p.decisionId }),
+    'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
     'decisions.researchStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
   });
   const snapshot: Snapshot = { status: { kind: 'connecting' }, projects };

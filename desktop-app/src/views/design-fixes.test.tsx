@@ -139,12 +139,12 @@ describe('decision detail', () => {
       expect(text(el.querySelector('[aria-label="Research of D-1"]') as HTMLElement)).toContain(
         'o2',
       );
-      const rows = [...el.querySelectorAll('[aria-label="Options of D-1"] li button')];
+      const rows = [...el.querySelectorAll('[aria-label="Options of D-1"] li')];
       // A passing ledger promotes the recommended option and puts it first; a failed one promotes none.
       expect(rows.map((r) => r.getAttribute('data-option'))).toEqual(
         ok ? ['o2', 'o1'] : ['o1', 'o2'],
       );
-      expect(rows.map((r) => (r as HTMLButtonElement).disabled)).toEqual([!ok, !ok]);
+      expect(rows.map((r) => r.querySelector('button')!.disabled)).toEqual([!ok, !ok]);
       expect(el.querySelector('[data-testid="command"]')).toBeNull();
     });
   }

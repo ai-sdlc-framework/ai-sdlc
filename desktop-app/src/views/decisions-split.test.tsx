@@ -41,6 +41,7 @@ const api = () =>
       options: [{ id: 'opt-a', description: 'first way' }],
       ledgerPath: '/x.json',
     }),
+    'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
     'decisions.researchStatus': () => ({ state: 'ledger', decisionId: 'DEC-1', ok: true }),
     'decisions.evidence': () => ({
       status: 'ledger',
@@ -174,7 +175,7 @@ describe('detail text width', () => {
     const body = el.querySelector('[aria-label="Body of DEC-1"]')!;
     expect(body.classList).toContain('full');
     expect(body.classList).not.toContain('document');
-    await act(async () => el.querySelector<HTMLElement>('[data-option="opt-a"]')!.click());
+    await act(async () => el.querySelector<HTMLElement>('[data-option="opt-a"] button')!.click());
     const field = el.querySelector('form input')!;
     expect(field.classList).toContain('rationale');
   });

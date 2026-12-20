@@ -137,6 +137,7 @@ import {
 } from '../decisions/evidence-ledger.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import type { ResearchWrite } from '../decisions/research-request.js';
+import type { ProposalWrite } from '../decisions/proposal-request.js';
 import { createSystemRunner } from '../hierarchy/system-runner.js';
 import type { CommandRunner } from '../hierarchy/types.js';
 import {
@@ -4127,6 +4128,97 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             1,
             'A research-request subcommand is required (request | running | failed).',
           )
+          .strict();
+      },
+    )
+    .command(
+      'proposal',
+      'AISDLC-1663 — a free-text answer the operator wrote in the control app: show it, propose an option for it, or record why none can be proposed. The operator confirms; nothing here answers the decision.',
+      (sub) => {
+        const load = () => import('../decisions/proposal-request.js');
+        const report = (verb: string, r: ProposalWrite) => {
+          if (!r.ok) fail(`proposal ${verb}: ${r.reason}`);
+          else emitText(`proposal ${r.record.status}: ${r.record.decisionId}`);
+        };
+        return sub
+          .command(
+            'show <id>',
+            'Print the request of a decision as JSON.',
+            (y) => y.positional('id', { type: 'string', demandOption: true }),
+            async (argv) => {
+              const record = (await load()).readProposalRecord(
+                { projectRoot: String(argv['work-dir']) },
+                String(argv.id),
+              );
+              if (!record) fail(`proposal show: ${String(argv.id)} has no proposal request`);
+              else emitText(JSON.stringify(record, null, 2));
+            },
+          )
+          .command(
+            'propose <id>',
+            'Propose an existing option (--option) or a new one (--new-option with --description).',
+            (y) =>
+              y
+                .positional('id', { type: 'string', demandOption: true })
+                .option('requested-at', {
+                  type: 'string',
+                  demandOption: true,
+                  describe: 'The requestedAt of the text that was read (see show).',
+                })
+                .option('option', { type: 'string', describe: 'An option of the decision.' })
+                .option('condition', { type: 'string', describe: 'One condition on --option.' })
+                .option('new-option', { type: 'string', describe: 'Id of a new option.' })
+                .option('description', { type: 'string', describe: 'What the new option is.' })
+                .conflicts('option', 'new-option')
+                .implies('condition', 'option')
+                .implies('new-option', 'description')
+                .check(
+                  (a) => Boolean(a.option ?? a['new-option']) || 'give --option or --new-option',
+                ),
+            async (argv) =>
+              report(
+                'propose',
+                (await load()).proposeAnswer({
+                  projectRoot: String(argv['work-dir']),
+                  decisionId: String(argv.id),
+                  requestedAt: String(argv['requested-at']),
+                  proposal:
+                    typeof argv.option === 'string'
+                      ? {
+                          kind: 'option',
+                          optionId: argv.option,
+                          ...(typeof argv.condition === 'string'
+                            ? { condition: argv.condition }
+                            : {}),
+                        }
+                      : {
+                          kind: 'new',
+                          optionId: String(argv['new-option']),
+                          description: String(argv.description ?? ''),
+                        },
+                }),
+              ),
+          )
+          .command(
+            'failed <id>',
+            'Record why no answer can be proposed.',
+            (y) =>
+              y
+                .positional('id', { type: 'string', demandOption: true })
+                .option('requested-at', { type: 'string', demandOption: true })
+                .option('reason', { type: 'string', demandOption: true }),
+            async (argv) =>
+              report(
+                'failed',
+                (await load()).markProposalFailed({
+                  projectRoot: String(argv['work-dir']),
+                  decisionId: String(argv.id),
+                  requestedAt: String(argv['requested-at']),
+                  reason: String(argv.reason),
+                }),
+              ),
+          )
+          .demandCommand(1, 'A proposal subcommand is required (show | propose | failed).')
           .strict();
       },
     )

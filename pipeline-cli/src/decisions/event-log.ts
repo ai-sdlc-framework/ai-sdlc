@@ -674,6 +674,8 @@ export interface AnswerDecisionInput {
   /** AISDLC-1612 — verified identity of the writing process. */
   recordedBy?: string;
   /** AISDLC-1612 — the typed operator prompt a delegated operator answer cites. */
+  /** AISDLC-1663: an option the answer adds to the decision. */
+  addedOption?: { id: string; description: string };
   operatorPrompt?: OperatorPromptEvidence;
   now?: Date;
 }
@@ -700,6 +702,7 @@ export function makeOperatorAnsweredEvent(input: AnswerDecisionInput): OperatorA
   if (input.by !== undefined) event.by = input.by;
   if (input.recordedBy !== undefined) event.recordedBy = input.recordedBy;
   if (input.operatorPrompt !== undefined) event.operatorPrompt = input.operatorPrompt;
+  if (input.addedOption !== undefined) event.addedOption = input.addedOption;
   return event;
 }
 

@@ -111,6 +111,10 @@ describe('DecisionsView', () => {
       }),
       'decisions.show': () => shown,
       'decisions.evidence': () => ev,
+      'decisions.proposalStatus': (p: { decisionId: string }) => ({
+        state: 'none',
+        decisionId: p.decisionId,
+      }),
       'decisions.researchStatus': () => {
         const e = ev as { status: string; ok?: boolean };
         return e.status === 'no-ledger'

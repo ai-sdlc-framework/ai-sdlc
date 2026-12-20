@@ -21,6 +21,7 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
     'decisions.show': { decisionId: 'DEC-0001' },
     'decisions.evidence': { decisionId: 'DEC-0001' },
     'decisions.researchStatus': { decisionId: 'DEC-0001' },
+    'decisions.proposalStatus': { decisionId: 'DEC-0001' },
     'knowledge.query': { text: 'gateways' },
     'knowledge.related': { id: 'n1', depth: 2 },
     'knowledge.graph': { id: 'n1', depth: 2 },

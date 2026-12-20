@@ -293,9 +293,12 @@ function applyEvent(
     const answered = event as OperatorAnsweredEvent;
     // AISDLC-1612: the scribe belongs to one answer; a later answer without one clears it.
     const { answeredRecordedBy: _previousScribe, ...previousStatus } = current.status;
+    const added = answered.addedOption;
+    const isNew = added !== undefined && !current.spec.options.some((o) => o.id === added.id);
     return {
       ...current,
       metadata: { ...current.metadata, updated: event.ts },
+      ...(isNew ? { spec: { ...current.spec, options: [...current.spec.options, added] } } : {}),
       status: {
         ...previousStatus,
         lifecycle: 'answered',

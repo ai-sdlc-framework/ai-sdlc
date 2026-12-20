@@ -94,6 +94,8 @@ export interface AnswerDecisionInput {
   by?: string;
   /** Why this option was chosen (required). */
   rationale?: string;
+  /** AISDLC-1663: a new option this answer adds to the decision; `optionId` must name it. */
+  addOption?: { id: string; description: string };
   /** Path of a passing evidence ledger; without it the recorded ledger is used. */
   evidence?: string;
   /** AISDLC-1664: path of the draft the ledger covers; stored in the ledger. */
@@ -211,7 +213,16 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     );
     if (reversal) return refuse(reversal);
   }
-  if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
+  const added = input.addOption;
+  if (added !== undefined) {
+    if (!decision) return refuse(`decision not found: ${id}`);
+    if (added.id !== optionId || added.description.trim() === '') {
+      return refuse('a new option needs the chosen id and a description');
+    }
+    if (decision.spec.options.some((o) => o.id === added.id)) {
+      return refuse(`${id} already has option ${added.id}`);
+    }
+  } else if (decision && !decision.spec.options.some((o) => o.id === optionId)) {
     return refuse(
       `optionId "${optionId}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
     );
@@ -251,6 +262,7 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     by: String(input.by),
     ...(recordedBy !== undefined ? { recordedBy } : {}),
     ...(delegated !== undefined ? { operatorPrompt: delegated } : {}),
+    ...(added !== undefined ? { addedOption: added } : {}),
   });
   const storeLedger = supplied || input.draft !== undefined;
   const ledgerFiles = storeLedger ? [{ rel: decisionLedgerRel(id), content: ledgerText }] : [];
