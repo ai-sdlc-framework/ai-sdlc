@@ -26,7 +26,7 @@ Contrast this with the issue-first path:
 
 ```
 1. Open a GitHub Issue:
-   https://github.com/ai-sdlc/ai-sdlc/issues/new
+   https://github.com/ai-sdlc-framework/ai-sdlc/issues/new
 
 2. Describe the problem or proposal clearly.
    - Bug: what is the current behavior? what is expected?
@@ -393,4 +393,4 @@ All contributors must follow our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Questions?
 
-Open a [GitHub Discussion](../../discussions) for questions about contributing.
+Open a [GitHub issue](https://github.com/ai-sdlc-framework/ai-sdlc/issues/new) for questions about contributing.

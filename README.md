@@ -10,6 +10,7 @@
 [![Coverage](https://codecov.io/gh/ai-sdlc-framework/ai-sdlc/branch/main/graph/badge.svg)](https://codecov.io/gh/ai-sdlc-framework/ai-sdlc)
 [![Docs](https://img.shields.io/badge/docs-ai--sdlc.io-0a0a0a.svg)](https://ai-sdlc.io/docs?utm_source=github&utm_medium=readme&utm_campaign=ai-sdlc-repo&utm_content=badge-docs)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18409/badge)](https://www.bestpractices.dev/projects/18409)
 
 [Website](https://ai-sdlc.io?utm_source=github&utm_medium=readme&utm_campaign=ai-sdlc-repo&utm_content=header-home) · [Documentation](https://ai-sdlc.io/docs?utm_source=github&utm_medium=readme&utm_campaign=ai-sdlc-repo&utm_content=header-docs) · [Specification](https://ai-sdlc.io/docs/spec/spec?utm_source=github&utm_medium=readme&utm_campaign=ai-sdlc-repo&utm_content=header-docs-spec-spec) · [Getting Started](https://ai-sdlc.io/docs/getting-started?utm_source=github&utm_medium=readme&utm_campaign=ai-sdlc-repo&utm_content=header-docs-getting-started) · [Vision](VISION.md) · [Contributing](CONTRIBUTING.md)
 
