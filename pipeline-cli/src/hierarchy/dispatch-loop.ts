@@ -46,6 +46,7 @@ import {
   collectVerdicts,
   loadEligibilityContext,
   peekQueue,
+  retireLandedQueued,
   TASK_ID_RE,
 } from '../dispatch/board.js';
 import type { EnqueueEntry } from '../dispatch/enqueue.js';
@@ -1305,6 +1306,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     } catch {
       /* retiring stale failed verdicts must never stop the dispatch loop */
     }
+  }
+  try {
+    retireLandedQueued(deps.boardDir);
+  } catch {
+    /* a stale queued manifest is never claimed; retiring it must never stop the dispatch loop */
   }
   const githubFresh = githubReadFresh(deps, state);
   const readGithub = !quotaSkip && !githubFresh;

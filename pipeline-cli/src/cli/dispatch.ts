@@ -48,7 +48,8 @@
  *   - `dequeue --task-id <id> --reason <text>` (AISDLC-907) — retire a stale queued,
  *     unclaimed manifest: moves `queue/<id>.dispatch.json` to `retired/` with the reason
  *     and time recorded. `--reason` is required. Refused (exit 1, queue file untouched)
- *     when the task is inflight (claimed), has a `done/` verdict, or is not queued.
+ *     when the task is inflight (claimed), has a non-success `done/` verdict, or is not queued.
+ *     A landed task (completion marker or success verdict) is retired as "already landed".
  *     Correction is two calls: `dequeue --task-id <id> --reason <why>`, then
  *     `write-manifest --json <path>` with the corrected manifest. Never `rm` a queue file.
  *   - `write-manifest --json <path>` — Conductor entry point. Reads a JSON

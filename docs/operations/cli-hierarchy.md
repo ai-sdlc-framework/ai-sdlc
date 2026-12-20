@@ -2532,7 +2532,11 @@ node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" write-manifest --json <corrected-manif
 
 `dequeue` moves `queue/<id>.dispatch.json` to `retired/` with `retiredReason` and `retiredAt`
 recorded; `--reason` is required. It exits 1, leaving the queue file untouched, when the task
-is inflight (claimed), has a `done/` verdict, or is not queued.
+is inflight (claimed), has a non-success `done/` verdict, or is not queued.
+
+A task with a `done/` completion marker or success verdict has already landed its work, so
+`dequeue` retires its queued manifest and records the reason as `already landed: <reason>`.
+A queued manifest of a landed task is never claimed, and the dispatch tick retires it on its own.
 
 ## Sending a finished task back (reenter)
 

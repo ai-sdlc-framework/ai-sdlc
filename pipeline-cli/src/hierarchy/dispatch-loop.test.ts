@@ -22,7 +22,13 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { writeHeartbeat, writeVerdict } from '../dispatch/board.js';
+import {
+  checkEligibility,
+  loadEligibilityContext,
+  peekQueueOrder,
+  writeHeartbeat,
+  writeVerdict,
+} from '../dispatch/board.js';
 import { recordPlannerRequest } from '../kpi/mitigations.js';
 import { clearHold, readHold, writeHold } from './hold.js';
 import { enqueueTasks, type EnqueueEntry } from '../dispatch/enqueue.js';
@@ -175,6 +181,38 @@ describe('auto-brief (AISDLC-930)', () => {
     expect(r.parentUpkeep).toEqual({ ok: false, swept: 0, reason: 'parent dirty' });
     expect(r.reports.map((x) => x.text)).toContain('parent upkeep refused: parent dirty');
     await runDispatchTick(deps({ parentUpkeep: async () => ({ ok: true, swept: 2 }) }));
+  });
+
+  it('does not offer a landed queued task and retires it, leaving a claimed one (AISDLC-1667)', async () => {
+    const manifest = (taskId: string) =>
+      JSON.stringify({ taskId, workerKind: 'any', dispatchedAt: new Date(clock).toISOString() });
+    const put = (sub: string, name: string, body: string) => {
+      mkdirSync(path.join(board, sub), { recursive: true });
+      writeFileSync(path.join(board, sub, name), body);
+    };
+    for (const id of ['AISDLC-1', 'AISDLC-2', 'AISDLC-3']) {
+      put('queue', `${id}.dispatch.json`, manifest(id));
+    }
+    put('done', 'AISDLC-1.completed.json', '{}');
+    put('done', 'AISDLC-2.completed.json', '{}');
+    put('inflight', 'AISDLC-2.dispatch.json', manifest('AISDLC-2'));
+    const ctx = loadEligibilityContext(board);
+    expect(checkEligibility(JSON.parse(manifest('AISDLC-1')), ctx)).toEqual({
+      eligible: false,
+      reason: 'already landed',
+    });
+    expect(peekQueueOrder(board).map((e) => e.taskId)).toEqual(['AISDLC-3']);
+
+    await runDispatchTick(deps());
+
+    expect(readdirSync(path.join(board, 'queue')).sort()).toEqual([
+      'AISDLC-2.dispatch.json',
+      'AISDLC-3.dispatch.json',
+    ]);
+    const retired = JSON.parse(
+      readFileSync(path.join(board, 'retired', 'AISDLC-1.dispatch.json'), 'utf-8'),
+    );
+    expect(retired.retiredReason).toBe('already landed');
   });
 
   it('reports holdLifted once on the first tick after a resume (AISDLC-1089)', async () => {
