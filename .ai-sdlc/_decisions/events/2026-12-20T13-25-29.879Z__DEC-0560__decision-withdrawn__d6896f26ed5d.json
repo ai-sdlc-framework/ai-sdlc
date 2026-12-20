@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-20T13:25:29.879Z","decisionId":"DEC-0560","reason":"Duplicate of DEC-0559. PR #3790 is late because resume skipped review on a verdict record missing the required security-reviewer; it is held on purpose until that fix lands. Same handling as the PR #3715 alarms (DEC-0528 to DEC-0542, #3772).","by":"ai-sdlc-planner"}
