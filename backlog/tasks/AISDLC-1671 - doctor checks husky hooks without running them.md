@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1671
 title: 'fix(doctor): plain doctor never runs commands from .husky files; hook-env-hygiene reads the hooks instead'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-20'
 labels:

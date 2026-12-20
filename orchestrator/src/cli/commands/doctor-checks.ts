@@ -2506,28 +2506,129 @@ export function checkParentCheckoutState(ctx: DoctorRunContext): DoctorCheckResu
 
 // ── Hook environment hygiene (AISDLC-1129) ─────────────────────────────
 
-/**
- * A hook line at column 0 that starts a gate: a script, package runner, or piped script, also
- * when wrapped in the pre-push `timed <gate>` span recorder (AISDLC-1414).
- */
-const HOOK_GATE_LINE =
-  /^(\.\/|node\s|pnpm\s|npx\s|bash\s|sh\s|timed\s|printf\s.*\|\s*(\.\/|timed\s))/;
+/** The hook names git knows (githooks(5)); any other file in `.husky/` is not a hook. */
+const GIT_HOOK_NAMES: ReadonlySet<string> = new Set(
+  (
+    'applypatch-msg pre-applypatch post-applypatch pre-commit pre-merge-commit ' +
+    'prepare-commit-msg commit-msg post-commit pre-rebase post-checkout post-merge pre-push ' +
+    'pre-receive update proc-receive post-receive post-update reference-transaction ' +
+    'push-to-checkout pre-auto-gc post-rewrite sendemail-validate fsmonitor-watchman ' +
+    'p4-changelist p4-prepare-changelist p4-post-changelist p4-pre-submit post-index-change'
+  ).split(' '),
+);
 
-/** Lines of a hook up to (excluding) its first gate command. */
-export function hookPreamble(text: string): string {
-  const out: string[] = [];
-  for (const line of text.split('\n')) {
-    if (HOOK_GATE_LINE.test(line)) break;
-    out.push(line);
+/** First words whose effect on the environment cannot be read off the line. */
+const UNREADABLE_WORDS: ReadonlySet<string> = new Set(
+  (
+    'if then else elif fi for while until do done case esac select function ' +
+    '{ } ! [[ . source eval exec exit return trap command builtin'
+  ).split(' '),
+);
+
+/**
+ * Splits one shell line into words. Returns null when the line holds more than
+ * one plain command: an unquoted operator or redirection, a command
+ * substitution, or an unterminated quote.
+ */
+function shellWords(line: string): string[] | null {
+  const words: string[] = [];
+  let word: string | null = null;
+  let quote = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (quote !== '') {
+      if (quote === '"' && (c === '`' || (c === '$' && line[i + 1] === '('))) return null;
+      if (c === quote) quote = '';
+      else word += c;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      word ??= '';
+    } else if (c === '\\') {
+      i += 1;
+      word = (word ?? '') + (line[i] ?? '');
+    } else if (c === ' ' || c === '\t') {
+      if (word !== null) words.push(word);
+      word = null;
+    } else if (c === '#' && word === null) {
+      break;
+    } else if (';&|<>()`'.includes(c)) {
+      return null;
+    } else {
+      word = (word ?? '') + c;
+    }
   }
-  return out.join('\n');
+  if (quote !== '') return null;
+  if (word !== null) words.push(word);
+  return words;
+}
+
+const GIT_ENV_VARS = ['GIT_DIR', 'GIT_WORK_TREE'];
+const ASSIGNMENT = /^([A-Za-z_]\w*)=/;
+
+/** Names removed by the `env -u` flags that prefix a command; empty for any other command. */
+function envUnsetNames(words: string[]): string[] {
+  const names: string[] = [];
+  if (words[0] !== 'env') return names;
+  for (let i = 1; i < words.length; i += 1) {
+    const w = words[i];
+    if (w === '-u' || w === '--unset') names.push(words[++i] ?? '');
+    else if (w.startsWith('--unset=')) names.push(w.slice('--unset='.length));
+    else if (w.startsWith('-u')) names.push(w.slice(2));
+    else break;
+  }
+  return names;
+}
+
+export type HookEnvVerdict = 'clean' | 'leaking' | 'unreadable';
+
+/**
+ * Decides from the text of a hook, without running any of it, whether
+ * `GIT_DIR` and `GIT_WORK_TREE` are unset before the first command that is not
+ * an assignment, `export`, `unset`, `set`, `:`, comment or blank line. A
+ * command wrapped in `env -u` for both counts as covered. Anything the reader
+ * cannot follow before that point is `unreadable`.
+ */
+export function readHookEnvHygiene(text: string): HookEnvVerdict {
+  const unset = new Set<string>();
+  const covered = (extra: string[] = []): boolean =>
+    GIT_ENV_VARS.every((v) => unset.has(v) || extra.includes(v));
+  for (const raw of text.replace(/\r/g, '').replace(/\\\n/g, ' ').split('\n')) {
+    if (covered()) return 'clean';
+    const line = raw.trim().replace(/\s+(2>\s*\/dev\/null|\|\|\s*(true|:))(?=\s|$)/g, '');
+    if (line === '' || line.startsWith('#')) continue;
+    const words = shellWords(line);
+    const first = (words?.[0] ?? line.split(/[\s;&|<>()]/)[0]) || line;
+    if (first === 'unset') {
+      if (words === null) return 'unreadable';
+      if (!words.includes('-f')) words.slice(1).forEach((name) => unset.add(name));
+    } else if (first === 'export' || ASSIGNMENT.test(first)) {
+      // `NAME=value cmd` runs cmd, so only a line made of assignments is one.
+      const rest = words?.slice(first === 'export' ? 1 : 0);
+      if (rest === undefined) return 'unreadable';
+      if (first !== 'export' && !rest.every((w) => ASSIGNMENT.test(w))) return 'leaking';
+      for (const w of rest) {
+        const assigned = ASSIGNMENT.exec(w);
+        if (assigned) unset.delete(assigned[1]);
+      }
+    } else if (first === 'set' || first === ':') {
+      if (words === null) return 'unreadable';
+    } else if (UNREADABLE_WORDS.has(first) || /^[^\s=]+\s*\(\s*\)/.test(line)) {
+      return 'unreadable';
+    } else if (words !== null && covered(envUnsetNames(words))) {
+      continue;
+    } else {
+      // A command runs with the variables still set.
+      return words === null && first === 'env' ? 'unreadable' : 'leaking';
+    }
+  }
+  return 'clean';
 }
 
 /**
  * Git exports `GIT_DIR` (an absolute path into the shared .git) to hooks run from a
- * linked worktree, and every child inherits it (2026-10-30 incident). Runs each
- * `.husky/*` hook's preamble under `sh` with `GIT_DIR` and `GIT_WORK_TREE` set and
- * `git` stubbed, and fails when either survives to the first gate.
+ * linked worktree, and every child inherits it (2026-10-30 incident). Reads each
+ * git hook in `.husky/` and fails when a command runs before `GIT_DIR` and
+ * `GIT_WORK_TREE` are unset. It never runs hook text (AISDLC-1671).
  */
 export function checkHookEnvHygiene(ctx: DoctorRunContext): DoctorCheckResult {
   const dir = join(ctx.projectDir, '.husky');
@@ -2535,22 +2636,13 @@ export function checkHookEnvHygiene(ctx: DoctorRunContext): DoctorCheckResult {
   const unevaluated: string[] = [];
   let checked = 0;
   for (const name of (ctx.adapters.listFiles?.(dir) ?? []).sort()) {
-    if (name.startsWith('_') || name.startsWith('.')) continue;
+    if (!GIT_HOOK_NAMES.has(name)) continue;
     const text = ctx.adapters.readFile(join(dir, name));
     if (text === null) continue;
     checked += 1;
-    const script = [
-      'exec </dev/null',
-      'export GIT_DIR=/nonexistent/doctor-git-dir GIT_WORK_TREE=/nonexistent/doctor-work-tree',
-      'git() { return 0; }',
-      hookPreamble(text),
-      'printf "DOCTOR_GIT_DIR=%s\\nDOCTOR_GIT_WORK_TREE=%s\\n" "${GIT_DIR-}" "${GIT_WORK_TREE-}"',
-    ].join('\n');
-    const r = ctx.adapters.runCommand('sh', ['-c', script]);
-    const gitDir = /^DOCTOR_GIT_DIR=(.*)$/m.exec(r.stdout);
-    const workTree = /^DOCTOR_GIT_WORK_TREE=(.*)$/m.exec(r.stdout);
-    if (!gitDir || !workTree) unevaluated.push(name);
-    else if (gitDir[1] !== '' || workTree[1] !== '') leaking.push(name);
+    const verdict = readHookEnvHygiene(text);
+    if (verdict === 'unreadable') unevaluated.push(name);
+    else if (verdict === 'leaking') leaking.push(name);
   }
   if (leaking.length > 0) {
     return {
@@ -2566,8 +2658,9 @@ export function checkHookEnvHygiene(ctx: DoctorRunContext): DoctorCheckResult {
     return {
       id: 'hook-env-hygiene',
       severity: 'warn',
-      title: `could not evaluate the preamble of husky hook(s): ${unevaluated.join(', ')}`,
-      remediation: 'Run each listed hook preamble under `sh` by hand and check `env | grep GIT_`.',
+      title: `could not evaluate husky hook(s): ${unevaluated.join(', ')}`,
+      remediation:
+        'Put `unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX` at the top of each listed hook, above any control flow.',
     };
   }
   return {

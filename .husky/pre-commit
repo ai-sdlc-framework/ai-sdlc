@@ -1,3 +1,7 @@
+# INCIDENT 2026-10-30 (AISDLC-1129): drop the repo-pointing git env before any child runs.
+# GIT_INDEX_FILE is kept here: lint-staged needs it for partial commits.
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX
+
 # AISDLC-371: attestation-only commit short-circuit.
 # When every staged file is an attestation envelope (.ai-sdlc/attestations/<sha>.dsse.json),
 # skip the expensive tsc + lint-staged checks — they cannot flag anything in a JSON envelope.
@@ -7,10 +11,6 @@ if [ -n "$STAGED" ] && ! echo "$STAGED" | grep -qvE '^\.ai-sdlc/attestations/[a-
   echo "[pre-commit] attestation-only commit — skipping tsc and lint-staged"
   exit 0
 fi
-
-# INCIDENT 2026-10-30 (AISDLC-1129): drop the repo-pointing git env before any child runs.
-# GIT_INDEX_FILE is kept here: lint-staged needs it for partial commits.
-unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX
 
 # AISDLC-727: backlog filenames must be ASCII (AISDLC-92). Was documented as enforced but
 # never called from any hook; it only inspects staged backlog filenames, so it is instant.

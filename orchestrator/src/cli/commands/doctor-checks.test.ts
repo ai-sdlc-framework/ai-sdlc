@@ -75,7 +75,7 @@ import {
   fixUntrackedReviewLedgers,
   checkParentCheckoutState,
   checkHookEnvHygiene,
-  hookPreamble,
+  readHookEnvHygiene,
   checkConfigManifest,
   checkWorkflowDocument,
   checkKnowledgeBackend,
@@ -2959,78 +2959,127 @@ describe('vscode-hierarchy-terminals check', () => {
 // ── hook-env-hygiene (AISDLC-1129) ────────────────────────────────────
 
 describe('hook-env-hygiene check', () => {
+  const calls: string[] = [];
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
   function hookAdapters(hooks: Record<string, string>) {
     return makeAdapters({
-      listFiles: () => ['_', ...Object.keys(hooks)],
+      listFiles: () => Object.keys(hooks),
       readFile: (p) => hooks[p.split('/').pop() ?? ''] ?? null,
-      runCommand: (cmd, args) => {
-        const r = spawnSync(cmd, args, { encoding: 'utf8' });
-        return { stdout: r.stdout ?? '', exitCode: r.status ?? 1 };
+      runCommand: (cmd) => {
+        calls.push(cmd);
+        return { stdout: '', exitCode: 0 };
       },
     });
   }
+  const UNSET = 'unset GIT_DIR GIT_WORK_TREE';
 
-  it('splits the preamble at the first gate command', () => {
-    expect(hookPreamble('set -eu\nunset GIT_DIR\n./scripts/gate.sh\nunset X\n')).toBe(
-      'set -eu\nunset GIT_DIR',
-    );
+  it.each([
+    `set -eu\n\n# note\n${UNSET} GIT_PREFIX\nnode a.mjs\n`,
+    `A=1\nB="$HOME/x y"\nexport C=2 D\nunset GIT_DIR\nunset GIT_WORK_TREE # c\nnpm test\n`,
+    `${UNSET} 2>/dev/null || true\nif true; then npm test; fi\n`,
+    'unset GIT_DIR \\\n  GIT_WORK_TREE\nnpm test\n',
+    'env -u GIT_DIR -u GIT_WORK_TREE npm test\nenv --unset=GIT_DIR -uGIT_WORK_TREE npx x\n',
+    'unset GIT_DIR\nenv -u GIT_WORK_TREE npm test\n',
+    ':\n# nothing runs\n',
+  ])('reads as clean: %j', (text) => {
+    expect(readHookEnvHygiene(text)).toBe('clean');
   });
 
-  it('treats a timed gate line as the first gate (AISDLC-1414)', () => {
-    expect(hookPreamble('unset GIT_DIR\ntimed() {\n  "$@"\n}\ntimed x node scripts/a.mjs\n')).toBe(
-      'unset GIT_DIR\ntimed() {\n  "$@"\n}',
-    );
-    expect(hookPreamble("unset GIT_DIR\nprintf '%s' x | timed y ./scripts/b.sh\n")).toBe(
-      'unset GIT_DIR',
-    );
+  it.each([
+    'npm test\n',
+    `echo hi\n${UNSET}\n`,
+    './scripts/gate.sh\n',
+    `npx a && ${UNSET}\n`,
+    'unset GIT_DIR\nnode a.mjs\n',
+    `${UNSET.replace('unset', 'unset -f')}\nnpm test\n`,
+    'unset GIT_DIR GIT_WORK_TREE_X\nnpm test\n',
+    `unset GIT_DIR\nexport GIT_DIR=/x\nunset GIT_WORK_TREE\nnpm test\n`,
+    'A=1 npm test\n',
+    'env -u GIT_DIR npm test\n',
+    'env -u GIT_DIR -u GIT_WORK_TREE npm test\nnpx x\n',
+  ])('reads as leaking: %j', (text) => {
+    expect(readHookEnvHygiene(text)).toBe('leaking');
   });
 
-  it('passes when every hook unsets the variables before its first gate', () => {
+  it.each([
+    `if true; then\n  npx lint-staged\nfi\n${UNSET}\n`,
+    `X=$(npm test)\n${UNSET}\n`,
+    `X="\`npm test\`"\n${UNSET}\n`,
+    `X='multi\nline'\n${UNSET}\n`,
+    `export X=$(date)\n${UNSET}\n`,
+    `. "$(dirname -- "$0")/_/husky.sh"\n${UNSET}\n`,
+    'exit 0\nnode a.mjs\n',
+    'gate() {\n  npm test\n}\n',
+    `set -e; npm test\n`,
+    'unset GIT_DIR; npm test\n',
+    'env -u GIT_DIR -u GIT_WORK_TREE a && b\n',
+  ])('reads as unreadable: %j', (text) => {
+    expect(readHookEnvHygiene(text)).toBe('unreadable');
+  });
+
+  it('maps verdicts to severities without running any command', () => {
+    const pass = checkHookEnvHygiene(makeCtx(hookAdapters({ 'pre-push': `${UNSET}\nnpm t\n` })));
+    expect(pass.severity).toBe('pass');
+    const fail = checkHookEnvHygiene(
+      makeCtx(hookAdapters({ 'commit-msg': `${UNSET}\nx\n`, 'pre-push': 'echo hi\n' })),
+    );
+    expect(fail.severity).toBe('fail');
+    expect(fail.title).toContain('pre-push');
+    expect(fail.title).not.toContain('commit-msg');
+    const warn = checkHookEnvHygiene(makeCtx(hookAdapters({ 'pre-commit': 'exit 0\n' })));
+    expect(warn.severity).toBe('warn');
+    expect(calls).toEqual([]);
+  });
+
+  it('skips files that are not git hooks', () => {
     const r = checkHookEnvHygiene(
-      makeCtx(
-        hookAdapters({
-          'pre-push': 'set -eu\nunset GIT_DIR GIT_WORK_TREE\nnode scripts/x.mjs\n',
-          'commit-msg': 'unset GIT_DIR GIT_WORK_TREE\npnpm exec commitlint\n',
-        }),
-      ),
+      makeCtx(hookAdapters({ 'README.md': 'npm test\n', 'helpers.sh': 'npm test\n' })),
     );
     expect(r.severity).toBe('pass');
+    expect(r.title).toMatch(/^0 /);
   });
 
-  it('fails and names a hook that leaves GIT_DIR set', () => {
-    const r = checkHookEnvHygiene(
-      makeCtx(
-        hookAdapters({
-          good: 'unset GIT_DIR GIT_WORK_TREE\nnode a.mjs\n',
-          bad: 'echo hi\n./scripts/gate.sh\n',
-        }),
-      ),
-    );
-    expect(r.severity).toBe('fail');
-    expect(r.title).toContain('bad');
-    expect(r.title).not.toContain('good,');
-  });
-
-  it('fails when only GIT_WORK_TREE survives', () => {
-    const r = checkHookEnvHygiene(makeCtx(hookAdapters({ h: 'unset GIT_DIR\nnode a.mjs\n' })));
-    expect(r.severity).toBe('fail');
-  });
-
-  it('warns when the preamble cannot be evaluated', () => {
-    const r = checkHookEnvHygiene(makeCtx(hookAdapters({ h: 'exit 0\nnode a.mjs\n' })));
-    expect(r.severity).toBe('warn');
+  it.each([
+    ['pre-commit', 'npm test\ntouch "$MARKER"\n'],
+    ['pre-commit', 'if true; then\n  npx lint-staged\nfi\n'],
+  ])('plain doctor runs nothing from .husky/%s', (name, body) => {
+    const marker = join(tmpDir, 'marker');
+    const log = join(tmpDir, 'tool-log');
+    const bin = join(tmpDir, 'bin');
+    mkdirSync(bin);
+    mkdirSync(join(tmpDir, '.husky'));
+    for (const tool of ['npm', 'npx', 'gh', 'launchctl', 'tmux', 'code']) {
+      writeFileSync(join(bin, tool), `#!/bin/sh\necho ${tool} >> "${log}"\n`);
+      chmodSync(join(bin, tool), 0o755);
+    }
+    writeFileSync(join(tmpDir, '.husky', name), body.replace('$MARKER', marker));
+    writeFileSync(join(tmpDir, '.husky', 'README.md'), `touch "${marker}"\n`);
+    const saved = process.env.PATH;
+    process.env.PATH = `${bin}:/usr/bin:/bin`;
+    try {
+      const adapters = {
+        ...buildProductionCheckAdapters(),
+        homeDir: () => join(tmpDir, '__home__'),
+        env: {},
+      };
+      const results = runDoctorChecks(makeCtx(adapters));
+      expect(results.some((r) => r.id === 'hook-env-hygiene')).toBe(true);
+    } finally {
+      process.env.PATH = saved;
+    }
+    expect(existsSync(marker)).toBe(false);
+    const ran = existsSync(log) ? readFileSync(log, 'utf-8') : '';
+    expect(ran).not.toMatch(/^(npm|npx)$/m);
   });
 
   it('passes on the real .husky hooks of this repository', () => {
     const repoRoot = join(__dirname, '..', '..', '..', '..');
-    const adapters = makeAdapters({
-      listFiles: (p) => readdirSync(p).filter((n) => statSync(join(p, n)).isFile()),
-      runCommand: (cmd, args) => {
-        const r = spawnSync(cmd, args, { encoding: 'utf8' });
-        return { stdout: r.stdout ?? '', exitCode: r.status ?? 1 };
-      },
-    });
-    expect(checkHookEnvHygiene(makeCtx(adapters, repoRoot)).severity).toBe('pass');
+    const r = checkHookEnvHygiene(makeCtx(buildProductionCheckAdapters(), repoRoot));
+    expect(r.severity).toBe('pass');
+    expect(r.title).toMatch(/^3 /);
   });
 });
 
