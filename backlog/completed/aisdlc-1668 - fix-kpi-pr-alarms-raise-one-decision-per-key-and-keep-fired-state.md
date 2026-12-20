@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1668
 title: 'fix(kpi): PR alarms raise one decision per key and remember what fired'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-19'
 labels:

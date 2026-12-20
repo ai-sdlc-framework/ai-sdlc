@@ -1,9 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { appendDecisionEvent, makeDecisionWithdrawnEvent } from '../decisions/event-log.js';
 import { listDecisions } from '../decisions/projection.js';
+import * as remote from '../decisions/remote-persist.js';
 import type { GitRunner } from '../decisions/remote-persist.js';
 import {
   formatPrAlarms,
@@ -238,5 +240,75 @@ describe('runPrAlarmTick', () => {
     snapshot([pr({ statusCheckRollup: [{ name: VERDICT_CHECK_NAME, status: 'IN_PROGRESS' }] })]);
     const r = await runPrAlarmTick({ ...deps({ runner: run }), headVerdict: undefined });
     expect(r.alarms.map((a) => a.cause)).toEqual(['push-before-verdict']);
+  });
+
+  // AISDLC-1668
+  const check = (name: string, run: number) => ({
+    name,
+    workflowName: 'PR Ready Gate',
+    status: 'COMPLETED',
+    detailsUrl: `https://github.com/o/r/actions/runs/${run}/job/1`,
+  });
+  const manyJobs = () =>
+    pr({
+      statusCheckRollup: ['Lint', 'Typecheck', 'Build'].flatMap((n) => [check(n, 1), check(n, 2)]),
+    });
+  const stateFile = () => path.join(board, 'kpi-alarms.json');
+
+  it('opens one duplicate-gate-run decision for a workflow with several doubled jobs', async () => {
+    snapshot([manyJobs()]);
+    const r = await runPrAlarmTick(deps());
+    expect(r.alarms).toHaveLength(1);
+    expect(scopes()).toEqual(['kpi-alarm:duplicate-gate-run']);
+  });
+
+  it.each(['open', 'withdrawn'])(
+    'does not reopen a %s catalog decision when the state file is lost',
+    async (lifecycle) => {
+      snapshot([{ ...manyJobs(), createdAt: '2026-12-11T18:00:00Z' }]);
+      const first = await runPrAlarmTick(deps());
+      expect(first.alarms).toHaveLength(2);
+      if (lifecycle === 'withdrawn') {
+        for (const a of first.alarms) {
+          appendDecisionEvent(
+            makeDecisionWithdrawnEvent({
+              decisionId: a.decisionId,
+              reason: 'duplicate',
+              by: 'planner',
+              now: NOW,
+            }),
+            { workDir: work },
+          );
+        }
+      }
+      expect((await runPrAlarmTick(deps())).alarms).toHaveLength(0);
+      rmSync(stateFile());
+      // A later clock changes the late-pr summary; it is still the same alarm.
+      const later = () => new Date(NOW.getTime() + 3_600_000);
+      expect((await runPrAlarmTick(deps({ now: later }))).alarms).toHaveLength(0);
+      expect(scopes()).toHaveLength(2);
+      expect(Object.keys(JSON.parse(readFileSync(stateFile(), 'utf-8')).fired)).toHaveLength(2);
+    },
+  );
+
+  it('keeps the keys already raised when a later decision fails, and says why', async () => {
+    snapshot([
+      pr({ createdAt: '2026-12-11T18:00:00Z' }),
+      pr({ number: 8, createdAt: '2026-12-11T18:00:00Z' }),
+    ]);
+    const spy = vi.spyOn(remote, 'nextDecisionIdDurable');
+    spy.mockReturnValueOnce('DEC-0001').mockImplementationOnce(() => {
+      throw new Error('open-PR scan failed');
+    });
+    const r = await runPrAlarmTick(deps());
+    expect(r.alarms.map((a) => a.key)).toEqual(['late-pr/7']);
+    expect(Object.keys(JSON.parse(readFileSync(stateFile(), 'utf-8')).fired)).toEqual([
+      'late-pr/7',
+    ]);
+    expect(readFileSync(path.join(board, 'tick-log.jsonl'), 'utf-8')).toContain(
+      '[kpi-alarms] late-pr/8 not raised: open-PR scan failed',
+    );
+    spy.mockRestore();
+    expect((await runPrAlarmTick(deps())).alarms.map((a) => a.key)).toEqual(['late-pr/8']);
   });
 });

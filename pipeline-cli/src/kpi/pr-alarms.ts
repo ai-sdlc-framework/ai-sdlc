@@ -2,7 +2,8 @@
  * Per-PR flow alarms (AISDLC-1594). The aggregate KPIs cannot see one PR wasting a run, so on a
  * tick that read GitHub each open task PR in the cached snapshot (`pr-snapshot.json`) is checked
  * for three conditions, each raised once and recorded as a decision record (scope
- * `kpi-alarm:<cause>`) the way an episode is, so it can be answered or acknowledged:
+ * `kpi-alarm:<cause>`) the way an episode is, so it can be answered or acknowledged. "Once" is
+ * held by the fired keys, and by the decision catalog when the state file is lost:
  *
  *  - `late-pr`: older than the `time-to-land` target in `.ai-sdlc/kpi.yaml`;
  *  - `push-before-verdict`: the "Review verdict" check is running while the head has no verdict
@@ -11,7 +12,8 @@
  *
  * No gh call is made per PR. The verdict probe is one `git ls-remote` per candidate head, and a
  * `gh run list` runs only for a head whose rollup already shows two runs of one check.
- * Timers and fired keys are per checkout, in `<board-dir>/kpi-alarms.json`.
+ * Timers and fired keys are per checkout, in `<board-dir>/kpi-alarms.json`, saved after each
+ * decision so a later failure cannot lose the keys already raised (AISDLC-1668).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,6 +27,7 @@ import {
   makeDecisionOpenedEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
+import { listDecisions } from '../decisions/projection.js';
 import {
   defaultRunner,
   nextDecisionIdDurable,
@@ -32,6 +35,7 @@ import {
   type GitRunner,
 } from '../decisions/remote-persist.js';
 import { persistBoardDecisionLog } from '../hierarchy/decision-sync.js';
+import { appendUpkeepNote } from '../hierarchy/tick-log.js';
 import {
   BLOCKED_STATES,
   readObservations,
@@ -195,9 +199,14 @@ interface Candidate {
   pr: number;
   summary: string;
   body: string;
+  /** A catalog decision of this cause whose summary starts so is this alarm. */
+  summaryPrefix: string;
 }
 
-/** Duplicate runs of one check name on a head, from the rollup: the run ids per check. */
+/**
+ * Duplicate runs of a workflow on a head, from the rollup: one entry per workflow that has a check
+ * with two run ids, holding the run ids of all such checks.
+ */
 function duplicateRuns(p: FlowPr): { workflow: string; ids: string[] }[] {
   const byCheck = new Map<string, Set<string>>();
   for (const c of rollupOf(p)) {
@@ -206,12 +215,14 @@ function duplicateRuns(p: FlowPr): { workflow: string; ids: string[] }[] {
     const k = `${c.workflowName ?? ''}\u0000${c.name ?? ''}`;
     (byCheck.get(k) ?? byCheck.set(k, new Set()).get(k)!).add(id);
   }
-  const out: { workflow: string; ids: string[] }[] = [];
+  const byWorkflow = new Map<string, Set<string>>();
   for (const [k, ids] of byCheck) {
-    if (ids.size > 1)
-      out.push({ workflow: k.split('\u0000')[0] || k.split('\u0000')[1], ids: [...ids] });
+    if (ids.size < 2) continue;
+    const workflow = k.split('\u0000')[0] || k.split('\u0000')[1];
+    const all = byWorkflow.get(workflow) ?? new Set<string>();
+    byWorkflow.set(workflow, new Set([...all, ...ids]));
   }
-  return out;
+  return [...byWorkflow].map(([workflow, ids]) => ({ workflow, ids: [...ids] }));
 }
 
 async function candidates(
@@ -236,6 +247,7 @@ async function candidates(
         cause: 'late-pr',
         pr: p.number,
         summary: `PR #${p.number} is open ${fmtHours(ageH)}, past the time-to-land target ${lateAfterHours}h`,
+        summaryPrefix: `PR #${p.number} is open `,
         body: `PR #${p.number} (${p.headRefName}) opened ${p.createdAt}; age ${fmtHours(ageH)}, time-to-land target ${lateAfterHours}h.\nTime in each blocked state: ${blockedTimes(o)}.`,
       });
     }
@@ -244,11 +256,13 @@ async function candidates(
     const vKey = `push-before-verdict/${p.number}/${sha}`;
     if (verdictCheck && !state.fired[vKey] && (await headVerdict(sha, p.number)) === 'missing') {
       const source = deps.pushSource?.(p.number, sha) ?? 'unknown';
+      const summary = `PR #${p.number} head ${sha.slice(0, 9)} was pushed before it had a review verdict; the "Review verdict" check will fail`;
       out.push({
         key: vKey,
         cause: 'push-before-verdict',
         pr: p.number,
-        summary: `PR #${p.number} head ${sha.slice(0, 9)} was pushed before it had a review verdict; the "Review verdict" check will fail`,
+        summary,
+        summaryPrefix: summary,
         body: `PR #${p.number} (${p.headRefName}) head ${sha}: the "${VERDICT_CHECK_NAME}" check is ${verdictCheck.status}, refs/ai-sdlc/verdicts/${sha} does not exist on origin and no earlier verdict carries forward.\nPush that caused it: ${source}.`,
       });
     }
@@ -260,16 +274,26 @@ async function candidates(
         const r = runs.find((x) => x.id === id);
         return `run ${id} (event ${r?.event ?? 'unknown'})`;
       });
+      const summary = `PR #${p.number} ran ${d.workflow} twice on head ${sha.slice(0, 9)}`;
       out.push({
         key: dKey,
         cause: 'duplicate-gate-run',
         pr: p.number,
-        summary: `PR #${p.number} ran ${d.workflow} twice on head ${sha.slice(0, 9)}`,
+        summary,
+        summaryPrefix: summary,
         body: `PR #${p.number} (${p.headRefName}) head ${sha}: workflow ${d.workflow} has ${d.ids.length} runs: ${named.join('; ')}.`,
       });
     }
   }
   return out;
+}
+
+/** Whether the catalog holds this alarm's decision, in any lifecycle. */
+function inCatalog(workDir: string, c: Candidate): boolean {
+  const scope = `${ALARM_SCOPE_PREFIX}${c.cause}`;
+  return listDecisions({ workDir }).decisions.some(
+    (d) => d.metadata.scope === scope && d.spec.summary.startsWith(c.summaryPrefix),
+  );
 }
 
 /** Run once per tick that read GitHub. The caller contains its failures. */
@@ -280,61 +304,78 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   const owner = target?.owner ?? DEFAULT_OWNER;
   const state = readState(deps.boardDir);
   const now = deps.now();
-  const found = (
-    await candidates(
-      deps,
-      snapshotPrs(deps.boardDir),
-      readObservations(deps.boardDir),
-      state,
-      target?.target,
-    )
-  ).filter((c) => !state.fired[c.key]);
+  const raw = await candidates(
+    deps,
+    snapshotPrs(deps.boardDir),
+    readObservations(deps.boardDir),
+    state,
+    target?.target,
+  );
+  // One decision per key per tick.
+  const found = [...new Map(raw.map((c) => [c.key, c])).values()].filter(
+    (c) => !state.fired[c.key],
+  );
   if (found.length === 0) return result;
   const { workDir, runner, env } = deps;
   const durable: DurableOpts = { workDir, runner, env };
   for (const c of found) {
-    const id = withEventLogLock({ workDir }, () => {
-      const decisionId = nextDecisionIdDurable(durable);
-      appendDecisionEvent(
-        makeDecisionOpenedEvent({
-          decisionId,
-          source: 'ad-hoc',
-          scope: `${ALARM_SCOPE_PREFIX}${c.cause}`,
-          summary: c.summary,
-          body: `${c.body}\nowner ${owner};`,
-          reversible: true,
-          options: [
-            { id: 'mitigate', description: 'The owner records a cause and a mitigation' },
-            { id: 'dismiss', description: 'The condition is expected or already resolved' },
-          ],
-          escalation: {
-            route: 'operational',
-            taskId: `${ALARM_SCOPE_PREFIX}${c.cause}`,
-            parked: false,
-          },
-          by: BY,
-          now,
-        }),
-        { workDir },
+    try {
+      // Catalog check and append under one lock, so two ticks cannot both open the key.
+      const id = withEventLogLock({ workDir }, () => {
+        if (inCatalog(workDir, c)) return undefined;
+        const decisionId = nextDecisionIdDurable(durable);
+        appendDecisionEvent(
+          makeDecisionOpenedEvent({
+            decisionId,
+            source: 'ad-hoc',
+            scope: `${ALARM_SCOPE_PREFIX}${c.cause}`,
+            summary: c.summary,
+            body: `${c.body}\nowner ${owner};`,
+            reversible: true,
+            options: [
+              { id: 'mitigate', description: 'The owner records a cause and a mitigation' },
+              { id: 'dismiss', description: 'The condition is expected or already resolved' },
+            ],
+            escalation: {
+              route: 'operational',
+              taskId: `${ALARM_SCOPE_PREFIX}${c.cause}`,
+              parked: false,
+            },
+            by: BY,
+            now,
+          }),
+          { workDir },
+        );
+        return decisionId;
+      });
+      state.fired[c.key] = now.toISOString();
+      writeState(deps.boardDir, state);
+      if (id === undefined) continue;
+      result.alarms.push({
+        key: c.key,
+        cause: c.cause,
+        pr: c.pr,
+        decisionId: id,
+        owner,
+        text: c.summary,
+      });
+    } catch (err) {
+      // The key stays unfired, so the next tick tries again.
+      appendUpkeepNote(
+        deps.boardDir,
+        `[kpi-alarms] ${c.key} not raised: ${(err as Error).message}`,
+        now,
       );
-      return decisionId;
-    });
-    state.fired[c.key] = now.toISOString();
-    result.alarms.push({
-      key: c.key,
-      cause: c.cause,
-      pr: c.pr,
-      decisionId: id,
-      owner,
-      text: c.summary,
-    });
+    }
   }
   const cutoff = now.getTime() - FIRED_RETENTION_MS;
   for (const [k, at] of Object.entries(state.fired)) {
     if (Date.parse(at) < cutoff) delete state.fired[k];
   }
-  persistBoardDecisionLog({ ...durable, boardDir: deps.boardDir });
   writeState(deps.boardDir, state);
+  if (result.alarms.length > 0) {
+    persistBoardDecisionLog({ ...durable, boardDir: deps.boardDir });
+  }
   return result;
 }
 
