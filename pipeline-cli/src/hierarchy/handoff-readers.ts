@@ -34,7 +34,9 @@ import {
   DEFAULT_HEARTBEAT_STALE_MS,
   isOnBoard,
   loadEligibilityContext,
+  readInflightManifest,
 } from '../dispatch/board.js';
+import { readRoster } from './roster.js';
 import type { PrLifecycleConfig } from './pr-lifecycle-config.js';
 import { SWEEP_STATUS_FILE } from '../steps/00-sweep.js';
 import { tierEnteredAt } from '../decisions/escalation-chain.js';
@@ -270,9 +272,34 @@ export function readQueueToClaim(ctx: WatchdogContext): PendingItem[] {
 interface HeartbeatFile {
   pid?: number;
   lastHeartbeat?: string;
+  workerId?: string;
 }
 
-/** Claim to verdict: a claim with no live executor, or whose verdict is already written. */
+/**
+ * The detail of a silent claim that records no pid: `no heartbeat` (the one that is repaired) only
+ * when the roster has no session of the claiming worker's name, or its pid is dead. A rostered
+ * executor writes no heartbeat during a long verify run, so silence alone is not death
+ * (AISDLC-1666). A roster that cannot be read proves nothing, so it is only reported.
+ */
+function silentClaimDetail(ctx: WatchdogContext, id: string, workerId?: string): string {
+  let pid: number | undefined;
+  try {
+    const name = workerId ?? readInflightManifest(ctx.boardDir, id)?.workerId;
+    const session = readRoster(ctx.boardDir).sessions.find(
+      (s) => s.name === name || s.tmuxSession === name,
+    );
+    if (!session) return 'no heartbeat';
+    pid = session.pid;
+  } catch {
+    return 'no heartbeat, executor unknown: the roster or claim is unreadable';
+  }
+  // pid 0 is a placeholder, not a process
+  return pid > 0 && !ctx.isAlive(pid)
+    ? `executor pid ${pid} is gone`
+    : 'no heartbeat, executor alive';
+}
+
+/** Claim to verdict: a silent claim, one with a dead executor, or one whose verdict is written. */
 export function readClaimToVerdict(ctx: WatchdogContext): PendingItem[] {
   const verdicts = verdictFiles(ctx.boardDir);
   const out: PendingItem[] = [];
@@ -289,8 +316,12 @@ export function readClaimToVerdict(ctx: WatchdogContext): PendingItem[] {
     const lastMs = last ? Date.parse(last) : Number.NaN;
     if (typeof hb.pid === 'number' && !ctx.isAlive(hb.pid)) {
       out.push({ id, since: last ?? null, detail: `executor pid ${hb.pid} is gone` });
-    } else if (hb.pid === undefined && ctx.now.getTime() - lastMs > DEFAULT_HEARTBEAT_STALE_MS) {
-      out.push({ id, since: last ?? null, detail: 'no heartbeat' });
+    } else if (ctx.now.getTime() - lastMs > DEFAULT_HEARTBEAT_STALE_MS) {
+      const detail =
+        hb.pid === undefined
+          ? silentClaimDetail(ctx, id, hb.workerId)
+          : 'no heartbeat, executor alive';
+      out.push({ id, since: last ?? null, detail });
     }
   }
   return out;

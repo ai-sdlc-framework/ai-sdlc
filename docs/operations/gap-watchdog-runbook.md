@@ -64,7 +64,7 @@ The block is optional and the committed file does not carry it. It is read from 
 | Repair | What it does |
 | --- | --- |
 | `fallback-tick` | Fires the scheduler tick on any pending hand-off, so a brief with an empty queue is picked up. |
-| `requeue-claim` | Moves a claim whose executor is gone (dead pid or no heartbeat) back to the queue, or records it as a success when its branch already has an open or merged PR. |
+| `requeue-claim` | Moves a claim whose executor is gone (dead pid, or no heartbeat and no roster session) back to the queue, records it as a success when its branch already has an open or merged PR, or drops it when `done/` already records the task. A silent but live executor is reported, not requeued. |
 | `rebuild-forwarder` | Runs the existing webhook repair on the forwarder agent. |
 | `retry-control-line` | Sends a `reenter` control line again, once the reconcile lock is free. |
 

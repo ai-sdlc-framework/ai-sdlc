@@ -365,6 +365,124 @@ describe('the repair catalogue', () => {
     });
   });
 
+  describe('a silent claim with a live executor (AISDLC-1666)', () => {
+    const silentClaim = (dir: string, state: Record<string, unknown> = {}): void => {
+      writeFileSync(
+        path.join(dir, 'inflight', 'AISDLC-20.dispatch.json'),
+        JSON.stringify({ schemaVersion: 'v1', taskId: 'AISDLC-20', dispatchedAt: OLD }),
+      );
+      writeFileSync(
+        path.join(dir, 'inflight', 'AISDLC-20.state.json'),
+        JSON.stringify({ workerId: 'executor-alpha', lastHeartbeat: OLD, ...state }),
+      );
+    };
+    const roster = (dir: string, pid: number): void =>
+      writeFileSync(
+        path.join(dir, 'hierarchy.json'),
+        JSON.stringify({
+          schemaVersion: 'v1',
+          sessions: [
+            {
+              role: 'executor',
+              name: 'executor-alpha',
+              tmuxSession: 'executor-alpha',
+              tmuxWindow: 'executor-alpha',
+              model: 'sonnet',
+              permissionMode: 'default',
+              startedAt: OLD,
+              status: 'running',
+              paneId: '',
+              pid,
+              project: 'p',
+            },
+          ],
+        }),
+      );
+    const queued = (dir: string): boolean =>
+      existsSync(path.join(dir, 'queue', 'AISDLC-20.dispatch.json'));
+    const inflight = (dir: string): boolean =>
+      existsSync(path.join(dir, 'inflight', 'AISDLC-20.dispatch.json'));
+    const real = (dir: string) => createRepairActuators(dir, undefined, { now: () => NOW });
+    const alive = { isAlive: () => true };
+
+    it.each([
+      ['the roster pid is alive', {}, 4242],
+      ['the roster pid is a placeholder', {}, 0],
+      ['the heartbeat pid is alive', { pid: 4242 }, undefined],
+    ])('reports and does not requeue when %s', (_name, state, rosterPid) => {
+      const dir = board();
+      silentClaim(dir, state);
+      if (rosterPid !== undefined) roster(dir, rosterPid);
+      const r = run(dir, real(dir), alive);
+      expect(r.repairs).toBeUndefined();
+      expect(inflight(dir)).toBe(true);
+      expect(queued(dir)).toBe(false);
+      expect(openGapLines(r).join('\n')).toMatch(/AISDLC-20 .*no heartbeat, executor alive/);
+    });
+
+    it('reports and does not requeue when the roster is unreadable', () => {
+      const dir = board();
+      silentClaim(dir);
+      writeFileSync(path.join(dir, 'hierarchy.json'), 'not json');
+      const r = run(dir, real(dir));
+      expect(r.repairs).toBeUndefined();
+      expect(openGapLines(r).join('\n')).toMatch(/executor unknown/);
+    });
+
+    it.each([
+      ['the roster session pid is dead', 4242],
+      ['the roster has no session of that name', undefined],
+    ])('requeues when %s', (_name, rosterPid) => {
+      const dir = board();
+      silentClaim(dir);
+      if (rosterPid !== undefined) roster(dir, rosterPid);
+      const r = run(dir, real(dir));
+      expect(r.repairs![0]).toMatchObject({ repair: 'requeue-claim', result: 'done' });
+      expect(queued(dir)).toBe(true);
+    });
+
+    it.each([
+      ['a completion marker', 'completed', {}],
+      ['a success verdict', 'verdict', { outcome: 'success' }],
+    ])('drops a claim with %s in done/, queuing nothing', (_name, kind, body) => {
+      const dir = board();
+      silentClaim(dir);
+      writeFileSync(path.join(dir, 'done', `AISDLC-20.${kind}.json`), JSON.stringify(body));
+      expect(real(dir).requeueClaim('AISDLC-20')).toMatchObject({ ok: true });
+      expect(inflight(dir)).toBe(false);
+      expect(queued(dir)).toBe(false);
+    });
+
+    it.each(['a landing record', 'gh'])(
+      'does not requeue a fix round whose PR has merged, per %s',
+      (source) => {
+        const dir = board();
+        silentClaim(dir);
+        writeFileSync(
+          path.join(dir, 'inflight', 'AISDLC-20.dispatch.json'),
+          JSON.stringify({ taskId: 'AISDLC-20', branch: 'b', dispatchedAt: OLD, fixesPr: 7 }),
+        );
+        if (source === 'a landing record') {
+          mkdirSync(path.join(dir, 'landing'));
+          writeFileSync(
+            path.join(dir, 'landing', '7.json'),
+            JSON.stringify({ pr: 7, headBranch: 'b', history: [], landed: OLD }),
+          );
+        }
+        const runner = () => ({
+          status: 0,
+          stdout: JSON.stringify([{ number: 7, state: 'MERGED' }]),
+          stderr: '',
+        });
+        createRepairActuators(dir, { run: runner, cwd: dir } as unknown as HierarchyDeps, {
+          now: () => NOW,
+        }).requeueClaim('AISDLC-20');
+        expect(inflight(dir)).toBe(false);
+        expect(queued(dir)).toBe(false);
+      },
+    );
+  });
+
   it('never stops a session or removes a file that is not its own marker', () => {
     const dir = board();
     claim(dir, 'AISDLC-8', 999999);
