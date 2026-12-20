@@ -46,6 +46,7 @@ import {
   type FeatureAdapters,
   type WizardFlags,
 } from './init-features.js';
+import { readHookEnvHygiene } from './doctor-checks.js';
 
 // ── Stub-adapter factory ─────────────────────────────────────────────────
 
@@ -366,6 +367,8 @@ describe('applyFeatureSelection', () => {
     // The husky hook should carry our sentinel block so a follow-up run
     // detects it and doesn't append twice.
     const hook = state.files.get('/proj/.husky/pre-push')!;
+    // AISDLC-1671: `doctor` reads the created hook as dropping the git env.
+    expect(readHookEnvHygiene(hook)).toBe('clean');
     expect(hook).toContain('# ai-sdlc:attestation-sign-block');
     expect(hook).not.toContain('check-attestation-sign');
     expect(hook).toContain('GIT_INDEX_FILE');
