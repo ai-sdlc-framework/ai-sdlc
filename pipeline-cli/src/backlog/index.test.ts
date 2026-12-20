@@ -160,3 +160,17 @@ describe('backlog.show detail (AISDLC-1610)', () => {
     );
   });
 });
+
+describe('parseTaskSections comment lines (CodeQL 282)', () => {
+  it('drops whole-line comments closed by either HTML terminator', () => {
+    const r = parseTaskSections('## A\n<!-- a -->\n  <!-- b --!>  \n<!-->\nkept <!-- c -->\n');
+    expect(r.sections[0]!.markdown).toBe('<!-->\nkept <!-- c -->');
+  });
+
+  it('handles a hostile comment line in under 100 ms', () => {
+    const body = `## A\n${'<!--'.repeat(25_000)}x\n`;
+    const start = performance.now();
+    parseTaskSections(body);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+});

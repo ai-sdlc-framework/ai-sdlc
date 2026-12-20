@@ -87,11 +87,19 @@ const strList = (v: unknown): string[] | undefined => {
   return Array.isArray(v) || typeof v === 'string' ? items : undefined;
 };
 
+/** A line that is one HTML comment; a comment closes with `-->` or `--!>`. */
+function isCommentLine(line: string): boolean {
+  const t = line.trim();
+  if (!t.startsWith('<!--')) return false;
+  const rest = t.slice(4);
+  return rest.endsWith('-->') || rest.endsWith('--!>');
+}
+
 /** The `##` sections of a task body, in file order, bounded. */
 export function parseTaskSections(raw: string): { sections: TaskSection[]; truncated: boolean } {
   const m = raw.match(/^---\n[\s\S]*?\n---\n?/);
   const body = (m ? raw.slice(m[0].length) : raw).replace(/\r\n/g, '\n');
-  const lines = body.split('\n').filter((l) => !/^\s*<!--.*-->\s*$/.test(l));
+  const lines = body.split('\n').filter((l) => !isCommentLine(l));
   const found: { heading: string; lines: string[] }[] = [];
   let fence = false;
   for (const line of lines) {

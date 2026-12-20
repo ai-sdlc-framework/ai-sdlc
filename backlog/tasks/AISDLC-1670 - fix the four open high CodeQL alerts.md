@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1670
 title: 'fix(pipeline-cli): fix the four open high CodeQL alerts (264, 282, 284, 285)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-20'
 labels:

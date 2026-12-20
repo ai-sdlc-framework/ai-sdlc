@@ -51,9 +51,9 @@ function list(fm: string, key: string): string[] {
   }
   const out: string[] = [];
   for (const l of lines.slice(at + 1)) {
-    const m = /^\s+-\s+(.*)$/.exec(l);
-    if (!m) break;
-    out.push(m[1].trim().replace(/^['"]|['"]$/g, ''));
+    const item = blockItem(l);
+    if (item === null) break;
+    out.push(item.replace(/^['"]|['"]$/g, ''));
   }
   return out;
 }
@@ -134,6 +134,13 @@ export function readTaskFrontmatter(repoRoot: string, taskId: string) {
   } catch {
     return { file, fm: undefined };
   }
+}
+
+/** The trimmed text of an indented `- value` line, or null; linear, no backtracking. */
+function blockItem(line: string): string | null {
+  const t = line.trimStart();
+  if (t.length === line.length || t[0] !== '-' || !/^\s/.test(t.slice(1))) return null;
+  return t.slice(1).trim();
 }
 
 /** The text between the brackets of `key: [ ... ]`, or null; linear, no backtracking. */
