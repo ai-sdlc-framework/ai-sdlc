@@ -497,6 +497,43 @@ export const calls = {
     ]),
   },
 
+  /**
+   * The free-text answer of one decision and what the planner proposed for it (AISDLC-1663).
+   */
+  'decisions.proposalStatus': {
+    request: z.object({ decisionId: nonEmpty }),
+    response: z.discriminatedUnion('state', [
+      z.object({ state: z.literal('none'), decisionId: z.string() }),
+      z.object({
+        state: z.literal('requested'),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        text: z.string(),
+      }),
+      z.object({
+        state: z.literal('proposed'),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        text: z.string(),
+        proposal: z.discriminatedUnion('kind', [
+          z.object({
+            kind: z.literal('option'),
+            optionId: z.string(),
+            condition: z.string().optional(),
+          }),
+          z.object({ kind: z.literal('new'), optionId: z.string(), description: z.string() }),
+        ]),
+      }),
+      z.object({
+        state: z.literal('failed'),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        text: z.string(),
+        reason: z.string(),
+      }),
+    ]),
+  },
+
   // ./knowledge
   'knowledge.query': {
     request: z.object({
@@ -750,6 +787,46 @@ export const calls = {
       }),
       refusal,
     ]),
+  },
+  /**
+   * Records the operator's free-text answer for the planner to read; a repeat replaces it. It
+   * answers nothing and starts no agent (AISDLC-1663). `plannerNotice` as for research.
+   */
+  'decisions.requestProposal': {
+    write: true,
+    request: z.object({ decisionId: nonEmpty, text: nonEmpty.max(4000) }),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        plannerNotice: z.enum(['queued', 'no-planner', 'not-queued']).optional(),
+      }),
+      refusal,
+    ]),
+  },
+  /**
+   * Answers a decision with what the planner proposed for the request `requestedAt`, adding the
+   * option when it is a new one; the reason recorded is the operator's own text (AISDLC-1663).
+   */
+  'decisions.acceptProposal': {
+    write: true,
+    request: z.object({ decisionId: nonEmpty, requestedAt: nonEmpty }),
+    response: z.union([
+      z.looseObject({
+        ok: z.literal(true),
+        decisionId: z.string(),
+        chosenOptionId: z.string(),
+        event: z.looseObject({}),
+      }),
+      refusal,
+    ]),
+  },
+  /** Drops the request `requestedAt` and its proposal; the decision stays open (AISDLC-1663). */
+  'decisions.discardProposal': {
+    write: true,
+    request: z.object({ decisionId: nonEmpty, requestedAt: nonEmpty }),
+    response: z.union([z.object({ ok: z.literal(true), decisionId: z.string() }), refusal]),
   },
   'hierarchy.up': {
     write: true,

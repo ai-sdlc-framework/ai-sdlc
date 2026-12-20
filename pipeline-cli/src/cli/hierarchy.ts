@@ -1169,6 +1169,7 @@ export async function runHierarchyCli(
         const { briefStatus } = await import('../hierarchy/brief-status.js');
         const { hierarchyStatus } = await import('../hierarchy/status.js');
         const { listOpenResearchRequests } = await import('../decisions/research-request.js');
+        const { listOpenProposalRequests } = await import('../decisions/proposal-request.js');
 
         if (flags.role !== 'planner') {
           process.stderr.write(`cli-hierarchy orient: use 'orient --role planner'\n`);
@@ -1200,6 +1201,7 @@ export async function runHierarchyCli(
           digestLine,
           briefs: briefStatus(deps.boardDir),
           research: listOpenResearchRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
+          proposals: listOpenProposalRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
         }))
           deps.log(line);
         return 0;

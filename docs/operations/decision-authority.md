@@ -84,6 +84,15 @@ node pipeline-cli/bin/cli-decisions.mjs research-request running DEC-NNNN --sess
 node pipeline-cli/bin/cli-decisions.mjs research-request failed DEC-NNNN --reason "<why it stopped>"
 ```
 
+**A free-text answer from the desktop app (AISDLC-1663).** The "something else" card records the operator's own words (one file per decision in `.ai-sdlc/dispatch/proposals/`) and queues one line for the running planner, like a research request. `cli-hierarchy orient --role planner` lists the waiting ones. The planner reads the text and replies with an existing option or a new one; it records no answer. The operator confirms in the app (the answer is then recorded with their words as the reason, and a new option is added by the same `operator-answered` event) or rejects it:
+
+```
+node pipeline-cli/bin/cli-decisions.mjs proposal show DEC-NNNN
+node pipeline-cli/bin/cli-decisions.mjs proposal propose DEC-NNNN --requested-at <ts> --option <id> [--condition "<one condition>"]
+node pipeline-cli/bin/cli-decisions.mjs proposal propose DEC-NNNN --requested-at <ts> --new-option <id> --description "<what it is>"
+node pipeline-cli/bin/cli-decisions.mjs proposal failed DEC-NNNN --requested-at <ts> --reason "<why>"
+```
+
 ### The three evidence gates (AISDLC-1452)
 
 A decision cannot be asked or answered on an unchecked fact. Three gates refuse (they do not warn), and all three run the one checker, `pipeline-cli/attestation-core/evidence-ledger-core.mjs` (dependency-free, so the governance gate runs it with no build). Every refusal names the failing ledger entries and the re-check command, `node pipeline-cli/bin/cli-decisions.mjs evidence check <ledger>`.

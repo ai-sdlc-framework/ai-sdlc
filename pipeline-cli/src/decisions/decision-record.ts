@@ -413,6 +413,8 @@ export interface OperatorAnsweredEvent extends DecisionEventEnvelope {
   chosenOptionId: string;
   /** Optional free-text rationale for the choice. */
   rationale?: string;
+  /** AISDLC-1663: an option the answer adds to the decision; `chosenOptionId` names it. */
+  addedOption?: DecisionOption;
   /**
    * AISDLC-463 — surfacing-context backlink captured at resolve time (the
    * `--context-ref` value: a PR url, `pr:N`, or task id). Falls back to the
@@ -993,6 +995,19 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.autoApplied !== 'boolean') {
       return 'stage-c-completed: autoApplied (boolean) is required';
+    }
+  }
+
+  if (r.type === 'operator-answered' && r.addedOption !== undefined) {
+    const added = r.addedOption as Partial<DecisionOption> | null;
+    if (
+      typeof added?.id !== 'string' ||
+      !OPTION_ID_PATTERN.test(added.id) ||
+      typeof added.description !== 'string' ||
+      added.description.trim() === '' ||
+      added.id !== r.chosenOptionId
+    ) {
+      return 'operator-answered: addedOption must have the chosen option id and a description';
     }
   }
 

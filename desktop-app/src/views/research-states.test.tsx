@@ -59,6 +59,7 @@ function api(state: object, evidence: object, request?: () => unknown) {
       recommendedOptionId: 'opt-a',
     }),
     'decisions.evidence': () => evidence,
+    'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
     'decisions.researchStatus': () => ({ decisionId: 'DEC-9', ...current }),
     'decisions.requestResearch':
       request ??
@@ -74,7 +75,8 @@ const show = (s: ReturnType<typeof api>) =>
   mount(<DecisionsView api={s.api} project="p" focusId="DEC-9" />);
 const text = (el: Element | null) => el?.textContent ?? '';
 const row = (el: Element) => text(el.querySelector('li[data-lifecycle="open"]'));
-const option = (el: Element) => el.querySelector<HTMLButtonElement>('[data-option="opt-a"]')!;
+const option = (el: Element) =>
+  el.querySelector<HTMLButtonElement>('[data-option="opt-a"] button')!;
 const button = (el: Element, label: string) =>
   [...el.querySelectorAll('button')].find((b) => b.textContent === label);
 const requests = (s: ReturnType<typeof api>) =>

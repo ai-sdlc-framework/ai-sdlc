@@ -31,7 +31,7 @@ Every call is a read except the nine in the closed write set below, which the co
 | meta      | `meta`                                                                                                                           |
 | projects  | `projects.list`                                                                                                                  |
 | hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail`, `hierarchy.verdict`, `hierarchy.escalations`, `hierarchy.escalation`, `hierarchy.logTail` (contract 1.3.0: each takes a task id from a list the service returned, never a path, and has a size bound; a log tail goes only to the asking connection and into no event) |
-| decisions | `decisions.list`, `decisions.show`, `decisions.evidence`, `decisions.researchStatus`                                              |
+| decisions | `decisions.list`, `decisions.show`, `decisions.evidence`, `decisions.researchStatus`, `decisions.proposalStatus`                                         |
 | knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph`, `knowledge.tree`, `knowledge.get`                                                                        |
 | backlog   | `backlog.list`, `backlog.show`                                                                                                   |
 | worktrees | `worktrees.list`, `worktrees.diffSummary`, `worktrees.fileDiff`                                                                  |
@@ -40,7 +40,7 @@ Every call is a read except the nine in the closed write set below, which the co
 
 ### Write calls (contract 1.6.0)
 
-The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `decisions.requestResearch` (AISDLC-1662, contract 1.8.0; `plannerNotice` since 1.9.0), `hierarchy.up`, `hierarchy.down`,
+The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `decisions.requestResearch` (AISDLC-1662, contract 1.8.0; `plannerNotice` since 1.9.0), `decisions.requestProposal`, `decisions.acceptProposal` and `decisions.discardProposal` (AISDLC-1663, contract 1.10.0: the operator's free-text answer, which the planner replies to and the operator confirms), `hierarchy.up`, `hierarchy.down`,
 `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `projects.add` (contract 1.4.0: registers a project folder in the service's own configuration directory, nothing under the project), the two launches that change no
 state, `worktrees.openInEditor` and `hierarchy.openTerminal`, and the four terminal calls of the in-app
 terminal (AISDLC-1566, contract 1.6.0): `terminal.open`, `terminal.input`, `terminal.resize` and `terminal.close`,

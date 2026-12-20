@@ -31,6 +31,12 @@ export interface OrientDecision {
   tier?: string;
 }
 
+/** One free-text answer waiting for a proposal (AISDLC-1663). */
+export interface OrientProposal {
+  decisionId: string;
+  requestedAt: string;
+}
+
 /** One open research request (AISDLC-1662). */
 export interface OrientResearch {
   decisionId: string;
@@ -51,6 +57,8 @@ export interface OrientInput {
   briefs: BriefProgress[];
   /** Research requests still open, oldest first. */
   research?: OrientResearch[];
+  /** Free-text answers waiting for a proposal, oldest first. */
+  proposals?: OrientProposal[];
 }
 
 interface Section {
@@ -180,6 +188,15 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
           ),
         ];
 
+  const proposals = input.proposals ?? [];
+  const proposalLines =
+    proposals.length === 0
+      ? []
+      : [
+          `answer proposals: ${proposals.length} waiting; read each with \`cli-decisions proposal show <id>\` and reply with \`cli-decisions proposal propose <id>\``,
+          ...proposals.map((p) => `  ${p.decisionId} since ${p.requestedAt}`),
+        ];
+
   const outstanding = input.briefs.filter(
     (b) => b.error || b.total === 0 || b.done < b.total,
   ).length;
@@ -200,6 +217,9 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
               lines: researchLines,
             },
           ]
+        : []),
+      ...(proposalLines.length > 0
+        ? [{ name: 'answer proposals', more: 'cli-decisions list', lines: proposalLines }]
         : []),
       { name: 'open PRs', more: 'cli-hierarchy status', lines: prLines },
       {

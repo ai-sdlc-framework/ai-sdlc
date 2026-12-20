@@ -4,6 +4,8 @@ import { now } from '../clock.js';
 import { WaitingContext } from '../nav.js';
 import { ariaKeys, bindingById, keyLabel } from '../keys/bindings.js';
 import { useLoaded, type Loaded, type ViewProps } from './use-view.js';
+import { SomethingElse, type ProposalStatus } from './SomethingElse.js';
+import { submitOnCmdEnter } from './submit-keys.js';
 import { callWrite } from './write.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import styles from './AnswerForm.module.css';
@@ -35,10 +37,11 @@ export function evidenceBlock(ev: Evidence, research?: Research): string | null 
 }
 
 /**
- * The answer form of one decision. Each option is a button; the recommended one is first, marked,
- * and carries the reason of the recommendation. Accept answers with it in one click. Any other
- * option asks for one line first, and the answer cannot be sent without it. When the evidence
- * ledger did not pass, no option is promoted and every button is disabled.
+ * The answer form of one decision. Each option is a card with its own button: "Accept" on the
+ * recommended one, which is first, marked and carries the reason of the recommendation, and
+ * "Choose" on the others. Another pick asks for one line first. The last card takes an answer in
+ * the operator's own words. When the evidence ledger did not pass, no option is promoted and every
+ * button that answers is disabled.
  */
 export function AnswerForm(
   props: ViewProps & {
@@ -50,6 +53,9 @@ export function AnswerForm(
     evidence: Evidence;
     /** The research state; a run that is requested, running or failed closes the answer. */
     research: Research;
+    /** The operator's free-text answer and what the planner proposed for it. */
+    proposal: ProposalStatus;
+    onProposalChanged: () => void;
     /** The answer the record already holds. */
     answered: { optionId: string; at: string | null } | null;
   },
@@ -119,11 +125,14 @@ export function AnswerForm(
     if (r.ok) {
       setAsking(null);
       setLine('');
-      setDone({ optionId, at: now().toISOString() });
+      answeredWith(optionId);
     } else {
       setRefusal(r.reason);
     }
   }
+
+  const answeredWith = (optionId: string) => setDone({ optionId, at: now().toISOString() });
+  const submitKey = bindingById('submit');
 
   /** Accept: the recommended option with the recommendation's reason, when the record has one. */
   function accept() {
@@ -148,76 +157,104 @@ export function AnswerForm(
         ? `${optionId} goes against the recommendation. Why?`
         : `Why ${optionId}?`;
 
-  return (
-    <section className={styles.form} aria-label={`Answer ${id}`}>
-      <ul className={styles.options} aria-label={`Options of ${id}`}>
-        {ordered.map((o) => {
-          const recommended = o.id === recommendedId;
-          return (
-            <li key={o.id}>
-              <button
-                type="button"
-                className={styles.option}
-                data-recommended={recommended}
-                data-option={o.id}
-                disabled={disabled}
-                aria-pressed={asking === o.id}
-                onClick={() => choose(o.id)}
-              >
-                <span className={styles.name}>
-                  <span>{o.id}</span>
-                  {recommended && <span className={styles.star}>★ Recommended</span>}
-                </span>
-                <span className={styles.description}>{o.description}</span>
-                {recommended && reason && <span className={styles.reason}>{reason}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {asking !== null && (
-        <form
-          className={styles.ask}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (line.trim() !== '') void send(asking, line.trim());
+  const askForm = (optionId: string) => (
+    <form
+      className={styles.body}
+      onKeyDown={submitOnCmdEnter}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!disabled && line.trim() !== '') void send(optionId, line.trim());
+      }}
+    >
+      <label className={styles.field}>
+        <span>{question(optionId)}</span>
+        <TextField
+          className={styles.rationale}
+          aria-label={question(optionId)}
+          placeholder="One line. Recorded with your answer."
+          autoComplete="off"
+          value={line}
+          maxLength={4000}
+          onChange={(e) => setLine(e.target.value)}
+          autoFocus
+        />
+      </label>
+      <div className={styles.actions}>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setAsking(null);
+            setLine('');
           }}
         >
-          <label className={styles.field}>
-            <span>{question(asking)}</span>
-            <TextField
-              className={styles.rationale}
-              aria-label={question(asking)}
-              value={line}
-              maxLength={4000}
-              onChange={(e) => setLine(e.target.value)}
-              autoFocus
-            />
-          </label>
-          <div className={styles.actions}>
-            <Button
-              onClick={() => {
-                setAsking(null);
-                setLine('');
-              }}
-            >
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" disabled={disabled || line.trim() === ''}>
-              Send answer
-            </Button>
-          </div>
-        </form>
-      )}
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          type="submit"
+          aria-keyshortcuts={ariaKeys(submitKey)}
+          disabled={disabled || line.trim() === ''}
+        >
+          Answer {optionId} <kbd>{keyLabel(submitKey)}</kbd>
+        </Button>
+      </div>
+    </form>
+  );
+
+  return (
+    <section className={styles.form} aria-label={`Answer ${id}`}>
+      <div
+        role="group"
+        className={styles.choices}
+        aria-label={`Choices of ${id}`}
+        aria-disabled={blocked !== null || undefined}
+      >
+        <ul className={styles.options} aria-label={`Options of ${id}`}>
+          {ordered.map((o) => {
+            const recommended = o.id === recommendedId;
+            return (
+              <li
+                key={o.id}
+                className={styles.choice}
+                data-recommended={recommended}
+                data-option={o.id}
+              >
+                <div className={styles.head}>
+                  <div className={styles.text}>
+                    <span className={styles.name}>
+                      <span className={styles.id}>{o.id}</span>
+                      {recommended && <span className={styles.star}>★ Recommended</span>}
+                    </span>
+                    <span className={styles.description}>{o.description}</span>
+                    {recommended && reason && <span className={styles.reason}>{reason}</span>}
+                  </div>
+                  <Button
+                    variant={recommended ? 'primary' : 'secondary'}
+                    aria-label={`${recommended ? 'Accept' : 'Choose'} ${o.id}`}
+                    disabled={disabled}
+                    onClick={() => choose(o.id)}
+                  >
+                    {recommended ? 'Accept' : 'Choose'}
+                  </Button>
+                </div>
+                {asking === o.id && askForm(o.id)}
+              </li>
+            );
+          })}
+        </ul>
+        <SomethingElse
+          api={api}
+          project={project}
+          id={id}
+          options={options}
+          proposal={props.proposal}
+          blocked={blocked !== null}
+          onChanged={props.onProposalChanged}
+          onAnswered={answeredWith}
+        />
+      </div>
       {blocked && <Notice role="status">{blocked}</Notice>}
       {refusal && <ErrorState>{refusal}</ErrorState>}
-      {asking === null && props.recommendedId && (
-        <div className={styles.actions}>
-          <Button variant="primary" disabled={disabled} onClick={accept}>
-            Accept
-          </Button>
-        </div>
-      )}
     </section>
   );
 }

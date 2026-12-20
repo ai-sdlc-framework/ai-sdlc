@@ -69,6 +69,10 @@ describe('the contract', () => {
         'decisions.evidence',
         'decisions.requestResearch',
         'decisions.researchStatus',
+        'decisions.proposalStatus',
+        'decisions.requestProposal',
+        'decisions.acceptProposal',
+        'decisions.discardProposal',
         'decisions.list',
         'decisions.show',
         'hierarchy.boardCounts',
@@ -122,6 +126,9 @@ describe('the contract', () => {
       [
         'decisions.answer',
         'decisions.requestResearch',
+        'decisions.requestProposal',
+        'decisions.acceptProposal',
+        'decisions.discardProposal',
         'hierarchy.down',
         'hierarchy.hold',
         'hierarchy.openTerminal',
@@ -148,7 +155,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.9.0');
+    expect(CONTRACT_VERSION).toBe('1.10.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

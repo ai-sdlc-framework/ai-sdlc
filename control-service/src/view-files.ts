@@ -26,9 +26,9 @@ export function isViewFile(source: EventSource, relPath: string): boolean {
   if (source !== 'board') return true;
   const top = parts[0]!;
   if (parts.length === 1)
-    return [...BOARD_DIRS, 'landing', 'research', ...BOARD_FILES].includes(top);
+    return [...BOARD_DIRS, 'landing', 'research', 'proposals', ...BOARD_FILES].includes(top);
   // AISDLC-1662: the research request records `decisions.researchStatus` reads.
-  if (top === 'research') return name.endsWith('.json');
+  if (top === 'research' || top === 'proposals') return name.endsWith('.json');
   if (top === 'landing') return parts.length === 2 && /^\d+\.json$/.test(name);
   // `<task>.state.json` in inflight/ is the executor's heartbeat.
   if (top === 'inflight' && name.endsWith('.state.json')) return false;

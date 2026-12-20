@@ -142,6 +142,10 @@
       "types": "./dist/decisions/research-request.d.ts",
       "import": "./dist/decisions/research-request.js"
     },
+    "./proposal-request": {
+      "types": "./dist/decisions/proposal-request.d.ts",
+      "import": "./dist/decisions/proposal-request.js"
+    },
     "./decisions-read": {
       "types": "./dist/cli/decisions-read.d.ts",
       "import": "./dist/cli/decisions-read.js"

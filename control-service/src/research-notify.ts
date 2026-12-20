@@ -20,9 +20,24 @@ export interface ResearchNotifierOptions {
   log?: (line: string) => void;
 }
 
+/** What the planner is asked for: research, or a proposal for a free-text answer (AISDLC-1663). */
+export type NoticeKind = 'research' | 'proposal';
+
+const LINES: Record<NoticeKind, (named: string) => string> = {
+  research: (named) =>
+    `research requested: ${named}; run the decision-rubric research step and attach the ledger`,
+  proposal: (named) =>
+    `answer proposal requested: ${named}; read it with cli-decisions proposal show and reply with cli-decisions proposal propose`,
+};
+
 export interface ResearchNotifier {
   /** Adds a request to the next line; resolves once that line is queued or not. Never rejects. */
-  notify(boardDir: string, decisionId: string, title: string): Promise<PlannerNotice>;
+  notify(
+    boardDir: string,
+    decisionId: string,
+    title: string,
+    kind?: NoticeKind,
+  ): Promise<PlannerNotice>;
   /** Queues what is waiting now. */
   flush(): void;
 }
@@ -33,11 +48,11 @@ interface Batch {
   send(): void;
 }
 
-function lineFor(titles: Map<string, string>): string {
+function lineFor(kind: NoticeKind, titles: Map<string, string>): string {
   const [first] = titles;
   const named =
     titles.size === 1 && first ? `${first[0]} ${first[1]}`.trim() : [...titles.keys()].join(', ');
-  return `research requested: ${named}; run the decision-rubric research step and attach the ledger`;
+  return LINES[kind](named);
 }
 
 /** A title on one line: the planner reads each line as separate input. */
@@ -54,7 +69,7 @@ export function createResearchNotifier(opts: ResearchNotifierOptions = {}): Rese
 
   function queue(boardDir: string, text: string): PlannerNotice {
     const missed = (notice: PlannerNotice, why: string): PlannerNotice => {
-      log(`research request: the planner was not notified: ${why}`);
+      log(`planner request: the planner was not notified: ${why}`);
       return notice;
     };
     try {
@@ -73,24 +88,25 @@ export function createResearchNotifier(opts: ResearchNotifierOptions = {}): Rese
     }
   }
 
-  function open(boardDir: string): Batch {
+  function open(key: string, boardDir: string, kind: NoticeKind): Batch {
     const titles = new Map<string, string>();
     let resolve!: (notice: PlannerNotice) => void;
     const done = new Promise<PlannerNotice>((r) => (resolve = r));
     const send = (): void => {
       clearTimeout(timer);
-      batches.delete(boardDir);
-      resolve(queue(boardDir, lineFor(titles)));
+      batches.delete(key);
+      resolve(queue(boardDir, lineFor(kind, titles)));
     };
     const timer = setTimeout(send, opts.windowMs ?? RESEARCH_NOTIFY_WINDOW_MS);
     const batch = { titles, done, send };
-    batches.set(boardDir, batch);
+    batches.set(key, batch);
     return batch;
   }
 
   return {
-    notify(boardDir, decisionId, title) {
-      const batch = batches.get(boardDir) ?? open(boardDir);
+    notify(boardDir, decisionId, title, kind = 'research') {
+      const key = `${kind}:${boardDir}`;
+      const batch = batches.get(key) ?? open(key, boardDir, kind);
       batch.titles.set(decisionId, oneLine(title));
       return batch.done;
     },

@@ -16,6 +16,7 @@ import type { CallResponse } from '@ai-sdlc/control-contract';
 import { ageOf } from '../age.js';
 import { AnswerForm, type Research as ResearchStatus } from './AnswerForm.js';
 import { callWrite } from './write.js';
+import { NOTICE_TEXT, type PlannerNotice } from './planner-notice.js';
 import { SafeText } from './SafeText.js';
 import { Markdown } from './Markdown.js';
 import { rubricSections } from './rubric-draft.js';
@@ -76,6 +77,21 @@ export function recommendationReason(
   const stageC = rec(rec(rec(decision.status).evaluation).stageC);
   const recommendation = rec(stageC.recommendation);
   return str(recommendation.optionId) === recommendedId ? str(recommendation.rationale) : null;
+}
+
+/** Where the decision came from, as the record says it; null when it names no source. */
+export function sourceOf(decision: { metadata?: unknown; spec?: unknown }): string | null {
+  const raisedBy = str(rec(rec(decision.spec).escalation).raisedBy);
+  if (raisedBy) return `escalation from ${raisedBy}`;
+  return str(rec(decision.metadata).source)?.replaceAll('-', ' ') ?? null;
+}
+
+/** The line of a decision that is no longer open. */
+export function closedText(decision: { metadata?: unknown; status?: unknown }): string {
+  const age = ageOf(
+    str(rec(decision.status).answeredAt) ?? str(rec(decision.metadata).updated) ?? undefined,
+  );
+  return `Closed${age ? ` ${age} ago` : ''}. The record and its reason stay in the catalog.`;
 }
 
 /** A claim's source as `file:line` plus its quote; any other shape as `key: value` pairs. */
@@ -317,19 +333,7 @@ function since(iso: string): string {
   return age ? ` ${age} ago` : '';
 }
 
-/** What became of the planner notice of a request made on this screen. */
-interface Notice {
-  requestedAt: string;
-  outcome: 'queued' | 'no-planner' | 'not-queued';
-}
-
-type Requested = (notice: Notice | null) => void;
-
-const NOTICE_TEXT: Record<Notice['outcome'], string> = {
-  queued: 'The notice to the planner is queued; it has not started it yet.',
-  'no-planner': 'The planner is not running; it will see this when it starts.',
-  'not-queued': 'The planner was not notified; it will see this when it next orients.',
-};
+type Requested = (notice: PlannerNotice | null) => void;
 
 /** The button that records a research request, with the line that says what it does. */
 function RequestResearch({
@@ -375,7 +379,7 @@ function ResearchPanel(
     reason: string | null;
     against: string[];
     open: boolean;
-    notice: Notice | null;
+    notice: PlannerNotice | null;
     onRequested: Requested;
   },
 ) {
@@ -457,13 +461,17 @@ function DecisionDetail({
 }: ViewProps & { id: string; version: number }) {
   // Bumped after a request of this screen, so its state shows before the watcher reports it.
   const [requests, setRequests] = useState(0);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<PlannerNotice | null>(null);
   const loaded = useLoaded(
     () => api.call('decisions.show', { decisionId: id }, project),
     [api, project, id],
   );
   const ev = useEvidence({ api, project, id, version: version + requests });
   const research = useResearch({ api, project, id, version: version + requests });
+  const proposal = useLoaded(
+    () => api.call('decisions.proposalStatus', { decisionId: id }, project),
+    [api, project, id, version + requests],
+  );
   return (
     <LoadedBody loaded={loaded} what={`decision ${id}`}>
       {(shown) => {
@@ -474,6 +482,7 @@ function DecisionDetail({
         const opened = openedAt(shown.decision);
         const age = ageOf(opened);
         const reason = recommendationReason(shown.decision, shown.recommendedOptionId);
+        const source = sourceOf(shown.decision);
         return (
           <div>
             <div className={styles.head}>
@@ -486,6 +495,7 @@ function DecisionDetail({
               <span data-testid={`age-${id}`}>
                 {opened ? `Opened ${opened}${age ? ` (${age} ago)` : ''}` : 'Opening not recorded'}
               </span>
+              {source && <span data-testid={`source-${id}`}>From {source}</span>}
             </p>
             {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} wide />}
             <About id={id} ev={ev} open={status.lifecycle === 'open'} />
@@ -507,11 +517,12 @@ function DecisionDetail({
               }}
             />
             <h3>Answer</h3>
-            {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? (
-              <EmptyState>
-                This decision is {String(status.lifecycle)}; it takes no answer.
-              </EmptyState>
-            ) : (
+            {status.lifecycle !== 'open' && (
+              <p className={styles.hint} data-testid={`closed-${id}`}>
+                {closedText(shown.decision)}
+              </p>
+            )}
+            {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? null : (
               <AnswerForm
                 api={api}
                 project={project}
@@ -524,6 +535,8 @@ function DecisionDetail({
                 recommendationReason={reason}
                 evidence={ev}
                 research={research}
+                proposal={proposal}
+                onProposalChanged={() => setRequests((n) => n + 1)}
                 answered={
                   status.lifecycle !== 'open' && str(status.answeredOptionId)
                     ? { optionId: str(status.answeredOptionId)!, at: str(status.answeredAt) }

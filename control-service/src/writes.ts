@@ -5,6 +5,11 @@ import { registerProject } from '@ai-sdlc/pipeline-cli/control-registry';
 import { answerDecision, showDecision } from '@ai-sdlc/pipeline-cli/decisions-read';
 import { requestResearch } from '@ai-sdlc/pipeline-cli/research-request';
 import {
+  clearProposalRecord,
+  readProposalRecord,
+  requestProposal,
+} from '@ai-sdlc/pipeline-cli/proposal-request';
+import {
   down,
   hold,
   resume,
@@ -25,12 +30,15 @@ import {
   type Launch,
 } from './launch.js';
 import { now } from './clock.js';
-import type { PlannerNotice, ResearchNotifier } from './research-notify.js';
+import type { NoticeKind, PlannerNotice, ResearchNotifier } from './research-notify.js';
 
 /** The functions of the seams the write calls reach. The service adds no write of its own. */
 export interface WriteSeam {
   answerDecision: typeof answerDecision;
   requestResearch: typeof requestResearch;
+  requestProposal: typeof requestProposal;
+  readProposalRecord: typeof readProposalRecord;
+  clearProposalRecord: typeof clearProposalRecord;
   writeDeps: typeof writeDeps;
   up: typeof up;
   down: typeof down;
@@ -43,6 +51,9 @@ export interface WriteSeam {
 export const defaultSeam: WriteSeam = {
   answerDecision,
   requestResearch,
+  requestProposal,
+  readProposalRecord,
+  clearProposalRecord,
   writeDeps,
   up,
   down,
@@ -135,6 +146,31 @@ function decisionTitle(projectRoot: string, decisionId: string): string {
     return '';
   }
 }
+
+/** Tells the planner about a written request; a failure only changes what is returned. */
+async function notifyPlanner(
+  ctx: WriteContext,
+  decisionId: string,
+  kind: NoticeKind,
+): Promise<PlannerNotice> {
+  try {
+    const seam = ctx.seam ?? defaultSeam;
+    const { boardDir } = seam.writeDeps({ projectRoot: ctx.projectRoot }, ctx.run);
+    const title = decisionTitle(ctx.projectRoot, decisionId);
+    return (await ctx.researchNotifier?.notify(boardDir, decisionId, title, kind)) ?? 'not-queued';
+  } catch {
+    return 'not-queued'; // the request stands; orient lists it
+  }
+}
+
+/** The request the operator was shown, or null when it is gone or was replaced. */
+function shownRequest(ctx: WriteContext, p: { decisionId: string; requestedAt: string }) {
+  const seam = ctx.seam ?? defaultSeam;
+  const record = seam.readProposalRecord({ projectRoot: ctx.projectRoot }, p.decisionId);
+  return record?.requestedAt === p.requestedAt ? record : null;
+}
+
+const GONE = 'This proposal is no longer current; read the decision again.';
 
 async function launchCommand(ctx: WriteContext, cmd: Command): Promise<{ ok: true } | Refusal> {
   if ('reason' in cmd) return refuse(cmd.reason);
@@ -237,24 +273,64 @@ export const writeHandlers: {
       });
       if (!r.ok) return refuse(r.reason);
       // The record is written; telling the planner can only change `plannerNotice`.
-      let plannerNotice: PlannerNotice = 'not-queued';
-      try {
-        const { boardDir } = seam.writeDeps({ projectRoot: ctx.projectRoot }, ctx.run);
-        plannerNotice =
-          (await ctx.researchNotifier?.notify(
-            boardDir,
-            r.record.decisionId,
-            decisionTitle(ctx.projectRoot, r.record.decisionId),
-          )) ?? plannerNotice;
-      } catch {
-        /* the request stands; orient lists it */
-      }
+      const plannerNotice = await notifyPlanner(ctx, r.record.decisionId, 'research');
       return {
         ok: true as const,
         decisionId: r.record.decisionId,
         requestedAt: r.record.requestedAt,
         plannerNotice,
       };
+    }),
+
+  'decisions.requestProposal': (p, ctx) =>
+    guarded(async () => {
+      const seam = ctx.seam ?? defaultSeam;
+      const r = seam.requestProposal({
+        projectRoot: ctx.projectRoot,
+        decisionId: p.decisionId,
+        by: ctx.operator,
+        text: p.text,
+      });
+      if (!r.ok) return refuse(r.reason);
+      const { decisionId, requestedAt } = r.record;
+      const plannerNotice = await notifyPlanner(ctx, decisionId, 'proposal');
+      return { ok: true as const, decisionId, requestedAt, plannerNotice };
+    }),
+
+  'decisions.acceptProposal': (p, ctx) =>
+    guarded(() => {
+      const record = shownRequest(ctx, p);
+      const proposal = record?.status === 'proposed' ? record.proposal : undefined;
+      if (!record || !proposal) return refuse(GONE);
+      const seam = ctx.seam ?? defaultSeam;
+      const condition = proposal.kind === 'option' ? proposal.condition : undefined;
+      const r = seam.answerDecision({
+        projectRoot: ctx.projectRoot,
+        decisionId: p.decisionId,
+        optionId: proposal.optionId,
+        by: ctx.operator,
+        rationale: condition ? `${record.text} (condition: ${condition})` : record.text,
+        ...(proposal.kind === 'new'
+          ? { addOption: { id: proposal.optionId, description: proposal.description } }
+          : {}),
+      });
+      if (!r.ok) return refuse(r.reason);
+      seam.clearProposalRecord({ projectRoot: ctx.projectRoot }, p.decisionId);
+      return {
+        ok: true as const,
+        decisionId: r.decisionId,
+        chosenOptionId: r.chosenOptionId,
+        event: r.event as unknown as Record<string, unknown>,
+        ...(r.unblocked === undefined ? {} : { unblocked: r.unblocked }),
+      };
+    }),
+
+  'decisions.discardProposal': (p, ctx) =>
+    guarded(() => {
+      if (!shownRequest(ctx, p)) return refuse(GONE);
+      const seam = ctx.seam ?? defaultSeam;
+      seam.clearProposalRecord({ projectRoot: ctx.projectRoot }, p.decisionId);
+      return { ok: true as const, decisionId: p.decisionId };
     }),
 
   'hierarchy.up': (p, ctx) =>

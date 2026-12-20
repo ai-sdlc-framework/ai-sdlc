@@ -125,6 +125,7 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     decisionId: p.decisionId,
     ok: true,
   }),
+  'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
   'decisions.evidence': () => ({
     status: 'ledger',
     decisionId: 'DEC-0468',

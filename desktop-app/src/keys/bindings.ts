@@ -26,7 +26,9 @@ export type Action =
   | { kind: 'rail' }
   | { kind: 'back' }
   | { kind: 'zoom'; to: 'in' | 'out' | 'reset' }
-  | { kind: 'leave-terminal' };
+  | { kind: 'leave-terminal' }
+  /** Sends the focused answer form; the form handles it, the app's own handler does nothing. */
+  | { kind: 'submit' };
 
 export interface Binding {
   id: string;
@@ -122,6 +124,14 @@ export const BINDINGS: readonly Binding[] = [
     action: { kind: 'zoom', to },
   })),
   {
+    id: 'submit',
+    key: 'Enter',
+    scope: 'cmd',
+    group: 'Window',
+    label: 'Send the answer being written',
+    action: { kind: 'submit' },
+  },
+  {
     id: 'leave-terminal',
     key: 'Escape',
     scope: 'cmd',
@@ -138,6 +148,7 @@ const KEY_NAMES: Record<string, string> = {
   ArrowDown: 'Down',
   ArrowUp: 'Up',
   Escape: 'Esc',
+  Enter: '↵',
 };
 
 /** The key as shown to a person: "j", "Down", "⌘1" or "Ctrl+1". */

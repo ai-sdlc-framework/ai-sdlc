@@ -8,6 +8,7 @@ import { createStubApi } from '../__test-helpers/stub-api.js';
 import { DecisionsView, recommendationReason } from './DecisionsView.js';
 import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
 import { evidenceBlock } from './AnswerForm.js';
+import { isMac } from '../keys/bindings.js';
 import { WaitingContext } from '../nav.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -45,6 +46,9 @@ const button = (label: string | RegExp, el: ParentNode = document.body) => {
   return b;
 };
 const click = (b: HTMLElement) => act(async () => b.click());
+/** The one button of an option card. */
+const pick = (id: string, el: ParentNode = document.body) =>
+  el.querySelector(`[data-option="${id}"] button`) as HTMLButtonElement;
 async function type(input: HTMLInputElement, value: string) {
   await act(async () => {
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
@@ -120,6 +124,7 @@ function decisionApi(
         claims: [],
         failures: [],
       },
+    'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
     'decisions.researchStatus': () => {
       const ev = opts.evidence as { status?: string; ok?: boolean } | undefined;
       return ev?.status === 'no-ledger'
@@ -147,7 +152,7 @@ describe('the answer form (AC7)', () => {
   it('renders each option as a button, the recommended one first, marked, with its reason', async () => {
     const s = decisionApi();
     const el = await open(s);
-    const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li > button')];
+    const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li')];
     expect(options.map((b) => b.getAttribute('data-option'))).toEqual(['opt-b', 'opt-a', 'opt-c']);
     expect(options.map((b) => b.getAttribute('data-recommended'))).toEqual([
       'true',
@@ -209,28 +214,60 @@ describe('the answer form (AC7)', () => {
     await vi.waitFor(() => expect(text(el2)).toContain('Nothing else is waiting.'));
   });
 
-  it('clicking the recommended option is the same one-click Accept', async () => {
+  it('gives each card its own button, Accept on the recommended one, and no other', async () => {
     const s = decisionApi();
     const el = await open(s);
-    await click(el.querySelector('[data-option="opt-b"]')!);
-    expect(answers(s)).toHaveLength(1);
-    expect(answers(s)[0]!.params.optionId).toBe('opt-b');
+    const cards = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li')];
+    expect(cards.map((c) => buttons(c).map((b) => b.textContent))).toEqual([
+      ['Accept'],
+      ['Choose'],
+      ['Choose'],
+    ]);
+    expect(buttons(el).filter((b) => b.textContent === 'Accept')).toHaveLength(1);
+    await click(cards[1] as HTMLElement);
+    expect(el.querySelector('input')).toBeNull();
+    expect(answers(s)).toHaveLength(0);
+  });
+
+  it('submits the one line with Cmd+Enter or Ctrl+Enter, and not while it is empty', async () => {
+    const s = decisionApi();
+    const el = await open(s);
+    await click(pick('opt-a', el));
+    const input = el.querySelector('input[aria-label^="opt-a goes against"]') as HTMLInputElement;
+    expect(input.placeholder).toBe('One line. Recorded with your answer.');
+    const cmdEnter = () =>
+      act(async () => {
+        const mac = isMac();
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            metaKey: mac,
+            ctrlKey: !mac,
+            bubbles: true,
+          }),
+        );
+      });
+    await cmdEnter();
+    expect(answers(s)).toHaveLength(0);
+    await type(input, 'the cheaper one hides a cost');
+    await cmdEnter();
+    expect(answers(s).map((c) => c.params.optionId)).toEqual(['opt-a']);
   });
 
   it('asks for one line before a non-recommended option and will not send it empty', async () => {
     const s = decisionApi();
     const el = await open(s);
-    await click(el.querySelector('[data-option="opt-a"]')!);
+    await click(pick('opt-a', el));
     expect(text(el)).toContain('opt-a goes against the recommendation. Why?');
-    const send = button('Send answer');
+    const send = button(/^Answer opt-/);
     expect(send.disabled).toBe(true);
     await click(send);
     expect(answers(s)).toHaveLength(0);
     const input = el.querySelector('input[aria-label^="opt-a goes against"]') as HTMLInputElement;
     await type(input, '   ');
-    expect(button('Send answer').disabled).toBe(true);
+    expect(button(/^Answer opt-/).disabled).toBe(true);
     await type(input, 'the cheaper one hides a cost');
-    await click(button('Send answer'));
+    await click(button(/^Answer opt-/));
     expect(answers(s).map((c) => c.params)).toEqual([
       {
         decisionId: 'DEC-7',
@@ -245,15 +282,16 @@ describe('the answer form (AC7)', () => {
   it('puts the primary action rightmost, with Cancel to its left, and Cancel closes the line', async () => {
     const s = decisionApi();
     const el = await open(s);
-    await click(el.querySelector('[data-option="opt-c"]')!);
+    await click(pick('opt-c', el));
     const actions = [...el.querySelectorAll('form button')];
-    expect(actions.map((b) => b.textContent)).toEqual(['Cancel', 'Send answer']);
-    expect(actions.at(-1)!.getAttribute('data-variant')).toBe('primary');
+    expect(actions.map((b) => b.textContent)).toEqual([
+      'Cancel',
+      expect.stringMatching(/^Answer opt-c (⌘|Ctrl\+)↵$/),
+      expect.stringMatching(/^Send /),
+    ]);
+    expect(actions[1]!.getAttribute('data-variant')).toBe('primary');
     await click(button('Cancel', el));
-    expect(el.querySelector('form')).toBeNull();
-    const footer = [...el.querySelectorAll('section[aria-label="Answer DEC-7"] > div button')];
-    expect(footer.at(-1)!.textContent).toBe('Accept');
-    expect(footer.at(-1)!.getAttribute('data-variant')).toBe('primary');
+    expect(el.querySelector('input')).toBeNull();
   });
 
   it('asks for one line when the record has no reason for its recommendation', async () => {
@@ -266,7 +304,7 @@ describe('the answer form (AC7)', () => {
       el.querySelector('input[aria-label="Why accept opt-b?"]') as HTMLInputElement,
       'fine',
     );
-    await click(button('Send answer'));
+    await click(button(/^Answer opt-/));
     expect(answers(s)[0]!.params).toMatchObject({ optionId: 'opt-b', rationale: 'fine' });
   });
 
@@ -280,7 +318,7 @@ describe('the answer form (AC7)', () => {
       return document.querySelector('[aria-label="Options of DEC-7"]');
     }
     expect(buttons(el).some((b) => b.textContent === 'Accept')).toBe(false);
-    await click(el.querySelector('[data-option="opt-a"]')!);
+    await click(pick('opt-a', el));
     expect(text(el)).toContain('Why opt-a?');
   });
 
@@ -297,13 +335,13 @@ describe('the answer form (AC7)', () => {
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-7" />);
     await vi.waitFor(() => expect(text(el)).toContain('You can answer once a ledger passes.'));
     expect(text(el)).toContain('f2: no quote');
-    const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li > button')];
+    const options = [...el.querySelectorAll('[aria-label="Options of DEC-7"] li')];
     expect(options.map((b) => b.getAttribute('data-option'))).toEqual(['opt-a', 'opt-b', 'opt-c']);
-    expect(options.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(options.every((b) => b.querySelector('button')!.disabled)).toBe(true);
     expect(options.every((b) => b.getAttribute('data-recommended') === 'false')).toBe(true);
     expect(text(el.querySelector('[aria-label="Options of DEC-7"]'))).not.toContain('★');
-    expect(button('Accept').disabled).toBe(true);
-    await click(button('Accept'));
+    expect(buttons(el).some((b) => b.textContent === 'Accept')).toBe(false);
+    await click(pick('opt-a', el));
     expect(answers(s)).toHaveLength(0);
   });
 
@@ -404,7 +442,9 @@ describe('the answer form (AC7)', () => {
     root = null;
     const withdrawn = decisionApi({ lifecycle: 'withdrawn' });
     const el2 = await mount(<DecisionsView api={withdrawn.api} project={P} focusId="DEC-7" />);
-    await vi.waitFor(() => expect(text(el2)).toContain('This decision is withdrawn'));
+    await vi.waitFor(() =>
+      expect(text(el2)).toContain('The record and its reason stay in the catalog.'),
+    );
     expect(buttons(el2).some((b) => b.textContent === 'Accept')).toBe(false);
   });
 

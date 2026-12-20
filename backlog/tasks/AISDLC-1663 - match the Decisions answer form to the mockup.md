@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1663
 title: 'feat(desktop-app): match the Decisions answer form to the mockup (per-option Choose and Accept, "something else" card, From line, shortcuts)'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-17'
 labels:
