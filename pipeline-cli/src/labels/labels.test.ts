@@ -182,3 +182,19 @@ describe('renderCellsText', () => {
     expect(renderCellsText({ rows: [row(200, 1)] } as Scorecard)).toContain('(open)');
   });
 });
+
+describe('block-list frontmatter parsing (CodeQL 264)', () => {
+  const labelsOf = (body: string) => parseTaskFrontmatter(`---\n${body}\n---\n`)?.labels;
+
+  it('reads indented items and stops at the first other line', () => {
+    expect(labelsOf("labels:\n  - 'a'\n\t-  b c \n  -d\n  - e")).toEqual(['a', 'b c']);
+    expect(labelsOf('labels:\n- a')).toEqual([]);
+  });
+
+  it('handles a hostile item line in under 100 ms', () => {
+    const body = `labels:\n  - ${' '.repeat(100_000)}\u2028x`;
+    const start = performance.now();
+    labelsOf(body);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+});

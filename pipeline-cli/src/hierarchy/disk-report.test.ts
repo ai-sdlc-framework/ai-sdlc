@@ -110,3 +110,32 @@ describe('disk report (AISDLC-1646)', () => {
     ).toEqual([]);
   });
 });
+
+describe('parsePluginProcesses parsing (CodeQL 284, 285)', () => {
+  const dir = '/h/.claude/plugins/cache/m/ai-sdlc/1.2.3';
+
+  it('reads the path, version and board dir in both flag forms', () => {
+    const want = [{ pid: 7, version: '1.2.3', path: dir, boardDir: '/r/my board' }];
+    for (const flag of ['--board-dir ', '--board-dir=']) {
+      const line = ` 7 node ${dir}/bin/cli-board.mjs ${flag}/r/my board --port 1`;
+      expect(parsePluginProcesses(line)).toEqual(want);
+    }
+  });
+
+  it('skips lines without a cli script or a board dir value', () => {
+    expect(parsePluginProcesses(`7 node ${dir}/bin/cli-.mjs --board-dir /r`)).toEqual([]);
+    expect(parsePluginProcesses(`7 node ${dir}/bin/cli-a.mjs --board-dir `)).toEqual([]);
+    expect(parsePluginProcesses(`7 node ${dir}/bin/cli-a.mjs --board-directory /r`)).toEqual([]);
+  });
+
+  it.each([
+    `1 ${'plugins/cache/'.repeat(7200)}`,
+    `1 ${'plugins/cache/a/ai-sdlc/1.1.1/'.repeat(3400)} --board-dir /r`,
+    `1 ${dir}/${'cli-'.repeat(25_000)} --board-dir /r`,
+    `1 ${'--board-dir '.repeat(8400)}\u2028`,
+  ])('handles hostile input %# in under 100 ms', (line) => {
+    const start = performance.now();
+    parsePluginProcesses(line);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
+});

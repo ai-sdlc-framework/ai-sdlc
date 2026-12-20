@@ -177,7 +177,50 @@ function installedVersions(home: string): string[] {
   }
 }
 
-const CACHE_PROCESS = /(\S*plugins\/cache\/[^/\s]+\/ai-sdlc\/(\d+\.\d+\.\d+))\/\S*cli-[\w-]+\.mjs/;
+/** Whether the text names a `cli-<name>.mjs` script; linear, no backtracking. */
+function namesCli(text: string): boolean {
+  return text
+    .split('.mjs')
+    .slice(0, -1)
+    .some((part) => {
+      const name = part.split(/[^\w-]/).pop()!;
+      const at = name.indexOf('cli-');
+      return at !== -1 && at + 'cli-'.length < name.length;
+    });
+}
+
+/** The plugin cache directory and version a process token runs a CLI from. */
+function cacheProcess(token: string): { path: string; version: string } | undefined {
+  const parts = token.split('/');
+  for (let i = parts.length - 6; i >= 0; i--) {
+    const version = parts[i + 4]!;
+    if (
+      parts[i]!.endsWith('plugins') &&
+      parts[i + 1] === 'cache' &&
+      parts[i + 2] !== '' &&
+      parts[i + 3] === 'ai-sdlc' &&
+      /^\d+\.\d+\.\d+$/.test(version)
+    ) {
+      // Only the last cache directory is tried, which keeps the scan linear.
+      if (!namesCli(parts.slice(i + 5).join('/'))) return undefined;
+      return { path: parts.slice(0, i + 5).join('/'), version };
+    }
+  }
+  return undefined;
+}
+
+/** The value of the first `--board-dir`, up to the next ` --` flag. */
+function boardDirArg(line: string): string | undefined {
+  const flag = '--board-dir';
+  for (let at = line.indexOf(flag); at !== -1; at = line.indexOf(flag, at + 1)) {
+    const sep = line[at + flag.length];
+    const start = at + flag.length + 1;
+    if ((sep !== ' ' && sep !== '=') || start >= line.length) continue;
+    const end = line.indexOf(' --', start + 1);
+    return line.slice(start, end === -1 ? undefined : end);
+  }
+  return undefined;
+}
 
 /** Board-serving plugin processes, with the version each runs. */
 export function parsePluginProcesses(
@@ -186,10 +229,15 @@ export function parsePluginProcesses(
   const out = [];
   for (const line of psOutput.split('\n')) {
     const pid = /^\s*(\d+)\s/.exec(line);
-    const m = CACHE_PROCESS.exec(line);
-    const board = /--board-dir[ =](.+?)(?= --|$)/.exec(line);
-    if (!pid || !m || !board) continue;
-    out.push({ pid: Number(pid[1]), path: m[1]!, version: m[2]!, boardDir: board[1]!.trim() });
+    const boardDir = boardDirArg(line);
+    if (!pid || boardDir === undefined) continue;
+    let found: ReturnType<typeof cacheProcess>;
+    for (const token of line.split(/\s+/)) {
+      found = cacheProcess(token);
+      if (found) break;
+    }
+    if (!found) continue;
+    out.push({ pid: Number(pid[1]), ...found, boardDir: boardDir.trim() });
   }
   return out;
 }

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1670
 title: 'fix(pipeline-cli): fix the four open high CodeQL alerts (264, 282, 284, 285)'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-20'
 labels:
@@ -37,7 +37,40 @@ Markers: security-alert:codeql:264 security-alert:codeql:282 security-alert:code
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each of the four alerts is fixed in code with a regression test whose hostile input (for ReDoS, a 100k-character string) finishes under 100 ms, or is listed in a PR-body table "Dismiss after landing" with number, reason (`false positive` or `used in tests`) and a one-sentence code-reading justification.
-- [ ] #2 Behaviour on normal input is unchanged: existing tests for task-file labels, task sections and `parsePluginProcesses` pass unmodified.
-- [ ] #3 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 Each of the four alerts is fixed in code with a regression test whose hostile input (for ReDoS, a 100k-character string) finishes under 100 ms, or is listed in a PR-body table "Dismiss after landing" with number, reason (`false positive` or `used in tests`) and a one-sentence code-reading justification.
+- [x] #2 Behaviour on normal input is unchanged: existing tests for task-file labels, task sections and `parsePluginProcesses` pass unmodified.
+- [x] #3 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 <!-- AC:END -->
+
+## Final Summary
+
+## Summary
+
+Fixed all four high CodeQL alerts (264, 282, 284, 285) by replacing the flagged regexes with linear string parsing, with regression tests; opened as draft PR 3798.
+
+## Changes
+
+- pipeline-cli/src/labels/task-file.ts
+- pipeline-cli/src/labels/labels.test.ts
+- pipeline-cli/src/backlog/index.ts
+- pipeline-cli/src/backlog/index.test.ts
+- pipeline-cli/src/hierarchy/disk-report.ts
+- pipeline-cli/src/hierarchy/disk-report.test.ts
+- backlog/tasks/AISDLC-1670 - fix the four open high CodeQL alerts.md
+
+## Design decisions
+
+All four alerts are fixed in code, so there is nothing to dismiss after landing. Whether CodeQL closes them was not checked locally. Behaviour changes on unusual input: a whole-line comment ending in `--!>` is now dropped, and only the last plugin cache directory within a single ps token is tried. A first `pnpm test` run with AI_SDLC_VERIFY_FULL=1 set failed one test in scripts/pre-push-patch-coverage.test.mjs because its subprocess inherited the variable; the run without it passed. The commit includes the task file's status change to In Progress, which was already in the worktree; the task file has not been moved to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (task class: no task file path; using uncategorized)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
