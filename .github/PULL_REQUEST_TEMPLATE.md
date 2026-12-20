@@ -9,7 +9,7 @@
     ceremony, no fork-permission workarounds.
   - The issue stays open as a discussion thread even after the PR merges.
 
-  Fast path → open an issue: https://github.com/ai-sdlc/ai-sdlc/issues/new
+  Fast path → open an issue: https://github.com/ai-sdlc-framework/ai-sdlc/issues/new
   Then reference it below with "Closes #N".
 
   Already have an issue? Great — just fill in the Closes line below.
