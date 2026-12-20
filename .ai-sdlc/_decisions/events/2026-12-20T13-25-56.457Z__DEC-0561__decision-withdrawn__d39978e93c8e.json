@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-20T13:25:56.457Z","decisionId":"DEC-0561","reason":"Expected: both PR Ready Gate runs on 4b53ff3d2 are pull_request events fired together when PR #3790 was opened (runs 50591423915, 50591425138), not a retry loop. The PR is held on DEC-0559. Same handling as DEC-0544 to DEC-0555 for PR #3715.","by":"ai-sdlc-planner"}
