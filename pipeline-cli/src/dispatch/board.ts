@@ -223,17 +223,19 @@ export function replaceQueuedBranch(boardDir: string, taskId: string, branch: st
  * Retire a queued, unclaimed manifest (AISDLC-907): move it to `retired/` with the
  * reason and time recorded, so a stale manifest never needs a hand `rm`. Refuses,
  * leaving the queue file untouched, while the task is inflight (claimed) or has a
- * verdict in `done/`.
+ * non-success verdict in `done/`. A task with a completion marker or success verdict
+ * has already landed its work, so its manifest is stale and the record says so (AISDLC-1667).
  *
  * @throws with a named cause on refusal or when nothing is queued.
  */
 export function retireQueued(boardDir: string, taskId: string, reason: string): string {
   ensureBoardDirs(boardDir);
-  if (
-    [VERDICT_SUFFIX, COMPLETED_SUFFIX].some((x) =>
-      existsSync(path.join(boardDir, 'done', `${taskId}${x}`)),
-    )
-  ) {
+  const verdictPath = path.join(boardDir, 'done', `${taskId}${VERDICT_SUFFIX}`);
+  const hasVerdict = existsSync(verdictPath);
+  const finished =
+    existsSync(path.join(boardDir, 'done', `${taskId}${COMPLETED_SUFFIX}`)) ||
+    (hasVerdict && readVerdict(verdictPath)?.outcome === 'success');
+  if (hasVerdict && !finished) {
     throw new Error(
       `dispatch.dequeue: ${taskId} has a verdict in done/; use reenter or remove-verdict instead`,
     );
@@ -251,12 +253,34 @@ export function retireQueued(boardDir: string, taskId: string, reason: string): 
   const retiredDir = path.join(boardDir, 'retired');
   mkdirSync(retiredDir, { recursive: true });
   const dst = path.join(retiredDir, `${taskId}${MANIFEST_SUFFIX}`);
-  const record = { ...current, retiredAt: clockNow().toISOString(), retiredReason: reason };
+  const retiredReason =
+    finished && !reason.startsWith(ALREADY_LANDED) ? `${ALREADY_LANDED}: ${reason}` : reason;
+  const record = { ...current, retiredAt: clockNow().toISOString(), retiredReason };
   const tmp = `${dst}.tmp-${process.pid}-${process.hrtime.bigint()}`;
   writeFileSync(tmp, JSON.stringify(record, null, 2) + '\n', 'utf-8');
   renameSync(tmp, dst);
   rmSync(src);
   return dst;
+}
+
+/**
+ * Retire every queued manifest of a task that has landed (AISDLC-1667). A claimed task is left alone.
+ * @returns the task ids retired.
+ */
+export function retireLandedQueued(boardDir: string): string[] {
+  const { doneTaskIds } = loadEligibilityContext(boardDir);
+  const retired: string[] = [];
+  for (const entry of safeReaddir(path.join(boardDir, 'queue'))) {
+    if (!entry.endsWith(MANIFEST_SUFFIX)) continue;
+    const taskId = entry.slice(0, -MANIFEST_SUFFIX.length);
+    if (!doneTaskIds.has(taskId) || existsSync(manifestPathIn(boardDir, 'inflight', taskId))) {
+      continue;
+    }
+    if (!readQueuedManifest(boardDir, taskId)) continue;
+    retireQueued(boardDir, taskId, ALREADY_LANDED);
+    retired.push(taskId);
+  }
+  return retired;
 }
 
 /** Read one queued manifest (undefined when absent or unparseable). */
@@ -283,6 +307,8 @@ function readManifest(filePath: string): DispatchManifest | undefined {
     return undefined;
   }
 }
+
+const ALREADY_LANDED = 'already landed';
 
 /** Outcome of an eligibility check on a queued manifest. */
 export type Eligibility = { eligible: true } | { eligible: false; reason: string };
@@ -387,11 +413,14 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
 }
 
 /**
- * Apply the ordering rules to one queued manifest: a decision blocker, an
+ * Apply the ordering rules to one queued manifest: a task that already landed, a decision blocker, an
  * unmet `after`, a planner ruling with an unmet `--until`, or a busy `sequenceGroup`, or a file overlap with an inflight task (AISDLC-1596) each hold it back. A manifest
  * without the ordering fields is always eligible (as before).
  */
 export function checkEligibility(manifest: DispatchManifest, ctx: EligibilityContext): Eligibility {
+  if (ctx.doneTaskIds.has(manifest.taskId)) {
+    return { eligible: false, reason: ALREADY_LANDED };
+  }
   if (manifest.blockedBy) {
     return { eligible: false, reason: `blocked by decision ${manifest.blockedBy}` };
   }

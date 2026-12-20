@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1667
 title: 'fix(dispatch): dequeue retires a stale queued manifest of a task that already landed'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-19'
 labels:

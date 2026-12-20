@@ -1881,6 +1881,31 @@ describe('runDispatchCli ordering commands', () => {
       expect(existsSync(q('T-1'))).toBe(true);
     });
 
+    it.each([
+      ['completed.json', '{}'],
+      ['verdict.json', '{"outcome":"success"}'],
+    ])(
+      'retires a landed task with done/ %s, but not while inflight (AISDLC-1667)',
+      async (s, b) => {
+        writeFileSync(q('T-1'), JSON.stringify(mkManifest('T-1')));
+        writeFileSync(path.join(boardDir, 'done', `T-1.${s}`), b);
+        const claim = path.join(boardDir, 'inflight', 'T-1.dispatch.json');
+        writeFileSync(claim, JSON.stringify(mkManifest('T-1')));
+        const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+        expect(await run('--task-id', 'T-1', '--reason', 'requeued')).toBe(1);
+        err.mockRestore();
+        expect(existsSync(q('T-1'))).toBe(true);
+        rmSync(claim);
+        const { exit } = await captureStdout(() => run('--task-id', 'T-1', '--reason', 'requeued'));
+        expect(exit).toBe(0);
+        expect(existsSync(q('T-1'))).toBe(false);
+        const retired = JSON.parse(
+          readFileSync(path.join(boardDir, 'retired', 'T-1.dispatch.json'), 'utf-8'),
+        );
+        expect(retired.retiredReason).toBe('already landed: requeued');
+      },
+    );
+
     it('refuses an inflight task, a done verdict, and an unqueued task', async () => {
       const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
       writeFileSync(q('T-1'), JSON.stringify(mkManifest('T-1')));
