@@ -40,7 +40,7 @@ Every call is a read except the nine in the closed write set below, which the co
 
 ### Write calls (contract 1.6.0)
 
-The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `decisions.requestResearch` (AISDLC-1662, contract 1.8.0; `plannerReached` since 1.9.0), `hierarchy.up`, `hierarchy.down`,
+The set is closed (RFC-0066, DEC-0482): `decisions.answer`, `decisions.requestResearch` (AISDLC-1662, contract 1.8.0; `plannerNotice` since 1.9.0), `hierarchy.up`, `hierarchy.down`,
 `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `projects.add` (contract 1.4.0: registers a project folder in the service's own configuration directory, nothing under the project), the two launches that change no
 state, `worktrees.openInEditor` and `hierarchy.openTerminal`, and the four terminal calls of the in-app
 terminal (AISDLC-1566, contract 1.6.0): `terminal.open`, `terminal.input`, `terminal.resize` and `terminal.close`,

@@ -78,7 +78,7 @@ export interface ControlServiceOptions {
   tmuxSocket?: HandlerContext['tmuxSocket'];
   /** Replaces the pseudo-terminal library, the limits or the environment of the terminals (tests). */
   terminal?: TerminalOptions;
-  /** Replaces the window, the socket write or the log of the research notice (tests). */
+  /** Replaces the window or the log of the research notice (tests). */
   researchNotify?: ResearchNotifierOptions;
 }
 

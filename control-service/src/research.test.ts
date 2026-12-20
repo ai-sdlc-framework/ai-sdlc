@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   utimesSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
@@ -17,12 +18,11 @@ import {
   rosterEntry,
   type Fixture,
 } from './__test-helpers/fixture.js';
+import { queuedNotices } from './__test-helpers/notices.js';
 import { startControlService, type ControlService } from './server.js';
 
 const OPERATOR = 'operator:dom';
-const lines: string[] = [];
 const logged: string[] = [];
-let sendFails = false;
 let fx: Fixture;
 let service: ControlService;
 let client: ControlClient;
@@ -106,16 +106,7 @@ beforeAll(async () => {
     tokenFile: fx.tokenFile,
     home: fx.home,
     operator: OPERATOR,
-    researchNotify: {
-      windowMs: 200,
-      exists: () => true,
-      send: (_address, line) => {
-        if (sendFails) return Promise.reject(new Error('ECONNREFUSED'));
-        lines.push(line);
-        return Promise.resolve();
-      },
-      log: (line) => void logged.push(line),
-    },
+    researchNotify: { windowMs: 200, log: (line) => void logged.push(line) },
   });
   const o = await open(service);
   close = () => o.ws.close();
@@ -201,38 +192,44 @@ describe('the planner notice of a research request (AISDLC-1665)', () => {
       path.join(fx.board, 'hierarchy.json'),
       JSON.stringify({ schemaVersion: 'v1', sessions }),
     );
-  const planner = () => roster([rosterEntry('planner', { role: 'planner', project: 'p' })]);
+  const session = (name: string, role: string) => rosterEntry(name, { role, project: 'p' });
+  const planner = session('planner', 'planner');
+  const dispatch = session('dispatch', 'operator-dispatch');
   const suffix = '; run the decision-rubric research step and attach the ledger';
 
   beforeEach(() => {
-    lines.length = 0;
     logged.length = 0;
-    sendFails = false;
+    rmSync(path.join(fx.board, 'message-requests'), { recursive: true, force: true });
+    roster([planner, dispatch]);
   });
 
-  it('sends one line naming the decision', async () => {
-    planner();
-    expect(await request('DEC-0004')).toMatchObject({ ok: true, plannerReached: true });
-    expect(lines).toEqual([`research requested: DEC-0004 summary of DEC-0004${suffix}`]);
+  it('queues one line to the planner naming the decision', async () => {
+    expect(await request('DEC-0004')).toMatchObject({ ok: true, plannerNotice: 'queued' });
+    expect(queuedNotices(fx.board)).toEqual([
+      expect.objectContaining({
+        to: 'planner',
+        text: `research requested: DEC-0004 summary of DEC-0004${suffix}`,
+      }),
+    ]);
   });
 
-  it('sends one line with three ids for three requests inside the window', async () => {
-    planner();
+  it('queues one line with three ids for three requests inside the window', async () => {
     const ids = ['DEC-0001', 'DEC-0004', 'DEC-0005'];
     const all = await Promise.all(ids.map(request));
-    expect(all).toEqual(ids.map(() => expect.objectContaining({ plannerReached: true })));
-    expect(lines).toEqual([`research requested: ${ids.join(', ')}${suffix}`]);
+    expect(all).toEqual(ids.map(() => expect.objectContaining({ plannerNotice: 'queued' })));
+    expect(queuedNotices(fx.board).map((n) => n.text)).toEqual([
+      `research requested: ${ids.join(', ')}${suffix}`,
+    ]);
   });
 
   it.each([
-    ['no planner in the roster', () => roster([rosterEntry('e1')]), false, /no running planner/],
-    ['a failing sender', planner, true, /ECONNREFUSED/],
-  ])('writes the record and says not reached with %s', async (_n, arrange, fails, why) => {
-    arrange();
-    sendFails = fails;
-    expect(await request('DEC-0004')).toMatchObject({ ok: true, plannerReached: false });
+    ['no planner in the roster', [dispatch], 'no-planner', /no running planner/],
+    ['no dispatch session to deliver', [planner], 'not-queued', /no running dispatch/],
+  ])('writes the record and says so with %s', async (_n, sessions, outcome, why) => {
+    roster(sessions);
+    expect(await request('DEC-0004')).toMatchObject({ ok: true, plannerNotice: outcome });
     expect(existsSync(record('DEC-0004'))).toBe(true);
-    expect(lines).toEqual([]);
+    expect(queuedNotices(fx.board)).toEqual([]);
     expect(logged).toHaveLength(1);
     expect(logged[0]).toMatch(why);
   });

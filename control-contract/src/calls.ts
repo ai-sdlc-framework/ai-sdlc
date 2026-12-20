@@ -735,7 +735,8 @@ export const calls = {
   /**
    * Records a request for research on an open decision; a repeat request replaces it. It starts no
    * agent: the planner picks the request up (AISDLC-1662). The service tells the running planner;
-   * `plannerReached` is false when it could not (AISDLC-1665).
+   * `plannerNotice` says whether that notice was queued for delivery, not that the planner
+   * received it (AISDLC-1665).
    */
   'decisions.requestResearch': {
     write: true,
@@ -745,7 +746,7 @@ export const calls = {
         ok: z.literal(true),
         decisionId: z.string(),
         requestedAt: z.string(),
-        plannerReached: z.boolean().optional(),
+        plannerNotice: z.enum(['queued', 'no-planner', 'not-queued']).optional(),
       }),
       refusal,
     ]),

@@ -97,20 +97,21 @@ describe('research states (AC4)', () => {
     expect(option(el).disabled).toBe(true);
   });
 
-  it('says so when the planner was not reached', async () => {
+  it.each([
+    ['no-planner', 'The planner is not running; it will see this when it starts.'],
+    ['not-queued', 'The planner was not notified; it will see this when it next orients.'],
+    ['queued', 'The notice to the planner is queued; it has not started it yet.'],
+  ])('says what became of the notice: %s', async (plannerNotice, wording) => {
     const requestedAt = minutesAgo(1);
     const s = api({ state: 'none' }, noLedger, () => {
       s.set({ state: 'requested', requestedAt });
-      return { ok: true, decisionId: 'DEC-9', requestedAt, plannerReached: false };
+      return { ok: true, decisionId: 'DEC-9', requestedAt, plannerNotice };
     });
     const el = await show(s);
     await vi.waitFor(() => expect(text(el)).toContain('No research yet.'));
     await act(async () => button(el, 'Request research')!.click());
-    await vi.waitFor(() =>
-      expect(text(el)).toContain(
-        'Research requested. The planner is not running; it will see this when it starts.',
-      ),
-    );
+    await vi.waitFor(() => expect(text(el)).toContain(wording));
+    expect(text(el)).toContain('Research requested');
   });
 
   it('shows a running run, and picks up the next state from a board event', async () => {

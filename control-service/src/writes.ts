@@ -25,7 +25,7 @@ import {
   type Launch,
 } from './launch.js';
 import { now } from './clock.js';
-import type { ResearchNotifier } from './research-notify.js';
+import type { PlannerNotice, ResearchNotifier } from './research-notify.js';
 
 /** The functions of the seams the write calls reach. The service adds no write of its own. */
 export interface WriteSeam {
@@ -236,16 +236,16 @@ export const writeHandlers: {
         ...(p.note === undefined ? {} : { note: p.note }),
       });
       if (!r.ok) return refuse(r.reason);
-      // The record is written; telling the planner can only change `plannerReached`.
-      let plannerReached = false;
+      // The record is written; telling the planner can only change `plannerNotice`.
+      let plannerNotice: PlannerNotice = 'not-queued';
       try {
         const { boardDir } = seam.writeDeps({ projectRoot: ctx.projectRoot }, ctx.run);
-        plannerReached =
+        plannerNotice =
           (await ctx.researchNotifier?.notify(
             boardDir,
             r.record.decisionId,
             decisionTitle(ctx.projectRoot, r.record.decisionId),
-          )) ?? false;
+          )) ?? plannerNotice;
       } catch {
         /* the request stands; orient lists it */
       }
@@ -253,7 +253,7 @@ export const writeHandlers: {
         ok: true as const,
         decisionId: r.record.decisionId,
         requestedAt: r.record.requestedAt,
-        plannerReached,
+        plannerNotice,
       };
     }),
 
