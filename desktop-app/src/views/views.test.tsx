@@ -238,6 +238,54 @@ describe('DecisionsView', () => {
     );
   });
 
+  it('shows the stored draft as "What this is about", its steps as labelled rows', async () => {
+    const draft = [
+      'DEC-2: keep the limit?',
+      '',
+      '1. Requirement. The operator set it.',
+      '2. Problem. Two ways.',
+      '**Options.**',
+      '- a: keep',
+      '- b: drop',
+      '**Recommendation: a.** It is cheaper.',
+      '5. Counter-argument: the strongest case against it.',
+    ].join('\n');
+    const s = apiWith({ ...evidence, ok: true, draft });
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() => expect(text(el)).toContain('What this is about'));
+    expect(text(el)).toContain('DEC-2: keep the limit?');
+    const rows = el.querySelector('[aria-label="What DEC-2 is about"]') as HTMLElement;
+    expect([...rows.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
+      'Requirement',
+      'Problem',
+      'Options',
+      'Recommendation',
+      'Counter-argument',
+    ]);
+    expect([...rows.querySelectorAll('li')].map((l) => l.textContent)).toEqual([
+      'a: keep',
+      'b: drop',
+    ]);
+    expect(text(rows)).toContain('a. It is cheaper.');
+    expect(text(rows)).not.toContain('**');
+    expect(text(el)).not.toContain('No research question stored');
+  });
+
+  it('renders a draft without steps as text, and asks for research when none is stored', async () => {
+    const plain = apiWith({ ...evidence, ok: true, draft: 'Only a paragraph.' });
+    const el = await mount(<DecisionsView api={plain.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() => expect(text(el)).toContain('Only a paragraph.'));
+    expect(el.querySelector('[aria-label="What DEC-2 is about"]')).toBeNull();
+    act(() => root?.unmount());
+    const none = apiWith({ status: 'no-ledger', decisionId: 'DEC-2', draft: null });
+    const el2 = await mount(<DecisionsView api={none.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() =>
+      expect(text(el2)).toContain('No research question stored; request research to get one.'),
+    );
+    expect(text(el2)).toContain('the body');
+    expect(text(el2)).not.toContain('What this is about');
+  });
+
   it('states a malformed ledger, a researched row, and a not-found decision', async () => {
     const mal = apiWith({ status: 'malformed', decisionId: 'DEC-2', message: 'not valid JSON' });
     const el = await mount(<DecisionsView api={mal.api} project={P} focusId="DEC-2" />);

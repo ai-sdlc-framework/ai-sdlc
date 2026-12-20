@@ -422,3 +422,63 @@ describe('evidence attach (AISDLC-1661)', () => {
     );
   });
 });
+
+describe('the stored draft (AISDLC-1664)', () => {
+  const ADD = ['add', '--summary', 'Pick a store', '--scope', 'workspace', '--option', 'a:A'];
+  const draft = (): string => join(tmp, 'draft.md');
+  const stored = (): string => join(tmp, '.ai-sdlc', 'decisions', 'evidence', 'DEC-0001.json');
+  const read = () => showDecisionEvidence({ projectRoot: tmp, decisionId: 'DEC-0001' });
+  const escalate = () => run(...ADD, '--source', 'subagent-escalation');
+  const answer = (...extra: string[]): Promise<void> =>
+    run('answer', 'DEC-0001', 'a', '--by', 'op@test', '--rationale', 'r', ...extra);
+
+  it('evidence attach --draft stores the draft beside the ledger', async () => {
+    await escalate();
+    await run('evidence', 'attach', 'DEC-0001', writeLedger('A = 1'), '--draft', draft());
+    expect(JSON.parse(readFileSync(stored(), 'utf8')).draft).toBe('Pick A.\n');
+    expect(read()).toMatchObject({ status: 'ledger', ok: true, draft: 'Pick A.\n' });
+  });
+
+  it('a draft with another hash is refused and nothing is stored', async () => {
+    await escalate();
+    const ledger = writeLedger('A = 1');
+    writeFileSync(draft(), 'Pick B.\n');
+    await expect(run('evidence', 'attach', 'DEC-0001', ledger, '--draft', draft())).rejects.toThrow(
+      /exit/,
+    );
+    await expect(answer('--evidence', ledger, '--draft', draft())).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/draftSha256 does not match/);
+    expect(existsSync(stored())).toBe(false);
+  });
+
+  it('reads null without a draft, and never serves a tampered one', async () => {
+    await run(...ADD, '--evidence', writeLedger('A = 1'));
+    expect(read()).toMatchObject({ status: 'ledger', draft: null });
+    const ledger = JSON.parse(readFileSync(stored(), 'utf8'));
+    writeFileSync(stored(), JSON.stringify({ ...ledger, draft: 'Something else' }));
+    expect(read()).toMatchObject({ status: 'ledger', ok: false, draft: null });
+  });
+
+  it('add --draft stores it; --draft without --evidence or a readable file is refused', async () => {
+    await expect(
+      run(...ADD, '--source', 'subagent-escalation', '--draft', draft()),
+    ).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/--draft needs --evidence/);
+    const ledger = writeLedger('A = 1');
+    await expect(
+      run(...ADD, '--evidence', ledger, '--draft', join(tmp, 'none.md')),
+    ).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/cannot read draft/);
+    writeFileSync(draft(), 'Pick B.\n');
+    await expect(run(...ADD, '--evidence', ledger, '--draft', draft())).rejects.toThrow(/exit/);
+    writeFileSync(draft(), 'Pick A.\n');
+    await run(...ADD, '--evidence', ledger, '--draft', draft());
+    expect(read()).toMatchObject({ draft: 'Pick A.\n' });
+  });
+
+  it('answer --draft stores it in the recorded ledger', async () => {
+    await run(...ADD, '--evidence', writeLedger('A = 1'));
+    await answer('--draft', draft());
+    expect(read()).toMatchObject({ draft: 'Pick A.\n' });
+  });
+});

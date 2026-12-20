@@ -17,6 +17,8 @@ import { ageOf } from '../age.js';
 import { AnswerForm, type Research as ResearchStatus } from './AnswerForm.js';
 import { callWrite } from './write.js';
 import { SafeText } from './SafeText.js';
+import { Markdown } from './Markdown.js';
+import { rubricSections } from './rubric-draft.js';
 import styles from './DecisionsView.module.css';
 import {
   LoadedBody,
@@ -281,6 +283,34 @@ function Research({
   );
 }
 
+/** The stored draft of the question: its rubric steps as labelled rows, the rest as written. */
+function About({ id, ev, open }: { id: string; ev: Ev; open: boolean }) {
+  if (ev.kind !== 'ready') return null;
+  const draft = ev.value.draft;
+  if (!draft) {
+    return open ? (
+      <p className={styles.hint}>No research question stored; request research to get one.</p>
+    ) : null;
+  }
+  const { intro, rows } = rubricSections(draft);
+  return (
+    <>
+      <h3>What this is about</h3>
+      {intro && <Markdown text={intro} />}
+      {rows.length > 0 && (
+        <KeyValueList
+          aria-label={`What ${id} is about`}
+          items={rows.map((r, i) => ({
+            key: `${i}`,
+            label: r.label,
+            value: <Markdown text={r.text} />,
+          }))}
+        />
+      )}
+    </>
+  );
+}
+
 /** `3 minutes ago`, or an empty string when the time cannot be read. */
 function since(iso: string): string {
   const age = ageOf(iso);
@@ -434,6 +464,7 @@ function DecisionDetail({
               </span>
             </p>
             {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} wide />}
+            <About id={id} ev={ev} open={status.lifecycle === 'open'} />
             <h3>Research</h3>
             <ResearchPanel
               api={api}

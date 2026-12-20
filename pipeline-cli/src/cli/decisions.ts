@@ -155,6 +155,8 @@ import {
   decisionLedgerRel,
   fail,
   storeLedgerLocally,
+  readDraft,
+  ledgerWithDraft,
 } from './decisions-ledger.js';
 
 // ── Output helpers ────────────────────────────────────────────────────────────
@@ -285,6 +287,8 @@ export interface EvidenceClaim {
 export const MAX_FALSIFIED_BY = 1000;
 /** The most `restsOn` ids per claim the read serves. */
 export const MAX_RESTS_ON = 50;
+/** The longest draft text the read serves (AISDLC-1664). */
+export const MAX_DRAFT_TEXT = 20_000;
 
 export type DecisionEvidenceResult =
   | {
@@ -296,9 +300,11 @@ export type DecisionEvidenceResult =
       researchedAt?: string;
       claims: EvidenceClaim[];
       failures: { entry: string; reason: string }[];
+      /** The stored draft the research covered, or null when none is stored (AISDLC-1664). */
+      draft: string | null;
     }
-  | { status: 'no-ledger'; decisionId: string }
-  | { status: 'malformed'; decisionId: string; message: string };
+  | { status: 'no-ledger'; decisionId: string; draft: null }
+  | { status: 'malformed'; decisionId: string; message: string; draft: null };
 
 const DECISION_ID_RE = /^DEC-\d{4,}$/;
 
@@ -312,9 +318,9 @@ export function showDecisionEvidence(opts: {
   decisionId: string;
 }): DecisionEvidenceResult {
   const { decisionId } = opts;
-  if (!DECISION_ID_RE.test(decisionId)) return { status: 'no-ledger', decisionId };
+  if (!DECISION_ID_RE.test(decisionId)) return { status: 'no-ledger', decisionId, draft: null };
   const file = joinPath(opts.projectRoot, decisionLedgerRel(decisionId));
-  if (!existsSync(file)) return { status: 'no-ledger', decisionId };
+  if (!existsSync(file)) return { status: 'no-ledger', decisionId, draft: null };
   let text: string;
   let parsed: unknown;
   try {
@@ -325,6 +331,7 @@ export function showDecisionEvidence(opts: {
       status: 'malformed',
       decisionId,
       message: `evidence ledger of ${decisionId} cannot be read: ${(e as Error).message}`,
+      draft: null,
     };
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -332,6 +339,7 @@ export function showDecisionEvidence(opts: {
       status: 'malformed',
       decisionId,
       message: `evidence ledger of ${decisionId} is not a JSON object`,
+      draft: null,
     };
   }
   const ledger = parsed as Record<string, unknown>;
@@ -370,6 +378,10 @@ export function showDecisionEvidence(opts: {
     ...(typeof ledger.researchedAt === 'string' ? { researchedAt: ledger.researchedAt } : {}),
     claims,
     failures: checked.failures,
+    draft:
+      typeof ledger.draft === 'string' && draftSha256(ledger.draft) === ledger.draftSha256
+        ? ledger.draft.slice(0, MAX_DRAFT_TEXT)
+        : null,
   };
 }
 
@@ -1176,6 +1188,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             describe:
               'AISDLC-1452 — path of the passing evidence ledger (cli-decisions evidence check) behind this decision. Required unless --source subagent-escalation; stored as .ai-sdlc/decisions/evidence/DEC-NNNN.json (in the filing PR with --file).',
           })
+          .option('draft', {
+            type: 'string',
+            describe:
+              'AISDLC-1664 — path of the draft the --evidence ledger covers (same hash); stored in the ledger and shown on the Decisions screen.',
+          })
           .option('format', {
             type: 'string',
             choices: ['json', 'text'] as const,
@@ -1265,6 +1282,20 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             );
           }
           ledgerText = requirePassingLedger('add', argv.evidence, String(argv['work-dir']));
+        }
+        if (typeof argv.draft === 'string') {
+          if (ledgerText === null) fail('add: --draft needs --evidence <ledger>');
+          try {
+            ledgerText = ledgerWithDraft(
+              'add',
+              ledgerText,
+              readDraft('add', argv.draft),
+              String(argv['work-dir']),
+            );
+          } catch (e) {
+            if (!(e instanceof AnswerRefused)) throw e;
+            fail(e.message);
+          }
         }
 
         const decisionId =
@@ -2477,6 +2508,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             describe:
               'AISDLC-1452 — passing evidence ledger for this decision. Without it the recorded .ai-sdlc/decisions/evidence/DEC-NNNN.json is used: the local copy, else origin/main, else the open add filing branch (AISDLC-1500). A supplied ledger is stored there (in the filing PR with --file).',
           })
+          .option('draft', {
+            type: 'string',
+            describe:
+              'AISDLC-1664 — path of the draft the ledger covers (same hash); stored in the ledger and shown on the Decisions screen.',
+          })
           .option('format', {
             type: 'string',
             choices: ['json', 'text'] as const,
@@ -2499,6 +2535,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           ...(typeof argv.by === 'string' ? { by: argv.by } : {}),
           ...(typeof argv.rationale === 'string' ? { rationale: argv.rationale } : {}),
           ...(typeof argv.evidence === 'string' ? { evidence: argv.evidence } : {}),
+          ...(typeof argv.draft === 'string' ? { draft: argv.draft } : {}),
           // AISDLC-1161 (AC-2): under --file the decision may exist only on origin/main;
           // fileDecision then validates option and duplicate pair against origin/main.
           allowMissingDecision: Boolean(argv.file),
@@ -3896,7 +3933,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 .option('draft', {
                   type: 'string',
                   describe:
-                    'The draft question the ledger covers; its hash must equal draftSha256.',
+                    'The draft question the ledger covers; its hash must equal draftSha256. Stored in the ledger and shown on the Decisions screen.',
                 })
                 .option('recommend', {
                   type: 'string',
@@ -3957,7 +3994,10 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   `evidence attach ${id}: refused, no passing evidence ledger. ${formatEvidenceRefusal(ledgerPath, checked.failures)}`,
                 );
               }
-              const text = checked.text;
+              const text =
+                draftText === undefined
+                  ? checked.text
+                  : ledgerWithDraft(`evidence attach ${id}`, checked.text, draftText, repoRoot);
               const rel = decisionLedgerRel(id);
               const replaced =
                 [workDir, repoRoot].some((d) => existsSync(joinPath(d, rel))) ||

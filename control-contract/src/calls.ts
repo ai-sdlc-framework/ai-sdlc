@@ -174,6 +174,8 @@ const boardItem = z.object({
 export const MAX_EVIDENCE_TEXT = 1000;
 /** The most entry ids an evidence claim's `restsOn` carries. */
 export const MAX_RESTS_ON = 50;
+/** The longest draft text an evidence read carries. */
+export const MAX_DRAFT_TEXT = 20_000;
 
 const evidenceClaim = z.object({
   id: z.string(),
@@ -450,9 +452,20 @@ export const calls = {
         researchedAt: z.string().optional(),
         claims: z.array(evidenceClaim),
         failures: z.array(z.object({ entry: z.string(), reason: z.string() })),
+        /** The draft the research covered, or null when none is stored. */
+        draft: z.string().max(MAX_DRAFT_TEXT).nullable(),
       }),
-      z.object({ status: z.literal('no-ledger'), decisionId: z.string() }),
-      z.object({ status: z.literal('malformed'), decisionId: z.string(), message: z.string() }),
+      z.object({
+        status: z.literal('no-ledger'),
+        decisionId: z.string(),
+        draft: z.null().optional(),
+      }),
+      z.object({
+        status: z.literal('malformed'),
+        decisionId: z.string(),
+        message: z.string(),
+        draft: z.null().optional(),
+      }),
     ]),
   },
 

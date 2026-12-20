@@ -6,11 +6,13 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join as joinPath } from 'node:path';
 import { appendDecisionEvent } from '../decisions/event-log.js';
 import {
+  checkLedgerText,
   decisionLedgerRel,
+  formatEvidenceFailures,
   formatEvidenceRefusal,
   loadAndCheckLedger,
 } from '../decisions/evidence-ledger.js';
@@ -49,6 +51,35 @@ export function checkPassingLedger(what: string, ledgerPath: string, repoRoot: s
     );
   }
   return r.text;
+}
+
+/** The text of the draft file at `path`, or {@link AnswerRefused}. */
+export function readDraft(what: string, path: string): string {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (e) {
+    throw new AnswerRefused(`${what}: cannot read draft ${path}: ${(e as Error).message}`);
+  }
+}
+
+/**
+ * AISDLC-1664: the ledger text with its draft stored in it, so the operator can read what the
+ * research covered. Refused unless the draft hashes to the ledger's draftSha256.
+ */
+export function ledgerWithDraft(
+  what: string,
+  ledgerText: string,
+  draft: string,
+  repoRoot: string,
+): string {
+  const r = checkLedgerText(ledgerText, { repoRoot, draftText: draft });
+  if (!r.ok) {
+    throw new AnswerRefused(
+      `${what}: refused, the draft does not pass with the ledger:\n${formatEvidenceFailures(r.failures)}`,
+    );
+  }
+  const ledger = JSON.parse(ledgerText) as Record<string, unknown>;
+  return `${JSON.stringify({ ...ledger, draft }, null, 2)}\n`;
 }
 
 /** Store a ledger as the decision's local copy (not --file: the next answer reads it there). */
