@@ -194,7 +194,7 @@ describe('the planner notice of a research request (AISDLC-1665)', () => {
     );
   const session = (name: string, role: string) => rosterEntry(name, { role, project: 'p' });
   const planner = session('planner', 'planner');
-  const dispatch = session('dispatch', 'operator-dispatch');
+  const dispatch = session('operator-dispatch', 'operator-dispatch');
   const suffix = '; run the decision-rubric research step and attach the ledger';
 
   beforeEach(() => {

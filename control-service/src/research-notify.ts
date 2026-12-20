@@ -6,6 +6,7 @@
  * cannot be queued is logged and reported, never retried: the request record stands and orient lists it.
  */
 import { readRosterChecked, writeMessageRequest } from '@ai-sdlc/pipeline-cli/hierarchy';
+import { now } from './clock.js';
 
 /** How long the first request of a line waits for more. */
 export const RESEARCH_NOTIFY_WINDOW_MS = 5000;
@@ -65,7 +66,7 @@ export function createResearchNotifier(opts: ResearchNotifierOptions = {}): Rese
       if (!running.some((e) => e.role === 'operator-dispatch')) {
         return missed('not-queued', 'no running dispatch session to deliver the notice');
       }
-      writeMessageRequest(boardDir, planner.name, text, new Date());
+      writeMessageRequest(boardDir, planner.name, text, now());
       return 'queued';
     } catch (err) {
       return missed('not-queued', err instanceof Error ? err.message : String(err));

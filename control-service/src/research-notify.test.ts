@@ -16,7 +16,7 @@ beforeEach(() => {
       schemaVersion: 'v1',
       sessions: [
         rosterEntry('planner', { role: 'planner', project: 'p' }),
-        rosterEntry('dispatch', { role: 'operator-dispatch', project: 'p' }),
+        rosterEntry('operator-dispatch', { role: 'operator-dispatch', project: 'p' }),
       ],
     }),
   );
