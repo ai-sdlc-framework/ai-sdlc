@@ -5,13 +5,20 @@
  *
  * AISDLC-1642: a claim whose branch already has an open or merged PR delivered before its executor
  * died. It is retired with a success verdict, never requeued.
+ *
+ * AISDLC-1666: a claim whose task has a `done/` completion marker or success verdict is dropped.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { now as clockNow } from '../clock.js';
-import { readInflightManifest, requeueInflight, writeVerdict } from '../dispatch/board.js';
+import {
+  dropFinishedClaim,
+  readInflightManifest,
+  requeueInflight,
+  writeVerdict,
+} from '../dispatch/board.js';
 import { DEFAULT_REQUEUE_RETRY_LIMIT } from '../dispatch/session-reaper.js';
 import type { DispatchManifest } from '../dispatch/types.js';
 import { cachedGh, GH_READ_TTL_MS } from './gh-read-cache.js';
@@ -33,6 +40,18 @@ export interface ActuatorOptions {
 /** `pr` absent: no open or merged PR. `error`: GitHub could not be asked, so delivery is unknown. */
 type PrLookup = { pr?: number; error?: string };
 
+/** A `done/` completion marker, or a success verdict: the task is finished. */
+function hasDoneMarker(boardDir: string, taskId: string): boolean {
+  const file = (suffix: string): string => path.join(boardDir, 'done', `${taskId}${suffix}`);
+  if (existsSync(file('.completed.json'))) return true;
+  try {
+    const v = JSON.parse(readFileSync(file('.verdict.json'), 'utf8')) as { outcome?: string };
+    return v.outcome === 'success';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The open or merged PR of a claim's branch: the landing records, then the stored PR snapshot, and
  * only when neither names one a cached `gh` read (a PR opened since the last reconcile pass). This
@@ -45,14 +64,14 @@ function deliveredPr(
 ): PrLookup {
   const { branch } = manifest;
   if (!branch) return {};
-  // A re-entry or fix round starts with its PR already open: that PR is not evidence of delivery.
+  // A re-entry or fix round starts with its PR already open: that PR is not evidence of delivery
+  // unless it has merged since (AISDLC-1666).
   const before = [manifest.resume?.prNumber, manifest.fixesPr];
   const found = (pr: number | undefined): pr is number => pr !== undefined && !before.includes(pr);
 
   const landing = listLanding(boardDir)
     .filter((r) => r.headBranch === branch && !r.closedUnlanded)
-    .map((r) => r.pr)
-    .find(found);
+    .find((r) => r.landed !== undefined || found(r.pr))?.pr;
   if (landing !== undefined) return { pr: landing };
   const open = snapshotPrForBranch(boardDir, branch);
   if (found(open)) return { pr: open };
@@ -73,9 +92,8 @@ function deliveredPr(
       isCrossRepository?: boolean;
     }[];
     const pr = rows
-      .filter((p) => p.isCrossRepository !== true && /^(OPEN|MERGED)$/.test(p.state))
-      .map((p) => p.number)
-      .find(found);
+      .filter((p) => p.isCrossRepository !== true)
+      .find((p) => p.state === 'MERGED' || (p.state === 'OPEN' && found(p.number)))?.number;
     return pr === undefined ? {} : { pr };
   } catch {
     return { error: 'unreadable gh output' };
@@ -92,6 +110,10 @@ export function createRepairActuators(
     requeueClaim: (taskId): RepairOutcome => {
       const manifest = readInflightManifest(boardDir, taskId);
       if (!manifest) return { ok: true, detail: 'no longer claimed' };
+      if (hasDoneMarker(boardDir, taskId)) {
+        dropFinishedClaim(boardDir, taskId);
+        return { ok: true, detail: 'done/ already records the task, claim dropped' };
+      }
       const delivered = deliveredPr(boardDir, manifest, hierarchy);
       if (delivered.error !== undefined) {
         // Not a failed repair: one gh error is replayed from the read cache for minutes and must

@@ -115,7 +115,8 @@ export function repairExhausted(boardDir: string, repair: RepairId, item: string
 function repairFor(row: ReportRow, item: { id: string; detail?: string }): RepairId | null {
   switch (row.repairId) {
     case 'requeue-claim':
-      // a claim whose verdict is already written is dropped by the tick, not requeued
+      // a claim whose verdict is already written is dropped by the tick, not requeued;
+      // `no heartbeat, executor alive` is a report only (AISDLC-1666)
       return /^executor pid \d+ is gone$|^no heartbeat$/.test(item.detail ?? '')
         ? 'requeue-claim'
         : null;
