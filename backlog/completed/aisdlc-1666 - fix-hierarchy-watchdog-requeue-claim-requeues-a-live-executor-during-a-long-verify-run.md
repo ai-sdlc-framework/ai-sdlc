@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1666
 title: 'fix(hierarchy): watchdog requeue-claim requeues a live executor during a long verify run'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-19'
 labels:
