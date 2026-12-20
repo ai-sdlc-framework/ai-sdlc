@@ -734,13 +734,20 @@ export const calls = {
   },
   /**
    * Records a request for research on an open decision; a repeat request replaces it. It starts no
-   * agent: the planner picks the request up (AISDLC-1662).
+   * agent: the planner picks the request up (AISDLC-1662). The service tells the running planner;
+   * `plannerNotice` says whether that notice was queued for delivery, not that the planner
+   * received it (AISDLC-1665).
    */
   'decisions.requestResearch': {
     write: true,
     request: z.object({ decisionId: nonEmpty, note: z.string().max(4000).optional() }),
     response: z.union([
-      z.object({ ok: z.literal(true), decisionId: z.string(), requestedAt: z.string() }),
+      z.object({
+        ok: z.literal(true),
+        decisionId: z.string(),
+        requestedAt: z.string(),
+        plannerNotice: z.enum(['queued', 'no-planner', 'not-queued']).optional(),
+      }),
       refusal,
     ]),
   },

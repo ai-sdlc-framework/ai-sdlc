@@ -72,6 +72,8 @@ export interface HandlerContext {
   platform?: WriteContext['platform'];
   /** Replaces the tmux socket the Terminal app attaches through (tests). */
   tmuxSocket?: WriteContext['tmuxSocket'];
+  /** Tells the planner about a research request. */
+  researchNotifier?: WriteContext['researchNotifier'];
 }
 
 type Params<N extends CallName> = z.output<(typeof calls)[N]['request']>;

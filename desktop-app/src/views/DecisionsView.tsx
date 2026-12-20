@@ -317,6 +317,20 @@ function since(iso: string): string {
   return age ? ` ${age} ago` : '';
 }
 
+/** What became of the planner notice of a request made on this screen. */
+interface Notice {
+  requestedAt: string;
+  outcome: 'queued' | 'no-planner' | 'not-queued';
+}
+
+type Requested = (notice: Notice | null) => void;
+
+const NOTICE_TEXT: Record<Notice['outcome'], string> = {
+  queued: 'The notice to the planner is queued; it has not started it yet.',
+  'no-planner': 'The planner is not running; it will see this when it starts.',
+  'not-queued': 'The planner was not notified; it will see this when it next orients.',
+};
+
 /** The button that records a research request, with the line that says what it does. */
 function RequestResearch({
   api,
@@ -325,7 +339,7 @@ function RequestResearch({
   label,
   note,
   onRequested,
-}: ViewProps & { id: string; label: string; note: string; onRequested: () => void }) {
+}: ViewProps & { id: string; label: string; note: string; onRequested: Requested }) {
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   async function send() {
@@ -333,8 +347,10 @@ function RequestResearch({
     setRefusal(null);
     const r = await callWrite(api, 'decisions.requestResearch', { decisionId: id }, project);
     setPending(false);
-    if (r.ok) onRequested();
-    else setRefusal(r.reason);
+    if (r.ok) {
+      const { plannerNotice: outcome, requestedAt } = r.value;
+      onRequested(outcome ? { requestedAt, outcome } : null);
+    } else setRefusal(r.reason);
   }
   return (
     <>
@@ -359,7 +375,8 @@ function ResearchPanel(
     reason: string | null;
     against: string[];
     open: boolean;
-    onRequested: () => void;
+    notice: Notice | null;
+    onRequested: Requested;
   },
 ) {
   const { id, research, ev, open } = props;
@@ -376,12 +393,18 @@ function ResearchPanel(
         onRequested={props.onRequested}
       />
     );
-  if (state?.state === 'requested')
+  if (state?.state === 'requested') {
+    const notice = state.requestedAt === props.notice?.requestedAt ? props.notice : null;
     return (
       <p className={styles.banner} role="status">
-        Research requested{since(state.requestedAt)}. The planner has not started it yet.
+        {notice && notice.outcome !== 'queued'
+          ? `Research requested. ${NOTICE_TEXT[notice.outcome]}`
+          : `Research requested${since(state.requestedAt)}. ${
+              notice ? NOTICE_TEXT.queued : 'The planner has not started it yet.'
+            }`}
       </p>
     );
+  }
   if (state?.state === 'running')
     return (
       <LoadingState elapsed={false}>
@@ -434,6 +457,7 @@ function DecisionDetail({
 }: ViewProps & { id: string; version: number }) {
   // Bumped after a request of this screen, so its state shows before the watcher reports it.
   const [requests, setRequests] = useState(0);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const loaded = useLoaded(
     () => api.call('decisions.show', { decisionId: id }, project),
     [api, project, id],
@@ -476,7 +500,11 @@ function DecisionDetail({
               reason={reason}
               against={counterArguments(shown.decision)}
               open={status.lifecycle === 'open'}
-              onRequested={() => setRequests((n) => n + 1)}
+              notice={notice}
+              onRequested={(next) => {
+                setNotice(next);
+                setRequests((n) => n + 1);
+              }}
             />
             <h3>Answer</h3>
             {status.lifecycle !== 'open' && !str(status.answeredOptionId) ? (

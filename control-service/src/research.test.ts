@@ -5,16 +5,24 @@ import {
   readdirSync,
   readFileSync,
   utimesSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type ControlClient } from '@ai-sdlc/control-contract';
 import { open } from './__test-helpers/client.js';
-import { createFixture, removeTmpDirs, type Fixture } from './__test-helpers/fixture.js';
+import {
+  createFixture,
+  removeTmpDirs,
+  rosterEntry,
+  type Fixture,
+} from './__test-helpers/fixture.js';
+import { queuedNotices } from './__test-helpers/notices.js';
 import { startControlService, type ControlService } from './server.js';
 
 const OPERATOR = 'operator:dom';
+const logged: string[] = [];
 let fx: Fixture;
 let service: ControlService;
 let client: ControlClient;
@@ -78,6 +86,8 @@ beforeAll(async () => {
     [
       opened('DEC-0001'),
       opened('DEC-0002'),
+      opened('DEC-0004'),
+      opened('DEC-0005'),
       {
         eventVersion: 'v1',
         type: 'operator-answered',
@@ -96,6 +106,7 @@ beforeAll(async () => {
     tokenFile: fx.tokenFile,
     home: fx.home,
     operator: OPERATOR,
+    researchNotify: { windowMs: 200, log: (line) => void logged.push(line) },
   });
   const o = await open(service);
   close = () => o.ws.close();
@@ -171,5 +182,55 @@ describe('decisions.researchStatus (AC2)', () => {
   it('treats an unreadable record as no request', async () => {
     writeFileSync(path.join(fx.board, 'research', 'DEC-0003.json'), '{ nope');
     expect(await status('DEC-0003')).toMatchObject({ state: 'none' });
+  });
+});
+
+describe('the planner notice of a research request (AISDLC-1665)', () => {
+  const request = (decisionId: string) => client.call('decisions.requestResearch', { decisionId });
+  const roster = (sessions: object[]) =>
+    writeFileSync(
+      path.join(fx.board, 'hierarchy.json'),
+      JSON.stringify({ schemaVersion: 'v1', sessions }),
+    );
+  const session = (name: string, role: string) => rosterEntry(name, { role, project: 'p' });
+  const planner = session('planner', 'planner');
+  const dispatch = session('operator-dispatch', 'operator-dispatch');
+  const suffix = '; run the decision-rubric research step and attach the ledger';
+
+  beforeEach(() => {
+    logged.length = 0;
+    rmSync(path.join(fx.board, 'message-requests'), { recursive: true, force: true });
+    roster([planner, dispatch]);
+  });
+
+  it('queues one line to the planner naming the decision', async () => {
+    expect(await request('DEC-0004')).toMatchObject({ ok: true, plannerNotice: 'queued' });
+    expect(queuedNotices(fx.board)).toEqual([
+      expect.objectContaining({
+        to: 'planner',
+        text: `research requested: DEC-0004 summary of DEC-0004${suffix}`,
+      }),
+    ]);
+  });
+
+  it('queues one line with three ids for three requests inside the window', async () => {
+    const ids = ['DEC-0001', 'DEC-0004', 'DEC-0005'];
+    const all = await Promise.all(ids.map(request));
+    expect(all).toEqual(ids.map(() => expect.objectContaining({ plannerNotice: 'queued' })));
+    expect(queuedNotices(fx.board).map((n) => n.text)).toEqual([
+      `research requested: ${ids.join(', ')}${suffix}`,
+    ]);
+  });
+
+  it.each([
+    ['no planner in the roster', [dispatch], 'no-planner', /no running planner/],
+    ['no dispatch session to deliver', [planner], 'not-queued', /no running dispatch/],
+  ])('writes the record and says so with %s', async (_n, sessions, outcome, why) => {
+    roster(sessions);
+    expect(await request('DEC-0004')).toMatchObject({ ok: true, plannerNotice: outcome });
+    expect(existsSync(record('DEC-0004'))).toBe(true);
+    expect(queuedNotices(fx.board)).toEqual([]);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatch(why);
   });
 });
