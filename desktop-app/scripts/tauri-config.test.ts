@@ -17,15 +17,16 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
 
   it('the core runs no command and opens no file but the token file', () => {
     const lib = read('src/lib.rs').split('#[cfg(test)]')[0]!;
-    expect(lib).not.toMatch(/std::process|Command::new/);
+    // `exit` ends this process after a fatal record; it starts nothing.
+    expect(lib).not.toMatch(/std::process(?!::exit\()|Command::new/);
     expect(lib.match(/File::open|fs::read|fs::write|OpenOptions/g)).toEqual(['File::open']);
     expect(lib).toContain('control-service.token');
   });
 
-  it('the one capability file grants only allow-read-token and the dialog open permission to the main window', () => {
+  it('the one capability file grants only allow-read-token, dialog open and log permissions to the main window', () => {
     expect(readdirSync(tauri('capabilities'))).toEqual(['main.json']);
     const cap = json('capabilities/main.json');
-    expect(cap.permissions).toEqual(['allow-read-token', 'dialog:allow-open']);
+    expect(cap.permissions).toEqual(['allow-read-token', 'dialog:allow-open', 'log:allow-log']);
     expect(cap.windows).toEqual(['main']);
     expect(cap).not.toHaveProperty('remote');
     expect(cap).not.toHaveProperty('webviews');
@@ -70,11 +71,21 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(JSON.stringify(bundle)).not.toMatch(/notar|providerShortName/i);
   });
 
-  it('the crate depends on tauri and the dialog plugin alone (AISDLC-1616)', () => {
+  it('the crate depends on tauri, the dialog plugin and the log plugin alone', () => {
     const cargo = read('Cargo.toml');
-    expect(cargo).not.toMatch(/tauri-plugin-(?!dialog)/);
+    expect(cargo).not.toMatch(/tauri-plugin-(?!dialog|log)/);
     const deps = cargo.split('[dependencies]')[1]!.match(/^[a-z0-9_-]+ *=/gm);
-    expect(deps).toEqual(['tauri =', 'tauri-plugin-dialog =']);
+    expect(deps).toEqual(['tauri =', 'tauri-plugin-dialog =', 'tauri-plugin-log =', 'log =']);
     expect(read('src/lib.rs')).toContain('tauri_plugin_dialog::init()');
+  });
+
+  it('the log goes to the app log directory only, rotated and bounded (AISDLC-1673)', () => {
+    const logging = read('src/logging.rs').split('#[cfg(test)]')[0]!;
+    expect(logging.match(/TargetKind::\w+/g)).toEqual(['TargetKind::LogDir']);
+    expect(logging).toContain('.clear_targets()');
+    expect(logging).toContain('.max_file_size(MAX_FILE_BYTES)');
+    expect(logging).toContain('.rotation_strategy(rotation())');
+    expect(logging).toContain('RotationStrategy::KeepSome(KEPT_ROTATED_FILES)');
+    expect(read('src/lib.rs')).toContain('.plugin(logging::plugin())');
   });
 });

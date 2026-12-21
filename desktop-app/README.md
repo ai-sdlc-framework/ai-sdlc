@@ -4,7 +4,11 @@ The RFC-0066 desktop app: a React and Vite web client inside a Tauri shell (syst
 
 ## The Rust core
 
-The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_token`, which reads the service's token file and returns the token. It runs no commands and opens no other file. The capability file (`src-tauri/capabilities/main.json`) grants only `allow-read-token` and the dialog plugin's `dialog:allow-open` (the folder picker of "Add project"): no shell, no file-system scope, no remote origin. `scripts/tauri-config.test.ts` asserts this against the configuration files.
+The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_token`, which reads the service's token file and returns the token. It runs no commands and opens no other file except its own log. The capability file (`src-tauri/capabilities/main.json`) grants only `allow-read-token`, the dialog plugin's `dialog:allow-open` (the folder picker of "Add project") and the log plugin's `log:allow-log`: no shell, no file-system scope, no remote origin. `scripts/tauri-config.test.ts` asserts this against the configuration files.
+
+## The log file
+
+Rust and webview records go to one file, `desktop.log`, in the app's log directory (on macOS `~/Library/Logs/dev.ai-sdlc.desktop/`). Each record has a UTC timestamp, a level and a source: `desktop-rust` or `desktop-web`. The file rotates at 1 MB and four rotated files are kept. A Rust panic is written as `fatal`; the webview's `console.error`, uncaught errors, unhandled rejections and errors caught by the React error boundary are written as `error`. The service token is removed from every record, and objects passed to `console.error` are written by type name only, so that terminal data is not copied.
 
 ## What the client does
 
