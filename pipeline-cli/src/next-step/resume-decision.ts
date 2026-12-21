@@ -5,8 +5,10 @@
  * patch-id comparison and no envelope read remain here.
  *
  *   - `unchanged`: the head has a verdict record, or an earlier approved record carries forward
- *     by the clean-replay rule (AISDLC-1170). No developer and no reviewer runs; the pipeline
- *     goes straight to reconcile and push.
+ *     by the clean-replay rule (AISDLC-1170), and that record holds every required reviewer. No
+ *     developer and no reviewer runs; the pipeline goes straight to reconcile and push.
+ *   - `top-up` (AISDLC-1674): that record is short of the required set for the PR's full diff.
+ *     No developer runs; only the missing reviewers run.
  *   - `delta`: no record for the head, but an earlier approved head is reachable. The reviewer
  *     set is chosen from the diff between that head and the current head, not the whole PR.
  *   - `full`: no usable earlier record; today's behaviour ("carried forward, else review").
@@ -17,7 +19,19 @@
  */
 
 import { requiredReviewerKind } from '../../attestation-core/review-scope-core.mjs';
+import {
+  computeRequiredReviewers,
+  recordShortfall,
+  reviewerSetThreeAt,
+  securityReviewAlwaysAt,
+} from '../attestation/review-coverage.js';
 import { listEarlierSubjects } from '../attestation/verdict-cli.js';
+import {
+  readVerdictRecord,
+  type VerdictRecord,
+  type VerdictReviewer,
+} from '../attestation/verdict-record.js';
+import { readReviewChangedFiles, reviewBaseRef } from '../steps/07-build-review-prompts.js';
 import { checkHeadVerdict, type HeadVerdictStatus } from './head-envelope.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { explicitReviewerSetMode } from '../steps/reviewer-set.js';
@@ -25,7 +39,16 @@ import type { ReviewerType } from '../types.js';
 import type { NextStepContext } from './types.js';
 
 export type ResumeReviewDecision =
-  | { branch: 'unchanged'; note: string; lastHead: string }
+  /** `held`: the approving reviewers of the record; no other reviewer may be listed approved. */
+  | { branch: 'unchanged'; note: string; lastHead: string; held: VerdictReviewer[] }
+  | {
+      branch: 'top-up';
+      note: string;
+      lastHead: string;
+      /** The missing reviewers, the only ones to run. */
+      reviewers: ReviewerType[];
+      held: VerdictReviewer[];
+    }
   | {
       branch: 'delta';
       note: string;
@@ -40,7 +63,8 @@ export type ResumeReviewDecision =
 const FULL: ResumeReviewDecision = { branch: 'full', note: 'review-full' };
 
 /** The slice of the context the decision reads (AISDLC-1053: callers outside next-step pass just these). */
-export type ResumeDecisionCtx = Pick<NextStepContext, 'workDir' | 'runner'>;
+export type ResumeDecisionCtx = Pick<NextStepContext, 'workDir' | 'runner'> &
+  Partial<Pick<NextStepContext, 'env'>>;
 
 export interface ResumeDecisionOpts {
   /** `resume.developerRound` of the inflight manifest: force the developer branch (AISDLC-1053). */
@@ -49,6 +73,12 @@ export interface ResumeDecisionOpts {
   requireThree?: boolean;
   /** Test injection: the head's verdict status (default: remote ref, else clean-replay carry). */
   headVerdict?: (ctx: ResumeDecisionCtx, cwd: string) => Promise<HeadVerdictStatus>;
+  /** Test injection: the record of a head (default: the remote verdict ref). */
+  headRecord?: (
+    ctx: ResumeDecisionCtx,
+    cwd: string,
+    headSha: string,
+  ) => Promise<VerdictRecord | null>;
   /** Test injection: earlier approved heads, newest first (default: the remote verdict refs). */
   earlierHeads?: (
     ctx: ResumeDecisionCtx,
@@ -69,6 +99,44 @@ async function resolvePullRequest(ctx: ResumeDecisionCtx, cwd: string): Promise<
   if (r.code !== 0) return null;
   const n = Number.parseInt(r.stdout.trim(), 10);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * AISDLC-1674: a record skips review only when it holds every reviewer the merge gate requires
+ * for the PR's full diff. An unreadable or unapproved record is no reason to skip.
+ */
+async function decideFromRecord(
+  ctx: ResumeDecisionCtx,
+  cwd: string,
+  opts: ResumeDecisionOpts,
+  recordHead: string,
+  why: string,
+): Promise<ResumeReviewDecision> {
+  const record = await (
+    opts.headRecord ??
+    (async (c, d, h) => (await readVerdictRecord(c.runner, d, h))?.record ?? null)
+  )(ctx, cwd, recordHead);
+  if (!record || record.verdict !== 'approved') return FULL;
+  const base = reviewBaseRef(ctx.workDir);
+  const { required } = computeRequiredReviewers({
+    changedPaths: await readReviewChangedFiles(ctx.runner, cwd, base),
+    requireThree:
+      opts.requireThree ??
+      (await reviewerSetThreeAt(ctx.runner, cwd, base, ctx.env ?? process.env)),
+    securityAlways: await securityReviewAlwaysAt(ctx.runner, cwd, base),
+  });
+  const held = record.reviewers.filter((r) => r.verdict === 'approved');
+  const missing = recordShortfall(required, record) as ReviewerType[];
+  if (missing.length === 0) {
+    return { branch: 'unchanged', note: `review-skipped: ${why}`, lastHead: recordHead, held };
+  }
+  return {
+    branch: 'top-up',
+    note: `review-top-up: ${missing.join(', ')} missing from the verdict record`,
+    lastHead: recordHead,
+    reviewers: missing,
+    held,
+  };
 }
 
 /** Decide what a resumed task's review does. Never throws: any doubt returns `full`. */
@@ -99,18 +167,11 @@ async function decide(
   const target = `origin/${resolveTargetBranch(ctx.workDir)}`;
   const verdict = await (opts.headVerdict ?? checkHeadVerdict)(ctx, cwd);
   if (verdict.status === 'present') {
-    return {
-      branch: 'unchanged',
-      note: 'review-skipped: verdict record present',
-      lastHead: verdict.headSha,
-    };
+    return decideFromRecord(ctx, cwd, opts, verdict.headSha, 'verdict record present');
   }
   if (verdict.status === 'carried') {
-    return {
-      branch: 'unchanged',
-      note: `review-skipped: verdict carried forward from ${verdict.from}`,
-      lastHead: verdict.from,
-    };
+    const why = `verdict carried forward from ${verdict.from}`;
+    return decideFromRecord(ctx, cwd, opts, verdict.from, why);
   }
 
   const head = verdict.headSha || ((await git(['rev-parse', 'HEAD']))?.trim() ?? '');

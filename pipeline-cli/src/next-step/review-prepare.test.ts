@@ -24,6 +24,7 @@ import {
 import type { ReviewRoundPlan } from '../incremental-review/review-rounds.js';
 import type { NextStepState } from './types.js';
 import { aggregateRound, enforceReviewerCoverage } from './review-finalize.js';
+import { makeRecord, scriptRecord } from '../__test-helpers/verdict-record-script.js';
 
 // The routing table is read from origin/main; pin it for hermetic tests.
 let tableText: string | null = null;
@@ -537,8 +538,13 @@ spec:
   });
 
   it('reuses the prior approval (no spawn, no nonce) when the content is unchanged', async () => {
+    h.runner.on(/rev-parse HEAD/, ok(`${'a'.repeat(40)}\n`));
     script();
     h.runner.on(/ls-remote/, ok('abc\trefs/ai-sdlc/verdicts/headsha\n'));
+    scriptRecord(
+      h.runner,
+      makeRecord('a'.repeat(40), ['code-reviewer', 'test-reviewer', 'security-reviewer']),
+    );
     const res = await prepareReview(h.ctx, state, 2, {
       planRound: () =>
         plan({
@@ -554,6 +560,24 @@ spec:
     expect(res.verdicts.every((v) => v.approved && v.summary?.includes('oldsha'))).toBe(true);
     expect(res.review.autoApproved).toHaveLength(3);
     expect(h.runner.calls.some((c) => c.args.includes('generate-nonce'))).toBe(false);
+  });
+
+  it('does not reuse an approval the head record does not hold (AISDLC-1674)', async () => {
+    h.runner.on(/rev-parse HEAD/, ok(`${'a'.repeat(40)}\n`));
+    script();
+    h.runner.on(/ls-remote/, ok('abc\trefs/ai-sdlc/verdicts/headsha\n'));
+    scriptRecord(h.runner, makeRecord('a'.repeat(40), ['correctness-reviewer']));
+    const res = await prepareReview(h.ctx, state, 2, {
+      planRound: () =>
+        plan({
+          mode: 'skip',
+          reason: 'unchanged',
+          baseSha: 'oldsha',
+          skipRoles: ['code', 'test', 'security', 'correctness', 'staged'],
+        }),
+    });
+    expect(res.kind).toBe('spawn');
+    expect(res.kind === 'spawn' && res.review.autoApproved).toEqual([]);
   });
 
   it('gives a delta reviewer the delta diff and the later-round section, not the whole-PR wording', async () => {

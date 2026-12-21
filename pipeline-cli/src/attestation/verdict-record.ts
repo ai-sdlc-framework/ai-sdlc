@@ -138,6 +138,8 @@ export async function writeVerdictCommit(
   cwd: string,
   record: VerdictRecord,
   leavesJsonl: string,
+  /** AISDLC-1674: the commit being replaced, so the ref update is a fast-forward. */
+  parent?: string,
 ): Promise<string | null> {
   const dir = mkdtempSync(join(tmpdir(), 'verdict-ref-'));
   try {
@@ -165,6 +167,7 @@ export async function writeVerdictCommit(
       [
         'commit-tree',
         tree.stdout.trim(),
+        ...(parent ? ['-p', parent] : []),
         '-m',
         `review verdict ${record.verdict} for ${record.subject.headSha}`,
       ],
@@ -178,4 +181,30 @@ export async function writeVerdictCommit(
 
 export function verdictRefName(headSha: string): string {
   return `${VERDICT_REF_PREFIX}${headSha}`;
+}
+
+/**
+ * AISDLC-1674: the record the remote holds for `headSha`, with the commit carrying it. Null when
+ * it cannot be fetched or parsed, or names another head.
+ */
+export async function readVerdictRecord(
+  runner: Runner,
+  cwd: string,
+  headSha: string,
+): Promise<{ record: VerdictRecord; commit: string } | null> {
+  const git = (args: string[]) =>
+    runner('git', args, { cwd, allowFailure: true, timeout: 120_000 });
+  const fetched = await git(['fetch', '--no-tags', 'origin', verdictRefName(headSha)]);
+  if (fetched.code !== 0) return null;
+  const rev = await git(['rev-parse', 'FETCH_HEAD']);
+  const commit = rev.stdout.trim();
+  if (rev.code !== 0 || !commit) return null;
+  const shown = await git(['show', `${commit}:${RECORD_FILE}`]);
+  if (shown.code !== 0) return null;
+  try {
+    const record = VerdictRecordSchema.parse(JSON.parse(shown.stdout));
+    return record.subject.headSha === headSha ? { record, commit } : null;
+  } catch {
+    return null;
+  }
 }

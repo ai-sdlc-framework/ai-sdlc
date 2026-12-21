@@ -9,8 +9,10 @@
  * @module next-step/verdict-ref-push
  */
 
+import { recordShortfall } from '../attestation/review-coverage.js';
 import {
   finalizeVerdictRecord,
+  readVerdictRecord,
   verdictRefName,
   writeVerdictCommit,
 } from '../attestation/verdict-record.js';
@@ -63,14 +65,25 @@ export async function buildVerdictRefspec(
       cwd: wt,
       allowFailure: true,
     });
+    // AISDLC-1674: an issued record stays, unless it is short of the required reviewers and this
+    // round's approved draft covers them; then a child commit replaces it (a fast-forward).
+    let replaced: string | undefined;
     if (existing.code === 0 && existing.stdout.trim()) {
-      return { refspec: null, note: `verdict ref ${ref} already issued; left unchanged` };
+      const issued = draft.coverage.satisfied ? await readVerdictRecord(runner, wt, headSha) : null;
+      if (
+        !issued ||
+        issued.record.issuedBy.principal !== 'pipeline-step-11' ||
+        recordShortfall(draft.coverage.required, issued.record).length === 0
+      ) {
+        return { refspec: null, note: `verdict ref ${ref} already issued; left unchanged` };
+      }
+      replaced = issued.commit;
     }
     const { record, leavesJsonl } = finalizeVerdictRecord(draft, {
       subject: { headSha, treeSha, baseSha, repository, pullRequest },
       now,
     });
-    const commit = await writeVerdictCommit(runner, wt, record, leavesJsonl);
+    const commit = await writeVerdictCommit(runner, wt, record, leavesJsonl, replaced);
     if (!commit) return { refspec: null, note: 'verdict ref not pushed: tree write failed' };
     return { refspec: `${commit}:${ref}` };
   } catch (err) {

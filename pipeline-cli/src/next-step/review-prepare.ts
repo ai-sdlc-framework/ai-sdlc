@@ -32,6 +32,7 @@ import {
 } from '../steps/07-build-review-prompts.js';
 import type { ReviewerType, ReviewerVerdict } from '../types.js';
 import { computeRequiredReviewers } from '../attestation/review-coverage.js';
+import { readVerdictRecord } from '../attestation/verdict-record.js';
 import { writeRunFile } from './init.js';
 import { writePromptParts } from './review-prompt-parts.js';
 import { startStagedRound } from './staged-round.js';
@@ -231,6 +232,23 @@ function classifierLineFor(c: ClassifierDecision): string {
     : `Classifier decision: [${c.reviewers.join(' ')}] (confidence: ${c.confidence.toFixed(2)})`;
 }
 
+/** The `reviewers` that the published verdict record of `headSha` does not hold as approved. */
+async function notHeldByRecord(
+  ctx: NextStepContext,
+  cwd: string,
+  headSha: string,
+  reviewers: readonly ReviewerType[],
+): Promise<ReviewerType[]> {
+  const issued = await readVerdictRecord(ctx.runner, cwd, headSha);
+  if (!issued) return [...reviewers];
+  const held = new Set(
+    issued.record.reviewers
+      .filter((r) => r.verdict === 'approved')
+      .map((r) => r.name.replace(/-codex$/, '')),
+  );
+  return reviewers.filter((r) => !held.has(r));
+}
+
 /**
  * Run review-prepare for review round `round`.
  */
@@ -257,6 +275,12 @@ export async function prepareReview(
       ? { ...ctx.env, AI_SDLC_REVIEWER_HARNESS: 'claude' }
       : ctx.env;
 
+  // AISDLC-947: on a resume, the verdict record decides what reviews. Only the first round is
+  // covered; a later round follows a developer fix and reviews as before.
+  const resumeDecision = round === 1 ? state.resumeReview : undefined;
+  // AISDLC-1674: only the reviewers the record lacks run.
+  const topUp = resumeDecision?.branch === 'top-up' ? resumeDecision : undefined;
+
   const built = await buildReviewPrompts({
     taskId: state.taskId,
     task: state.task,
@@ -266,7 +290,8 @@ export async function prepareReview(
     runner: ctx.runner,
     sourceKind: 'backlog',
     iteration: round,
-    allowSkip: true,
+    allowSkip: !topUp,
+    ...(topUp ? { reviewers: topUp.reviewers } : {}),
     ...(opts.planRound ? { planRound: opts.planRound } : {}),
   });
   if (built.diffUnavailable) {
@@ -288,14 +313,12 @@ export async function prepareReview(
     ...(built.securityAlways !== undefined ? { securityAlways: built.securityAlways } : {}),
   };
 
-  // AISDLC-947: on a resume, the patch id decides what reviews. Only the first round is covered;
-  // a later round follows a developer fix and reviews as before.
-  const resumeDecision = round === 1 ? state.resumeReview : undefined;
   if (resumeDecision?.branch === 'unchanged') {
     const reviewedSha = resumeDecision.lastHead;
-    const verdicts: ReviewerVerdict[] = built.prompts.map((p) => ({
-      agentId: resolveReviewerAgent(p.reviewer, env),
-      harness: reviewerHarness(p.reviewer, env, false),
+    // AISDLC-1674: only reviewers the record holds are listed as approved.
+    const verdicts: ReviewerVerdict[] = resumeDecision.held.map((r) => ({
+      agentId: r.name,
+      harness: r.harness,
       ...buildAutoApprovedVerdict(reviewedSha),
     }));
     const head = await ctx.runner('git', ['rev-parse', 'HEAD'], {
@@ -327,15 +350,17 @@ export async function prepareReview(
     };
   }
 
-  const classifier = await runClassifier(ctx, state, pathsFile, artifactsDir);
+  const classifier: ClassifierDecision = topUp
+    ? { reviewers: [], confidence: 1, fellOpen: false }
+    : await runClassifier(ctx, state, pathsFile, artifactsDir);
   // Delta branch: the reviewer set comes from the last-attested-head delta, not the whole PR.
   if (resumeDecision?.branch === 'delta') {
     classifier.reviewers = resumeDecision.reviewers.includes('security-reviewer')
       ? ALL_CLASSIFIER_NAMES
       : ['testing', 'critic'];
   }
-  const classifierLine = classifierLineFor(classifier);
-  const selected = selectForReview(
+  const classifierLine = topUp ? `Resume: ${topUp.note}` : classifierLineFor(classifier);
+  let selected = selectForReview(
     built.prompts,
     classifier.reviewers,
     // AISDLC-1251: the one coverage rule the Step 8 gate reads (computed once from the paths).
@@ -348,6 +373,12 @@ export async function prepareReview(
           securityAlways: built.securityAlways,
         }).required,
   );
+  if (topUp) {
+    selected = built.prompts.filter((p) => topUp.reviewers.includes(p.reviewer));
+    if (selected.length === 0) {
+      return { kind: 'abort', reason: `no review prompt for ${topUp.reviewers.join(', ')}` };
+    }
+  }
 
   // AISDLC-725: the shared round plan (built with the prompts) is the one incremental decision.
   const roundPlan = built.roundPlan;
@@ -384,6 +415,7 @@ export async function prepareReview(
     round: reviewRound,
     spawned: [],
     autoApproved: [],
+    ...(topUp ? { held: topUp.held } : {}),
     headSha,
     reviewedPaths,
     nonce: '',
@@ -405,7 +437,17 @@ export async function prepareReview(
   };
 
   // Unchanged content after an approval the committed ledger corroborates: reuse it, spawn nothing.
-  if (planForState.mode === 'skip' && planForState.baseSha) {
+  // AISDLC-1674: and only when the head's published record holds every selected reviewer.
+  const unheld =
+    planForState.mode === 'skip' && planForState.baseSha
+      ? await notHeldByRecord(
+          ctx,
+          state.worktreePath,
+          headSha,
+          selected.map((p) => p.reviewer),
+        )
+      : [];
+  if (planForState.mode === 'skip' && planForState.baseSha && unheld.length === 0) {
     const reviewedSha = planForState.baseSha;
     const verdicts: ReviewerVerdict[] = selected.map((p) => ({
       agentId: resolveReviewerAgent(p.reviewer, env),
