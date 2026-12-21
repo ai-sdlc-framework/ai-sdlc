@@ -558,9 +558,11 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
     out.push({ id: 'judgment', since: j.since, detail: `judgment down: ${j.reason}` });
   }
 
-  const { cap, queued } = capAndUsage(ctx);
-  // A held board or a queue that waits on dependencies would not run at a higher cap: no report.
-  if (cap.cap === 0 && queued > 0 && readHold(ctx.boardDir) === null) {
+  const { cap, queued, inflight } = capAndUsage(ctx);
+  // A held board, a queue that waits on dependencies, or a filled ceiling would not run more at a
+  // higher cap: no report.
+  const slots = Math.min(cap.max, cap.ceiling ?? Number.POSITIVE_INFINITY);
+  if (cap.cap === 0 && queued > 0 && inflight < slots && readHold(ctx.boardDir) === null) {
     const claimable = claimableQueue(ctx).length;
     if (claimable > 0) {
       out.push({
