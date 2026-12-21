@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0562",
+  "draftSha256": "d400430894e18b8fb3958888e1d9fc1e9e9e73ae600acef5bc544c7bf7433a50",
+  "researchedBy": "ai-sdlc-planner (opus)",
+  "researchedAt": "2026-12-21T03:19:17.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "run 50713683912 is a pull_request run on head 021cf26c2 and succeeded",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/50713683912 -q \".event .head_sha .created_at .conclusion\"",
+        "output": "pull_request 021cf26c2 2026-12-21T02:21:18Z success",
+        "ranAt": "2026-12-21T03:19:17.000Z"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "run 50713686195 is a pull_request run on the same head, created 1s later, and succeeded",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/50713686195 -q \".event .head_sha .created_at .conclusion\"",
+        "output": "pull_request 021cf26c2 2026-12-21T02:21:19Z success",
+        "ranAt": "2026-12-21T03:19:17.000Z"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "the PR flipped from draft to ready at 02:21:17Z, between the two run creations",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/issues/3806/timeline -q ready_for_review events",
+        "output": "2026-12-21T02:21:17Z ready_for_review",
+        "ranAt": "2026-12-21T03:19:17.000Z"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "PR #3806 merged, so nothing is left to mitigate on it",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3806 --json state,mergedAt",
+        "output": "MERGED 2026-12-21T02:48:03Z",
+        "ranAt": "2026-12-21T03:19:17.000Z"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "the gate fires on both synchronize and ready_for_review",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 66,
+        "quote": "types: [opened, synchronize, reopened, ready_for_review]"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "the gate workflow documents the push-then-ready duplicate as intended (AISDLC-1462)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 81,
+        "quote": "The duplicate stays (both events are needed"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "the alarm keys on PR, head and workflow only, with no exemption for the documented pair",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 270,
+        "quote": "duplicate-gate-run/${p.number}/${sha}/${d.workflow}"
+      }
+    }
+  ],
+  "draft": "DEC-0562 — dismiss: the two AI-SDLC PR Ready Gate runs on PR #3806 head 021cf26c2 are the expected synchronize + ready_for_review pair (AISDLC-1462). Both are pull_request events created 1s apart right after the draft-to-ready flip at 02:21:17Z; both succeeded and the PR merged at 02:48:03Z. No mitigation is owed by operator-dispatch. The alarm firing on this documented pair is a false positive, filed as a separate fix task.\n"
+}
