@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1675
 title: 'fix(hierarchy): watchdog does not report executor-cap 0 while the executor ceiling is already filled by an inflight task'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-20'
 labels:
@@ -26,8 +26,8 @@ references:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With board ceiling 1, one inflight task, one claimable queued task and load at or above the core count, the component-liveness row has no `executor-cap` item.
-- [ ] #2 With no inflight task, one claimable queued task and load at or above the core count, the `executor-cap` item is still reported (regression test).
-- [ ] #3 With `executors.max` 3, no ceiling, one inflight task and load headroom 0, the item is still reported, because free slots exist.
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 With board ceiling 1, one inflight task, one claimable queued task and load at or above the core count, the component-liveness row has no `executor-cap` item.
+- [x] #2 With no inflight task, one claimable queued task and load at or above the core count, the `executor-cap` item is still reported (regression test).
+- [x] #3 With `executors.max` 3, no ceiling, one inflight task and load headroom 0, the item is still reported, because free slots exist.
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 <!-- AC:END -->

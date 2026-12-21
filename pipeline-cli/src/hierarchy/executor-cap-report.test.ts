@@ -1,6 +1,9 @@
-/** AISDLC-1622: executor-cap 0 is reported only when the board is not held and a queued task is claimable. */
+/**
+ * AISDLC-1622: executor-cap 0 is reported only when the board is not held and a queued task is
+ * claimable. AISDLC-1675: and only while an executor slot is free.
+ */
 
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -11,6 +14,7 @@ import { writeManifest } from '../dispatch/board.js';
 import type { DispatchManifest } from '../dispatch/types.js';
 import { readComponentLiveness } from './handoff-readers.js';
 import { clearHold, writeHold } from './hold.js';
+import { writeScaleCeiling } from './scale.js';
 
 const NOW = new Date('2026-12-14T12:00:00.000Z');
 let tmp: string;
@@ -40,6 +44,14 @@ const capItems = () =>
     isAlive: () => true,
     env: {},
   }).filter((i) => i.id === 'executor-cap');
+
+const claimInflight = (taskId: string): void => {
+  mkdirSync(path.join(board, 'inflight'), { recursive: true });
+  writeFileSync(
+    path.join(board, 'inflight', `${taskId}.dispatch.json`),
+    JSON.stringify(manifest(taskId)),
+  );
+};
 
 beforeEach(() => {
   tmp = mkdtempSync(path.join(tmpdir(), 'cap-report-'));
@@ -77,5 +89,24 @@ describe('executor-cap report', () => {
     expect(capItems()).toEqual([]);
     clearHold(board, 'planner', NOW.toISOString());
     expect(capItems().map((i) => i.detail)).toEqual([detail]);
+  });
+
+  it('raises nothing when an inflight task already fills the board ceiling', () => {
+    writeScaleCeiling(board, { max: 1, reason: 'r', since: NOW.toISOString(), by: 'planner' });
+    claimInflight('AISDLC-6');
+    writeManifest(board, manifest('AISDLC-7'));
+    expect(capItems()).toEqual([]);
+  });
+
+  it('raises it under a board ceiling when nothing is inflight', () => {
+    writeScaleCeiling(board, { max: 1, reason: 'r', since: NOW.toISOString(), by: 'planner' });
+    writeManifest(board, manifest('AISDLC-7'));
+    expect(capItems()).toHaveLength(1);
+  });
+
+  it('raises it when one inflight task leaves executors.max slots free', () => {
+    claimInflight('AISDLC-6');
+    writeManifest(board, manifest('AISDLC-7'));
+    expect(capItems()).toHaveLength(1);
   });
 });
