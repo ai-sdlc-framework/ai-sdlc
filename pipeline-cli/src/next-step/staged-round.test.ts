@@ -17,6 +17,7 @@ import { finalizeReview } from './review-finalize.js';
 import { prepareReview } from './review-prepare.js';
 import { advanceStagedRound } from './staged-round.js';
 import type { NextStepState, ReviewRoundState, SpawnedReviewer } from './types.js';
+import { makeRecord, scriptRecord } from '../__test-helpers/verdict-record-script.js';
 
 const DIFF = 'diff --git a/src/a.ts b/src/a.ts\n+const a = 1;\n';
 let h: Harness;
@@ -152,8 +153,18 @@ describe('prepareReview with reviewerSet staged', () => {
     state = makeState(h.root, { developer: null });
     h.ctx.env.ARTIFACTS_DIR = artifacts;
     mkdirSync(artifacts, { recursive: true });
+    h.runner.on(/rev-parse HEAD/, ok(`${'a'.repeat(40)}\n`));
     scriptReviewPlumbing();
     h.runner.on(/ls-remote/, ok('abc\trefs/ai-sdlc/verdicts/headsha\n'));
+    scriptRecord(
+      h.runner,
+      makeRecord('a'.repeat(40), [
+        'code-reviewer',
+        'test-reviewer',
+        'correctness-reviewer',
+        'security-reviewer',
+      ]),
+    );
     const res = await prepareReview(h.ctx, state, 1, {
       planRound: () => ({
         skipRoles: ['code', 'test', 'security', 'correctness', 'staged'],

@@ -153,6 +153,27 @@ export function coverageMissing(
   return missing;
 }
 
+/**
+ * AISDLC-1674: the reviewers a published record lacks for a required set, judged as the merge
+ * gate judges it (the approving reviewers and the recorded requirement must both cover it).
+ * Returns reviewer names; empty when the record covers the set.
+ */
+export function recordShortfall(
+  required: readonly string[],
+  record: {
+    reviewers: ReadonlyArray<{ name: string; verdict: string }>;
+    coverage: { required: readonly string[] };
+  },
+): string[] {
+  const approved = record.reviewers.filter((r) => r.verdict === 'approved').map((r) => r.name);
+  const missing = [
+    ...coverageMissing(required, approved),
+    ...coverageMissing(required, record.coverage.required),
+  ];
+  // `correctness-reviewer (or code-reviewer + test-reviewer)` names the correctness reviewer.
+  return [...new Set(missing.map((m) => m.split(' ')[0]!))];
+}
+
 /** `satisfied` iff the approving reviewers cover every required role ({@link coverageMissing}). */
 export function evaluateCoverage(
   required: RequiredReviewers,

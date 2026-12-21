@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fail, ok } from '../__test-helpers/fake-runner.js';
 import { makeHarness, makeState, type Harness } from '../__test-helpers/next-step-fixtures.js';
+import { makeRecord, scriptRecord } from '../__test-helpers/verdict-record-script.js';
 import type { HeadVerdictStatus } from './head-envelope.js';
 import { decideResumeReview, type ResumeDecisionOpts } from './resume-decision.js';
 import { prepareReview } from './review-prepare.js';
 
 const SHA = 'a'.repeat(40);
 const LAST = 'b'.repeat(40);
+const BOTH = ['correctness-reviewer', 'security-reviewer'];
 
 let h: Harness;
 beforeEach(() => {
@@ -30,6 +32,7 @@ function opts(
     requireThree: false,
     pullRequest: 7,
     headVerdict: async () => status,
+    headRecord: async (_c, _d, headSha) => makeRecord(headSha, BOTH),
     earlierHeads: async () => earlier,
     ...extra,
   };
@@ -44,6 +47,7 @@ function script(delta = 'docs/readme.md\0'): void {
 
 describe('decideResumeReview (AISDLC-947, RFC-0061 Phase 2)', () => {
   it('a head with a verdict record skips every agent', async () => {
+    script('src/a.ts\0');
     const d = await decideResumeReview(
       h.ctx,
       h.root,
@@ -53,10 +57,91 @@ describe('decideResumeReview (AISDLC-947, RFC-0061 Phase 2)', () => {
       branch: 'unchanged',
       note: 'review-skipped: verdict record present',
       lastHead: SHA,
+      held: makeRecord(SHA, BOTH).reviewers,
     });
   });
 
+  it('a record short of the required set runs only the missing reviewer (AISDLC-1674)', async () => {
+    script('src/a.ts\0');
+    const short = makeRecord(SHA, ['correctness-reviewer']);
+    const d = await decideResumeReview(
+      h.ctx,
+      h.root,
+      opts({ status: 'present', headSha: SHA, ref: 'r' }, [], { headRecord: async () => short }),
+    );
+    expect(d).toEqual({
+      branch: 'top-up',
+      note: 'review-top-up: security-reviewer missing from the verdict record',
+      lastHead: SHA,
+      reviewers: ['security-reviewer'],
+      held: short.reviewers,
+    });
+  });
+
+  it('a short carried-forward record is topped up too (AISDLC-1674)', async () => {
+    script('src/a.ts\0');
+    const d = await decideResumeReview(
+      h.ctx,
+      h.root,
+      opts({ status: 'carried', headSha: SHA, from: LAST }, [], {
+        headRecord: async (_c, _d, head) => makeRecord(head, ['correctness-reviewer']),
+      }),
+    );
+    expect(d.branch === 'top-up' && d.reviewers).toEqual(['security-reviewer']);
+  });
+
+  it('an unreadable or unapproved record never skips review (AISDLC-1674)', async () => {
+    script('src/a.ts\0');
+    for (const record of [
+      null,
+      { ...makeRecord(SHA, BOTH), verdict: 'changes_requested' as const },
+    ]) {
+      const d = await decideResumeReview(
+        h.ctx,
+        h.root,
+        opts({ status: 'present', headSha: SHA, ref: 'r' }, [], {
+          headRecord: async () => record,
+        }),
+      );
+      expect(d.branch).toBe('full');
+    }
+  });
+
+  it('reads the record from the remote ref when not injected (AISDLC-1674)', async () => {
+    script('src/a.ts\0');
+    scriptRecord(h.runner, makeRecord(SHA, BOTH));
+    const o = opts({ status: 'present', headSha: SHA, ref: 'r' });
+    delete o.headRecord;
+    expect((await decideResumeReview(h.ctx, h.root, o)).branch).toBe('unchanged');
+  });
+
+  it('prepareReview spawns only the missing reviewer on a top-up (AISDLC-1674)', async () => {
+    const r = h.runner;
+    r.on(/diff --text/, ok('diff --git a/src/a.ts b/src/a.ts\n+const a = 1;\n'));
+    r.on(/diff --name-only/, ok('src/a.ts\0'));
+    r.on(/rev-parse HEAD/, ok(`${SHA}\n`));
+    r.on(/generate-nonce/, ok('n1\n'));
+    const held = makeRecord(SHA, ['correctness-reviewer']).reviewers;
+    const state = makeState(h.root, {
+      developer: null,
+      resumeReview: {
+        branch: 'top-up',
+        note: 'review-top-up: security-reviewer',
+        lastHead: SHA,
+        reviewers: ['security-reviewer'],
+        held,
+      },
+    });
+    const res = await prepareReview(h.ctx, state, 1);
+    expect(res.kind).toBe('spawn');
+    if (res.kind !== 'spawn') return;
+    expect(res.review.spawned.map((s) => s.agent)).toEqual(['security-reviewer']);
+    expect(res.review.held).toEqual(held);
+    expect(res.review.autoApproved).toEqual([]);
+  });
+
   it('a carried-forward verdict skips every agent and names its source', async () => {
+    script('src/a.ts\0');
     const d = await decideResumeReview(
       h.ctx,
       h.root,
@@ -66,6 +151,7 @@ describe('decideResumeReview (AISDLC-947, RFC-0061 Phase 2)', () => {
       branch: 'unchanged',
       note: `review-skipped: verdict carried forward from ${LAST}`,
       lastHead: LAST,
+      held: makeRecord(LAST, BOTH).reviewers,
     });
   });
 
@@ -229,12 +315,18 @@ describe('decideResumeReview (AISDLC-947, RFC-0061 Phase 2)', () => {
     r.on(/rev-parse HEAD/, ok('headsha\n'));
     const state = makeState(h.root, {
       developer: null,
-      resumeReview: { branch: 'unchanged', note: 'review-skipped: unchanged', lastHead: LAST },
+      resumeReview: {
+        branch: 'unchanged',
+        note: 'review-skipped: unchanged',
+        lastHead: LAST,
+        held: makeRecord(LAST, ['correctness-reviewer']).reviewers,
+      },
     });
     const res = await prepareReview(h.ctx, state, 1);
     expect(res.kind).toBe('nothing-to-spawn');
     if (res.kind !== 'nothing-to-spawn') return;
-    expect(res.verdicts.length).toBeGreaterThan(0);
+    // Only what the record holds: security-reviewer is not listed (AISDLC-1674).
+    expect(res.verdicts.map((v) => v.agentId)).toEqual(['correctness-reviewer']);
     expect(res.review.harnessNote).toContain('review-skipped: unchanged');
     expect(r.calls.some((c) => c.args.join(' ').includes('cli-classify-pr'))).toBe(false);
   });

@@ -527,13 +527,13 @@ class Machine {
       } else {
         state.resumeReview = decision;
       }
-      if (decision.branch === 'unchanged') {
+      if (decision.branch === 'unchanged' || decision.branch === 'top-up') {
         const head = await ctx.runner('git', ['rev-parse', 'HEAD'], {
           cwd: init.worktreePath,
           allowFailure: true,
         });
         state.developer = {
-          summary: 'Resume: patch id unchanged since the last attestation; no developer run.',
+          summary: 'Resume: the head has a review verdict record; no developer run.',
           filesChanged: [],
           commitSha: head.code === 0 ? head.stdout.trim() : null,
           verifications: { build: 'skipped', test: 'skipped', lint: 'skipped', format: 'skipped' },

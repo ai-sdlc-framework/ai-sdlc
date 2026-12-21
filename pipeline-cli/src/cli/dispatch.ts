@@ -253,7 +253,9 @@ async function predictResumePath(
   const worktree = path.join(workDir, '.worktrees', taskId.toLowerCase());
   if (!existsSync(path.join(worktree, '.git'))) return 'full';
   const d = await decideResumeReview({ workDir, runner: defaultRunner }, worktree);
-  return d.branch === 'developer-round' ? 'full' : d.branch;
+  if (d.branch === 'developer-round') return 'full';
+  // AISDLC-1674: a top-up reviews with part of the set, like a delta.
+  return d.branch === 'top-up' ? 'delta' : d.branch;
 }
 
 /**

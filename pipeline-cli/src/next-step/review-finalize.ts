@@ -516,6 +516,22 @@ export async function finalizeReview(
     }
   }
 
+  // AISDLC-1674: the reissued record holds the earlier approvals beside this round's. A reviewer
+  // that ran in this round speaks for itself.
+  const bare = (name: string): string => name.replace(/-codex$/, '');
+  const ranNow = new Set(review.spawned.map((sp) => bare(sp.reviewer)));
+  for (const h of review.held ?? []) {
+    if (ranNow.has(bare(h.name))) continue;
+    tiers[h.name] = h.independenceTier;
+    verdicts.push({
+      agentId: h.name,
+      harness: h.harness,
+      approved: true,
+      findings: [],
+      summary: `Held by the verdict record of ${review.headSha}; not run in this round.`,
+    });
+  }
+
   const verdict = await aggregateRound(verdicts, review.harnessNote);
   await attachVerdictRecordDraft(ctx, state, verdict, tiers);
   // A staged round (RFC-0052) covers correctness through its synthesizer, not a named reviewer.

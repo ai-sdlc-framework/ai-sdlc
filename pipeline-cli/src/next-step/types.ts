@@ -10,6 +10,7 @@
  */
 
 import type { Runner } from '../runtime/exec.js';
+import type { VerdictReviewer } from '../attestation/verdict-record.js';
 import type { ResumeReviewDecision } from './resume-decision.js';
 import type { WorkflowRunState } from '../workflow/engine.js';
 import type {
@@ -88,6 +89,8 @@ export interface ReviewRoundState {
   /** Reviewers the model was asked to spawn this round. */
   spawned: SpawnedReviewer[];
   /** Reviewers whose approval was reused (incremental gate `unchanged`). */
+  /** AISDLC-1674: approvals a published verdict record holds; merged with this round's verdicts. */
+  held?: VerdictReviewer[];
   autoApproved: Array<{ agent: string; reviewedSha: string }>;
   headSha: string;
   nonce: string;

@@ -648,6 +648,32 @@ describe('finalizeReview', () => {
   });
 });
 
+describe('finalizeReview with approvals held by the verdict record (AISDLC-1674)', () => {
+  it('merges the held reviewers with the ones that ran, and lists no one else', async () => {
+    h.runner.on(/diff --name-only/, ok('src/a.ts\0'));
+    state.review = review({
+      spawned: [spawned('security-reviewer', 'security-reviewer', 'claude-code')],
+      held: [
+        {
+          name: 'correctness-reviewer',
+          harness: 'claude-code',
+          model: '',
+          independenceTier: 'attested',
+          verdict: 'approved',
+        },
+      ],
+    });
+    markPersisted();
+    const res = await finalizeReview(h.ctx, state, [approvals()[2]!]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const names = ['security-reviewer', 'correctness-reviewer'];
+    expect(res.verdict.verdicts.map((v) => v.agentId)).toEqual(names);
+    expect(res.verdict.verdictRecordDraft?.reviewers.map((r) => r.name)).toEqual(names);
+    expect(res.verdict.verdictRecordDraft?.reviewers[1]?.independenceTier).toBe('attested');
+  });
+});
+
 describe('aggregateRound', () => {
   it('approves an empty selection with zero findings instead of rejecting it', async () => {
     const v = await aggregateRound([], 'note');

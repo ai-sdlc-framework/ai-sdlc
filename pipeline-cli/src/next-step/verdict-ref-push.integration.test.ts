@@ -107,6 +107,31 @@ describe('verdict ref against a local bare remote (AISDLC-1193)', () => {
     expect(git(root, '--git-dir', bare, 'rev-parse', 'feat')).toBe(head);
   });
 
+  it('replaces a short record with one holding the earlier and new reviewers (AISDLC-1674)', async () => {
+    const draftFor = (names: string[]): VerdictRecordDraft => ({
+      ...DRAFT,
+      reviewers: names.map((name) => ({ ...DRAFT.reviewers[0]!, name })),
+      coverage: { policy: 'p', required: names, satisfied: true },
+    });
+    const send = async (draft: VerdictRecordDraft) => {
+      const v = await buildVerdictRefspec(defaultRunner, wt, draft, 'origin/main', undefined, 2413);
+      if (v.refspec) git(wt, 'push', '-q', '--atomic', 'origin', 'feat', v.refspec);
+      return v;
+    };
+    const two = ['correctness-reviewer', 'security-reviewer'];
+    await send(draftFor(['correctness-reviewer']));
+    const ref = `refs/ai-sdlc/verdicts/${git(wt, 'rev-parse', 'HEAD')}`;
+    const first = git(root, '--git-dir', bare, 'rev-parse', ref);
+
+    expect((await send(draftFor(two))).refspec).not.toBeNull();
+    const record = JSON.parse(git(root, '--git-dir', bare, 'show', `${ref}:record.json`));
+    expect(record.reviewers.map((r: { name: string }) => r.name)).toEqual(two);
+    expect(git(root, '--git-dir', bare, 'rev-parse', `${ref}^`)).toBe(first);
+
+    // A record that now covers the set is left alone.
+    expect((await send(draftFor(two))).note).toContain('left unchanged');
+  });
+
   it('the local verdict cache is never sent back to the remote (AISDLC-1592)', async () => {
     await pushLoop();
     const head = git(wt, 'rev-parse', 'HEAD');
