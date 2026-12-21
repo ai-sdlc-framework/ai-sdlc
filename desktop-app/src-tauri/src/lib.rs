@@ -1,7 +1,10 @@
 //! The desktop shell's Rust core (RFC-0066 section 3). Its only job beyond hosting the web view is
 //! to read the control service's token file and hand the token to the web client. It runs no
-//! commands, opens no other file and exposes no other command. The one plugin is the dialog, for
-//! the folder picker of "Add project"; its capability grants only `dialog:allow-open`.
+//! commands, opens no other file and exposes no other command. It has two plugins: the dialog, for
+//! the folder picker of "Add project" (`dialog:allow-open`), and the log, which writes the app's
+//! log file (`log:allow-log`, see [`logging`]).
+
+mod logging;
 
 use std::path::PathBuf;
 
@@ -32,12 +35,19 @@ fn read_token_from(path: &std::path::Path) -> Result<String, String> {
     Ok(token)
 }
 
+/// Reads the token and remembers it, so that no log record can carry it.
+fn read_token_redacted(path: &std::path::Path) -> Result<String, String> {
+    let token = read_token_from(path)?;
+    logging::keep_secret(&token);
+    Ok(token)
+}
+
 /// The one command the web view may call: returns the service's token.
 #[tauri::command]
 fn read_token() -> Result<String, String> {
     let path = token_path(std::env::var("XDG_CONFIG_HOME").ok(), std::env::var("HOME").ok())
         .ok_or_else(|| "the home directory is unknown".to_string())?;
-    read_token_from(&path)
+    read_token_redacted(&path)
 }
 
 /// The View menu items, as (id, label, accelerator, zoom step sent to the page).
@@ -84,8 +94,14 @@ fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::
 
 pub fn run() {
     use tauri::Manager;
-    tauri::Builder::default()
+    logging::install_panic_hook();
+    let result = tauri::Builder::default()
+        .plugin(logging::plugin())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|_| {
+            log::info!("desktop app {} started", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        })
         .menu(|app| build_menu(app))
         .on_menu_event(|app, event| {
             if event.id().0.as_str() == PALETTE_ITEM.0 {
@@ -100,8 +116,14 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![read_token])
-        .run(tauri::generate_context!())
-        .expect("error while running the desktop app");
+        .run(tauri::generate_context!());
+    if let Err(error) = result {
+        let message = format!("error while running the desktop app: {error}");
+        logging::fatal(&message);
+        // A failure before the log plugin started has no log file to go to.
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
 }
 
 #[cfg(test)]
@@ -132,6 +154,16 @@ mod tests {
     fn palette_item_is_cmd_k() {
         assert_eq!(PALETTE_ITEM.2, "CmdOrCtrl+K");
         assert!(PALETTE_SCRIPT.contains("ai-sdlc-palette"));
+    }
+
+    #[test]
+    fn a_token_that_was_read_is_in_no_log_record() {
+        let path = std::env::temp_dir().join(format!("ai-sdlc-token-{}", std::process::id()));
+        std::fs::write(&path, "read-token-value\n").unwrap();
+        let token = read_token_redacted(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let line = logging::record_line("t", log::Level::Info, "webview", &format!("got {token}"));
+        assert!(!line.contains("read-token-value"), "{line}");
     }
 
     #[test]

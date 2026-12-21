@@ -15,6 +15,9 @@ vi.mock('./service.js', () => {
   };
 });
 
+const logged = vi.hoisted(() => vi.fn((_message: string) => Promise.resolve()));
+vi.mock('@tauri-apps/plugin-log', () => ({ info: logged, error: logged }));
+
 // Kept so the test can unmount: a tree left mounted runs its timers and observers after jsdom is gone.
 const roots = vi.hoisted(() => [] as Array<{ unmount(): void }>);
 vi.mock('react-dom/client', async (importOriginal) => {
@@ -35,6 +38,7 @@ describe('main', () => {
     document.body.innerHTML = '<div id="root"></div>';
     await import('./main.js');
     expect(start).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledWith('web client started');
     await vi.waitFor(() => expect(document.querySelector('h1')?.textContent).toBe('AI-SDLC'));
   });
 });
