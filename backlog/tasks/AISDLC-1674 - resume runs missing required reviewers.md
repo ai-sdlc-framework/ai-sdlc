@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1674
 title: 'fix(pipeline-cli): resume runs the missing required reviewers when the verdict record is short'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-20'
 labels:
