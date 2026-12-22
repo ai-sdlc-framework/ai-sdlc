@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0563",
+  "draftSha256": "4ce97c69ae8790873fd355086fbc5e62122c2c67845787c9e5ce0b96a39bddee",
+  "researchedBy": "ai-sdlc-planner (opus)",
+  "researchedAt": "2026-12-22T18:18:25.000Z",
+  "entries": [
+    {
+      "id": "f1",
+      "claim": "the first run is a pull_request run on the head",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/50721187904 --jq [.event,.head_sha,.created_at,.conclusion]|join(\" \")",
+        "output": "pull_request 4459a92a0314af748e047f64ddcab2f238fc5452 2026-12-21T03:26:35Z success",
+        "ranAt": "2026-12-22T18:18:21.000Z"
+      }
+    },
+    {
+      "id": "f2",
+      "claim": "in the first run only Detect Changes ran; every other job was skipped",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/50721187904/jobs?per_page=60 --jq [.jobs[]|select(.conclusion!=\"skipped\")|.name+\"=\"+.conclusion]|join(\"; \")",
+        "output": "Detect Changes=success",
+        "ranAt": "2026-12-22T18:18:22.000Z"
+      }
+    },
+    {
+      "id": "f3",
+      "claim": "the second run is a pull_request run on the same head and succeeded",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/50721563372 --jq [.event,.head_sha,.created_at,.conclusion]|join(\" \")",
+        "output": "pull_request 4459a92a0314af748e047f64ddcab2f238fc5452 2026-12-21T03:30:00Z success",
+        "ranAt": "2026-12-22T18:18:22.000Z"
+      }
+    },
+    {
+      "id": "f4",
+      "claim": "the second run ran the full gate jobs",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/50721563372/jobs?per_page=60 --jq [.jobs[]|select(.conclusion!=\"skipped\")|.name+\"=\"+.conclusion]|join(\"; \")",
+        "output": "Detect Changes=success; Review verdict (code PRs)=success; Lint & Format=success; Backlog Drift=success; Typecheck=success; Build & Test (Node 22)=success; Integration Tests=success; Governance gate=success; DoR readiness (task-file PRs)=success; ai-sdlc/issue-link=success; ai-sdlc/pr-ready=success",
+        "ranAt": "2026-12-22T18:18:23.000Z"
+      }
+    },
+    {
+      "id": "f5",
+      "claim": "the PR flipped to ready between the two runs, 2s before the second",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/issues/3812/timeline --paginate --jq .[]|select(.event==\"ready_for_review\")|.created_at",
+        "output": "2026-12-21T03:29:58Z",
+        "ranAt": "2026-12-22T18:18:24.000Z"
+      }
+    },
+    {
+      "id": "f6",
+      "claim": "PR #3812 merged",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3812 --json state,mergedAt --jq .state+\" \"+.mergedAt",
+        "output": "MERGED 2026-12-21T03:40:40Z",
+        "ranAt": "2026-12-22T18:18:25.000Z"
+      }
+    },
+    {
+      "id": "f7",
+      "claim": "the gate fires on opened and on ready_for_review",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 66,
+        "quote": "types: [opened, synchronize, reopened, ready_for_review]"
+      }
+    },
+    {
+      "id": "f8",
+      "claim": "the build job is skipped when the PR is a draft",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 309,
+        "quote": "if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.docs_only != 'true'"
+      }
+    },
+    {
+      "id": "f9",
+      "claim": "the alarm keys on PR, head and workflow only",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 270,
+        "quote": "duplicate-gate-run/${p.number}/${sha}/${d.workflow}"
+      }
+    }
+  ],
+  "draft": "DEC-0563 — dismiss: the two AI-SDLC PR Ready Gate runs on PR #3812 head 4459a92a0 are one draft run and one real run. Run 50721187904 (03:26:35Z) ran while the PR was a draft: only Detect Changes ran and every other job was skipped. The PR flipped to ready at 03:29:58Z and run 50721563372 (03:30:00Z) was the only full gate run; it passed and the PR merged at 03:40:40Z. No gate work was repeated, so no mitigation is owed. AISDLC-1677 as written (both runs within 60 s of the flip) would not exempt this pair, because the draft run started 203 s before the flip; its criteria need a draft-run case."
+}
