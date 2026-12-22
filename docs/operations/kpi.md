@@ -126,7 +126,7 @@ The aggregate KPIs cannot see one PR wasting a run. On a tick that read GitHub, 
 | --- | --- |
 | `late-pr` | an open task PR is older than the `time-to-land` target; the record gives age and time in DIRTY, BEHIND, CI and REVIEW |
 | `push-before-verdict` | the "Review verdict (code PRs)" check is running while `refs/ai-sdlc/verdicts/<head>` is missing on origin and no carry-forward applies; it names the push when a source is known |
-| `duplicate-gate-run` | the rollup shows two runs of one check on one head; the record names both run ids and their triggering events |
+| `duplicate-gate-run` | the rollup shows two runs of one check on one head; a finished run whose only non-skipped job is `Detect Changes` (draft) is not counted, and exactly two `pull_request` runs both created within 60 s of a `ready_for_review` event raise nothing; the record names each run id, its event and what can be told about its action |
 
 The tick adds no gh call per PR: one `git ls-remote` per candidate head and, only for a head whose rollup shows two runs of one check, one `gh run list --commit <sha>`. No throttle is added. The per-cause counts appear in the tick progress line (`kpi alarms by cause`) and in the operator digest ("KPI alarms by cause").
 

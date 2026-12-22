@@ -8,10 +8,14 @@
  *  - `late-pr`: older than the `time-to-land` target in `.ai-sdlc/kpi.yaml`;
  *  - `push-before-verdict`: the "Review verdict" check is running while the head has no verdict
  *    record on origin and no carry-forward applies, so the check is certain to fail;
- *  - `duplicate-gate-run`: two runs of one workflow on one head sha.
+ *  - `duplicate-gate-run`: two runs of one workflow on one head sha. Not counted: a finished run
+ *    whose only non-skipped job is `Detect Changes` (made while the PR was a draft, DEC-0563).
+ *    Not raised: exactly two `pull_request` runs both created within 60 s of a `ready_for_review`
+ *    event, the push plus ready-flip pair `ai-sdlc-gate.yml` documents (AISDLC-1462, DEC-0562).
  *
- * No gh call is made per PR. The verdict probe is one `git ls-remote` per candidate head, and a
- * `gh run list` runs only for a head whose rollup already shows two runs of one check.
+ * No gh call is made per PR. The verdict probe is one `git ls-remote` per candidate head. `gh run
+ * list`, the jobs of each run and the PR timeline are read only for a head whose rollup already
+ * shows two runs of one check, and not again once those runs are cleared.
  * Timers and fired keys are per checkout, in `<board-dir>/kpi-alarms.json`, saved after each
  * decision so a later failure cannot lose the keys already raised (AISDLC-1668).
  */
@@ -57,6 +61,9 @@ const BY = 'operator-dispatch';
 const DEFAULT_OWNER = 'operator-dispatch';
 /** Fired keys older than this are forgotten, so the state file stays small. */
 const FIRED_RETENTION_MS = 30 * 86_400_000;
+/** How close to a `ready_for_review` event both runs of the documented pair are created. */
+const READY_FLIP_WINDOW_MS = 60_000;
+const DRAFT_ONLY_JOB = 'Detect Changes';
 
 export type HeadVerdictProbe = 'present' | 'carried' | 'missing' | 'unknown';
 
@@ -64,6 +71,13 @@ export interface WorkflowRun {
   id: string;
   event: string;
   workflowName?: string;
+  createdAt?: string;
+  status?: string;
+}
+
+export interface RunJob {
+  name: string;
+  conclusion?: string;
 }
 
 export interface PrAlarmDeps {
@@ -77,6 +91,10 @@ export interface PrAlarmDeps {
   headVerdict?: (sha: string, pr: number) => HeadVerdictProbe | Promise<HeadVerdictProbe>;
   /** Runs of any workflow on a sha (tests); default is one `gh run list`. */
   listRuns?: (sha: string) => WorkflowRun[] | undefined;
+  /** Jobs of one run (tests); default is one `gh run view`. */
+  listJobs?: (runId: string) => RunJob[] | undefined;
+  /** Times of the PR's `ready_for_review` events (tests); default reads the timeline. */
+  readyFlips?: (pr: number) => string[] | undefined;
   /** The push that produced a head, when the manifest or event log can tell. */
   pushSource?: (pr: number, sha: string) => string | undefined;
 }
@@ -97,6 +115,8 @@ export interface PrAlarmResult {
 interface AlarmState {
   /** Alarm key to the time it fired. */
   fired: Record<string, string>;
+  /** Duplicate key to the run ids found to be no waste, so they are not read again. */
+  cleared: Record<string, { ids: string; at: string }>;
 }
 
 interface RollupCheck {
@@ -111,9 +131,9 @@ const isTask = (p: FlowPr): boolean => classifyPr(p.headRefName) === 'task';
 function readState(boardDir: string): AlarmState {
   try {
     const s = JSON.parse(readFileSync(path.join(boardDir, ALARM_STATE_FILENAME), 'utf-8'));
-    return { fired: s.fired ?? {} };
+    return { fired: s.fired ?? {}, cleared: s.cleared ?? {} };
   } catch {
-    return { fired: {} };
+    return { fired: {}, cleared: {} };
   }
 }
 
@@ -179,18 +199,126 @@ function defaultListRuns(deps: PrAlarmDeps): (sha: string) => WorkflowRun[] | un
   return (sha) => {
     const r = run(
       'gh',
-      ['run', 'list', '--commit', sha, '--limit', '50', '--json', 'databaseId,event,workflowName'],
+      [
+        'run',
+        'list',
+        '--commit',
+        sha,
+        '--limit',
+        '50',
+        '--json',
+        'databaseId,event,workflowName,createdAt,status',
+      ],
       { cwd: deps.workDir, env: deps.env },
     );
     if (r.status !== 0) return undefined;
     try {
-      return (
-        JSON.parse(r.stdout) as { databaseId: number; event: string; workflowName?: string }[]
-      ).map((x) => ({ id: String(x.databaseId), event: x.event, workflowName: x.workflowName }));
+      return (JSON.parse(r.stdout) as (Omit<WorkflowRun, 'id'> & { databaseId: number })[]).map(
+        ({ databaseId, ...x }) => ({ ...x, id: String(databaseId) }),
+      );
     } catch {
       return undefined;
     }
   };
+}
+
+function defaultListJobs(deps: PrAlarmDeps): (runId: string) => RunJob[] | undefined {
+  const run = deps.runner ?? defaultRunner;
+  return (runId) => {
+    const r = run('gh', ['run', 'view', runId, '--json', 'jobs'], {
+      cwd: deps.workDir,
+      env: deps.env,
+    });
+    if (r.status !== 0) return undefined;
+    try {
+      const { jobs } = JSON.parse(r.stdout) as { jobs?: RunJob[] };
+      return Array.isArray(jobs) ? jobs : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+function defaultReadyFlips(deps: PrAlarmDeps): (pr: number) => string[] | undefined {
+  const run = deps.runner ?? defaultRunner;
+  return (pr) => {
+    const r = run(
+      'gh',
+      [
+        'api',
+        `repos/{owner}/{repo}/issues/${pr}/timeline`,
+        '--paginate',
+        '--jq',
+        '.[] | select(.event == "ready_for_review") | .created_at',
+      ],
+      { cwd: deps.workDir, env: deps.env },
+    );
+    return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : undefined;
+  };
+}
+
+interface DuplicateVerdict {
+  /** `clear` is no waste; `wait` is a run too young to tell from a draft run. */
+  verdict: 'alarm' | 'clear' | 'wait';
+  detail: string;
+}
+
+/** Whether the runs of one workflow on one head repeat gate work, and each run for the body. */
+function judgeDuplicate(deps: PrAlarmDeps, pr: number, sha: string, ids: string[]) {
+  const runs = (deps.listRuns ?? defaultListRuns(deps))(sha);
+  if (!runs) {
+    const detail = `${ids.length} runs: ${ids.map((id) => `run ${id}`).join('; ')}. Event and action not read: \`gh run list\` failed`;
+    return { verdict: 'alarm', detail } satisfies DuplicateVerdict;
+  }
+  const listJobs = deps.listJobs ?? defaultListJobs(deps);
+  const found = ids.map((id) => {
+    const run = runs.find((x) => x.id === id);
+    const jobs = listJobs(id);
+    const ran = jobs?.filter((j) => j.conclusion !== 'skipped');
+    const onlyDetect = ran?.length === 1 && ran[0].name === DRAFT_ONLY_JOB;
+    // A run still going has not listed the jobs that wait on detect.
+    const finished = run?.status === undefined || run.status === 'completed';
+    return {
+      id,
+      run,
+      jobsRead: jobs !== undefined,
+      draft: onlyDetect && finished,
+      young: onlyDetect && !finished,
+    };
+  });
+  const counted = found.filter((f) => !f.draft);
+  if (counted.length < 2) return { verdict: 'clear', detail: '' } satisfies DuplicateVerdict;
+  if (counted.some((f) => f.young)) {
+    return { verdict: 'wait', detail: '' } satisfies DuplicateVerdict;
+  }
+  const flips = (deps.readyFlips ?? defaultReadyFlips(deps))(pr);
+  const near = (createdAt: string | undefined, flip: string): boolean =>
+    Math.abs(Date.parse(createdAt ?? '') - Date.parse(flip)) <= READY_FLIP_WINDOW_MS;
+  const pair = counted.length === 2 && counted.every((f) => f.run?.event === 'pull_request');
+  if (pair && flips?.some((t) => counted.every((f) => near(f.run?.createdAt, t)))) {
+    return { verdict: 'clear', detail: '' } satisfies DuplicateVerdict;
+  }
+  // GitHub does not record the action of a run; the ready flip is what can be told about it.
+  const actionOf = (run: WorkflowRun): string => {
+    if (run.event !== 'pull_request') return 'none';
+    if (!flips) return 'not read, the PR timeline was unreadable';
+    return flips.some((t) => near(run.createdAt, t))
+      ? 'ready_for_review or synchronize, next to a ready flip'
+      : 'opened, synchronize or reopened, no ready flip within 60s';
+  };
+  const named = found.map((f) => {
+    if (!f.run) return `run ${f.id} (event and action not read: not in \`gh run list\`)`;
+    const notes = [
+      `event ${f.run.event}`,
+      `action ${actionOf(f.run)}`,
+      ...(f.run.createdAt ? [`created ${f.run.createdAt}`] : []),
+      ...(f.draft ? ['draft run, not counted'] : []),
+      ...(f.jobsRead ? [] : ['jobs unreadable']),
+    ];
+    return `run ${f.id} (${notes.join('; ')})`;
+  });
+  const detail = `${counted.length} runs: ${named.join(', ')}`;
+  return { verdict: 'alarm', detail } satisfies DuplicateVerdict;
 }
 
 interface Candidate {
@@ -235,7 +363,6 @@ async function candidates(
   const now = deps.now();
   const out: Candidate[] = [];
   const headVerdict = deps.headVerdict ?? defaultHeadVerdict(deps);
-  const listRuns = deps.listRuns ?? defaultListRuns(deps);
   for (const p of prs) {
     if (p.number === undefined || !isTask(p)) continue;
     const sha = p.headRefOid ?? '';
@@ -268,12 +395,11 @@ async function candidates(
     }
     for (const d of duplicateRuns(p)) {
       const dKey = `duplicate-gate-run/${p.number}/${sha}/${d.workflow}`;
-      if (state.fired[dKey]) continue;
-      const runs = listRuns(sha) ?? [];
-      const named = d.ids.map((id) => {
-        const r = runs.find((x) => x.id === id);
-        return `run ${id} (event ${r?.event ?? 'unknown'})`;
-      });
+      const ids = [...d.ids].sort().join(',');
+      if (state.fired[dKey] || state.cleared[dKey]?.ids === ids) continue;
+      const { verdict, detail } = judgeDuplicate(deps, p.number, sha, d.ids);
+      if (verdict === 'clear') state.cleared[dKey] = { ids, at: now.toISOString() };
+      if (verdict !== 'alarm') continue;
       const summary = `PR #${p.number} ran ${d.workflow} twice on head ${sha.slice(0, 9)}`;
       out.push({
         key: dKey,
@@ -281,7 +407,7 @@ async function candidates(
         pr: p.number,
         summary,
         summaryPrefix: summary,
-        body: `PR #${p.number} (${p.headRefName}) head ${sha}: workflow ${d.workflow} has ${d.ids.length} runs: ${named.join('; ')}.`,
+        body: `PR #${p.number} (${p.headRefName}) head ${sha}: workflow ${d.workflow} has ${detail}.`,
       });
     }
   }
@@ -315,7 +441,10 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   const found = [...new Map(raw.map((c) => [c.key, c])).values()].filter(
     (c) => !state.fired[c.key],
   );
-  if (found.length === 0) return result;
+  if (found.length === 0) {
+    if (Object.keys(state.cleared).length > 0) writeState(deps.boardDir, state);
+    return result;
+  }
   const { workDir, runner, env } = deps;
   const durable: DurableOpts = { workDir, runner, env };
   for (const c of found) {
@@ -371,6 +500,9 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   const cutoff = now.getTime() - FIRED_RETENTION_MS;
   for (const [k, at] of Object.entries(state.fired)) {
     if (Date.parse(at) < cutoff) delete state.fired[k];
+  }
+  for (const [k, c] of Object.entries(state.cleared)) {
+    if (Date.parse(c.at) < cutoff) delete state.cleared[k];
   }
   writeState(deps.boardDir, state);
   if (result.alarms.length > 0) {

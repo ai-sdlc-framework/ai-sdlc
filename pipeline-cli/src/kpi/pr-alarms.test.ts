@@ -159,8 +159,8 @@ describe('runPrAlarmTick', () => {
     expect(r.alarms).toHaveLength(1);
     expect(r.alarms[0].cause).toBe('duplicate-gate-run');
     const body = listDecisions({ workDir: work }).decisions[0].spec.body ?? '';
-    expect(body).toContain('run 111 (event pull_request)');
-    expect(body).toContain('run 222 (event workflow_dispatch)');
+    expect(body).toContain('run 111 (event pull_request; action not read');
+    expect(body).toContain('run 222 (event workflow_dispatch; action none');
     expect((await runPrAlarmTick(deps({ listRuns }))).alarms).toHaveLength(0);
     expect(listRuns).toHaveBeenCalledTimes(1);
   });
@@ -181,7 +181,9 @@ describe('runPrAlarmTick', () => {
     snapshot([pr({ statusCheckRollup: [d('1'), d('2')] })]);
     const r = await runPrAlarmTick(deps({ listRuns: () => undefined }));
     expect(r.alarms).toHaveLength(1);
-    expect(listDecisions({ workDir: work }).decisions[0].spec.body).toContain('event unknown');
+    expect(listDecisions({ workDir: work }).decisions[0].spec.body).toContain(
+      'Event and action not read: `gh run list` failed',
+    );
   });
 
   it('formats nothing for no alarms and reads state file', async () => {
@@ -225,7 +227,7 @@ describe('runPrAlarmTick', () => {
     const dup = await runPrAlarmTick({ ...deps({ runner: mk('') }), listRuns: undefined });
     expect(dup.alarms).toHaveLength(1);
     expect(listDecisions({ workDir: work }).decisions.at(-1)?.spec.body).toContain(
-      'run 1 (event push)',
+      'run 1 (event push; action none',
     );
     expect(calls.some((c) => c.startsWith('gh run'))).toBe(true);
   });
@@ -310,5 +312,150 @@ describe('runPrAlarmTick', () => {
     );
     spy.mockRestore();
     expect((await runPrAlarmTick(deps())).alarms.map((a) => a.key)).toEqual(['late-pr/8']);
+  });
+
+  // AISDLC-1677
+  const gateRollup = (...ids: number[]) =>
+    pr({ statusCheckRollup: ids.map((id) => check('Detect Changes', id)) });
+  const run = (id: number, createdAt: string, over: Record<string, string> = {}) => ({
+    id: String(id),
+    event: 'pull_request',
+    status: 'completed',
+    createdAt,
+    ...over,
+  });
+  const fullJobs = () => [
+    { name: 'Detect Changes', conclusion: 'success' },
+    { name: 'Build & Test', conclusion: 'success' },
+  ];
+  const draftJobs = () => [
+    { name: 'Detect Changes', conclusion: 'success' },
+    { name: 'Build & Test', conclusion: 'skipped' },
+  ];
+  const body = (): string => listDecisions({ workDir: work }).decisions[0].spec.body ?? '';
+
+  it('skips the push plus ready-flip pair and does not read it again (DEC-0562)', async () => {
+    snapshot([gateRollup(50713683912, 50713686195)]);
+    const listRuns = vi.fn(() => [
+      run(50713683912, '2026-12-13T02:21:18Z'),
+      run(50713686195, '2026-12-13T02:21:19Z'),
+    ]);
+    const readyFlips = vi.fn(() => ['2026-12-13T02:21:17Z']);
+    const d = deps({ listRuns, readyFlips, listJobs: fullJobs });
+    expect((await runPrAlarmTick(d)).alarms).toHaveLength(0);
+    expect((await runPrAlarmTick(d)).alarms).toHaveLength(0);
+    expect(listRuns).toHaveBeenCalledTimes(1);
+    expect(readyFlips).toHaveBeenCalledTimes(1);
+    expect(scopes()).toEqual([]);
+  });
+
+  it('alarms for two full runs with no ready flip within 60s', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const r = await runPrAlarmTick(
+      deps({
+        listRuns: () => [run(1, '2026-12-13T02:21:18Z'), run(2, '2026-12-13T02:30:00Z')],
+        readyFlips: () => ['2026-12-13T02:21:17Z'],
+        listJobs: fullJobs,
+      }),
+    );
+    expect(r.alarms).toHaveLength(1);
+    expect(body()).toContain('has 2 runs');
+    expect(body()).toContain('action ready_for_review or synchronize, next to a ready flip');
+    expect(body()).toContain('action opened, synchronize or reopened, no ready flip within 60s');
+  });
+
+  it('alarms for three full runs next to a ready flip', async () => {
+    snapshot([gateRollup(1, 2, 3)]);
+    const at = '2026-12-13T02:21:18Z';
+    const r = await runPrAlarmTick(
+      deps({
+        listRuns: () => [run(1, at), run(2, at), run(3, at)],
+        readyFlips: () => [at],
+        listJobs: fullJobs,
+      }),
+    );
+    expect(r.alarms).toHaveLength(1);
+    expect(body()).toContain('has 3 runs');
+  });
+
+  it('does not count a draft run made long before the ready flip (DEC-0563)', async () => {
+    snapshot([gateRollup(50721187904, 50721563372)]);
+    const readyFlips = vi.fn(() => ['2026-12-13T03:29:58Z']);
+    const r = await runPrAlarmTick(
+      deps({
+        listRuns: () => [
+          run(50721187904, '2026-12-13T03:26:35Z'),
+          run(50721563372, '2026-12-13T03:30:00Z'),
+        ],
+        listJobs: (id) => (id === '50721187904' ? draftJobs() : fullJobs()),
+        readyFlips,
+      }),
+    );
+    expect(r.alarms).toHaveLength(0);
+    expect(readyFlips).not.toHaveBeenCalled();
+  });
+
+  it('waits for a running run that only shows detect, then judges it', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const at = '2026-12-13T02:00:00Z';
+    const jobs = () => [{ name: 'Detect Changes' }];
+    const running = () => [run(1, at), run(2, at, { status: 'in_progress' })];
+    const first = await runPrAlarmTick(
+      deps({ listRuns: running, listJobs: (id) => (id === '1' ? fullJobs() : jobs()) }),
+    );
+    expect(first.alarms).toHaveLength(0);
+    const second = await runPrAlarmTick(
+      deps({ listRuns: () => [run(1, at), run(2, at)], listJobs: fullJobs }),
+    );
+    expect(second.alarms).toHaveLength(1);
+    expect(body()).toContain('the PR timeline was unreadable');
+  });
+
+  it('reads jobs and the timeline through gh, and only for a head with two runs', async () => {
+    const calls: string[] = [];
+    const gh: GitRunner = (cmd, args) => {
+      calls.push(`${cmd} ${args[0]} ${args[1]}`);
+      const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
+      if (args[1] === 'list') {
+        return ok(
+          JSON.stringify(
+            [1, 2].map((databaseId) => ({
+              databaseId,
+              event: 'pull_request',
+              status: 'completed',
+              createdAt: '2026-12-13T02:21:18Z',
+            })),
+          ),
+        );
+      }
+      if (args[1] === 'view') return ok(JSON.stringify({ jobs: fullJobs() }));
+      return ok('2026-12-13T02:21:17Z\n');
+    };
+    const real = () => ({ ...deps({ runner: gh }), listRuns: undefined });
+    snapshot([gateRollup(1)]);
+    expect((await runPrAlarmTick(real())).alarms).toHaveLength(0);
+    expect(calls).toEqual([]);
+    snapshot([gateRollup(1, 2)]);
+    expect((await runPrAlarmTick(real())).alarms).toHaveLength(0);
+    expect(calls).toEqual([
+      'gh run list',
+      'gh run view',
+      'gh run view',
+      'gh api repos/{owner}/{repo}/issues/7/timeline',
+    ]);
+  });
+
+  it.each(['not json', '{}'])('counts a run whose jobs read as %s', async (stdout) => {
+    snapshot([gateRollup(1, 2)]);
+    const r = await runPrAlarmTick(
+      deps({
+        runner: (cmd) => ({ status: cmd === 'gh' ? 0 : 1, stdout, stderr: '' }),
+        listRuns: () => [run(1, '2026-12-13T02:00:00Z')],
+        readyFlips: () => [],
+      }),
+    );
+    expect(r.alarms).toHaveLength(1);
+    expect(body()).toContain('jobs unreadable');
+    expect(body()).toContain('run 2 (event and action not read: not in `gh run list`)');
   });
 });
