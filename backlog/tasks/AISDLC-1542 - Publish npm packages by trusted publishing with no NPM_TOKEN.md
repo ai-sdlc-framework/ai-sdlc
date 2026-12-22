@@ -19,7 +19,7 @@ npm trusted publishing lets a GitHub Actions job publish with a short-lived OIDC
 
 Packages published by `pnpm -r publish` (every non-private workspace package): `@ai-sdlc/plugin-mcp-server`, `@ai-sdlc/conformance`, `@ai-sdlc/mcp-advisor`, `@ai-sdlc/orchestrator`, `@ai-sdlc/pipeline-cli`, `@ai-sdlc/reference`, `@ai-sdlc/sdk`.
 
-**Pre-conditions:** the operator has added a trusted publisher on npmjs.com for each of the seven packages above (repository `ai-sdlc-framework/ai-sdlc`, workflow file `release.yml`, no environment) and has said so in this task or to the planner. This is an action only the operator's npm identity can perform. Until it is done, removing the token breaks publishing; the developer stops and returns `prUrl: null` naming this pre-condition.
+**Pre-conditions (met):** DEC-0476 is answered `confirm` on `main` (operator, 2026-12-19): a trusted publisher (repository `ai-sdlc-framework/ai-sdlc`, workflow file `release.yml`, no environment) is configured on npmjs.com for each of the seven packages above.
 
 **Fix.**
 
