@@ -173,10 +173,25 @@ export function formatWritten(deps: FileDeps, repo: string, wt: string, rels: st
 // -- Validation ---------------------------------------------------------------
 
 export function assertAscii(path: string): void {
+  assertWindowsName(path);
   // eslint-disable-next-line no-control-regex
   if (/[^\x00-\x7f]/.test(path)) {
     throw new FileRefusal(`non-ASCII characters in backlog filename: ${path}`);
   }
+}
+
+/**
+ * AISDLC-1688: Windows cannot check out a path with `< > : " \\ | ? *` or a segment ending in a
+ * space or a dot, so such a backlog filename breaks the Windows release build.
+ */
+function assertWindowsName(path: string): void {
+  const chars = [...new Set(path.match(/[<>:"\\|?*]/g))];
+  const fixed = path.replace(/[<>:"\\|?*]/g, '').replace(/[ .]+(?=\/|$)/g, '');
+  if (fixed === path) return;
+  const what = chars.length > 0 ? `remove ${chars.join(' ')}` : 'remove the trailing space or dot';
+  throw new FileRefusal(
+    `backlog filename Windows cannot check out: ${path} (${what}; rename it to ${fixed})`,
+  );
 }
 
 export function taskIdOf(file: string): string {
