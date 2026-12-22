@@ -57,16 +57,14 @@ Steps over 30 s: landEligible twice, and time outside any timed step 18 times. N
 
 The parse-failure cause rests on timing, message volume and the reproduction, because the size of the failing output was never recorded. The test asserts the real process.exit cut on macOS only.
 
-Verification ran before the rebase. The only new commit on main was the DEC-0558 decision event.
+All four commands were rerun on the rebased branch on 2026-12-22 and passed.
 
 Seen in the data: 56 of the 372 'aborted' tick-log lines later completed, because overlapping ticks share tick-running.json. This is not fixed.
-
-The task file has an uncommitted status change (To Do to In Progress) in the worktree at /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1659. I did not make it and did not commit it.
 
 ## Verification
 
 - `pnpm build` — passed (dashboard build: Done)
-- `pnpm test` — skipped
+- `pnpm test` — passed (rerun on 2026-12-22 on the rebased branch)
 - `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
 - `pnpm format:check` — passed (All matched files use Prettier code style!)
 
