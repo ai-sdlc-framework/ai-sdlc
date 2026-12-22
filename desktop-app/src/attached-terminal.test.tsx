@@ -275,9 +275,13 @@ describe('the attached terminal across views', () => {
     expect(h.terminal()).toBeNull();
   });
 
-  it('closes once when the folder of the project is gone', async () => {
+  it.each([
+    ['its folder is gone', [{ ...project('alpha'), available: false }, project('beta')]],
+    ['it leaves the list', [project('beta')]],
+    ['the list empties', []],
+  ])('closes once when the project is dropped because %s', async (_, projects) => {
     const h = await start();
-    await h.setProjects([{ ...project('alpha'), available: false }, project('beta')]);
+    await h.setProjects(projects);
     expect(h.calls('terminal.close')).toEqual([{ terminal: 't1' }]);
     expect(h.terminal()).toBeNull();
   });

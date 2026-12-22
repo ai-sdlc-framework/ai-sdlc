@@ -479,8 +479,7 @@ export function App({
 
   // The attached terminal outlives the views and the waiting list, not a change of project.
   const keepsTerminal = (id: string) =>
-    (selected === null || selected === id) &&
-    !snap.projects.some((p) => p.id === id && !p.available);
+    (selected === null || selected === id) && snap.projects.some((p) => p.id === id && p.available);
 
   return (
     <AttachedTerminal api={store.api} keeps={keepsTerminal} createTerm={createTerm}>
