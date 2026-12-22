@@ -132,7 +132,9 @@ describe('buildJudgmentContext', () => {
   it('resolves the artifacts dir like the rest of pipeline-cli', () => {
     expect(resolveJudgmentArtifactsDir({ artifactsDir: '/a' })).toBe('/a');
     expect(resolveJudgmentArtifactsDir({ env: { ARTIFACTS_DIR: '/b' } })).toBe('/b');
-    expect(resolveJudgmentArtifactsDir({ env: {} })).toBe(join(process.cwd(), 'artifacts'));
+    expect(resolveJudgmentArtifactsDir({ env: {}, workDir: dir })).toBe(
+      join(dir, '.ai-sdlc', 'artifacts'),
+    );
   });
 });
 

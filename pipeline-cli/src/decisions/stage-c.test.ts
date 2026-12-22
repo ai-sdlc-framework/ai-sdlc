@@ -16,6 +16,7 @@
  *     overridden flips lifecycle to 'answered' with the override option-id.
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -14,6 +14,7 @@
  * - AC#6: Routing rationale stored on Decision record via projection.
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

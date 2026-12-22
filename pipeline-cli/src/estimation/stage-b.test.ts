@@ -13,6 +13,7 @@
  * injected via the `invoker` option. No disk I/O in Stage B itself.
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { describe, expect, it } from 'vitest';
 import {
   shouldEscalateToStageB,

@@ -8,11 +8,4 @@ metadata:
   name: capabilities
 spec:
   required:
-    - classifier.capture-triage
-    - classifier.capture-severity
-    - classifier.pr-comment-is-capture
-    - classifier.dor-answer-is-new-concern
-    - decisions.stage-c-recommendation
-    - decisions.stage-b-signals
     - dor.stage-b
-    - estimation.class-assignment

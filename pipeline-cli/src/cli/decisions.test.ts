@@ -5,6 +5,7 @@
  * Pattern mirrors cli/capture.test.ts.
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

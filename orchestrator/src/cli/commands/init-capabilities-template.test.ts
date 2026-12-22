@@ -29,10 +29,9 @@ describe('repository .ai-sdlc/capabilities.yaml', () => {
   const file = resolve(__dirname, '../../../../.ai-sdlc/capabilities.yaml');
   const doc = parseYaml(readFileSync(file, 'utf8'));
 
-  it('validates against the schema and lists eight registered capabilities', () => {
+  it('validates against the schema and requires only the registered dor.stage-b', () => {
     expect(validate('CapabilitiesConfig', doc).valid).toBe(true);
-    expect(doc.spec.required).toHaveLength(8);
-    const registered = new Set(BUILT_IN_CAPABILITIES.map((c) => c.id));
-    for (const id of doc.spec.required) expect(registered.has(id)).toBe(true);
+    expect(doc.spec.required).toEqual(['dor.stage-b']);
+    expect(BUILT_IN_CAPABILITIES.map((c) => c.id)).toContain('dor.stage-b');
   });
 });

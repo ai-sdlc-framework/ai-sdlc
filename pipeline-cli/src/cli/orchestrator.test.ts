@@ -9,6 +9,7 @@
  *     the umbrella without re-dispatching.
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

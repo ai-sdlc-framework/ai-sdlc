@@ -3,6 +3,7 @@
  * Hermetic: a fake provider, temp directories, no network.
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
