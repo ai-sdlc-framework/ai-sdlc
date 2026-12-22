@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "ref": "DEC-0523",
   "draftSha256": "e274dfd56d928d0f40de14d1b0bd73a2dfdbb4ebb0553d4dcb478fea71e26df7",
-  "researchedBy": "general-purpose (sonnet)",
-  "researchedAt": "2026-12-17T23:15:00.000Z",
+  "researchedBy": "independent research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-22T19:24:40Z",
   "entries": [
     {
       "id": "f1",
@@ -117,13 +117,13 @@
     },
     {
       "id": "f11",
-      "claim": "the executor-cap item is created only when cap is 0 with claimable queued work",
       "kind": "fact",
+      "claim": "the executor-cap item is created only when cap is 0 with queued work, a free slot and no hold, and then only if some of it is claimable",
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
-        "line": 532,
-        "quote": "if (cap.cap === 0 && queued > 0 && readHold(ctx.boardDir) === null) {"
+        "line": 565,
+        "quote": "if (cap.cap === 0 && queued > 0 && inflight < slots && readHold(ctx.boardDir) === null) {"
       }
     },
     {
