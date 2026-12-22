@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0559",
+  "draftSha256": "bb7462958746f42caf902de7ea20e9969a05c4614c702548957f2226a946f057",
+  "researchedBy": "independent research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-22T19:24:47Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "AISDLC-1674 exists on main",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1674"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "PR #3808 (AISDLC-1674) is on origin/main",
+      "status": "checked",
+      "source": {
+        "command": "git log origin/main --format='%h %s' -1 -- pipeline-cli/src/next-step/resume-decision.ts",
+        "output": "0b8a6f2e1 fix: resume runs the missing required reviewers when the verdict record is short (AISDLC-1674) (#3808)",
+        "ranAt": "2026-12-22T19:24:42Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Resume now computes the reviewers missing from the record",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/next-step/resume-decision.ts",
+        "line": 129,
+        "quote": "const missing = recordShortfall(required, record) as ReviewerType[];"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "PR #3790 is merged at head 331bad735",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3790 --json state,mergedAt,headRefOid,mergeCommit --jq '[.state,.mergedAt,.headRefOid,.mergeCommit.oid]|join(\" \")'",
+        "output": "MERGED 2026-12-22T18:53:35Z 331bad735db5a424e3b2b79c82719e8e57236584 66d62370d6e50e2d2e4ffe9119ecb956d2af71aa",
+        "ranAt": "2026-12-22T19:24:43Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The verdict record for the merged head requires and holds correctness-reviewer and security-reviewer, both approved",
+      "status": "checked",
+      "source": {
+        "command": "c=$(gh api repos/ai-sdlc-framework/ai-sdlc/git/ref/ai-sdlc/verdicts/331bad735db5a424e3b2b79c82719e8e57236584 --jq .object.sha); t=$(gh api repos/ai-sdlc-framework/ai-sdlc/git/commits/$c --jq .tree.sha); b=$(gh api repos/ai-sdlc-framework/ai-sdlc/git/trees/$t --jq '.tree[]|select(.path==\"record.json\")|.sha'); gh api repos/ai-sdlc-framework/ai-sdlc/git/blobs/$b --jq .content | base64 -d | python3 -I -c 'import json,sys;d=json.load(sys.stdin);print(d[\"verdict\"],[(r[\"name\"],r[\"verdict\"]) for r in d[\"reviewers\"]],d[\"coverage\"])'",
+        "output": "approved [('correctness-reviewer', 'approved'), ('security-reviewer', 'approved')] {'policy': 'review-policy@builtin', 'required': ['correctness-reviewer', 'security-reviewer'], 'satisfied': True}",
+        "ranAt": "2026-12-22T19:24:46Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "resume review decision",
+      "what": "resume review decision",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/next-step/resume-decision.ts"
+      }
+    }
+  ],
+  "draft": "# DEC-0559: AISDLC-1659 PR #3790, resume skipped review on a verdict record that lacked security-reviewer\n\n**Problem.** The published verdict record for head 4b53ff3d held only correctness-reviewer, CI required security-reviewer, and every re-entry skipped review.\n\n**Options.** fix-skip: fix the resume review-skip so a short record runs the missing reviewers and can be reissued, then re-enter AISDLC-1659. one-off: arrange a single security review of head 4b53ff3d and a reissued record.\n\n**Pick: fix-skip.** It is already done: AISDLC-1674 (PR #3808) is on main, and PR #3790 merged with a record for its final head that holds both reviewers.\n\n**Counter-argument.** one-off would have unblocked the PR sooner and touched no review code. It no longer applies, since the PR has merged.\n"
+}
