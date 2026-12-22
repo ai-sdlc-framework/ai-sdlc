@@ -25,7 +25,7 @@ export const ROTATE_AT_TOKENS = 120_000;
  * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
  * reads this line from the checkout's copy of this file.
  */
-export const HOOKS_MODULE_BUILD = 5;
+export const HOOKS_MODULE_BUILD = 6;
 /**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
@@ -633,10 +633,10 @@ export async function writeReceipt(
 export const WATCHDOG_REPORT_ID = /\[watchdog-report ([0-9]+-[a-z0-9]+)\]/;
 
 /**
- * AISDLC-1525: the receipt for one gap watchdog report, in `<board>/handoff/watchdog-receipts/<id>.json`.
- * Written when the planner's prompt carrying the report is submitted (the message was not consumed by the
- * module), so the watchdog confirms the delivery on its next run. A message with no report id, or one the
- * module consumed, records nothing.
+ * AISDLC-1525: the receipt for each gap watchdog report a message carries (a folded notice holds several,
+ * AISDLC-1682), in `<board>/handoff/watchdog-receipts/<id>.json`. Written when the planner's prompt carrying
+ * the report is submitted (the message was not consumed by the module), so the watchdog confirms the delivery
+ * on its next run. A message with no report id, or one the module consumed, records nothing.
  */
 export async function writeWatchdogReceipt(
   run: Run | undefined,
@@ -645,13 +645,14 @@ export async function writeWatchdogReceipt(
   raw: string,
   result: unknown,
 ): Promise<void> {
-  const id = WATCHDOG_REPORT_ID.exec(innerText(raw))?.[1];
-  if (!id) return;
   const consumed =
     result && typeof result === 'object' && typeof (result as Any).consumed === 'string';
   if (consumed) return;
-  const body = JSON.stringify({ id, session: name, at: new Date().toISOString() });
-  await writeBoardFile(run, where, `handoff/watchdog-receipts/${id}.json`, body);
+  const ids = [...innerText(raw).matchAll(new RegExp(WATCHDOG_REPORT_ID, 'g'))].map((m) => m[1]!);
+  for (const id of new Set(ids)) {
+    const body = JSON.stringify({ id, session: name, at: new Date().toISOString() });
+    await writeBoardFile(run, where, `handoff/watchdog-receipts/${id}.json`, body);
+  }
 }
 
 export interface ExecutorState {

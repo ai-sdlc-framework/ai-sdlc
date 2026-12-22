@@ -22,6 +22,8 @@ import {
   writeBoardFile,
 } from './executor.ts';
 import type { Ports } from './executor.ts';
+import { dropHeldBlockers, flushNotices, postNotice } from './notices.ts';
+import type { RecordSend } from './notices.ts';
 
 export { readBinDir, resolveBoardDir };
 
@@ -128,6 +130,8 @@ export interface DispatchState {
   rotateSent?: Record<string, string>;
   /** AISDLC-1446: ids of queued messages already delivered; the tick drops them once marked delivered. */
   messageSent?: Record<string, true>;
+  /** AISDLC-1682: serialises changes to the kept-notices file. */
+  noticeChain?: Promise<unknown>;
   /** Epoch ms of the last reconcile this host ran from the timer (AISDLC-1379). */
   lastReconcileAt?: number;
   /** `.reconcile-wake` mtime the last reconcile accounted for (AISDLC-1379). */
@@ -439,10 +443,19 @@ export async function deliverRotateRequests(
   }
 }
 
+/** A queued line that runs something is not a notice and is never held or folded (AISDLC-1682). */
+const COMMAND_LINE = /^(?:enqueue|rotate|reenter)\b/;
+
+const recorder =
+  (p: DispatchPorts, state: DispatchState): RecordSend =>
+  (to, text, ok) =>
+    recordSend(p, state, to, text, ok);
+
 /**
  * AISDLC-1446: deliver each queued message the tick reports (`message-requests/<id>.json`, written by a CLI
  * such as the operator digest veto, since `cli-hierarchy send` delivers nothing) through `$.session.send`,
- * then write `<id>.delivered` so the next tick drops the request. A refused send is retried next tick.
+ * then write `<id>.delivered` so the next tick drops the request. A refused send is retried next tick; a
+ * notice for a recipient with an unreceipted message is kept and folded (AISDLC-1682).
  */
 export async function deliverMessageRequests(
   p: DispatchPorts,
@@ -456,13 +469,26 @@ export async function deliverMessageRequests(
     const { id, to, text } = req;
     if (typeof id !== 'string' || !/^[0-9]+-[a-z0-9]+$/.test(id)) continue;
     if (typeof to !== 'string' || typeof text !== 'string' || sent[id]) continue;
-    const ok = ran(await safe(() => p.send({ to, text })));
-    await recordSend(p, state, to, text, ok);
-    if (ok) {
-      sent[id] = true;
-      await writeBoardFile(p.runProcess, state, `message-requests/${id}.delivered`, '');
+    if (COMMAND_LINE.test(text)) {
+      const ok = ran(await safe(() => p.send({ to, text })));
+      await recordSend(p, state, to, text, ok);
+      if (ok) {
+        sent[id] = true;
+        await writeBoardFile(p.runProcess, state, `message-requests/${id}.delivered`, '');
+      }
+      note(state, ok ? `message ${id} sent to ${to}` : `message ${id} to ${to} refused`);
+      continue;
     }
-    note(state, ok ? `message ${id} sent to ${to}` : `message ${id} to ${to} refused`);
+    const outcome = await postNotice(p, state, recorder(p, state), to, {
+      text,
+      requestIds: [id],
+    });
+    if (outcome !== 'held') {
+      note(
+        state,
+        outcome === 'sent' ? `message ${id} sent to ${to}` : `message ${id} to ${to} refused`,
+      );
+    }
   }
 }
 
@@ -572,9 +598,13 @@ export async function plannerTarget(p: DispatchPorts, state: DispatchState): Pro
 /** Tell the planner something, by roster name. The dispatch model is not prompted for it. */
 export async function tellPlanner(p: DispatchPorts, state: DispatchState, text: string) {
   const to = await plannerTarget(p, state);
-  const r = await safe(() => p.send({ to, text }));
-  await recordSend(p, state, to, text, ran(r));
-  if (!r.ok) await log(p, `send to ${to} failed`);
+  await notify(p, state, to, text);
+}
+
+/** AISDLC-1682: a notice to `to`, held while its last one is unreceipted. */
+async function notify(p: DispatchPorts, state: DispatchState, to: string, text: string) {
+  const outcome = await postNotice(p, state, recorder(p, state), to, { text });
+  if (outcome === 'refused') await log(p, `send to ${to} failed`);
 }
 
 /** Write a board escalation file for a result the policy tables cannot classify; announce it once. */
@@ -765,6 +795,7 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
     if (blockersText !== state.lastBlockers) {
       state.lastBlockers = blockersText;
       if (blockersText) await tellPlanner(p, state, `blockers changed:\n${blockersText}`);
+      else await dropHeldBlockers(p, state);
     }
     // The old loop ran the PR reconciler and the CI sweep after every tick; `cli-ci sweep` throttles itself to 15 minutes.
     const failures: string[] = [];
@@ -812,6 +843,8 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
       await refreshPane(p, state);
     }
   } finally {
+    // AISDLC-1682: a receipt since the last tick, or an overdue message, releases the kept notices.
+    await safe(() => flushNotices(p, state, recorder(p, state)));
     state.ticking = false;
     // AISDLC-1488: a reenter request that arrived during this tick runs now, never inside the reconcile pass.
     await drainReenterQueue(p, state);
@@ -962,9 +995,7 @@ export function stripSenderPrefix(text: string, sender: string): string {
 
 /** Send one line to a session by name or address; never throws. */
 async function replyTo(p: DispatchPorts, state: DispatchState, to: string, text: string) {
-  const r = await safe(() => p.send({ to, text }));
-  await recordSend(p, state, to, text, ran(r));
-  if (!r.ok) await log(p, `send to ${to} failed`);
+  await notify(p, state, to, text);
 }
 
 /** AISDLC-1488: true when `sender` is the planner: the configured planner name or a planner entry of the roster. */
