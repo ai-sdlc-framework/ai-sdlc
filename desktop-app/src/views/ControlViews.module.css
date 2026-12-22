@@ -21,6 +21,10 @@
   flex: 1 0 auto;
 }
 
+.slot {
+  display: contents;
+}
+
 .split {
   display: flex;
   flex-direction: column;

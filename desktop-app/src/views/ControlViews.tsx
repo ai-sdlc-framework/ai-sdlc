@@ -20,7 +20,7 @@ import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
 import { HierarchyControls } from './HierarchyControls.js';
 import { callWrite } from './write.js';
-import { TerminalPane } from './TerminalPane.js';
+import { ATTACH_ATTRIBUTE, AttachedTerminal, useAttachedTerminal } from './attached-terminal.js';
 import type { CreateTerm } from './xterm-term.js';
 import styles from './ControlViews.module.css';
 
@@ -143,14 +143,23 @@ function useLaunch(api: ViewApi, project: string) {
  * The hierarchy controls, then role, state and health of each session. It never asks for pane
  * text. The controls stay when no session is registered or the read fails, so Start is at hand.
  */
-export function SessionsView({
-  api,
-  project,
-  createTerm,
-}: ViewProps & { createTerm?: CreateTerm }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  // The Attach button of the shown session: focus returns to it when the pane closes.
-  const attachButton = useRef<HTMLButtonElement | null>(null);
+export function SessionsView({ createTerm, ...props }: ViewProps & { createTerm?: CreateTerm }) {
+  if (useAttachedTerminal()) return <Sessions {...props} />;
+  // On its own, the view holds its own terminal for as long as it is mounted.
+  return (
+    <AttachedTerminal
+      api={props.api}
+      keeps={(project) => project === props.project}
+      createTerm={createTerm}
+    >
+      <Sessions {...props} />
+    </AttachedTerminal>
+  );
+}
+
+function Sessions({ api, project }: ViewProps) {
+  const { attached, toggle, slot } = useAttachedTerminal()!;
+  const selected = attached?.project === project ? attached.session : null;
   const state = useRead(
     api,
     project,
@@ -175,14 +184,14 @@ export function SessionsView({
         project={project}
         sessions={state.load.kind === 'ready' ? state.load.value : null}
       />
-      <Frame
-        title="sessions"
-        state={state}
-        isEmpty={(rows) => rows.length === 0}
-        emptyText="No session is registered."
-      >
-        {(rows) => (
-          <div className={styles.split}>
+      <div className={styles.split}>
+        <Frame
+          title="sessions"
+          state={state}
+          isEmpty={(rows) => rows.length === 0}
+          emptyText="No session is registered."
+        >
+          {(rows) => (
             <Table aria-label="Sessions">
               <thead>
                 <tr>
@@ -211,11 +220,9 @@ export function SessionsView({
                       <Button
                         variant="ghost"
                         data-nav
+                        {...{ [ATTACH_ATTRIBUTE]: r.entry.name }}
                         aria-pressed={selected === r.entry.name}
-                        onClick={(e) => {
-                          attachButton.current = e.currentTarget;
-                          setSelected(selected === r.entry.name ? null : r.entry.name);
-                        }}
+                        onClick={() => toggle(project, r.entry.name)}
                       >
                         Attach
                         <span className="visually-hidden"> {r.entry.name}</span>
@@ -225,21 +232,11 @@ export function SessionsView({
                 ))}
               </tbody>
             </Table>
-            {selected && (
-              <TerminalPane
-                api={api}
-                project={project}
-                session={selected}
-                createTerm={createTerm}
-                onClose={() => {
-                  setSelected(null);
-                  attachButton.current?.focus();
-                }}
-              />
-            )}
-          </div>
-        )}
-      </Frame>
+          )}
+        </Frame>
+        {/* After the first read, so the terminal is fitted once, under the table. */}
+        {state.load.kind !== 'loading' && <div ref={slot} className={styles.slot} />}
+      </div>
     </div>
   );
 }
