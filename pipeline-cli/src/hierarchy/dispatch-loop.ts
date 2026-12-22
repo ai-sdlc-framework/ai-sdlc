@@ -26,6 +26,7 @@
 
 import { deliverPlannerRequests } from '../kpi/mitigations.js';
 import { retireFailedLanded } from '../dispatch/retire-landed.js';
+import type { TickTimer } from './tick-log.js';
 import { DEFAULT_QUOTA_FLOOR, lowestRemaining, type Quota } from './gh-calls.js';
 import {
   existsSync,
@@ -509,6 +510,8 @@ export interface LoopDeps {
   /** Actions the policy grants the dispatch role. */
   operational: ReadonlySet<string>;
   reportEveryMs?: number;
+  /** AISDLC-1681: times `fn` as the tick part `name`; absent runs `fn` untimed. */
+  part?: TickTimer['part'];
   /**
    * AISDLC-1513: runs the adopter's scheduler plugin once per tick when `scheduler.url` is set. Absent
    * means no hook; with the key unset in the board config the hook reads nothing more and writes nothing.
@@ -926,24 +929,25 @@ async function runEphemeralSteps(
   beforeSpawn?: () => Promise<void>,
 ): Promise<{ stalled: StalledReport[]; report?: EphemeralReport }> {
   const eph = deps.ephemeral;
-  if (!eph) return { stalled: await reap() };
+  const part = partOf(deps);
+  if (!eph) return { stalled: await part('stalls', reap) };
   const report: EphemeralReport = { downed: [], spawned: [], spawnErrors: [] };
   try {
-    await downFinishedExecutors(deps.boardDir, eph, report, seen);
+    await part('downFinished', () => downFinishedExecutors(deps.boardDir, eph, report, seen));
   } catch {
     /* an unreadable verdict or roster must not stop the dispatch loop */
   }
   try {
-    await downGoneExecutors(deps.boardDir, eph, report);
+    await part('downGone', () => downGoneExecutors(deps.boardDir, eph, report));
   } catch {
     /* an unreadable roster or tmux server must not stop the dispatch loop */
   }
   try {
-    reapOrphanSessions(eph, report);
+    part('reapOrphans', () => reapOrphanSessions(eph, report));
   } catch {
     /* an unreadable tmux server must not stop the dispatch loop */
   }
-  const stalled = await reap();
+  const stalled = await part('stalls', reap);
   if (!quotaSkip && !held) {
     try {
       await beforeSpawn?.();
@@ -951,7 +955,7 @@ async function runEphemeralSteps(
       /* a failed landing or reconcile pass must not stop the spawn step */
     }
     try {
-      await spawnForEligibleClaims(deps.boardDir, eph, deps.now, report);
+      await part('spawn', () => spawnForEligibleClaims(deps.boardDir, eph, deps.now, report));
       for (const u of report.unclaimable ?? []) {
         console.error(`[hierarchy] not spawning an executor for ${u.taskId}: ${u.reason}`);
       }
@@ -961,13 +965,15 @@ async function runEphemeralSteps(
   }
   // AISDLC-1083: the cap sat below the running executors for two ticks: down idle surplus only.
   try {
-    const over =
-      dynamicExecutors(deps.boardDir).length > eph.cap(dynamicExecutors(deps.boardDir).length);
-    if (!over) delete state.overCapTicks;
-    else if ((state.overCapTicks = (state.overCapTicks ?? 0) + 1) >= 2) {
-      await downIdleSurplus(deps.boardDir, eph, new Set(deps.idleExecutors?.() ?? []), report);
-      delete state.overCapTicks;
-    }
+    await part('capSurplus', async () => {
+      const over =
+        dynamicExecutors(deps.boardDir).length > eph.cap(dynamicExecutors(deps.boardDir).length);
+      if (!over) delete state.overCapTicks;
+      else if ((state.overCapTicks = (state.overCapTicks ?? 0) + 1) >= 2) {
+        await downIdleSurplus(deps.boardDir, eph, new Set(deps.idleExecutors?.() ?? []), report);
+        delete state.overCapTicks;
+      }
+    });
   } catch {
     /* an unreadable roster must not stop the dispatch loop */
   }
@@ -1211,23 +1217,28 @@ class StepLog {
   }
 }
 
+/** The tick's part timer; a caller without one runs the part untimed. */
+function partOf(deps: Pick<LoopDeps, 'part'>): TickTimer['part'] {
+  return deps.part ?? ((_name, fn) => fn());
+}
+
 /** Run one wake-up of the dispatch loop. */
 export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   const startedAt = deps.now().toISOString();
   const log = new StepLog(deps.now);
-  const state = readLoopState(deps.boardDir);
+  const part = partOf(deps);
+  const state = part('loopState', () => readLoopState(deps.boardDir));
   log.start('ingest');
-  const { skipped, ...ingestRest } = ingestBriefs(deps, state);
+  const { skipped, ...ingestRest } = part('ingest', () => ingestBriefs(deps, state));
   const ingest = { ...ingestRest, ...(skipped.length > 0 ? { skipped } : {}) };
   // AISDLC-1023: a canary event sets or lifts the hold before this tick reads it.
   let canary: CanaryReport | undefined;
   if (deps.fileHotfix) {
     try {
-      const r = processCanaryEvents({
-        boardDir: deps.boardDir,
-        now: deps.now,
-        fileHotfix: deps.fileHotfix,
-      });
+      const fileHotfix = deps.fileHotfix;
+      const r = part('canaryEvents', () =>
+        processCanaryEvents({ boardDir: deps.boardDir, now: deps.now, fileHotfix }),
+      );
       if (r.held || r.lifted || r.filed || r.errors.length > 0) canary = r;
     } catch {
       /* an unreadable event must not stop the dispatch loop */
@@ -1237,18 +1248,19 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   let pacer: Awaited<ReturnType<typeof runBudgetPacer>> | undefined;
   if (deps.usage) {
     try {
-      pacer = await runBudgetPacer(deps.boardDir, deps.usage);
+      const usage = deps.usage;
+      pacer = await part('budgetPacer', () => runBudgetPacer(deps.boardDir, usage));
     } catch {
       /* an unreadable usage sample must not stop the dispatch loop */
     }
   }
-  const held = readHold(deps.boardDir);
+  const held = part('hold', () => readHold(deps.boardDir));
   const holdLifted = state.wasHeld === true && !held;
   if (held) state.wasHeld = true;
   else delete state.wasHeld;
   let quotaSkip: TickResult['quotaSkip'];
   try {
-    const remaining = lowestRemaining(deps.quota?.());
+    const remaining = part('quota', () => lowestRemaining(deps.quota?.()));
     const floor = deps.quotaFloor ?? DEFAULT_QUOTA_FLOOR;
     if (remaining !== undefined && remaining < floor) quotaSkip = { remaining, floor };
   } catch {
@@ -1257,13 +1269,16 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   let schedulerHook: Awaited<ReturnType<typeof runSchedulerHook>>;
   if (deps.schedulerHook) {
     try {
-      schedulerHook = await runSchedulerHook({
-        boardDir: deps.boardDir,
-        workerId: deps.workerId,
-        now: deps.now,
-        enqueue: deps.enqueue,
-        ...deps.schedulerHook,
-      });
+      const hook = deps.schedulerHook;
+      schedulerHook = await part('schedulerHook', () =>
+        runSchedulerHook({
+          boardDir: deps.boardDir,
+          workerId: deps.workerId,
+          now: deps.now,
+          enqueue: deps.enqueue,
+          ...hook,
+        }),
+      );
     } catch {
       /* the hook records its own failures; nothing may stop the dispatch loop */
     }
@@ -1281,42 +1296,45 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     }
   }
   try {
-    deps.usageIngest?.();
+    part('usageIngest', () => deps.usageIngest?.());
   } catch {
     /* ledger ingest is best effort and must never stop the dispatch loop */
   }
   try {
-    deps.boardBackup?.();
+    part('boardBackup', () => deps.boardBackup?.());
   } catch {
     /* a failed backup must never stop the dispatch loop */
   }
   try {
-    deps.capabilityLiveness?.();
+    part('capabilityLiveness', () => deps.capabilityLiveness?.());
   } catch {
     /* capability liveness is reporting only and must never stop the dispatch loop */
   }
   try {
-    deps.operatorDigest?.();
+    part('operatorDigest', () => deps.operatorDigest?.());
   } catch {
     /* a failed digest delivery is retried next tick and must never stop the dispatch loop */
   }
   if (deps.completedOnMain) {
     try {
-      retireFailedLanded(deps.boardDir, { completedOnMain: deps.completedOnMain, now: deps.now });
+      const completedOnMain = deps.completedOnMain;
+      part('retireFailedLanded', () =>
+        retireFailedLanded(deps.boardDir, { completedOnMain, now: deps.now }),
+      );
     } catch {
       /* retiring stale failed verdicts must never stop the dispatch loop */
     }
   }
   try {
-    retireLandedQueued(deps.boardDir);
+    part('retireLandedQueued', () => retireLandedQueued(deps.boardDir));
   } catch {
     /* a stale queued manifest is never claimed; retiring it must never stop the dispatch loop */
   }
-  const githubFresh = githubReadFresh(deps, state);
+  const githubFresh = part('githubFresh', () => githubReadFresh(deps, state));
   const readGithub = !quotaSkip && !githubFresh;
   log.start('verdicts');
   // `seen` holds the raw verdict files: they feed teardown only and never reach the tick result.
-  const { seen, ...watch } = await watchVerdicts(deps, state, held);
+  const { seen, ...watch } = await part('verdicts', () => watchVerdicts(deps, state, held));
   // AISDLC-1189: landing, then the in-tick reconcile, run before any spawn.
   let landed: LandReport | undefined;
   let landDone = false;
@@ -1340,7 +1358,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     }
     if (deps.reconcileNow) {
       const run = deps.reconcileNow;
-      await withReconcileLock(deps.boardDir, deps.now(), run);
+      await part('reconcileLock', () => withReconcileLock(deps.boardDir, deps.now(), run));
     }
   };
   const ephemeral = await runEphemeralSteps(
@@ -1357,15 +1375,18 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   );
   await landAndRepair();
   const stalled = ephemeral.stalled;
-  const restarts = await runRestarts(deps, state, held);
-  trackRotations(deps, state);
+  const restarts = await part('restarts', () => runRestarts(deps, state, held));
+  part('rotations', () => trackRotations(deps, state));
   state.drainStartedAt ??= deps.now().toISOString();
   let closedUnmerged: ClosedUnmergedReport | undefined;
   let lastListed: ListedClosedPr[] | undefined;
   try {
-    const all = readGithub ? deps.listAllPrs?.() : undefined;
-    lastListed = all;
-    if (all) closedUnmerged = classifyClosedUnmerged(all, new Date(state.drainStartedAt));
+    const since = new Date(state.drainStartedAt);
+    part('closedUnmerged', () => {
+      const all = readGithub ? deps.listAllPrs?.() : undefined;
+      lastListed = all;
+      if (all) closedUnmerged = classifyClosedUnmerged(all, since);
+    });
   } catch {
     /* an unreadable PR list must not stop the dispatch loop */
   }
@@ -1373,7 +1394,9 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   if (readGithub) {
     try {
       // AISDLC-1531: flow KPIs from the cached snapshot and the list above; no extra gh read.
-      flow = refreshFlowKpis(deps.boardDir, lastListed as FlowPr[] | undefined, deps.now());
+      flow = part('flowKpis', () =>
+        refreshFlowKpis(deps.boardDir, lastListed as FlowPr[] | undefined, deps.now()),
+      );
     } catch {
       /* KPI refresh must not stop the dispatch loop */
     }
@@ -1382,10 +1405,10 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   for (const d of ephemeral.report?.downed ?? []) {
     if (d.ok) writeClearStamp(deps.boardDir, d.name, deps.now());
   }
-  const canaryRun = stepLoopCanary(deps, held);
+  const canaryRun = part('loopCanary', () => stepLoopCanary(deps, held));
   watch.escalations.push(...canaryRun.escalations);
   const reports = [
-    ...buildReports(deps, state, watch.verdicts.length, closedUnmerged),
+    ...part('buildReports', () => buildReports(deps, state, watch.verdicts.length, closedUnmerged)),
     ...canaryRun.reports,
   ];
   // AISDLC-1543: a teardown that fails on two consecutive ticks tells the planner once.
@@ -1401,24 +1424,30 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   // AISDLC-1532: only with the PR list in hand; without it the ratio would read as zero.
   if (deps.kpiEpisodes && flow && lastListed) {
     try {
-      const episodes = runKpiEpisodeTick({
-        ...deps.kpiEpisodes,
-        deliverWakes: deps.tickedBy !== 'scheduler',
-        boardDir: deps.boardDir,
-        now: deps.now,
-        report: flow,
-        listed: lastListed as FlowPr[],
-      });
+      const kpi = deps.kpiEpisodes;
+      const report = flow;
+      const episodes = part('kpiEpisodes', () =>
+        runKpiEpisodeTick({
+          ...kpi,
+          deliverWakes: deps.tickedBy !== 'scheduler',
+          boardDir: deps.boardDir,
+          now: deps.now,
+          report,
+          listed: lastListed as FlowPr[],
+        }),
+      );
       for (const text of formatKpiEpisodes(episodes)) reports.push({ kind: 'progress', text });
       // AISDLC-1594: per-PR alarms (late PR, push before verdict, duplicate gate run).
       try {
-        const alarms = await runPrAlarmTick({
-          boardDir: deps.boardDir,
-          workDir: deps.kpiEpisodes.workDir,
-          runner: deps.kpiEpisodes.runner,
-          env: deps.kpiEpisodes.env,
-          now: deps.now,
-        });
+        const alarms = await part('prAlarms', () =>
+          runPrAlarmTick({
+            boardDir: deps.boardDir,
+            workDir: kpi.workDir,
+            runner: kpi.runner,
+            env: kpi.env,
+            now: deps.now,
+          }),
+        );
         for (const text of formatPrAlarms(alarms)) reports.push({ kind: 'progress', text });
       } catch {
         /* an alarm failure must not stop the dispatch loop */
@@ -1428,15 +1457,14 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       if (toPlanner) {
         for (const n of episodes.plannerNotices) {
           try {
-            toPlanner(n.text);
+            part('plannerNotices', () => toPlanner(n.text));
           } catch {
             reports.push({ kind: 'progress', text: `kpi: planner notice ${n.key} not delivered` });
           }
         }
-        const sent = deliverPlannerRequests({
-          workDir: deps.kpiEpisodes.workDir,
-          notify: toPlanner,
-        });
+        const sent = part('plannerRequests', () =>
+          deliverPlannerRequests({ workDir: kpi.workDir, notify: toPlanner }),
+        );
         for (const l of sent.delivered) {
           reports.push({ kind: 'progress', text: `kpi: request ${l} delivered to the planner` });
         }
@@ -1444,7 +1472,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       for (const n of episodes.notices) {
         let sent = false;
         try {
-          sent = (await deps.kpiNotify?.(n)) ?? false;
+          sent = (await part('kpiNotify', () => deps.kpiNotify?.(n))) ?? false;
         } catch {
           /* a failed send is reported below */
         }
@@ -1491,14 +1519,17 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   if (deps.idleExecutors) {
     try {
-      const ds = checkDrainStall({
-        boardDir: deps.boardDir,
-        now: deps.now,
-        held,
-        idleExecutors: deps.idleExecutors,
-        spawnErrors: ephemeral.report?.spawnErrors.length ?? 0,
-        liveExecutors: dynamicExecutors(deps.boardDir).length,
-      });
+      const idleExecutors = deps.idleExecutors;
+      const ds = part('drainStall', () =>
+        checkDrainStall({
+          boardDir: deps.boardDir,
+          now: deps.now,
+          held,
+          idleExecutors,
+          spawnErrors: ephemeral.report?.spawnErrors.length ?? 0,
+          liveExecutors: dynamicExecutors(deps.boardDir).length,
+        }),
+      );
       if (ds.opened) {
         reports.push({
           kind: 'drain-stall',
@@ -1517,7 +1548,10 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   if (deps.watchdogExpected) {
     try {
-      const line = watchdogStaleLine(deps.boardDir, deps.now(), deps.watchdogExpected());
+      const expected = deps.watchdogExpected;
+      const line = part('watchdogLine', () =>
+        watchdogStaleLine(deps.boardDir, deps.now(), expected()),
+      );
       if (line) reports.push({ kind: 'progress', text: line });
     } catch {
       /* a watchdog read must not stop the dispatch loop */
@@ -1525,11 +1559,10 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   if (deps.webhookHealth) {
     try {
-      const wh = runWebhookHealthTick({
-        boardDir: deps.boardDir,
-        now: deps.now,
-        ...deps.webhookHealth,
-      });
+      const health = deps.webhookHealth;
+      const wh = part('webhookHealth', () =>
+        runWebhookHealthTick({ boardDir: deps.boardDir, now: deps.now, ...health }),
+      );
       if (wh.report) reports.push({ kind: 'webhook-health', text: wh.report.text });
     } catch {
       /* a health check failure must not stop the dispatch loop */
@@ -1537,13 +1570,15 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   try {
     const minutes = resolveStuckAfterMinutes(deps.boardDir);
-    const stuck = checkStuckPrs({
-      boardDir: deps.boardDir,
-      now: deps.now,
-      minutes,
-      ...(deps.stuckPr?.fileDecision ? { fileDecision: deps.stuckPr.fileDecision } : {}),
-      ...(deps.stuckPr?.notify ? { notify: deps.stuckPr.notify } : {}),
-    });
+    const stuck = part('stuckPrs', () =>
+      checkStuckPrs({
+        boardDir: deps.boardDir,
+        now: deps.now,
+        minutes,
+        ...(deps.stuckPr?.fileDecision ? { fileDecision: deps.stuckPr.fileDecision } : {}),
+        ...(deps.stuckPr?.notify ? { notify: deps.stuckPr.notify } : {}),
+      }),
+    );
     for (const r of stuck.opened) {
       reports.push({ kind: 'drain-stall', text: formatStuckPr(r, minutes) });
     }
@@ -1558,7 +1593,9 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   let humanAttention: HumanAttentionRow[] = [];
   try {
-    humanAttention = !readGithub ? [] : classifyHumanAttention(deps.listPrs?.() ?? [], deps.now());
+    humanAttention = part('humanAttention', () =>
+      !readGithub ? [] : classifyHumanAttention(deps.listPrs?.() ?? [], deps.now()),
+    );
   } catch {
     /* an unreadable PR list must not stop the dispatch loop */
   }
@@ -1572,9 +1609,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   state.lastSpawnErrors = ephemeral.report?.spawnErrors ?? [];
   state.lastTickAt = deps.now().toISOString();
   state.lastTickBy = deps.tickedBy ?? 'host';
-  saveLoopState(deps.boardDir, state);
+  part('saveState', () => saveLoopState(deps.boardDir, state));
   try {
-    pruneEvents(deps.boardDir, readGithub ? deps.openPrNumbers?.() : undefined);
+    part('pruneEvents', () =>
+      pruneEvents(deps.boardDir, readGithub ? deps.openPrNumbers?.() : undefined),
+    );
   } catch {
     /* pruning must not stop the dispatch loop */
   }
@@ -1587,7 +1626,8 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   if (deps.promoteExpired) {
     log.start('promotions');
     try {
-      promotions = deps.promoteExpired();
+      const promote = deps.promoteExpired;
+      promotions = part('promotions', promote);
     } catch {
       /* an unreadable decision log must not stop the dispatch loop */
     }
@@ -1600,12 +1640,14 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
       eph.spawnErrors.length > 0 ||
       (eph.unclaimable?.length ?? 0) > 0 ||
       (eph.orphansReaped?.length ?? 0) > 0);
-  const wake = computeNextWake(deps.boardDir, { ...ingest, ...watch, reports, stalled }, markReady);
+  const wake = part('nextWake', () =>
+    computeNextWake(deps.boardDir, { ...ingest, ...watch, reports, stalled }, markReady),
+  );
   if (ephemeralActive) {
     wake.nextWakeSec = Math.min(wake.nextWakeSec, WAKE_PENDING_SEC);
     wake.wakeReason = 'pending';
   }
-  const blockers = computeBlockers(deps.boardDir, held, watch.escalations);
+  const blockers = part('blockers', () => computeBlockers(deps.boardDir, held, watch.escalations));
 
   const tickMarker: DispatchTickMarker = {
     tickId: `${deps.workerId}@${startedAt}`,
@@ -1615,18 +1657,16 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     nextWakeSec: wake.nextWakeSec,
   };
   try {
-    deps.recordTick?.(tickMarker);
+    part('recordTick', () => deps.recordTick?.(tickMarker));
   } catch {
     /* a marker is observability; losing one must not stop the loop */
   }
   let heldAnnounced: string[] = [];
   try {
     if (deps.heldTriage) {
-      heldAnnounced = triageHeld(
-        deps.boardDir,
-        deps.heldTriage.repoDir,
-        deps.now(),
-        deps.heldTriage.notify,
+      const triage = deps.heldTriage;
+      heldAnnounced = part('heldTriage', () =>
+        triageHeld(deps.boardDir, triage.repoDir, deps.now(), triage.notify),
       );
     }
   } catch {
@@ -1634,7 +1674,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   let turnBudget: TurnBudgetReview | undefined;
   try {
-    turnBudget = await deps.reviewTurnBudget?.();
+    turnBudget = await part('turnBudget', () => deps.reviewTurnBudget?.());
   } catch {
     /* an unreadable ledger must not stop the dispatch loop */
   }

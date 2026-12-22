@@ -1773,6 +1773,7 @@ export async function runHierarchyCli(
           const result = await runDispatchTick({
             boardDir: deps.boardDir,
             workerId: worker,
+            part: timer.part,
             ...(byScheduler ? { tickedBy: 'scheduler' as const } : {}),
             openPrNumbers: () => {
               const r = wakeGh(
@@ -2194,15 +2195,21 @@ export async function runHierarchyCli(
                 : [],
             ...(reportEveryMs === undefined ? {} : { reportEveryMs }),
           });
-          const planner = readRosterChecked(deps.boardDir).roster.sessions.find(
-            (e) => e.role === 'planner' && e.status === 'running',
+          // AISDLC-1681: the result is built after the loop; each part of it is timed too.
+          const { part } = timer;
+          const planner = part('resultPlanner', () =>
+            readRosterChecked(deps.boardDir).roster.sessions.find(
+              (e) => e.role === 'planner' && e.status === 'running',
+            ),
           );
-          deps.log(
-            JSON.stringify({
-              ...result,
-              holdLifted: result.holdLifted === true,
-              eligibleQueued: result.held ? [] : peekQueueOrder(deps.boardDir).map((e) => e.taskId),
-              idleExecutors: hierarchyStatus(deps, { rosterOnly: true })
+          const output = {
+            ...result,
+            holdLifted: result.holdLifted === true,
+            eligibleQueued: part('resultEligibleQueued', () =>
+              result.held ? [] : peekQueueOrder(deps.boardDir).map((e) => e.taskId),
+            ),
+            idleExecutors: part('resultIdleExecutors', () =>
+              hierarchyStatus(deps, { rosterOnly: true })
                 .rows.filter(
                   // AISDLC-1543: a dynamic executor serves its own task only; never wake it for another.
                   (r) =>
@@ -2213,18 +2220,21 @@ export async function runHierarchyCli(
                     !busyBeyondPane(deps, r.entry),
                 )
                 .map((r) => r.entry.name),
-              // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
-              rotateRequests: readRotateRequests(deps.boardDir),
-              // AISDLC-1446: queued peer messages (a digest veto) the module delivers through $.session.send.
-              messageRequests: settleMessageRequests(deps.boardDir),
-              webhookGate: webhookGate(deps),
-              identity: { name: worker, planner: planner?.name ?? '' },
-              handoff: dispatchHandoff(deps, worker),
-              selfClear: selfClearAvailability(deps.env),
-            }),
-          );
+            ),
+            // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
+            rotateRequests: part('resultRotateRequests', () => readRotateRequests(deps.boardDir)),
+            // AISDLC-1446: queued peer messages (a digest veto) the module delivers through $.session.send.
+            messageRequests: part('resultMessageRequests', () =>
+              settleMessageRequests(deps.boardDir),
+            ),
+            webhookGate: part('resultWebhookGate', () => webhookGate(deps)),
+            identity: { name: worker, planner: planner?.name ?? '' },
+            handoff: part('resultHandoff', () => dispatchHandoff(deps, worker)),
+            selfClear: part('resultSelfClear', () => selfClearAvailability(deps.env)),
+          };
+          part('resultPrint', () => deps.log(JSON.stringify(output)));
           // AISDLC-1577: the first good tick closes the open "ticks are failing" record.
-          recordTickRecovered(deps.boardDir, deps.now());
+          part('tickRecovered', () => recordTickRecovered(deps.boardDir, deps.now()));
           tickExit = 0;
           return 0;
         } finally {
