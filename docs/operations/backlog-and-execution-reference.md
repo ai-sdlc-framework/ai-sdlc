@@ -27,7 +27,7 @@ See [`spec/rfcs/README.md#requires-vs-assumes--dependency-kind-semantics-aisdlc-
 
 ## Backlog Workflow
 
-Tasks live in `backlog/tasks/` (open) and `backlog/completed/` (closed); managed via `mcp__backlog__*` MCP tools. Filename **must be ASCII**; titles may use unicode (`scripts/check-backlog-ascii.sh` enforces on commit).
+Tasks live in `backlog/tasks/` (open) and `backlog/completed/` (closed); managed via `mcp__backlog__*` MCP tools. Filename **must be ASCII**; titles may use unicode (`scripts/check-backlog-ascii.sh` enforces on commit). It must also check out on Windows: none of `< > : " \\ | ? *`, no trailing space or dot (the script and `cli-file` refuse it).
 
 ### Non-dispatchable tasks (`dispatchable: false`) — AISDLC-243
 

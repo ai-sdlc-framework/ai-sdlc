@@ -155,3 +155,47 @@ describe('check-backlog-ascii.sh (AISDLC-92)', () => {
     assert.equal(r.status, 0, `expected 0, got ${r.status}: ${r.stderr}`);
   });
 });
+
+describe('check-backlog-ascii.sh Windows filenames (AISDLC-1688)', () => {
+  let root;
+
+  beforeEach(() => {
+    root = setupRepo();
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function stage(name) {
+    writeFileSync(join(root, 'backlog', 'tasks', name), '# task\n');
+    git(['add', `backlog/tasks/${name}`], root);
+    return runCheck(root);
+  }
+
+  for (const char of ['<', '>', ':', '"', '\\', '|', '?', '*']) {
+    it(`refuses ${char} and names it`, () => {
+      const r = stage(`aisdlc-99 - fix${char} thing.md`);
+      assert.equal(r.status, 1, r.stderr);
+      assert.ok(r.stderr.includes(`Remove: ${char} \n`), r.stderr);
+      assert.ok(r.stderr.includes("'backlog/tasks/aisdlc-99 - fix thing.md'"), r.stderr);
+    });
+  }
+
+  for (const suffix of [' ', '.']) {
+    it(`refuses a name ending in "${suffix}"`, () => {
+      const r = stage(`aisdlc-99 - thing.md${suffix}`);
+      assert.equal(r.status, 1, r.stderr);
+      assert.match(r.stderr, /Remove: the trailing space or dot/);
+    });
+  }
+
+  it('refuses a rename into a name with a colon', () => {
+    stage('aisdlc-99 - ok.md');
+    git(['commit', '-q', '-m', 'add'], root);
+    git(['mv', 'backlog/tasks/aisdlc-99 - ok.md', 'backlog/completed/aisdlc-99 - a: b.md'], root);
+    const r = runCheck(root);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stderr, /Remove: :/);
+  });
+});

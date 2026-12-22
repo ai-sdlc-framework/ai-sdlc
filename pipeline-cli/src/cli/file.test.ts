@@ -533,6 +533,19 @@ describe('cli-file', () => {
     expect(sh(remote, 'branch', '--list')).not.toContain('file-aisdlc-900');
   });
 
+  it.each([
+    ['aisdlc-901 - fix: a.md', /remove :;/],
+    ['aisdlc-901 - <a> "b" |c| d?*\\.md', /remove < > " \| \? \* \\;/],
+    ['aisdlc-901 - a.md.', /remove the trailing space or dot; rename it to .*a\.md\)/],
+    ['aisdlc-901 - a.md ', /remove the trailing space or dot/],
+  ])('AISDLC-1688: refuses %j before any branch exists', (name, re) => {
+    const p = writeTask(name);
+    expect(() => fileTask(repo, p, { pr: true }, deps)).toThrow(re);
+    expect(sh(repo, 'branch', '--list', 'ai-sdlc/*')).toBe('');
+    expect(sh(remote, 'branch', '--list')).not.toContain('file-');
+    expect(ghCalls).toHaveLength(0);
+  });
+
   it('AISDLC-931: files a task written outside the repo, parent tree untouched', () => {
     const dir = mkdtempSync(join(tmpdir(), 'scratch-'));
     const src = join(dir, 'aisdlc-931 - ext.md');

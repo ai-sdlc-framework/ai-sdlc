@@ -28,9 +28,33 @@
 #
 # Exit codes:
 #   0 — no violations (or no staged backlog filenames)
-#   1 — at least one staged add/rename touched a non-ASCII backlog filename
+#   1 — at least one staged add/rename touched a non-ASCII backlog filename, or
+#       one Windows cannot check out (AISDLC-1688)
 
 set -euo pipefail
+
+# AISDLC-1688: Windows cannot check out a path with `< > : " \ | ? *` or a segment
+# ending in a space or a dot. `-z` because git quotes names holding `"` or `\`.
+# All files under the backlog directories are checked, not only `*.md`.
+windows_bad=0
+while IFS= read -r -d '' path; do
+  fixed=$(printf '%s' "$path" | tr -d '<>:"\\|?*' | sed -E 's#[ .]+(/|$)#\1#g')
+  [ "$fixed" = "$path" ] && continue
+  chars=$(printf '%s' "$path" | tr -cd '<>:"\\|?*' | awk '{
+    for (i = 1; i <= length($0); i++) {
+      c = substr($0, i, 1)
+      if (!seen[c]++) printf "%s ", c
+    }
+  }')
+  {
+    echo ""
+    echo "ERROR: backlog filename Windows cannot check out (AISDLC-1688): $path"
+    echo "  Remove: ${chars:-the trailing space or dot}"
+    echo "  Rename: git mv '$path' '$fixed'"
+  } >&2
+  windows_bad=1
+done < <(git diff --cached --name-only -z --diff-filter=AR -- backlog/tasks backlog/completed)
+[ "$windows_bad" -eq 0 ] || exit 1
 
 # `-c core.quotepath=false` is required: without it, git emits non-ASCII
 # paths octal-escaped + double-quoted (e.g. `"backlog/.../...\342\200\224..."`),
