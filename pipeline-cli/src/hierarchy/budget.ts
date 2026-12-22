@@ -5,7 +5,7 @@
  * credential (login keychain) and one GET of the usage endpoint. The tick samples it at most
  * once per 5 minutes into `<board>/usage.json` (a 24-hour ring). The pacer holds new claims
  * (hold reason `budget: ...`) while a window's burn is above the straight line from the
- * window start to 100 percent at its reset, plus a margin, and lifts its own hold on the first
+ * window start to 100 percent at its reset (the seven-day line never below a floor), plus a margin, and lifts its own hold on the first
  * tick where no window is above its line by more than its margin (AISDLC-1319). The token is never printed, logged or stored.
  */
 
@@ -24,6 +24,8 @@ export const USAGE_RING_MS = 24 * 60 * 60 * 1000;
 export const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 export const DEFAULT_SEVEN_DAY_MARGIN = 2;
 export const DEFAULT_FIVE_HOUR_MARGIN = 10;
+/** Lowest value of the seven-day line, in percent (DEC-0520). */
+export const DEFAULT_SEVEN_DAY_LINE_FLOOR = 10;
 const TOTAL_MS = { fiveHour: 5 * 3600_000, sevenDay: 7 * 24 * 3600_000 } as const;
 
 export type WindowName = 'fiveHour' | 'sevenDay';
@@ -186,10 +188,28 @@ export function resolveMargins(boardDir: string): Record<WindowName, number> {
   return out;
 }
 
+/**
+ * `budget.lineFloorPercent` from `<board>/config.json`: the lowest value of the seven-day line
+ * (DEC-0520). A number from 0 to 100; anything else falls back to the default.
+ */
+export function resolveLineFloor(boardDir: string): number {
+  try {
+    if (!existsSync(configPath(boardDir))) return DEFAULT_SEVEN_DAY_LINE_FLOOR;
+    const doc = JSON.parse(readFileSync(configPath(boardDir), 'utf-8')) as {
+      budget?: { lineFloorPercent?: unknown };
+    };
+    const f = doc.budget?.lineFloorPercent;
+    if (typeof f === 'number' && f >= 0 && f <= 100) return f;
+  } catch {
+    /* malformed config: default */
+  }
+  return DEFAULT_SEVEN_DAY_LINE_FLOOR;
+}
+
 export interface WindowPace {
   name: WindowName;
   utilization: number;
-  /** Allowed utilization now on the straight line. */
+  /** Allowed utilization now: the straight line, floored for the seven-day window. */
   line: number;
   /** utilization - line; positive means ahead of the line. */
   ahead: number;
@@ -199,12 +219,13 @@ export interface WindowPace {
   exhaustsAt?: string;
 }
 
-/** Pace of one window at `nowMs`. */
+/** Pace of one window at `nowMs`. `lineFloor` applies to the seven-day window only. */
 export function paceOf(
   name: WindowName,
   file: UsageFile,
   margin: number,
   nowMs: number,
+  lineFloor: number = DEFAULT_SEVEN_DAY_LINE_FLOOR,
 ): WindowPace | undefined {
   const cur = file.sample?.[name];
   if (!cur) return undefined;
@@ -213,7 +234,8 @@ export function paceOf(
   const t0 = resets - TOTAL_MS[name];
   const total = resets - t0;
   const elapsed = Math.min(Math.max(nowMs - t0, 0), total);
-  const line = total > 0 ? (100 * elapsed) / total : 100;
+  const linear = total > 0 ? (100 * elapsed) / total : 100;
+  const line = name === 'sevenDay' ? Math.max(linear, lineFloor) : linear;
   const pace: WindowPace = {
     name,
     utilization: cur.utilization,
@@ -321,7 +343,8 @@ export function budgetStatus(boardDir: string, nowMs: number): BudgetStatus | un
   if (!file.sample) return undefined;
   const margins = resolveMargins(boardDir);
   const ov = readOverride(boardDir);
-  const sevenDay = paceOf('sevenDay', file, margins.sevenDay, nowMs);
+  const lineFloor = resolveLineFloor(boardDir);
+  const sevenDay = paceOf('sevenDay', file, margins.sevenDay, nowMs, lineFloor);
   const fiveHour = paceOf('fiveHour', file, margins.fiveHour, nowMs);
   const overridden = Boolean(
     (sevenDay && sameWindow(ov.sevenDay, sevenDay.resetsAt)) ||
@@ -386,9 +409,10 @@ export async function runBudgetPacer(boardDir: string, deps: UsageDeps): Promise
   const file = readUsage(boardDir);
   if (!file.available || !file.sample) return { sampled };
   const margins = resolveMargins(boardDir);
+  const lineFloor = resolveLineFloor(boardDir);
   const ov = readOverride(boardDir);
   const paces = (['sevenDay', 'fiveHour'] as const)
-    .map((n) => paceOf(n, file, margins[n], nowMs))
+    .map((n) => paceOf(n, file, margins[n], nowMs, lineFloor))
     .filter((p): p is WindowPace => p !== undefined && !sameWindow(ov[p.name], p.resetsAt));
   const over = paces.filter((p) => p.ahead > p.margin);
   const held = readHold(boardDir);
