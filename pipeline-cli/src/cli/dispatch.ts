@@ -174,6 +174,7 @@ import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 import { formatSessionLine, listSessions, recordAgentSession } from '../dispatch/sessions.js';
 
 import { classifyAndRecord, type PrFacts } from '../hierarchy/pr-state.js';
+import type { OnMainCheck } from '../hierarchy/superseded.js';
 import type { ReconcilePr } from '../hierarchy/reconcile.js';
 
 import { commentLandedIssues } from '../hierarchy/landed-issue-comments.js';
@@ -420,6 +421,7 @@ export async function runDispatchCli(
       const { startHostWatch } = await import('../hierarchy/host-liveness.js');
       const { resolveStuckAfterMinutes } = await import('../hierarchy/drain-stall.js');
       const { desktopNotice } = await import('../hierarchy/stall-notice.js');
+      const { checkOnMain, fetchMainSha } = await import('../hierarchy/superseded.js');
       const { reconcilerRunner } = await import('./dispatch-reenter.js');
 
       // RFC-0054: one coded pass over the open PRs; `--watch` keeps the scheduler running.
@@ -448,6 +450,21 @@ export async function runDispatchCli(
         ).supersededBy;
         return typeof by === 'number' ? by : undefined;
       };
+      // AISDLC-1679: main is fetched once per pass, and only when a routed PR needs comparing.
+      let fetchedMain: { sha: string | undefined } | undefined;
+      const mainSha = (): string | undefined => {
+        fetchedMain ??= { sha: fetchMainSha(systemRun(), cwd) };
+        return fetchedMain.sha;
+      };
+      const checkRoutedOnMain = (
+        pr: number,
+        headSha: string,
+        prior?: OnMainCheck,
+      ): OnMainCheck | undefined => {
+        const sha = mainSha();
+        if (sha === undefined) return undefined;
+        return checkOnMain(systemRun(), { cwd, pr, headSha, mainSha: sha, prior });
+      };
       // AISDLC-1190: routed PRs and a red main reach the planner session, not only this log.
       const notifyPlanner = createPlannerNotifier(boardDir, systemRun());
       const only = flags['pr'] === undefined ? undefined : Number.parseInt(flags['pr'], 10);
@@ -473,6 +490,7 @@ export async function runDispatchCli(
       };
       // AISDLC-1156: a routing unchanged past the threshold re-escalates as a stall and notifies the operator.
       const runReconcile = (facts: ReconcilePr[]) => {
+        fetchedMain = undefined;
         const report = reconcile(facts, {
           boardDir,
           execute,
@@ -481,6 +499,7 @@ export async function runDispatchCli(
           maxSameHeadActions,
           maxCiRounds,
           closeSuperseded,
+          checkOnMain: checkRoutedOnMain,
           stuckAfterMinutes: resolveStuckAfterMinutes(boardDir),
           notifyPlanner,
           repairFirst: openEpisodeRepairFirst(cwd),

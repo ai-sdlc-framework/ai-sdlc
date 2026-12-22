@@ -3532,6 +3532,13 @@ attributed, refuse the close with that reason. The comment and the
 id-based search remains only as a pre-check for `ai-sdlc/<task-id>-*` branches, restricted to
 that branch's own task id.
 
+**A routed PR already on main (AISDLC-1679).** A PR that stays routed to the planner (for example
+a hand-made branch, which is never closed) is compared with main in the same way, read-only. When
+every changed file is identical on main through one merged PR, its landing record gets `onMain`,
+the watchdog row `pr-held-for-planner` no longer counts it, and `heldPrs` still lists it with a
+reason naming that PR, so it can be closed by hand. A new head or a new main commit is compared
+again.
+
 ### Executor MCP servers (AISDLC-1067)
 
 When `AI_SDLC_EXECUTOR_MCP_CONFIG=<path>` names an MCP config json, `cli-hierarchy up` starts

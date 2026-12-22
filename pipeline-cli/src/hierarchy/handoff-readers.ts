@@ -392,15 +392,20 @@ export function readPrToMerge(ctx: WatchdogContext): PendingItem[] {
     .map((r) => ({ id: `pr-${r.pr}`, since: landingSince(r), detail: `${r.state}: ${r.action}` }));
 }
 
+/** AISDLC-1679: the merged PR that already carries a routed PR's change, for its current head. */
+const landedElsewhere = (r: LandingRecord) =>
+  r.action === 'route-to-planner' && r.onMain?.headSha === r.headSha ? r.onMain?.by : undefined;
+
 /**
  * PR held for planner: a landing record routed to the planner, or a PR held by label. A hold with
  * a date ahead is expected to wait and is not pending; a hold with no date counts as expired, and
- * one past its date is pending from that date (AISDLC-1529).
+ * one past its date is pending from that date (AISDLC-1529). A routed PR whose change is already
+ * on main holds no work and is not pending (AISDLC-1679).
  */
 export function readPrHeld(ctx: WatchdogContext): PendingItem[] {
   return listLanding(ctx.boardDir)
     .filter((r) => hasPr(r) && (r.action === 'route-to-planner' || isLabelHeld(r)))
-    .filter((r) => !holdIsFuture(r.holdUntil, ctx.now.getTime()))
+    .filter((r) => !holdIsFuture(r.holdUntil, ctx.now.getTime()) && !landedElsewhere(r))
     .map((r) => {
       const expired = isLabelHeld(r) && r.holdUntil !== undefined;
       return {
@@ -420,12 +425,17 @@ export function heldPrs(
       (r) =>
         hasPr(r) && (r.action === 'route-to-planner' || r.action === 'held' || r.authorityHold),
     )
-    .map((r) => ({
-      pr: r.pr,
-      taskId: r.taskId ?? null,
-      reason: r.authorityHold?.reason ?? r.ruling ?? r.note ?? r.action,
-      holdDate: r.holdUntil ?? null,
-    }));
+    .map((r) => {
+      const by = landedElsewhere(r);
+      return {
+        pr: r.pr,
+        taskId: r.taskId ?? null,
+        reason: by
+          ? `every changed file is already on main through #${by.pr} (${by.mergeCommit.slice(0, 12)}); it can be closed by hand`
+          : (r.authorityHold?.reason ?? r.ruling ?? r.note ?? r.action),
+        holdDate: r.holdUntil ?? null,
+      };
+    });
 }
 
 /** AISDLC-1551: completed files are named in lower case (`aisdlc-940 - x.md`); compare without case. */
