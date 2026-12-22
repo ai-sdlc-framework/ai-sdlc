@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1633
 title: 'fix(pipeline-cli): the budget pacer does not hold the drain in the first hours after a weekly reset'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-15'
 labels:
