@@ -212,10 +212,10 @@
     "ajv": "^8.20.0",
     "@ai-sdlc/reference": "workspace:*",
     "better-sqlite3": "^13.2.0",
-    "js-yaml": "5.5.0",
+    "js-yaml": "5.6.1",
     "tree-sitter-wasms": "^0.1.13",
     "web-tree-sitter": "^0.25.10",
-    "yargs": "^18.1.0",
+    "yargs": "^18.2.1",
     "zod": "^4.0.0"
   },
   "devDependencies": {

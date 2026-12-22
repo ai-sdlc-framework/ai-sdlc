@@ -35,7 +35,7 @@
   "dependencies": {
     "@ai-sdlc/control-contract": "workspace:*",
     "@ai-sdlc/pipeline-cli": "workspace:*",
-    "ws": "^8.21.0",
+    "ws": "^8.23.4",
     "zod": "^4.0.0"
   },
   "devDependencies": {
