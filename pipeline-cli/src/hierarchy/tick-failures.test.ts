@@ -174,6 +174,32 @@ describe('tick log (AISDLC-1577)', () => {
     expect(lines[1]).toMatchObject({ event: 'tick', exitCode: 0 });
   });
 
+  it("times nested parts without double counting and restores the parent's name (AISDLC-1681)", async () => {
+    let t = 0;
+    const timer = createTickTimer(board, () => t);
+    await timer.part('outer', async () => {
+      t += 5;
+      timer.part('inner', () => {
+        t += 20;
+        expect(runningTickStep(board)).toBe('inner');
+      });
+      expect(runningTickStep(board)).toBe('outer');
+      t += 1;
+    });
+    timer.finish(0);
+    const last = lastTickLine(board)!;
+    expect(last.steps).toEqual({ inner: 20, outer: 6 });
+    expect(last.durationMs).toBe(26);
+  });
+
+  it('an aborted tick names the part that was running (AISDLC-1681)', () => {
+    const first = createTickTimer(board);
+    void first.part('flowKpis', () => new Promise<void>(() => undefined));
+    createTickTimer(board).finish(0);
+    const aborted = readFileSync(path.join(board, 'tick-log.jsonl'), 'utf-8').split('\n')[0]!;
+    expect(JSON.parse(aborted)).toMatchObject({ event: 'aborted', failedStep: 'flowKpis' });
+  });
+
   it('an unreadable running marker and a torn log line are skipped', () => {
     writeFileSync(path.join(board, 'tick-running.json'), '{bad');
     createTickTimer(board).finish(0);

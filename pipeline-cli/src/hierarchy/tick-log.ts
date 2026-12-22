@@ -2,7 +2,8 @@
  * Tick timing log (AISDLC-1577).
  *
  * Every `cli-hierarchy tick` appends one line to `<board>/tick-log.jsonl`: start, total duration, exit code
- * and the duration of each step. A `tick-running.json` marker names the step in flight; a tick that never
+ * and the duration of each step and of each other part (AISDLC-1681). A part's duration excludes the parts
+ * timed inside it, so the sum never exceeds the total. A `tick-running.json` marker names the part in flight; a tick that never
  * finished (the host aborted it) is recorded as `aborted` by the next tick, naming the step that was running.
  * Upkeep lines (the worktree sweep) go to this log, never to the tick's stdout.
  */
@@ -83,6 +84,8 @@ export function runningTickStep(boardDir: string): string | undefined {
 export interface TickTimer {
   /** Wrap a step; its duration is recorded whether it returns, rejects or throws. */
   timed: <A extends unknown[], R>(name: string, fn: (...a: A) => R) => (...a: A) => R;
+  /** Run `fn` now as the part `name`; `timed` is the same for a function called later. */
+  part: <R>(name: string, fn: () => R) => R;
   /** An upkeep line, written to the log instead of stdout. */
   note: (msg: string) => void;
   /** Close the tick: append its line and clear the running marker. */
@@ -120,35 +123,50 @@ export function createTickTimer(boardDir: string, nowMs: () => number = Date.now
     }
   };
   mark();
+  // Open parts, innermost last: the milliseconds spent in the parts nested inside each.
+  const open: { name: string; nested: number }[] = [];
+  const part = <R>(name: string, fn: () => R): R => {
+    const t0 = nowMs();
+    const frame = { name, nested: 0 };
+    open.push(frame);
+    current = name;
+    mark();
+    const done = (): void => {
+      const total = nowMs() - t0;
+      steps[name] = (steps[name] ?? 0) + (total - frame.nested);
+      open.splice(open.lastIndexOf(frame), 1);
+      const parent = open[open.length - 1];
+      // With no parent the name stays, so a failure after the part still names the last one.
+      if (!parent) return;
+      parent.nested += total;
+      current = parent.name;
+      mark();
+    };
+    let r: R;
+    try {
+      r = fn();
+    } catch (err) {
+      done();
+      throw err;
+    }
+    if (r && typeof (r as { then?: unknown }).then === 'function') {
+      return (r as unknown as Promise<unknown>).then(
+        (v) => (done(), v),
+        (e: unknown) => {
+          done();
+          throw e;
+        },
+      ) as R;
+    }
+    done();
+    return r;
+  };
   return {
+    part,
     timed:
       <A extends unknown[], R>(name: string, fn: (...a: A) => R) =>
-      (...a: A): R => {
-        const t0 = nowMs();
-        current = name;
-        mark();
-        const done = (): void => {
-          steps[name] = (steps[name] ?? 0) + (nowMs() - t0);
-        };
-        let r: R;
-        try {
-          r = fn(...a);
-        } catch (err) {
-          done();
-          throw err;
-        }
-        if (r && typeof (r as { then?: unknown }).then === 'function') {
-          return (r as unknown as Promise<unknown>).then(
-            (v) => (done(), v),
-            (e: unknown) => {
-              done();
-              throw e;
-            },
-          ) as R;
-        }
-        done();
-        return r;
-      },
+      (...a: A): R =>
+        part(name, () => fn(...a)),
     note: (msg) => append(boardDir, { event: 'upkeep', startedAt, msg }),
     finish: (exitCode) => {
       append(boardDir, {

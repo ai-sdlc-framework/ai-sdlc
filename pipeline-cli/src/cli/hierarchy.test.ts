@@ -9,6 +9,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { runningTickStep } from '../hierarchy/tick-log.js';
 import { tmpdir } from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1493,12 +1494,22 @@ describe('clear, tick and route-decision', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       const before = logs.length;
+      let runningDuringIngest: string | undefined;
       const code = await runHierarchyCli(
         ['tick', '--worker', 'operator-dispatch', '--work-dir', tmp],
         overrides({ env: {} }),
-        { ...dispatchCaller, lease, operational: new Set<string>(), enqueue: () => [] },
+        {
+          ...dispatchCaller,
+          lease,
+          operational: new Set<string>(),
+          enqueue: () => [],
+          usageIngest: () => {
+            runningDuringIngest = runningTickStep(path.join(tmp, 'dispatch'));
+          },
+        },
       );
       expect(code).toBe(0);
+      expect(runningDuringIngest).toBe('usageIngest');
       const mine = logs.slice(before).filter((l) => !l.includes('plugin scripts not found'));
       expect(mine).toHaveLength(1);
       expect(() => JSON.parse(mine[0] as string)).not.toThrow();
@@ -1517,6 +1528,23 @@ describe('clear, tick and route-decision', () => {
     expect(tickLine).toMatchObject({ exitCode: 0 });
     expect(Object.keys(tickLine.steps)).toEqual(
       expect.arrayContaining(['parentUpkeep', 'listPrs', 'listAllPrs', 'reconcileNow']),
+    );
+    // AISDLC-1681: the work outside those steps, in the loop and after it, is named too.
+    expect(Object.keys(tickLine.steps)).toEqual(
+      expect.arrayContaining([
+        'ingest',
+        'verdicts',
+        'restarts',
+        'flowKpis',
+        'stuckPrs',
+        'pruneEvents',
+        'nextWake',
+        'resultIdleExecutors',
+        'resultMessageRequests',
+        'resultWebhookGate',
+        'resultHandoff',
+        'resultPrint',
+      ]),
     );
     expect(fs.existsSync(path.join(tmp, 'dispatch', 'tick-running.json'))).toBe(false);
   });
