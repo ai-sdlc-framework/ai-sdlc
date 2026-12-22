@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "terminal",
+  "description": "The terminal window may pin or unpin itself on top and close itself. It reads no token, opens no dialog and reaches no other command.",
+  "windows": ["terminal"],
+  "permissions": ["core:window:allow-set-always-on-top", "core:window:allow-close"]
+}
