@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1679
 title: 'fix(hierarchy): watchdog stops reporting a held PR whose change already landed on main through another PR'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:
