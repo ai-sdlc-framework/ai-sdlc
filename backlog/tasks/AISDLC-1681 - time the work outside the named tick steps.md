@@ -1,7 +1,9 @@
 ---
 id: AISDLC-1681
 title: 'fix(hierarchy): time the dispatch tick work outside the named steps and move the slow work out of the tick; limit and period unchanged'
-status: Done
+status: In Progress
+blocked:
+  reason: 'AC 2 and 3 are carried by AISDLC-1681.1'
 assignee: []
 created_date: '2026-12-22'
 labels:
@@ -66,4 +68,4 @@ Keep AISDLC-1681 open: do not move it to completed when this PR lands. AC 2 and 
 
 ## Follow-up
 
-(none)
+AISDLC-1681.1 carries AC 2 and 3; this task stays open until it lands.
