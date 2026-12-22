@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "ref": "DEC-0520",
   "draftSha256": "b8f224a420050a290f77f9db99606900297b77f5033493e054458f38531af1ee",
-  "researchedBy": "general-purpose (sonnet)",
-  "researchedAt": "2026-12-19T22:52:00.000Z",
+  "researchedBy": "independent research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-22T19:24:40Z",
   "entries": [
     {
       "id": "f1",
@@ -172,13 +172,13 @@
     },
     {
       "id": "f16",
-      "claim": "The 7-day window reset at 19:00Z on 2026-12-15 (resetsAt 2026-12-22T19:00 minus 7 days)",
       "kind": "fact",
+      "claim": "The 7-day window reset at 19:00Z on 2026-12-15 (the override of that day records resetsAt 2026-12-22T19:00Z, minus 7 days)",
       "status": "checked",
       "source": {
-        "file": ".ai-sdlc/dispatch/budget-override.json",
-        "line": 2,
-        "quote": "\"sevenDay\": \"2026-12-22T19:00:00.055904+00:00\""
+        "file": ".ai-sdlc/dispatch/hold-events.jsonl",
+        "line": 1099,
+        "quote": "\"event\":\"budget-override\",\"sevenDay\":\"2026-12-22T19:00:00.055904+00:00\""
       }
     },
     {
@@ -205,13 +205,13 @@
     },
     {
       "id": "f21",
-      "claim": "The override is keyed to the 2026-12-22T19:00Z 7-day reset, so it covers only that window",
       "kind": "fact",
+      "claim": "The 2026-12-15 override was keyed to the 2026-12-22T19:00Z 7-day reset, so it covered only that window",
       "status": "checked",
       "source": {
-        "file": ".ai-sdlc/dispatch/budget-override.json",
-        "line": 2,
-        "quote": "\"sevenDay\": \"2026-12-22T19:00:00.055904+00:00\""
+        "file": ".ai-sdlc/dispatch/hold-events.jsonl",
+        "line": 1099,
+        "quote": "\"event\":\"budget-override\",\"sevenDay\":\"2026-12-22T19:00:00.055904+00:00\""
       }
     },
     {
