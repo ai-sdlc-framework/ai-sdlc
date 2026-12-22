@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1684
 title: 'fix(pipeline-cli): write judgment state to the artifacts folder the liveness alarm reads, and stop requiring seven capabilities that do not run'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:
