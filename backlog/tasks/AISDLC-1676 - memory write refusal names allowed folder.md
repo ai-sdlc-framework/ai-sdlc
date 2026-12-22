@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1676
 title: 'fix(hooks): a refused write to a Claude Code memory folder names the memory folder the session is allowed to use'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-20'
 labels:
