@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1685
 title: 'chore(deps): ignore k8s.io minor updates in Dependabot until the Go operator upgrades Go and controller-runtime together'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:
