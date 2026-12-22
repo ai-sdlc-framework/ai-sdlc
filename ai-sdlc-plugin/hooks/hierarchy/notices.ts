@@ -142,7 +142,11 @@ async function sendNow(
   return true;
 }
 
-function answered(box: NoticeBox, receipt: Board['receipts'][string], me: string): boolean {
+function answered(
+  box: NoticeBox,
+  receipt: Board['receipts'][string] | undefined,
+  me: string,
+): boolean {
   const inflight = box.inflight;
   if (!inflight || typeof receipt?.at !== 'string' || typeof receipt.from !== 'string')
     return false;
