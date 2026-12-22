@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "ref": "capabilities-2026-12-19",
   "draftSha256": "356b314a62ba1cc765e730c18f102857300d79fb7a35763f2378513daecb6c56",
-  "researchedBy": "general-purpose (sonnet)",
-  "researchedAt": "2026-12-19T22:52:30.000Z",
+  "researchedBy": "independent research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-22T19:24:39Z",
   "entries": [
     {
       "id": "f1",
@@ -122,7 +122,7 @@
       "status": "checked",
       "source": {
         "file": "orchestrator/src/cli/commands/doctor-checks.ts",
-        "line": 2928,
+        "line": 3021,
         "quote": "ctx.adapters.env.ARTIFACTS_DIR ?? join(ctx.projectDir, '.ai-sdlc', 'artifacts');"
       }
     },
@@ -133,7 +133,7 @@
       "status": "checked",
       "source": {
         "file": "orchestrator/src/cli/commands/doctor-checks.ts",
-        "line": 2949,
+        "line": 3042,
         "quote": "required capabilities running in shadow:"
       }
     },
@@ -393,12 +393,12 @@
     {
       "id": "f27",
       "kind": "fact",
-      "claim": "DEC-0447..0454 were opened 2026-11-27; apart from DEC-0452 (answered wire-capability 2026-12-17) none has an event after decision-opened; DEC-0525 was opened 2026-12-17T23:23 after that answer",
+      "claim": "On 2026-12-22 the judgment logs hold dor.stage-b and none of the seven other required judgmentIds",
       "status": "checked",
       "source": {
-        "command": "ls .ai-sdlc/_decisions/events | grep -E 'DEC-04(4[7-9]|5[0-4])|DEC-0525'",
-        "output": "2026-11-27T16-32-21.084Z__DEC-0447__decision-opened__e5a4bac2255d.json\n2026-11-27T16-33-20.636Z__DEC-0448__decision-opened__4b0b6dcd01b0.json\n2026-11-27T16-33-45.101Z__DEC-0449__decision-opened__bde96cb4cd53.json\n2026-11-27T16-34-20.403Z__DEC-0450__decision-opened__f6f97c6d63a4.json\n2026-11-27T16-34-47.000Z__DEC-0451__decision-opened__b296f9e36357.json\n2026-11-27T16-34-47.000Z__DEC-0452__decision-opened__0ef8b6ef334d.json\n2026-11-27T16-36-24.350Z__DEC-0453__decision-opened__282998090d18.json\n2026-11-27T16-37-59.471Z__DEC-0454__decision-opened__efa023bcf25b.json\n2026-12-17T23-14-45.390Z__DEC-0452__operator-answered__984005562353.json\n2026-12-17T23-23-38.168Z__DEC-0525__decision-opened__4848ad619dab.json",
-        "ranAt": "2026-12-19T22:52:30.000Z"
+        "command": "cat artifacts/_judgment/*.jsonl .ai-sdlc/artifacts/_judgment/*.jsonl | grep -oE '\"judgmentId\":\"[^\"]+\"' | sort | uniq -c",
+        "output": "14 \"judgmentId\":\"decision.reversibility\"\n1413 \"judgmentId\":\"dev.ac-coverage\"\n1155 \"judgmentId\":\"dor.stage-b\"\n  13 \"judgmentId\":\"operator-question.auto-answer\"\n1917 \"judgmentId\":\"review.hunk-risk\"\n1738 \"judgmentId\":\"review.reviewer-set.selection\"\n2584 \"judgmentId\":\"review.routing\"\n1403 \"judgmentId\":\"triage.injection-screen\"",
+        "ranAt": "2026-12-22T19:24:39Z"
       }
     },
     {
