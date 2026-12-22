@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1678
 title: 'fix(hierarchy): a dirty parent checkout from a misrouted task-file edit blocks every claim; executor-start reports the file at once instead of after an hour'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:

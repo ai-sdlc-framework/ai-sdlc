@@ -1124,6 +1124,12 @@ Prints the `[executor] I am '<name>'` identity line, then one JSON line
 `{"name", "project", "dispatch", "taskId": "<id>"|null, "manifest": {...}}`. Exit `1` when the session is not an
 executor or the working directory is not the project's repository.
 
+**Dirty parent (AISDLC-1678).** With uncommitted changes to tracked files in the parent checkout nothing is
+claimed (`held` names them; a pinned executor exits `1`), and one message request naming the files is queued to
+the roster's running planner. The same file set is not queued again until the set changes or an `executor-start`
+sees the parent clean. With no running planner, or a failed queue write, the refusal is unchanged, the reason is
+logged and the next call tries again.
+
 **Removed flags (AISDLC-1034, RFC-0058 phase 1).** `--wait`, `--sender-pid` and `--sender-ref` are gone, and so is
 the start token (`start-token.ts`, `<board-dir>/starts/`): an executor no longer blocks in a background call, and
 the start no longer checks who typed it. `check-sender` was deleted in phase 4 (AISDLC-1037): the module's roster-name check is the guard.
@@ -1155,7 +1161,8 @@ loop as code. The dispatch model (`sonnet`) is prompted only for a KPI breach ep
 - **Consumed events.** `session.receive` consumes `verdict <task-id> ...` (applied with `cli-dispatch collect-verdicts`,
   then an immediate tick), `landed #<pr>` (`cli-dispatch reconcile --pr <n>`) and `status ...` messages, then refreshes
   the pane. A message starting `planner:` or `to planner:` is forwarded with `$.session.send` to the planner roster
-  name (module option `plannerName`, default `planner`). A message of an unknown shape becomes an escalation file;
+  name (module option `plannerName`, default the roster's running planner; the literal `planner` only when the
+  roster names none, AISDLC-1678). Escalation and tick-failure lines go to the same name. A message of an unknown shape becomes an escalation file;
   when the planner sent it, the host also replies with one line saying nothing was done and naming the accepted shapes.
 - **Re-entry request (AISDLC-1488).** The planner session asks for a [`reenter`](#sending-a-finished-task-back-reenter)
   by sending the dispatch session one line:

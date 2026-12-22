@@ -25,7 +25,7 @@ export const ROTATE_AT_TOKENS = 120_000;
  * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
  * reads this line from the checkout's copy of this file.
  */
-export const HOOKS_MODULE_BUILD = 4;
+export const HOOKS_MODULE_BUILD = 5;
 /**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
@@ -384,10 +384,11 @@ export async function resolveBoardDir(
 
 /**
  * Prints, for the roster file in argv[1] and the session name in argv[2]: `project` mode, the project of that
- * entry, else the one project every entry shares; `role` mode, the role of that entry. Empty when unknown.
+ * entry, else the one project every entry shares; `role` mode, the role of that entry; `planner` mode, the name
+ * of the running planner entry. Empty when unknown.
  */
 export const ROSTER_SCRIPT =
-  "try{const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));const s=Array.isArray(r.sessions)?r.sessions:[];const e=s.find(x=>x&&x.name===process.argv[3]);if(process.argv[2]==='role'){process.stdout.write(e&&typeof e.role==='string'?e.role:'')}else{const ps=[...new Set(s.map(x=>x&&x.project).filter(x=>typeof x==='string'&&x))];process.stdout.write(e&&typeof e.project==='string'&&e.project?e.project:ps.length===1?ps[0]:'')}}catch(e){}";
+  "try{const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));const s=Array.isArray(r.sessions)?r.sessions:[];const e=s.find(x=>x&&x.name===process.argv[3]);if(process.argv[2]==='role'){process.stdout.write(e&&typeof e.role==='string'?e.role:'')}else if(process.argv[2]==='planner'){const q=s.find(x=>x&&x.role==='planner'&&x.status==='running'&&typeof x.name==='string');process.stdout.write(q?q.name:'')}else{const ps=[...new Set(s.map(x=>x&&x.project).filter(x=>typeof x==='string'&&x))];process.stdout.write(e&&typeof e.project==='string'&&e.project?e.project:ps.length===1?ps[0]:'')}}catch(e){}";
 
 const sanitizeProject = (t: string): string =>
   t
@@ -449,6 +450,19 @@ export async function rosterRole(
       command: 'node',
       args: ['-e', ROSTER_SCRIPT, `${board}/hierarchy.json`, 'role', sender],
     }),
+  );
+  return String(((r.value ?? {}) as Any).stdout ?? '').trim();
+}
+
+/** AISDLC-1678: the roster name of this board's running planner; empty when there is none or it is unreadable. */
+export async function rosterPlannerName(
+  run: Run,
+  where: { boardDir?: string; projectDir?: string },
+): Promise<string> {
+  const board = await resolveBoardDir(run, where.boardDir, where.projectDir);
+  if (!board) return '';
+  const r = await safe(() =>
+    run({ command: 'node', args: ['-e', ROSTER_SCRIPT, `${board}/hierarchy.json`, 'planner', ''] }),
   );
   return String(((r.value ?? {}) as Any).stdout ?? '').trim();
 }
