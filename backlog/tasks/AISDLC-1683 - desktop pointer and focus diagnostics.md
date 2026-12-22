@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1683
 title: 'feat(desktop-app): write terminal pointer and focus diagnostics to the app log, never typed keys or terminal text'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:
