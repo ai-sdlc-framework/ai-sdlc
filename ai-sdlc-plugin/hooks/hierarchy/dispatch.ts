@@ -14,6 +14,7 @@ import {
   readBinDir,
   readMeasure,
   resolveBoardDir,
+  rosterPlannerName,
   rosterRole,
   safe,
   senderAddressOf,
@@ -93,7 +94,10 @@ export interface DispatchState {
   events: string[];
   /** Blockers of the last tick, shown in the pane. */
   blockers: string[];
+  /** The `plannerName` option, else the literal `planner`: the last resort when the roster names none. */
   plannerName: string;
+  /** True when the `plannerName` option was set; it then wins over the roster (AISDLC-1678). */
+  plannerConfigured?: boolean;
   boardDir?: string;
   /** `CLAUDE_PROJECT_DIR` as read by the registering module through `$.env.get`. */
   projectDir?: string;
@@ -140,6 +144,7 @@ export function newDispatchState(options?: DispatchOptions): DispatchState {
     events: [],
     blockers: [],
     plannerName: options?.plannerName ?? 'planner',
+    ...(options?.plannerName ? { plannerConfigured: true } : {}),
     ...(options?.boardDir ? { boardDir: options.boardDir } : {}),
     lastBlockers: '',
     ticking: false,
@@ -558,11 +563,18 @@ export async function submitKpiWakes(
   }
 }
 
+/** AISDLC-1678: who the planner is: the configured option, else the roster's running planner. */
+export async function plannerTarget(p: DispatchPorts, state: DispatchState): Promise<string> {
+  if (state.plannerConfigured) return state.plannerName;
+  return (await rosterPlannerName(p.runProcess, state)) || state.plannerName;
+}
+
 /** Tell the planner something, by roster name. The dispatch model is not prompted for it. */
 export async function tellPlanner(p: DispatchPorts, state: DispatchState, text: string) {
-  const r = await safe(() => p.send({ to: state.plannerName, text }));
-  await recordSend(p, state, state.plannerName, text, ran(r));
-  if (!r.ok) await log(p, `send to ${state.plannerName} failed`);
+  const to = await plannerTarget(p, state);
+  const r = await safe(() => p.send({ to, text }));
+  await recordSend(p, state, to, text, ran(r));
+  if (!r.ok) await log(p, `send to ${to} failed`);
 }
 
 /** Write a board escalation file for a result the policy tables cannot classify; announce it once. */
@@ -587,7 +599,7 @@ export async function escalate(
     return;
   }
   const file = out?.file ?? '(not written)';
-  note(state, `escalated ${taskId} to ${state.plannerName}`);
+  note(state, `escalated ${taskId} to ${await plannerTarget(p, state)}`);
   await tellPlanner(
     p,
     state,
@@ -609,7 +621,7 @@ async function reportTickFailure(
   ]);
   const out = parseJson(r.stdout) as Any;
   if (out?.opened) {
-    note(state, `escalated TICK to ${state.plannerName}`);
+    note(state, `escalated TICK to ${await plannerTarget(p, state)}`);
     await tellPlanner(
       p,
       state,
@@ -1061,7 +1073,7 @@ export async function drainReenterQueue(p: DispatchPorts, state: DispatchState):
       await tellPlanner(
         p,
         state,
-        `dropped a queued reenter ${next!.request.target} from ${next!.sender}: that sender is not this roster's planner (${state.plannerName}); nothing ran`,
+        `dropped a queued reenter ${next!.request.target} from ${next!.sender}: that sender is not this roster's planner (${await plannerTarget(p, state)}); nothing ran`,
       );
       continue;
     }
@@ -1112,7 +1124,9 @@ async function handleReenter(
     note(state, `reenter from ${sender} refused`);
   };
   if (!(await isPlannerSender(p, state, sender))) {
-    return refuse(`only the planner session (${state.plannerName}) may send it, not ${sender}`);
+    return refuse(
+      `only the planner session (${await plannerTarget(p, state)}) may send it, not ${sender}`,
+    );
   }
   if (c.kind === 'reenter-refused') return refuse(c.reason);
   const { request } = c;
@@ -1150,7 +1164,7 @@ export async function handleMessage(
   switch (c.kind) {
     case 'planner':
       await tellPlanner(p, state, `from ${sender}: ${c.text}`);
-      note(state, `forwarded ${sender} message to ${state.plannerName}`);
+      note(state, `forwarded ${sender} message to ${await plannerTarget(p, state)}`);
       break;
     case 'verdict': {
       const r = await runCli(p, DISPATCH_BIN, [

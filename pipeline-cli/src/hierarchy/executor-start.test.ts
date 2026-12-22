@@ -3,7 +3,7 @@
  * roster and board, an injected git runner. No session, tmux or network.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,8 +13,9 @@ import { readHeartbeat, writeManifest } from '../dispatch/board.js';
 import type { DispatchManifest } from '../dispatch/types.js';
 import type { IdentityDeps } from './caller-identity.js';
 import { withIsolatedBoard, type IsolatedBoard } from './__test-helpers/isolated-board.js';
-import { executorStart } from './executor-start.js';
+import { executorStart, PARENT_DIRTY_NOTICE_DIR } from './executor-start.js';
 import { readHold, writeHold } from './hold.js';
+import { MESSAGE_REQUEST_DIR, settleMessageRequests } from './message-request.js';
 import { writeRoster } from './roster.js';
 import type { RosterEntry } from './types.js';
 
@@ -508,5 +509,112 @@ describe('executorStart with a dirty parent (AISDLC-1346)', () => {
         },
       ),
     ).rejects.toThrow(/x\.ts/);
+  });
+});
+
+describe('executorStart tells the planner about a dirty parent (AISDLC-1678)', () => {
+  const MISROUTED = '"backlog/tasks/AISDLC-1 - misrouted.md"';
+  const planner = entry({
+    role: 'planner',
+    name: 'proj-planner',
+    tmuxSession: 'proj-planner',
+    tmuxWindow: 'proj-planner',
+    pid: 4100,
+  });
+  const addPlanner = () =>
+    writeRoster(board, { schemaVersion: 'v1', sessions: [entry({}), planner] });
+
+  const run = (
+    files: string[] | undefined,
+    opts: { pinned?: string; name?: string; lines?: string[] } = {},
+  ) => {
+    const name = opts.name ?? 'proj-executor-alpha';
+    return executorStart(
+      { boardDir: board, cwd: tmp },
+      {
+        identity: identityFor('executor', name),
+        repoGit: gitAt(tmp),
+        env: opts.pinned ? { AI_SDLC_EXECUTOR_TASK: opts.pinned } : {},
+        parentChanges: () => files,
+        log: (l) => opts.lines?.push(l),
+      },
+    );
+  };
+  const queued = () => settleMessageRequests(board);
+
+  it('queues one request naming the file and claims nothing, unpinned', async () => {
+    addPlanner();
+    writeManifest(board, mkManifest('AISDLC-9'));
+    const r = await run([MISROUTED]);
+    expect(r.taskId).toBeNull();
+    expect(queued()).toHaveLength(1);
+    expect(queued()[0]).toMatchObject({ to: 'proj-planner' });
+    expect(queued()[0]!.text).toContain('backlog/tasks/AISDLC-1 - misrouted.md');
+    expect(readHeartbeat(board, 'AISDLC-9')).toBeUndefined();
+  });
+
+  it('queues one request and still refuses on the pinned path', async () => {
+    addPlanner();
+    writeManifest(board, mkManifest('AISDLC-9'));
+    await expect(run([MISROUTED], { pinned: 'AISDLC-9' })).rejects.toThrow(/cannot claim AISDLC-9/);
+    expect(queued()).toHaveLength(1);
+    expect(queued()[0]!.text).toContain('misrouted.md');
+    expect(readHeartbeat(board, 'AISDLC-9')).toBeUndefined();
+  });
+
+  it('queues again only when the file set changes or the parent was seen clean', async () => {
+    writeRoster(board, {
+      schemaVersion: 'v1',
+      sessions: [entry({}), entry({ name: 'proj-executor-beta' }), planner],
+    });
+    await run(['a.md', 'b.md']);
+    await run(['b.md', 'a.md'], { name: 'proj-executor-beta' });
+    await expect(run(['a.md', 'b.md'], { pinned: 'AISDLC-9' })).rejects.toThrow();
+    expect(queued()).toHaveLength(1);
+    writeManifest(board, mkManifest('AISDLC-8'));
+    await run(['c.md']);
+    expect(queued()).toHaveLength(2);
+    // An unreadable parent is not a clean one.
+    await run(undefined, { name: 'proj-executor-beta' });
+    await expect(run(['c.md'], { pinned: 'AISDLC-9' })).rejects.toThrow();
+    expect(queued()).toHaveLength(2);
+    await run([]);
+    await expect(run(['c.md'], { pinned: 'AISDLC-9' })).rejects.toThrow();
+    expect(queued()).toHaveLength(3);
+  });
+
+  it('keeps the refusal, logs why and retries when there is no running planner', async () => {
+    const lines: string[] = [];
+    const r = await run(['a.md'], { lines });
+    expect(r).toMatchObject({ taskId: null, held: expect.stringContaining('a.md') });
+    expect(lines.join('\n')).toContain('no running planner session');
+    await expect(run(['a.md'], { pinned: 'AISDLC-9' })).rejects.toThrow(/cannot claim AISDLC-9/);
+    expect(queued()).toHaveLength(0);
+    addPlanner();
+    const again = await run(['a.md']);
+    expect(again.repeat).toBeUndefined();
+    expect(queued()).toHaveLength(1);
+  });
+
+  it('keeps the refusal, logs why and retries when the queue write fails', async () => {
+    addPlanner();
+    // A file where the request directory belongs makes the write fail.
+    writeFileSync(path.join(board, MESSAGE_REQUEST_DIR), '');
+    const lines: string[] = [];
+    const r = await run(['a.md'], { lines });
+    expect(r.held).toContain('a.md');
+    expect(lines.join('\n')).toContain('nothing queued for the planner');
+    rmSync(path.join(board, MESSAGE_REQUEST_DIR));
+    await run(['a.md']);
+    expect(queued()).toHaveLength(1);
+  });
+
+  it('keeps the refusal when the notice directory cannot be written', async () => {
+    addPlanner();
+    writeFileSync(path.join(board, PARENT_DIRTY_NOTICE_DIR), '');
+    const lines: string[] = [];
+    const r = await run(['a.md'], { lines });
+    expect(r.held).toContain('a.md');
+    expect(lines.join('\n')).toContain('nothing queued for the planner');
   });
 });

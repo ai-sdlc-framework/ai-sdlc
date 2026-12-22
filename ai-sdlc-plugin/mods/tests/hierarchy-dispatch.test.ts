@@ -1,14 +1,21 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ACCEPTED_SHAPES,
   classify,
   deliverRotateRequests,
+  isPlannerSender,
   kpiWakePrompts,
   newDispatchState,
   recordSend,
   renderBoard,
   reportHandlerError,
+  tellPlanner,
 } from '../../hooks/hierarchy/dispatch.ts';
+import { ROSTER_SCRIPT } from '../../hooks/hierarchy/executor.ts';
 import { registerStrict } from './stubs/hierarchy-strict-host.ts';
 
 const env = (from: string, text: string) =>
@@ -37,6 +44,8 @@ function setup(
     boardDir?: string;
     /** AISDLC-1550: session name -> role the roster file lists. */
     roster?: Record<string, string>;
+    /** AISDLC-1678: the roster's running planner name. */
+    rosterPlanner?: string;
     /** AISDLC-1550: what `status --json` prints instead of the fixture (or an exit failure). */
     statusStdout?: string;
     statusExit?: number;
@@ -115,6 +124,8 @@ function setup(
             ? { exitCode: 0, stdout: '' }
             : { exitCode: 0, stdout: JSON.stringify(tickOut) };
         }
+        if (a[1] === '-e' && String(a[2]).includes('sessions') && a[4] === 'planner')
+          return { exitCode: 0, stdout: opts.rosterPlanner ?? '' };
         if (a[1] === '-e' && String(a[2]).includes('sessions'))
           return { exitCode: 0, stdout: opts.roster?.[a[5]] ?? '' };
         if (sub === 'status' && (opts.statusStdout !== undefined || opts.statusExit))
@@ -1357,5 +1368,70 @@ describe('KPI episode wake (AISDLC-1533)', () => {
       'kpi wake prompt.submit failed',
     );
     await s.timer();
+  });
+});
+
+describe('dispatch lines go to the roster planner (AISDLC-1678)', () => {
+  const roster = { rosterPlanner: 'proj-planner', roster: { 'proj-planner': 'planner' } };
+  const tickWith = { ...EMPTY_TICK, escalations: [{ taskId: 'AISDLC-3', message: 'odd' }] };
+
+  it('sends escalation, tick-failure and forwarded lines to the project-qualified name', async () => {
+    const s = setup(tickWith, roster);
+    await s.start();
+    await flush();
+    await s.receive('proj-executor-alpha', 'planner: need a ruling');
+    s.setFail(true);
+    await s.timer();
+    const to = sends(s).map((a: any) => a.to);
+    const text = sends(s)
+      .map((a: any) => a.text)
+      .join('\n');
+    expect(text).toContain('escalation for AISDLC-3');
+    expect(text).toContain('need a ruling');
+    expect(text).toContain('dispatch ticks are failing');
+    expect([...new Set(to)]).toEqual(['proj-planner']);
+  });
+
+  it('keeps a configured plannerName and still accepts the roster planner as sender', async () => {
+    const state = newDispatchState({ plannerName: 'chosen' });
+    const send = vi.fn(async () => undefined);
+    const runProcess = vi.fn(async (a: any) => ({
+      stdout: a.args[3] === 'role' ? 'planner' : 'proj-planner',
+    }));
+    const p: any = { send, runProcess, storeGet: async () => undefined, storeSet: async () => {} };
+    state.boardDir = '/b';
+    await tellPlanner(p, state, 'x');
+    expect(send).toHaveBeenCalledWith({ to: 'chosen', text: 'x' });
+    expect(await isPlannerSender(p, state, 'proj-planner')).toBe(true);
+    expect(await isPlannerSender(p, state, 'chosen')).toBe(true);
+  });
+
+  it('falls back to the literal planner when the roster names none', async () => {
+    const s = setup(tickWith);
+    await s.start();
+    await flush();
+    expect(sends(s).map((a: any) => a.to)).toContain('planner');
+  });
+
+  it('reads the running planner from a real roster file', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'roster-'));
+    const file = path.join(dir, 'hierarchy.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        sessions: [
+          { role: 'planner', name: 'old-planner', status: 'down' },
+          { role: 'planner', name: 'proj-planner', status: 'running' },
+        ],
+      }),
+    );
+    const read = () =>
+      execFileSync(process.execPath, ['-e', ROSTER_SCRIPT, file, 'planner', ''], {
+        encoding: 'utf8',
+      });
+    expect(read()).toBe('proj-planner');
+    writeFileSync(file, JSON.stringify({ sessions: [] }));
+    expect(read()).toBe('');
+    rmSync(dir, { recursive: true, force: true });
   });
 });

@@ -23,7 +23,8 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { now } from '../clock.js';
@@ -40,6 +41,7 @@ import { checkRepoMatch, rosterProject } from './peer-guard.js';
 import { readRosterChecked } from './roster.js';
 import { isValidTaskId } from './validate.js';
 import type { GitRunner } from './trusted-root.js';
+import { createPlannerSend } from './watchdog-notify.js';
 
 /** Seconds an idle executor hibernates when it cannot clear itself (`emptyQueueHibernateSec`). */
 export const DEFAULT_EMPTY_QUEUE_HIBERNATE_SEC = 1800;
@@ -93,7 +95,63 @@ function recordStart(boardDir: string, name: string, idle: boolean, queue: strin
   }
 }
 
-function gitParentChanges(cwd: string): string[] {
+/** One marker per dirty file set the planner was told about (AISDLC-1678). */
+export const PARENT_DIRTY_NOTICE_DIR = 'parent-dirty-notices';
+
+/**
+ * Queue one line to the running planner naming the dirty files, once per file set: the marker is the state,
+ * so nothing is timed. Returns false when nothing could be queued, so the next call tries again.
+ */
+function reportDirtyParent(
+  boardDir: string,
+  files: readonly string[],
+  log: ((line: string) => void) | undefined,
+): boolean {
+  const sorted = [...files].sort();
+  const key = createHash('sha256').update(sorted.join('\n')).digest('hex').slice(0, 16);
+  const dir = path.join(boardDir, PARENT_DIRTY_NOTICE_DIR);
+  const marker = path.join(dir, key);
+  try {
+    mkdirSync(dir, { recursive: true });
+    for (const other of readdirSync(dir)) {
+      if (other !== key) rmSync(path.join(dir, other), { force: true });
+    }
+    try {
+      // Exclusive create: of executors calling at once, one queues.
+      writeFileSync(marker, sorted.join('\n'), { flag: 'wx' });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') return true;
+      throw err;
+    }
+    createPlannerSend(
+      boardDir,
+      now(),
+    )(`[executor] PARENT DIRTY (${PARENT_DIRTY_CAUSE}): ${parentDirtyMessage(sorted)}`);
+    return true;
+  } catch (err) {
+    log?.(
+      `[executor] nothing queued for the planner about the dirty parent: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    try {
+      rmSync(marker, { force: true });
+    } catch {
+      // The refusal must stand whatever the board does.
+    }
+    return false;
+  }
+}
+
+/** The parent was seen clean: the same file set is news again. */
+function forgetDirtyParent(boardDir: string): void {
+  try {
+    rmSync(path.join(boardDir, PARENT_DIRTY_NOTICE_DIR), { recursive: true, force: true });
+  } catch {
+    // Advisory: a failure here must never block a claim.
+  }
+}
+
+/** Tracked changes of the parent; undefined when git cannot say, which is not the same as clean. */
+function gitParentChanges(cwd: string): string[] | undefined {
   try {
     const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
       cwd,
@@ -103,7 +161,7 @@ function gitParentChanges(cwd: string): string[] {
     });
     return changedPathsOf(out);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
@@ -117,8 +175,8 @@ export interface ExecutorStartDeps {
   heartbeat?: typeof writeHeartbeat;
   /** Replaces the lease-push preflight (tests). */
   preflight?: typeof claimPreflight;
-  /** Tracked files changed in the parent checkout (default: `git status`); empty when clean or unreadable. */
-  parentChanges?: (cwd: string) => string[];
+  /** Tracked files changed in the parent checkout (default: `git status`); empty when clean, undefined when unreadable. */
+  parentChanges?: (cwd: string) => string[] | undefined;
   /** The session env the hook would see (default process.env). */
   env?: NodeJS.ProcessEnv;
   log?: (line: string) => void;
@@ -205,12 +263,15 @@ export async function executorStart(
     deps.log?.(`[executor] BOARD HELD: ${hold.reason} (since ${hold.since}); not claiming.`);
     return { name: self.name, project: project.project, dispatch, taskId: null, held: hold.reason };
   }
-  // A dirty parent refuses every claim at Step 0: report once here and claim nothing.
+  // A dirty parent refuses every claim at Step 0: tell this pane and the planner, and claim nothing.
   const dirty = (deps.parentChanges ?? gitParentChanges)(opts.cwd);
-  if (dirty.length > 0) {
+  if (dirty?.length === 0) forgetDirtyParent(opts.boardDir);
+  if (dirty && dirty.length > 0) {
     const reason = parentDirtyMessage(dirty);
+    const told = reportDirtyParent(opts.boardDir, dirty, deps.log);
     if (pinnedTask) throw new Error(`cannot claim ${pinnedTask}: ${reason}`);
-    recordStart(opts.boardDir, self.name, true, queue);
+    // Not idle when the planner was not told: a repeat guard would skip the retry.
+    recordStart(opts.boardDir, self.name, told, queue);
     deps.log?.(`[executor] PARENT DIRTY (${PARENT_DIRTY_CAUSE}): ${reason}`);
     return { name: self.name, project: project.project, dispatch, taskId: null, held: reason };
   }
