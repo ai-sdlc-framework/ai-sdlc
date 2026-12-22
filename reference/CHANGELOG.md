@@ -1,5 +1,13 @@
 # @ai-sdlc/reference
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.53.0...reference-v0.54.0) (2026-12-22)
+
+
+### Features
+
+* attach an evidence ledger and recommendation to an open decision (AISDLC-1661) ([#3752](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3752)) ([9333a4f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9333a4f3ef39a23a31fe1b1691757fb8c5d2173c))
+* **pipeline-cli:** store the decision draft and show it on the Decisions screen (AISDLC-1664) ([#3774](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3774)) ([491e817](https://github.com/ai-sdlc-framework/ai-sdlc/commit/491e817245a125f41ab06e18792f701a4403b2b6))
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.52.0...reference-v0.53.0) (2026-12-17)
 
 

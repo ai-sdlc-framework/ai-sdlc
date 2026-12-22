@@ -5,6 +5,19 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.53.0...ai-sdlc-plugin-v0.54.0) (2026-12-22)
+
+
+### Features
+
+* **pipeline-cli:** report disk growth and bound kept worktree output (AISDLC-1646) ([#3720](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3720)) ([2db3b1e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2db3b1e2a0227d0fcd148eba7af359c58a13ca27))
+* **pipeline-cli:** store the decision draft and show it on the Decisions screen (AISDLC-1664) ([#3774](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3774)) ([491e817](https://github.com/ai-sdlc-framework/ai-sdlc/commit/491e817245a125f41ab06e18792f701a4403b2b6))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** fold repeat unclassified escalations into the open one (AISDLC-1655) ([#3736](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3736)) ([6f7ea23](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6f7ea236233a1bd3dc8b4a07deb3b74065957451))
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.52.0...ai-sdlc-plugin-v0.53.0) (2026-12-17)
 
 

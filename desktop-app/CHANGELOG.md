@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.1.0...desktop-app-v0.2.0) (2026-12-22)
+
+
+### Features
+
+* a research request notifies the planner session at once (AISDLC-1665) ([#3778](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3778)) ([73435c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/73435c959ffb8eb52c05c67ab8aa8184cc3ea9c4))
+* attach an evidence ledger and recommendation to an open decision (AISDLC-1661) ([#3752](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3752)) ([9333a4f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9333a4f3ef39a23a31fe1b1691757fb8c5d2173c))
+* desktop app writes a rotating log file and records crashes (AISDLC-1673) ([#3806](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3806)) ([58eb94f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/58eb94f423391bc71e54d6ae8314d1885cac8320))
+* match the Decisions answer form to the mockup (AISDLC-1663) ([#3787](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3787)) ([8f0ec1c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8f0ec1ca833468a7485a8d469470603b3f67644e))
+* **pipeline-cli:** store the decision draft and show it on the Decisions screen (AISDLC-1664) ([#3774](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3774)) ([491e817](https://github.com/ai-sdlc-framework/ai-sdlc/commit/491e817245a125f41ab06e18792f701a4403b2b6))
+* show research running, failed and re-run on the Decisions screen (AISDLC-1662) ([#3757](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3757)) ([c3ef12a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c3ef12abe3e740ed5490365d0f055ec8456fbb67))
+
+
+### Bug Fixes
+
+* **desktop-app:** list plans with open questions first, then newest (AISDLC-1657) ([#3741](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3741)) ([d318b55](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d318b55ecd1ceadaae0a6e4af39d59d4764fa8f4))
+
 ## 0.1.0 (2026-12-17)
 
 
