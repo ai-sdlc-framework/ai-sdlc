@@ -74,13 +74,17 @@
   align-items: flex-start;
 }
 
+/* The list clips overflow, so the focus ring is drawn inside the row. */
+.row:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
 .row:hover {
   background: var(--color-surface-hover);
 }
 
 .row[aria-current='true'] {
   background: var(--color-surface-selected);
-  box-shadow: inset var(--focus-ring-width) 0 0 var(--color-accent);
 }
 
 .summary {
