@@ -253,7 +253,7 @@ jobs:
           filters: |
             pipeline_cli:
               - 'pipeline-cli/**'
-      # AISDLC-1562: drives the desktop-app job (Rust toolchain only for these paths).
+      # AISDLC-1562: drives the design detector step in the lint job.
       - id: desktop-app-filter
         if: steps.live.outputs.draft != 'true'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -318,6 +318,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm format:check
+      # AISDLC-1680: the desktop app's impeccable detector. Any desktop-app/ change is classified as
+      # code, so this job runs for it on every non-draft PR.
+      - name: Impeccable design detector (fails on any finding)
+        if: needs.detect.outputs.desktop_app == 'true'
+        run: pnpm --filter @ai-sdlc/desktop-app design:detect
 
   # AISDLC-631.5: workspace typecheck. Merge skew between two green PRs once
   # broke `tsc --noEmit` on main while every per-PR check stayed green. Build
@@ -419,13 +424,19 @@ jobs:
       - run: pnpm --filter @ai-sdlc/pipeline-cli test
 
   # ── Desktop app (AISDLC-1562, RFC-0066 phase 4) ─────────────────────────
-  # Builds the unsigned Tauri app on macOS and runs the web client's tests, only when a file under
-  # desktop-app/ or control-contract/ changes. Every other PR installs no Rust toolchain and starts no
-  # macOS runner (the job is skipped; `desktop-app` is in the rollup's allowed-skips). Signing is AISDLC-1573.
+  # Builds the unsigned Tauri app on macOS. DEC-0518: runs only on the same-repo release-please PR
+  # (every release PR, no path filter), as pipeline-cli-macos does, so a Rust compile error, a broken
+  # bundle setting or a failing `cargo test` shows first there and blocks the release until fixed.
+  # Every other PR installs no Rust toolchain and starts no macOS runner (the job is skipped;
+  # `desktop-app` is in the rollup's allowed-skips). Signing is AISDLC-1573.
   desktop-app:
     name: Desktop app (unsigned macOS build)
     needs: detect
-    if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.desktop_app == 'true'
+    if: >-
+      needs.detect.outputs.draft != 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.ref == 'release-please--branches--main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -438,8 +449,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build the control contract the client imports
         run: pnpm --filter @ai-sdlc/control-contract build
-      - name: Impeccable design detector (fails on any finding)
-        run: pnpm --filter @ai-sdlc/desktop-app design:detect
       - name: Web client tests and coverage floor
         run: pnpm --filter @ai-sdlc/desktop-app test:coverage
       - name: Install the Rust toolchain (this job only)
@@ -448,8 +457,8 @@ jobs:
           rustup default stable
       - name: Build the unsigned Tauri app
         run: pnpm --filter @ai-sdlc/desktop-app tauri:build
-      # AISDLC-1590: the release.yml macOS bundle step, run per PR so a broken bundle
-      # configuration fails here and not on release day. Verifies the ad-hoc signature.
+      # AISDLC-1590: the release.yml macOS bundle step, run on the release PR so a broken bundle
+      # configuration fails here and not after the release is cut. Verifies the ad-hoc signature.
       - name: Bundle the macOS dmg and verify the ad-hoc signature
         run: |
           set -euo pipefail
