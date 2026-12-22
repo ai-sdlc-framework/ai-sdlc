@@ -704,6 +704,10 @@ function enforceWriteEdit(filePath) {
   }
 
   // No allowlist match — deny with a clear, actionable reason.
+  // AISDLC-1676: a refused memory write names the folder to use; only the message differs.
+  if (isMemoryLocation(realAbsPath) || isMemoryLocation(lexAbsPath)) {
+    denyMemoryWrite(realAbsPath, projectAbs);
+  }
   if (allowed.length === 0) {
     deny(
       `path '${realAbsPath}' is outside the agent's active worktree/project root. ` +
@@ -718,6 +722,55 @@ function enforceWriteEdit(filePath) {
         `'${cliCommand('cli-decisions.mjs')} escalate'.`,
     );
   }
+}
+
+/** `.claude/memory/` or `.claude/projects/<slug>/memory/`, at any depth. */
+function isMemoryLocation(p) {
+  return /\/\.claude\/(projects\/[^/]+\/)?memory\//i.test(p.split(sep).join('/'));
+}
+
+/**
+ * The `autoMemoryDirectory` Claude Code would use: project local settings, then project
+ * settings, then user settings. Relative values resolve against the project root.
+ */
+function configuredMemoryDir(projectAbs) {
+  const home = require('os').homedir();
+  const files = [
+    join(projectAbs, '.claude', 'settings.local.json'),
+    join(projectAbs, '.claude', 'settings.json'),
+    join(home, '.claude', 'settings.json'),
+  ];
+  for (const file of files) {
+    let value;
+    try {
+      value = JSON.parse(readFileSync(file, 'utf-8')).autoMemoryDirectory;
+    } catch {
+      continue;
+    }
+    if (typeof value !== 'string' || !value.trim()) continue;
+    return resolve(projectAbs, value.startsWith('~/') ? join(home, value.slice(2)) : value);
+  }
+  return null;
+}
+
+function denyMemoryWrite(realAbsPath, projectAbs) {
+  const lead = `path '${realAbsPath}' is a Claude Code memory location outside the agent's active worktree/project root. `;
+  const escalate = `'${cliCommand('cli-decisions.mjs')} escalate'`;
+  const dir = configuredMemoryDir(projectAbs);
+  if (!dir) {
+    deny(
+      `${lead}No memory folder is allowed: autoMemoryDirectory is not set in .claude/settings.local.json, ` +
+        `.claude/settings.json or ~/.claude/settings.json. Next step: record the need with ${escalate}.`,
+    );
+  }
+  // Never send the agent back to the folder that was just refused.
+  if (realAbsPath.startsWith(realpathOrDeny(dir) + sep)) {
+    deny(
+      `${lead}No memory folder is allowed: the configured autoMemoryDirectory '${dir}' is refused ` +
+        `for this session. Next step: record the need with ${escalate}.`,
+    );
+  }
+  deny(`${lead}Next step: write memories to ${dir} and index them in its MEMORY.md.`);
 }
 
 /**

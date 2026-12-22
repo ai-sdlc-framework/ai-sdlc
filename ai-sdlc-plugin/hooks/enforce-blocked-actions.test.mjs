@@ -1739,3 +1739,92 @@ describe('tmux server guard (AISDLC-1611)', () => {
     assert.equal(run('tmux ls').stdout.trim(), '');
   });
 });
+
+// AISDLC-1676: a refused memory write names the memory folder to use.
+describe('ai-sdlc-plugin enforce-blocked-actions hook (memory folder refusal)', () => {
+  let root;
+  let home;
+  let project;
+
+  before(() => {
+    root = join(tmpdir(), `enforce-blocked-memory-${Date.now()}`);
+    home = join(root, 'home');
+    project = join(root, 'project');
+    // `.git` entries keep these temp dirs from counting as scratch space.
+    mkdirSync(join(home, '.git'), { recursive: true });
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    mkdirSync(join(project, '.git'), { recursive: true });
+    mkdirSync(join(project, '.claude'), { recursive: true });
+  });
+
+  after(() => rmSync(root, { recursive: true, force: true }));
+
+  function setSettings({ local, shared, user }) {
+    const files = [
+      [join(project, '.claude', 'settings.local.json'), local],
+      [join(project, '.claude', 'settings.json'), shared],
+      [join(home, '.claude', 'settings.json'), user],
+    ];
+    for (const [file, dir] of files) {
+      rmSync(file, { force: true });
+      if (dir) writeFileSync(file, JSON.stringify({ autoMemoryDirectory: dir }));
+    }
+  }
+
+  function refusalFor(filePath) {
+    const result = runHookFile('Write', filePath, {
+      HOME: home,
+      CLAUDE_PROJECT_DIR: project,
+      AI_SDLC_ACTIVE_TASK_ID: '',
+    });
+    assert.ok(isDenied(result), `should deny ${filePath}`);
+    return JSON.parse(result.output).hookSpecificOutput.permissionDecisionReason;
+  }
+
+  const defaultMemoryFile = () => join(home, '.claude', 'projects', 'slug', 'memory', 'note.md');
+
+  it('names an absolute autoMemoryDirectory and its MEMORY.md', () => {
+    const dir = join(root, 'memories');
+    setSettings({ local: dir });
+    assert.ok(
+      refusalFor(defaultMemoryFile()).includes(
+        `write memories to ${dir} and index them in its MEMORY.md`,
+      ),
+    );
+  });
+
+  it('resolves a relative value against the project root; local settings win', () => {
+    setSettings({ local: '.claude/memory', shared: 'shared-memory', user: '/user-memory' });
+    const reason = refusalFor(defaultMemoryFile());
+    assert.ok(reason.includes(`write memories to ${join(project, '.claude', 'memory')} and`));
+  });
+
+  it('falls back to project settings, then user settings', () => {
+    setSettings({ shared: 'shared-memory', user: '/user-memory' });
+    assert.ok(refusalFor(defaultMemoryFile()).includes(join(project, 'shared-memory')));
+    setSettings({ user: '~/user-memory' });
+    assert.ok(refusalFor(defaultMemoryFile()).includes(join(home, 'user-memory')));
+  });
+
+  it('says no memory folder is allowed when no settings file sets one', () => {
+    setSettings({});
+    const reason = refusalFor(defaultMemoryFile());
+    assert.match(reason, /No memory folder is allowed: autoMemoryDirectory is not set/);
+    assert.doesNotMatch(reason, /write memories to/);
+  });
+
+  it('does not send the agent back to a configured folder that is itself refused', () => {
+    const dir = join(home, '.claude', 'projects', 'slug', 'memory');
+    setSettings({ local: dir });
+    const reason = refusalFor(defaultMemoryFile());
+    assert.match(reason, /is refused for this session/);
+    assert.doesNotMatch(reason, /write memories to/);
+  });
+
+  it('keeps the permittedExternalPaths message for a non-memory path', () => {
+    setSettings({ local: '.claude/memory' });
+    const reason = refusalFor(join(home, '.claude', 'other.md'));
+    assert.match(reason, /add 'permittedExternalPaths'/);
+    assert.doesNotMatch(reason, /memory location|MEMORY\.md/);
+  });
+});
