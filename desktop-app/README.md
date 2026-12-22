@@ -10,6 +10,8 @@ The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_
 
 Rust and webview records go to one file, `desktop.log`, in the app's log directory (on macOS `~/Library/Logs/dev.ai-sdlc.desktop/`). Each record has a UTC timestamp, a level and a source: `desktop-rust` or `desktop-web`. The file rotates at 1 MB and four rotated files are kept. A Rust panic is written as `fatal`; the webview's `console.error`, uncaught errors, unhandled rejections and errors caught by the React error boundary are written as `error`. The service token is removed from every record, and objects passed to `console.error` are written by type name only, so that terminal data is not copied.
 
+While a terminal pane is mounted (AISDLC-1683), `info` records starting with `terminal-diag` report pointer and focus events (tag and class names, the focused element, buttons, computed cursor, pointer position against the window edges), changes of the element or cursor under the pointer, and whether the attach came from "Attach" or "Attach again". No typed keys, element text or terminal data is read.
+
 ## What the client does
 
 - Connects with the token, calls `meta`, and refuses a service of another contract major version, saying which side is older.

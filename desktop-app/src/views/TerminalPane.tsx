@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TerminalFrame } from '@ai-sdlc/control-contract';
 import { Button, ErrorState, Notice, StatusBadge } from '../design/index.js';
+import { logInfo } from '../logging.js';
 import type { ViewApi } from '../service.js';
+import { DIAG_PREFIX, logPointerAndFocus } from './pointer-focus-log.js';
 import { callWrite } from './write.js';
 import { createXterm, type CreateTerm } from './xterm-term.js';
 import styles from './TerminalPane.module.css';
@@ -62,7 +64,16 @@ export function TerminalPane(props: {
   const [round, setRound] = useState(0);
   const current = useRef<{ close: () => void; focus: () => void; reshow: () => void } | null>(null);
 
+  // Pointer and focus records for as long as the pane is mounted, shown or not (AISDLC-1683).
+  useEffect(() => logPointerAndFocus(), []);
+
+  // Only "Attach again" raises the round; anything else that attaches came from "Attach".
+  const loggedRound = useRef(round);
+
   useEffect(() => {
+    const from = loggedRound.current === round ? 'Attach' : 'Attach again';
+    loggedRound.current = round;
+    logInfo(`${DIAG_PREFIX} attach from="${from}"`);
     setState({ kind: 'connecting' });
     setRefusal(null);
     const el = host.current;
