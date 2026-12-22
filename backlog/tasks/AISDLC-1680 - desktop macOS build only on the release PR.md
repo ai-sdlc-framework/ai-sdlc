@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1680
 title: 'ci(desktop-app): run the desktop macOS build only on the release PR, keeping the design detector on every PR that runs it today'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:
