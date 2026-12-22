@@ -125,5 +125,12 @@ updates:
       - dependency-name: '*'
         update-types:
           - 'version-update:semver-major'
+      # AISDLC-1685: a k8s.io minor release can require a newer Go (0.38 needs
+      # go 1.27) and a controller-runtime built for it, so the grouped PR fails
+      # CI. Patch updates still flow. Remove this ignore once the operator
+      # upgrades to Go 1.27 and a matching controller-runtime together.
+      - dependency-name: 'k8s.io/*'
+        update-types:
+          - 'version-update:semver-minor'
     commit-message:
       prefix: 'chore(deps)'
