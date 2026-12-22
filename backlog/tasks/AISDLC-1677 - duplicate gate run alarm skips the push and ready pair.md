@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1677
 title: 'fix(kpi): duplicate-gate-run alarm skips the documented push plus ready-for-review pair and names each run''s event'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-21'
 labels:
