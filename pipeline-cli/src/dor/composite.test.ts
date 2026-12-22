@@ -7,6 +7,7 @@
  * per RFC §12).
  */
 
+import '../__test-helpers/temp-artifacts-dir.js';
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

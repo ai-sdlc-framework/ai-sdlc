@@ -9,7 +9,6 @@
  * written to disk.
  */
 
-import { join } from 'node:path';
 import {
   createFileJudgmentCircuit,
   createJudgmentCache,
@@ -22,12 +21,13 @@ import {
   type LoadJudgmentConfigOpts,
   type ResolvedJudgmentConfig,
 } from '@ai-sdlc/reference';
+import { defaultArtifactsDir, resolveProjectRoot } from '../routing/artifacts-dir.js';
 import { createJudgmentEventsSink, type JudgmentEventsSinkOptions } from './events-sink.js';
 
 export interface BuildJudgmentContextOptions {
   /** Repository root the config is read from. Defaults to `process.cwd()`. */
   workDir?: string;
-  /** Override the artifacts directory. Falls back to `$ARTIFACTS_DIR`, then `./artifacts`. */
+  /** Override the artifacts directory. Falls back to `$ARTIFACTS_DIR`, then the main checkout's `.ai-sdlc/artifacts`. */
   artifactsDir?: string;
   env?: Record<string, string | undefined>;
   /** Pre-resolved config (tests); skips loading. */
@@ -45,12 +45,17 @@ export interface BuildJudgmentContextOptions {
   now?: () => Date;
 }
 
-/** Resolve the artifacts dir like `writeEvent` and the DoR calibration log do. */
+/**
+ * Explicit, then `$ARTIFACTS_DIR`, then `<main project root>/.ai-sdlc/artifacts`: the folder the
+ * capability-liveness alarm reads. A worktree run resolves to the main checkout.
+ */
 export function resolveJudgmentArtifactsDir(
-  opts: { artifactsDir?: string; env?: Record<string, string | undefined> } = {},
+  opts: { artifactsDir?: string; workDir?: string; env?: Record<string, string | undefined> } = {},
 ): string {
   return (
-    opts.artifactsDir ?? (opts.env ?? process.env).ARTIFACTS_DIR ?? join(process.cwd(), 'artifacts')
+    opts.artifactsDir ??
+    (opts.env ?? process.env).ARTIFACTS_DIR ??
+    defaultArtifactsDir(resolveProjectRoot(opts.workDir ?? process.cwd()))
   );
 }
 

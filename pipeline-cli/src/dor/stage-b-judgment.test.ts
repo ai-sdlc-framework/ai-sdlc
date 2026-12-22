@@ -1,3 +1,4 @@
+import '../__test-helpers/temp-artifacts-dir.js';
 import { describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

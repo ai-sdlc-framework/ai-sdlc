@@ -2,6 +2,7 @@
  * Matrix proving the relax half (`dor.stage-b-pass`) can only act on trusted backlog work,
  * never relaxes a Stage A failure, and leaves the tighten half's rules intact.
  */
+import '../__test-helpers/temp-artifacts-dir.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   FakeJudgmentProvider,
