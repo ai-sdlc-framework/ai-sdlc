@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0558",
+  "draftSha256": "8f45bd244a3a7b19031994085fdf82fa1874c7342407eb04781c58edfae0af48",
+  "researchedBy": "independent research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-22T19:24:42Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "DEC-0558 exists with the harness error and the measure, longer-timeout and leave options",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0558"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Since the escalation was filed, long and aborted ticks still occur, with time outside timed steps",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I -c 'import json\nL=[json.loads(l) for l in open(\".ai-sdlc/dispatch/tick-log.jsonl\") if l.strip()]\nT=[x for x in L if x[\"event\"]==\"tick\" and x[\"startedAt\"]>\"2026-12-20T06:15\"]\nA=[x for x in L if x[\"event\"]==\"aborted\" and x.get(\"startedAt\",\"\")>\"2026-12-20T06:15\"]\ns={x[\"startedAt\"] for x in T}\nprint(len(T),\"ticks;\",sum(x[\"durationMs\"]>30000 for x in T),\"over 30s;\",sum(x[\"durationMs\"]-sum(x.get(\"steps\",{}).values())>30000 for x in T),\"with over 30s untimed; max ms\",max(x[\"durationMs\"] for x in T),\";\",len(A),\"aborted lines,\",sum(x[\"startedAt\"] in s for x in A),\"of them later completed\")'",
+        "output": "2497 ticks; 40 over 30s; 13 with over 30s untimed; max ms 74773 ; 96 aborted lines, 23 of them later completed",
+        "ranAt": "2026-12-22T19:24:41Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Ticks are run by the dispatch module as cli-hierarchy tick",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/hierarchy/dispatch.ts",
+        "line": 698,
+        "quote": "'tick',"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The dispatch module runs the bin with no timeout option",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/hierarchy/dispatch.ts",
+        "line": 249,
+        "quote": "p.runProcess({ command: NODE, args: [file, ...args] })"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Each tick logs per-step durations",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/tick-log.ts",
+        "line": 28,
+        "quote": "/** Milliseconds per step, in the order the steps ran. */"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Dependency-limit workarounds need the operator decision record",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 33,
+        "quote": "Dependency limits are operator-routed (DEC-0433)."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1659 measured 17,387 ticks, saw time outside any timed step over 30 s 18 times, and changed no limit",
+      "status": "checked",
+      "source": {
+        "command": "grep -h 'Steps over 30 s\\|Seen in the data' backlog/completed/AISDLC-1659*",
+        "output": "Steps over 30 s: landEligible twice, and time outside any timed step 18 times. Neither is fixed here; the DEC-0558 escalation covers the harness limit, and no limit or period was changed.\nSeen in the data: 56 of the 372 'aborted' tick-log lines later completed, because overlapping ticks share tick-running.json. This is not fixed.",
+        "ranAt": "2026-12-22T19:24:41Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "tick timing log module",
+      "what": "tick timing log module",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/tick-log.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The untimed time is work inside the tick process that can be timed and moved out",
+      "status": "checked",
+      "restsOn": ["f2", "f5", "f7"],
+      "falsifiedBy": "New step timers still leave the long time unaccounted, for example because it is process startup or machine load"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "In ticks over 30 s since the escalation, more than half of the time is outside every timed step",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I -c 'import json\nL=[json.loads(l) for l in open(\".ai-sdlc/dispatch/tick-log.jsonl\") if l.strip()]\nT=[x for x in L if x[\"event\"]==\"tick\" and x[\"startedAt\"]>\"2026-12-20T06:15\" and x[\"durationMs\"]>30000]\nu=[x[\"durationMs\"]-sum(x.get(\"steps\",{}).values()) for x in T]\nprint(len(T),\"ticks over 30s;\",sum(a>x[\"durationMs\"]/2 for a,x in zip(u,T)),\"mostly untimed; untimed share\",round(sum(u)/sum(x[\"durationMs\"] for x in T),2))'",
+        "output": "41 ticks over 30s; 22 mostly untimed; untimed share 0.57",
+        "ranAt": "2026-12-22T19:25:30Z"
+      }
+    }
+  ],
+  "draft": "# DEC-0558: the Claude Code harness stops waiting on $.process.run after 30000 ms and dispatch ticks are aborted\n\n**Problem.** The dispatch module runs `cli-hierarchy tick` through `$.process.run`. Some ticks exceed 30 s. Most of the long time is outside every timed step, so the slow work is not yet named. This is a dependency limit, so it is the operator's decision.\n\n**Options.** measure: file a task that times the work outside the named steps, then move the slow work out of the tick; limit and period unchanged. longer-timeout: the dispatch module passes a longer timeout, if the harness supports one. leave: change nothing; the next tick retries.\n\n**Pick: measure.** It changes no limit, and a fix needs the slow work named first. Long ticks still happen today.\n\n**Counter-argument.** Instrumentation adds a task before any relief; a longer timeout would stop the aborts sooner. Aborted-line counts also overstate the problem, because overlapping ticks share one running marker.\n"
+}
