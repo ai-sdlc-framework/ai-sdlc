@@ -8,7 +8,7 @@ labels:
   - desktop-app
   - rfc-0066
 priority: high
-dependencies: [AISDLC-1648, AISDLC-1651]
+dependencies: [AISDLC-1648]
 references:
   - desktop-app/src/App.tsx
   - desktop-app/src/views/ControlViews.tsx
@@ -36,4 +36,5 @@ references:
 - **Knowledge store.** `cli-context query "terminal attach persistent window"` returned no entries on 2026-12-16.
 - **Operator, 2026-12-16:** the report and request quoted above; approved this title.
 - **Code.** `desktop-app/src/App.tsx:215-217`; `desktop-app/src/views/ControlViews.tsx` (`SessionsView`, about lines 151 and 227); `desktop-app/src/views/TerminalPane.tsx:46-148` (open, input, resize, cleanup); `control-service/src/terminal.ts` (`attachArgs` line 44).
+- **Order (planner, 2026-12-22).** No longer waits on AISDLC-1651. That order existed only because both tasks change the same files; 1651 is blocked on a live reproduction (DEC-0557), PR #3715 for this task is already built, and the operator asked on 2026-12-22 for the critical path to clearing the backlog. AISDLC-1651 rebases on this task instead, and its reproduction must still cover a re-attach.
 - **Records.** RFC-0066, AISDLC-1566, AISDLC-1630, AISDLC-1635, AISDLC-1636, AISDLC-1648. AISDLC-1652 (separate window) builds on this task.
