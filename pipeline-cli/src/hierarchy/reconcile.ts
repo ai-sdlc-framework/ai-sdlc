@@ -23,6 +23,7 @@ import {
 import path from 'node:path';
 
 import { now as clockNow } from '../clock.js';
+import type { OnMainCheck } from './superseded.js';
 import { buildCiRoundNote, writeCiRoundNote } from './ci-round.js';
 import { orderRepairFirst } from '../kpi/mitigations.js';
 import { gateRunListArgs, parseGateRunId } from './gate-run.js';
@@ -196,6 +197,8 @@ export interface LandingRecord {
    * that hold lifts when the head or the title changes.
    */
   authorityHold?: { headSha: string; reason: string; note?: string; title?: string };
+  /** AISDLC-1679: whether this routed PR's change already landed on main through another PR. */
+  onMain?: OnMainCheck;
   /** AISDLC-1529: when the `ai-sdlc/hold` label's expiry passes (ISO); the date never lifts the label. */
   holdUntil?: string;
   /** AISDLC-1529: the held PR is green and clean on its last pass, so only the label keeps it unmerged. */
@@ -1266,6 +1269,11 @@ export interface ReconcileOpts {
    * Returns the superseding PR number when it closed the PR, else undefined.
    */
   closeSuperseded?: (pr: number) => number | undefined;
+  /**
+   * AISDLC-1679: read-only check of a routed open PR against main (`checkOnMain`). The result
+   * replaces the record's `onMain`; undefined clears it.
+   */
+  checkOnMain?: (pr: number, headSha: string, prior?: OnMainCheck) => OnMainCheck | undefined;
   /** AISDLC-1534: PRs an open KPI episode moves to the front of this pass, oldest first. */
   repairFirst?: readonly number[];
   /** AISDLC-1156: minutes a `route-to-planner` may sit unchanged before it re-escalates as a stall; default 60. */
@@ -1696,6 +1704,8 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       ...(existing?.issueComments === undefined ? {} : { issueComments: existing.issueComments }),
       // AISDLC-1529: a rebuilt record keeps the hold date set by `pr-hold --until`.
       ...(existing?.holdUntil === undefined ? {} : { holdUntil: existing.holdUntil }),
+      // AISDLC-1679: kept so that an unchanged head and main are not read again.
+      ...(existing?.onMain === undefined ? {} : { onMain: existing.onMain }),
       ...(f.held === true && !f.draft && f.mergeStateStatus === 'CLEAN' && greenChecks(f.checks)
         ? { heldReady: true }
         : {}),
@@ -1821,7 +1831,28 @@ export function reconcile(facts: readonly ReconcilePr[], opts: ReconcileOpts): R
       });
     }
   }
+  if (opts.checkOnMain) recordOnMain(facts, opts.boardDir, opts.checkOnMain, report);
   return report;
+}
+
+/** AISDLC-1679: note on each routed open PR's record whether main already holds its change. */
+function recordOnMain(
+  facts: readonly ReconcilePr[],
+  boardDir: string,
+  check: NonNullable<ReconcileOpts['checkOnMain']>,
+  report: ReconcileReport,
+): void {
+  for (const f of facts) {
+    if (f.merged === true || f.headSha === undefined) continue;
+    const r = readLanding(boardDir, f.prNumber);
+    if (r?.action !== 'route-to-planner' || r.landed || r.closedUnlanded) continue;
+    const onMain = check(f.prNumber, f.headSha, r.onMain);
+    if (onMain === r.onMain) continue;
+    const { onMain: _old, ...rest } = r;
+    const updated: LandingRecord = onMain === undefined ? rest : { ...rest, onMain };
+    writeLanding(boardDir, updated);
+    report.records = report.records.map((x) => (x.pr === updated.pr ? updated : x));
+  }
 }
 
 /** The ruling on the PR's task, and whether the task it waits on has merged. */

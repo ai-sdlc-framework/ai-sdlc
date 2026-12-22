@@ -18,6 +18,10 @@
  *
  * Anything it cannot prove (a GitHub read failing, a truncated file list) is "not
  * superseded". The caller leaves such a PR where it was (route-to-planner).
+ *
+ * Condition (c) and the attribution are also available read-only (`checkOnMain`,
+ * AISDLC-1679), for any branch: a routed PR whose change already landed is recorded as
+ * such and left open.
  */
 
 import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
@@ -87,6 +91,24 @@ function readJson<T>(text: string): T | undefined {
   }
 }
 
+/** What the read-only check found for one PR head against one main commit (AISDLC-1679). */
+export interface OnMainCheck {
+  headSha: string;
+  mainSha: string;
+  /** The one merged PR that carries every changed file; absent when the PR still holds work. */
+  by?: { pr: number; mergeCommit: string };
+}
+
+type ContentResult =
+  | {
+      ok: true;
+      supersededBy: number;
+      mergeCommit: string;
+      contentHashes: Record<string, string | null>;
+    }
+  /** `unread`: a read failed, so the answer may differ on the next try. */
+  | { ok: false; reason: string; unread?: boolean };
+
 /** Blob sha of `file` at `ref` (default branch when omitted); null when absent; undefined when unreadable. */
 function blobSha(
   run: CommandRunner,
@@ -132,17 +154,44 @@ function landingPr(
   return hit ? { pr: hit.number, sha } : undefined;
 }
 
-/**
- * Close PR `pr` when it is superseded; otherwise change nothing. The audit record is
- * written BEFORE the close, so a failed audit write means no close.
- */
-export function closeSupersededPr(
+/** (c) every diff path is byte-identical on main, and one merged PR landed all of them. */
+function contentLandedBy(
   run: CommandRunner,
-  opts: { cwd: string; boardDir: string; pr: number; now: () => Date },
-): SupersededResult {
-  const { cwd, pr } = opts;
-  const no = (reason: string): SupersededResult => ({ closed: false, reason });
+  cwd: string,
+  pr: number,
+  files: string[],
+  headSha: string,
+  mainRef?: string,
+): ContentResult {
+  const no = (reason: string, unread?: boolean): ContentResult => ({ ok: false, reason, unread });
 
+  // Every diff path is byte-identical on GitHub's main.
+  const contentHashes: Record<string, string | null> = {};
+  for (const f of files) {
+    const onHead = blobSha(run, cwd, f, headSha);
+    const onMain = blobSha(run, cwd, f, mainRef);
+    if (onHead === undefined || onMain === undefined) return no(`could not read ${f}`, true);
+    if (onHead !== onMain) return no(`${f} differs on main`);
+    contentHashes[f] = onMain;
+  }
+
+  // Attribute the content: the PR behind the main commit that last touched each path.
+  const landed = new Map<number, string>();
+  for (const f of files) {
+    const hit = landingPr(run, cwd, f);
+    if (!hit) return no(`could not attribute ${f} to a merged PR`, true);
+    if (hit.pr === pr) return no(`${f} is attributed to this PR itself`);
+    landed.set(hit.pr, hit.sha);
+  }
+  if (landed.size !== 1) {
+    const names = [...landed].map(([n, sha]) => `#${n} (${sha.slice(0, 12)})`).join(', ');
+    return no(`paths landed through different PRs: ${names}`);
+  }
+  const [[supersededBy, mergeCommit]] = [...landed] as [[number, string]];
+  return { ok: true, supersededBy, mergeCommit, contentHashes };
+}
+
+function readPr(run: CommandRunner, cwd: string, pr: number): PrView | undefined {
   const view = run(
     'gh',
     [
@@ -154,7 +203,50 @@ export function closeSupersededPr(
     ],
     { cwd },
   );
-  const v = view.status === 0 ? readJson<PrView>(view.stdout) : undefined;
+  return view.status === 0 ? readJson<PrView>(view.stdout) : undefined;
+}
+
+/** The commit of `origin/main` after a fetch; undefined when either step fails. */
+export function fetchMainSha(run: CommandRunner, cwd: string): string | undefined {
+  if (run('git', ['fetch', 'origin', 'main'], { cwd }).status !== 0) return undefined;
+  const r = run('git', ['rev-parse', 'origin/main'], { cwd });
+  const sha = r.stdout.trim();
+  return r.status === 0 && /^[0-9a-f]{40}$/.test(sha) ? sha : undefined;
+}
+
+/**
+ * Read-only: is the change of open PR `pr` at `headSha` already on main at `mainSha`?
+ * `prior` is returned without any read when it answers for the same pair. undefined means
+ * it could not be read; the PR then counts as holding work.
+ */
+export function checkOnMain(
+  run: CommandRunner,
+  opts: { cwd: string; pr: number; headSha: string; mainSha: string; prior?: OnMainCheck },
+): OnMainCheck | undefined {
+  const { cwd, pr, headSha, mainSha, prior } = opts;
+  if (prior?.headSha === headSha && prior.mainSha === mainSha) return prior;
+  const v = readPr(run, cwd, pr);
+  if (!v || v.state !== 'OPEN' || v.headRefOid !== headSha) return undefined;
+  const holdsWork: OnMainCheck = { headSha, mainSha };
+  const files = (v.files ?? []).map((x) => x.path);
+  if (files.length === 0 || files.length >= FILE_LIST_CAP) return holdsWork;
+  const found = contentLandedBy(run, cwd, pr, files, headSha, mainSha);
+  if (!found.ok) return found.unread ? undefined : holdsWork;
+  return { ...holdsWork, by: { pr: found.supersededBy, mergeCommit: found.mergeCommit } };
+}
+
+/**
+ * Close PR `pr` when it is superseded; otherwise change nothing. The audit record is
+ * written BEFORE the close, so a failed audit write means no close.
+ */
+export function closeSupersededPr(
+  run: CommandRunner,
+  opts: { cwd: string; boardDir: string; pr: number; now: () => Date },
+): SupersededResult {
+  const { cwd, pr } = opts;
+  const no = (reason: string): SupersededResult => ({ closed: false, reason });
+
+  const v = readPr(run, cwd, pr);
   if (!v) return no('could not read the PR');
   if (v.state !== 'OPEN') return no(`PR is ${v.state}`);
   if (v.isCrossRepository !== false) return no('fork PR');
@@ -197,29 +289,9 @@ export function closeSupersededPr(
     if (!carried) return no('no landed PR carries the same id');
   }
 
-  // (c) every diff path is byte-identical on GitHub's main.
-  const contentHashes: Record<string, string | null> = {};
-  for (const f of files) {
-    const onHead = blobSha(run, cwd, f, v.headRefOid);
-    const onMain = blobSha(run, cwd, f);
-    if (onHead === undefined || onMain === undefined) return no(`could not read ${f}`);
-    if (onHead !== onMain) return no(`${f} differs on main`);
-    contentHashes[f] = onMain;
-  }
-
-  // Attribute the content: the PR behind the main commit that last touched each path.
-  const landed = new Map<number, string>();
-  for (const f of files) {
-    const hit = landingPr(run, cwd, f);
-    if (!hit) return no(`could not attribute ${f} to a merged PR`);
-    if (hit.pr === pr) return no(`${f} is attributed to this PR itself`);
-    landed.set(hit.pr, hit.sha);
-  }
-  if (landed.size !== 1) {
-    const names = [...landed].map(([n, sha]) => `#${n} (${sha.slice(0, 12)})`).join(', ');
-    return no(`paths landed through different PRs: ${names}`);
-  }
-  const [[supersededBy, mergeCommit]] = [...landed] as [[number, string]];
+  const content = contentLandedBy(run, cwd, pr, files, v.headRefOid);
+  if (!content.ok) return no(content.reason);
+  const { supersededBy, mergeCommit, contentHashes } = content;
 
   const audit: SupersededAudit = {
     type: 'superseded-close',
