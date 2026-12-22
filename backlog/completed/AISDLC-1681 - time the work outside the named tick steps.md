@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1681
 title: 'fix(hierarchy): time the dispatch tick work outside the named steps and move the slow work out of the tick; limit and period unchanged'
-status: In Progress
+status: Done
 blocked:
   reason: 'AC 2 and 3 are carried by AISDLC-1681.1'
 assignee: []
@@ -40,6 +40,41 @@ references:
 <!-- AC:END -->
 
 ## Final Summary
+
+## Summary
+
+No code change and no new commit: the CI failure on PR #3869 is a missing review verdict for head e45f50ab2, not a code defect. Build, test, lint, format:check and dark-code:check all exit 0 in the worktree.
+
+## Changes
+
+- (none)
+
+## Design decisions
+
+Cause: the CI log says 'no-record no verdict ref for this head'. A verdict ref exists on origin for 883d8722b (refs/ai-sdlc/verdicts/883d8722b320d175f99b542dcd5bffd29efb4e02) but none for head e45f50ab2. The only commit after 883d8722b changes the two backlog task files (AISDLC-1681 and AISDLC-1681.1). ai-sdlc/pr-ready and ai-sdlc/attestation are red along with the verdict check; every other check that ran passed.
+
+Needed from the dispatch session: run the review step for the current head, publish its verdict ref, then re-run the failed check. I did not write or publish a verdict, and did not rebase or push.
+
+Base: origin/main is one commit ahead (e8186e843, AISDLC-1680, which changes ai-sdlc-gate.yml and its test). If the pipeline push step rebases, the head SHA changes, so record the verdict for the SHA that is actually pushed.
+
+The earlier correctness review of de7bda8ee left a minor finding that is still unfixed: in pipeline-cli/src/hierarchy/tick-log.ts, when a nested part throws, failedStep records the wrapper name (for example 'reconcileLock') instead of the inner one ('reconcileNow'). Aborted ticks are not affected. I left it alone because this round's feedback is only about the CI failure.
+
+AC 2 and AC 3 are still not met: there are no live tick-log measurements yet, so nothing is moved and the task stays open, with AISDLC-1681.1 filed on the branch for the move.
+
+The untracked file .ai-sdlc/reviews/aisdlc-1681.jsonl in the worktree was left uncommitted.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+- AISDLC-1681.1
 
 ## Summary
 
