@@ -1,5 +1,19 @@
 # @ai-sdlc/mcp-advisor
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/mcp-advisor-v0.53.0...mcp-advisor-v0.54.0) (2026-12-22)
+
+
+### Miscellaneous
+
+* **mcp-advisor:** Synchronize node-packages versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/orchestrator bumped to 0.54.0
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/mcp-advisor-v0.52.0...mcp-advisor-v0.53.0) (2026-12-17)
 
 

@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.53.0...pipeline-cli-v0.54.0) (2026-12-22)
+
+
+### Features
+
+* a research request notifies the planner session at once (AISDLC-1665) ([#3778](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3778)) ([73435c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/73435c959ffb8eb52c05c67ab8aa8184cc3ea9c4))
+* attach an evidence ledger and recommendation to an open decision (AISDLC-1661) ([#3752](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3752)) ([9333a4f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9333a4f3ef39a23a31fe1b1691757fb8c5d2173c))
+* match the Decisions answer form to the mockup (AISDLC-1663) ([#3787](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3787)) ([8f0ec1c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8f0ec1ca833468a7485a8d469470603b3f67644e))
+* **pipeline-cli:** report disk growth and bound kept worktree output (AISDLC-1646) ([#3720](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3720)) ([2db3b1e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2db3b1e2a0227d0fcd148eba7af359c58a13ca27))
+* **pipeline-cli:** store the decision draft and show it on the Decisions screen (AISDLC-1664) ([#3774](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3774)) ([491e817](https://github.com/ai-sdlc-framework/ai-sdlc/commit/491e817245a125f41ab06e18792f701a4403b2b6))
+* show research running, failed and re-run on the Decisions screen (AISDLC-1662) ([#3757](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3757)) ([c3ef12a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c3ef12abe3e740ed5490365d0f055ec8456fbb67))
+
+
+### Bug Fixes
+
+* **desktop-app:** list plans with open questions first, then newest (AISDLC-1657) ([#3741](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3741)) ([d318b55](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d318b55ecd1ceadaae0a6e4af39d59d4764fa8f4))
+* ping the forwarder hook before judging it stale (AISDLC-1660) ([#3739](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3739)) ([b7ccaf9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b7ccaf99cc5431e50ff37d5241c81684b241e317))
+* **pipeline-cli:** dequeue retires a stale queued manifest of a landed task (AISDLC-1667) ([#3788](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3788)) ([50d8490](https://github.com/ai-sdlc-framework/ai-sdlc/commit/50d849095d98c4f957ad25a72d02d21121e6fe16))
+* **pipeline-cli:** do not requeue a live executor's silent claim (AISDLC-1666) ([#3784](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3784)) ([aca8688](https://github.com/ai-sdlc-framework/ai-sdlc/commit/aca8688bc3e1811e390036a942b4acfbee4c3f12))
+* **pipeline-cli:** fix the four open high CodeQL alerts (AISDLC-1670) ([#3798](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3798)) ([016a2fb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/016a2fb5c45283a98349f32037da9554f6782f1a))
+* **pipeline-cli:** fold repeat unclassified escalations into the open one (AISDLC-1655) ([#3736](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3736)) ([6f7ea23](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6f7ea236233a1bd3dc8b4a07deb3b74065957451))
+* **pipeline-cli:** kpi alarms raise one decision per key and remember it (AISDLC-1668) ([#3785](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3785)) ([2f3d43c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2f3d43c97e86202ec0bee623b0a38fa4b52c66a0))
+* **pipeline-cli:** name the iteration cap when routing a held draft PR (AISDLC-1656) ([#3740](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3740)) ([2de9df9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2de9df9cda051b0a90a2c66e89dc9c0ffd80c7b2))
+* **pipeline-cli:** no executor-cap report while the executor ceiling is filled (AISDLC-1675) ([#3812](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3812)) ([5c1f277](https://github.com/ai-sdlc-framework/ai-sdlc/commit/5c1f277f0851cc7c9cda9734bf53a3f5acf801e3))
+* resume runs the missing required reviewers when the verdict record is short (AISDLC-1674) ([#3808](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3808)) ([0b8a6f2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0b8a6f2e1f212fbd511d32c033f845e41eadbe76))
+
+
+### Performance Improvements
+
+* cut CLI startup with lazy subcommand imports and the compile cache (AISDLC-1658) ([#3742](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3742)) ([caed9cc](https://github.com/ai-sdlc-framework/ai-sdlc/commit/caed9cc0b71e3cce00a430a220d8d71515156cfb))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.54.0
+
 ## [0.53.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.52.0...pipeline-cli-v0.53.0) (2026-12-17)
 
 
