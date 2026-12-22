@@ -5,7 +5,8 @@ import '@xterm/xterm/css/xterm.css';
 /** The part of a terminal emulator the pane uses; tests replace it. */
 export interface TermLike {
   open(host: HTMLElement): void;
-  write(data: string): void;
+  /** `done` is called when the emulator has read the data. */
+  write(data: string, done?: () => void): void;
   onData(listener: (data: string) => void): void;
   onResize(listener: (size: { cols: number; rows: number }) => void): void;
   /** Fits the emulator to its host and returns the size it has now. */
@@ -100,7 +101,7 @@ export const createXterm: CreateTerm = () => {
       unwatch = watchTheme(apply);
       term.open(host);
     },
-    write: (data) => term.write(data),
+    write: (data, done) => term.write(data, done),
     onData: (l) => void term.onData(l),
     onResize: (l) => void term.onResize(l),
     fit: () => {

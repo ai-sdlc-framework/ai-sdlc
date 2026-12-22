@@ -23,19 +23,38 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(lib).toContain('control-service.token');
   });
 
-  it('the one capability file grants only allow-read-token, dialog open and log permissions to the main window', () => {
-    expect(readdirSync(tauri('capabilities'))).toEqual(['main.json']);
-    const cap = json('capabilities/main.json');
-    expect(cap.permissions).toEqual(['allow-read-token', 'dialog:allow-open', 'log:allow-log']);
-    expect(cap.windows).toEqual(['main']);
-    expect(cap).not.toHaveProperty('remote');
-    expect(cap).not.toHaveProperty('webviews');
-    expect(JSON.stringify(cap.permissions)).not.toMatch(/shell|fs:|core:|http|opener/);
+  it('the two capability files grant only what each window needs', () => {
+    expect(readdirSync(tauri('capabilities')).sort()).toEqual(['main.json', 'terminal.json']);
+    const main = json('capabilities/main.json');
+    expect(main.windows).toEqual(['main']);
+    expect(main.permissions).toEqual([
+      'allow-read-token',
+      'dialog:allow-open',
+      'log:allow-log',
+      'core:webview:allow-create-webview-window',
+    ]);
+    const terminal = json('capabilities/terminal.json');
+    expect(terminal.windows).toEqual(['terminal']);
+    expect(terminal.permissions).toEqual([
+      'core:window:allow-set-always-on-top',
+      'core:window:allow-close',
+    ]);
+    for (const cap of [main, terminal]) {
+      expect(cap).not.toHaveProperty('remote');
+      expect(cap).not.toHaveProperty('webviews');
+      expect(JSON.stringify(cap.permissions)).not.toMatch(/shell|fs:|:default|http|opener/);
+    }
   });
 
-  it('the app configuration names only that capability and loads no plugin or remote content', () => {
+  it('tells the app window when the terminal window is gone (AISDLC-1652)', () => {
+    const lib = read('src/lib.rs');
+    expect(lib).toContain('.on_window_event');
+    expect(lib).toContain('ai-sdlc-terminal-closed');
+  });
+
+  it('the app configuration names only those capabilities and loads no plugin or remote content', () => {
     const conf = json('tauri.conf.json');
-    expect(conf.app.security.capabilities).toEqual(['main']);
+    expect(conf.app.security.capabilities).toEqual(['main', 'terminal']);
     expect(conf).not.toHaveProperty('plugins');
     expect(conf.app.withGlobalTauri).toBe(false);
     expect(conf.app.security).not.toHaveProperty('assetProtocol');
