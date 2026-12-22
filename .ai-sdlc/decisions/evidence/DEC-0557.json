@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0557",
+  "draftSha256": "342e58e7e6d991f00ecbf904b81846db21e7f758c6783e856780ac678074d4ec",
+  "researchedBy": "independent research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-22T19:24:41Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "DEC-0557 exists",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0557"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The task requires the cause named with devtools evidence from a reproduction",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1651 - after attaching the terminal takes clicks and typing without leaving the app.md",
+        "line": 28,
+        "quote": "#1 The PR body names the cause, with the devtools evidence from the reproduction."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The operator report: <=> cursor, no click or type until leaving the app",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1651 - after attaching the terminal takes clicks and typing without leaving the app.md",
+        "line": 22,
+        "quote": "my cursor changes to a <=> cursor"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The terminal effect re-runs on round",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/views/TerminalPane.tsx",
+        "line": 155,
+        "quote": "[api, project, session, createTerm, round]"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The terminal host is hidden unless connecting or attached",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/views/TerminalPane.tsx",
+        "line": 248,
+        "quote": "hidden={state.kind !== 'connecting' && state.kind !== 'attached'}"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "TerminalPane.tsx has no pointer or focus diagnostic logging today",
+      "status": "checked",
+      "source": {
+        "command": "grep -cE \"console\\.|pointerdown|focusin|mousemove\" desktop-app/src/views/TerminalPane.tsx",
+        "output": "0",
+        "ranAt": "2026-12-22T19:24:40Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1651 now rebases on AISDLC-1650 and must still cover a re-attach",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1650 - an attached terminal stays attached when you switch views.md",
+        "line": 39,
+        "quote": "AISDLC-1651 rebases on this task instead"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "desktop-app terminal pane to instrument",
+      "what": "desktop-app terminal pane to instrument",
+      "status": "checked",
+      "exists": {
+        "path": "desktop-app/src/views/TerminalPane.tsx"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The symptom will recur in normal use so in-app logging gets a capture",
+      "status": "checked",
+      "restsOn": ["f3"],
+      "falsifiedBy": "No occurrence is logged in the weeks after the logging ships; the operator reported on 2026-12-16 that it happened on every re-attach, so a few re-attaches would falsify it"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Events and computed cursor logged inside the webview are enough to tell an app cause from a native or WKWebView cause",
+      "status": "checked",
+      "restsOn": ["f2", "f6"],
+      "falsifiedBy": "A logged occurrence cannot be attributed to either layer"
+    }
+  ],
+  "draft": "# DEC-0557: AISDLC-1651, the stuck <=> cursor and dead terminal have not been reproduced\n\n**Problem.** After re-attaching a terminal in the desktop app, the operator saw a <=> cursor and could not click or type until leaving the app and returning. A headless WebKit run did not reproduce it (developer's report), and it had no native window or OS cursor. The task's acceptance criteria need the cause named with evidence from a reproduction.\n\n**Options.** operator-capture: someone at the Mac reproduces in `pnpm --dir desktop-app tauri:dev` with a console snippet. instrument: file a sub-task adding in-app pointer and focus diagnostic logging, to capture the next occurrence. park: park the task until the symptom recurs.\n\n**Pick: instrument.** It captures the next occurrence without anyone having to reproduce on demand or paste a snippet in time.\n\n**Counter-argument.** operator-capture costs no code. Logging inside the webview cannot read the OS cursor, so for a native or WKWebView cause it only shows that events did not arrive. It also touches the files PR #3715 (AISDLC-1650) changes, and AISDLC-1651 now rebases on that task; capture still depends on the symptom recurring.\n"
+}
