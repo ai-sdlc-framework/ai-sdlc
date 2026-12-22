@@ -176,7 +176,7 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
       'build-test',
       // AISDLC-1021: macOS run of the pipeline-cli suite on pipeline-cli/** changes.
       'pipeline-cli-macos',
-      // AISDLC-1562: unsigned Tauri build on desktop-app/** and control-contract/** changes.
+      // AISDLC-1562: unsigned Tauri build, release PR only (DEC-0518).
       'desktop-app',
       'integration',
       // AISDLC-727: jobs moved from ci.yml so the gate is the only PR workflow.
@@ -435,18 +435,46 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
     assert.ok(workflow.jobs['pr-ready'].needs.includes('build-test'));
   });
 
-  it('AISDLC-1562: the desktop app builds on macos-latest only when desktop-app/ or control-contract/ changes', () => {
+  it('AISDLC-1562: the desktop app builds on the release PR only; the design detector runs in lint', () => {
     const job = workflow.jobs['desktop-app'];
     assert.equal(job['runs-on'], 'macos-latest');
-    assert.match(job.if, /outputs\.desktop_app == 'true'/);
+    // AISDLC-1680 / DEC-0518: the whole condition, so no path filter or extra arm slips in.
+    assert.equal(
+      job.if,
+      "needs.detect.outputs.draft != 'true' && github.event_name == 'pull_request' && " +
+        "github.event.pull_request.head.ref == 'release-please--branches--main' && " +
+        'github.event.pull_request.head.repo.full_name == github.repository',
+    );
+
+    const lint = workflow.jobs.lint;
+    assert.equal(lint['runs-on'], 'ubuntu-latest');
+    assert.equal(
+      lint.if,
+      "needs.detect.outputs.draft != 'true' && needs.detect.outputs.docs_only != 'true'",
+    );
+    assert.equal(lint['continue-on-error'], undefined);
+    const detectSteps = lint.steps.filter((s) => /design:detect/.test(s.run ?? ''));
+    assert.equal(detectSteps.length, 1);
+    assert.equal(detectSteps[0].run, 'pnpm --filter @ai-sdlc/desktop-app design:detect');
+    assert.equal(detectSteps[0].if, "needs.detect.outputs.desktop_app == 'true'");
+    assert.equal(detectSteps[0]['continue-on-error'], undefined);
+    // No desktop-app/ path, markdown included, may classify as docs-only and so skip `lint`.
+    const cls = execFileSync(
+      'node',
+      [join(REPO_ROOT, 'scripts', 'is-docs-only-changeset.mjs'), '--class'],
+      { input: 'desktop-app/README.md\n', encoding: 'utf-8' },
+    );
+    assert.equal(cls.trim(), 'code');
+
     const filter = workflow.jobs.detect.steps.find((s) => s.id === 'desktop-app-filter');
     assert.match(filter.with.filters, /desktop-app\/\*\*/);
     assert.match(filter.with.filters, /control-contract\/\*\*/);
-    assert.ok(workflow.jobs['pr-ready'].needs.includes('desktop-app'));
     const skips = workflow.jobs['pr-ready'].steps
       .map((s) => String(s.with?.['allowed-skips'] ?? ''))
       .join(',');
     assert.match(skips, /desktop-app/);
+    assert.ok(workflow.jobs['pr-ready'].needs.includes('desktop-app'));
+    assert.ok(workflow.jobs['pr-ready'].needs.includes('lint'));
     // The Rust toolchain is installed by this job alone.
     const rustJobs = Object.entries(workflow.jobs).filter(([, j]) =>
       JSON.stringify(j.steps ?? []).includes('rustup'),
