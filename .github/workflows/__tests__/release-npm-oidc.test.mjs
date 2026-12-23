@@ -55,3 +55,36 @@ describe('release.yml — npm trusted publishing (AISDLC-1542)', () => {
     assert.equal(publish.env.NPM_CONFIG_PROVENANCE, 'true');
   });
 });
+
+describe('release.yml — npm trusted publisher check (AISDLC-1702)', () => {
+  const job = workflow.jobs['npm-trust-check'];
+  const publish = workflow.jobs['publish-npm'];
+
+  it('runs only in this repository, on push to main and manual runs', () => {
+    assert.match(job.if, /github\.repository == 'ai-sdlc-framework\/ai-sdlc'/);
+    assert.match(job.if, /github\.event_name == 'push'/);
+    assert.match(job.if, /github\.event_name == 'workflow_dispatch'/);
+    assert.equal(job.needs, undefined);
+    // PyYAML reads the `on` key as boolean true, which JSON renders as "true".
+    assert.deepEqual(workflow.true.push.branches, ['main']);
+    assert.deepEqual(Object.keys(workflow.true).sort(), ['push', 'workflow_dispatch']);
+  });
+
+  it('has only contents: read and id-token: write, and installs nothing', () => {
+    assert.deepEqual(job.permissions, { contents: 'read', 'id-token': 'write' });
+    const runs = job.steps.map((s) => s.run).filter(Boolean);
+    assert.deepEqual(runs, ['node scripts/check-npm-trusted-publishers.mjs']);
+    assert.ok(job.steps.every((s) => !/pnpm/.test(s.uses ?? '') && !s.with?.cache));
+  });
+
+  it('blocks publish-npm on failure and keeps its release conditions', () => {
+    assert.deepEqual(publish.needs, ['release-please', 'npm-trust-check']);
+    // No status function, so GitHub requires every needed job to succeed.
+    assert.doesNotMatch(publish.if, /always\(|failure\(|cancelled\(|success\(/);
+    assert.equal(
+      publish.if,
+      "needs.release-please.outputs.releases_created == 'true' || " +
+        "(github.event_name == 'workflow_dispatch' && inputs.force_publish == true)",
+    );
+  });
+});

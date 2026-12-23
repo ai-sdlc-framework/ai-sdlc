@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1702
 title: "feat(ci): release workflow checks npm trusted publishers without publishing"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - ci
