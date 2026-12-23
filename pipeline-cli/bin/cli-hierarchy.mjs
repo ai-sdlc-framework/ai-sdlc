@@ -22,7 +22,8 @@ enableCompileCache?.();
 const { exitAfterFlush } = await import('../dist/cli/exit-flush.js');
 const { runHierarchyCli } = await import('../dist/cli/hierarchy.js');
 
-runHierarchyCli().then(
+// AISDLC-1681.1: the slow tick parts run detached.
+runHierarchyCli(undefined, {}, { detachTickJobs: true }).then(
   (code) => exitAfterFlush(code),
   (err) => {
     process.stderr.write(`[cli-hierarchy] error: ${err?.message ?? String(err)}\n`);

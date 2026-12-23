@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1681.1
 title: 'fix(hierarchy): measure the timed tick parts on live lines and move the slow ones out of the tick'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-22'
 labels:
