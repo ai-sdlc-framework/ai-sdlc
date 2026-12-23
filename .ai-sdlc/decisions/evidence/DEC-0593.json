@@ -217,10 +217,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Committing to a public repository publishes and cannot be undone, while notes can be added later; deleting the question keeps today's practice (class a); confidential cases go to the operator.",
-      "restsOn": [
-        "f6",
-        "f17"
-      ],
+      "restsOn": ["f6", "f17"],
       "falsifiedBy": "a private default store for this repository is found"
     },
     {
@@ -228,12 +225,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Local notes are lost if the machine is wiped, and dead ends may be in them; the decision's rationale and draft can carry the rejected paths.",
-      "restsOn": [
-        "f9",
-        "f13",
-        "f14",
-        "f15"
-      ],
+      "restsOn": ["f9", "f13", "f14", "f15"],
       "falsifiedBy": "notes are found to be backed up, or rationales carry no rejected paths"
     },
     {
@@ -241,9 +233,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Only review of the change would catch sensitive research being committed.",
-      "restsOn": [
-        "f6"
-      ],
+      "restsOn": ["f6"],
       "falsifiedBy": "an automated sensitive-content gate for docs is found"
     },
     {
@@ -251,10 +241,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "The final decision or report carries enough of the rejected paths.",
-      "restsOn": [
-        "f13",
-        "f14"
-      ],
+      "restsOn": ["f13", "f14"],
       "falsifiedBy": "someone repeats a dead end that only the lost notes described"
     }
   ],

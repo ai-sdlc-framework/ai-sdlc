@@ -185,11 +185,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "No clock is running and the question depends on OQ-1; a single operator running many tasks cannot promise uninterrupted time; nothing is built so class a.",
-      "restsOn": [
-        "f5",
-        "f13",
-        "f15"
-      ],
+      "restsOn": ["f5", "f13", "f15"],
       "falsifiedBy": "a running research time budget is found"
     },
     {
@@ -197,10 +193,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Usage does not capture the operator's hours, and option a does not either since it counts time in a status; a plain date costs nothing.",
-      "restsOn": [
-        "f3",
-        "f4"
-      ],
+      "restsOn": ["f3", "f4"],
       "falsifiedBy": "option a is redesigned to record operator hours as the clock"
     },
     {
@@ -208,9 +201,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A task with no usage that stays open would show only as an old open task.",
-      "restsOn": [
-        "f8"
-      ],
+      "restsOn": ["f8"],
       "falsifiedBy": "a tool that reports idle research tasks is found"
     },
     {
@@ -218,9 +209,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "OQ-1 is answered 'no budget'.",
-      "restsOn": [
-        "f5"
-      ],
+      "restsOn": ["f5"],
       "falsifiedBy": "the operator wants a time limit"
     }
   ],

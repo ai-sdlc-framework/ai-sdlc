@@ -218,10 +218,7 @@
       "kind": "assumption",
       "claim": "Results must be fresh and comparable, and the framework cannot see how a tool was run.",
       "status": "checked",
-      "restsOn": [
-        "f-norun",
-        "f-last"
-      ],
+      "restsOn": ["f-norun", "f-last"],
       "falsifiedBy": "the framework running the tools itself"
     },
     {
@@ -229,9 +226,7 @@
       "kind": "assumption",
       "claim": "Scanning scaffolding can hide real findings and option c leaves that as advice.",
       "status": "checked",
-      "restsOn": [
-        "f-scope"
-      ],
+      "restsOn": ["f-scope"],
       "falsifiedBy": "a control fixture that includes scaffolding"
     },
     {
@@ -239,10 +234,7 @@
       "kind": "assumption",
       "claim": "A tool could report a floating version such as latest, so the schema should accept only exact versions.",
       "status": "checked",
-      "restsOn": [
-        "f-should",
-        "f-carries"
-      ],
+      "restsOn": ["f-should", "f-carries"],
       "falsifiedBy": "a schema pattern rejecting non-exact versions"
     },
     {
@@ -250,10 +242,7 @@
       "kind": "assumption",
       "claim": "Adopters' tools can report an exact version and commit.",
       "status": "checked",
-      "restsOn": [
-        "f-carries",
-        "f-nocommit"
-      ],
+      "restsOn": ["f-carries", "f-nocommit"],
       "falsifiedBy": "a tool in the reference pipeline that cannot"
     },
     {
@@ -261,10 +250,7 @@
       "kind": "assumption",
       "claim": "Required fields in a published schema are hard to change once adopters write to it, so class b.",
       "status": "checked",
-      "restsOn": [
-        "f-noschema",
-        "f-carries"
-      ],
+      "restsOn": ["f-noschema", "f-carries"],
       "falsifiedBy": "the schema staying unpublished or optional"
     }
   ],

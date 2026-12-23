@@ -196,11 +196,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Using the existing parent field needs no code and deletion leaves parent and dependency links; class a.",
-      "restsOn": [
-        "f4",
-        "f9",
-        "f16"
-      ],
+      "restsOn": ["f4", "f9", "f16"],
       "falsifiedBy": "the existing field is rejected by a gate for a sub-question"
     },
     {
@@ -208,10 +204,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Research uncovers second questions, and approval between steps would slow it; recommendation b survives because the three linked tasks merged in one evening.",
-      "restsOn": [
-        "f8",
-        "f11"
-      ],
+      "restsOn": ["f8", "f11"],
       "falsifiedBy": "a research chain stalls waiting for approval"
     },
     {
@@ -219,9 +212,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Chains stay short enough that nobody needs a total cost per chain.",
-      "restsOn": [
-        "f15"
-      ],
+      "restsOn": ["f15"],
       "falsifiedBy": "a chain whose combined cost surprises the operator"
     }
   ],

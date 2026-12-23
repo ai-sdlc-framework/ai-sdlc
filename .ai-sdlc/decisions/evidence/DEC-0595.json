@@ -282,11 +282,7 @@
       "kind": "assumption",
       "claim": "Keeping 44px as a house default and 24px as the AA conformance floor means a 30px button fails RFC-0006's check and passes the floor.",
       "status": "checked",
-      "restsOn": [
-        "f-def44",
-        "f-floor",
-        "f-noexc"
-      ],
+      "restsOn": ["f-def44", "f-floor", "f-noexc"],
       "falsifiedBy": "the floor or the check being changed to the same size"
     },
     {
@@ -294,10 +290,7 @@
       "kind": "assumption",
       "claim": "Adopters chose 44px as a comfort default, not because they believed AA required it.",
       "status": "checked",
-      "restsOn": [
-        "f-label",
-        "f-def44"
-      ],
+      "restsOn": ["f-label", "f-def44"],
       "falsifiedBy": "the RFC-0006 authors saying AA was the only reason for 44px"
     },
     {
@@ -305,10 +298,7 @@
       "kind": "assumption",
       "claim": "A soul on 2.1 AA with no minTargetSizePx should get not-applicable for target size, not a pass.",
       "status": "checked",
-      "restsOn": [
-        "f-w21no258",
-        "f-floor"
-      ],
+      "restsOn": ["f-w21no258", "f-floor"],
       "falsifiedBy": "a 2.1 AA target-size criterion existing"
     },
     {
@@ -316,11 +306,7 @@
       "kind": "assumption",
       "claim": "Correcting a label is reversible and loosens no control, so class a.",
       "status": "checked",
-      "restsOn": [
-        "f-editorial",
-        "f-label",
-        "f-def44"
-      ],
+      "restsOn": ["f-editorial", "f-label", "f-def44"],
       "falsifiedBy": "the change altering which size any shipped check enforces"
     }
   ],

@@ -227,10 +227,7 @@
       "kind": "assumption",
       "claim": "Money spent by mistake cannot be recovered and opt-in overflow can be added later.",
       "status": "checked",
-      "restsOn": [
-        "f9",
-        "f15"
-      ],
+      "restsOn": ["f9", "f15"],
       "falsifiedBy": "a refundable or capped provider mechanism makes the spend reversible"
     },
     {
@@ -238,9 +235,7 @@
       "kind": "assumption",
       "claim": "Waiting costs less than paying.",
       "status": "checked",
-      "restsOn": [
-        "f1"
-      ],
+      "restsOn": ["f1"],
       "falsifiedBy": "the operator names work that lost more from a hold than its API price"
     },
     {
@@ -248,10 +243,7 @@
       "kind": "assumption",
       "claim": "With no API path, throttling on a low API budget is moot.",
       "status": "checked",
-      "restsOn": [
-        "f15",
-        "f11"
-      ],
+      "restsOn": ["f15", "f11"],
       "falsifiedBy": "an API overflow path is added"
     }
   ],

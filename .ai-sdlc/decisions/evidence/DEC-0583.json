@@ -250,10 +250,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Nothing would enforce a limit stated only in task text, and no added limit or loosening means class a.",
-      "restsOn": [
-        "f6",
-        "f20"
-      ],
+      "restsOn": ["f6", "f20"],
       "falsifiedBy": "a hook or pipeline step is found that reads a time limit from task text"
     },
     {
@@ -261,11 +258,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Research tasks rarely overrun their stated limit; this rests on one timed spike.",
-      "restsOn": [
-        "f7",
-        "f8",
-        "f12"
-      ],
+      "restsOn": ["f7", "f8", "f12"],
       "falsifiedBy": "several research tasks run well past the limit written in them"
     }
   ],

@@ -261,10 +261,7 @@
       "kind": "assumption",
       "claim": "Per-report approval means few reports arrive.",
       "status": "checked",
-      "restsOn": [
-        "f-manual",
-        "f-token"
-      ],
+      "restsOn": ["f-manual", "f-token"],
       "falsifiedBy": "report volume comparable to an automatic send"
     },
     {
@@ -272,9 +269,7 @@
       "kind": "assumption",
       "claim": "Adopters will submit enough reports by hand to be useful.",
       "status": "checked",
-      "restsOn": [
-        "f-manual"
-      ],
+      "restsOn": ["f-manual"],
       "falsifiedBy": "few or no reports in the first 90 days"
     },
     {
@@ -282,10 +277,7 @@
       "kind": "assumption",
       "claim": "Options b and c, which send without asking, need a token with write access and publish under a name without review.",
       "status": "checked",
-      "restsOn": [
-        "f-token",
-        "f-account"
-      ],
+      "restsOn": ["f-token", "f-account"],
       "falsifiedBy": "a way to submit unattended that needs no adopter credential"
     },
     {
@@ -293,10 +285,7 @@
       "kind": "assumption",
       "claim": "Keeping the existing consent baseline loosens nothing, hence class a; weakening consent would be a legal subject, class c.",
       "status": "checked",
-      "restsOn": [
-        "f-account",
-        "f-basis"
-      ],
+      "restsOn": ["f-account", "f-basis"],
       "falsifiedBy": "a record classing a kept consent baseline as class c"
     }
   ],

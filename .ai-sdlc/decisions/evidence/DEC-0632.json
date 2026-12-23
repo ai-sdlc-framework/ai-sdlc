@@ -246,10 +246,7 @@
       "kind": "assumption",
       "claim": "A pointer can name a deleted or missing record without anything noticing.",
       "status": "checked",
-      "restsOn": [
-        "f17",
-        "f20"
-      ],
+      "restsOn": ["f17", "f20"],
       "falsifiedBy": "A check is found that resolves relation and source targets"
     },
     {
@@ -257,10 +254,7 @@
       "kind": "assumption",
       "claim": "Most business decisions are already recorded somewhere a pointer can name.",
       "status": "checked",
-      "restsOn": [
-        "f3",
-        "f12"
-      ],
+      "restsOn": ["f3", "f12"],
       "falsifiedBy": "A pilot business has many decisions whose only record would be the store"
     }
   ],

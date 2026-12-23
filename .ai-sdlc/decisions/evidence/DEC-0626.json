@@ -152,10 +152,7 @@
       "kind": "assumption",
       "claim": "The need for a placement engine is unproven and no eval or target exists.",
       "status": "checked",
-      "restsOn": [
-        "f2",
-        "f4"
-      ],
+      "restsOn": ["f2", "f4"],
       "falsifiedBy": "an eval and target for claim-based dispatch are found"
     },
     {
@@ -163,9 +160,7 @@
       "kind": "assumption",
       "claim": "Fair shares between people are collaborative, so any engine is out of open source scope.",
       "status": "checked",
-      "restsOn": [
-        "f11"
-      ],
+      "restsOn": ["f11"],
       "falsifiedBy": "the operator rules a placement engine open source"
     },
     {
@@ -173,10 +168,7 @@
       "kind": "assumption",
       "claim": "The 90 days run from 2026-11-02.",
       "status": "checked",
-      "restsOn": [
-        "f4",
-        "f5"
-      ],
+      "restsOn": ["f4", "f5"],
       "falsifiedBy": "Product counts from a formal phase 1 start"
     },
     {
@@ -184,10 +176,7 @@
       "kind": "assumption",
       "claim": "Claiming favours whoever polls first; idle machines may stay idle.",
       "status": "checked",
-      "restsOn": [
-        "f6",
-        "f4"
-      ],
+      "restsOn": ["f6", "f4"],
       "falsifiedBy": "claims are shown to be shared evenly"
     }
   ],

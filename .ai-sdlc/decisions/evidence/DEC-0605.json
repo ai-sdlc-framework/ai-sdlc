@@ -206,13 +206,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "The override is weaker governance than the two-approver design, but that design cannot fire, so dropping it loses no working control; a team with two budget authorities gets no built-in two-person approval.",
-      "restsOn": [
-        "burst",
-        "trigger",
-        "range",
-        "override",
-        "party"
-      ],
+      "restsOn": ["burst", "trigger", "range", "override", "party"],
       "falsifiedBy": "A working two-approver budget control is found on main, or an adopter needs one."
     },
     {
@@ -220,9 +214,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Overrides could become routine and the log would show it.",
-      "restsOn": [
-        "log"
-      ],
+      "restsOn": ["log"],
       "falsifiedBy": "Overrides happen without a budget-override line."
     },
     {
@@ -230,10 +222,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): the recommended option keeps the current spending control and loosens nothing.",
-      "restsOn": [
-        "burst",
-        "override"
-      ],
+      "restsOn": ["burst", "override"],
       "falsifiedBy": "The recommended option is shown to loosen a spending control."
     },
     {
@@ -241,9 +230,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "No current adopter has separate product and budget approvers.",
-      "restsOn": [
-        "nocode"
-      ],
+      "restsOn": ["nocode"],
       "falsifiedBy": "One adopter names two such people."
     }
   ],

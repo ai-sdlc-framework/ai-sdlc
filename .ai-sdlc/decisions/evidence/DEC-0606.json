@@ -205,11 +205,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Closing as moot means a future shard-budget design must answer again; a written rule with no code would read as a promise.",
-      "restsOn": [
-        "noconsumer",
-        "noburst",
-        "pos"
-      ],
+      "restsOn": ["noconsumer", "noburst", "pos"],
       "falsifiedBy": "Shard budgets ship using a rule already written here."
     },
     {
@@ -217,10 +213,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "One shard could use the whole account window unseen, visible by repo only where each shard is its own repository.",
-      "restsOn": [
-        "window",
-        "usage"
-      ],
+      "restsOn": ["window", "usage"],
       "falsifiedBy": "Shard-level usage reporting is found on main."
     },
     {
@@ -228,9 +221,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): it only declines to add a rule and moves no money.",
-      "restsOn": [
-        "noconsumer"
-      ],
+      "restsOn": ["noconsumer"],
       "falsifiedBy": "A running budget split is found that the choice changes."
     },
     {
@@ -238,9 +229,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "No adopter runs several shards on one budget.",
-      "restsOn": [
-        "noconsumer"
-      ],
+      "restsOn": ["noconsumer"],
       "falsifiedBy": "One adopter sets tenantQuotaShare and expects enforcement."
     }
   ],

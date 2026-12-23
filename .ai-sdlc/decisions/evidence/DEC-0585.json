@@ -230,11 +230,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deleting the line leaves every task on one set of rules, because neither new type exists; nothing is loosened and no code changes, so class a.",
-      "restsOn": [
-        "f6",
-        "f17",
-        "f20"
-      ],
+      "restsOn": ["f6", "f17", "f20"],
       "falsifiedBy": "code is found that treats a task differently by workstream type"
     },
     {
@@ -242,10 +238,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Forcing research into finish conditions can produce fake ones; AISDLC-1033's conditions were honest.",
-      "restsOn": [
-        "f10",
-        "f13"
-      ],
+      "restsOn": ["f10", "f13"],
       "falsifiedBy": "a criterion written only to pass the check, on a task closed without answering its question"
     },
     {
@@ -253,9 +246,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Most research questions can be written as facts to find.",
-      "restsOn": [
-        "f10"
-      ],
+      "restsOn": ["f10"],
       "falsifiedBy": "a real research task the readiness check refused that could not be honestly reworded"
     }
   ],

@@ -229,11 +229,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Never auto-approving makes urgent work wait; a named logged act can be reviewed where a silent threshold cannot.",
-      "restsOn": [
-        "override",
-        "logline",
-        "planner"
-      ],
+      "restsOn": ["override", "logline", "planner"],
       "falsifiedBy": "Urgent work is shown not to wait, or overrides are not logged."
     },
     {
@@ -241,10 +237,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "An agent overriding out of habit would show in the log entries.",
-      "restsOn": [
-        "by",
-        "logline"
-      ],
+      "restsOn": ["by", "logline"],
       "falsifiedBy": "Overrides leave no log line."
     },
     {
@@ -252,10 +245,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): the recommended option keeps the current spending control and loosens nothing.",
-      "restsOn": [
-        "override",
-        "decbody"
-      ],
+      "restsOn": ["override", "decbody"],
       "falsifiedBy": "The recommended option is shown to loosen a spending control."
     },
     {
@@ -263,9 +253,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Waiting for an override rarely harms urgent work.",
-      "restsOn": [
-        "override"
-      ],
+      "restsOn": ["override"],
       "falsifiedBy": "A missed deadline is traced to a budget hold."
     }
   ],

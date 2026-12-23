@@ -228,10 +228,7 @@
       "kind": "assumption",
       "claim": "k bounded to 0..1 keeps the penalty a fraction of the score.",
       "status": "checked",
-      "restsOn": [
-        "f-formula",
-        "f-mult"
-      ],
+      "restsOn": ["f-formula", "f-mult"],
       "falsifiedBy": "a k above 1 being needed to affect ranking"
     },
     {
@@ -239,11 +236,7 @@
       "kind": "assumption",
       "claim": "As written there is nothing to shadow until coherence is computed, so the plan must compute it before Phase 4 or the 90 days start late.",
       "status": "checked",
-      "restsOn": [
-        "f-shadow",
-        "f-snap",
-        "f-p2"
-      ],
+      "restsOn": ["f-shadow", "f-snap", "f-p2"],
       "falsifiedBy": "coherence being computed and logged in Phase 2"
     },
     {
@@ -251,9 +244,7 @@
       "kind": "assumption",
       "claim": "90 days yields enough scored work to choose k.",
       "status": "checked",
-      "restsOn": [
-        "f-shadow"
-      ],
+      "restsOn": ["f-shadow"],
       "falsifiedBy": "fewer than a few dozen items touching attributed screens in that time"
     },
     {
@@ -261,10 +252,7 @@
       "kind": "assumption",
       "claim": "The shadow period could end with nobody setting k; a dated decision record would show it.",
       "status": "checked",
-      "restsOn": [
-        "f-cond",
-        "f-noshadow"
-      ],
+      "restsOn": ["f-cond", "f-noshadow"],
       "falsifiedBy": "an automatic reminder at the end of the shadow"
     },
     {
@@ -272,10 +260,7 @@
       "kind": "assumption",
       "claim": "Recording no number is reversible (a); choosing k later changes ranking (b).",
       "status": "checked",
-      "restsOn": [
-        "f-zero",
-        "f-cond"
-      ],
+      "restsOn": ["f-zero", "f-cond"],
       "falsifiedBy": "k being applied to admission without a separate decision"
     }
   ],

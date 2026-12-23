@@ -120,9 +120,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "In a weekly report an oldest-reading date is about a week old even when all is well, so it cannot reveal a stopped source.",
-      "restsOn": [
-        "pos"
-      ],
+      "restsOn": ["pos"],
       "falsifiedBy": "The field is redefined as the newest reading."
     },
     {
@@ -130,9 +128,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deleting freshness risks confident reports built on empty files.",
-      "restsOn": [
-        "spendrd"
-      ],
+      "restsOn": ["spendrd"],
       "falsifiedBy": "Readers fail on missing sources."
     },
     {
@@ -140,10 +136,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A per-source table costs a short table on every report; refusing would hide healthy sections and any age limit now would be a guess.",
-      "restsOn": [
-        "spendrd",
-        "dbt"
-      ],
+      "restsOn": ["spendrd", "dbt"],
       "falsifiedBy": "Measured source cadences give safe age limits."
     },
     {
@@ -151,9 +144,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A source that drops some records would show only as a fall in count.",
-      "restsOn": [
-        "spendrd"
-      ],
+      "restsOn": ["spendrd"],
       "falsifiedBy": "Sources record their own gaps."
     },
     {
@@ -161,9 +152,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): an additive report field.",
-      "restsOn": [
-        "pos"
-      ],
+      "restsOn": ["pos"],
       "falsifiedBy": "The change alters a shipped format."
     },
     {
@@ -171,9 +160,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A zero or missing row is enough to make a reader act.",
-      "restsOn": [
-        "spendrd"
-      ],
+      "restsOn": ["spendrd"],
       "falsifiedBy": "A report with a missing source is accepted without comment."
     }
   ],

@@ -195,11 +195,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "With no holding step built, findings are reported when found; reporting at once needs no code or exception and keeps today's behaviour (class a); the cost is more interruptions.",
-      "restsOn": [
-        "f3",
-        "f5",
-        "f15"
-      ],
+      "restsOn": ["f3", "f5", "f15"],
       "falsifiedBy": "a step that holds findings until research ends is found"
     },
     {
@@ -207,9 +203,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A framework fault noticed during research and written nowhere would not be shown by anything.",
-      "restsOn": [
-        "f11"
-      ],
+      "restsOn": ["f11"],
       "falsifiedBy": "a detector for unrecorded faults is found"
     },
     {
@@ -217,10 +211,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Volume of findings stays low enough to handle one by one; this rests on one checkout with capture off by default.",
-      "restsOn": [
-        "f8",
-        "f11"
-      ],
+      "restsOn": ["f8", "f11"],
       "falsifiedBy": "a research task producing more findings than its author can sort as they arrive"
     }
   ],

@@ -186,10 +186,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deleting the question leaves the finisher naming follow-up work, as now; not building it costs nothing and changes nothing (class a).",
-      "restsOn": [
-        "f8",
-        "f16"
-      ],
+      "restsOn": ["f8", "f16"],
       "falsifiedBy": "an existing suggestion mechanism over findings is found"
     },
     {
@@ -197,10 +194,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "An author can overlook work a second reader would catch; similarity to past tasks favours work like what was already done; nothing reports a forgotten finding.",
-      "restsOn": [
-        "f4",
-        "f8"
-      ],
+      "restsOn": ["f4", "f8"],
       "falsifiedBy": "a suggester surfaces follow-ups unlike past work"
     },
     {
@@ -208,10 +202,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "The agent that did the research names the important follow-up work.",
-      "restsOn": [
-        "f8",
-        "f10"
-      ],
+      "restsOn": ["f8", "f10"],
       "falsifiedBy": "a finding in a closed report later rediscovered"
     }
   ],
