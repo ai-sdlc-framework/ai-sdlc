@@ -109,7 +109,7 @@ import type { EnqueueEntry } from '../dispatch/enqueue.js';
 import { mainCheckoutRoot } from '../hierarchy/trusted-root.js';
 import { runDemo, type DemoDeps } from '../hierarchy/demo.js';
 
-import { isSettledLifecycle, listDecisions } from '../decisions/projection.js';
+import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 
 import { notifyEscalation, writeEscalationFile } from '../hierarchy/escalation-file.js';
 import type { runWatchdogLocked } from '../hierarchy/watchdog.js';
@@ -1290,7 +1290,7 @@ export async function runHierarchyCli(
           });
         const decisions = isDecisionCatalogEnabled()
           ? listDecisions({ workDir: deps.cwd })
-              .decisions.filter((d) => !isSettledLifecycle(d.status.lifecycle))
+              .decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle))
               .map((d) => ({
                 id: d.metadata.id,
                 lifecycle: d.status.lifecycle,

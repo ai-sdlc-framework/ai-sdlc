@@ -37,7 +37,7 @@ import {
   type TimeboxExtendedEvent,
 } from './decision-record.js';
 
-/** True when a decision no longer awaits an answer. */
+/** True when a decision no longer awaits an answer: `list` and `orient` hide these. */
 export function isClosedLifecycle(lifecycle: DecisionLifecycle): boolean {
   return (
     lifecycle === 'answered' ||
@@ -412,11 +412,6 @@ export function foldDecisionEvents(read: DecisionEvent[]): Map<string, Decision>
 export function projectDecision(decisionId: string, opts: ReadEventsOpts = {}): Decision | null {
   const { decisions } = projectAll(opts);
   return decisions.get(decisionId) ?? null;
-}
-
-/** A decision nobody needs to answer any more (AISDLC-1545): `list` and `orient` hide these. */
-export function isSettledLifecycle(lifecycle: string): boolean {
-  return lifecycle === 'answered' || lifecycle === 'superseded';
 }
 
 /**
