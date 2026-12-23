@@ -5,7 +5,6 @@
  * from the agent label, never from a recorded pid. Non-macOS: the command is printed.
  */
 
-import { createHash } from 'node:crypto';
 import {
   accessSync,
   constants,
@@ -19,7 +18,12 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { HierarchyDeps } from './types.js';
-import { trimDashes } from './watchdog-job.js';
+import {
+  boardSlug,
+  redactWebhookSecrets,
+  resolveWebhookSecret,
+  webhookSecretPath,
+} from './webhook-secret.js';
 
 export const FORWARDER_LABEL_PREFIX = 'com.ai-sdlc.webhook';
 /** The GitHub kinds the receiver records (`WEBHOOK_EVENT_KINDS` minus the canary kinds); AISDLC-1399 added `push`. */
@@ -59,15 +63,8 @@ const uid = (): number => (typeof process.getuid === 'function' ? process.getuid
  * `com.ai-sdlc.webhook.<project-slug>`, the slug being the board dir's name plus a short hash
  * of its absolute path.
  */
-export function forwarderLabel(deps: HierarchyDeps): string {
-  const abs = path.resolve(deps.boardDir);
-  const hash = createHash('sha1').update(abs).digest('hex').slice(0, 8);
-  const slug = path
-    .basename(abs)
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-');
-  const name = trimDashes(slug);
-  return `${FORWARDER_LABEL_PREFIX}.${name ? `${name}-` : ''}${hash}`;
+export function forwarderLabel(deps: Pick<HierarchyDeps, 'boardDir'>): string {
+  return `${FORWARDER_LABEL_PREFIX}.${boardSlug(deps.boardDir)}`;
 }
 
 export const agentDomain = (label: string): string => `gui/${uid()}/${label}`;
@@ -370,14 +367,18 @@ export function installForwarder(
   /** Self-repair cleans hooks itself, and only in the 422 loop (AISDLC-1660). */
   { cleanHooks = true }: { cleanHooks?: boolean } = {},
 ): boolean {
-  if (!secret) throw new Error('AI_SDLC_WEBHOOK_SECRET is not set: the hook secret must match it');
+  if (!secret) throw new Error('no webhook secret: the hook secret must match the receiver');
   const repo = resolveRepo(deps);
   const args = forwarderArgs(repo, port, secret);
   if (platform !== 'darwin') {
+    const source =
+      resolveWebhookSecret(deps, 'gh-forward').source === 'file'
+        ? `$(cat '${webhookSecretPath(deps)}')`
+        : '$AI_SDLC_WEBHOOK_SECRET';
     deps.log(
       `no launchd here: run the forwarder under your own supervisor (systemd, a restart loop):\n  ${args
         .slice(0, -1)
-        .join(' ')} --secret "$AI_SDLC_WEBHOOK_SECRET"`,
+        .join(' ')} "${source}"`,
     );
     return false;
   }
@@ -408,7 +409,7 @@ export function installForwarder(
   }
   if (r?.status !== 0) {
     throw new ForwarderPersistError(
-      `launchctl bootstrap failed, the forwarder is NOT persisted:\n${(r?.stderr ?? '').trim()}\n` +
+      `launchctl bootstrap failed, the forwarder is NOT persisted:\n${redactWebhookSecrets(deps, (r?.stderr ?? '').trim())}\n` +
         `plist: ${plist}\nrecover manually:\n  launchctl bootout ${dom}\n  launchctl bootstrap gui/${uid()} ${plist}`,
     );
   }
@@ -425,7 +426,7 @@ export function installForwarder(
     }
     throw new ForwarderPersistError(
       `forwarder agent ${label} is loaded but not running (${describeNotRunning(st)}), the forwarder is NOT persisted.\n` +
-        `tail of ${logFile}:\n${tail || '(empty)'}\nplist: ${plist}`,
+        `tail of ${logFile}:\n${redactWebhookSecrets(deps, tail) || '(empty)'}\nplist: ${plist}`,
     );
   }
   deps.log(`forwarder agent ${label} loaded for ${repo}`);

@@ -451,6 +451,12 @@ describe('runHierarchyCli', () => {
     expect(await runHierarchyCli(['webhook'], overrides())).toBe(2);
   });
 
+  it('webhook rotate-secret exits 1 with a message when there is no supervised feed', async () => {
+    const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    expect(await runHierarchyCli(['webhook', 'rotate-secret'], overrides())).toBe(1);
+    expect(String(err.mock.calls.at(-1)?.[0])).toContain('supervised gh-forward');
+  });
+
   it('webhook status reports off (not running) with a secret and no receiver', async () => {
     const env = { AI_SDLC_WEBHOOK_SECRET: 'x' };
     expect(await runHierarchyCli(['webhook', 'status'], overrides({ env }))).toBe(0);

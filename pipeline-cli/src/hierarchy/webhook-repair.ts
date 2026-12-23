@@ -23,7 +23,8 @@ import {
   resolveRealGh,
   resolveRepo,
 } from './webhook-forwarder.js';
-import { readState, recordFeed, WEBHOOK_SECRET_ENV, type WebhookHealth } from './webhook.js';
+import { redactSecrets, redactWebhookSecrets, resolveWebhookSecret } from './webhook-secret.js';
+import { readState, recordFeed, type WebhookHealth } from './webhook.js';
 
 /** One recorded repair attempt (kept in the health state file; never carries a secret). */
 export interface RepairAttempt {
@@ -52,14 +53,7 @@ export const REPAIR_MAX_ATTEMPTS = 3;
 export const REPAIR_WINDOW_MIN = 60;
 export const REPAIR_MIN_GAP_MIN = 5;
 
-/** Remove the secret from text: `--secret <v>`, `--secret=<v>`, `AI_SDLC_WEBHOOK_SECRET=<v>` and any literal. */
-export function redactSecrets(text: string, secrets: readonly (string | undefined)[] = []): string {
-  let out = text
-    .replace(/(--secret(?:=|\s+))\S+/g, '$1[redacted]')
-    .replace(/(AI_SDLC_WEBHOOK_SECRET\s*=\s*)\S+/g, '$1[redacted]');
-  for (const s of secrets) if (s) out = out.split(s).join('[redacted]');
-  return out;
-}
+export { redactSecrets };
 
 const unxml = (s: string): string =>
   s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -73,10 +67,8 @@ function plistSecret(plist: string): string | undefined {
 function readLogTail(deps: HierarchyDeps, secret: string | undefined, lines = 10): string {
   try {
     const raw = readFileSync(path.join(deps.boardDir, 'webhook-forward.log'), 'utf-8');
-    return redactSecrets(raw.trimEnd().split('\n').slice(-lines).join('\n'), [
-      secret,
-      deps.env[WEBHOOK_SECRET_ENV],
-    ]);
+    const tail = raw.trimEnd().split('\n').slice(-lines).join('\n');
+    return redactSecrets(redactWebhookSecrets(deps, tail), [secret]);
   } catch {
     return '';
   }
@@ -162,8 +154,10 @@ export function makeWebhookRepair(
           detail: 'no receiver port is recorded, so the forwarder cannot be pointed anywhere',
         };
       }
-      const secret = deps.env[WEBHOOK_SECRET_ENV];
-      const redact = (t: string): string => redactSecrets(t, [secret]);
+      // Only the supervised gh-forward feed is repaired, so the secret file wins (AISDLC-1705).
+      const { secret, refusal } = resolveWebhookSecret(deps, 'gh-forward');
+      if (refusal) return { at, action: 'blocked', ok: false, detail: refusal };
+      const redact = (t: string): string => redactWebhookSecrets(deps, redactSecrets(t, [secret]));
       let hooks: Pick<RepairAttempt, 'removedHooks' | 'hookNote'> = {};
       let hookDetail = '';
       // Ping and delete only in the 422 loop: a quiet repository may have a live forwarder elsewhere.
@@ -203,7 +197,8 @@ export function makeWebhookRepair(
               at,
               action: 'blocked',
               ok: false,
-              detail: `the agent file is out of date and ${WEBHOOK_SECRET_ENV} is not set, so it cannot be rewritten`,
+              detail:
+                'the agent file is out of date and there is no webhook secret, so it cannot be rewritten',
             };
           }
           cleanHooks();
@@ -247,6 +242,6 @@ export function makeWebhookRepair(
         };
       }
     },
-    logTail: () => readLogTail(deps, deps.env[WEBHOOK_SECRET_ENV]),
+    logTail: () => readLogTail(deps, undefined),
   };
 }

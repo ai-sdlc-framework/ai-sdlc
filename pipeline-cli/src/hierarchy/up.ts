@@ -24,6 +24,7 @@ import {
 import { registerWithService } from './control-service-job.js';
 import { installWatchdogJob } from './watchdog-job.js';
 import { logNoFeed, webhookUp } from './webhook.js';
+import { resolveWebhookSecret } from './webhook-secret.js';
 import { attachEntry } from './attach.js';
 import { findStartedSession, readSessionRegistry, reconcileStartingEntries } from './registry.js';
 import { checkCrossSessionInbound, evaluateResourceGate, readSettingsView } from './preflight.js';
@@ -733,9 +734,10 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
   }
 
   // Poll-only mode when no secret is set is valid (AISDLC-880), but say so (AISDLC-1357).
-  if (!deps.env.AI_SDLC_WEBHOOK_SECRET) {
+  const webhookSecret = resolveWebhookSecret(deps);
+  if (!webhookSecret.secret && !webhookSecret.refusal) {
     deps.log(
-      'webhook: off (board polls only); set AI_SDLC_WEBHOOK_SECRET and run `cli-hierarchy webhook up` for push wakes',
+      'webhook: off (board polls only); run `cli-hierarchy webhook up --feed gh-forward` (or set AI_SDLC_WEBHOOK_SECRET) for push wakes',
     );
   }
 
@@ -758,7 +760,7 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
     }
   }
 
-  if (deps.env.AI_SDLC_WEBHOOK_SECRET) {
+  if (webhookSecret.secret || webhookSecret.refusal) {
     try {
       webhookUp(deps);
       logNoFeed(deps);

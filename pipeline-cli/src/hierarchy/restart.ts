@@ -58,11 +58,12 @@ import {
   logNoFeed,
   NO_FEED_LINE,
   carriedFeed,
-  isWebhookPortFree,
   readState as readWebhookState,
   webhookDown,
   webhookUp,
+  waitPortReleased,
 } from './webhook.js';
+import { resolveWebhookSecret } from './webhook-secret.js';
 import { restartModel } from './model-fallback.js';
 import { assertModel, assertPermissionMode, splitSessionName } from './validate.js';
 
@@ -458,28 +459,26 @@ async function waitForIdle(
   );
 }
 
-/** After a dispatch restart: make sure the reconcile scheduler and, when a secret is set, the webhook receiver run. */
+/** A secret, or a secret file that `webhookUp` refuses with a message. */
+function hasWebhookSecret(deps: HierarchyDeps): boolean {
+  const r = resolveWebhookSecret(deps);
+  return !!(r.secret || r.refusal);
+}
+
+/** After a dispatch restart: make sure the reconcile scheduler and, when there is a secret, the webhook receiver run. */
 function reRegisterDispatchServices(deps: HierarchyDeps): void {
   try {
     schedulerUp(deps, deps.spawnScheduler);
   } catch (err) {
     deps.log(`warning: reconcile scheduler not started: ${(err as Error).message}`);
   }
-  if (deps.env.AI_SDLC_WEBHOOK_SECRET) {
+  if (hasWebhookSecret(deps)) {
     try {
       webhookUp(deps);
       logNoFeed(deps);
     } catch (err) {
       deps.log(`warning: webhook receiver not started: ${(err as Error).message}`);
     }
-  }
-}
-
-/** Wait up to ~2s for `port` to be released by a receiver that was just signalled. */
-function waitPortReleased(deps: HierarchyDeps, port: number): void {
-  for (let i = 0; i < 10 && !isWebhookPortFree(deps, port); i += 1) {
-    if (deps.sleepMs) deps.sleepMs(200);
-    else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
   }
 }
 
@@ -495,7 +494,7 @@ export function restartScheduler(deps: HierarchyDeps): void {
  * forwarder is reinstalled.
  */
 export function restartWebhookReceiver(deps: HierarchyDeps): boolean {
-  if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return false;
+  if (!hasWebhookSecret(deps)) return false;
   const recorded = readWebhookState(deps.boardDir);
   webhookDown(deps, deps.killProcess);
   // The old receiver releases its port just after SIGTERM; wait briefly, then scan from it.

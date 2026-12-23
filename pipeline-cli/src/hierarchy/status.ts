@@ -66,6 +66,7 @@ import {
   type WebhookHealth,
   type WebhookStatus,
 } from './webhook.js';
+import { resolveWebhookSecret } from './webhook-secret.js';
 import {
   listWindows,
   paneInfo,
@@ -615,7 +616,7 @@ function readHierarchyStatusUnscoped(
   const drainStall = readOpenDrainStall(deps.boardDir);
   let webhookHealthReading: WebhookHealth | undefined;
   try {
-    if (deps.env.AI_SDLC_WEBHOOK_SECRET) webhookHealthReading = webhookHealth(deps);
+    if (resolveWebhookSecret(deps).secret) webhookHealthReading = webhookHealth(deps);
   } catch {
     /* an unreadable health reading must not break status */
   }

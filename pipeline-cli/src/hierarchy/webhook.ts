@@ -1,7 +1,8 @@
 /**
  * `cli-hierarchy webhook up|down|status|serve` (AISDLC-880): lifecycle of the local
- * GitHub webhook receiver. The secret comes from `AI_SDLC_WEBHOOK_SECRET` only; without
- * it nothing starts and dispatch stays poll-only.
+ * GitHub webhook receiver. The secret comes from `webhook-secret.ts` (the repository's
+ * secret file or `AI_SDLC_WEBHOOK_SECRET`); without one nothing starts and dispatch stays
+ * poll-only.
  */
 
 import { spawn } from 'node:child_process';
@@ -26,8 +27,13 @@ import {
   removeForwarder,
   removeLegacyForwarder,
 } from './webhook-forwarder.js';
+import {
+  ensureWebhookSecretFile,
+  resolveWebhookSecret,
+  WEBHOOK_SECRET_ENV,
+} from './webhook-secret.js';
 
-export const WEBHOOK_SECRET_ENV = 'AI_SDLC_WEBHOOK_SECRET';
+export { WEBHOOK_SECRET_ENV };
 export const WEBHOOK_PORT_ENV = 'AI_SDLC_WEBHOOK_PORT';
 export { DEFAULT_WEBHOOK_PORT };
 const STATE_FILE = 'webhook.json';
@@ -37,7 +43,8 @@ export type WebhookStatus =
   | { state: 'up'; port: number; pid: number }
   | {
       state: 'off';
-      reason: 'no secret' | 'not running' | 'port collision' | 'foreign listener';
+      reason:
+        'no secret' | 'secret file refused' | 'not running' | 'port collision' | 'foreign listener';
       detail?: string;
     };
 
@@ -144,9 +151,11 @@ function identityProblem(
   return undefined;
 }
 
-/** Whether a live receiver of this board is recorded, and whether a secret is set. */
-export function webhookStatus(deps: HierarchyDeps): WebhookStatus {
-  if (!deps.env[WEBHOOK_SECRET_ENV]) return { state: 'off', reason: 'no secret' };
+/** Whether a live receiver of this board is recorded, and whether there is a secret. */
+export function webhookStatus(deps: HierarchyDeps, feedKind?: string): WebhookStatus {
+  const { secret, refusal } = resolveWebhookSecret(deps, feedKind);
+  if (refusal) return { state: 'off', reason: 'secret file refused', detail: refusal };
+  if (!secret) return { state: 'off', reason: 'no secret' };
   const s = readState(deps.boardDir);
   if (s && (deps.isAlive ?? defaultIsAlive)(s.pid)) {
     const problem = identityProblem(deps, s.port);
@@ -486,7 +495,7 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
     signals.refusedDeliveries = refused.count;
     if (cls === 'healthy' || cls === 'unverified') cls = 'degraded';
     reasons.push(
-      `${refused.count} delivery(ies) refused for a bad signature since ${refused.at}: the forwarder secret does not match AI_SDLC_WEBHOOK_SECRET (secret mismatch)`,
+      `${refused.count} delivery(ies) refused for a bad signature since ${refused.at}: the forwarder secret does not match the receiver's (secret mismatch)`,
     );
   }
   return {
@@ -500,12 +509,12 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
 
 /**
  * AISDLC-1379 (RFC-0054 OQ-1 Option D): what the dispatch host needs to choose its reconcile cadence. `class` is
- * the health class, or `none` when no secret is set; `wakeAtMs` is the mtime of `.reconcile-wake`, null if absent.
+ * the health class, or `none` when there is no secret; `wakeAtMs` is the mtime of `.reconcile-wake`, null if absent.
  */
 export function webhookGate(deps: HierarchyDeps): { class: string; wakeAtMs: number | null } {
   let cls = 'none';
   try {
-    if (deps.env.AI_SDLC_WEBHOOK_SECRET) cls = webhookHealth(deps).class;
+    if (resolveWebhookSecret(deps).secret) cls = webhookHealth(deps).class;
   } catch {
     /* an unreadable health reading means the fast cadence */
   }
@@ -532,6 +541,7 @@ function ageText(min: number | null): string {
 export function formatWebhookStatus(w: WebhookStatus, health?: WebhookHealth): string {
   if (w.state !== 'up') {
     if (w.reason === 'port collision') return `webhook: collision (${w.detail ?? 'port held'})`;
+    if (w.reason === 'secret file refused') return `webhook: off (${w.detail ?? w.reason})`;
     if (w.reason === 'foreign listener') return `webhook: down (${w.detail ?? w.reason})`;
     return health && health.class === 'down' && health.signals.receiver === false
       ? `webhook: down (${health.reasons[0] ?? w.reason})`
@@ -596,7 +606,47 @@ export function carriedFeed(recorded: WebhookFeed): WebhookFeed {
     : { kind: 'gh-forward' };
 }
 
-/** Start the receiver in a detached process. No secret: a no-op (poll-only mode). */
+/** Wait up to ~2s for `port` to be released by a receiver that was just signalled. */
+export function waitPortReleased(deps: HierarchyDeps, port: number): void {
+  for (let i = 0; i < 10 && !isWebhookPortFree(deps, port); i += 1) {
+    if (deps.sleepMs) deps.sleepMs(200);
+    else Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+  }
+}
+
+/**
+ * Stop this board's receiver, one still starting included, and its supervised forwarder, so the
+ * next `up` starts both with the current secret.
+ */
+export function stopWebhook(deps: HierarchyDeps): void {
+  const startingFile = path.join(deps.boardDir, STARTING_FILE);
+  const send = deps.killProcess ?? ((pid: number) => process.kill(pid, 'SIGTERM'));
+  const kill = (pid: number): void => {
+    try {
+      send(pid);
+    } catch (e) {
+      // Already gone: nothing is left to stop.
+      if ((e as NodeJS.ErrnoException).code !== 'ESRCH') throw e;
+    }
+  };
+  try {
+    const pid = Number(readFileSync(startingFile, 'utf-8').trim().split(' ')[0]);
+    if (pid > 0 && (deps.isAlive ?? defaultIsAlive)(pid)) kill(pid);
+  } catch {
+    /* nothing is starting */
+  }
+  rmSync(startingFile, { force: true });
+  const s = readState(deps.boardDir);
+  webhookDown(deps, kill);
+  if (!s?.feed?.agent) removeForwarder(deps);
+  const port = s?.port ?? readRecordedPort(deps.boardDir);
+  if (port) waitPortReleased(deps, port);
+}
+
+/**
+ * Start the receiver in a detached process. No secret: a no-op (poll-only mode). The supervised
+ * `gh-forward` feed gets a per-repository secret file when it has none (AISDLC-1705).
+ */
 export function webhookUp(
   deps: HierarchyDeps,
   portFlag?: string,
@@ -604,14 +654,26 @@ export function webhookUp(
   feed?: WebhookFeed,
   platform: NodeJS.Platform = process.platform,
 ): WebhookStatus {
-  const before = webhookStatus(deps);
   const recorded = readState(deps.boardDir)?.feed;
+  const wanted = feed ?? recorded;
+  const created =
+    wanted?.kind === 'gh-forward' && wanted.pid === undefined && ensureWebhookSecretFile(deps);
+  let before = webhookStatus(deps, wanted?.kind);
+  if (before.state === 'off' && before.reason === 'secret file refused') {
+    throw new Error(before.detail);
+  }
+  // A running receiver still holds the old value: it and the forwarder start again.
+  if (created && before.state === 'up') {
+    feed = feed ?? carriedFeed(recorded!);
+    stopWebhook(deps);
+    before = { state: 'off', reason: 'not running' };
+  }
   const legacy = recorded?.agent === LEGACY_FORWARDER_LABEL;
   const explicitForward = feed?.kind === 'gh-forward' && feed.pid === undefined;
   if (before.state === 'off' && before.reason === 'no secret') {
     if (explicitForward)
       throw new Error(`${WEBHOOK_SECRET_ENV} is not set: cannot start the forwarder`);
-    deps.log(`webhook off: ${WEBHOOK_SECRET_ENV} is not set (poll-only mode)`);
+    deps.log(`webhook off: no secret file and ${WEBHOOK_SECRET_ENV} is not set (poll-only mode)`);
     return before;
   }
   if (before.state === 'up') {
@@ -631,7 +693,7 @@ export function webhookUp(
       try {
         const supervised = installForwarder(
           deps,
-          deps.env[WEBHOOK_SECRET_ENV],
+          resolveWebhookSecret(deps, 'gh-forward').secret,
           before.port,
           platform,
         );
@@ -725,7 +787,7 @@ export interface ServeOptions {
 }
 
 /**
- * Run the receiver in the foreground until SIGTERM or SIGINT. Needs the secret. The receiver
+ * Run the receiver in the foreground until SIGTERM or SIGINT. Needs a secret. The receiver
  * binds first; only then are the port recorded and a supervised forwarder installed on it.
  */
 export async function webhookServe(
@@ -734,8 +796,9 @@ export async function webhookServe(
   feed?: WebhookFeed,
   opts: ServeOptions = {},
 ): Promise<void> {
-  const secret = deps.env[WEBHOOK_SECRET_ENV];
-  if (!secret) throw new Error(`${WEBHOOK_SECRET_ENV} is not set`);
+  const { secret, refusal } = resolveWebhookSecret(deps, feed?.kind);
+  if (refusal) throw new Error(refusal);
+  if (!secret) throw new Error(`no webhook secret file and ${WEBHOOK_SECRET_ENV} is not set`);
   let repo: string | undefined;
   try {
     repo = resolveRepo(deps);

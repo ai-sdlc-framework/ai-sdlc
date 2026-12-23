@@ -80,7 +80,7 @@ Checks currently implemented (see `DOCTOR_CHECKS` in `doctor-checks.ts`):
 | `stale-repo-build` | Warns when the repo's own `pipeline-cli` build is missing or older than its sources (`resolve-pipeline-cli.sh --strict` exits 1), so dispatch would run old code; names `pnpm --filter @ai-sdlc/pipeline-cli build`. Passes as not applicable in repos without the script (AISDLC-988) | `bash` |
 | `gh-auth` | Fails when `gh auth status` exits non-zero; names `gh auth login` (AISDLC-1356) | `gh` |
 | `backlog-tasks` | Warns when `backlog/tasks/` is missing; `--fix` creates it (AISDLC-1356) | — |
-| `webhook-config` | Warns (never fails) when `AI_SDLC_WEBHOOK_SECRET` is unset or `webhook.json` records no feed (AISDLC-1356) | — |
+| `webhook-config` | Warns (never fails) when there is no webhook secret, the secret file is refused, or `webhook.json` records no feed. The secret is read from `~/.ai-sdlc/webhook-secrets/<board-dir-name>-<hash>`, else `AI_SDLC_WEBHOOK_SECRET`; a `tunnel` feed reads the variable only. `cli-hierarchy webhook rotate-secret` replaces it; `gh webhook forward` still receives the value as a process argument (see cli-hierarchy.md) (AISDLC-1356, AISDLC-1705) | — |
 | `scheduler-alive` | Warns when the pid in `reconcile-scheduler.json` is absent or dead; names `cli-hierarchy up` (AISDLC-1356) | — |
 | `node-version` | Fails when `.nvmrc` names a Node not installed under nvm, or the running Node is below `package.json` engines (AISDLC-1356) | — |
 | `review-config` | Says whether `.ai-sdlc/review-config.yaml` is present or the built-in default applies (AISDLC-1356) | — |

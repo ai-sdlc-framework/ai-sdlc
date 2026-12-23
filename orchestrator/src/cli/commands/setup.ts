@@ -26,6 +26,7 @@ import {
   type AgentMergeAnswer,
 } from './init-agent-merge.js';
 import { parse as parseYaml } from 'yaml';
+import { resolveWebhookSecret } from '@ai-sdlc/pipeline-cli/webhook-secret';
 import { writeRuntimeGitignore } from '../../runtime-gitignore.js';
 
 export type SetupStatus = 'done' | 'skipped' | 'not-possible';
@@ -248,7 +249,7 @@ function backlogStep(projectDir: string, adapters: SetupAdapters): SetupStep {
 }
 
 /** Read-only live checks of the steps only the operator can do. Every call is a GET or a list. */
-function checkOperatorSteps(adapters: SetupAdapters): OperatorStep[] {
+function checkOperatorSteps(projectDir: string, adapters: SetupAdapters): OperatorStep[] {
   const env = adapters.env ?? process.env;
   const out: OperatorStep[] = [];
   const auth = adapters.runCommand('gh', ['auth', 'status']);
@@ -332,17 +333,28 @@ function checkOperatorSteps(adapters: SetupAdapters): OperatorStep[] {
     }
   }
 
-  const hookLabel = 'AI_SDLC_WEBHOOK_SECRET set where the board runs';
+  const hookLabel = 'Webhook secret available where the board runs';
+  const hook = resolveWebhookSecret({
+    boardDir: join(projectDir, '.ai-sdlc', 'dispatch'),
+    env,
+  });
   out.push(
-    env.AI_SDLC_WEBHOOK_SECRET
-      ? { id: 'webhook-secret', label: hookLabel, state: 'done', reason: 'variable is set' }
+    hook.secret
+      ? {
+          id: 'webhook-secret',
+          label: hookLabel,
+          state: 'done',
+          reason: hook.source === 'file' ? 'secret file is present' : 'variable is set',
+        }
       : {
           id: 'webhook-secret',
           label: hookLabel,
           state: 'not-done',
-          reason: 'variable is unset: the board polls only and the webhook receiver stays off',
+          reason:
+            hook.refusal ??
+            'no secret file and the variable is unset: the board polls only and the webhook receiver stays off',
           action:
-            'export AI_SDLC_WEBHOOK_SECRET=<secret> and use the same value in Settings > Webhooks',
+            'run `cli-hierarchy webhook up --feed gh-forward` (it creates the secret file); for a tunnel, export AI_SDLC_WEBHOOK_SECRET=<secret> and use the same value in Settings > Webhooks',
         },
   );
   return out;
@@ -473,7 +485,7 @@ export function runSetup(
   return {
     steps,
     mergeSummary: mergeSummary(projectDir),
-    operatorSteps: checkOperatorSteps(adapters),
+    operatorSteps: checkOperatorSteps(projectDir, adapters),
     unchanged: steps.every((s) => !s.changed),
     ok: steps.every((s) => s.status !== 'not-possible'),
   };

@@ -123,7 +123,7 @@ export function formatWebhookEscalationBody(
     'Dispatch keeps working by polling gh (about 2,700 calls an hour), which is the rate-limit pressure.',
     `${hookOutcome(repairs?.attempts ?? [])}; deliveries are not restored. To fix by hand, restart the feed with \`${webhookFixCommand(h.signals.receiverPort)}\` ` +
       'and record it with `cli-hierarchy webhook up --feed gh-forward`, or re-register the repository hook ' +
-      '(secret equal to AI_SDLC_WEBHOOK_SECRET). If the receiver itself is down run `cli-hierarchy webhook up`.',
+      '(secret equal to the one the receiver uses, see docs/operations/cli-hierarchy.md). If the receiver itself is down run `cli-hierarchy webhook up`.',
     ...tried,
   ].join(' ');
 }

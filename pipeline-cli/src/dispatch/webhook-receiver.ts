@@ -80,6 +80,21 @@ function recordRefusal(boardDir: string, at: Date): void {
   }
 }
 
+/** When the last correctly signed delivery arrived; `rotate-secret` waits for it (AISDLC-1705). */
+export const ACCEPTED_FILE = 'webhook-accepted.json';
+
+function recordAccepted(boardDir: string, at: Date): void {
+  try {
+    mkdirSync(boardDir, { recursive: true });
+    writeFileSync(
+      path.join(boardDir, ACCEPTED_FILE),
+      JSON.stringify({ at: at.toISOString() }) + '\n',
+    );
+  } catch {
+    /* health bookkeeping must not break the receiver */
+  }
+}
+
 /** Signed deliveries for another repository, refused (AISDLC-1349). */
 export const FOREIGN_FILE = 'webhook-foreign.json';
 
@@ -238,8 +253,10 @@ export function createReceiver(opts: ReceiverOptions): Receiver {
     path: WEBHOOK_PATH,
     verifySignature: (headers, body) => {
       const ok = verifyGitHubSignature(opts.secret, headers, body);
-      if (ok) rmSync(path.join(opts.boardDir, REFUSED_FILE), { force: true });
-      else recordRefusal(opts.boardDir, now());
+      if (ok) {
+        rmSync(path.join(opts.boardDir, REFUSED_FILE), { force: true });
+        recordAccepted(opts.boardDir, now());
+      } else recordRefusal(opts.boardDir, now());
       return ok;
     },
     onEvent: (headers, body) => {

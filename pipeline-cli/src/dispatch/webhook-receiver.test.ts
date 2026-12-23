@@ -212,6 +212,15 @@ describe('refused deliveries (AISDLC-1285)', () => {
     expect((await post(body, good(body, 'd-ok'))).status).toBeLessThan(300);
     expect(() => readFileSync(file, 'utf-8')).toThrow();
   });
+
+  it('records only a correctly signed delivery as accepted (AISDLC-1705)', async () => {
+    const body = checkRun();
+    const accepted = path.join(dir, 'webhook-accepted.json');
+    await post(body, { ...good(body, 'd-bad'), 'x-hub-signature-256': sign(body, 'wrong') });
+    expect(() => readFileSync(accepted, 'utf-8')).toThrow();
+    await post(body, good(body, 'd-ok'));
+    expect(JSON.parse(readFileSync(accepted, 'utf-8')).at).toBeTruthy();
+  });
 });
 
 describe('repository identity (AISDLC-1349)', () => {

@@ -117,7 +117,7 @@ malformed argument). `--help`, `-h` or `help` prints the usage and exits 0.
 Start the planner and the dispatch session, each in its own detached tmux session, and write
 the roster. No executor is started: dispatch spawns one executor per task with [`spawn`](#spawn)
 (RFC-0059, AISDLC-1075). Idempotent: sessions already running are left alone and
-only the missing ones are started. It also starts the reconcile scheduler (`cli-dispatch reconcile --watch`, which polls `<board>/.reconcile-wake`) as a detached process and records its pid in `<board>/reconcile-scheduler.json`; a second `up` with a live scheduler starts no other. `up` then ends with one line per missing piece (AISDLC-1357): `webhook: off` when no secret is set, a scheduler warning with the log tail when the process is gone 1.5 s after the spawn, and `warning: context size not read` when that read throws. `scheduler: STALLED` needs work queued and a last tick older than 120 s (the step-in time of three missed intervals plus one check interval); `AI_SDLC_TICK_STALL_MINUTES` still overrides. A failing reconcile or sweep writes a `failing: <first error line>` heartbeat that shows in the MODULE column until the next clean tick.
+only the missing ones are started. It also starts the reconcile scheduler (`cli-dispatch reconcile --watch`, which polls `<board>/.reconcile-wake`) as a detached process and records its pid in `<board>/reconcile-scheduler.json`; a second `up` with a live scheduler starts no other. `up` then ends with one line per missing piece (AISDLC-1357): `webhook: off` when there is no secret, a scheduler warning with the log tail when the process is gone 1.5 s after the spawn, and `warning: context size not read` when that read throws. `scheduler: STALLED` needs work queued and a last tick older than 120 s (the step-in time of three missed intervals plus one check interval); `AI_SDLC_TICK_STALL_MINUTES` still overrides. A failing reconcile or sweep writes a `failing: <first error line>` heartbeat that shows in the MODULE column until the next clean tick.
 
 ```bash
 cli-hierarchy up [--executors <n>] [--planner-model <m>] [--dispatch-model <m>]
@@ -281,7 +281,7 @@ The `NODE` column is the Node version the pane's processes run, read from the pr
 table. It is `-` when no nvm-managed node process runs under the pane or `ps` cannot be read.
 The last line is the webhook receiver: `webhook: <class> (port N, last event <age>, feed <kind|none>)` with
 class `healthy`, `degraded` or `down` (see `webhook`; a live pid alone is no longer shown as `up`),
-`webhook: off (no secret)` when `AI_SDLC_WEBHOOK_SECRET` is unset. `--json` carries the full signal object as `webhookHealth`.
+`webhook: off (no secret)` when there is no secret file and `AI_SDLC_WEBHOOK_SECRET` is unset. `--json` carries the full signal object as `webhookHealth`.
 The line after it is the reconcile scheduler (the poller of `<board>/.reconcile-wake`): `scheduler: up (pid N)`, `scheduler: STALLED (last tick <age>s ago, pid N)` when the scheduler pid is alive but the last tick is older than the stall limit (below), or `scheduler: off`. Below it, `open PRs:` lists every open PR with lane, action, reason, owner and age. The scheduler writes stdout and stderr to `<board>/log/reconcile.log`, which also receives one row per open PR per run (watch mode prints no full report). The file is capped at 10 MB: past that, its newest 10 MB move to `reconcile.log.1` and it is truncated, so the two stay near 20 MB; the same lane, action, reason, owner and `lastActionAt` fields are copied onto each row of `pr-snapshot.json`. The tick forwards to the planner only the routings new in that run. A failed action is retried once on an unchanged head; the second failure routes the PR to the planner once and the row reads `reenter (failed x2)` (AISDLC-1125).
 A `docs site pin: skipped` or `docs site pin: failed` line (AISDLC-1316) appears when the latest completed `docs-source-bump.yml` run did not update the website: `skipped` means the run was green but the site repository was not visible to `AI_SDLC_PAT`, so no bump PR was opened (the run's step summary says so); `failed` means the run failed. Each reconcile pass records the state in `<board>/docs-site-pin.json` and sends the planner one line only when the state changes to `skipped` or `failed`. No line is printed for `ok` or when no state was recorded.
 
@@ -480,7 +480,8 @@ writes nothing. After a record is written, deliveries for the same `(pr, headSha
 and then the file `.ai-sdlc/dispatch/.reconcile-wake` (the file `reconcile --watch` polls) is touched, once. A replayed delivery id or a failed signature touches nothing. The receiver never classifies or acts.
 
 ```bash
-AI_SDLC_WEBHOOK_SECRET=... cli-hierarchy webhook up [--port <n>] [--feed gh-forward|tunnel|none [--feed-pid <pid>] [--feed-agent <label>]]
+cli-hierarchy webhook up [--port <n>] [--feed gh-forward|tunnel|none [--feed-pid <pid>] [--feed-agent <label>]]
+cli-hierarchy webhook rotate-secret
 cli-hierarchy webhook status [--json]
 cli-hierarchy webhook down
 ```
@@ -494,10 +495,39 @@ nothing, and the receiver removes the marker once it has bound and recorded itse
 deletes `webhook.json` on stop only when the record names its own pid (or no record exists); an orphan
 leaves the live receiver's record in place.
 
-The secret comes only from the `AI_SDLC_WEBHOOK_SECRET` environment variable, never a file in the
-repository. Without it `webhook up` does nothing and dispatch stays poll-only (not an error). The
+**The secret (AISDLC-1705).** Each repository has its own secret file,
+`~/.ai-sdlc/webhook-secrets/<board-dir-name>-<hash>` (mode 0600, outside the working tree, never committed).
+`webhook up` with the supervised `gh-forward` feed (the recorded one, or `--feed gh-forward` without
+`--feed-pid`) creates a random 32-byte secret there when none exists; if a receiver was already running,
+it and the forwarder are started again with it. Order of sources:
+
+| Feed                                  | Source                                                  |
+| ------------------------------------- | ------------------------------------------------------- |
+| `gh-forward`, `none` or none recorded | the secret file, else `AI_SDLC_WEBHOOK_SECRET`          |
+| `tunnel`                              | `AI_SDLC_WEBHOOK_SECRET` only (GitHub's hook holds it)  |
+
+So a process started with an old variable neither writes the old value back into the agent file nor
+reports it as out of date, and `up`, `restart`, `status`, `doctor` and repair need no variable once the
+file exists. A host with only the variable and no supervised feed behaves as before. A secret file that
+is a symbolic link, is readable by group or others, is empty or is not a regular file is refused with a
+message naming it, and the variable is not used in its place. A hand-started forwarder (`--feed-pid`)
+must be given the file's value when a file exists. No command, log line or status output prints the
+secret.
+
+`gh webhook forward` takes the secret only as `--secret`, so the value is still a process argument (and
+is in the agent plist, mode 0600): other processes of the same user can read it with `ps`. The receiver
+binds to `127.0.0.1`, so a leaked secret lets a process on the same host forge a delivery, not the
+network.
+
+**Rotating.** `cli-hierarchy webhook rotate-secret` writes a new secret, restarts this repository's
+receiver and forwarder, pings the forwarder's `cli` hook and exits 0 only after the receiver accepts a
+correctly signed delivery (about a minute at most). Otherwise it puts the previous secret back, restarts
+both and exits non-zero. It needs the supervised `gh-forward` feed on macOS. For a tunnel, change the
+variable and the hook on GitHub yourself.
+
+Without a secret `webhook up` does nothing and dispatch stays poll-only (not an error). The
 receiver binds to `127.0.0.1` only, on `--port` or `AI_SDLC_WEBHOOK_PORT` (unset: the receiver scans upward from the recorded port or the configured default, 8765), at path
-`/webhooks/github`. `cli-hierarchy up` starts it when the secret is set (and always starts the reconcile scheduler that consumes its wake file, see `up`). Subscribed event kinds:
+`/webhooks/github`. `cli-hierarchy up` starts it when there is a secret (and always starts the reconcile scheduler that consumes its wake file, see `up`). Subscribed event kinds:
 `pull_request`, `check_suite`, `check_run`, `workflow_run`, `status`, `pull_request_review`, `push`
 (a default-branch push wakes dispatch when main moves, AISDLC-1379). `webhook up` on a running receiver
 reinstalls a forwarder agent whose `--events` differ from this list (AISDLC-1399).
@@ -520,9 +550,9 @@ Prerequisites for the feed: the `gh webhook` extension (`gh extension install cl
 
 Reaching it from GitHub: `cli-hierarchy webhook up --feed gh-forward` (AISDLC-1207) installs and loads a
 launchd agent (`com.ai-sdlc.webhook.<project-slug>`, KeepAlive, plist in `~/Library/LaunchAgents`, mode 0600) that runs
-`gh webhook forward --repo <owner>/<repo> --events pull_request,check_suite,check_run,workflow_run,status,pull_request_review,push --url http://127.0.0.1:<port>/webhooks/github --secret $AI_SDLC_WEBHOOK_SECRET`,
+`gh webhook forward --repo <owner>/<repo> --events pull_request,check_suite,check_run,workflow_run,status,pull_request_review,push --url http://127.0.0.1:<port>/webhooks/github --secret <secret>`,
 so the feed survives a closed terminal, sleep and a network drop. The hook secret must equal the receiver's, or
-every delivery is a 401; a missing `AI_SDLC_WEBHOOK_SECRET` is therefore an error. Before loading, `webhook up`
+every delivery is a 401; both read it from the source above. Before loading, `webhook up`
 deletes stale hooks named `cli` on the forwarder url (a forwarder that died uncleanly leaves one, and the next start
 fails with `HTTP 422 Hook already exists`). Each such hook is pinged and reread first and is deleted only when the ping
 is not answered with 2xx; no other hook is touched. `webhook status` reads the
@@ -545,9 +575,9 @@ loaded job that is not running) or no event has arrived while a pull request cha
 before any decision is opened. It applies only to a launchd-supervised `gh-forward` feed on macOS; with a `tunnel` or
 `none` feed, or without launchd, it makes no `launchctl` call. The step runs `launchctl kickstart -k
 gui/<uid>/<label>`, or, when the installed agent file differs from the current shape (or a different secret) and
-`AI_SDLC_WEBHOOK_SECRET` is set, rewrites and reloads it as `webhook up` does. At most 3 attempts in 60 minutes, at
+there is a secret, rewrites and reloads it as `webhook up` does. At most 3 attempts in 60 minutes, at
 least 5 minutes apart; each is recorded in `<board-dir>/webhook-health.json`. A decision is opened only when the
-attempts are used up or the agent file is out of date with the secret unset; its body lists the attempts and the tail
+attempts are used up or the agent file is out of date with no secret; its body lists the attempts and the tail
 of `webhook-forward.log` with the secret redacted (the secret is never written to the state file either). An arriving
 event returns the class to `healthy`, resets the attempt count and answers the open decision. A forwarder that dies on
 a websocket drop (`close 1006`) leaves its hook on GitHub and every launchd restart fails with
@@ -558,7 +588,7 @@ records why a hook was kept or the cleanup failed, and the decision says a hook 
 this board's own agent plist exists and the log shows one of those failures; a successful repair records `gh-forward`
 with the agent label. The repair never asks the operator to restart the service: the escalation point is the decision
 opened after 3 attempts in 60 minutes did not restore deliveries, or when the repair is blocked (no recorded port, or
-an out-of-date agent file with the secret unset).
+an out-of-date agent file with no secret).
 A named tunnel (for example Cloudflare Tunnel) pointing at
 `127.0.0.1:<port>` (the selected port) is the alternative for daily use (`--feed tunnel`).
 
@@ -786,7 +816,7 @@ stays open), then started again with the model, permission mode and launch envir
 roster entry records. Its roster entry (pid, pane, started time) is replaced in one atomic
 write; no other entry, window or inflight manifest is touched. Restarting
 `operator-dispatch` leaves every inflight manifest on the board (nothing is requeued) and
-re-registers the reconcile scheduler and, when `AI_SDLC_WEBHOOK_SECRET` is set, the webhook
+re-registers the reconcile scheduler and, when there is a webhook secret, the webhook
 receiver. A window that is already gone (a crash) is simply started.
 
 Sessions start in the project root of the board (AISDLC-1552): when `--board-dir` names a board under a project and the command runs outside that project (a launchd job runs in `/`), the project root is the working directory the session is launched in. A command run inside the project (a subdirectory or a linked worktree) keeps its own directory. The watchdog's host restart does the same, and its plist carries `WorkingDirectory` with the project root; `cli-hierarchy up` rewrites an installed job that lacks it.
@@ -802,7 +832,7 @@ reason, the executors are still restarted and the exit is `1`. `--all` never pas
 `restart operator-dispatch` for the single session keeps the immediate busy refusal (AISDLC-1520).
 `--all` restarts the idle executors now; each busy executor is restarted at
 its task boundary, as `--after-task` does. The planner is left alone. `--all` also stops and
-starts the reconcile scheduler and, when `AI_SDLC_WEBHOOK_SECRET` is set, the webhook receiver
+starts the reconcile scheduler and, when there is a webhook secret, the webhook receiver
 (left alone when it is unset), so every process of the hierarchy runs the installed code; a
 failure to stop or start either is a warning naming it and does not abort the session restarts.
 `restart <name>` for one session leaves both running. One failure does not

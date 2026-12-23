@@ -370,6 +370,8 @@ export {
 } from './webhook.js';
 export { catalogWebhookEscalation, stallChannelNotifier } from './webhook-health.js';
 export { makeWebhookRepair } from './webhook-repair.js';
+export { resolveWebhookSecret, webhookSecretPath } from './webhook-secret.js';
+export { rotateWebhookSecret } from './webhook-rotate.js';
 
 export { HOLD_FILENAME, clearHold, readHold, writeHold, type Hold } from './hold.js';
 export {
