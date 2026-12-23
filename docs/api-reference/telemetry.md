@@ -1,6 +1,6 @@
 # Telemetry
 
-OpenTelemetry instrumentation for distributed tracing, metrics, and structured logging. Uses `@opentelemetry/api` which is a no-op when no SDK is configured.
+OpenTelemetry instrumentation for distributed tracing, metrics, and structured logging. Uses `@opentelemetry/api` which is a no-op when no SDK is configured. No SDK is bundled: see [Exporting OpenTelemetry Data](opentelemetry.md).
 
 ## Import
 

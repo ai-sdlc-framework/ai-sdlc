@@ -8,6 +8,7 @@
 
 import {
   ATTRIBUTE_KEYS,
+  METRIC_NAMES,
   type MetricStore,
   type MetricDataPoint,
   type MetricDefinition,
@@ -37,6 +38,41 @@ export interface OTelSpanHandle {
   setAttribute(key: string, value: string | number): void;
 }
 
+/** Metric names that `spec/metrics.md` and `METRIC_NAMES` type as gauges. */
+const GAUGE_METRICS: ReadonlySet<string> = new Set<string>([
+  METRIC_NAMES.AUTONOMY_LEVEL,
+  METRIC_NAMES.COMPLIANCE_COVERAGE_PERCENT,
+  METRIC_NAMES.LLM_EVAL_SCORE,
+  'ai_sdlc.task.success_rate',
+  'ai_sdlc.task.time_vs_baseline',
+  'ai_sdlc.human.intervention_rate',
+  'ai_sdlc.human.override_rate',
+  'ai_sdlc.code.acceptance_rate',
+  'ai_sdlc.code.defect_density',
+  'ai_sdlc.code.churn_rate',
+  'ai_sdlc.code.security_pass_rate',
+  'ai_sdlc.cost.model_usage_mix',
+  'ai_sdlc.cost.cache_hit_rate',
+  'ai_sdlc.cost.budget_consumed',
+  'ai_sdlc.cost.budget_remaining',
+  'ai_sdlc.autonomy.intervention_trend',
+  'ai_sdlc.autonomy.time_to_promotion',
+]);
+
+/**
+ * Definition units that describe a level or a rate, never an amount to add up.
+ * A `MetricDefinition` carries no instrument type, so the unit is the signal for
+ * registered metrics such as `autonomy-level` or `test-coverage`.
+ */
+const GAUGE_UNITS: ReadonlySet<string> = new Set([
+  'level',
+  'percent',
+  'ratio',
+  'per-kloc',
+  'per-month',
+  'levels-per-month',
+]);
+
 /**
  * Create an OTel bridge that wraps a MetricStore.
  * When OTEL_EXPORTER_OTLP_ENDPOINT is set, metrics are forwarded to OTel.
@@ -50,9 +86,26 @@ export function createOTelBridge(
   const enabled = options?.forceEnable ?? !!endpoint;
   const meter = getMeter();
 
-  // OTel counters/histograms (created lazily, no-op if OTel SDK not installed)
+  // OTel instruments (created lazily, no-op if OTel SDK not installed)
   const counters = new Map<string, ReturnType<typeof meter.createCounter>>();
   const histograms = new Map<string, ReturnType<typeof meter.createHistogram>>();
+
+  const gauges = new Map<string, ReturnType<typeof meter.createGauge>>();
+
+  function getGauge(name: string) {
+    let g = gauges.get(name);
+    if (!g) {
+      g = meter.createGauge(name);
+      gauges.set(name, g);
+    }
+    return g;
+  }
+
+  function isGauge(name: string): boolean {
+    if (GAUGE_METRICS.has(name)) return true;
+    const definition = metricStore.definitions().find((d) => d.name === name);
+    return definition !== undefined && GAUGE_UNITS.has(definition.unit);
+  }
 
   function getCounter(name: string) {
     let c = counters.get(name);
@@ -81,8 +134,10 @@ export function createOTelBridge(
 
     const { metric, value, labels } = point;
 
-    // Determine if counter or histogram based on metric name
-    if (metric.includes('total') || metric.includes('count')) {
+    // Gauges are matched first; otherwise counter or histogram by metric name
+    if (isGauge(metric)) {
+      getGauge(metric).record(value, labels);
+    } else if (metric.includes('total') || metric.includes('count')) {
       getCounter(metric).add(value, labels);
     } else if (metric.includes('duration') || metric.includes('ms') || metric.includes('score')) {
       getHistogram(metric).record(value, labels);
