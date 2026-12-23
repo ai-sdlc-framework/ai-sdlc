@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0070#OQ-4",
+  "draftSha256": "81e5d47a9107bc4b4bf0cb85825aed6b9779220ee9ffc2c872358d2cd64063f9",
+  "researchedBy": "general-purpose checker subagent (claude-sonnet-5-6), not the author",
+  "researchedAt": "2026-12-23T17:15:54Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The operator raised GDPR and personal information, especially clients'.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 35,
+        "quote": "then you have to consider things like GDPR and personal information"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The shipped vocabulary has people, customers and person.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 48,
+        "quote": "entryTypes: ['fact', 'decision', 'constraint', 'procedure', 'person', 'system'],"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The RFC says they have no lawful basis, retention or erasure path.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 80,
+        "quote": "schema, no lawful basis, no retention and no erasure path"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Art. 4(1) definition of personal data (Regulation (EU) 2016/679).",
+      "status": "checked",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "‘personal data’ means any information relating to an identified or identifiable natural person"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The Commission lists name.surname email addresses as an example of personal data.",
+      "status": "checked",
+      "source": {
+        "url": "https://commission.europa.eu/law/law-topic/data-protection/data-protection-explained_en",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "name[dot]surname[at]company[dot]com"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Recital 26: pseudonymised data attributable with additional information is still personal data.",
+      "status": "checked",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "which could be attributed to a natural person by the use of additional information should be considered to be information on an identifiable natural person"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Art. 6(1): processing needs a lawful basis.",
+      "status": "checked",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "Processing shall be lawful only if and to the extent that at least one of the following applies"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Art. 5(1)(b): specified purpose.",
+      "status": "checked",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "collected for specified, explicit and legitimate purposes"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Art. 5(1)(e): storage limitation.",
+      "status": "checked",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "kept in a form which permits identification of data subjects for no longer than is necessary"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Art. 17(1): erasure where a listed ground applies.",
+      "status": "checked",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "the controller shall have the obligation to erase personal data without undue delay where one of the following grounds applies"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The Digital Omnibus proposes redefining personal data.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.europarl.europa.eu/legislative-train/theme-a-new-plan-for-europe-s-sustainable-prosperity-and-competitiveness/file-digital-package",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "Redefining \"personal data\""
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The Council's negotiating mandate of 21 October 2026 keeps the current definition.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.europarl.europa.eu/legislative-train/theme-a-new-plan-for-europe-s-sustainable-prosperity-and-competitiveness/file-digital-package",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "Keeps the current definition of personal data"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Parliament's file is at committee stage; the page shows no adopted Parliament position.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.europarl.europa.eu/legislative-train/theme-a-new-plan-for-europe-s-sustainable-prosperity-and-competitiveness/file-digital-package",
+        "readAt": "2026-12-23T17:15:54Z",
+        "quote": "LIBE and ITRE committees jointly discussed the draft report on 13 July 2026."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The files backend has no excise.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 802,
+        "quote": "return reject('the files backend does not support excise');"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The store contract has an excise write that removes an entry.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/knowledge-store.md",
+        "line": 334,
+        "quote": "| `excise`    | none; removes the entry"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "RFC-0070 names the enterprise store as one that can erase, not the files backend.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 281,
+        "quote": "erase (the enterprise store's excision,"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "Tracked entries are in git, so their history keeps them.",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline -1 -- .ai-sdlc/knowledge/process/rule-never-close-prs-or-issues.md",
+        "output": "d4599a1d6 feat(pipeline-cli): seed knowledge store from decisions and rules (AISDLC-1628) (#3653)",
+        "ranAt": "2026-12-23T17:15:54Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "No personal-data policy fields, capture instruction or erase-by-person command exist.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'lawful|retention|erase|personal data' pipeline-cli/src/knowledge ai-sdlc-plugin/commands/context-capture.md | grep -v test; echo \"matches exit: ${PIPESTATUS[0]}\"",
+        "output": "matches exit: 1",
+        "ranAt": "2026-12-23T17:15:54Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The excise write kind exists in the store contract.",
+      "status": "checked",
+      "what": "excision write kind",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/knowledge-store.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A CRM id in place of a name may still be personal data.",
+      "status": "checked",
+      "restsOn": ["f4", "f6"],
+      "falsifiedBy": "Counsel finds such ids out of scope"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A name inside free text is not reliably found by any check, and agents may write names anyway.",
+      "status": "checked",
+      "restsOn": ["f18", "f2"],
+      "falsifiedBy": "A check is shown to find names reliably"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Adopters can work with roles and ids.",
+      "status": "checked",
+      "restsOn": ["f3", "f14"],
+      "falsifiedBy": "A pilot needs named contacts in the store"
+    }
+  ],
+  "draft": "RFC-0070 (one home per fact) OQ-4: may a knowledge store hold facts about named people, and under what rules? Still live. Operator's decision. This is research, not legal advice.\n1. Requirement. The operator raised it on 2026-12-15, naming GDPR and clients' information. The shipped vocabulary has `people`, `customers` and `person` with no rules.\n2. Problem. Do named people belong in the store? Axes: legal exposure, usefulness, ability to erase.\n3. Evidence. Quotes in (1) and (2) are from Regulation (EU) 2016/679 (Official Journal, 4 May 2016), EU Publications Office. A 2025 \"Digital Omnibus\" proposal would narrow the definition of personal data; the Council's mandate of 21 October 2026 keeps the current one, and the European Parliament's file showed no adopted position on 2026-12-23. Nothing has changed in law from it yet.\n(1) Personal data is \"any information relating to an identified or identifiable natural person\" (Art. 4(1)). The European Commission lists name.surname@company.com as an example.\n(2) Data that \"could be attributed to a natural person by the use of additional information\" still counts (Recital 26). So a CRM id in place of a name may still be in scope, contrary to what the RFC implies.\n(3) Holding it needs a lawful basis (Art. 6(1)), a stated purpose and limited retention (Art. 5(1)(b), (e)), and erasure on request where a listed ground applies (Art. 17(1)).\n(4) The open-source store has no erase operation: \"the files backend does not support excise\" (knowledge-store.ts:802). Tracked entries also stay in git history.\n(5) The store contract has an `excise` write that removes an entry (docs/operations/knowledge-store.md:334), and RFC-0070 names the enterprise store as one that can erase.\n4. Options.\na. No named people. Entries describe roles; a person appears only as an id held by the system that owns the record.\nb. Allowed only at `protected` scope, on a store that can erase, with lawful basis, purpose and retention declared per category, and an erase-by-person command.\nc. As b, enterprise only. Today b and c are the same: open source ships no store that can erase.\nd. No rule; each adopter decides.\nAll fail if counsel rules out even ids.\n5. Recommendation: a now; revisit b after counsel's read. Cost: no answer to \"who is our contact at client X\". Strongest counter-argument: agents will write names anyway, and a rule without erasure is weaker than b. It survives because b needs parts that do not exist.\nTrace: excision (exists, enterprise only); removal of the three vocabulary terms (OQ-3); the capture instruction, per-category policy fields and erase-by-person command (do not exist).\nSilent failure: a name inside free text; no check finds names reliably. Memory notes and transcripts can also hold names (not covered here).\n6. Domain review: outside privacy counsel; provisional until then. Class: c (legal).\nWeakest assumption: adopters can work with roles and ids. Falsified if a pilot needs named contacts in the store. Non-EU law was not researched.\n"
+}
