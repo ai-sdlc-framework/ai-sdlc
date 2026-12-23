@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1699
 title: "fix(ci): desktop release job installs only the desktop app packages"
-status: To Do
+status: Done
 priority: high
 labels:
   - bug
@@ -33,7 +33,34 @@ Both macOS bundles of the same run were cancelled for a different reason: no hos
 
 ## Acceptance Criteria
 
-- [ ] #1 The `desktop-bundle` job installs with the filter `@ai-sdlc/desktop-app...`; the other jobs of `release.yml` are unchanged.
-- [ ] #2 The PR body shows a clean-clone run of the filtered install that contains no `better-sqlite3`, followed by passing builds of the control contract and the desktop app.
-- [ ] #3 The PR body says that the Windows bundle is proven only by the next Release run with the `desktop_app_tag` input.
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 The `desktop-bundle` job installs with the filter `@ai-sdlc/desktop-app...`; the other jobs of `release.yml` are unchanged.
+- [x] #2 The PR body shows a clean-clone run of the filtered install that contains no `better-sqlite3`, followed by passing builds of the control contract and the desktop app.
+- [x] #3 The PR body says that the Windows bundle is proven only by the next Release run with the `desktop_app_tag` input.
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+The desktop-bundle job now installs only `@ai-sdlc/desktop-app...`, committed earlier as 02ad1dbc7. The reported format:check failure came from main and was fixed by #3923, so this round needed no new commit.
+
+## Changes
+
+- .github/workflows/release.yml
+
+## Design decisions
+
+I re-ran build, test, lint and format:check on 02ad1dbc7 and all exited 0. I did not rebase or push in this round, and PR #3922 is still a draft. I replaced the PR body's stale Verification paragraph, which still said format:check failed, using the REST API because `gh pr edit` failed on the Projects (classic) deprecation. The clean-clone run for AC 2 was made from 2f66213eb on macOS, with the filtered install run by hand. The Windows bundle is proven only by the next Release run with the `desktop_app_tag` input. The worktree has one uncommitted change that I left alone: the status of `/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1699/backlog/tasks/AISDLC-1699 - desktop release job installs only the desktop app packages.md` went from To Do to In Progress.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
