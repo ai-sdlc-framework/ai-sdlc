@@ -30,6 +30,7 @@ import { listLanding, type LandingRecord } from './reconcile.js';
 import type { ResourceSnapshot } from './types.js';
 import { isFilingBranch } from './filing-branches.js';
 import { isValidTaskId } from './validate.js';
+import { lastErrors } from '../telemetry/task-errors.js';
 import {
   checkEligibility,
   DEFAULT_HEARTBEAT_STALE_MS,
@@ -371,9 +372,29 @@ export function readVerdictToDispatch(ctx: WatchdogContext): PendingItem[] {
   );
 }
 
-/** Failed verdict to retry or escalation. */
+/** Failed tasks per run whose last error is quoted: the number `status --json` lists. */
+const QUOTED_ITEMS = 10;
+
+/** Failed verdict to retry or escalation, with the task's last error (AISDLC-1695). */
 export function readFailedVerdict(ctx: WatchdogContext): PendingItem[] {
-  return failedHandled(ctx);
+  const items = failedHandled(ctx);
+  if (!ctx.repoRoot || items.length === 0) return items;
+  const quoted = items.slice(0, QUOTED_ITEMS);
+  const times = quoted.map((i) => Date.parse(i.since ?? '')).filter(Number.isFinite);
+  const errors = lastErrors(
+    quoted.map((i) => i.id),
+    {
+      boardDir: ctx.boardDir,
+      repoRoot: ctx.repoRoot,
+      env: ctx.env,
+      failedSinceMs: times.length > 0 ? Math.min(...times) : ctx.now.getTime(),
+      count: 1,
+    },
+  );
+  return items.map((i) => {
+    const [line] = errors.get(i.id) ?? [];
+    return line ? { ...i, detail: `${i.detail}; last error: ${line}` } : i;
+  });
 }
 
 const hasPr = (r: LandingRecord): boolean =>

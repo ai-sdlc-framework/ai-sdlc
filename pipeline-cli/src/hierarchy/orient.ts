@@ -15,6 +15,7 @@ import { formatWebhookForeign, formatWebhookStatus } from './webhook.js';
 import type { StatusResult } from './status.js';
 import type { BriefProgress } from './brief-status.js';
 import type { PrRow } from './pr-rows.js';
+import type { FailedTaskErrors } from '../telemetry/task-errors.js';
 
 /** Output ceiling in characters (about 2k tokens). */
 export const ORIENT_BUDGET_CHARS = 8000;
@@ -59,6 +60,8 @@ export interface OrientInput {
   research?: OrientResearch[];
   /** Free-text answers waiting for a proposal, oldest first. */
   proposals?: OrientProposal[];
+  /** Failed tasks on the board with their last errors (AISDLC-1695). */
+  failures?: FailedTaskErrors[];
 }
 
 interface Section {
@@ -202,12 +205,20 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
   ).length;
   const briefLines = [`briefs: ${outstanding} with work outstanding, ${input.briefs.length} total`];
 
+  const failureLines = (input.failures ?? []).flatMap((f) => [
+    `failed: ${f.taskId}`,
+    ...f.lines.map((l) => `  ${l}`),
+  ]);
+
   return {
     held,
     sections: [
       { name: 'summary', more: 'cli-hierarchy status', lines: summary },
       ...(health.length > 0
         ? [{ name: 'health', more: 'cli-hierarchy status', lines: health }]
+        : []),
+      ...(failureLines.length > 0
+        ? [{ name: 'failed tasks', more: 'cli-logs --task <id>', lines: failureLines }]
         : []),
       ...(researchLines.length > 0
         ? [

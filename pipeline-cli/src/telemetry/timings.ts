@@ -22,7 +22,7 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isTraceId, safeLabel, traceFields } from '@ai-sdlc/reference/log';
+import { isTraceId, repoIdFor, safeLabel, traceFields } from '@ai-sdlc/reference/log';
 
 export type SpanKind = 'command' | 'gate' | 'wait';
 
@@ -45,6 +45,8 @@ export interface TimingSpan {
   taskId?: string;
   /** Trace id of the task run, when one is set (AISDLC-1694). */
   traceId?: string;
+  /** Identity of the repository the span ran in, as in the shared log (AISDLC-1695). */
+  project?: string;
 }
 
 export { safeLabel };
@@ -71,6 +73,9 @@ export const LONG_RUNNING = new Set([
 
 const KINDS = new Set<SpanKind>(['command', 'gate', 'wait']);
 const TASK_ID = /^[A-Za-z]+-\d+(\.\d+)*$/;
+const PROJECT = /^[A-Za-z0-9._~:/%-]{1,250}#[0-9a-f]{40,64}$/;
+/** Commands that only read what they would otherwise write to: they record nothing. */
+export const READ_ONLY_COMMANDS = new Set(['cli-logs']);
 
 /**
  * A span holding only whitelisted fields with checked values; null when the kind is unknown.
@@ -100,6 +105,9 @@ export function sanitizeSpan(input: Record<string, unknown>): TimingSpan | null 
   }
   if (typeof input.taskId === 'string' && TASK_ID.test(input.taskId)) span.taskId = input.taskId;
   if (isTraceId(input.traceId)) span.traceId = input.traceId;
+  if (typeof input.project === 'string' && PROJECT.test(input.project)) {
+    span.project = input.project;
+  }
   return span;
 }
 
@@ -246,6 +254,7 @@ export function startSpan(kind: SpanKind, name: string, opts: SpanOptions = {}):
       const i = active.lastIndexOf(a);
       if (i >= 0) active.splice(i, 1);
       const env = opts.env ?? process.env;
+      const file = opts.file === undefined ? timingsFile(env) : opts.file;
       appendSpan(
         {
           kind,
@@ -259,8 +268,9 @@ export function startSpan(kind: SpanKind, name: string, opts: SpanOptions = {}):
           pid: opts.pid ?? process.pid,
           taskId: env.AI_SDLC_ACTIVE_TASK_ID || env.AI_SDLC_EXECUTOR_TASK,
           ...traceFields(env),
+          project: file ? repoIdFor(process.cwd()) : undefined,
         },
-        opts.file === undefined ? timingsFile(env) : opts.file,
+        file,
       );
     },
   };
@@ -343,7 +353,7 @@ export function installCommandSpan(proc: CommandProcess, opts: CommandSpanOption
   const argv = opts.argv ?? process.argv;
   const env = opts.env ?? process.env;
   const name = commandName(argv[1]);
-  if (!name) return;
+  if (!name || READ_ONLY_COMMANDS.has(name)) return;
   const sub = subcommand(argv);
   const now = opts.now ?? Date.now;
   const span = startSpan('command', name, {

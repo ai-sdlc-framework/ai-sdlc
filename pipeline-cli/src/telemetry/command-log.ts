@@ -6,7 +6,7 @@
  */
 
 import { createFileLog, type FileLog } from '@ai-sdlc/reference/log';
-import { commandName, subcommand } from './timings.js';
+import { READ_ONLY_COMMANDS, commandName, subcommand } from './timings.js';
 
 export interface CommandLogOptions {
   argv?: readonly string[];
@@ -21,7 +21,7 @@ export function installCommandLog(
 ): void {
   const argv = opts.argv ?? process.argv;
   const name = commandName(argv[1]);
-  if (!name) return;
+  if (!name || READ_ONLY_COMMANDS.has(name)) return;
   const sub = subcommand(argv);
   const now = opts.now ?? Date.now;
   const start = opts.startMs ?? now();
