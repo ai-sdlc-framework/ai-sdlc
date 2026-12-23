@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -47,6 +47,12 @@ import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
 vi.mock('../orchestrator/capability-liveness.js', () => ({
   runCapabilityLiveness: vi.fn(() => ({ degraded: [], filed: [] })),
 }));
+
+// AISDLC-1698: records detached spawns, so a test can see whether a tick started an ingest.
+vi.mock('node:child_process', async (original) => {
+  const actual = await original<typeof import('node:child_process')>();
+  return { ...actual, spawn: vi.fn(actual.spawn) };
+});
 
 // AISDLC-1647: a tick backs up the board; here it goes to a temp dir, never the real home.
 const backups = vi.hoisted(() => ({ dir: '' }));
@@ -1457,6 +1463,39 @@ describe('clear, tick and route-decision', () => {
     ).toBe(1);
     expect(String(err.mock.calls.at(-1)?.[0])).toContain('refused');
   });
+
+  it.each([
+    ['the package Vitest configuration', undefined, 0],
+    ['the switch on', '', 1],
+  ])(
+    'a tick without an injected usageIngest, uses %s (AISDLC-1698)',
+    async (_name, switchValue, expected) => {
+      seedBoardWithBrief();
+      // Nothing else may stop the launch: no sandbox marker, no debounce stamp.
+      vi.stubEnv('CLAUDE_CODE_ENV', '');
+      vi.stubEnv('CLAUDE_REMOTE_EXECUTION', '');
+      vi.stubEnv('AI_SDLC_USAGE_DIR', path.join(tmp, 'usage'));
+      if (switchValue !== undefined) vi.stubEnv('AI_SDLC_USAGE_INGEST', switchValue);
+      const spawned = vi.mocked(spawn);
+      spawned.mockClear();
+      // Never a real child, so a regression cannot leak one from this test.
+      spawned.mockImplementation(
+        () => Object.assign(new EventEmitter(), { unref: () => {} }) as never,
+      );
+      try {
+        const code = await runHierarchyCli(
+          ['tick', '--worker', 'operator-dispatch', '--work-dir', tmp],
+          overrides(),
+          { ...dispatchCaller, lease, operational: new Set<string>() },
+        );
+        expect(code).toBe(0);
+        const ingests = spawned.mock.calls.filter((c) => (c[1] as string[]).includes('ingest'));
+        expect(ingests).toHaveLength(expected);
+      } finally {
+        spawned.mockReset();
+      }
+    },
+  );
 
   it('a tick runs capability liveness once for the repo root (AISDLC-1442)', async () => {
     seedBoardWithBrief();
