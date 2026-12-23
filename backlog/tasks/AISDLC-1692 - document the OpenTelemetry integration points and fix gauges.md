@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1692
 title: "fix(orchestrator): export gauges correctly and document OpenTelemetry use"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - observability
