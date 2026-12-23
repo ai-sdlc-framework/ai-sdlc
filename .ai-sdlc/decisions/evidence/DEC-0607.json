@@ -133,7 +133,7 @@
       "claim": "The planner or operator overrides a budget hold with cli-hierarchy resume --budget.",
       "source": {
         "file": "docs/operations/cli-hierarchy.md",
-        "line": 1538,
+        "line": 1573,
         "quote": "The planner or operator overrides with `cli-hierarchy resume --budget`"
       }
     },
@@ -177,7 +177,7 @@
       "claim": "The planner role, an agent session, may run resume.",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 1481,
+        "line": 1492,
         "quote": "if (who && who.role !== 'planner') {"
       }
     },
@@ -188,7 +188,7 @@
       "claim": "A caller outside the roster is logged as unresolved.",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 1487,
+        "line": 1498,
         "quote": "const by = who?.name ?? 'unresolved';"
       }
     },
