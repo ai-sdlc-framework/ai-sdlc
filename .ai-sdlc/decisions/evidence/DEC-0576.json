@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0071#OQ-3",
+  "draftSha256": "f207f3ccd324c9549409e8f379d28ef3da9d7bfe5396585ccb4be8b8816dfdf3",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T02:34:37Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The control service is a local background process (an operating-system job, one per machine) that the desktop app talks to.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 52,
+        "quote": "2. **A local control service.** One process per machine that serves those seams for every"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0064 requires that the watcher of a component does not depend on it.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0064-workflow-gap-watchdog.md",
+        "line": 130,
+        "quote": "depend on that component, and the watchdog itself is watched."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The watchdog reads the service state without a connection so it does not depend on the service.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 587,
+        "quote": "// pid, never over a connection: the watchdog does not depend on the service (RFC-0064)."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The service writes control-service.json after it is listening, with pid, port, serviceVersion, contractVersion (not named by the draft) and startedAt.",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 452,
+        "quote": "writeServiceState(stateFile, {"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The state file is named control-service.json.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-registry.ts",
+        "line": 21,
+        "quote": "export const SERVICE_STATE_FILE = 'control-service.json';"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "close() removes the state file.",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 477,
+        "quote": "removeServiceState(stateFile);"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "SIGINT and SIGTERM go through close().",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/main.ts",
+        "line": 30,
+        "quote": "process.on('SIGTERM', stop);"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Nothing updates the file after start: the only production write is the one call at server.ts:452 (other hits are the definition and import).",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn \"writeServiceState\" control-service/src pipeline-cli/src ai-sdlc-plugin/hooks scripts desktop-app/src desktop-app/src-tauri/src | grep -v \"\\.test\\.\"",
+        "output": "control-service/src/server.ts:12:  writeServiceState,\ncontrol-service/src/server.ts:452:  writeServiceState(stateFile, {\npipeline-cli/src/hierarchy/control-registry.ts:84:export function writeServiceState(file: string, state: ServiceState): void {",
+        "ranAt": "2026-12-23T02:26:06Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The watchdog checks the control service only when its launchd job is installed (plist exists).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 589,
+        "quote": "if (home && controlServiceJobInstalled(ctx.env)) {"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The watchdog reports the service when the state file is missing or unreadable, or its pid is dead.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 591,
+        "quote": "if (!state || !ctx.isAlive(state.pid)) {"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "A process that is alive but frozen passes the watchdog check, which tests only presence of the state file and the pid.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 591,
+        "quote": "if (!state || !ctx.isAlive(state.pid)) {"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The desktop app has a request timeout: 30 s for view read calls (300 s for writes).",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/service.ts",
+        "line": 86,
+        "quote": "export const CALL_TIMEOUT_MS = 30_000;"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Every HTTP request passes authorize; no route serves anything without the token.",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 265,
+        "quote": "// No route serves anything: a request that passes the gate is told to use the WebSocket."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Every WebSocket upgrade passes the same authorize gate.",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 275,
+        "quote": "http.on('upgrade', (req, socket, head) => {"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "authorize requires the loopback Host header and a matching token. An unauthenticated local process today can still learn that something listens (it gets 401 or 403).",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/auth.ts",
+        "line": 42,
+        "quote": "if (!tokenMatches(presentedToken(req), token)) return { status: 401, text: 'Unauthorized' };"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The existing component-liveness row has its own age limit (three host ticks) applied to each item's `since`, on top of any 120 s rule in the reader.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-table.ts",
+        "line": 67,
+        "quote": "export const MACHINE_LIMIT_SECONDS = (MISSED_TICKS * HOST_TICK_INTERVAL_MS) / 1000;"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "A file without a new optional field still reads as a valid state: the reader checks only the five existing fields.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-registry.ts",
+        "line": 100,
+        "quote": "typeof s.startedAt === 'string'"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The file is written atomically (temporary name, then rename), so periodic rewrites leave no torn file.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/control-registry.ts",
+        "line": 45,
+        "quote": "renameSync(tmp, file);"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "A search of backlog, decision records and docs finds no record of a frozen control service.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rliE \"control.?service.*(frozen|freez|stuck|hung|unresponsive)|(frozen|freez|stuck|hung|unresponsive).*control.?service\" backlog .ai-sdlc/_decisions .ai-sdlc/decisions docs; echo \"exit=$?\"",
+        "output": "exit=1",
+        "ranAt": "2026-12-23T02:32:55Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "control-service.json writer exists (server.ts).",
+      "status": "checked",
+      "what": "control service state writer",
+      "exists": {
+        "path": "control-service/src/server.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The state file type and reader/writer exist.",
+      "status": "checked",
+      "what": "control-registry",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/control-registry.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The watchdog row that reads the file exists (the control-service item inside readComponentLiveness, not a row of its own).",
+      "status": "checked",
+      "what": "watchdog component-liveness reader",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/handoff-readers.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "RFC-0064 exists.",
+      "status": "checked",
+      "what": "RFC-0064",
+      "exists": {
+        "path": "spec/rfcs/RFC-0064-workflow-gap-watchdog.md"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "The task that added the watchdog item records that the watchdog never depends on the service, citing RFC-0064. RFC-0064 itself does not mention connections; \"no connection\" is the reading in that task and the code.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1561 - several projects the project registry and the service as an operating-system job RFC-0066.md",
+        "line": 37,
+        "quote": "The watchdog never depends on the service (RFC-0064)."
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "The timeout wraps calls made through the desktop app view API (and addProject), so it shows a hang only while the app is open and a call is made; it raises no watchdog alert.",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/service.ts",
+        "line": 289,
+        "quote": "return withTimeout(client.call(name, params, project), ms, name);"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "A request whose handler throws is answered with an error response, so a failing (not hung) service shows as a request error rather than a timeout.",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 298,
+        "quote": "/** The answer to a call that threw, naming the cause when a client words it itself. */"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "The control-service item is part of the watchdog component-liveness row.",
+      "status": "checked",
+      "what": "component-liveness row",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/handoff-table.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "120 seconds is long enough to avoid false alerts with a 30-second update timer.",
+      "status": "checked",
+      "restsOn": ["f8", "f9", "f10", "f18"],
+      "falsifiedBy": "a false control-service alert on a loaded machine or just after wake from sleep"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A timer on the service event loop stops updating when that loop is blocked and keeps updating when only requests fail.",
+      "status": "checked",
+      "restsOn": ["f4", "f8", "f24"],
+      "falsifiedBy": "a test that blocks or breaks request handling and finds different lastSeenAt behaviour"
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "Watchdog row readers have a synchronous signature (they return PendingItem[], not a promise).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-table.ts",
+        "line": 63,
+        "quote": "read: (ctx: WatchdogContext) => PendingItem[];"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "runWatchdog is synchronous.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog.ts",
+        "line": 193,
+        "quote": "export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): WatchdogReport {"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The control-service check today is a file read plus a pid check.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 590,
+        "quote": "const state = readServiceState(serviceStateFilePath(controlConfigDir(ctx.env, home)));"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "A tokenless request can be made through a subprocess with its own time limit (the running service answered 401), or by an asynchronous call that would make the synchronous reader and runner async.",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"const r=require('child_process').spawnSync('curl',['-s','-o','/dev/null','-w','%{http_code}','--max-time','2','http://127.0.0.1:47821/'],{encoding:'utf8'});console.log('exit',r.status,'http',r.stdout)\"",
+        "output": "exit 0 http 401",
+        "ranAt": "2026-12-23T02:33:45Z"
+      }
+    }
+  ],
+  "draft": "RFC-0071 (local-first observability) OQ-3: how does the watchdog tell that the control service is working, without holding its token?\n1. Requirement. The control service is the local background process the desktop app talks to. The watchdog checks it without depending on it. A service that has died or frozen should raise an alert.\n2. Problem. A process that is alive but frozen looks healthy to the watchdog today. Choose how it proves it is still working. The axes are what an unauthenticated local process can learn, and how much is added.\n3. Evidence. The service writes control-service.json with its pid, port, version and start time when it starts, and removes it on a clean close (control-service/src/server.ts, pipeline-cli/src/hierarchy/control-registry.ts). The watchdog reports the service when that file is missing or its pid is dead, only when the service's job is installed (pipeline-cli/src/hierarchy/handoff-readers.ts). Nothing updates the file after start.\n4. Options.\nA. Add an optional lastSeenAt time to the same file, rewritten every 30 seconds by a timer in the service. The watchdog also reports the service when lastSeenAt is more than 120 seconds old. A file without the field is judged on the pid alone, so an older service raises no false alert.\nB. An unauthenticated /healthz route on 127.0.0.1: any local process could probe it, it adds an exception to the rule that requests carry the token, and the watchdog would need a connection.\nC. Keep the pid check only: no new code, but a frozen service is never reported.\nD. The watchdog sends a request with no token and treats the existing 401 answer as proof of life: no change to the service, but the watchdog's checks are synchronous today, so it needs a network call with its own time limit (a subprocess, or an asynchronous call that makes the reader and runner async), and it ends the no-connection rule of AISDLC-1561.\nReject A if the watchdog may connect to the service; D would then be the smaller change. AISDLC-1561 keeps the watchdog off any connection, as its reading of RFC-0064's rule that a watcher does not depend on the component it watches. That counts against B as well.\n5. Recommendation: A. The strongest case against it is that a search of the backlog and decision records finds no frozen service, so C may be enough. It survives because the change is small and stays in code that already exists: one optional field, one timer that close() stops, and one more check in the watchdog. The timer runs on the service's own event loop, so a blocked loop stops the updates. It does not catch a service whose loop runs while its requests fail or hang, and no alert is raised for that; D would miss failing requests too.\nTrace: control-service.json (exists), its writer (exists), the control-service item in the watchdog's component-liveness row (exists). Silent failure: after the machine sleeps, lastSeenAt is old for a moment and a false alert appears; the phase 1 task must test that case.\n6. Domain review. No new route, port or readable secret is added, so the normal security reviewer on the pull request is enough. Assumption: 120 seconds is long enough to avoid false alerts. It rests on the 30-second timer proposed here and the existing pid check, and is falsified by a false alert on a loaded machine.\n"
+}
