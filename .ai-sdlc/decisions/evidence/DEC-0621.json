@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0045#OQ-5",
+  "draftSha256": "2f6788584ff27ab3c1e07bcd6a26f4b7895661e6062616442bd19ff46faf8954",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:09:05Z",
+  "entries": [
+    {
+      "id": "f-goal3",
+      "kind": "fact",
+      "claim": "Goal 3: no paths, tokens, emails or branch names leave the machine.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 37,
+        "quote": "**Anonymize by construction**"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Dominique Legault authored the RFC.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 6,
+        "quote": "author: Dominique Legault"
+      }
+    },
+    {
+      "id": "f-cond",
+      "kind": "fact",
+      "claim": "Product made the whitelist and hermetic test a release condition (line 140).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 140,
+        "quote": "The OQ-5 whitelist and its hermetic test"
+      }
+    },
+    {
+      "id": "f-run",
+      "kind": "fact",
+      "claim": "anonymiseText leaves a non-home path, branch name, github_pat_ token, gho_ token and Windows user path unchanged.",
+      "status": "checked",
+      "source": {
+        "command": "node -e 'import(\"./pipeline-cli/dist/quality/upstream-reporter.js\").then(({anonymiseText:a})=>{for (const [n,s] of [[\"unix path\",\"/opt/work/example-client/src/a.ts\"],[\"branch\",\"feat/example-client-billing\"],[\"github_pat_\",\"github_pat_\"+\"A1\".repeat(30)],[\"gho_\",\"gho_\"+\"A\".repeat(36)],[\"windows path\",\"C:\\\\Users\\\\jdoe\\\\a.ts\"]]) console.log(n, a(s)===s ? \"UNCHANGED\" : \"changed\")})'",
+        "output": "unix path UNCHANGED\nbranch UNCHANGED\ngithub_pat_ UNCHANGED\ngho_ UNCHANGED\nwindows path UNCHANGED",
+        "ranAt": "2026-12-23T17:09:04Z"
+      }
+    },
+    {
+      "id": "f-rules",
+      "kind": "fact",
+      "claim": "Its rules are in upstream-reporter.ts.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/quality/upstream-reporter.ts",
+        "line": 157,
+        "quote": "export function anonymiseText(input: string): string {"
+      }
+    },
+    {
+      "id": "f-install",
+      "kind": "fact",
+      "claim": "One check puts an install path in anonymizableEvidence.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 942,
+        "quote": "anonymizableEvidence: { installPath: current.installPath },"
+      }
+    },
+    {
+      "id": "f-ci",
+      "kind": "fact",
+      "claim": "Another puts required CI check names in it.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 865,
+        "quote": "anonymizableEvidence: { missing },"
+      }
+    },
+    {
+      "id": "f-missing",
+      "kind": "fact",
+      "claim": "Those names are required status contexts from branch protection.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 857,
+        "quote": "const missing = (prot.requiredContexts ?? [])"
+      }
+    },
+    {
+      "id": "f-ids",
+      "kind": "fact",
+      "claim": "Check ids can contain a name suffix.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 1169,
+        "quote": "id: `npm-dist-tag:${name}`,"
+      }
+    },
+    {
+      "id": "f-names",
+      "kind": "fact",
+      "claim": "The name is a dependency name from the plugin manifest.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 1137,
+        "quote": "const deps = manifest.runtimeDependencies ?? {};"
+      }
+    },
+    {
+      "id": "f-go1",
+      "kind": "fact",
+      "claim": "Go uploads only counters listed in the upload config.",
+      "status": "checked",
+      "source": {
+        "url": "https://go.dev/doc/telemetry",
+        "readAt": "2026-12-23T17:09:04Z",
+        "quote": "Only counters that are listed in the upload config may be uploaded."
+      }
+    },
+    {
+      "id": "f-go2",
+      "kind": "fact",
+      "claim": "Those counters must be approved by a public review process.",
+      "status": "checked",
+      "source": {
+        "url": "https://go.dev/doc/telemetry",
+        "readAt": "2026-12-23T17:09:04Z",
+        "quote": "These counters must be approved by the public review process"
+      }
+    },
+    {
+      "id": "f-anonid",
+      "kind": "fact",
+      "claim": "OQ-4's resolution keys duplicates on an anonymized repo identifier (line 109).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 109,
+        "quote": "anonymized repo identifier + findingSet hash"
+      }
+    },
+    {
+      "id": "f-noid",
+      "kind": "fact",
+      "claim": "Product wants no repository identifier in configShape, or a keyed hash (line 141).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 141,
+        "quote": "`configShape` carries no repository identifier"
+      }
+    },
+    {
+      "id": "f-results",
+      "kind": "fact",
+      "claim": "Check results exist as a typed record.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 129,
+        "quote": "export interface DoctorCheckResult {"
+      }
+    },
+    {
+      "id": "f-noreport",
+      "kind": "fact",
+      "claim": "orchestrator/src has no `--report-upstream` option or HealthReport schema, builder or test: the hits are comments about the future option and template text about cli-quality report-upstream.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nE 'report-upstream|HealthReport|reportUpstream' -- orchestrator/src | cut -c1-160",
+        "output": "orchestrator/src/cli/commands/doctor-checks.ts:24: *    `--json` consumers and for a future `--report-upstream` (RFC-0045,\norchestrator/src/cli/commands/doctor-checks.ts:124: * `--report-upstream` (separate RFC extending RFC-0025's anonymized\norchestrator/src/cli/commands/init-templates.ts:1119:  # \\`repoUrl\\` to your framework-repo to enable \\`cli-quality report-upstream\\`.\norchestrator/src/cli/commands/init-templates.ts:1158: * template for the OQ-5 upstream-reporting CLI (\\`cli-quality report-upstream\\`).\norchestrator/src/cli/commands/init-templates.ts:1217:_This issue was pre-generated by \\`cli-quality report-upstream\\` (RFC-0025 §13 OQ-5)._",
+        "ranAt": "2026-12-23T17:09:04Z"
+      }
+    },
+    {
+      "id": "f-schema",
+      "kind": "fact",
+      "claim": "The HealthReport schema is only proposed.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 62,
+        "quote": "New anonymized `HealthReport` payload kind"
+      }
+    },
+    {
+      "id": "f-product",
+      "kind": "fact",
+      "claim": "Alexander Kline signed for Product on 2026-11-24.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 127,
+        "quote": "| Product | Alexander Kline |"
+      }
+    },
+    {
+      "id": "d-checks",
+      "kind": "dependency",
+      "claim": "Check results exist.",
+      "status": "checked",
+      "what": "doctor checks",
+      "exists": {
+        "path": "orchestrator/src/cli/commands/doctor-checks.ts"
+      }
+    },
+    {
+      "id": "d-anon",
+      "kind": "dependency",
+      "claim": "The existing text cleaner exists.",
+      "status": "checked",
+      "what": "anonymiseText",
+      "exists": {
+        "path": "pipeline-cli/src/quality/upstream-reporter.ts"
+      }
+    },
+    {
+      "id": "a-enough",
+      "kind": "assumption",
+      "claim": "A fixed list costs detail: maintainers see that a check failed, not why.",
+      "status": "checked",
+      "restsOn": [
+        "f-results",
+        "f-install"
+      ],
+      "falsifiedBy": "maintainers acting on findings from the fixed fields alone"
+    },
+    {
+      "id": "a-comb",
+      "kind": "assumption",
+      "claim": "The listed settings cannot identify an adopter in combination.",
+      "status": "checked",
+      "restsOn": [
+        "f-goal3",
+        "f-noid"
+      ],
+      "falsifiedBy": "a sample report revealing something its author did not expect"
+    }
+  ],
+  "draft": "RFC-0045 (let adopters send setup-check results to the ai-sdlc project) OQ-5: exactly which fields may leave the machine, and how do we prove nothing else does?\n1. Requirement. The RFC's Goal 3 (Dominique Legault) is no paths, tokens, emails or branch names. Product made the field list and its test a condition of release (line 140). It still holds: a public issue is hard to take back.\n2. Problem. Either clean free text before sending, or send only fixed values. The axes are privacy and diagnostic detail.\n3. Evidence.\n(1) The existing text cleaner is not enough. Run on samples, `anonymiseText` left these unchanged: `/opt/work/example-client/src/a.ts`, a branch name, a `github_pat_` token, a `gho_` token and a Windows user path. Its rules are at pipeline-cli/src/quality/upstream-reporter.ts:157-166.\n(2) The `anonymizableEvidence` field on check results is not safe to send as is. One check puts an install path in it: `{ installPath: current.installPath }` (orchestrator/src/cli/commands/doctor-checks.ts:942); another holds the adopter's required CI check names (line 865).\n(3) Check ids can contain names: `npm-dist-tag:${name}`, a package name read from the plugin manifest (line 1169).\n(4) Go uploads only listed counters, which \"must be approved by the public review process\" (https://go.dev/doc/telemetry).\n4. Options.\na. Fixed list, everything else dropped: check id from the built-in list, severity, framework version, plugin version, and named yes/no or fixed-choice settings.\nb. The same, plus each check's evidence after cleaning.\nc. Check id, severity and versions only.\nd. Do not build reporting.\nReject all if maintainers cannot act on a finding without free text; then a normal bug report is the right tool.\n5. Recommendation: a. It costs detail: maintainers see that a check failed, not why. The strongest case against it: c is safer still and simpler. It survives because the settings are what link a failure to a setup.\nProof: build the report from a strict schema that has no free-text field and drops the suffix after `:` in ids; then test it with every check result filled with planted paths, tokens, emails and branch names.\nTrace: check results exist; the `HealthReport` schema, builder and test do not. One conflict to settle: OQ-4's resolution keys duplicates on an \"anonymized repo identifier\" (line 109), while Product wants no repository identifier, or a keyed hash (line 141). Silent failure: a new check adds a text value; the schema test must fail on unlisted fields.\n6. Domain review. Product (Alexander Kline) set the condition, and a security reviewer should check the test. Class: b. Published data is hard to recall and reaches all adopters. Adding any identifying field would make it class c.\nWeakest assumption: the listed settings cannot identify an adopter in combination. Falsified if a sample report reveals something its author did not expect.\n"
+}

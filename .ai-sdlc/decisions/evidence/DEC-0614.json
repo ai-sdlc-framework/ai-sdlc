@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0033#OQ-9.5",
+  "draftSha256": "923894087448e7fcdca9d9b60c887dacf8d42c4782b0c857415349ee0088c297",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "pos",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position: sign quarterly and annual reports, optional for shorter.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 288,
+        "quote": "yes for `quarterly` and `annual` cadences"
+      }
+    },
+    {
+      "id": "mirror",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It mirrors RFC-0022 audit evidence pack integrity.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 288,
+        "quote": "Mirrors RFC-0022 audit evidence pack integrity requirements"
+      }
+    },
+    {
+      "id": "hash",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The audit pack manifest carries a tamper-evident bundle hash.",
+      "source": {
+        "file": "pipeline-cli/src/cli/compliance-audit.ts",
+        "line": 73,
+        "quote": "tamper-evident bundle hash"
+      }
+    },
+    {
+      "id": "val",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "validate-manifest verifies sha256s.",
+      "source": {
+        "file": "pipeline-cli/src/cli/compliance-audit.ts",
+        "line": 7,
+        "quote": "validate-manifest"
+      }
+    },
+    {
+      "id": "nosign",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The audit pack code hashes and never signs.",
+      "source": {
+        "command": "grep -cE 'createSign|sign\\(|privateKey' pipeline-cli/src/cli/compliance-audit.ts || true",
+        "output": "0",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "noenv",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No attestation envelope is signed or verified.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 31,
+        "quote": "no attestation envelope is signed or verified"
+      }
+    },
+    {
+      "id": "dsse",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DSSE envelopes were per-PR review provenance.",
+      "source": {
+        "file": "spec/rfcs/RFC-0022-compliance-posture-audit-surface.md",
+        "line": 85,
+        "quote": "**DSSE attestation envelopes** (AISDLC-74, AISDLC-146): per-PR provenance + integrity"
+      }
+    },
+    {
+      "id": "key",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0061: the signing key lives on the account agents run under.",
+      "source": {
+        "file": "spec/rfcs/RFC-0061-review-verdict-gate-outside-the-branch.md",
+        "line": 74,
+        "quote": "signing key lives on the same account the agents run under"
+      }
+    },
+    {
+      "id": "path",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The planned output path is under $ARTIFACTS_DIR/_governance/.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 138,
+        "quote": "outputPath: $ARTIFACTS_DIR/_governance/"
+      }
+    },
+    {
+      "id": "ign",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "artifacts/ is git-ignored.",
+      "source": {
+        "command": "git check-ignore -v artifacts/_governance/x",
+        "output": ".gitignore:115:artifacts/\tartifacts/_governance/x",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "nist",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "NIST AU-9(3) guidance names signed hash functions.",
+      "source": {
+        "url": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "include signed hash functions using asymmetric cryptography"
+      }
+    },
+    {
+      "id": "nistver",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The catalog is Rev 5.2.0.",
+      "source": {
+        "url": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "\"version\": \"5.2.0\""
+      }
+    },
+    {
+      "id": "gh",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "GitHub: attestations give no benefit unless verified (live documentation).",
+      "source": {
+        "url": "https://docs.github.com/en/actions/concepts/security/artifact-attestations",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "Generating attestations alone doesn"
+      }
+    },
+    {
+      "id": "ghid",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "GitHub attestations are signed claims built from the workflow OIDC token, not a local key.",
+      "source": {
+        "url": "https://docs.github.com/en/actions/concepts/security/artifact-attestations",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "Other information from the OIDC token used to establish provenance."
+      }
+    },
+    {
+      "id": "prot",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "main is branch-protected with required checks.",
+      "source": {
+        "command": "gh api 'repos/{owner}/{repo}/branches/main/protection/required_status_checks' --jq '.contexts|join(\", \")'",
+        "output": "Backlog Drift, ai-sdlc/pr-ready",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "dh",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Hashing code exists.",
+      "what": "bundle hashing",
+      "exists": {
+        "path": "pipeline-cli/src/cli/compliance-audit.ts"
+      }
+    },
+    {
+      "id": "nogen",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No report generator, committed folder or check command exists.",
+      "source": {
+        "command": "git grep -lE 'generateGovernanceReport|GovernanceReport' || echo 'no matches'",
+        "output": "spec/rfcs/README.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-self",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A fingerprint inside a file proves nothing alone since an editor can recompute it; the committed copy on protected main is the reference. An agent that can edit a report could also sign it.",
+      "restsOn": [
+        "prot",
+        "key",
+        "hash"
+      ],
+      "falsifiedBy": "The committed copy can be rewritten without review."
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "About five committed files a year: four quarterly and one annual.",
+      "restsOn": [
+        "pos"
+      ],
+      "falsifiedBy": "More cadences are committed."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Nobody may ever compare a report with its committed copy.",
+      "restsOn": [
+        "nogen"
+      ],
+      "falsifiedBy": "A check command is run routinely."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a) because it uses no key; choosing signing (b or c) is class (c), credentials.",
+      "restsOn": [
+        "key"
+      ],
+      "falsifiedBy": "Workflow identity signing is classed as needing no operator credential."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Auditors accept git history as proof.",
+      "restsOn": [
+        "prot",
+        "nist"
+      ],
+      "falsifiedBy": "One auditor rejects it."
+    }
+  ],
+  "draft": "RFC-0033 (periodic governance report) OQ-9.5: should reports be protected against later changes, and does that need a digital signature?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04), who wants quarterly and annual reports signed, \"mirroring\" the audit packs of RFC-0022. Detecting changes still matters; the signing it names (DSSE) was used for review proofs, now retired, and the audit pack itself is only fingerprinted. Deleting it leaves an editable file.\n2. Problem. Is a fingerprint plus git history enough, or must a key sign each report? The axes are strength of proof against managing keys.\n3. Evidence.\n(1) The audit pack it mirrors uses fingerprints, not a signature over the pack: pipeline-cli/src/cli/compliance-audit.ts line 73, \"tamper-evident bundle hash\", checked by its `validate-manifest` command.\n(2) Signed review proofs were dropped. CLAUDE.md line 31: \"no attestation envelope is signed or verified\".\n(3) The reason applies here too. RFC-0061 line 74: the \"signing key lives on the same account the agents run under\". An agent that can edit a report could also sign it.\n(4) The report's planned home is not in git: `git check-ignore -v artifacts/_governance/x` matches .gitignore line 115, \"artifacts/\".\n(5) NIST SP 800-53 Rev 5.2.0, the guidance to control AU-9(3), does name signing: mechanisms \"include signed hash functions using asymmetric cryptography\" (NIST OSCAL catalog, https://github.com/usnistgov/oscal-content, read 2026-12-23).\n(6) GitHub's guidance: \"Generating attestations alone doesn't provide any security benefit, the attestations must be verified\" (https://docs.github.com/en/actions/concepts/security/artifact-attestations, live documentation, read 2026-12-23).\n4. Options.\na. A fingerprint in every report; quarterly and annual reports are also committed through a pull request.\nb. Sign quarterly and annual reports with a local key (the RFC's position).\nc. Sign in GitHub Actions, using the workflow's identity instead of a local key.\nd. No protection.\nReject all if an auditor requires a trusted third-party timestamp.\n5. Recommendation: a. Cost: about five committed files a year. Strongest counter-argument: a fingerprint inside a file proves nothing alone, since whoever edits the file can recompute it. It survives because the committed copy on the protected main branch is the reference. If an auditor asks for more, choose c, not b. Trace: hashing code exists (compliance-audit.ts); the report generator, a committed folder and a check command do not. Silent failure: nobody ever compares a report with its committed copy; the check command's absence from audit preparation would show it.\n6. Domain review. None beyond the author. Class: a, because it uses no key; choosing b or c is class c (credentials).\nWeakest assumption: auditors accept git history as proof. Falsified by one auditor rejecting it.\n"
+}

@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0070#OQ-5",
+  "draftSha256": "c55fa38ad9503aa202662d976cb6a1980432084318d8932251e647240ef55109",
+  "researchedBy": "general-purpose checker subagent (claude-sonnet-5-6), not the author",
+  "researchedAt": "2026-12-23T17:15:55Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The operator direction: no duplicated information.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 87,
+        "quote": "1. A single source of truth for every fact; no duplicated information across context layers."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The RFC turns it into a CI check.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 99,
+        "quote": "No tracked file restates a fact whose home is elsewhere, checked in CI."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "All 496 entries name another layer: 486 .ai-sdlc/_decisions and 10 CLAUDE.md.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rh '^source:' .ai-sdlc/knowledge | sort | uniq -c",
+        "output": "486 source: .ai-sdlc/_decisions\n  10 source: CLAUDE.md",
+        "ranAt": "2026-12-23T17:15:54Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Word-for-word comparison on 2026-12-23: 28 sentences in more than one group, 10 involving CLAUDE.md, none from the 10 rule entries.",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"const fs=require('fs'),p=require('path');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?(e.name==='__fixtures__'?[]:walk(p.join(d,e.name))):e.name.endsWith('.md')?[p.join(d,e.name)]:[]);const entries=walk('.ai-sdlc/knowledge').filter(f=>/^source: CLAUDE/m.test(fs.readFileSync(f,'utf8')));const groups={claude:['CLAUDE.md'],rules:walk('.claude/rules'),ops:walk('docs/operations'),prompts:[...walk('ai-sdlc-plugin/agents'),...walk('ai-sdlc-plugin/commands')],entries};const m=new Map();for(const [g,fl] of Object.entries(groups))for(const f of fl){const t=fs.readFileSync(f,'utf8').replace(/^---\\n[\\s\\S]*?\\n---\\n/,'').replace(/<!-- (prompt-rules|standing-rules):begin[\\s\\S]*?:end -->/g,'\\n').replace(/\\x60\\x60\\x60[\\s\\S]*?\\x60\\x60\\x60/g,'\\n');for(const s of t.split(/(?<=[.!?;:])\\s+|\\n\\s*\\n|\\n(?=\\s*[-*#|>])/)){const k=s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();if(k.length<40)continue;if(!m.has(k))m.set(k,new Set());m.get(k).add(g)}}const d=[...m.values()].filter(v=>v.size>1);console.log('sentences in 2+ groups',d.length,'with CLAUDE.md',d.filter(v=>v.has('claude')).length,'with rule entries',d.filter(v=>v.has('entries')).length,'rule entries',entries.length)\"",
+        "output": "sentences in 2+ groups 28 with CLAUDE.md 10 with rule entries 0 rule entries 10",
+        "ranAt": "2026-12-23T17:15:55Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Each prompt rule has a detect pattern.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+        "line": 26,
+        "quote": "`detect` matches a restatement of the rule anywhere in a prompt"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "A test fails when a rule appears more than once in a prompt.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+        "line": 17,
+        "quote": "this file or when a rule appears more than once in a prompt."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The patterns flag 4 of 19 rules over CLAUDE.md, .claude/rules and the rule entries, and also match docs/operations pages.",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"const fs=require('fs');const {PROMPT_RULES:R}=require('./ai-sdlc-plugin/hooks/lib/prompt-rules.js');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);const files=['CLAUDE.md',...walk('.claude/rules'),...walk('.ai-sdlc/knowledge').filter(f=>/^source: CLAUDE/m.test(fs.readFileSync(f,'utf8')))];const hit=R.filter(r=>files.some(f=>fs.readFileSync(f,'utf8').match(r.detect))).map(r=>r.id);const ops=R.filter(r=>walk('docs/operations').some(f=>fs.readFileSync(f,'utf8').match(r.detect))).map(r=>r.id);console.log('rules',R.length,'flagged',hit.length,hit.join(','),'| docs/operations flagged',ops.length)\"",
+        "output": "rules 19 flagged 4 merge,destructive-git,oq-resolution,pre-work | docs/operations flagged 14",
+        "ranAt": "2026-12-23T17:15:55Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "CLAUDE.md:18 states the never-close rule in words.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 18,
+        "quote": "- **Never close** issues or PRs"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The close pattern looks for the command.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+        "line": 47,
+        "quote": "detect: /gh pr close/g,"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "knowledge:check runs the scope script.",
+      "status": "checked",
+      "source": {
+        "file": "package.json",
+        "line": 35,
+        "quote": "\"knowledge:check\": \"bash scripts/check-knowledge-scope.sh\","
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "That gate checks protected scope only.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/scope-check.ts",
+        "line": 2,
+        "quote": "Push-time scope gate (RFC-0053 OQ-1)"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "knowledge:check exists.",
+      "status": "checked",
+      "what": "knowledge:check script",
+      "exists": {
+        "path": "scripts/check-knowledge-scope.sh"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The prompt rule list exists.",
+      "status": "checked",
+      "what": "prompt rules",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/prompt-rules.js"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The homes table is planned, not built.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 226,
+        "quote": "- [ ] Homes table and layer namespace"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "No homes table, source check or report exists in the knowledge code.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'homes|duplicat.*report' pipeline-cli/src/knowledge scripts/check-knowledge-scope.sh | grep -v test; echo \"matches exit: ${PIPESTATUS[0]}\"",
+        "output": "matches exit: 1",
+        "ranAt": "2026-12-23T17:15:55Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Reworded copies are what contradict each other, and a source check will not catch them.",
+      "status": "checked",
+      "restsOn": [
+        "f4",
+        "f3"
+      ],
+      "falsifiedBy": "A check without ids is shown to catch reworded copies"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "An agent could copy a rule and write a different source; sampling new entries would show it.",
+      "status": "checked",
+      "restsOn": [
+        "f3",
+        "f11"
+      ],
+      "falsifiedBy": "The source check verifies the text against its claimed source"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Tools, not people, create most copies in the store.",
+      "status": "checked",
+      "restsOn": [
+        "f3"
+      ],
+      "falsifiedBy": "A sample of new entries finds reworded rules with an unrelated source"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "Requiring every layer to cite rule ids would mean rewriting every layer, and today's patterns are too inaccurate to block on.",
+      "status": "checked",
+      "restsOn": [
+        "f7",
+        "f9"
+      ],
+      "falsifiedBy": "The patterns are shown to match restatements without matching legitimate explanations"
+    }
+  ],
+  "draft": "RFC-0070 (one home per fact) OQ-5: how does a check detect that a fact has been written down twice? Still live.\n1. Requirement. The operator set \"no duplicated information\" on 2026-12-15; the RFC turns it into a CI check. Without a check, copies can return; the decision import made 486.\n2. Problem. Copies made by a tool are easy to spot; copies reworded by a person are not. Axes: copies caught, false alarms, upkeep.\n3. Evidence.\n(1) All 496 store entries name another layer as their source: 486 `.ai-sdlc/_decisions`, 10 `CLAUDE.md`.\n(2) I ran a word-for-word comparison on 2026-12-23 (sentences of 40 or more characters, punctuation removed, generated rule blocks left out) across five groups: CLAUDE.md, .claude/rules, docs/operations, plugin prompts and the 10 rule entries. It found 28 sentences in more than one group, 10 involving CLAUDE.md, and none from the rule entries, which are reworded. The count moves with how sentences are split.\n(3) A rule list with ids exists: ai-sdlc-plugin/hooks/lib/prompt-rules.js. Each rule has a `detect` pattern, and a test fails when a prompt repeats one.\n(4) Running those patterns over CLAUDE.md, .claude/rules and the 10 rule entries flagged 4 of 19 rules. The `close` pattern missed CLAUDE.md:18 because it looks for the command `gh pr close`, not the sentence. In docs/operations the patterns also match pages that legitimately explain a command.\n4. Options.\na. Source check plus word-for-word match.\nb. As a, plus a similarity score that only reports.\nc. A list of rule ids that every layer must cite instead of restating.\nd. Source check only, blocking; the word-for-word match only reports.\ne. No check; delete the copies once.\nAll fail if copies come mainly from chat or PR text, which no repository check sees.\n5. Recommendation: d. The source check catches all 496 known copies with no text matching. The word-for-word match has about 30 findings to sort first, so it should report until that list is reviewed. Cost: reworded rules are not caught. Strongest counter-argument: those are the copies that contradict each other, and c would stop them. It survives because c means rewriting every layer around ids, and (4) shows today's patterns are not accurate enough to block on.\nTrace: `pnpm knowledge:check` (exists; it checks only protected scope today); the homes table (does not exist, RFC-0070 plan); the source check and report (do not exist). An entry may cite a decision as proof; only `source` counts.\nSilent failure: an agent copies a rule and writes a different `source`. A periodic sample of new entries would show it.\n6. Domain review: none. Class: a (a new check, tightening).\nWeakest assumption: tools, not people, create most copies in the store. Falsified if a sample of new entries finds reworded rules with an unrelated `source`.\n"
+}

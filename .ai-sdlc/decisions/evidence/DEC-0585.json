@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-3",
+  "draftSha256": "47c71cf83a75d07fc1c2a7626b88eb48cc8fc8b342669ec3a874af60c8203723",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:34Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-3 asks where iteration ends and exploration begins.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 317,
+        "quote": "**OQ-3 — Iteration vs Exploration boundary:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC invents new workstream types alongside execution.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 100,
+        "quote": "The framework recognizes three workstream types"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Exploration gets different readiness rules.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 178,
+        "quote": "is modified for `workstreamType: exploration` tasks"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Iteration uses standard readiness with a parentExecution field.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 112,
+        "quote": "Iteration uses the standard DoR with a `parentExecution: <task-id>` field"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The proposed line is at least 80% of new acceptance criteria answerable now, with no source given.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 317,
+        "quote": "iteration when ≥80% of the new ACs are answerable now"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The readiness check needs at least one criterion.",
+      "source": {
+        "file": "pipeline-cli/src/dor/gates/gate-1-ac-testable.ts",
+        "line": 28,
+        "quote": "const MIN_ACS = 1;"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1033 phrased criteria as facts to record.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 51,
+        "quote": "ran or dropped (with the drop reason), module reloaded yes/no"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "108 completed task files carry a parent task field.",
+      "source": {
+        "command": "grep -lE \"^(parent_task_id|parentTaskId):\" backlog/completed/*.md | wc -l",
+        "output": "108",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "dispatchable: false keeps work that needs a person out of automatic pickup.",
+      "source": {
+        "file": "docs/operations/backlog-and-execution-reference.md",
+        "line": 34,
+        "quote": "should carry `dispatchable: false` in their frontmatter"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1033's summary says the live measurements were not done.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 60,
+        "quote": "The live measurements (ACs 2, 3, 4) are not done"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Its live-measurement boxes stayed unticked.",
+      "source": {
+        "command": "grep -cE '^- \\[ \\]' \"backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md\"",
+        "output": "4",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A parent task field exists in the backlog task type.",
+      "source": {
+        "file": "pipeline-cli/src/backlog/index.ts",
+        "line": 57,
+        "quote": "parent_task_id?: string;"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A dispatchable field exists.",
+      "source": {
+        "file": "pipeline-cli/src/backlog/index.ts",
+        "line": 59,
+        "quote": "dispatchable?: boolean;"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "workstreamType does not exist outside the RFC text.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'workstreamType' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "parentExecution does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'parentExecution' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Product endorsed the RFC as a whole.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 350,
+        "quote": "**Endorse with PPA integration specified.**"
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Deleting the line leaves every task on one set of rules, because neither new type exists; nothing is loosened and no code changes, so class a.",
+      "restsOn": [
+        "f6",
+        "f17",
+        "f20"
+      ],
+      "falsifiedBy": "code is found that treats a task differently by workstream type"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Forcing research into finish conditions can produce fake ones; AISDLC-1033's conditions were honest.",
+      "restsOn": [
+        "f10",
+        "f13"
+      ],
+      "falsifiedBy": "a criterion written only to pass the check, on a task closed without answering its question"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Most research questions can be written as facts to find.",
+      "restsOn": [
+        "f10"
+      ],
+      "falsifiedBy": "a real research task the readiness check refused that could not be honestly reworded"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-3: when is changing a shipped feature \"iteration\", and when is it \"exploration\"?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:317). It exists only because the RFC invents two new task types that would follow different readiness rules. Neither type exists, so the boundary separates nothing. If deleted, every task keeps following one set of rules.\n\n2. Problem. Do we need a line between improving something and researching it? The trade-off is tailored rules versus arguments about which kind a task is.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) The proposed line is \"≥80% of the new ACs are answerable now\" (acceptance criteria, the task's finish conditions). No source is given for 80%.\n(3) The readiness check needs at least one criterion (`const MIN_ACS = 1;`, pipeline-cli/src/dor/gates/gate-1-ac-testable.ts:28). Research can meet that by making the finding the criterion. AISDLC-1033 asked its log to record, for a clear command, \"ran or dropped\", \"module reloaded yes/no\" and similar facts.\n(4) Linking a change to its origin needs no new type: 108 completed task files carry a parent task field (`grep -lE \"^(parent_task_id|parentTaskId):\" backlog/completed/*.md`).\n(5) Work a person must do can opt out of automatic pickup with `dispatchable: false` (docs/operations/backlog-and-execution-reference.md:34).\n\n4. Options.\na. The 80% rule, with the operator deciding edge cases (the RFC's proposal).\nb. A yes/no test: if you can write the finish conditions as facts to find, it is an ordinary task.\nc. No boundary and no new types.\nd. The author picks a label, used for reporting only.\nAll would be rejected if a readiness rule blocked real research; that rule should then change for everyone.\n\n5. Recommendation: c, using the test in b as writing advice. The strongest case against it is that forcing research into finish conditions produces fake ones, which is why the RFC was written. It survives because AISDLC-1033 had honest conditions phrased as findings. When its live measurements could not be done, the boxes stayed unticked and the summary said so.\nTrace: parent task field (exists, pipeline-cli/src/backlog/index.ts:57), `dispatchable` (exists, same file, line 59). `workstreamType` and `parentExecution` do not exist.\nSilent failure: authors invent criteria to pass the check, and the task closes without answering its question.\n\n6. Domain review. Product endorsed the RFC as a whole; no owner for this line.\nClass: a. Nothing is loosened and no code changes.\n\nWeakest assumption: most research questions can be written as facts to find. It is falsified by a real research task that the readiness check refused and that could not be honestly reworded.\n"
+}

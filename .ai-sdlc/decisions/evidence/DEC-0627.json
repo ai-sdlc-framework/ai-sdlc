@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-5",
+  "draftSha256": "7b08213de5b84a017ef296ca92723d05655ff8bb47a2d30958c2f38e84881600",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060 asks that hosts under pressure get no work.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 40,
+        "quote": "do not dispatch while a host is under pressure"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "systemResourceSnapshot exists.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 130,
+        "quote": "export function systemResourceSnapshot(run: CommandRunner): ResourceSnapshot {"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "It measures memory on macOS.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 133,
+        "quote": "const r = run('vm_stat', []);"
+      }
+    },
+    {
+      "id": "f3b",
+      "kind": "fact",
+      "claim": "It measures memory on Linux.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 135,
+        "quote": "existsSync('/proc/meminfo')"
+      }
+    },
+    {
+      "id": "f3c",
+      "kind": "fact",
+      "claim": "It returns load and core count.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 138,
+        "quote": "return { availableBytes, loadAvg1: os.loadavg()[0] ?? 0, cpus: os.cpus().length || 1 };"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The dispatch tick passes the snapshot into the cap.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 2029,
+        "quote": "resources: deps.resources(),"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Under 4 GiB gives no headroom.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 84,
+        "quote": "if (snapshot.availableBytes !== null && snapshot.availableBytes < MIN_AVAILABLE_BYTES) return 0;"
+      }
+    },
+    {
+      "id": "f5b",
+      "kind": "fact",
+      "claim": "Less than one unloaded core gives no headroom.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 86,
+        "quote": "return free <= 0 ? 0 : live + free;"
+      }
+    },
+    {
+      "id": "f5c",
+      "kind": "fact",
+      "claim": "Free cores are cores minus load, floored.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 85,
+        "quote": "const free = Math.floor(snapshot.cpus - snapshot.loadAvg1);"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Shipped 2026-11-02 (AISDLC-1083).",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %ad %s' --date=short 5a5b929f4",
+        "output": "5a5b929f4 2026-11-02 feat: cli-hierarchy scale ceiling and load-aware spawn cap (AISDLC-1083) (#2277)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Disk is reported separately.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/disk-report.ts",
+        "line": 2,
+        "quote": "What the hierarchy holds on disk"
+      }
+    },
+    {
+      "id": "f7b",
+      "kind": "fact",
+      "claim": "The cap does not use the disk report.",
+      "status": "checked",
+      "source": {
+        "command": "grep -ci disk pipeline-cli/src/hierarchy/executor-cap.ts",
+        "output": "0",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0060 phase 1 names a host telemetry agent.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 158,
+        "quote": "host telemetry agent and admission filter"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Heartbeat age is never a liveness signal.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall.ts",
+        "line": 4,
+        "quote": "heartbeat age is never one of them"
+      }
+    },
+    {
+      "id": "f9b",
+      "kind": "fact",
+      "claim": "That follows DEC-0392.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall.ts",
+        "line": 4,
+        "quote": "Liveness comes only from the three signals DEC-0392 names"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The hook context type has no load field: board,",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 65,
+        "quote": "board: SchedulerBoardView;"
+      }
+    },
+    {
+      "id": "f10b",
+      "kind": "fact",
+      "claim": "worker id,",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 67,
+        "quote": "workerId: string;"
+      }
+    },
+    {
+      "id": "f10c",
+      "kind": "fact",
+      "claim": "url,",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 36,
+        "quote": "url: string;"
+      }
+    },
+    {
+      "id": "f10d",
+      "kind": "fact",
+      "claim": "and enqueue.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 75,
+        "quote": "enqueue(entries: EnqueueEntry[]): string[];"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "An unmeasured memory value skips the check, and no code outside the cap and gate reads it to report it.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn 'availableBytes' pipeline-cli/src --include='*.ts' | grep -v test",
+        "output": "pipeline-cli/src/hierarchy/preflight.ts:131:  let availableBytes: number | null = null;\npipeline-cli/src/hierarchy/preflight.ts:134:    if (r.status === 0) availableBytes = parseVmStat(r.stdout);\npipeline-cli/src/hierarchy/preflight.ts:136:    availableBytes = parseMemInfo(readFileSync('/proc/meminfo', 'utf-8'));\npipeline-cli/src/hierarchy/preflight.ts:138:  return { availableBytes, loadAvg1: os.loadavg()[0] ?? 0, cpus: os.cpus().length || 1 };\npipeline-cli/src/hierarchy/preflight.ts:147:  if (snapshot.availableBytes !== null && snapshot.availableBytes < MIN_AVAILABLE_BYTES) {\npipeline-cli/src/hierarchy/preflight.ts:148:    const gb = (snapshot.availableBytes / 1024 ** 3).toFixed(1);\npipeline-cli/src/hierarchy/types.ts:99:  availableBytes: number | null;\npipeline-cli/src/hierarchy/watchdog.ts:123:  availableBytes: null,\npipeline-cli/src/hierarchy/watchdog.ts:251:  let load: ResourceSnapshot = { availableBytes: null, loadAvg1: 0, cpus: 0 };\npipeline-cli/src/hierarchy/executor-cap.ts:84:  if (snapshot.availableBytes !== null && snapshot.availableBytes < MIN_AVAILABLE_BYTES) return 0;\npipeline-cli/src/hierarchy/host-liveness.ts:126:    resources: () => ({ availableBytes: null, loadAvg1: 0, cpus: 1 }),",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "executor-cap.ts exists.",
+      "status": "checked",
+      "what": "executor cap",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-cap.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "No open source reader of another machine's load exists, so nothing new is needed here.",
+      "status": "checked",
+      "restsOn": [
+        "f10",
+        "f2"
+      ],
+      "falsifiedBy": "an open source component needs another machine's load"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Memory and load predict trouble well enough without disk.",
+      "status": "checked",
+      "restsOn": [
+        "f5",
+        "f7b"
+      ],
+      "falsifiedBy": "a run fails on a full disk while the limit allowed new work"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Figures are only as fresh as the tick.",
+      "status": "checked",
+      "restsOn": [
+        "f4"
+      ],
+      "falsifiedBy": "the snapshot is refreshed independently of the tick"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-5: is the program that measures a machine's load separate, or part of the worker?\n\n1. Requirement. The operator asked that work not start on a machine under pressure (RFC-0060, Motivation item 4). It holds, and one machine already does it. If deleted, a busy laptop would keep accepting tasks.\n2. Problem. Decide whether load is measured by a separate background program or by the process that starts the work. The axes are one more thing to install and watch against fresher, richer figures.\n3. Evidence.\n(1) Already answered in code for one machine. pipeline-cli/src/hierarchy/preflight.ts:130 (`systemResourceSnapshot`) measures free memory, one-minute load and core count, on macOS and Linux, inside the dispatch process.\n(2) The figure is used each time the dispatch tick works out its limit (pipeline-cli/src/cli/hierarchy.ts:2028). Below 4 GiB free, or with less than one core unloaded, no executor starts (executor-cap.ts:78-87). Shipped 2026-11-02 (AISDLC-1083).\n(3) Disk is reported separately and is not part of that limit (hierarchy/disk-report.ts).\n(4) RFC-0060 asks the same in phase 1 (\"host telemetry agent and admission filter\"); what shipped measures in process, with no separate agent.\n(5) Load reports must not decide whether a worker is alive: pipeline-cli/src/hierarchy/stall.ts:4 says \"heartbeat age is never one of them\", after DEC-0392.\n(6) The hook gives a scheduler plugin no load figures: its input has board, workerId, url and enqueue only (scheduler-hook.ts:63-76).\n4. Options.\na. Built in: keep measuring inside the dispatch process; a scheduler plugin may report its own figures.\nb. A separate agent per machine.\nc. An existing monitoring agent that adopters install.\nd. Delete cross-machine reporting: each machine refuses work when it is full, and nobody else needs the figure.\nReject all if tasks run in containers whose limits differ from the machine's.\n5. Recommendation: a, and for open source nothing new to build. Cost: figures are only as fresh as the tick. Strongest case against is d: if machines only claim work, a central copy of their load has no reader. It survives because a reports nothing from open source either; whether the coordinator needs the figure is decided with OQ-4.\nTrace: systemResourceSnapshot, executorCap (exist); a sender of load reports (none in open source); load in the hook's input (does not exist, not needed if the plugin measures for itself). Silent failure: memory cannot be read, the value is null and the memory check is skipped; nothing reports that today.\n6. Domain review. None. Class: a. It records shipped behaviour.\nWeakest assumption: memory and load predict trouble well enough without disk. Falsified by a run that fails on a full disk while the limit still allowed new work.\n"
+}

@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0032#OQ-10.1",
+  "draftSha256": "6ccc2d578a466555ab77d34a504b973c87983ea512c4fdea3829db6bb010754c",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "burst",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A burst request has two approvers, Product and Operator.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 178,
+        "quote": "approvers: [product-authority, operator]"
+      }
+    },
+    {
+      "id": "tie",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Disagreement escalates to the executive.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 97,
+        "quote": "onDisagreement: escalate-to-executive"
+      }
+    },
+    {
+      "id": "nocode",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No code implements burst requests; matches are only in spec/rfcs/.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend|burst-grant|ER_cost_effort|executive-escalation' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "range",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The ER cost modifier is bounded to [0.5, 1.0].",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 102,
+        "quote": "`[0.5, 1.0]` range"
+      }
+    },
+    {
+      "id": "trigger",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A burst request requires the modifier to be below 0.5.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 191,
+        "quote": "`ER_cost_effort(w, s) < 0.5`"
+      }
+    },
+    {
+      "id": "ledger",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0062 records the SubscriptionLedger as deleted.",
+      "source": {
+        "file": "spec/rfcs/RFC-0062-algorithm-improvement-directions.md",
+        "line": 426,
+        "quote": "SubscriptionLedger, `runWorkerPool` and `evaluateSchedule` deleted (OQ-1, DEC-0385)"
+      }
+    },
+    {
+      "id": "override",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The planner or operator overrides a budget hold with cli-hierarchy resume --budget.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1538,
+        "quote": "The planner or operator overrides with `cli-hierarchy resume --budget`"
+      }
+    },
+    {
+      "id": "hold",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pacer holds new claims when a window burns ahead of its line.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 6,
+        "quote": "The pacer holds new claims"
+      }
+    },
+    {
+      "id": "exec",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0029 defers who fills the executive layer.",
+      "source": {
+        "file": "spec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "line": 135,
+        "quote": "Specifying the executive layer fully (who occupies it, cadence, decision format) is deferred."
+      }
+    },
+    {
+      "id": "contact",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position is a configured executive contact with email, Slack channel and TTL.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 255,
+        "quote": "`.ai-sdlc/executive-escalation.yaml` with email + Slack channel + TTL"
+      }
+    },
+    {
+      "id": "dbud",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The pacer and its override exist.",
+      "what": "budget pacer override",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "desc",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Escalation exists as a cli-decisions subcommand.",
+      "what": "cli-decisions escalate",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-decisions.mjs"
+      }
+    },
+    {
+      "id": "noyaml",
+      "status": "checked",
+      "kind": "fact",
+      "claim": ".ai-sdlc/executive-escalation.yaml does not exist.",
+      "source": {
+        "command": "test -e .ai-sdlc/executive-escalation.yaml && echo present || echo absent",
+        "output": "absent",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "log",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Budget overrides are logged as budget-override in hold-events.jsonl.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1538,
+        "quote": "logged as `budget-override` in `hold-events.jsonl`"
+      }
+    },
+    {
+      "id": "party",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "An agent session with the planner role may run the override.",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1481,
+        "quote": "if (who && who.role !== 'planner') {"
+      }
+    },
+    {
+      "id": "a-weak",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The override is weaker governance than the two-approver design, but that design cannot fire, so dropping it loses no working control; a team with two budget authorities gets no built-in two-person approval.",
+      "restsOn": [
+        "burst",
+        "trigger",
+        "range",
+        "override",
+        "party"
+      ],
+      "falsifiedBy": "A working two-approver budget control is found on main, or an adopter needs one."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Overrides could become routine and the log would show it.",
+      "restsOn": [
+        "log"
+      ],
+      "falsifiedBy": "Overrides happen without a budget-override line."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a): the recommended option keeps the current spending control and loosens nothing.",
+      "restsOn": [
+        "burst",
+        "override"
+      ],
+      "falsifiedBy": "The recommended option is shown to loosen a spending control."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "No current adopter has separate product and budget approvers.",
+      "restsOn": [
+        "nocode"
+      ],
+      "falsifiedBy": "One adopter names two such people."
+    }
+  ],
+  "draft": "RFC-0032 (cost-governance seam) OQ-10.1: when the product owner and the operator disagree about spending over budget, who decides, and how does the framework reach that person?\n1. Requirement. Set by Alexander Kline in RFC-0032 (Draft, 2026-05-04). It supports a \"burst request\": important work asks for more than its budget, two people approve, and an executive breaks a tie. The need for an override still holds, but for subscription-quota holds another mechanism now meets it. Deleting the question loses nothing that runs today.\n2. Problem. Should the framework store an executive contact for tie-breaks, or drop the burst mechanism that needs one? The axes are control over spending against machinery nobody uses.\n3. Evidence.\n(1) No code implements burst requests: `git grep -lE 'BurstSpend|burst-grant|ER_cost_effort|executive-escalation'` finds only files in spec/rfcs/.\n(2) As written, a request can never fire. RFC-0032 line 102 bounds the cost modifier: \"`[0.5, 1.0]` range\". Line 191 requires \"`ER_cost_effort(w, s) < 0.5`\".\n(3) The quota ledger that approval would top up was deleted: RFC-0062 line 426, \"SubscriptionLedger, `runWorkerPool` and `evaluateSchedule` deleted (OQ-1, DEC-0385)\".\n(4) The budget pacer now holds new work when usage runs ahead of its line. docs/operations/cli-hierarchy.md line 1538: \"The planner or operator overrides with `cli-hierarchy resume --budget`\".\n(5) RFC-0029 line 135 leaves the executive role open: \"Specifying the executive layer fully (who occupies it, cadence, decision format) is deferred.\"\n4. Options.\na. Drop the burst mechanism and its executive contact; the pacer override stays the way past a budget hold, and the operator is the final word.\nb. Keep it, and make the executive a configured contact (the RFC's position: email, Slack channel, time limit).\nc. Keep it, but send ties to the operator as an ordinary escalated decision record, with no new configuration.\nReject all if a paying team has separate product and budget holders today; then the mechanism needs a redesign, not a contact field.\n5. Recommendation: a. Cost: a team with two budget authorities gets no built-in two-person approval. Strongest counter-argument: the pacer override needs one party, which can be an agent session, so it is weaker governance than the RFC wanted. It survives because the RFC's version cannot fire, and tightening who may override the pacer is a smaller, separate question. Trace: pacer and override exist (pipeline-cli/src/hierarchy/budget.ts); escalation exists (`cli-decisions escalate`); `.ai-sdlc/executive-escalation.yaml` does not exist. Silent failure: overrides become routine; `budget-override` lines in the board's hold-events.jsonl show it.\n6. Domain review. Product (Alexander Kline, author). Class: a, because dropping an unbuilt mechanism loosens no control; adding a way to spend past the budget would be class c.\nWeakest assumption: no current adopter has separate product and budget approvers. Falsified by one adopter naming two such people.\n"
+}

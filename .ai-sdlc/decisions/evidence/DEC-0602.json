@@ -1,0 +1,405 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-8",
+  "draftSha256": "ee6ae18789e423c2ace13cb84171cfc2865ecfdf09d4df94ea844b29479571da",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:59Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-pa",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 45,
+        "quote": "| Alexander Kline | Head of Product Strategy / Product Authority"
+      }
+    },
+    {
+      "id": "f-ea",
+      "kind": "fact",
+      "claim": "Dominique Legault is the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 44,
+        "quote": "| Dominique Legault | CTO / Engineering Authority"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-field",
+      "kind": "fact",
+      "claim": "RFC-0029 asks for the signal in driftSource.expressionDrift.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "line": 205,
+        "quote": "drift signal should flow into the SoulDriftDetected event's `driftSource.expressionDrift` field"
+      }
+    },
+    {
+      "id": "f-29d",
+      "kind": "fact",
+      "claim": "RFC-0029 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-par",
+      "kind": "fact",
+      "claim": "Product requires no parallel scoring path.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 59,
+        "quote": "not a parallel scoring path"
+      }
+    },
+    {
+      "id": "f-n3",
+      "kind": "fact",
+      "claim": "Default consecutive windows is 3.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/drift-monitor.ts",
+        "line": 27,
+        "quote": "export const DEFAULT_CONSECUTIVE_WINDOWS = 3;"
+      }
+    },
+    {
+      "id": "f-d30",
+      "kind": "fact",
+      "claim": "Default window is 30 days.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/drift-monitor.ts",
+        "line": 28,
+        "quote": "export const DEFAULT_WINDOW_DAYS = 30;"
+      }
+    },
+    {
+      "id": "f-iface",
+      "kind": "fact",
+      "claim": "SoulDriftDetectedEvent has a dimension.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/drift-monitor.ts",
+        "line": 49,
+        "quote": "export interface SoulDriftDetectedEvent {"
+      }
+    },
+    {
+      "id": "f-nosoul",
+      "kind": "fact",
+      "claim": "The event has driftSource and no soul id.",
+      "status": "checked",
+      "source": {
+        "command": "sed -n '/export interface SoulDriftDetectedEvent/,/^}/p' orchestrator/src/sa-scoring/drift-monitor.ts",
+        "output": "export interface SoulDriftDetectedEvent {\n  type: 'SoulDriftDetected';\n  dimension: SaDimension;\n  rollingMean: number;\n  rollingStdDev: number;\n  sprintsInViolation: number;\n  trend: DriftTrend;\n  driftSource: {\n    deterministicFlags: number;\n    structuralScoreMean: number;\n    llmScoreMean: number;\n    note: string;\n  };\n  notifiedPrincipals: string[];\n  triggeredAt: string;\n}",
+        "ranAt": "2026-12-23T17:16:58Z"
+      }
+    },
+    {
+      "id": "f-allv",
+      "kind": "fact",
+      "claim": "It fires only when all windows violate.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/drift-monitor.ts",
+        "line": 233,
+        "quote": "if (!allViolate) return undefined;"
+      }
+    },
+    {
+      "id": "f-low",
+      "kind": "fact",
+      "claim": "Per-soul samples are in [0,1], lower meaning more drift.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 233,
+        "quote": "/** Coherence metric in [0, 1]; lower = more drift. */"
+      }
+    },
+    {
+      "id": "f-eval",
+      "kind": "fact",
+      "claim": "evaluateStatisticalDrift takes dated samples.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 303,
+        "quote": "export function evaluateStatisticalDrift("
+      }
+    },
+    {
+      "id": "f-cal",
+      "kind": "fact",
+      "claim": "It reports calibrating until the baseline window is filled.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 323,
+        "quote": "if (spanDays < BASELINE_WINDOW_DAYS) {"
+      }
+    },
+    {
+      "id": "f-30",
+      "kind": "fact",
+      "claim": "The baseline window is 30 days.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc 'BASELINE_WINDOW_DAYS =' orchestrator/src",
+        "output": "orchestrator/src/substrate/drift-composition.ts:88:export const BASELINE_WINDOW_DAYS = 30;\norchestrator/src/substrate/drift-composition.test.ts:113:  it('cold-start window boundary uses BASELINE_WINDOW_DAYS = 30', () => {",
+        "ranAt": "2026-12-23T17:16:58Z"
+      }
+    },
+    {
+      "id": "f-std",
+      "kind": "fact",
+      "claim": "Std dev ceiling is 0.15.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 84,
+        "quote": "export const STDDEV_CEILING = 0.15;"
+      }
+    },
+    {
+      "id": "f-sus",
+      "kind": "fact",
+      "claim": "The condition must hold for 3 sprints.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 85,
+        "quote": "export const SUSTAINED_SPRINTS = 3;"
+      }
+    },
+    {
+      "id": "f-opt1",
+      "kind": "fact",
+      "claim": "Existing option: confirm-as-evolution.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 156,
+        "quote": "id: 'confirm-as-evolution',"
+      }
+    },
+    {
+      "id": "f-opt2",
+      "kind": "fact",
+      "claim": "Existing option: confirm-as-violation.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 162,
+        "quote": "id: 'confirm-as-violation',"
+      }
+    },
+    {
+      "id": "f-opt3",
+      "kind": "fact",
+      "claim": "Existing option: defer.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/substrate/drift-composition.ts",
+        "line": 168,
+        "quote": "id: 'defer',"
+      }
+    },
+    {
+      "id": "f-nocaller",
+      "kind": "fact",
+      "claim": "Neither evaluator has a production caller: only definitions, an index export and tests in source.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc 'evaluateStatisticalDrift\\|detectSoulDrift' orchestrator/src pipeline-cli/src reference/src dogfood/src | grep -v '\\.test\\.'",
+        "output": "orchestrator/src/sa-scoring/drift-monitor.ts:190:export function detectSoulDrift(\norchestrator/src/substrate/drift-composition.ts:22: *    drift. {@link evaluateStatisticalDrift} computes the signal;\norchestrator/src/substrate/drift-composition.ts:303:export function evaluateStatisticalDrift(\norchestrator/src/index.ts:432:  detectSoulDrift,",
+        "ranAt": "2026-12-23T17:16:59Z"
+      }
+    },
+    {
+      "id": "f-zero",
+      "kind": "fact",
+      "claim": "Admission sets the entropy tax to 0.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 363,
+        "quote": "entropyTax: 0,"
+      }
+    },
+    {
+      "id": "f-push",
+      "kind": "fact",
+      "claim": "Product's push-back asks for an answer that proposes a vertex revision on design-coherence findings.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 53,
+        "quote": "Add a Decision answer on `design-coherence-*` findings that proposes a vertex revision"
+      }
+    },
+    {
+      "id": "f-snap",
+      "kind": "fact",
+      "claim": "Snapshots are written on default-branch runs.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 490,
+        "quote": "The rule writes a `DesignCoherenceSnapshot` per soul on every default-branch run."
+      }
+    },
+    {
+      "id": "f-ign",
+      "kind": "fact",
+      "claim": "state.db is git-ignored.",
+      "status": "checked",
+      "source": {
+        "file": ".gitignore",
+        "line": 53,
+        "quote": ".ai-sdlc/state.db"
+      }
+    },
+    {
+      "id": "f-noconsumer",
+      "kind": "fact",
+      "claim": "No code or schema reads or writes driftSource.expressionDrift.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -l expressionDrift -- . ':!.ai-sdlc'",
+        "output": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "ranAt": "2026-12-23T17:16:59Z"
+      }
+    },
+    {
+      "id": "f-lean",
+      "kind": "fact",
+      "claim": "OQ-8 needs Engineering and Product input.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 630,
+        "quote": "Needs Engineering and Product Authority input."
+      }
+    },
+    {
+      "id": "d-eval",
+      "kind": "dependency",
+      "claim": "evaluateStatisticalDrift exists.",
+      "status": "checked",
+      "what": "per-soul statistical evaluator",
+      "exists": {
+        "path": "orchestrator/src/substrate/drift-composition.ts"
+      }
+    },
+    {
+      "id": "d-adm",
+      "kind": "dependency",
+      "claim": "The admission composite exists.",
+      "status": "checked",
+      "what": "admission composite",
+      "exists": {
+        "path": "orchestrator/src/admission-composite.ts"
+      }
+    },
+    {
+      "id": "a-store",
+      "kind": "assumption",
+      "claim": "state.db is the likely snapshot store, and how a CI result reaches the scorer is undefined.",
+      "status": "checked",
+      "restsOn": [
+        "f-snap",
+        "f-ign"
+      ],
+      "falsifiedBy": "an RFC or code defining the transport"
+    },
+    {
+      "id": "a-late",
+      "kind": "assumption",
+      "claim": "Option a would arrive only after about 90 days of violation and cannot name the soul.",
+      "status": "checked",
+      "restsOn": [
+        "f-n3",
+        "f-d30",
+        "f-nosoul"
+      ],
+      "falsifiedBy": "non-default window settings or a soul id added to the event"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "A scorer finding no snapshot would treat it as no penalty; logging snapshot age would show it.",
+      "status": "checked",
+      "restsOn": [
+        "f-snap",
+        "f-ign"
+      ],
+      "falsifiedBy": "the scorer failing on a missing snapshot"
+    },
+    {
+      "id": "a-jump",
+      "kind": "assumption",
+      "claim": "A large improvement could raise the standard deviation and be flagged; test before enabling alerts.",
+      "status": "checked",
+      "restsOn": [
+        "f-std",
+        "f-sus"
+      ],
+      "falsifiedBy": "a test showing an improving series is not flagged"
+    },
+    {
+      "id": "a-care",
+      "kind": "assumption",
+      "claim": "Product cares about the signal, not the field name.",
+      "status": "checked",
+      "restsOn": [
+        "f-field",
+        "f-noconsumer"
+      ],
+      "falsifiedBy": "a Product consumer already reading driftSource.expressionDrift"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "It fixes an interface between RFC-0027, RFC-0028 and RFC-0029, so class b.",
+      "status": "checked",
+      "restsOn": [
+        "f-field",
+        "f-eval"
+      ],
+      "falsifiedBy": "the choice being internal to one module"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-8: how does a product's design coherence score reach the priority formula?\n1. Requirement. Product asked for it: the signal \"should flow into the SoulDriftDetected event's `driftSource.expressionDrift` field\" (spec/rfcs/RFC-0029-product-pillar-architectural-vision.md:205, a Draft). Product's later condition is broader: no \"parallel scoring path\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:59).\n2. Problem. The existing event is per scoring dimension; the new score is per soul. The axes are fit, amount of new machinery, and one definition of drift.\n3. Evidence.\n1) `SoulDriftDetectedEvent` has `dimension` and `driftSource` but no soul id, and fires by default only after three consecutive 30-day windows in violation (orchestrator/src/sa-scoring/drift-monitor.ts:27, :28 and :49).\n2) A per-soul evaluator already exists: `evaluateStatisticalDrift` takes dated samples in [0, 1] where \"lower = more drift\", and reports `calibrating` for the first 30 days (orchestrator/src/substrate/drift-composition.ts:233 and :303).\n3) Neither has a production caller here: grep finds only their definitions, exports and tests.\n4) Admission sets the entropy tax to 0 (orchestrator/src/admission-composite.ts), so no route affects admission today.\n4. Options.\na. Add `expressionDrift` to the existing event.\nb. Feed coherence into the existing per-soul evaluator and store the snapshot for the formula to read.\nc. A new snapshot plus a new event with its own thresholds.\nd. No route yet: report only until Product's 90-day shadow ends.\nReject all if the entropy tax stays switched off in admission for good.\n5. Recommendation: b, with alerts only after the shadow period. It reuses calibration and the three existing answers (evolution, violation, defer); \"confirm-as-evolution\" also partly meets Product's healthy-drift push-back. Cost: Product does not get the field it named. Strongest counter-argument: a is what Product asked for and is a small change. It survives because that event cannot say which soul drifted, and it would arrive after roughly 90 days of violation.\nTrace: `evaluateStatisticalDrift` (exists, unused); snapshot store (does not exist). The likely store, `.ai-sdlc/state.db`, is git-ignored and local, while the RFC writes snapshots in default-branch runs, so how a CI result reaches the scorer is undefined and must be specified first. The entropy-tax input (does not exist). Silent failure: the scorer finds no snapshot, treats it as \"no penalty\", and nobody notices; it should log the snapshot's age. Also, the evaluator treats a standard deviation above 0.15, held for three sprints, as drift, so a large improvement could be flagged; test that before enabling alerts.\n6. Domain review. Product Authority (Alexander Kline) must accept b in place of the field. Engineering Authority (Dominique Legault) owns the store. The Design Authority (Morgan Hirtle) reviews what the score claims. Class: b, since it fixes an interface between RFC-0027, RFC-0028 and RFC-0029.\nWeakest assumption: Product cares about the signal, not the field name. Falsified if a Product consumer already reads `driftSource.expressionDrift`; none exists in this repo.\n"
+}

@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0044#OQ-3",
+  "draftSha256": "fc8ee732c630a2ea4654df445265451c7ff66c1acf7b24be68bcda7eb5a1d515",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:08:56Z",
+  "entries": [
+    {
+      "id": "f-ask",
+      "kind": "fact",
+      "claim": "The RFC asks whether a concurrencyStrategy setting with gate, head-lock or detach should be defined.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 256,
+        "quote": "worktree.concurrencyStrategy: 'gate' | 'head-lock' | 'detach'"
+      }
+    },
+    {
+      "id": "f-onlyrfc",
+      "kind": "fact",
+      "claim": "`concurrencyStrategy` appears only in the RFC.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -l concurrencyStrategy",
+        "output": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "ranAt": "2026-12-23T17:08:56Z"
+      }
+    },
+    {
+      "id": "f-scope",
+      "kind": "fact",
+      "claim": "The RFC leaves both alternatives out of scope.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 239,
+        "quote": "They are out of scope for this RFC"
+      }
+    },
+    {
+      "id": "f-mutex",
+      "kind": "fact",
+      "claim": "A worktree-creation lock was made to stop races on .git/config.lock.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/runtime/worktree-mutex.ts",
+        "line": 7,
+        "quote": "`git branch -D` calls race on `.git/config.lock`"
+      }
+    },
+    {
+      "id": "f-loop",
+      "kind": "fact",
+      "claim": "The autonomous loop injects the lock options.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/orchestrator/loop.ts",
+        "line": 3179,
+        "quote": "mutexOpts: { workDir: config.workDir },"
+      }
+    },
+    {
+      "id": "f-manual",
+      "kind": "fact",
+      "claim": "Hand-started /ai-sdlc execute runs apply no lock.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/03-setup-worktree.ts",
+        "line": 94,
+        "quote": "compatible with the manual `/ai-sdlc execute` path"
+      }
+    },
+    {
+      "id": "f-detach",
+      "kind": "fact",
+      "claim": "The RFC says detached commits would unambiguously fail (line 115).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 115,
+        "quote": "Subsequent commits unambiguously fail"
+      }
+    },
+    {
+      "id": "f-git1",
+      "kind": "fact",
+      "claim": "Git allows normal operations, including commits, on a detached HEAD.",
+      "status": "checked",
+      "source": {
+        "url": "https://git-scm.com/docs/git-checkout",
+        "readAt": "2026-12-23T17:08:56Z",
+        "quote": "In fact, we can perform all the normal Git operations"
+      }
+    },
+    {
+      "id": "f-git2",
+      "kind": "fact",
+      "claim": "Such commits are later garbage collected unless a reference is created.",
+      "status": "checked",
+      "source": {
+        "url": "https://git-scm.com/docs/git-checkout",
+        "readAt": "2026-12-23T17:08:56Z",
+        "quote": "deleted by the routine Git garbage collection process, unless we create a reference before that happens"
+      }
+    },
+    {
+      "id": "f-main",
+      "kind": "fact",
+      "claim": "The parent must stay on main.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 69,
+        "quote": "The parent MUST stay on `main`"
+      }
+    },
+    {
+      "id": "f-style",
+      "kind": "fact",
+      "claim": "House style forbids premature abstractions.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 43,
+        "quote": "No premature abstractions"
+      }
+    },
+    {
+      "id": "f-nolock",
+      "kind": "fact",
+      "claim": "No parent-branch lock or parent-detach step exists (the --detach hits add or check out other worktrees).",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nE \"'--detach'|HEAD\\.lock|flock\" -- pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks ':!*test*' | cut -c1-160",
+        "output": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js:347:  'flock',\npipeline-cli/src/cli/file.ts:352:  if (detached) git(deps, p.repo, 'worktree', 'add', '--detach', wt, base);\npipeline-cli/src/cli/file.ts:601:  const add = deps.exec('git', ['worktree', 'add', '--detach', wt, 'origin/main'], repo);\npipeline-cli/src/usage/replay-git.ts:400:      const r = await git(['checkout', '--quiet', '--force', '--detach', sha], path);",
+        "ranAt": "2026-12-23T17:08:56Z"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Alexander Kline is the RFC author.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "d-mutex",
+      "kind": "dependency",
+      "claim": "The worktree lock exists.",
+      "status": "checked",
+      "what": "worktree mutex",
+      "exists": {
+        "path": "pipeline-cli/src/runtime/worktree-mutex.ts"
+      }
+    },
+    {
+      "id": "a-one",
+      "kind": "assumption",
+      "claim": "No adopter needs two methods side by side.",
+      "status": "checked",
+      "restsOn": [
+        "f-onlyrfc"
+      ],
+      "falsifiedBy": "an adopter request naming a case that needs both"
+    },
+    {
+      "id": "a-nomig",
+      "kind": "assumption",
+      "claim": "With no setting shipped there is nothing to migrate today.",
+      "status": "checked",
+      "restsOn": [
+        "f-onlyrfc"
+      ],
+      "falsifiedBy": "a released version that reads worktree.concurrencyCap"
+    }
+  ],
+  "draft": "RFC-0044 (stop parallel agents from committing to each other's branches) OQ-3: should we add a setting now for choosing between three protection methods, when at most one would exist?\n1. Requirement. The RFC's author asked whether a `worktree.concurrencyStrategy` setting (`gate`, `head-lock` or `detach`) would ease a later switch. Nothing depends on it today. Without it, a later RFC can add a setting when a second method exists.\n2. Problem. Reserve the names now, or wait until there is something to choose. The axes are ease of a later change and promising adopters settings that do nothing.\n3. Evidence.\n(1) `concurrencyStrategy` appears only in the RFC (command: `git grep concurrencyStrategy`).\n(2) The RFC leaves both alternatives \"out of scope for this RFC\" (spec/rfcs/RFC-0044-worktree-head-parent-serialization.md:239).\n(3) Part of `head-lock` shipped in another form: a lock around worktree creation, made to stop races on `.git/config.lock` (pipeline-cli/src/runtime/worktree-mutex.ts:5-8). The autonomous loop uses it; hand-started runs do not (pipeline-cli/src/steps/03-setup-worktree.ts:93-95).\n(4) `detach` rests on a mistake. The RFC says commits would \"unambiguously fail\" (line 115). Git says otherwise: \"we can perform all the normal Git operations\", and such commits are later \"deleted by the routine Git garbage collection process\" unless given a name (https://git-scm.com/docs/git-checkout, DETACHED HEAD).\n(5) `detach` also breaks the project rule \"The parent MUST stay on `main`\" (CLAUDE.md, Pattern C).\n(6) House style: \"No premature abstractions\" (CLAUDE.md, Code Style).\n4. Options.\na. Add no setting.\nb. Add the three-value setting now, with only `gate` working.\nc. Add no setting, but write down what any replacement must guarantee: a commit lands on its own task's branch or fails with an error.\nd. Drop `detach` and reserve only `gate` and `head-lock`.\nReject all if the harness already guarantees isolation; then no strategy is ours to choose.\n5. Recommendation: a. It costs a small config change later if a second method ships. The strongest case against it: adding a setting after adopters use `concurrencyCap` could mean a migration. It survives because no such setting ships today, so there is nothing to migrate.\nTrace: the lock exists at the path above; the setting, a parent-branch lock and a step that detaches the parent do not exist. Silent failure: someone later builds `detach` from the RFC text and commits are quietly lost; a correction note in the RFC would prevent that.\n6. Domain review. None beyond the RFC author, Alexander Kline. Class: a. Nothing ships and it is easy to reverse.\nWeakest assumption: no adopter needs two methods side by side. Falsified by an adopter request naming a case that needs both.\n"
+}

@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0032#OQ-10.3",
+  "draftSha256": "4f56f5a57d68360571251c20204d42c955df222d20b44cab9a1fa0fccb377029",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "pos",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position is no auto-approval, including at 0.95 or more.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 263,
+        "quote": "Should very-high-composite-score requests (e.g., ≥ 0.95)"
+      }
+    },
+    {
+      "id": "posno",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC position is NO.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 263,
+        "quote": "**Position**: NO. Cost decisions require human judgment"
+      }
+    },
+    {
+      "id": "noburst",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "BurstSpend appears only in spec/rfcs/ files; no code implements it.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "cg",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The cost plugin require-approval path only logs that approval is required.",
+      "source": {
+        "file": "orchestrator/src/cost-governance.ts",
+        "line": 72,
+        "quote": "this.log.info("
+      }
+    },
+    {
+      "id": "cg2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The cost plugin message is \"Approval required\".",
+      "source": {
+        "file": "orchestrator/src/cost-governance.ts",
+        "line": 73,
+        "quote": "Approval required."
+      }
+    },
+    {
+      "id": "flag",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The score-override flag bypasses scoring.",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 212,
+        "quote": "if (priorityInput.override) {"
+      }
+    },
+    {
+      "id": "inf",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The override path sets the composite to Infinity, above any threshold.",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 214,
+        "quote": "composite: Infinity"
+      }
+    },
+    {
+      "id": "lift",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pacer lifts its own hold only when no window is above its line by more than its margin.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 9,
+        "quote": "no window is above its line by more than its margin"
+      }
+    },
+    {
+      "id": "override",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The planner or operator overrides a budget hold with cli-hierarchy resume --budget.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1538,
+        "quote": "The planner or operator overrides with `cli-hierarchy resume --budget`"
+      }
+    },
+    {
+      "id": "decbody",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0520 body says it is class (c) and loosens the spending control; the operator answered it.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0520 | grep -oE 'answer: +a by operator|Class \\(c\\): this loosens the operator.s spending control\\.' | sort -u",
+        "output": "Class (c): this loosens the operator's spending control.\nanswer:      a by operator",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "aws",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AWS Budgets actions can run automatically or after manual approval (live documentation).",
+      "source": {
+        "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "configure a budget action to run either automatically or after your manual approval"
+      }
+    },
+    {
+      "id": "awsact",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The listed AWS actions restrict spending, such as applying an IAM or service control policy.",
+      "source": {
+        "url": "https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "Your available actions include applying an IAM policy or a service control policy (SCP)."
+      }
+    },
+    {
+      "id": "planner",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The planner role, an agent session, may run resume.",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1481,
+        "quote": "if (who && who.role !== 'planner') {"
+      }
+    },
+    {
+      "id": "by",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A caller outside the roster is logged as unresolved.",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1487,
+        "quote": "const by = who?.name ?? 'unresolved';"
+      }
+    },
+    {
+      "id": "fn",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "overrideBudget records and logs the override.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 368,
+        "quote": "export function overrideBudget("
+      }
+    },
+    {
+      "id": "logline",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The override appends a budget-override event.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 382,
+        "quote": "appendHoldEvent(boardDir, { event: 'budget-override', ...doc });"
+      }
+    },
+    {
+      "id": "dpacer",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The override and its log exist, so no new code is needed for option a.",
+      "what": "budget override",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Never auto-approving makes urgent work wait; a named logged act can be reviewed where a silent threshold cannot.",
+      "restsOn": [
+        "override",
+        "logline",
+        "planner"
+      ],
+      "falsifiedBy": "Urgent work is shown not to wait, or overrides are not logged."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "An agent overriding out of habit would show in the log entries.",
+      "restsOn": [
+        "by",
+        "logline"
+      ],
+      "falsifiedBy": "Overrides leave no log line."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a): the recommended option keeps the current spending control and loosens nothing.",
+      "restsOn": [
+        "override",
+        "decbody"
+      ],
+      "falsifiedBy": "The recommended option is shown to loosen a spending control."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Waiting for an override rarely harms urgent work.",
+      "restsOn": [
+        "override"
+      ],
+      "falsifiedBy": "A missed deadline is traced to a budget hold."
+    }
+  ],
+  "draft": "RFC-0032 (cost-governance seam) OQ-10.3: should very high-scoring work be allowed over budget automatically, with no person approving?\n1. Requirement. Set by Alexander Kline in RFC-0032 (Draft, 2026-05-04), whose position is no. The principle still matters, because an override of the budget exists today. The specific question, a score of 0.95 or more, has no mechanism to attach to. Deleting it leaves today's rule: someone must run the override.\n2. Problem. Can a priority score alone authorize extra spending? The axes are speed for urgent work against control over money.\n3. Evidence.\n(1) No burst request or burst approval step exists in code (`git grep BurstSpend` finds only files in spec/rfcs/). The orchestrator's cost plugin has a `require-approval` action, but it only logs \"Approval required\" (orchestrator/src/cost-governance.ts).\n(2) A score is not proof of value. An override flag on a work item bypasses scoring entirely: orchestrator/src/admission-composite.ts, override path, sets \"composite: Infinity\". Any score threshold would pass it.\n(3) Today's pacer lifts its own hold only when usage is back within its margin; going over needs `cli-hierarchy resume --budget` (docs/operations/cli-hierarchy.md line 1538).\n(4) Loosening the pacer has been treated as the operator's decision: DEC-0520, which the operator answered, says \"Class (c): this loosens the operator's spending control.\"\n(5) AWS Budgets offers both modes for its budget actions: \"configure a budget action to run either automatically or after your manual approval\" (https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-controls.html, live documentation, read 2026-12-23). The actions it lists there restrict spending, such as applying an access policy.\n4. Options.\na. Never: no score, however high, authorizes spending over budget.\nb. Auto-approve at 0.95 or above.\nc. Auto-approve small overruns only, up to a fixed amount per week.\nd. Say nothing, because the mechanism is not being built.\nReject all if budgets should be advisory only; then nothing needs approval.\n5. Recommendation: a, kept as a one-line rule for the pacer even if the rest of RFC-0032 is dropped. Cost: urgent work waits for an override. Strongest counter-argument: the override can be run by the planner, an agent, so \"a person approves\" is already not strictly true. It survives because a named, logged act can be reviewed and a silent threshold cannot. Trace: override and its log exist (budget.ts line 368, hold-events.jsonl); no new code is needed. Silent failure: an agent overrides out of habit; log entries by `ai-sdlc-planner`, or `unresolved` for a caller outside the session roster, show it.\n6. Domain review. Product (Alexander Kline, author). Class: a, because never approving automatically keeps the current control; any automatic approval would be class c.\nWeakest assumption: waiting for an override rarely harms urgent work. Falsified by a missed deadline traced to a budget hold.\n"
+}

@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-5",
+  "draftSha256": "69ee7bbbaac8604038634f14754e35d356dffdc5bb152c77faae616fd5d604f7",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:35Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-5 asks whether an exploration can spawn child explorations.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 321,
+        "quote": "**OQ-5 — Exploration of explorations:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes yes with parentExploration, parent budget not extending to children.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 321,
+        "quote": "with `parentExploration: AISDLC-X` field; parent's budget does NOT auto-extend"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1050 followed from the AISDLC-1033 spike.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1050 - hierarchy spike matches the inner message text and reruns the protocol.md",
+        "line": 36,
+        "quote": "(AISDLC-1033)"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1051 followed from the live run after the envelope fix (PR #1944).",
+      "source": {
+        "file": "backlog/completed/AISDLC-1051 - hierarchy spike returns the consumed string shape and strips the escaped wrapper.md",
+        "line": 43,
+        "quote": "envelope fix (PR #1944)"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "All three merged on 2026-10-22, between 20:07 and 22:05.",
+      "source": {
+        "command": "for c in 1ace88144 0a4b417b3 29f5776dd 074da2981; do git log -1 --date=iso --format='%h %ad %s' $c; done",
+        "output": "1ace88144 2026-10-22 20:07:02 -0700 feat: add RFC-0058 phase 0 hierarchy spike mod behind env guard (AISDLC-1033) (#1913)\n0a4b417b3 2026-10-22 21:15:27 -0700 fix: hierarchy spike matches inner envelope text and namespaced ping (AISDLC-1050) (#1944)\n29f5776dd 2026-10-22 22:05:51 -0700 fix: return string consumed and strip escaped wrapper in hierarchy spike (AISDLC-1051) (#1946)\n074da2981 2026-10-23 00:15:30 -0700 feat: hierarchy hooks module executor role, executor-start loses --wait and token (AISDLC-1034) (#1947)",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A parent field exists.",
+      "source": {
+        "file": "pipeline-cli/src/backlog/index.ts",
+        "line": 57,
+        "quote": "parent_task_id?: string;"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "108 completed task files carry a parent field.",
+      "source": {
+        "command": "grep -lE \"^(parent_task_id|parentTaskId):\" backlog/completed/*.md | wc -l",
+        "output": "108",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A review, audit or read-only task with follow-up work stops until the operator authorizes it.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 47,
+        "quote": "presents the recommendation and STOPS until the operator authorizes filing tasks"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A decision on main covering the filing overrides the wait.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 47,
+        "quote": "A decision record on `main` covering the filing overrides the wait"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No open task carries a budget field.",
+      "source": {
+        "command": "echo \"task files with a budget field: $(grep -lE '^budget:' backlog/tasks/*.md backlog/completed/*.md | wc -l | tr -d ' ')\"",
+        "output": "task files with a budget field: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "parentExploration does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'parentExploration' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "cli-usage by-task exists.",
+      "what": "usage report",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-usage.mjs"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-usage by-task lists one row per task with no chain total.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs by-task 2>/dev/null | sed -n '/^task /p'",
+        "output": "task           calls   work_calls  work_usd   polling_calls  polling_usd",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Using the existing parent field needs no code and deletion leaves parent and dependency links; class a.",
+      "restsOn": [
+        "f4",
+        "f9",
+        "f16"
+      ],
+      "falsifiedBy": "the existing field is rejected by a gate for a sub-question"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Research uncovers second questions, and approval between steps would slow it; recommendation b survives because the three linked tasks merged in one evening.",
+      "restsOn": [
+        "f8",
+        "f11"
+      ],
+      "falsifiedBy": "a research chain stalls waiting for approval"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Chains stay short enough that nobody needs a total cost per chain.",
+      "restsOn": [
+        "f15"
+      ],
+      "falsifiedBy": "a chain whose combined cost surprises the operator"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-5: can one piece of research start another?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:321). The need is real: research often uncovers a second question. The special parent field and budget rule were never built. If deleted, the ordinary parent and dependency links remain.\n\n2. Problem. How should a sub-question be recorded, and who approves the extra effort? The trade-off is following the trail freely versus research that keeps multiplying.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) A chain has already happened with ordinary tasks. The spike AISDLC-1033 led to AISDLC-1050 and AISDLC-1051, all three merged on 2026-10-22 (commits 1ace88144, 0a4b417b3, 29f5776dd).\n(3) A parent field exists (`parent_task_id`, pipeline-cli/src/backlog/index.ts:57), and 108 completed task files carry one.\n(4) Growth is partly controlled. A review, audit or read-only task that finds more work \"presents the recommendation and STOPS until the operator authorizes filing tasks, extra PRs or dispatch\", unless a decision on main covers the filing (CLAUDE.md:47).\n(5) No research task has a budget field, so there is no budget to pass on or withhold.\n\n4. Options.\na. Yes, with a new `parentExploration` field and no budget passed down (the RFC's proposal).\nb. Yes, as an ordinary task using the existing parent field.\nc. No: a sub-question waits until the first piece of research closes.\nd. Yes, but at most one level deep.\nAll would be rejected if sub-questions should stay inside the original task as extra notes, with no new task at all.\n\n5. Recommendation: b. It needs no code. The cost is that each sub-question goes through the normal readiness check, and also needs operator approval when a read-only task raises it. The strongest case against it is that approval between steps slows research, where momentum matters. It survives because the three linked tasks above all merged within one evening.\nTrace: parent task field (exists), the stop-and-ask rule (exists, CLAUDE.md:47). `parentExploration` does not exist.\nSilent failure: a chain keeps growing and nobody adds up its cost. `cli-usage by-task` lists each task separately and would not total the chain.\n\n6. Domain review. None.\nClass: a. It uses existing fields and rules.\n\nWeakest assumption: chains stay short enough that nobody needs a total cost per chain. It is falsified by a chain of research tasks whose combined cost surprises the operator.\n"
+}

@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0070#OQ-1",
+  "draftSha256": "09a019cae2b79c9f87c2f81f4fd9e142c13bdcc256c5dd7ea07df4df6a8d2320",
+  "researchedBy": "general-purpose checker subagent (claude-sonnet-5-6), not the author",
+  "researchedAt": "2026-12-23T17:15:52Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The operator direction of 2026-12-15: one single source of truth for every fact.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 87,
+        "quote": "1. A single source of truth for every fact"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The store holds business processes, products and systems.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 89,
+        "quote": "3. The knowledge store is the business's domain ontology"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Framework decisions live in the decision catalog.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 121,
+        "quote": "| Decisions | the decision catalog"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "486 of 496 tracked entries have source .ai-sdlc/_decisions.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rh '^source:' .ai-sdlc/knowledge | sort | uniq -c",
+        "output": "486 source: .ai-sdlc/_decisions\n  10 source: CLAUDE.md",
+        "ranAt": "2026-12-23T17:15:52Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "41 answered decisions have no entry and DEC-0091 is superseded in the catalog but not in the store.",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"import('./pipeline-cli/dist/decisions/projection.js').then(m=>{const fs=require('fs');const dir='.ai-sdlc/knowledge/decisions/';let miss=0;const live=[];for(const d of m.projectAll({workDir:process.cwd()}).decisions.values()){const f=dir+d.metadata.id.toLowerCase()+'.md';const l=d.status.lifecycle;if(l==='answered'&&!fs.existsSync(f))miss++;if(l==='superseded'&&fs.existsSync(f)&&!/^status: superseded/m.test(fs.readFileSync(f,'utf8')))live.push(d.metadata.id)}console.log('answered without entry',miss,'superseded but live',live.join(','))})\"",
+        "output": "answered without entry 41 superseded but live DEC-0091",
+        "ranAt": "2026-12-23T17:15:52Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "DEC-0473: the vocabulary grows at run time.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0473"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "DEC-0474 allows automatic creation of a proposed type.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0474"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "A run-time route adds an entry type.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/knowledge-store.md",
+        "line": 65,
+        "quote": "cli-context vocab add-type <name>"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The decision importer writes type decision.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/import-decisions.ts",
+        "line": 68,
+        "quote": "type: 'decision',"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Ingest sources write type decision.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-sources.ts",
+        "line": 113,
+        "quote": "type: 'decision',"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Ingest sources write type decision a second time.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ingest-sources.ts",
+        "line": 151,
+        "quote": "type: 'decision',"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0070 says the arcana store's decisions trunk has 3 entries from a wiki page.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 199,
+        "quote": "its `decisions` trunk (3 entries from a"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0070 says that store was seeded by move-to-store, which moved rather than copied.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 199,
+        "quote": "moved rather than copied, so it is the intended shape"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "RFC-0070 proposes dropping both the decisions trunk and the decision type from the default.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 137,
+        "quote": "proposal path of AISDLC-1539 under DEC-0474. The `decisions` trunk and the `decision` type leave"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "An entry using an undeclared trunk, type or relation fails validation.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/knowledge-store.md",
+        "line": 35,
+        "quote": "An entry that uses an undeclared trunk, type or relation fails validation."
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "projectAll exists.",
+      "status": "checked",
+      "what": "decision projection",
+      "exists": {
+        "path": "pipeline-cli/src/decisions/projection.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "vocab add-type exists.",
+      "status": "checked",
+      "what": "run-time type route",
+      "exists": {
+        "path": "pipeline-cli/src/cli/context.ts"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The catalog read adapter is planned work that does not exist.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 227,
+        "quote": "- [ ] Decision read adapter"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "Entries have a proof field.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/entry.ts",
+        "line": 43,
+        "quote": "proof?: string;"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "decision-id is a proof kind.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/promote.ts",
+        "line": 167,
+        "quote": "'decision-id': verifyDecisionId,"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "RFC-0070 rejects a tracked entry whose source names another layer.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 158,
+        "quote": "a tracked knowledge entry's `source` names another layer in the homes table"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "Validation checks a relation type, not whether its target exists.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/entry.ts",
+        "line": 130,
+        "quote": "if (!rel || typeof rel.type !== 'string' || typeof rel.target !== 'string') {"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A pointer can name a deleted or missing record without anything noticing.",
+      "status": "checked",
+      "restsOn": [
+        "f17",
+        "f20"
+      ],
+      "falsifiedBy": "A check is found that resolves relation and source targets"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Most business decisions are already recorded somewhere a pointer can name.",
+      "status": "checked",
+      "restsOn": [
+        "f3",
+        "f12"
+      ],
+      "falsifiedBy": "A pilot business has many decisions whose only record would be the store"
+    }
+  ],
+  "draft": "RFC-0070 (one home per fact) OQ-1: what happens to a business's own decisions in the knowledge store? Still live.\n1. Requirement. The operator set it on 2026-12-15: every fact has one home, and the store holds the business's processes, products and systems. Framework decisions already live in the decision catalog. Without an answer, the store keeps a second copy of the catalog.\n2. Problem. A business also decides things (\"we stopped selling product X\"). Choose where that lives. Axes: one copy or two, findability, and whether a business without a decision tool can still record a decision.\n3. Evidence.\n(1) 486 of the 496 store entries have `source: .ai-sdlc/_decisions` (count of `source:` lines under .ai-sdlc/knowledge).\n(2) The copies do not match the catalog: 41 answered decisions have no entry, and DEC-0091 is superseded in the catalog but live in the store (catalog projection compared with .ai-sdlc/knowledge/decisions, 2026-12-23).\n(3) A store can add a type at run time (DEC-0473, DEC-0474), so removing `decision` from the shipped list does not forbid it.\n(4) Two writers emit the type today: pipeline-cli/src/knowledge/import-decisions.ts:68 and ingest-sources.ts:113 and 151.\n(5) RFC-0070 (Backward Compatibility) says the arcana store's `decisions` category holds 3 entries from a wiki page, and that its entries were moved, not copied. Not checked against that store.\n4. Options.\na. Record the outcome as a fact about the process or product it changed, with a pointer to where the decision is recorded. No shipped `decision` type; a business whose decisions have no other home adds the type itself.\nb. Ship a `decision` type for business decisions; read the framework catalog in place.\nc. Every business decision goes into the adopter's own decision catalog, never the store.\nd. Do nothing: keep importing copies.\nAll fail if business decisions need their own approval workflow; that would be a separate product feature.\n5. Recommendation: a. Cost: the 486 copies and two writers go, and any store with entries of this type or category, possibly those 3, must declare them itself first. Strongest counter-argument: agents will write \"we decided X\" as a plain fact and lose who decided and why. It survives because the pointer carries that, and b would invite the copies back.\nTrace: decision catalog and `projectAll` (exist, pipeline-cli/src/decisions/projection.ts); run-time type route (exists, `cli-context vocab add-type`); catalog read adapter (does not exist, RFC-0070 plan); a pointer uses the existing `proof` field (`decision-id:` for a catalog record), or `source` when the record is outside every layer in the RFC's homes table (the OQ-5 check rejects a `source` that names a layer).\nSilent failure: a pointer to a record that was deleted or never existed; nothing checks relation or source targets today.\n6. Domain review: none. Class: b (adopters would build on where their decisions live).\nWeakest assumption: most business decisions are already recorded somewhere a pointer can name. Falsified if a pilot business has many decisions whose only record would be the store.\n"
+}

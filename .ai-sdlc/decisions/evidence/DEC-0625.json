@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-3",
+  "draftSha256": "258710f05ea0fa440e055c9ff3b5bb7b5954eb7e565fc59caedff579d528320d",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060 states the burn-down goal.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 41,
+        "quote": "**Subscription burndown optimization**"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0060 offers billing API, operator-configured or inferred.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 187,
+        "quote": "Anthropic billing API access, operator-configured, or inferred from token usage."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The pacer (AISDLC-1072) shipped.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 2,
+        "quote": "The weekly token budget pacer (AISDLC-1072)."
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "It landed on 2026-10-31.",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %ad %s' --date=short ea65e34bc",
+        "output": "ea65e34bc 2026-10-31 feat: weekly token budget pacer holds claims ahead of the reset line (AISDLC-1072) (#2064)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "It reads the OAuth usage endpoint.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 24,
+        "quote": "export const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Each window has utilization and reset time.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 96,
+        "quote": "return { utilization: o.utilization, resetsAt: o.resets_at };"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Windows are five_hour and seven_day.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 108,
+        "quote": "const body = (await res.json()) as { five_hour?: unknown; seven_day?: unknown };"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The login is read with the macOS security command.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 75,
+        "quote": "'security',"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "No other credential reader exists.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn 'readToken:\\|readKeychainToken\\|\\.credentials\\.json' pipeline-cli/src --include='*.ts' | grep -v test",
+        "output": "pipeline-cli/src/hierarchy/budget.ts:59:  readToken: () => string | undefined;\npipeline-cli/src/hierarchy/budget.ts:72:export function readKeychainToken(): string | undefined {\npipeline-cli/src/cli/hierarchy.ts:123:  readKeychainToken,\npipeline-cli/src/cli/hierarchy.ts:419:    readToken: readKeychainToken,",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Linux stores credentials in a file.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/authentication",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "On Linux, credentials are stored in `~/.claude/.credentials.json` with file mode `0600`."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "A failed call records the HTTP status.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 107,
+        "quote": "if (!res.ok) return { available: false, reason: `usage endpoint answered HTTP ${res.status}` };"
+      }
+    },
+    {
+      "id": "f11b",
+      "kind": "fact",
+      "claim": "A failure marks the figure unavailable.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 160,
+        "quote": "file.available = false;"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Admin API is unavailable to Team plans and individual Console accounts.",
+      "status": "checked",
+      "source": {
+        "url": "https://platform.claude.com/docs/en/manage-claude/usage-cost-api",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "The Admin API isn’t available to organizations on the claude.ai Team plan, and an individual Claude Console account can’t create an Admin API key."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The pacer stops acting when the figure is unavailable.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 410,
+        "quote": "if (!file.available || !file.sample) return { sampled };"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The budget status behind the cap uses the stored sample.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 343,
+        "quote": "if (!file.sample) return undefined;"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "status prints a BUDGET line.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 452,
+        "quote": "/** The `BUDGET` line of `status`. */"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "RFC-0060 places cross-machine coordination in the enterprise tier.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 62,
+        "quote": "The distributed scheduler concerns (multi-tenant SaaS, regional sharding, cross-machine"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "No task for a Linux credential reader was found.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rli 'credentials\\.json' backlog/tasks; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "RFC-0050 is the usage ledger.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0050-usage-ledger-and-model-routing.md",
+        "line": 2,
+        "quote": "id: RFC-0050"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "budget.ts exists.",
+      "status": "checked",
+      "what": "budget pacer",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The pages read for this draft do not document the endpoint, so it may change without notice.",
+      "status": "checked",
+      "restsOn": [
+        "f5",
+        "f10",
+        "f12"
+      ],
+      "falsifiedBy": "an Anthropic page documenting the endpoint is found"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Every machine on one account sees the same percentage, and it is the provider's own figure.",
+      "status": "checked",
+      "restsOn": [
+        "f5",
+        "f6"
+      ],
+      "falsifiedBy": "two machines on one account read different numbers at the same time"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Without a figure, work runs until the account limit stops it, and Linux machines run unpaced.",
+      "status": "checked",
+      "restsOn": [
+        "f8",
+        "f10",
+        "f13"
+      ],
+      "falsifiedBy": "a Linux machine is shown to hold claims on quota"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-3: where does each person's subscription quota figure come from?\n\n1. Requirement. The operator wants paid subscription time used fully but not overrun (RFC-0060, Motivation item 5). It still holds. If deleted, work runs until the account is cut off.\n2. Problem. RFC-0060 offers three sources: a billing API, a number typed in by the operator, or an estimate from tokens. The axes are accuracy, credential handling and whether it works on every kind of machine.\n3. Evidence.\n(1) A fourth source has been in use since 2026-10-31 (AISDLC-1072): pipeline-cli/src/hierarchy/budget.ts:24 reads `https://api.anthropic.com/api/oauth/usage`, which returns percent used and reset time for the five-hour and seven-day windows.\n(2) It reads the login from the macOS keychain only (budget.ts:72-88, the `security` command). Claude Code's documentation says \"On Linux, credentials are stored in `~/.claude/.credentials.json`\" (code.claude.com/docs/en/authentication, read 2026-12-23). A Linux machine or Codespace therefore has no quota figure today.\n(3) The call can fail: budget.ts then records the reason, for example \"usage endpoint answered HTTP\" and the status, and marks the figure unavailable.\n(4) The billing route does not fit Team or individual accounts: \"The Admin API isn't available to organizations on the claude.ai Team plan, and an individual Claude Console account can't create an Admin API key.\" (platform.claude.com/docs/en/manage-claude/usage-cost-api).\n4. Options.\na. Keep the account usage endpoint as the only source; no figure is shown as \"unknown\", never zero. Linux support is a separate request to the operator.\nb. The operator types in a quota.\nc. Estimate from the token ledger (RFC-0050).\nd. Anthropic's organization reporting API.\nReject all if Anthropic withdraws the endpoint; c is then the fallback.\n5. Recommendation: a. Cost: none now; Linux machines run without pacing until the credential question is answered. Strongest case against: no Anthropic page read for this draft documents the endpoint, so it may change without notice. It survives because it reports the provider's own percentage, while b and c are guesses beside it.\nTrace: budget.ts, usage.json, `cli-hierarchy status` BUDGET line (exist); Linux credential reader (does not exist, no task); a view across machines (out of open source scope, RFC-0060 tier boundary). Silent failure: the endpoint stops answering, the pacer stops setting or lifting holds and the executor cap works from the old sample; the `available` and `reason` fields in usage.json show it.\n6. Domain review. Security, for any new credential reader. Class: a for recording the source; c for reading credentials on Linux.\nWeakest assumption: every machine on one account sees the same percentage. Falsified if two machines on one account read different numbers at the same time.\n"
+}

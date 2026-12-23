@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0044#OQ-1",
+  "draftSha256": "b05068716ad140c40d5f43722dc569bc644b2eefbfe35ddd457a0ba2116abda4",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:08:55Z",
+  "entries": [
+    {
+      "id": "f-title",
+      "kind": "fact",
+      "claim": "RFC-0044 is about parallel agents and parent-repo HEAD swaps between their branches.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 3,
+        "quote": "title: Worktree-HEAD Parent-Repo Serialization"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Alexander Kline is the RFC author.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "f-date",
+      "kind": "fact",
+      "claim": "The RFC was created 2026-06-09.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 7,
+        "quote": "created: 2026-06-09"
+      }
+    },
+    {
+      "id": "f-product",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 28,
+        "quote": "Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "f-adopter",
+      "kind": "fact",
+      "claim": "An adopter project saw contamination at four or more parallel agents.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 50,
+        "quote": "PR contamination occurred reliably at N >= 4"
+      }
+    },
+    {
+      "id": "f-unbuilt",
+      "kind": "fact",
+      "claim": "The proposed gate and `worktree.concurrencyCap` exist in no tracked file but the RFC.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -lE 'concurrencyCap|concurrencyGate|WORKTREE_CONCURRENCY'",
+        "output": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "ranAt": "2026-12-23T17:08:55Z"
+      }
+    },
+    {
+      "id": "f-noelim",
+      "kind": "fact",
+      "claim": "The RFC says of its gate that it does not eliminate the race (line 141).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 141,
+        "quote": "Does not eliminate the race"
+      }
+    },
+    {
+      "id": "f-cap3",
+      "kind": "fact",
+      "claim": "Spawned executors have a default maximum of 3.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 18,
+        "quote": "export const DEFAULT_EXECUTORS_MAX = 3;"
+      }
+    },
+    {
+      "id": "f-capwhy",
+      "kind": "fact",
+      "claim": "The executor cap is built from a configured maximum, budget pacing and load headroom, not branch safety.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 2,
+        "quote": "min(executors.max, board ceiling, pacer allowance, load headroom)"
+      }
+    },
+    {
+      "id": "f-wt",
+      "kind": "fact",
+      "claim": "A task worktree is created on a new branch from origin/main.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/03-setup-worktree.ts",
+        "line": 655,
+        "quote": "['worktree', 'add', opts.worktreePath, '-b', opts.branch, 'origin/main'],"
+      }
+    },
+    {
+      "id": "f-hook",
+      "kind": "fact",
+      "claim": "A hook refuses branch creation in the parent checkout: it must stay on main.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/parent-on-main.js",
+        "line": 302,
+        "quote": "it must stay on main. ${REFUSAL_NEXT}"
+      }
+    },
+    {
+      "id": "f-push",
+      "kind": "fact",
+      "claim": "The pipeline push step refuses a push whose git toplevel is not the task worktree.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/11-push-and-pr.ts",
+        "line": 328,
+        "quote": "push refused: the git toplevel of the push cwd is"
+      }
+    },
+    {
+      "id": "f-cc",
+      "kind": "fact",
+      "claim": "Claude Code blocks isolated subagents from running commands in the main checkout.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/worktrees",
+        "readAt": "2026-12-23T17:08:55Z",
+        "quote": "Claude Code blocks a Bash, PowerShell, or Monitor command whose working directory resolves to the main checkout"
+      }
+    },
+    {
+      "id": "f-ccsub",
+      "kind": "fact",
+      "claim": "The check covers subagents that run in their own worktree.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/worktrees",
+        "readAt": "2026-12-23T17:08:55Z",
+        "quote": "Subagents that run in their own worktree"
+      }
+    },
+    {
+      "id": "f-guardscope",
+      "kind": "fact",
+      "claim": "The hook guards only a main checkout whose .worktrees/ holds at least one directory.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/parent-on-main.js",
+        "line": 18,
+        "quote": "directory holds at least one worktree"
+      }
+    },
+    {
+      "id": "f-nocommit",
+      "kind": "fact",
+      "claim": "The parent hook does not refuse a plain `git commit` in the parent (run on a real command).",
+      "status": "checked",
+      "source": {
+        "command": "node -e 'const h=require(\"./ai-sdlc-plugin/hooks/lib/parent-on-main.js\"); for (const command of [\"git commit -m x\",\"git checkout -b feat/x\"]) console.log(command, \"=>\", h.evaluatePreToolUse({tool_name:\"Bash\",tool_input:{command},cwd:process.cwd()}))' | sed \"s#$PWD#<repo>#g\" | cat",
+        "output": "git commit -m x => null\ngit checkout -b feat/x => Creating a branch in the parent checkout (<repo>) is refused: it must stay on main. Work in a task worktree under .worktrees/<task-id>/ (the /ai-sdlc execute flow creates one).",
+        "ranAt": "2026-12-23T17:08:55Z"
+      }
+    },
+    {
+      "id": "f-manual",
+      "kind": "fact",
+      "claim": "The execute path sets no in-flight limit for hand-started runs; the caps found are for spawned executors, bg-agent dispatch and the orchestrator loop.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nE 'DEFAULT_EXECUTORS_MAX =|DEFAULT_IN_SESSION_AGENT_MAX_SESSIONS =|DEFAULT_MAX_CONCURRENT =' -- pipeline-cli/src; git grep -ncE 'maxConcurrent|maxSessions|executorCap' -- pipeline-cli/src/steps pipeline-cli/src/execute-pipeline.ts",
+        "output": "pipeline-cli/src/hierarchy/executor-cap.ts:18:export const DEFAULT_EXECUTORS_MAX = 3;\npipeline-cli/src/orchestrator/dispatch-bg-agent.ts:92:export const DEFAULT_IN_SESSION_AGENT_MAX_SESSIONS = 4;\npipeline-cli/src/orchestrator/loop.ts:153:export const DEFAULT_MAX_CONCURRENT = 1;",
+        "ranAt": "2026-12-23T17:08:55Z"
+      }
+    },
+    {
+      "id": "d-cap",
+      "kind": "dependency",
+      "claim": "The executor cap exists.",
+      "status": "checked",
+      "what": "executor cap",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-cap.ts"
+      }
+    },
+    {
+      "id": "d-st3",
+      "kind": "dependency",
+      "claim": "The worktree step exists.",
+      "status": "checked",
+      "what": "worktree setup step",
+      "exists": {
+        "path": "pipeline-cli/src/steps/03-setup-worktree.ts"
+      }
+    },
+    {
+      "id": "d-hook",
+      "kind": "dependency",
+      "claim": "The parent-on-main hook exists.",
+      "status": "checked",
+      "what": "parent hook",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/parent-on-main.js"
+      }
+    },
+    {
+      "id": "d-push",
+      "kind": "dependency",
+      "claim": "The push check exists.",
+      "status": "checked",
+      "what": "push clobber check",
+      "exists": {
+        "path": "pipeline-cli/src/steps/11-push-and-pr.ts"
+      }
+    },
+    {
+      "id": "a-cause",
+      "kind": "assumption",
+      "claim": "The shipped protections remove the cause the adopter saw.",
+      "status": "checked",
+      "restsOn": [
+        "f-wt",
+        "f-hook",
+        "f-push",
+        "f-cc"
+      ],
+      "falsifiedBy": "one wrong-branch commit on a current version, or reproducing it with four parallel agents"
+    },
+    {
+      "id": "a-rarer",
+      "kind": "assumption",
+      "claim": "A count limit would only make a branch mix-up rarer, not remove it.",
+      "status": "checked",
+      "restsOn": [
+        "f-noelim"
+      ],
+      "falsifiedBy": "a demonstration that the race cannot occur below the limit"
+    }
+  ],
+  "draft": "RFC-0044 (stop parallel agents from committing to each other's branches) OQ-1: should a new gate limit how many agents work at once, and at what number?\n1. Requirement. Alexander Kline (Product) proposed it on 2026-06-09, after an adopter saw commits land on the wrong branch with four or more parallel agents. The harm still matters; the proposed gate was never built. Deleting it leaves the protections in section 3.\n2. Problem. Pick a default limit, or decide a limit is the wrong tool. The axes are safety, throughput and extra configuration.\n3. Evidence.\n(1) The RFC says of its own gate: \"Does not eliminate the race\" (spec/rfcs/RFC-0044-worktree-head-parent-serialization.md:141).\n(2) A limit already exists for spawned executors, default 3: `DEFAULT_EXECUTORS_MAX = 3` (pipeline-cli/src/hierarchy/executor-cap.ts:18). It exists for budget and machine load, not branch safety.\n(3) Each task gets its own worktree, branched from origin/main and not from the parent's current branch (pipeline-cli/src/steps/03-setup-worktree.ts:655).\n(4) A hook refuses to create or switch branches in the parent checkout: \"it must stay on main\" (ai-sdlc-plugin/hooks/lib/parent-on-main.js:302).\n(5) The pipeline's push step refuses a push from outside the task's worktree (pipeline-cli/src/steps/11-push-and-pr.ts:328).\n(6) Claude Code, the harness, now blocks isolated subagents from running commands in the main checkout: \"Claude Code blocks a Bash, PowerShell, or Monitor command whose working directory resolves to the main checkout\" (https://code.claude.com/docs/en/worktrees).\n4. Options.\na. Build no gate; mark the RFC superseded by the shipped protections.\nb. Build it with a default of 3, covering hand-started runs too.\nc. Default of 2: safer margin, a third less parallel work than b.\nd. Default of 4 or more: sits at the reported failure point.\nReject all if the fault still occurs today; then the cause needs fixing, not a number.\n5. Recommendation: a. It costs no code. The strongest case against it: the existing cap counts only executors the hierarchy spawns, so several hand-started runs have no limit at all. It survives because those runs still use separate worktrees, and a count would only make a branch mix-up rarer.\nTrace: the executor cap, worktree step, parent hook and push check exist at the paths above; `worktree.concurrencyCap` does not exist outside the RFC. Silent failure: a commit lands on the wrong branch and nobody notices until review. The parent hook does not refuse a plain `git commit` in the parent, and guards only a checkout with at least one folder under `.worktrees/`.\n6. Domain review. Alexander Kline, as author and Product owner; provisional until they agree to supersede. Class: a. Nothing is built or loosened, and it can be reopened.\nWeakest assumption: the shipped protections remove the cause the adopter saw. Falsified by one wrong-branch commit on a current version, or by reproducing it with four parallel agents.\n"
+}

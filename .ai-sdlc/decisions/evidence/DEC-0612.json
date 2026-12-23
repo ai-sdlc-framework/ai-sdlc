@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0033#OQ-9.3",
+  "draftSha256": "49007bc82429d46ec8c4b5bea086f2648e7b3c40aa8d44b2ccfe802fbf71ff9f",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "pos",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC field is dataFreshness, the oldest reading included.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 280,
+        "quote": "`dataFreshness` (oldest reading included)"
+      }
+    },
+    {
+      "id": "spendrd",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The spend reader returns an empty list when the file is missing.",
+      "source": {
+        "file": "pipeline-cli/src/kpi/spend.ts",
+        "line": 42,
+        "quote": "if (!existsSync(file)) return [];"
+      }
+    },
+    {
+      "id": "sup",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0015 is superseded by RFC-0051.",
+      "source": {
+        "file": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md",
+        "line": 20,
+        "quote": "**Superseded by RFC-0051"
+      }
+    },
+    {
+      "id": "evts",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 reads events.jsonl from RFC-0015.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 145,
+        "quote": "`events.jsonl` (RFC-0015 pipeline events)"
+      }
+    },
+    {
+      "id": "nodeps",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No _deps folder exists under either artifacts folder.",
+      "source": {
+        "command": "ls -d artifacts/_deps .ai-sdlc/artifacts/_deps 2>/dev/null || echo none",
+        "output": "none",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "dbt",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "dbt warn_after is defined by the age of the most recent data (live documentation).",
+      "source": {
+        "url": "https://docs.getdbt.com/reference/resource-configs/freshness",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "How old the most recent data can be before a freshness check reports a warning."
+      }
+    },
+    {
+      "id": "nogen",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No generator or source table exists.",
+      "source": {
+        "command": "git grep -lE 'generateGovernanceReport|dataFreshness' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-week",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "In a weekly report an oldest-reading date is about a week old even when all is well, so it cannot reveal a stopped source.",
+      "restsOn": [
+        "pos"
+      ],
+      "falsifiedBy": "The field is redefined as the newest reading."
+    },
+    {
+      "id": "a-risk",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Deleting freshness risks confident reports built on empty files.",
+      "restsOn": [
+        "spendrd"
+      ],
+      "falsifiedBy": "Readers fail on missing sources."
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A per-source table costs a short table on every report; refusing would hide healthy sections and any age limit now would be a guess.",
+      "restsOn": [
+        "spendrd",
+        "dbt"
+      ],
+      "falsifiedBy": "Measured source cadences give safe age limits."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A source that drops some records would show only as a fall in count.",
+      "restsOn": [
+        "spendrd"
+      ],
+      "falsifiedBy": "Sources record their own gaps."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a): an additive report field.",
+      "restsOn": [
+        "pos"
+      ],
+      "falsifiedBy": "The change alters a shipped format."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A zero or missing row is enough to make a reader act.",
+      "restsOn": [
+        "spendrd"
+      ],
+      "falsifiedBy": "A report with a missing source is accepted without comment."
+    }
+  ],
+  "draft": "RFC-0033 (periodic governance report) OQ-9.3: how does a report show whether its data is complete and up to date?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04). It holds for any report: a reader must be able to tell \"nothing happened\" from \"nothing was recorded\". Deleting it risks confident reports built on empty files.\n2. Problem. What does the report say about its sources, and does it stop when one is missing? The axes are always producing a report against never misleading the reader.\n3. Evidence.\n(1) The RFC's field is one date, \"oldest reading included\" (line 280). In a weekly report that is about a week old even when all is well, so it cannot reveal a source that stopped.\n(2) A missing source is silent today: when the spend file does not exist its reader returns an empty list, pipeline-cli/src/kpi/spend.ts line 42, \"if (!existsSync(file)) return [];\".\n(3) Named sources have changed: RFC-0015, which defines the events file, is \"Superseded by RFC-0051\" (its line 20). No `_deps` folder exists under either artifacts folder.\n(4) dbt, a data tool, checks each source by its newest data: `warn_after` is \"How old the most recent data can be before a freshness check reports a warning.\" (https://docs.getdbt.com/reference/resource-configs/freshness, live documentation, read 2026-12-23).\n4. Options.\na. One row per source: newest record, record count, and a status of present, empty or missing. The report is still produced, and a section with a missing source says \"no data\", never zero.\nb. One oldest-reading date (the RFC's position).\nc. Per-source age limits that refuse the report when exceeded.\nd. Nothing; the reader checks.\nReject all if reports are always built from one live store that records its own gaps.\n5. Recommendation: a. Cost: a short table on every report. Strongest counter-argument: a warning nobody reads is no protection, so refusing is safer. It survives because a refused report also hides the healthy sections, and any age limit now would be a guess. Trace: the DoR log and the usage ledger have writers; the generator and its source table do not. Silent failure: a source keeps writing but drops some records; only a sharp fall in its count would show it.\n6. Domain review. None beyond the author. Class: a, because it is an additive report field.\nWeakest assumption: a zero or missing row is enough to make a reader act. Falsified if a report with a missing source is accepted without comment.\n"
+}

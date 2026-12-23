@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0070#OQ-3",
+  "draftSha256": "36458b73e680848c5cf886a9003a2ebcf1a6b2aea3702f55f7350e4929107715",
+  "researchedBy": "general-purpose checker subagent (claude-sonnet-5-6), not the author",
+  "researchedAt": "2026-12-23T17:15:54Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The operator said the existing root ontology is likely to be wrong for a business.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 37,
+        "quote": "the existing root ontology is likely to be wrong for a business"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The operator said entities and relationships need to be generated dynamically.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 36,
+        "quote": "The entities and relationships also need to be dynamically generated"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "DEC-0474 lets a proposed type be created.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0474"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The code default has seven top categories.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 47,
+        "quote": "trunks: ['systems', 'products', 'customers', 'decisions', 'people', 'process', 'memory'],"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The code default has six entry types.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 48,
+        "quote": "entryTypes: ['fact', 'decision', 'constraint', 'procedure', 'person', 'system'],"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "This repository's ontology.yaml omits memory.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/knowledge/ontology.yaml",
+        "line": 2,
+        "quote": "trunks: [systems, products, customers, decisions, people, process]"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "An empty list is refused.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/ontology.ts",
+        "line": 73,
+        "quote": "errors.push(`ontology: '${key}' must be a non-empty list of strings`);"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "DEC-0473: run-time vocabulary growth.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0473"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The add, proposal, merge and rename tasks are completed.",
+      "status": "checked",
+      "source": {
+        "command": "ls backlog/completed | grep -E 'AISDLC-1539\\.[234] '",
+        "output": "AISDLC-1539.2 - knowledge store vocabulary add and alias routes with versioned definitions.md\nAISDLC-1539.3 - knowledge store vocabulary proposals scored by the store with per-store bands.md\nAISDLC-1539.4 - knowledge store merge and rename of vocabulary with entries re-pointed.md",
+        "ranAt": "2026-12-23T17:15:54Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "An entry in an undeclared category fails validation.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/knowledge-store.md",
+        "line": 35,
+        "quote": "An entry that uses an undeclared trunk, type or relation fails validation."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Data-room documents default to the memory category when indexed.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 72,
+        "quote": "trunk: 'memory',"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Data-room ingest defaults to memory too.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/data-room.ts",
+        "line": 115,
+        "quote": "trunk: input.trunk ?? 'memory',"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Nothing derives a vocabulary from a business's documents at setup.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'proposeTerm|vocab|ontology' pipeline-cli/src/knowledge/data-room.ts orchestrator/src/cli/commands/init*.ts ai-sdlc-plugin/commands/init.md; echo \"matches exit: $?\"",
+        "output": "matches exit: 1",
+        "ranAt": "2026-12-23T17:15:54Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "DEFAULT_ONTOLOGY exists.",
+      "status": "checked",
+      "what": "default ontology",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/ontology.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "ontology.yaml exists.",
+      "status": "checked",
+      "what": "ontology file",
+      "exists": {
+        "path": ".ai-sdlc/knowledge/ontology.yaml"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The vocabulary routes exist.",
+      "status": "checked",
+      "what": "vocabulary routes",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/proposals.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "The vocabulary report exists.",
+      "status": "checked",
+      "what": "vocab report",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/vocab-report.ts"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "No upgrade listing of entries under a removed category exists, and data-room entries have no other category than memory by default.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'upgrade' pipeline-cli/src/knowledge | grep -v test; grep -n \"trunk\" pipeline-cli/src/knowledge/data-room.ts",
+        "output": "72:      trunk: 'memory',\n92:  trunk?: string;\n105: * `<trunk>/<id>.md`, the layout `validateKnowledge` requires (AISDLC-1425).\n115:    trunk: input.trunk ?? 'memory',",
+        "ranAt": "2026-12-23T17:15:54Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "OQ-4 governs people, customers and person.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 138,
+        "quote": "the default ontology; so do `people`, `customers` and `person` unless OQ-4 keeps them under a"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Agents could force facts into the three seed categories; the monthly report would show no new types.",
+      "status": "checked",
+      "restsOn": [
+        "f9",
+        "f10"
+      ],
+      "falsifiedBy": "The report shows new categories or types being proposed"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Most businesses can place their first facts under systems, products or process.",
+      "status": "checked",
+      "restsOn": [
+        "f1",
+        "f4"
+      ],
+      "falsifiedBy": "A pilot's first 50 captures mostly need a new category"
+    }
+  ],
+  "draft": "RFC-0070 (one home per fact) OQ-3: which categories does a new, empty knowledge store start with? Still live.\n1. Requirement. The operator said on 2026-12-15 that the shipped root vocabulary \"is likely to be wrong for a business\" and must grow as the business is captured. DEC-0474 already allows growth. Without a change, every adopter starts with our guess.\n2. Problem. A starting list guides the first captures but can be wrong; an empty list is never wrong but gives no guidance. Axes: fit to the business, first-day usability, breakage for existing stores.\n3. Evidence.\n(1) The code default has seven top categories (`systems, products, customers, decisions, people, process, memory`) and six entry types (pipeline-cli/src/knowledge/ontology.ts:47-48). This repository's ontology.yaml omits `memory`, so file and code disagree.\n(2) An empty list is refused: \"must be a non-empty list of strings\" (ontology.ts:73).\n(3) A store can add categories, aliases, merges and renames at run time (DEC-0473, AISDLC-1539.2 to 1539.4).\n(4) An entry in an undeclared category fails validation (docs/operations/knowledge-store.md, \"Ontology\").\n(5) `memory` is also the default category for data-room documents, not only memory notes (knowledge/data-room.ts:72 and 115).\n4. Options.\na. A small neutral seed: `systems, products, process`; types `fact, constraint, procedure`; the four relations.\nb. Relations only; the business proposes everything else.\nc. The seed in a, plus optional industry packs chosen at setup.\nd. Keep today's list.\nAll fail if a vocabulary could be derived from the business's own documents at setup; nothing does that today.\n5. Recommendation: a, keeping today's spellings so current entries do not need renaming. The type `system` goes because the category `systems` already says it. Cost: a default store with entries under `people`, `customers`, `decisions` or `memory` starts failing validation, so the upgrade must first list those entries. Strongest counter-argument: even three categories are our guess, which the operator objected to. It survives because b is refused by the current code and leaves the first capture with nothing to match.\nTrace: `DEFAULT_ONTOLOGY` and ontology.yaml (exist); vocabulary routes (exist); a new home for data-room entries (does not exist, must land before `memory` is dropped); the upgrade listing (does not exist). `people`, `customers` and `person` depend on OQ-4.\nSilent failure: agents force facts into the three seed categories instead of proposing new ones. The monthly vocabulary report (`cli-context vocab report`) would show no new types.\n6. Domain review: Product, because this default ships to adopters. Class: b (adopter-visible default, reversible).\nWeakest assumption: most businesses can place their first facts under systems, products or process. Falsified if a pilot's first 50 captures mostly need a new category.\n"
+}

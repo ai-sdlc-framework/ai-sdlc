@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-11",
+  "draftSha256": "7d69990d673c15f111a4e72372816338ef6441f4a1208481fc93a24d091ff54f",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:37Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-11 asks whether outputs are committed, noting sensitive research.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 333,
+        "quote": "**OQ-11 — Exploration outputs in version control:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes committed by default with a per-repo override file.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 333,
+        "quote": "Recommendation: default to committed (transparency); operator can override per-repo via `.ai-sdlc/exploration-config.yaml`."
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The repository is public.",
+      "source": {
+        "command": "gh repo view ai-sdlc-framework/ai-sdlc --json visibility -q .visibility",
+        "output": "PUBLIC",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The measurement report is committed.",
+      "source": {
+        "command": "git ls-files docs/operations/process-load-measurement-2026-11.md",
+        "output": "docs/operations/process-load-measurement-2026-11.md",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "1,123 decision event files are tracked.",
+      "source": {
+        "command": "git ls-files .ai-sdlc/_decisions/events | wc -l",
+        "output": "1123",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": ".gitignore line 115 ignores artifacts/.",
+      "source": {
+        "file": ".gitignore",
+        "line": 115,
+        "quote": "artifacts/"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "That rule covers .ai-sdlc/artifacts/.",
+      "source": {
+        "command": "git check-ignore -v .ai-sdlc/artifacts/x",
+        "output": ".gitignore:115:artifacts/\t.ai-sdlc/artifacts/x",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Nygard keeps ADRs in the project repository.",
+      "source": {
+        "url": "https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "We will keep ADRs in the project repository under doc/arch/adr-NNN.md"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "MADR uses docs/decisions.",
+      "source": {
+        "url": "https://adr.github.io/madr/",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "Create folder docs/decisions in your project."
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0439's record lists the options not chosen.",
+      "source": {
+        "command": "grep -oE '\"id\":\"opt-[abc]\"' .ai-sdlc/_decisions/events/*DEC-0439__decision-opened* | cut -d: -f2-",
+        "output": "\"opt-a\"\n\"opt-b\"\n\"opt-c\"",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0439's answer rationale records why a rejected option (opt-b) was not chosen.",
+      "source": {
+        "command": "grep -o 'Counter-argument (opt-b): the 24 h sample never ran' .ai-sdlc/_decisions/events/*DEC-0439__operator-answered* | cut -d: -f2-",
+        "output": "the 24 h sample never ran",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The evidence draft is stored in the ledger when a decision is filed.",
+      "source": {
+        "file": "ai-sdlc-plugin/skills/decision-rubric/SKILL.md",
+        "line": 114,
+        "quote": "the text is stored in the ledger"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Decision records exist.",
+      "what": "decision event log",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "docs/operations exists.",
+      "what": "reports folder",
+      "exists": {
+        "path": "docs/operations"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": ".ai-sdlc/exploration-config.yaml does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'exploration-config' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Committing to a public repository publishes and cannot be undone, while notes can be added later; deleting the question keeps today's practice (class a); confidential cases go to the operator.",
+      "restsOn": [
+        "f6",
+        "f17"
+      ],
+      "falsifiedBy": "a private default store for this repository is found"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Local notes are lost if the machine is wiped, and dead ends may be in them; the decision's rationale and draft can carry the rejected paths.",
+      "restsOn": [
+        "f9",
+        "f13",
+        "f14",
+        "f15"
+      ],
+      "falsifiedBy": "notes are found to be backed up, or rationales carry no rejected paths"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Only review of the change would catch sensitive research being committed.",
+      "restsOn": [
+        "f6"
+      ],
+      "falsifiedBy": "an automated sensitive-content gate for docs is found"
+    },
+    {
+      "id": "a4",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The final decision or report carries enough of the rejected paths.",
+      "restsOn": [
+        "f13",
+        "f14"
+      ],
+      "falsifiedBy": "someone repeats a dead end that only the lost notes described"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-11: should research output be committed to the repository by default?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:333), weighing openness against sensitive research. The concern still holds and is sharper than the RFC says: this repository is public, so committing means publishing. The `explorations/` folder was never built. If deleted, results keep going where reports and decisions go now.\n\n2. Problem. Where should findings live, and who can read them? The trade-off is a lasting shared record versus the risk of publishing something private.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) `gh repo view ai-sdlc-framework/ai-sdlc --json visibility` returns \"PUBLIC\".\n(3) Final results are already committed: the report docs/operations/process-load-measurement-2026-11.md, and decision records, with 1,123 event files tracked under .ai-sdlc/_decisions/events.\n(4) Working files already stay private to the machine: `.gitignore` line 115 ignores `artifacts/`, which covers .ai-sdlc/artifacts/.\n(5) Published formats keep the final record in the repository. Nygard: \"We will keep ADRs in the project repository under doc/arch/adr-NNN.md\" (https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions). MADR uses `docs/decisions` (https://adr.github.io/madr/).\n\n4. Options.\na. A committed `explorations/` folder, with a per-repository setting to turn it off (the RFC's proposal).\nb. The same folder, ignored by default.\nc. No new folder. Working notes stay in the ignored artifacts folder; the conclusion is committed as a decision or report.\nd. Research output is kept outside the repository entirely.\nAll would be rejected if adopters needed private shared research, which calls for access control rather than a folder setting.\n\n5. Recommendation: c. It needs no code or setting. The cost is that working notes exist on one machine and are lost if it is wiped. The strongest case against it is that rejected ideas and dead ends hide in those lost notes, and they are often the useful part. It survives because the decision record already lists the options that were not chosen, and its rationale and evidence draft can say why, and because publishing by default cannot be undone, while adding notes later can always be done.\nTrace: ignored artifacts folder (exists), decision records (exist), docs/operations/ (exists). `.ai-sdlc/exploration-config.yaml` does not exist.\nSilent failure: someone commits sensitive research to the public repository. Only review of the change would catch it.\n\n6. Domain review. None for the location. Any case involving customer or confidential material goes to the operator.\nClass: a. It keeps today's practice.\n\nWeakest assumption: the final decision or report carries enough of the rejected paths. It is falsified by someone repeating a dead end that only the lost notes described.\n"
+}

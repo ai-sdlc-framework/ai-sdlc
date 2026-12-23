@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-10",
+  "draftSha256": "57a134f52799d58d802cc91a40907fa0fd9f56430fc56630bd9ff3a2aeb11e83",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:17:00Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-ea",
+      "kind": "fact",
+      "claim": "Dominique Legault is the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 44,
+        "quote": "| Dominique Legault | CTO / Engineering Authority"
+      }
+    },
+    {
+      "id": "f-scope",
+      "kind": "fact",
+      "claim": "Lesson: exclude scaffolding before scan.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 359,
+        "quote": "**Scope before scan.** Exclude review-only scaffolding from scan scope"
+      }
+    },
+    {
+      "id": "f-last",
+      "kind": "fact",
+      "claim": "Lesson: write evidence last and delete stale copies.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 360,
+        "quote": "**Write evidence last.** Write evidence files only after a successful run"
+      }
+    },
+    {
+      "id": "f-src",
+      "kind": "fact",
+      "claim": "The lessons come from InternalAdopter practice and the Engineering Authority decides if they are normative.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 357,
+        "quote": "These are lessons from InternalAdopter's practice."
+      }
+    },
+    {
+      "id": "f-oq",
+      "kind": "fact",
+      "claim": "OQ-10 defers to the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 634,
+        "quote": "**OQ-10: Tooling requirements in §5.8.**"
+      }
+    },
+    {
+      "id": "f-norun",
+      "kind": "fact",
+      "claim": "The framework does not run browsers or scanners.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 290,
+        "quote": "The framework does not run browsers or scanners itself."
+      }
+    },
+    {
+      "id": "f-should",
+      "kind": "fact",
+      "claim": "Tool provenance is a SHOULD.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 355,
+        "quote": "6. **Tool provenance (SHOULD).**"
+      }
+    },
+    {
+      "id": "f-carries",
+      "kind": "fact",
+      "claim": "§5.3.2 says each record carries tool name and version.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 290,
+        "quote": "and the name and version of the tool that produced it"
+      }
+    },
+    {
+      "id": "f-pin",
+      "kind": "fact",
+      "claim": "The draft config sets requirePinnedTooling true.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 660,
+        "quote": "requirePinnedTooling: true"
+      }
+    },
+    {
+      "id": "f-pw1",
+      "kind": "fact",
+      "claim": "Playwright: browser rendering varies with host OS, version, settings, hardware.",
+      "status": "checked",
+      "source": {
+        "url": "https://playwright.dev/docs/test-snapshots",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "Browser rendering can vary based on the host OS, version, settings, hardware"
+      }
+    },
+    {
+      "id": "f-pw2",
+      "kind": "fact",
+      "claim": "Each Playwright version needs specific browser binaries.",
+      "status": "checked",
+      "source": {
+        "url": "https://playwright.dev/docs/browsers",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "Each version of Playwright needs specific versions of browser binaries"
+      }
+    },
+    {
+      "id": "f-lock",
+      "kind": "fact",
+      "claim": "This repo installs from a frozen lockfile.",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 318,
+        "quote": "pnpm install --frozen-lockfile"
+      }
+    },
+    {
+      "id": "f-nocommit",
+      "kind": "fact",
+      "claim": "The listed record fields include no commit id.",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 290p spec/rfcs/RFC-0027-design-coherence-drift-detection.md | grep -ci commit; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:17:00Z"
+      }
+    },
+    {
+      "id": "f-control",
+      "kind": "fact",
+      "claim": "§5.8 requires a failing control fixture per check.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 352,
+        "quote": "**Every check has a control.**"
+      }
+    },
+    {
+      "id": "f-p5",
+      "kind": "fact",
+      "claim": "The control fixtures are Phase 5.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 607,
+        "quote": "conformance suite with a failing control per check"
+      }
+    },
+    {
+      "id": "f-noschema",
+      "kind": "fact",
+      "claim": "The evidence schema does not exist.",
+      "status": "checked",
+      "source": {
+        "command": "ls spec/schemas | grep -c design-coherence; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:17:00Z"
+      }
+    },
+    {
+      "id": "d-rfc",
+      "kind": "dependency",
+      "claim": "RFC-0027 defines the record.",
+      "status": "checked",
+      "what": "RFC-0027 §5.3.2",
+      "exists": {
+        "path": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md"
+      }
+    },
+    {
+      "id": "a-fresh",
+      "kind": "assumption",
+      "claim": "Results must be fresh and comparable, and the framework cannot see how a tool was run.",
+      "status": "checked",
+      "restsOn": [
+        "f-norun",
+        "f-last"
+      ],
+      "falsifiedBy": "the framework running the tools itself"
+    },
+    {
+      "id": "a-mask",
+      "kind": "assumption",
+      "claim": "Scanning scaffolding can hide real findings and option c leaves that as advice.",
+      "status": "checked",
+      "restsOn": [
+        "f-scope"
+      ],
+      "falsifiedBy": "a control fixture that includes scaffolding"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "A tool could report a floating version such as latest, so the schema should accept only exact versions.",
+      "status": "checked",
+      "restsOn": [
+        "f-should",
+        "f-carries"
+      ],
+      "falsifiedBy": "a schema pattern rejecting non-exact versions"
+    },
+    {
+      "id": "a-tools",
+      "kind": "assumption",
+      "claim": "Adopters' tools can report an exact version and commit.",
+      "status": "checked",
+      "restsOn": [
+        "f-carries",
+        "f-nocommit"
+      ],
+      "falsifiedBy": "a tool in the reference pipeline that cannot"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Required fields in a published schema are hard to change once adopters write to it, so class b.",
+      "status": "checked",
+      "restsOn": [
+        "f-noschema",
+        "f-carries"
+      ],
+      "falsifiedBy": "the schema staying unpublished or optional"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-10: should three lessons about running design tools become hard rules or stay advice?\n1. Requirement. The lessons come from the pilot adopter's practice: leave review scaffolding out of the scan, write evidence last, and pin exact tool versions. The author defers to the Engineering Authority. The need behind them holds: results must be fresh and comparable.\n2. Problem. The framework reads evidence files but does not run the tools, so it cannot see how a tool was run. The axes are trust in results, burden on adopters, and whether a rule can be checked at all.\n3. Evidence.\n1) \"The framework does not run browsers or scanners itself\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:290).\n2) The RFC contradicts itself: tool versions are a SHOULD (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:355), section 5.3.2 says each record carries them (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:290), and the draft config sets `requirePinnedTooling: true` (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:660).\n3) Versions do change results. Playwright: \"Browser rendering can vary based on the host OS, version, settings, hardware\" (https://playwright.dev/docs/test-snapshots), and \"Each version of Playwright needs specific versions of browser binaries\" (https://playwright.dev/docs/browsers).\n4) This repo already installs from a lockfile: `pnpm install --frozen-lockfile` (.github/workflows/ai-sdlc-gate.yml:318).\n5) The listed record fields include no commit id (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:290), so stale evidence cannot be detected from the record itself.\n4. Options.\na. Make all three mandatory.\nb. Keep all three as advice.\nc. Mandate only what the evidence file can prove: tool name, exact version and commit id. Leave the methods as advice.\nd. Delete the notes from the RFC and keep them in a guide.\nReject all if the framework later runs the tools itself; then it could enforce the methods directly.\n5. Recommendation: c. Evidence with no version, or for another commit, counts as `not-run`; a machine can check that. A lockfile stays a SHOULD, and `requirePinnedTooling` leaves the config. Cost: one new required value (commit id), and the version must be exact. Strongest counter-argument: scanning scaffolding can hide real findings, and c leaves that as advice. It survives because an unverifiable rule gives false comfort; the failing control fixtures section 5.8 requires are the better test, if one includes scaffolding.\nTrace: the evidence schema with `tool.version` and `commit` (does not exist; Phase 3); the comparison with the commit under test (does not exist); the control fixtures (do not exist; Phase 5). Silent failure: a tool reports a wrong or floating version such as \"latest\"; the schema should accept only exact versions.\n6. Domain review. Engineering Authority (Dominique Legault) decides, as the RFC asks. The Design Authority (Morgan Hirtle) reviews, because the lessons come from the design pipeline. Class: b, because required fields in a published schema are hard to change once adopters write to it.\nWeakest assumption: adopters' tools can report an exact version and commit. Falsified by a tool in the reference pipeline that cannot.\n"
+}

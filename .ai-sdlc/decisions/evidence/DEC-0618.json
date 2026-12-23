@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0044#OQ-4",
+  "draftSha256": "dd2d506ac729674d35212426c9330b9278f89a63c73ad7a0a95905b71dce880f",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:08:57Z",
+  "entries": [
+    {
+      "id": "f-forgot",
+      "kind": "fact",
+      "claim": "The RFC lists multi-host so it is not forgotten and excludes it.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 258,
+        "quote": "The OQ is flagged so it is not forgotten"
+      }
+    },
+    {
+      "id": "f-excl",
+      "kind": "fact",
+      "claim": "The RFC explicitly excludes cross-machine contamination.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 258,
+        "quote": "This RFC explicitly excludes cross-machine contamination"
+      }
+    },
+    {
+      "id": "f-title",
+      "kind": "fact",
+      "claim": "RFC-0060 is the multi-machine dispatch scheduler RFC.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 3,
+        "quote": "title: Distributed LLM-worker scheduler for multi-machine multi-tenant concurrent dispatch"
+      }
+    },
+    {
+      "id": "f-draft",
+      "kind": "fact",
+      "claim": "RFC-0060 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-open",
+      "kind": "fact",
+      "claim": "All ten RFC-0060 questions are unresolved.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 168,
+        "quote": "ten are unresolved."
+      }
+    },
+    {
+      "id": "f-oq2",
+      "kind": "fact",
+      "claim": "RFC-0060 OQ-2 covers workers claiming work.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 182,
+        "quote": "Pull or push; long-poll or SSE. Workers may register by claiming issues"
+      }
+    },
+    {
+      "id": "f-oq1",
+      "kind": "fact",
+      "claim": "RFC-0060 OQ-1 is the issue state adapter contract.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 172,
+        "quote": "What is the `IssueStateAdapter` contract"
+      }
+    },
+    {
+      "id": "f-oq7",
+      "kind": "fact",
+      "claim": "RFC-0060 OQ-7 covers worker death.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 204,
+        "quote": "Re-queue on worker death"
+      }
+    },
+    {
+      "id": "f-nopush",
+      "kind": "fact",
+      "claim": "RFC-0060 never names two machines pushing one branch; its only uses of the word push are about worker pull-or-push and a review push-back.",
+      "status": "checked",
+      "source": {
+        "command": "grep -niE 'push|same branch' spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md | cut -c1-90",
+        "output": "182:Pull or push; long-poll or SSE. Workers may register by claiming issues in the tracker\n233:| Product | Alexander Kline | ✅ Signed (approved in direction, one push-back, three co\n238:**From:** Alexander Kline, Head of Product Strategy. **Disposition:** Approved in dire\n242:**Push-back.** OQ-4 (affinity, fair-share, backfill) and OQ-10 (cost-pool routing) des\n255:| v0.2 | 2026-11-24 | Product sign-off (Alexander Kline): approved in direction with o",
+        "ranAt": "2026-12-23T17:08:56Z"
+      }
+    },
+    {
+      "id": "f-dec",
+      "kind": "fact",
+      "claim": "DEC-0389 exists.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0389"
+      }
+    },
+    {
+      "id": "f-decq",
+      "kind": "fact",
+      "claim": "DEC-0389, answered by the operator, says a multi-host successor depends on RFC-0060 OQ-3, OQ-4 and OQ-5.",
+      "status": "checked",
+      "source": {
+        "command": "grep -h 'multi-host successor\\|operator-answered' .ai-sdlc/_decisions/events/*DEC-0389* | cut -c1-420",
+        "output": "{\"eventVersion\":\"v1\",\"type\":\"decision-opened\",\"ts\":\"2026-11-06T18:45:04.802Z\",\"decisionId\":\"DEC-0389\",\"source\":\"ad-hoc\",\"scope\":\"rfc:RFC-0062\",\"summary\":\"RFC-0062 OQ-5: resource-aware packing is single-host, first-fit by expected cost within the pacer cap behind one fits(task, headroom) seam; a multi-host successor depends on RFC-0060 OQ-3, OQ-4 and OQ-5\",\"options\":[{\"id\":\"single-host-name-deps\",\"description\":\"Single\n{\"eventVersion\":\"v1\",\"type\":\"operator-answered\",\"ts\":\"2026-11-06T18:45:26.924Z\",\"decisionId\":\"DEC-0389\",\"chosenOptionId\":\"single-host-name-deps\",\"rationale\":\"Operator choice 2026-11-06 via decision rubric: the packer is about forty lines behind a predicate and is cheaper to rewrite later than a priority-blind cap is to run until an undated RFC is answered.\",\"by\":\"operator\"}",
+        "ranAt": "2026-12-23T17:08:56Z"
+      }
+    },
+    {
+      "id": "f-claim",
+      "kind": "fact",
+      "claim": "Dispatch claims rely on an atomic rename.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 15,
+        "quote": "Atomic claim"
+      }
+    },
+    {
+      "id": "f-samefs",
+      "kind": "fact",
+      "claim": "The rename is atomic only on the same filesystem.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 16,
+        "quote": "on the same FS"
+      }
+    },
+    {
+      "id": "f-lease",
+      "kind": "fact",
+      "claim": "The pipeline's lease push names the expected remote commit.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/11-push-and-pr.ts",
+        "line": 400,
+        "quote": "`--force-with-lease=refs/heads/${opts.branch}:${remoteSha}`,"
+      }
+    },
+    {
+      "id": "f-git",
+      "kind": "fact",
+      "claim": "git push fails when the remote ref is not the expected value.",
+      "status": "checked",
+      "source": {
+        "url": "https://git-scm.com/docs/git-push",
+        "readAt": "2026-12-23T17:08:56Z",
+        "quote": "git push fails otherwise"
+      }
+    },
+    {
+      "id": "f-sign",
+      "kind": "fact",
+      "claim": "Dominique Legault authored RFC-0060.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 6,
+        "quote": "author: 'Dominique Legault'"
+      }
+    },
+    {
+      "id": "f-signp",
+      "kind": "fact",
+      "claim": "Alexander Kline signs RFC-0060 for Product.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 233,
+        "quote": "| Product | Alexander Kline |"
+      }
+    },
+    {
+      "id": "d-60",
+      "kind": "dependency",
+      "claim": "RFC-0060 exists.",
+      "status": "checked",
+      "what": "owner RFC",
+      "exists": {
+        "path": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md"
+      }
+    },
+    {
+      "id": "a-single",
+      "kind": "assumption",
+      "claim": "Nobody runs agents from two machines against one repository today.",
+      "status": "checked",
+      "restsOn": [
+        "f-excl",
+        "f-draft",
+        "f-samefs"
+      ],
+      "falsifiedBy": "an adopter report, or two machines claiming the same task id"
+    },
+    {
+      "id": "a-ships",
+      "kind": "assumption",
+      "claim": "The push race becomes real when multi-machine dispatch ships, and RFC-0060 is what ships it.",
+      "status": "checked",
+      "restsOn": [
+        "f-title",
+        "f-excl"
+      ],
+      "falsifiedBy": "a multi-machine use pattern shipping outside RFC-0060"
+    }
+  ],
+  "draft": "RFC-0044 (stop parallel agents from committing to each other's branches) OQ-4: where do we handle several machines pushing to the same repository?\n1. Requirement. The RFC's author listed this so it \"is not forgotten\" and excluded it from the RFC. It still holds as a reminder. Deleting it loses little, because a later RFC now covers work across machines.\n2. Problem. Choose which document owns the risk that two machines take the same task and push to the same branch. The axes are a clear owner and not designing for a setup that is not supported yet.\n3. Evidence.\n(1) RFC-0060, \"Distributed LLM-worker scheduler for multi-machine multi-tenant concurrent dispatch\", is a Draft whose ten questions are all open (spec/rfcs/RFC-0060-*.md).\n(2) Its questions cover claiming work and worker death (OQ-1, OQ-2, OQ-7). None names two machines pushing to one branch.\n(3) The operator already sent another multi-machine topic there: DEC-0389 says a multi-host successor \"depends on RFC-0060 OQ-3, OQ-4 and OQ-5\".\n(4) Claims are safe on one machine only: \"Atomic claim\" relies on a file rename \"on the same FS\" (pipeline-cli/src/dispatch/board.ts:15-16).\n(5) A partial safeguard exists. The lease push names the exact commit it expects on the remote (pipeline-cli/src/steps/11-push-and-pr.ts:400). Git's rule for that option is that the push \"fails otherwise\" (https://git-scm.com/docs/git-push).\n4. Options.\na. Close it here and name RFC-0060 as the owner, adding the push race to its list.\nb. Design the answer in RFC-0044.\nc. Write a new RFC only for push races.\nd. Drop it with no pointer.\nReject all if several machines are already in use on one repository; then it is a current fault that needs a task now.\n5. Recommendation: a. It costs one added sentence in RFC-0060. The strongest case against it: RFC-0060 has no date, so the risk could sit there unowned. It survives because the risk only becomes real when multi-machine work ships, and RFC-0060 is what ships it.\nTrace: RFC-0060 exists; its line about push races does not. No code, field or command is needed. Silent failure: RFC-0060 is walked without this case; the added sentence is what prevents that, so a is unfinished until it lands.\n6. Domain review. The RFC-0060 owners, Dominique Legault (Engineering) and Alexander Kline (Product), when that RFC is walked. Class: a. It moves a note between documents.\nWeakest assumption: nobody runs agents from two machines against one repository today. Falsified by an adopter report, or by two machines claiming the same task id.\n"
+}

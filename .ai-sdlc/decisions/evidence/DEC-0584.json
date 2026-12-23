@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-2",
+  "draftSha256": "ef27fabfa9b4a6d8f39bd15b052e07b7563a519e019955cac79e97a49c8bb80f",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:34Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-2 asks whether an exploration can close with no follow-up issues.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 315,
+        "quote": "**OQ-2 — Crystallization required to close:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes yes, only if a negative-result criterion was written at the start.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 315,
+        "quote": "must include a \"negative result\" criterion at the start"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1441's report says it is a measurement, not a change.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 5,
+        "quote": "This is a measurement, not a change"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The report concerns whether to rewrite the command-line tools.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 3,
+        "quote": "weighing a rewrite of our CLI"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0439 was answered opt-a.",
+      "source": {
+        "command": "grep -o '\"chosenOptionId\":\"[a-z-]*\"' .ai-sdlc/_decisions/events/*DEC-0439__operator-answered* | cut -d: -f2-",
+        "output": "\"opt-a\"",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0439 opt-a reads: no rewrite; file a task to cut node CLI startup in the current stack.",
+      "source": {
+        "command": "grep -o 'no rewrite; file a task to cut node CLI startup in the current stack[^\"]*' .ai-sdlc/_decisions/events/*DEC-0439__decision-opened* | cut -d: -f2-",
+        "output": "no rewrite; file a task to cut node CLI startup in the current stack (lazy subcommand imports, compile cache) and remeasure (recommended)",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The smaller task was AISDLC-1658.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 149,
+        "quote": "AISDLC-1658, DEC-0439 opt-a"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The report offered 'no rewrite' as opt-a.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 143,
+        "quote": "**opt-a (recommended):** no rewrite"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It offered a rewrite spike as a separate option.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 145,
+        "quote": "**opt-c:** fund a rewrite spike"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "add requires a passing ledger except for escalations, and answer needs a passing ledger.",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 103,
+        "quote": "`add` gets `--evidence <ledger>` that passes"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Nygard keeps reversed decisions, marked superseded.",
+      "source": {
+        "url": "https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions",
+        "readAt": "2026-12-23T17:13:27Z",
+        "quote": "If a decision is reversed, we will keep the old one around, but mark it as superseded."
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Decision records exist.",
+      "what": "decision event log",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Evidence files exist, including DEC-0439's.",
+      "what": "stored evidence ledger",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence/DEC-0439.json"
+      }
+    },
+    {
+      "id": "d3",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "cli-decisions exists.",
+      "what": "cli-decisions",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-decisions.mjs"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A successCriteria field on a task does not exist (the name appears only in unrelated reference adapters, not in the backlog task type).",
+      "source": {
+        "command": "echo \"matches in pipeline-cli/src and ai-sdlc-plugin: $(git grep -l successCriteria -- pipeline-cli/src ai-sdlc-plugin | wc -l | tr -d ' ')\"",
+        "output": "matches in pipeline-cli/src and ai-sdlc-plugin: 0",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No tool found that detects repeated research on the same question.",
+      "source": {
+        "command": "echo \"content-duplicate detectors: $(git grep -ilE 'duplicate (research|decision)' -- pipeline-cli/src ai-sdlc-plugin ':!*.test.ts' | grep -v dor-bridge | wc -l | tr -d ' ')\"",
+        "output": "content-duplicate detectors: 0",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The class table puts reversible description of practice outside class c.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Ordinary task rules already allow closing on a negative answer, so the need is met without a special rule, and this class-a choice is reversible.",
+      "restsOn": [
+        "f8",
+        "f9",
+        "f17"
+      ],
+      "falsifiedBy": "a gate is found that refuses to close a task with no follow-up"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The evidence check tests the facts behind a 'no', while option b only tests that a sentence was written earlier; cost is one evidence check per result ending in a decision.",
+      "restsOn": [
+        "f3",
+        "f13"
+      ],
+      "falsifiedBy": "a 'no' is recorded with a passing ledger that does not bear on the answer"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "People will file the 'no' as a decision without being forced to.",
+      "restsOn": [
+        "f8",
+        "f9"
+      ],
+      "falsifiedBy": "closed research tasks whose negative answer appears in no decision or report"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-2: may research close as done when the answer is \"not worth doing\"?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:315). The need still holds: a \"no\" is a useful result and should not be lost. The special closing rule was never built. If deleted, ordinary task rules apply, and they already allow this.\n\n2. Problem. When research ends in \"no\", what proves the work was real? The trade-off is honesty about negative results versus paperwork before the work starts.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) A \"no\" has already closed properly. AISDLC-1441 asked whether to rewrite our command-line tools. Its report says \"This is a measurement, not a change\" (docs/operations/process-load-measurement-2026-11.md:5). DEC-0439 was then answered opt-a: \"no rewrite; file a task to cut node CLI startup in the current stack\". The smaller task was AISDLC-1658.\n(3) The report offered \"no rewrite\" beside a rewrite spike as separate options (same file, lines 143 and 145), so \"no\" was a visible choice.\n(4) A decision needs checked evidence: `add` requires \"`--evidence <ledger>` that passes\", except for escalations, and `answer` needs a passing ledger (docs/operations/decision-authority.md, \"The three evidence gates\").\n(5) Nygard's decision-record format keeps reversed decisions, marked deprecated or superseded, rather than removing them (https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions).\n\n4. Options.\na. Not allowed: research must produce at least one follow-up task.\nb. Allowed only if the brief defined a \"negative result\" criterion at the start (the RFC's proposal).\nc. Allowed. The result is a decision record that lists \"do not do it\" as an option.\nd. Allowed with no record beyond the closed task.\nAll would be rejected if results belonged somewhere other than decisions, for example the knowledge store.\n\n5. Recommendation: c. The cost is one evidence check per research result that ends in a decision. The strongest case against it is that, without a criterion written first, someone can call a failed effort \"we learned we shouldn't\". It survives because the evidence check tests the facts behind the \"no\", while option b tests only that a sentence was written earlier.\nTrace: decision records (exist, .ai-sdlc/_decisions/events/), evidence files (exist, .ai-sdlc/decisions/evidence/DEC-0439.json), `cli-decisions` (exists). A `successCriteria` field on a task does not exist.\nSilent failure: research closes with no decision and the same question is researched again. Nothing detects this today.\n\n6. Domain review. None for this question.\nClass: a. It describes current practice and is reversible.\n\nWeakest assumption: people will file the \"no\" as a decision without being forced to. It is falsified by finding closed research tasks whose negative answer appears in no decision or report.\n"
+}

@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-6",
+  "draftSha256": "985d4d7bec5e96e1a3ddb1c1583838c18ff038daf8966a1e05904d5d703c563f",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:57Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-ea",
+      "kind": "fact",
+      "claim": "Dominique Legault is the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 44,
+        "quote": "| Dominique Legault | CTO / Engineering Authority"
+      }
+    },
+    {
+      "id": "f-first",
+      "kind": "fact",
+      "claim": "The first full run records current findings as a baseline.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 308,
+        "quote": "records every current `static` and `rendered` finding in a baseline file"
+      }
+    },
+    {
+      "id": "f-grow",
+      "kind": "fact",
+      "claim": "Adding to the baseline needs a Decision answered by the Design Authority, and CI rejects growth with no Decision ID.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 315,
+        "quote": "A CI check rejects baseline growth that cites no Decision ID."
+      }
+    },
+    {
+      "id": "f-new",
+      "kind": "fact",
+      "claim": "A baselined finding does not block.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 312,
+        "quote": "is reported as `baselined` and does not block"
+      }
+    },
+    {
+      "id": "f-q",
+      "kind": "fact",
+      "claim": "OQ-6 offers substrate repository or framework state; author leans substrate with a Design Authority code-owner entry.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 626,
+        "quote": "Author's lean: substrate repository, so baseline changes appear in the same pull request"
+      }
+    },
+    {
+      "id": "f-tracked",
+      "kind": "fact",
+      "claim": ".ai-sdlc/dark-code-baseline.json is tracked in git.",
+      "status": "checked",
+      "source": {
+        "command": "git ls-files .ai-sdlc/dark-code-baseline.json",
+        "output": ".ai-sdlc/dark-code-baseline.json",
+        "ranAt": "2026-12-23T17:16:56Z"
+      }
+    },
+    {
+      "id": "f-ignored",
+      "kind": "fact",
+      "claim": ".ai-sdlc/state.db is ignored.",
+      "status": "checked",
+      "source": {
+        "file": ".gitignore",
+        "line": 53,
+        "quote": ".ai-sdlc/state.db"
+      }
+    },
+    {
+      "id": "f-dark",
+      "kind": "fact",
+      "claim": "The dark-code gate refuses baseline growth against a base ref.",
+      "status": "checked",
+      "source": {
+        "file": "scripts/check-dark-code.mjs",
+        "line": 37,
+        "quote": "refuses to let the baseline GROW relative to a base ref"
+      }
+    },
+    {
+      "id": "f-eslint",
+      "kind": "fact",
+      "claim": "ESLint says to commit the suppressions file.",
+      "status": "checked",
+      "source": {
+        "url": "https://eslint.org/docs/latest/use/suppressions",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "You should commit this file to the repository so that the suppressions are shared with all the developers"
+      }
+    },
+    {
+      "id": "f-prune",
+      "kind": "fact",
+      "claim": "ESLint has --prune-suppressions.",
+      "status": "checked",
+      "source": {
+        "url": "https://eslint.org/docs/latest/use/suppressions",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "--prune-suppressions"
+      }
+    },
+    {
+      "id": "f-pw",
+      "kind": "fact",
+      "claim": "Playwright says to commit and review screenshot baselines.",
+      "status": "checked",
+      "source": {
+        "url": "https://playwright.dev/docs/test-snapshots",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "You should commit this directory to your version control (e.g. git), and review any changes to it"
+      }
+    },
+    {
+      "id": "f-owners",
+      "kind": "fact",
+      "claim": "CODEOWNERS has a single default owner and no design entry.",
+      "status": "checked",
+      "source": {
+        "command": "grep -v '^#' .github/CODEOWNERS | grep .",
+        "output": "*       @deefactorial",
+        "ranAt": "2026-12-23T17:16:56Z"
+      }
+    },
+    {
+      "id": "f-loc",
+      "kind": "fact",
+      "claim": "The draft config has baseline.location.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 654,
+        "quote": "location: substrate                # OQ-6"
+      }
+    },
+    {
+      "id": "f-p4",
+      "kind": "fact",
+      "claim": "Baseline, prune CLI and growth check are Phase 4.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 606,
+        "quote": "Phase 4 (M): baseline fingerprints, `baseline-prune` proposals"
+      }
+    },
+    {
+      "id": "f-none",
+      "kind": "fact",
+      "claim": "No design-coherence baseline, prune CLI or growth check exists.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc -l 'baseline-prune\\|design-coherence-baseline' orchestrator pipeline-cli scripts .github spec/schemas; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-23T17:16:57Z"
+      }
+    },
+    {
+      "id": "d-dark",
+      "kind": "dependency",
+      "claim": "The dark-code gate exists as a model.",
+      "status": "checked",
+      "what": "dark-code baseline gate",
+      "exists": {
+        "path": "scripts/check-dark-code.mjs"
+      }
+    },
+    {
+      "id": "d-owners",
+      "kind": "dependency",
+      "claim": "CODEOWNERS exists.",
+      "status": "checked",
+      "what": "code-owner file",
+      "exists": {
+        "path": ".github/CODEOWNERS"
+      }
+    },
+    {
+      "id": "a-old",
+      "kind": "assumption",
+      "claim": "Without a baseline, turning the check on would block teams for old accessibility findings.",
+      "status": "checked",
+      "restsOn": [
+        "f-first",
+        "f-new"
+      ],
+      "falsifiedBy": "the blocking rule applying only to lines changed in a pull request"
+    },
+    {
+      "id": "a-skim",
+      "kind": "assumption",
+      "claim": "Reviewers may skim files under .ai-sdlc/, so the growth check is the control.",
+      "status": "checked",
+      "restsOn": [
+        "f-grow",
+        "f-dark"
+      ],
+      "falsifiedBy": "growth merging without a Decision ID"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "Fingerprints could be added citing an unrelated decision unless the check verifies the decision kind.",
+      "status": "checked",
+      "restsOn": [
+        "f-grow"
+      ],
+      "falsifiedBy": "the check verifying kind design-coherence-baseline-expansion"
+    },
+    {
+      "id": "a-one",
+      "kind": "assumption",
+      "claim": "Each soul's screens live in one repository.",
+      "status": "checked",
+      "restsOn": [
+        "f-first"
+      ],
+      "falsifiedBy": "an adopter whose soul spans two or more repositories"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Adopters commit the file, so moving it later is work for each; class b.",
+      "status": "checked",
+      "restsOn": [
+        "f-first",
+        "f-p4"
+      ],
+      "falsifiedBy": "a tool that migrates the file automatically"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-6: where do we keep the list of already-known design problems (the baseline)?\n1. Requirement. RFC-0027 section 5.5, by the Design Authority: old findings are recorded so only new ones block, and the list grows only by an explicit decision. It holds: without it, turning the check on blocks teams for old problems.\n2. Problem. The RFC offers \"substrate repository\" or \"framework state (`.ai-sdlc/`)\". The axes are whether changes are reviewed, whether history is kept, and whether CI can read it.\n3. Evidence.\n1) The choice is partly false. `.ai-sdlc/` holds both kinds: `.ai-sdlc/dark-code-baseline.json` is tracked in git, while `.ai-sdlc/state.db` is ignored (.gitignore:53).\n2) This repo already runs the same pattern: scripts/check-dark-code.mjs:37 \"refuses to let the baseline GROW relative to a base ref\".\n3) ESLint: \"You should commit this file to the repository so that the suppressions are shared with all the developers\", and it has `--prune-suppressions` (https://eslint.org/docs/latest/use/suppressions).\n4) Playwright, on screenshot baselines: \"You should commit this directory to your version control (e.g. git), and review any changes to it\" (https://playwright.dev/docs/test-snapshots).\n5) This repo's .github/CODEOWNERS has no design entry; its default owner is one person.\n4. Options.\na. A committed file in the repository that holds the screens, under `.ai-sdlc/`, one per soul.\nb. A committed file beside the product code, at a path the adopter picks.\nc. Ignored local state or a database.\nd. No baseline: only check lines changed in the pull request.\nReject all if the screens of one soul are spread over many repositories and need a single shared list.\n5. Recommendation: a, which keeps the author's intent (reviewed with the code). Cost: one more tracked file and occasional merge conflicts. Strongest counter-argument: files under `.ai-sdlc/` look like tool output and reviewers skim them, so b might get better review. It survives because the growth check, not a reader's attention, is the control: growth without a decision ID fails.\nTrace: the baseline file, its fingerprint format, the prune CLI and the growth check (none exist; Phase 4; the dark-code gate is a working model); a code-owner entry for the Design Authority (does not exist; each adopter adds it). The draft setting `baseline.location` can go: one location needs no setting. Silent failure: a pull request adds fingerprints citing an unrelated decision; the growth check must verify that the cited decision is of kind `design-coherence-baseline-expansion`.\n6. Domain review. Design Authority (Morgan Hirtle), who approves baseline growth; Engineering Authority (Dominique Legault) for the file. Class: b, because adopters commit this file and moving it later is work for each of them.\nWeakest assumption: each soul's screens live in one repository. Falsified by an adopter whose soul spans two or more.\n"
+}

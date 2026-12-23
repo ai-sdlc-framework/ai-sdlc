@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-12",
+  "draftSha256": "aaa81f35a3ac5b549d0a036c61dee4cad5e806ac69b46cd51360baaf2ef427be",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:37Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-12 asks about automatic suggestion from findings.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 335,
+        "quote": "**OQ-12 — Crystallization auto-suggestion threshold:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC already proposes operator-driven first, auto-suggestion once there is corpus data, and cites no requester.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 335,
+        "quote": "v1 = operator-driven; auto-suggestion is a follow-up enhancement once we have corpus data"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The suggestion idea is embedding similarity to known passing issues.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 335,
+        "quote": "embedding similarity to known DoR-passing issues"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There are no findings.md files to learn from.",
+      "source": {
+        "command": "echo \"files named findings.md: $(git ls-files | grep -c '/findings\\.md$')\"",
+        "output": "files named findings.md: 0",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The closing summary has a follow-up section where each item cites a task or issue id, or starts declined.",
+      "source": {
+        "file": "docs/operations/backlog-and-execution-reference.md",
+        "line": 213,
+        "quote": "every item cites a task or issue id"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The AISDLC-1441 report proposed filing a task to cut node CLI startup.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 143,
+        "quote": "File a task to cut node CLI startup"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0439 chose that option.",
+      "source": {
+        "command": "grep -o '\"chosenOptionId\":\"[a-z-]*\"' .ai-sdlc/_decisions/events/*DEC-0439__operator-answered* | cut -d: -f2-",
+        "output": "\"opt-a\"",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1658 did it.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 149,
+        "quote": "AISDLC-1658, DEC-0439 opt-a"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A read-only task with follow-up work stops until the operator authorizes filing.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 47,
+        "quote": "presents the recommendation and STOPS until the operator authorizes filing tasks"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The five-step rule of DEC-0090 puts automation last.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 35,
+        "quote": "question the requirement, delete, simplify, accelerate, automate last"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-explore crystallize does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'cli-explore crystallize' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:34Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "crystallized-issues.md does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'crystallized-issues' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Deleting the question leaves the finisher naming follow-up work, as now; not building it costs nothing and changes nothing (class a).",
+      "restsOn": [
+        "f8",
+        "f16"
+      ],
+      "falsifiedBy": "an existing suggestion mechanism over findings is found"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "An author can overlook work a second reader would catch; similarity to past tasks favours work like what was already done; nothing reports a forgotten finding.",
+      "restsOn": [
+        "f4",
+        "f8"
+      ],
+      "falsifiedBy": "a suggester surfaces follow-ups unlike past work"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The agent that did the research names the important follow-up work.",
+      "restsOn": [
+        "f8",
+        "f10"
+      ],
+      "falsifiedBy": "a finding in a closed report later rediscovered"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-12: should the system read research findings and suggest follow-up tasks by itself?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:335) and already proposed waiting. Nobody is cited as asking for it. The findings files it would read do not exist. If deleted, whoever finishes the research names the follow-up work, as now.\n\n2. Problem. Who turns findings into tasks: the person or agent who did the work, or an automatic text comparison? The trade-off is saved effort versus suggestions made without understanding.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) There is nothing to learn from yet: no `findings.md` files, and the RFC itself waits for \"corpus data\".\n(3) The author of the work already has to say what comes next. The closing summary has a follow-up section where \"every item cites a task or issue id\", or is marked \"declined: <reason>\" (docs/operations/backlog-and-execution-reference.md:213).\n(4) It has worked without suggestions. The AISDLC-1441 report proposed \"File a task to cut node CLI startup\" (docs/operations/process-load-measurement-2026-11.md:143). DEC-0439 chose it, and AISDLC-1658 did it.\n(5) Creating tasks freely is restricted on purpose: a read-only task that finds more work \"presents the recommendation and STOPS until the operator authorizes filing tasks\" (CLAUDE.md:47).\n(6) The project's five-step rule (DEC-0090) puts automation last, after questioning, deleting, simplifying and speeding up.\n\n4. Options.\na. Leave it to the operator now and add suggestions once there is data (the RFC's proposal).\nb. Build similarity-based suggestions now.\nc. Do not build it and do not plan it. The agent that did the research proposes the follow-up in its report.\nd. Ask a model to read each report and propose tasks.\nAll would be rejected if follow-up work were being missed because nobody reads the reports; the fix would then be delivery, not suggestion.\n\n5. Recommendation: c. It costs nothing. The strongest case against it is that an author can overlook follow-up work that a second reader would catch. It survives because comparing findings with past tasks favours work that looks like what we already did, which is the opposite of what research is for.\nTrace: follow-up section (exists), stop-and-ask rule (exists, CLAUDE.md:47). `cli-explore crystallize`, `crystallized-issues.md` and `findings.md` do not exist.\nSilent failure: a useful finding produces no task and is forgotten. Nothing reports this today.\n\n6. Domain review. None.\nClass: a. Nothing is built or changed.\n\nWeakest assumption: the agent that did the research names the important follow-up work. It is falsified by a finding in a closed report that later had to be rediscovered.\n"
+}

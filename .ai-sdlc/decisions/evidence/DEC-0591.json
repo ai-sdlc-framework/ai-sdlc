@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-9",
+  "draftSha256": "44dbf1c461423552205427ecc6cbafc70e6498dd6e7c6733521f9bcf294d4ec8",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:36Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-9 asks whether paused time and weekends count, for fairness.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 329,
+        "quote": "**OQ-9 — Timestamp granularity for budget consumption:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes counting only in Exploring status, with cli-explore pause.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 329,
+        "quote": "only count wall-clock when the exploration is in `Exploring` status"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC calls operator time the limiting resource.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 65,
+        "quote": "the operator's time IS the limiting resource"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "cli-usage exists and reports per task.",
+      "what": "usage report",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-usage.mjs"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-usage task reports units for one task.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs task AISDLC-1033 2>/dev/null | grep -E '^(Task|TOTAL)' | sed -E 's/[0-9][0-9,.]*/N/g; s/ +/ /g'",
+        "output": "Task AISDLC-N\nTOTAL N N N N N N N $N",
+        "ranAt": "2026-12-23T17:13:30Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1051 has no usage recorded.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs task AISDLC-1051 2>/dev/null | head -1",
+        "output": "No usage recorded for task AISDLC-1051.",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The spike was described as one-day.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 31,
+        "quote": "A one-day spike with no production change"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The spike and both follow-ups merged on 2026-10-22.",
+      "source": {
+        "command": "for c in 1ace88144 0a4b417b3 29f5776dd 074da2981; do git log -1 --date=iso --format='%h %ad %s' $c; done",
+        "output": "1ace88144 2026-10-22 20:07:02 -0700 feat: add RFC-0058 phase 0 hierarchy spike mod behind env guard (AISDLC-1033) (#1913)\n0a4b417b3 2026-10-22 21:15:27 -0700 fix: hierarchy spike matches inner envelope text and namespaced ping (AISDLC-1050) (#1944)\n29f5776dd 2026-10-22 22:05:51 -0700 fix: return string consumed and strip escaped wrapper in hierarchy spike (AISDLC-1051) (#1946)\n074da2981 2026-10-23 00:15:30 -0700 feat: hierarchy hooks module executor role, executor-start loses --wait and token (AISDLC-1034) (#1947)",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Shape Up: no extension by default.",
+      "source": {
+        "url": "https://basecamp.com/shapeup/2.2-chapter-08",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "If they don’t finish, by default the project doesn’t get an extension"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Shape Up protects the fixed period from interruptions.",
+      "source": {
+        "url": "https://basecamp.com/shapeup/2.2-chapter-08",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "we commit to giving the team the entire six weeks to work exclusively on that thing with no interruptions"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "explorationStartedAt does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'explorationStartedAt' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There are no Exploring or Paused task statuses and no cli-explore pause.",
+      "source": {
+        "command": "echo \"matches: $(git grep -lE \"'Exploring'|cli-explore pause\" -- pipeline-cli/src orchestrator/src reference/src | wc -l | tr -d ' '); $(grep -E '^statuses' backlog/config.yml)\"",
+        "output": "matches: 0; statuses: ['Draft', 'Needs Clarification', 'To Do', 'In Progress', 'Done']",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "No clock is running and the question depends on OQ-1; a single operator running many tasks cannot promise uninterrupted time; nothing is built so class a.",
+      "restsOn": [
+        "f5",
+        "f13",
+        "f15"
+      ],
+      "falsifiedBy": "a running research time budget is found"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Usage does not capture the operator's hours, and option a does not either since it counts time in a status; a plain date costs nothing.",
+      "restsOn": [
+        "f3",
+        "f4"
+      ],
+      "falsifiedBy": "option a is redesigned to record operator hours as the clock"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A task with no usage that stays open would show only as an old open task.",
+      "restsOn": [
+        "f8"
+      ],
+      "falsifiedBy": "a tool that reports idle research tasks is found"
+    },
+    {
+      "id": "a4",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "OQ-1 is answered 'no budget'.",
+      "restsOn": [
+        "f5"
+      ],
+      "falsifiedBy": "the operator wants a time limit"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-9: do nights, weekends and pauses count against a research time budget?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:329), to make the time budget fair. It depends completely on OQ-1. There is no time budget, start time or paused state, so no clock is running. If OQ-1 is answered \"no budget\", this question disappears.\n\n2. Problem. If research time were limited, would the clock measure calendar time or working time? The trade-off is a simple date everyone can see versus a fairer count that needs start and stop records.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) Effort is already measured without a clock: `cli-usage task <id>` reports the tokens and units recorded for one task, so idle nights add nothing. Some tasks have no usage recorded (AISDLC-1051 is one).\n(3) The one past example does not separate the two clocks: the \"one-day\" AISDLC-1033 spike and its two follow-ups all merged on 2026-10-22 (commits 1ace88144, 0a4b417b3, 29f5776dd).\n(4) Shape Up, a published product method, takes the opposite approach: a fixed period with no extension by default. \"If they don’t finish, by default the project doesn’t get an extension\" (https://basecamp.com/shapeup/2.2-chapter-08). It also protects that period from interruptions, which a single operator running many tasks cannot promise.\n\n4. Options.\na. Count only while the status is \"Exploring\", with a manual pause command (the RFC's proposal).\nb. Count calendar days, including nights and weekends.\nc. No clock. If a limit is ever needed, count usage, not time.\nd. A plain \"decide by\" date written in the task.\nAll would be rejected if the scarce resource were the operator's attention, which none of these measures.\n\n5. Recommendation: c, with d as a free habit when a date matters. It costs nothing to build. The strongest case against it is that usage does not capture the operator's own hours, which the RFC calls the limiting resource. It survives because option a does not capture them either: it counts time in a status, not attention.\nTrace: usage report (exists, pipeline-cli/bin/cli-usage.mjs). `explorationStartedAt`, the `Exploring` and `Paused` statuses and `cli-explore pause` do not exist.\nSilent failure: a research task sits open for weeks with no usage and nobody closes it. An old open task in the backlog is the only sign.\n\n6. Domain review. None.\nClass: a. Nothing is built, and no limit changes.\n\nWeakest assumption: OQ-1 is answered \"no budget\". It is falsified if the operator wants a time limit; option b is then the simplest to build, because it needs only a start date.\n"
+}
