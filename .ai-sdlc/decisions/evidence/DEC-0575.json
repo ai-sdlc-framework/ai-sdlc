@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0071#OQ-2",
+  "draftSha256": "178b723b90b428cd8a92dff8b0ec090d4d88b1ca6bbf8fbd1b85cc4577522af5",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T02:33:17Z",
+  "entries": [
+    {
+      "id": "f-trace-goal",
+      "claim": "A task run is to be traceable across processes (RFC-0071 goal 3; RFC not on main).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nF -- '3. One trace id follows a task run across dispatch' /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "81:3. One trace id follows a task run across dispatch, executor, pipeline-cli, orchestrator,",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-offdefault",
+      "claim": "RFC-0071 keeps sending data off the machine optional and off by default.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nF -- 'Sending data off the machine stays optional and off by default.' /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "39:Sending data off the machine stays optional and off by default.",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-api",
+      "claim": "reference/package.json lists @opentelemetry/api.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "reference/package.json",
+        "line": 44,
+        "quote": "\"@opentelemetry/api\": \"^1.10.0\","
+      }
+    },
+    {
+      "id": "f-nosdk",
+      "claim": "No @opentelemetry SDK package appears in any package.json; the only @opentelemetry entry is the API.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git ls-files '*package.json' | xargs grep -n '@opentelemetry'",
+        "output": "reference/package.json:44:    \"@opentelemetry/api\": \"^1.10.0\",",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-nosdk-lock",
+      "claim": "The pnpm lockfile resolves only @opentelemetry/api.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nE \"^  '?@opentelemetry/\" pnpm-lock.yaml",
+        "output": "1456:  '@opentelemetry/api@1.10.0':\n4238:  '@opentelemetry/api@1.10.0': {}",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-noop-code",
+      "claim": "The span helper is a no-op without a configured SDK.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/telemetry/instrumentation.ts",
+        "line": 3,
+        "quote": "Uses @opentelemetry/api which is a no-op when no SDK is configured."
+      }
+    },
+    {
+      "id": "f-noop-doc",
+      "claim": "Without an SDK the API instrumentation does nothing.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://opentelemetry.io/docs/concepts/instrumentation/libraries/",
+        "readAt": "2026-12-23T02:33:12Z",
+        "quote": "Unless your application imports the OpenTelemetry SDK, your instrumentation does nothing and does not impact application performance."
+      }
+    },
+    {
+      "id": "f-api-libs",
+      "claim": "The API is meant for libraries to call without choosing an SDK.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://opentelemetry.io/docs/concepts/instrumentation/libraries/",
+        "readAt": "2026-12-23T02:33:12Z",
+        "quote": "Libraries should only use the OpenTelemetry API"
+      }
+    },
+    {
+      "id": "f-init",
+      "claim": "An application receives spans only if the SDK is installed AND initialized before other modules load.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://opentelemetry.io/docs/languages/js/instrumentation/",
+        "readAt": "2026-12-23T02:33:12Z",
+        "quote": "If you fail to initialize the SDK or initialize it too late, no-op implementations will be provided to any library that acquires a tracer or meter from the API."
+      }
+    },
+    {
+      "id": "f-cli",
+      "claim": "@ai-sdlc/orchestrator also ships a CLI, where it is the application.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/package.json",
+        "line": 25,
+        "quote": "\"ai-sdlc\": \"dist/cli/index.js\""
+      }
+    },
+    {
+      "id": "f-exec",
+      "claim": "withSpan is called in execute.ts.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/execute.ts",
+        "line": 666,
+        "quote": "await withSpan("
+      }
+    },
+    {
+      "id": "f-fixci",
+      "claim": "withSpan is called in fix-ci.ts.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/fix-ci.ts",
+        "line": 359,
+        "quote": "await withSpan("
+      }
+    },
+    {
+      "id": "f-fixrev",
+      "claim": "withSpan is called in fix-review.ts.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/fix-review.ts",
+        "line": 402,
+        "quote": "await withSpan("
+      }
+    },
+    {
+      "id": "f-pipecli",
+      "claim": "pipeline-cli has no withSpan calls.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "echo \"matches=$(grep -rn 'withSpan' pipeline-cli/src pipeline-cli/bin | wc -l | tr -d ' ')\"",
+        "output": "matches=0",
+        "ranAt": "2026-12-23T02:33:13Z"
+      }
+    },
+    {
+      "id": "f-export",
+      "claim": "createOTelBridge is exported from orchestrator/src/index.ts.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/index.ts",
+        "line": 806,
+        "quote": "export { createOTelBridge, isOTelAvailable } from './otel-exporter.js';"
+      }
+    },
+    {
+      "id": "f-nocaller",
+      "claim": "createOTelBridge has no caller outside its own test (tracked files).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git grep -n -E 'createOTelBridge|otel-exporter' | cut -d: -f1 | sort | uniq -c",
+        "output": "2 orchestrator/src/index.ts\n  13 orchestrator/src/otel-exporter.test.ts\n   1 orchestrator/src/otel-exporter.ts",
+        "ranAt": "2026-12-23T02:33:13Z"
+      }
+    },
+    {
+      "id": "f-published",
+      "claim": "@ai-sdlc/orchestrator is published and the published 0.54.0 exports createOTelBridge.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "npm view @ai-sdlc/orchestrator@0.54.0 name version; cd /private/tmp/claude-501/s/542069392599/scratchpad/pk && grep -n createOTelBridge package/dist/index.js; curl -s https://api.npmjs.org/downloads/point/last-month/@ai-sdlc/orchestrator",
+        "output": "name = '@ai-sdlc/orchestrator'\nversion = '0.54.0'\n117:export { createOTelBridge, isOTelAvailable } from './otel-exporter.js';\n{\"downloads\":4110,\"start\":\"2026-11-22\",\"end\":\"2026-12-21\",\"package\":\"@ai-sdlc/orchestrator\"}",
+        "ranAt": "2026-12-23T02:33:13Z"
+      }
+    },
+    {
+      "id": "d-spans",
+      "claim": "The span calls exist.",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "span helper",
+      "exists": {
+        "path": "reference/src/telemetry/instrumentation.ts"
+      }
+    },
+    {
+      "id": "d-bridge",
+      "claim": "createOTelBridge exists.",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "OTel bridge",
+      "exists": {
+        "path": "orchestrator/src/otel-exporter.ts"
+      }
+    },
+    {
+      "id": "f-goal6",
+      "claim": "RFC-0071 goal 6 says the no-op spans, unused bridge and unsent pending files are wired or deleted.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nF -- '6. Code that exports nothing' /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "87:6. Code that exports nothing (the no-op spans, the unused OTel bridge, the pending files",
+        "ranAt": "2026-12-23T02:33:13Z"
+      }
+    },
+    {
+      "id": "f-phase5",
+      "claim": "RFC-0071 phase 5 is the delete-or-wire phase for this question.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nF -- '| 5. Delete or wire |' /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "185:| 5. Delete or wire | per OQ-2: add OTel SDK + exporter (off without the env var) and wire `createOTelBridge`, or delete the bridge and the no-op spans; per OQ-4: wire or delete the Slack pending files | OQ-2, OQ-4 |",
+        "ranAt": "2026-12-23T02:33:13Z"
+      }
+    },
+    {
+      "id": "f-spec",
+      "claim": "spec/metrics.md says metrics SHOULD be exportable over OTLP.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/metrics.md",
+        "line": 169,
+        "quote": "Metrics SHOULD be exportable via OpenTelemetry Protocol (OTLP)."
+      }
+    },
+    {
+      "id": "f-bridge-store",
+      "claim": "The bridge forwards values recorded through its MetricStore wrapper to the OTel meter.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/otel-exporter.ts",
+        "line": 109,
+        "quote": "forwardToOTel({ metric: point.metric, value: point.value, labels: point.labels });"
+      }
+    },
+    {
+      "id": "f-bridge-env",
+      "claim": "The bridge forwards only when OTEL_EXPORTER_OTLP_ENDPOINT is set (the forceEnable testing option is the one override).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/otel-exporter.ts",
+        "line": 50,
+        "quote": "const enabled = options?.forceEnable ?? !!endpoint;"
+      }
+    },
+    {
+      "id": "f-bridge-kind",
+      "claim": "The bridge exports counters and histograms only.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/otel-exporter.ts",
+        "line": 90,
+        "quote": "// Default to counter"
+      }
+    },
+    {
+      "id": "f-gauge",
+      "claim": "The gauge ai_sdlc.autonomy.level matches no histogram substring, so the bridge adds each level to a counter: a running total.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/telemetry/semantic-conventions.ts",
+        "line": 27,
+        "quote": "AUTONOMY_LEVEL: 'ai_sdlc.autonomy.level',"
+      }
+    },
+    {
+      "id": "f-direct-meter",
+      "claim": "The orchestrator also records a few counters directly through getMeter().",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/execute.ts",
+        "line": 1012,
+        "quote": "meter.createCounter(METRIC_NAMES.TASK_SUCCESS_TOTAL).add(1);"
+      }
+    },
+    {
+      "id": "f-ref-meter",
+      "claim": "Note on 'only the direct counters would remain': the published reference wrappers also record to a meter when a caller supplies one; they do not forward the whole store.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/metrics/instrumentation.ts",
+        "line": 3,
+        "quote": "Wraps existing functions to record metrics to both MetricStore and OTel."
+      }
+    },
+    {
+      "id": "f-lib-store",
+      "claim": "A library caller can pass a MetricStore (hence the bridge) to executePipeline.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/execute.ts",
+        "line": 201,
+        "quote": "metricStore?: MetricStore;"
+      }
+    },
+    {
+      "id": "f-cli-nobridge",
+      "claim": "Only a library caller can use the bridge: the ai-sdlc CLI never wraps a store in it.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "echo \"matches=$(git grep -n createOTelBridge -- orchestrator/src/cli | wc -l | tr -d ' ')\"",
+        "output": "matches=0",
+        "ranAt": "2026-12-23T02:33:13Z"
+      }
+    },
+    {
+      "id": "f-noreq-backlog",
+      "claim": "The backlog holds no request for a bundled OpenTelemetry exporter; every file mentioning OpenTelemetry/OTLP is about Go SDK dependency bumps or a migration note.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -rliE 'otlp|opentelemetry|\\botel\\b' backlog/",
+        "output": "backlog//completed/aisdlc-538 - bump-go-sdk-deps-otel-oauth2-resolve-advisories.md\nbacklog//completed/AISDLC-1540 - Dependabot Go PRs pass Test Go SDK without a human go mod tidy of sdk-go operator.md\nbacklog//completed/aisdlc-1289 - dependabot covers the go modules of sdk-go.md\nbacklog//completed/aisdlc-1274 - sdk-go moves to Go 1.26 and the patched OpenTelemetry modules.md\nbacklog//completed/aisdlc-100.5 - Phase-5-Migrate-dogfood-src-watch.ts-to-use-executePipeline-from-shared-library.md",
+        "ranAt": "2026-12-23T02:33:14Z"
+      }
+    },
+    {
+      "id": "f-noreq-issues",
+      "claim": "This repository's GitHub issues (all states, with comments) hold no mention of OTLP or OpenTelemetry.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh issue list --state all --limit 1000 --json title,body,comments --jq '\"issues=\\(length) matching=\\([.[] | select(([.title,.body,(.comments[].body)]|join(\" \"))|test(\"otlp|opentelemetry|\\\\botel\\\\b\";\"i\"))]|length)\"'",
+        "output": "issues=80 matching=0",
+        "ranAt": "2026-12-23T02:33:17Z"
+      }
+    },
+    {
+      "id": "a-adopter",
+      "claim": "No adopter needs a bundled exporter today. It rests on finding no request for one in the backlog.",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f-noreq-backlog", "f-noreq-issues"],
+      "falsifiedBy": "The first such request."
+    }
+  ],
+  "draft": "RFC-0071 (local-first observability) OQ-2: add the OpenTelemetry SDK, or make the JSONL log files the only record?\n1. Requirement. A task run must be traceable across processes on one machine. RFC-0071 keeps sending data off the machine optional and off by default. An OpenTelemetry exporter is one way to meet the need, not the need itself.\n2. Problem. The orchestrator wraps its work in OpenTelemetry spans, but only the API package is installed, so the spans record nothing on their own. Either give them an SDK and exporter, or decide that the log files are the record. The axes are dependency weight, code that does nothing, and the cost of adding export later.\n3. Evidence. reference/package.json lists @opentelemetry/api and no @opentelemetry SDK package appears in any package.json in the repository. withSpan is called in orchestrator/src/execute.ts, fix-ci.ts and fix-review.ts. pipeline-cli has no withSpan calls. createOTelBridge (orchestrator/src/otel-exporter.ts) is exported from orchestrator/src/index.ts and has no caller outside its own test. @ai-sdlc/orchestrator is a published package, so removing the export can break an adopter. spec/metrics.md says metrics SHOULD be exportable over the OpenTelemetry Protocol (OTLP), and the bridge is the only code that forwards the whole metric store to OpenTelemetry; the orchestrator also records a few counters directly. The bridge forwards only when OTEL_EXPORTER_OTLP_ENDPOINT is set, and it exports counters and histograms only, so a gauge such as ai_sdlc.autonomy.level comes out as a running total.\n4. Options.\nA. No SDK. The JSONL log is the record, with a shared trace id. Keep the span calls and createOTelBridge as integration points: an adopter who installs an SDK and starts it in the same process before other modules load receives the spans, and a library caller who also sets the endpoint can wrap their metric store in the bridge. Document both, and fix how the bridge exports gauges.\nB. Add the SDK and an OTLP exporter, active only when an endpoint is set: standard tooling, but new dependencies in published packages.\nC. Delete the spans and the bridge now: the least code, but it removes a published export without notice, including the only forwarder for the whole metric store; only the direct counters would remain.\nReject A and C if an adopter needs export without installing an SDK themselves; that would make B the answer.\n5. Recommendation: A. The strongest case against it is that it keeps code that does nothing here, which RFC-0071 goal 6 says to wire or delete. It survives because the OpenTelemetry API is designed for libraries to call without choosing an SDK, so this is an integration point for the host application rather than dead code. Goal 6 is narrowed to match.\nTrace: the span calls (exist), createOTelBridge (exists), a documentation page (new, phase 5), the JSONL log module (new, phase 2). Silent failure: someone sets an OTLP endpoint and sees nothing arrive, because no SDK is bundled; the documentation page must say so first.\n6. Domain review. None owns this area. Assumption: no adopter needs a bundled exporter today. It rests on finding no request for one in the backlog, and is falsified by the first such request.\n"
+}
