@@ -181,9 +181,12 @@ function openEscalations(
   const dir = path.join(boardDir, 'escalations');
   const out: { name: string; taskId: string; since: string | null }[] = [];
   const all = names(dir);
+  const present = new Set(all);
   for (const f of all.filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
+    // AISDLC-1697: the marker is checked first; answered files pile up and reading them is slow.
+    if (present.has(`${f.slice(0, -'.json'.length)}.answered`)) continue;
     const body = readJson<EscalationFile>(path.join(dir, f)) ?? {};
-    if (body.answeredAt || all.includes(`${f.slice(0, -'.json'.length)}.answered`)) continue;
+    if (body.answeredAt) continue;
     const taskId = body.taskId ?? f.replace(/-\d+\.json$/, '');
     if (root && isValidTaskId(taskId.toUpperCase()) && completedOnDisk(root, taskId)) {
       // AISDLC-1551: the task is completed on main, so the escalation is moot; record why.
