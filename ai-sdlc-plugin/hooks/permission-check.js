@@ -9,6 +9,13 @@
  * Returns permissionDecision: 'deny' for commands matching blockedActions.
  */
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { appendFileSync, mkdirSync, readFileSync, realpathSync } = require('fs');
 const { tmpdir } = require('os');
 const { join } = require('path');

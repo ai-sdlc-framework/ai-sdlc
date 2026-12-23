@@ -2,6 +2,13 @@
  * RFC-0053 surfacing hook (AISDLC-779). Usage: node context-surface.js <moment>
  * Always exits 0; emits hook JSON only when the slice is non-empty.
  */
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { readStdinSync } = require('./lib/read-stdin.js');
 const { surface, sessionStart, MOMENTS } = require('./lib/context-surface.js');
 

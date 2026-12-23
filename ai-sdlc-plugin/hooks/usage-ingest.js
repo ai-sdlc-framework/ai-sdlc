@@ -19,6 +19,13 @@
 
 'use strict';
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { spawn } = require('node:child_process');
 const { existsSync, mkdirSync, statSync, writeFileSync } = require('node:fs');
 const { homedir, tmpdir } = require('node:os');

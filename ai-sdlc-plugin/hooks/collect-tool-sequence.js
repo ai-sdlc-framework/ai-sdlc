@@ -10,6 +10,13 @@
  * very large tool result (lib/large-output-notice.js, AISDLC-651.5).
  */
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { readFileSync, appendFileSync, mkdirSync, existsSync } = require('fs');
 const { join, extname } = require('path');
 const { homedir } = require('os');

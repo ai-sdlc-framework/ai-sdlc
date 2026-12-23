@@ -26,6 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import { traceFields } from '@ai-sdlc/reference/log';
 
 export const GH_CALLS_FILENAME = 'gh-calls.jsonl';
 /** Env var naming the log file; sessions get it at launch. */
@@ -85,6 +86,8 @@ export interface GhCall {
   session: string;
   argv: string[];
   exit: number;
+  /** Trace id of the task run, when one is set (AISDLC-1694). */
+  traceId?: string;
   remaining?: number;
   /** `x-ratelimit-resource` printed by `gh api -i` alongside `remaining`. */
   resource?: string;
@@ -211,7 +214,7 @@ export function claimQuotaSnapshot(logPath: string, session: string, now: Date):
 export function appendGhCall(logPath: string, call: GhCall): void {
   try {
     mkdirSync(path.dirname(logPath), { recursive: true });
-    appendFileSync(logPath, `${JSON.stringify(call)}\n`);
+    appendFileSync(logPath, `${JSON.stringify({ ...traceFields(), ...call })}\n`);
   } catch {
     /* best effort */
   }
@@ -418,6 +421,17 @@ const session = process.env.AI_SDLC_HIERARCHY_SESSION || "-";
 const now = new Date;
 const exit = Number(codeArg);
 const c = { at: now.toISOString(), session, argv, exit };
+let trace = process.env.AI_SDLC_TRACE_ID;
+try {
+  const dir = require("path").join(require("path").dirname(log), "inflight");
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith(".dispatch.json")) continue;
+    const m = JSON.parse(fs.readFileSync(dir + "/" + f, "utf8"));
+    if (m.workerId === session) { trace = m.traceId; break; }
+  }
+} catch {}
+const traced = /^(?!0{32})[0-9a-f]{32}$/.test(trace || "") ? { traceId: trace } : {};
+Object.assign(c, traced);
 if (m) c.remaining = Number(m[1]);
 if (m && res) c.resource = res[1];
 const quota = (text) => {
@@ -447,7 +461,7 @@ if (!isRead) {
     fs.writeFileSync(stamp, c.at);
     const env = { ...process.env, ${GH_CALL_LOGGED_ENV}: "1" };
     const r = require("child_process").spawnSync(real, ["api", "rate_limit"], { env, encoding: "utf8", timeout: 30000 });
-    const s = { at: (new Date).toISOString(), session, argv: ["api", "rate_limit"], exit: r.status === null ? 1 : r.status };
+    const s = { at: (new Date).toISOString(), session, argv: ["api", "rate_limit"], exit: r.status === null ? 1 : r.status, ...traced };
     const q = r.status === 0 ? quota(r.stdout) : undefined;
     if (q) s.quota = q;
     fs.appendFileSync(log, JSON.stringify(s) + "\\n");

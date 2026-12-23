@@ -4375,6 +4375,16 @@ export const dispatchManifestV1Schema = {
       description:
         'Number of times the reaper has returned this manifest from inflight/ to queue/. Default 0.',
     },
+    traceId: {
+      type: 'string',
+      pattern: '^[0-9a-f]{32}$',
+      description: 'W3C trace id of this run, minted when the manifest is claimed.',
+    },
+    previousTraceId: {
+      type: 'string',
+      pattern: '^[0-9a-f]{32}$',
+      description: 'Trace id of the claim before this one.',
+    },
     workerId: {
       type: 'string',
       minLength: 1,
@@ -6535,6 +6545,11 @@ export const orchestratorEventsV1Schema = {
       minimum: 0,
       description:
         'Tick number this event was emitted in (0-indexed). Present on tick + dispatch + completion/failure events, omitted on out-of-band events (e.g. `WorkerStateTransition` emitted by a long-poll handler outside the tick loop).',
+    },
+    traceId: {
+      type: 'string',
+      pattern: '^[0-9a-f]{32}$',
+      description: 'W3C trace id of the task run, when one is set.',
     },
     workerId: {
       type: 'string',

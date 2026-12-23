@@ -2,6 +2,7 @@
  * Reversal of a false `mark-landed` (AISDLC-1235): remove the `done/` completion marker,
  * verdict and manifest of a task that never had a merged code PR, and log why.
  */
+import { traceFields } from '@ai-sdlc/reference/log';
 import { appendFileSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { now as clockNow } from '../clock.js';
@@ -72,6 +73,7 @@ export function unlandTask(
     path.join(boardDir, UNLAND_LOG),
     JSON.stringify({
       event: 'unland',
+      ...traceFields(),
       taskId,
       reason,
       removed: removed.map((f) => path.basename(f)),

@@ -8,6 +8,13 @@
  * Fail-safe: exits silently on any error.
  */
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { readFileSync, readSync, existsSync } = require('fs');
 const { join } = require('path');
 const { execSync, spawnSync } = require('child_process');

@@ -30,6 +30,7 @@
  * adds another ~110 LOC for start/status/stop subcommands.
  */
 
+import { setTraceEnv } from '@ai-sdlc/reference/log';
 import { type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -159,6 +160,9 @@ export function runSupervisorTick(opts: SupervisorTickOptions): SupervisorTickRe
     // env explicitly so OQ-2 (inherit operator env) is preserved.
     const env: NodeJS.ProcessEnv = { ...process.env };
     delete env.CLAUDECODE;
+    delete env.TRACEPARENT;
+    delete env.AI_SDLC_TRACE_ID;
+    if (manifest.traceId) setTraceEnv(env, manifest.traceId);
 
     const argv = buildClaudeArgv(manifest);
 
