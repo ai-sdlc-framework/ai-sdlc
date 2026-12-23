@@ -13,6 +13,8 @@ export default tseslint.config(
       'sdk-go/',
       'sdk-python/',
       '**/dist/',
+      // AISDLC-1693: Rust build output of a local desktop app build holds generated .js files.
+      'desktop-app/src-tauri/target/',
       '**/.next/',
       'dashboard/next-env.d.ts',
       '**/scripts/',

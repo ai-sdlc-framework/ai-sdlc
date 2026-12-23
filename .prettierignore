@@ -19,3 +19,7 @@ dashboard/tsconfig.json
 
 # Impeccable design context, committed byte for byte from its interview (AISDLC-1602)
 desktop-app/.impeccable/
+
+# Local desktop app build output (AISDLC-1693)
+desktop-app/src-tauri/target/
+desktop-app/src-tauri/gen/
