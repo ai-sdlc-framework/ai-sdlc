@@ -1,0 +1,335 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0033#OQ-9.1",
+  "draftSha256": "ccacefe0f1ee7c422a9b30bcda1b2ac00c10c8f62ba45afbffe3a2a09b6e9795",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "q",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position: templates only in v1, no LLM.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 272,
+        "quote": "**Position**: NO for v1; templates only."
+      }
+    },
+    {
+      "id": "credit",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The section is meant for R&D tax-credit documentation.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 56,
+        "quote": "suitable for R&D-tax-credit documentation"
+      }
+    },
+    {
+      "id": "five",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The report has five sections, one of them R&D.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 56,
+        "quote": "The report has five sections"
+      }
+    },
+    {
+      "id": "noreport",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "GovernanceReport appears only in spec/rfcs/ files.",
+      "source": {
+        "command": "git grep -lE 'GovernanceReport' || echo 'no matches'",
+        "output": "spec/rfcs/README.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "r63",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0063 says nothing of the RFC-0033 report is built.",
+      "source": {
+        "file": "spec/rfcs/RFC-0063-flow-kpis-and-agent-accountability.md",
+        "line": 304,
+        "quote": "the RFC-0033 report (Draft, nothing built)"
+      }
+    },
+    {
+      "id": "summary",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Cluster summarisation is not implemented.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/clustering.ts",
+        "line": 33,
+        "quote": "left undefined; cluster summarisation is post-MVP"
+      }
+    },
+    {
+      "id": "sares",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No non-test code computes saResonance onto a cluster; the only writes copy an existing value.",
+      "source": {
+        "command": "git grep -nE 'saResonance *=|saResonance:' -- '*.ts' ':!*.test.ts'",
+        "output": "orchestrator/src/signal-ingestion/significance.ts:151:  saResonance: number;\norchestrator/src/signal-ingestion/significance.ts:167:  saResonance: number;\norchestrator/src/signal-ingestion/significance.ts:328:  if (cluster.saResonance === undefined) return 'pending';\norchestrator/src/signal-ingestion/significance.ts:420:        saResonance: cluster.saResonance,\norchestrator/src/signal-ingestion/significance.ts:433:        saResonance: cluster.saResonance,",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "unc",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 draws uncertainties from low-saResonance clusters.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 232,
+        "quote": "from low-saResonance clusters surfaced"
+      }
+    },
+    {
+      "id": "expin",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 draws experiments from RFC-0026.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 238,
+        "quote": "exploration workstreams completed (RFC-0026)"
+      }
+    },
+    {
+      "id": "exp",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 is Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "r24",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0024 is Implemented.",
+      "source": {
+        "file": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+        "line": 4,
+        "quote": "status: Implemented"
+      }
+    },
+    {
+      "id": "r24feed",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0024 says emergent captures feed uncertaintiesAddressed.",
+      "source": {
+        "file": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+        "line": 464,
+        "quote": "emergent captures feed RFC-0033"
+      }
+    },
+    {
+      "id": "cap",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Capture code exists.",
+      "what": "emergent capture",
+      "exists": {
+        "path": "pipeline-cli/src/capture"
+      }
+    },
+    {
+      "id": "decs",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Decision records show options and answers.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0385 | grep -E '^Options:|answer:|^## Problem'",
+        "output": "answer:      delete-floor-in-pacer by operator at 2026-11-06T18:40:17.811Z\nOptions:\n## Problem",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "count",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-decisions list --all prints over 500 decision rows.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs list --all | grep -c '^DEC-'",
+        "output": "574",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "crarev",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The guide is T4088(E) Rev. 20.",
+      "source": {
+        "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4088/guide-form-t661-scientific-research-experimental-development-expenditures-claim-guide-form-t661.html",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "T4088(E) Rev. 20"
+      }
+    },
+    {
+      "id": "craapp",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Appendix 2 covers documentation and other evidence.",
+      "source": {
+        "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4088/guide-form-t661-scientific-research-experimental-development-expenditures-claim-guide-form-t661.html",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "Appendix 2 – Documentation and other evidence to support your SR&ED claim"
+      }
+    },
+    {
+      "id": "cra1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "CRA: contemporaneous documentation is the best supporting evidence.",
+      "source": {
+        "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4088/guide-form-t661-scientific-research-experimental-development-expenditures-claim-guide-form-t661.html",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "contemporaneous documentation that is dated, signed, and specific to the work performed are the best supporting evidence that you can provide"
+      }
+    },
+    {
+      "id": "cra2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "CRA: work without relevant supporting evidence will likely be disallowed.",
+      "source": {
+        "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4088/guide-form-t661-scientific-research-experimental-development-expenditures-claim-guide-form-t661.html",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "Work for which you have no relevant supporting evidence will likely be disallowed."
+      }
+    },
+    {
+      "id": "ev",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The decision event log exists.",
+      "what": "decision event log",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events"
+      }
+    },
+    {
+      "id": "nogen",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No report generator or research-type decision filter exists.",
+      "source": {
+        "command": "git grep -lE 'generateGovernanceReport|researchDecisionFilter' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "With no model a person still writes the story; quoted records read badly but the dated record is the evidence, and a model can draft from the list later. Deleting the section leaves claimants writing by hand.",
+      "restsOn": [
+        "cra1",
+        "cra2",
+        "decs"
+      ],
+      "falsifiedBy": "Claimants cannot produce a claim from the dated list."
+    },
+    {
+      "id": "a-noreq",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The RFC cites no adopter request for the section.",
+      "restsOn": [
+        "credit"
+      ],
+      "falsifiedBy": "A cited adopter request is found in RFC-0033."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Ordinary product choices could be listed as research; sampling would show it.",
+      "restsOn": [
+        "count"
+      ],
+      "falsifiedBy": "Entries are pre-filtered reliably."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Report format is class (a); filing a tax claim is the operator (c).",
+      "restsOn": [
+        "credit"
+      ],
+      "falsifiedBy": "The planner classes the format as touching legal matters."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Decision records capture real technical uncertainty.",
+      "restsOn": [
+        "decs"
+      ],
+      "falsifiedBy": "A tax adviser finds few usable entries in one quarter."
+    },
+    {
+      "id": "cra3",
+      "kind": "fact",
+      "claim": "CRA: thin documentation should not discourage a claim.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4088/guide-form-t661-scientific-research-experimental-development-expenditures-claim-guide-form-t661.html",
+        "readAt": "2026-12-23T18:00:00Z",
+        "quote": "the lack of detailed documentary information should not discourage you from making an SR&ED claim"
+      }
+    }
+  ],
+  "draft": "RFC-0033 (periodic governance report) OQ-9.1: should a model write the research-and-development part of the report, or should it come from templates?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04). The section is meant to support research tax credits. No adopter request for it is cited in the RFC. If deleted, the report keeps its other four sections and claimants write this text by hand.\n2. Problem. Who turns records into prose that may reach a tax authority: a template, a model, or a person? The axes are readability against traceability.\n3. Evidence.\n(1) No report exists: `git grep GovernanceReport` finds only files in spec/rfcs/. RFC-0063 line 304 agrees: \"the RFC-0033 report (Draft, nothing built)\".\n(2) The planned cluster and experiment inputs are missing. Uncertainties come from demand clusters, but the cluster summary is unset (orchestrator/src/signal-ingestion/clustering.ts line 33, \"left undefined; cluster summarisation is post-MVP\") and a grep finds no non-test code that sets `saResonance`. Experiments come from RFC-0026, still Draft. One other feed does have code: RFC-0024 (Implemented) names emergent captures as input to this section (pipeline-cli/src/capture/).\n(3) Better inputs now exist: decision records hold the question, options and answer, often with reasoning (`cli-decisions list --all` prints over 500 rows).\n(4) The Canada Revenue Agency guide T4088(E) Rev. 20, Appendix 2, says \"contemporaneous documentation that is dated, signed, and specific to the work performed\" is the best evidence, and \"Work for which you have no relevant supporting evidence will likely be disallowed.\" It adds that \"the lack of detailed documentary information should not discourage you from making an SR&ED claim\". (https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4088/guide-form-t661-scientific-research-experimental-development-expenditures-claim-guide-form-t661.html, read 2026-12-23).\n4. Options.\na. No model: list dated decision records and quote them, each with its id; a person writes the claim.\nb. Fill-in templates over cluster and experiment data (the RFC's position).\nc. A model drafts, and a person edits.\nd. Drop the section.\nReject all if tax support belongs in a separate paid product, not in this report.\n5. Recommendation: a. Cost: a person still writes the story. Strongest counter-argument: quoted records read badly, and a model draft with citations would save hours. It survives because the evidence is the dated record; anyone can ask a model to draft from the list later. Trace: decision event log exists (.ai-sdlc/_decisions/events/); the report generator and a filter for research-type decisions do not exist. Silent failure: ordinary product choices get listed as research; a reviewer sampling the entries would show it.\n6. Domain review. Product (Alexander Kline, author); a tax adviser before any filing. Class: a for the report format; filing a claim is the operator's (c).\nWeakest assumption: decision records capture real technical uncertainty. Falsified if a tax adviser finds few usable entries in one quarter.\n"
+}

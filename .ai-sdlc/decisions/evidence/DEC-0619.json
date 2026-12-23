@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0045#OQ-1",
+  "draftSha256": "16fc2007e018e61b53f9ffaf1d3f3ca1c72adec55eed54268d088cba98d04728",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:09:04Z",
+  "entries": [
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Dominique Legault authored the RFC.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 6,
+        "quote": "author: Dominique Legault"
+      }
+    },
+    {
+      "id": "f-date",
+      "kind": "fact",
+      "claim": "The RFC was created 2026-09-05.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 7,
+        "quote": "created: 2026-09-05"
+      }
+    },
+    {
+      "id": "f-goal",
+      "kind": "fact",
+      "claim": "The goal is maintainer visibility into common misconfigurations from ai-sdlc doctor.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 35,
+        "quote": "Give maintainers aggregate visibility into adopter config-health"
+      }
+    },
+    {
+      "id": "f-nochannel",
+      "kind": "fact",
+      "claim": "There is no downstream-to-upstream channel for this today.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 24,
+        "quote": "Today there is **zero** downstream→upstream channel"
+      }
+    },
+    {
+      "id": "f-status-quo",
+      "kind": "fact",
+      "claim": "Without the feature maintainers rely on adopters opening issues.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 83,
+        "quote": "Rely on adopters manually opening issues"
+      }
+    },
+    {
+      "id": "f-manual",
+      "kind": "fact",
+      "claim": "The operator chose manual submission for bug reports (RFC-0025 OQ-5).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0025-framework-quality-monitoring.md",
+        "line": 293,
+        "quote": "operator reviews, edits, and submits manually"
+      }
+    },
+    {
+      "id": "f-baseline",
+      "kind": "fact",
+      "claim": "The default must not exceed the manual baseline without a resolution.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 101,
+        "quote": "Default MUST NOT exceed RFC-0025's manual baseline absent a resolution here."
+      }
+    },
+    {
+      "id": "f-basis",
+      "kind": "fact",
+      "claim": "Product endorsed on the basis that the adopter reads the exact payload and submits it personally.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 134,
+        "quote": "The adopter reads the exact payload before anything leaves the machine and submits it personally."
+      }
+    },
+    {
+      "id": "f-prs",
+      "kind": "fact",
+      "claim": "The product sign-off came in PR #2981, corrected in #2987.",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline | grep -E '\\(#2981\\)|\\(#2987\\)'",
+        "output": "e630d5a90 docs(rfc): correct three product reviews (0045, 0055, 0060) (#2987)\ncd7521aee docs(rfc): RFC-0045 product sign-off (#2981)",
+        "ranAt": "2026-12-23T17:09:03Z"
+      }
+    },
+    {
+      "id": "f-account",
+      "kind": "fact",
+      "claim": "The report is published under the adopter's own GitHub account.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 141,
+        "quote": "published under the adopter"
+      }
+    },
+    {
+      "id": "f-public",
+      "kind": "fact",
+      "claim": "The ai-sdlc repository is public.",
+      "status": "checked",
+      "source": {
+        "command": "gh repo view --json visibility",
+        "output": "{\"visibility\":\"PUBLIC\"}",
+        "ranAt": "2026-12-23T17:09:03Z"
+      }
+    },
+    {
+      "id": "f-go1",
+      "kind": "fact",
+      "claim": "Go keeps telemetry local by default and users opt in.",
+      "status": "checked",
+      "source": {
+        "url": "https://go.dev/doc/telemetry",
+        "readAt": "2026-12-23T17:09:03Z",
+        "quote": "By default, telemetry data is kept only on the local computer, but users may opt in to uploading an approved subset of telemetry data"
+      }
+    },
+    {
+      "id": "f-go2",
+      "kind": "fact",
+      "claim": "Go uploads about once a week after opt-in.",
+      "status": "checked",
+      "source": {
+        "url": "https://go.dev/doc/telemetry",
+        "readAt": "2026-12-23T17:09:03Z",
+        "quote": "Approximately once a week."
+      }
+    },
+    {
+      "id": "f-brew",
+      "kind": "fact",
+      "claim": "Homebrew shows a notice so a user can opt out before an event is sent.",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.brew.sh/Analytics",
+        "readAt": "2026-12-23T17:09:03Z",
+        "quote": "Homebrew displays a notice before analytics are enabled so a user can opt out before sending an event."
+      }
+    },
+    {
+      "id": "f-oq3",
+      "kind": "fact",
+      "claim": "OQ-3 deferred the private endpoint.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 105,
+        "quote": "B is deferred behind a future OQ"
+      }
+    },
+    {
+      "id": "f-token",
+      "kind": "fact",
+      "claim": "Without a token submission is a URL the operator clicks; the API path needs an issues:write token.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 105,
+        "quote": "ONLY when the adopter explicitly grants an `issues:write` token"
+      }
+    },
+    {
+      "id": "f-link",
+      "kind": "fact",
+      "claim": "A link builder exists.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/quality/upstream-reporter.ts",
+        "line": 371,
+        "quote": "const url = `${base}/issues/new?title="
+      }
+    },
+    {
+      "id": "f-open",
+      "kind": "fact",
+      "claim": "A browser opener exists.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/quality/upstream-reporter.ts",
+        "line": 392,
+        "quote": "export function openInBrowser("
+      }
+    },
+    {
+      "id": "f-noreport",
+      "kind": "fact",
+      "claim": "orchestrator/src has no `--report-upstream` option or HealthReport schema, builder or test: the hits are comments about the future option and template text about cli-quality report-upstream.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nE 'report-upstream|HealthReport|reportUpstream' -- orchestrator/src | cut -c1-160",
+        "output": "orchestrator/src/cli/commands/doctor-checks.ts:24: *    `--json` consumers and for a future `--report-upstream` (RFC-0045,\norchestrator/src/cli/commands/doctor-checks.ts:124: * `--report-upstream` (separate RFC extending RFC-0025's anonymized\norchestrator/src/cli/commands/init-templates.ts:1119:  # \\`repoUrl\\` to your framework-repo to enable \\`cli-quality report-upstream\\`.\norchestrator/src/cli/commands/init-templates.ts:1158: * template for the OQ-5 upstream-reporting CLI (\\`cli-quality report-upstream\\`).\norchestrator/src/cli/commands/init-templates.ts:1217:_This issue was pre-generated by \\`cli-quality report-upstream\\` (RFC-0025 §13 OQ-5)._",
+        "ranAt": "2026-12-23T17:09:03Z"
+      }
+    },
+    {
+      "id": "f-print",
+      "kind": "fact",
+      "claim": "The bug-report command prints the body in text mode only with --print.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/quality.ts",
+        "line": 238,
+        "quote": "emitText('---- BODY ----');"
+      }
+    },
+    {
+      "id": "f-product",
+      "kind": "fact",
+      "claim": "Alexander Kline signed for Product on 2026-11-24.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 127,
+        "quote": "| Product | Alexander Kline |"
+      }
+    },
+    {
+      "id": "d-ur",
+      "kind": "dependency",
+      "claim": "The link builder and browser opener exist.",
+      "status": "checked",
+      "what": "upstream reporter",
+      "exists": {
+        "path": "pipeline-cli/src/quality/upstream-reporter.ts"
+      }
+    },
+    {
+      "id": "d-qc",
+      "kind": "dependency",
+      "claim": "The bug-report CLI exists.",
+      "status": "checked",
+      "what": "cli-quality",
+      "exists": {
+        "path": "pipeline-cli/src/cli/quality.ts"
+      }
+    },
+    {
+      "id": "a-volume",
+      "kind": "assumption",
+      "claim": "Per-report approval means few reports arrive.",
+      "status": "checked",
+      "restsOn": [
+        "f-manual",
+        "f-token"
+      ],
+      "falsifiedBy": "report volume comparable to an automatic send"
+    },
+    {
+      "id": "a-useful",
+      "kind": "assumption",
+      "claim": "Adopters will submit enough reports by hand to be useful.",
+      "status": "checked",
+      "restsOn": [
+        "f-manual"
+      ],
+      "falsifiedBy": "few or no reports in the first 90 days"
+    },
+    {
+      "id": "a-bc",
+      "kind": "assumption",
+      "claim": "Options b and c, which send without asking, need a token with write access and publish under a name without review.",
+      "status": "checked",
+      "restsOn": [
+        "f-token",
+        "f-account"
+      ],
+      "falsifiedBy": "a way to submit unattended that needs no adopter credential"
+    },
+    {
+      "id": "a-legal",
+      "kind": "assumption",
+      "claim": "Keeping the existing consent baseline loosens nothing, hence class a; weakening consent would be a legal subject, class c.",
+      "status": "checked",
+      "restsOn": [
+        "f-account",
+        "f-basis"
+      ],
+      "falsifiedBy": "a record classing a kept consent baseline as class c"
+    }
+  ],
+  "draft": "RFC-0045 (let adopters send setup-check results to the ai-sdlc project) OQ-1: must the adopter approve every report, or can they approve once?\n1. Requirement. Dominique Legault set it in the RFC (2026-09-05): reports help maintainers see common misconfigurations in `ai-sdlc doctor`, the local setup check. The need still stands: no upstream reporting exists for it. If the feature is deleted, nothing leaves any machine and maintainers keep relying on issues people open themselves.\n2. Problem. Choose what counts as the adopter's permission. The axes are adopter trust and how many reports arrive.\n3. Evidence.\n(1) The operator already chose per-report submission for bug reports: \"operator reviews, edits, and submits manually\" (RFC-0025 OQ-5 resolution, spec/rfcs/RFC-0025-framework-quality-monitoring.md:293).\n(2) This RFC says the default \"MUST NOT exceed RFC-0025's manual baseline absent a resolution here\" (line 101).\n(3) Product signed on the basis that the adopter \"reads the exact payload before anything leaves the machine and submits it personally\" (line 134, PRs #2981 and #2987).\n(4) A report is a GitHub issue under the adopter's own account (line 141), in a public repository.\n(5) Other tools differ. Go keeps data local by default and users \"opt in\"; uploads then run about once a week (https://go.dev/doc/telemetry). Homebrew shows a notice \"so a user can opt out before sending an event\" (https://docs.brew.sh/Analytics).\n4. Options.\na. Approve every report: see it, then submit it yourself.\nb. Approve once; later reports go without asking.\nc. Approve once, but ask again whenever the content changes.\nd. Do not build reporting.\nReject all if reports went to a private service rather than a public issue; OQ-3 already deferred that.\n5. Recommendation: a. It costs volume: each report needs a person, so expect few. The strongest case against it: too few reports would defeat the RFC's goal of seeing patterns across adopters. It survives because b and c need a GitHub token with write access, and would publish under someone's name without them looking.\nTrace: the link builder and browser opener exist (pipeline-cli/src/quality/upstream-reporter.ts). `doctor --report-upstream` does not. Today's bug-report command shows the body as readable text only with `--print` (pipeline-cli/src/cli/quality.ts), so a preview must be built. Silent failure: a preview that differs from what is sent; a test comparing the two would show it.\n6. Domain review. Product (Alexander Kline) has signed this direction; b or c would need their review again. Class: a, because the recommendation keeps the existing approval for every report; sending without asking (b or c) would be class c.\nWeakest assumption: adopters will submit enough reports by hand to be useful. Falsified if few or none arrive in the first 90 days.\n"
+}

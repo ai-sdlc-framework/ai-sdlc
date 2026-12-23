@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0032#OQ-10.5",
+  "draftSha256": "1eaeccbed23d9840897cf485dd4105d6b6f53311d3c8d7cc7c06f71f057c6f23",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "posno",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position in 10.5 is no single-pillar veto.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 271,
+        "quote": "**Position**: NO; veto without dual-approval reintroduces the unilateral path"
+      }
+    },
+    {
+      "id": "veto",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The approval flow lets Product deny outright.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 202,
+        "quote": "Product Authority denies → DENIED (Operator bypass disallowed)"
+      }
+    },
+    {
+      "id": "esc",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The prose sends either disagreement to escalation.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 207,
+        "quote": "when Product Authority approves but Operator denies (or vice versa), the request enters the `escalated` state"
+      }
+    },
+    {
+      "id": "noburst",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "BurstSpend appears only in spec/rfcs/ files; no code implements it.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "cg",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The cost plugin require-approval path only logs.",
+      "source": {
+        "file": "orchestrator/src/cost-governance.ts",
+        "line": 73,
+        "quote": "Approval required."
+      }
+    },
+    {
+      "id": "cg2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The require-approval branch contains only a log call.",
+      "source": {
+        "command": "sed -n 67,74p orchestrator/src/cost-governance.ts",
+        "output": "if (\n        budget.overBudget &&\n        this.costPolicy.perExecution.hardLimit.action === 'require-approval'\n      ) {\n        this.log.info(\n          `Cost governance: budget exceeded ($${budget.spentUsd.toFixed(2)} / $${budget.budgetUsd.toFixed(2)}). Approval required.`,\n        );",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "nist",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "NIST SP 800-53 control AC-3(2): dual authorization requires two authorized individuals.",
+      "source": {
+        "url": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "Dual authorization mechanisms require the approval of two authorized individuals to execute."
+      }
+    },
+    {
+      "id": "nistver",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The catalog is Rev 5.2.0.",
+      "source": {
+        "url": "https://raw.githubusercontent.com/usnistgov/oscal-content/main/nist.gov/SP800-53/rev5/json/NIST_SP-800-53_rev5_catalog.json",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "\"version\": \"5.2.0\""
+      }
+    },
+    {
+      "id": "override",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The planner or operator overrides a budget hold with cli-hierarchy resume --budget.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1538,
+        "quote": "The planner or operator overrides with `cli-hierarchy resume --budget`"
+      }
+    },
+    {
+      "id": "fn",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The pacer override exists.",
+      "what": "overrideBudget",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "noroles",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No approver roles, request states or tie-break exist in code.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend|executive-resolved|escalate-to-executive' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-onefail",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "One refusal blocks under two-person control unless a tie-break exists.",
+      "restsOn": [
+        "nist"
+      ],
+      "falsifiedBy": "The control allows an action with one approval."
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Closing as moot leaves no product voice in overrides and gives the operator the unilateral say; it survives because the operator pays and no second approver exists in the running system. If built, use the tie-break and fix the veto line first.",
+      "restsOn": [
+        "override",
+        "veto",
+        "esc",
+        "noroles"
+      ],
+      "falsifiedBy": "A second approver exists in the running system."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Product work starved by budget holds would show in task priority and hold-events.jsonl.",
+      "restsOn": [
+        "override"
+      ],
+      "falsifiedBy": "Holds are not logged."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a): the recommended option keeps the current spending control and loosens nothing.",
+      "restsOn": [
+        "override"
+      ],
+      "falsifiedBy": "The recommended option is shown to loosen a spending control."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The operator is the only budget holder.",
+      "restsOn": [
+        "override"
+      ],
+      "falsifiedBy": "An adopter whose product lead owns part of the budget."
+    }
+  ],
+  "draft": "RFC-0032 (cost-governance seam) OQ-10.5: may one leader alone block a request to go over budget?\n1. Requirement. Set by Alexander Kline in RFC-0032 (Draft, 2026-05-04), whose position is no veto. It does not hold as a live need: no request, approver or approval step exists on main. Deleting it changes nothing.\n2. Problem. If two approvals are needed, does one \"no\" end the request or send it to a tie-break? The axes are protection against overspending against one person stopping important work.\n3. Evidence.\n(1) The RFC answers this twice, differently. Line 202 gives product a veto: \"Product Authority denies → DENIED (Operator bypass disallowed)\". Line 207 sends either disagreement upward: \"when Product Authority approves but Operator denies (or vice versa), the request enters the `escalated` state\". Section 10.5 then says no veto.\n(2) No burst approval code exists: `git grep BurstSpend` finds only files in spec/rfcs/. The cost plugin's `require-approval` action only logs (orchestrator/src/cost-governance.ts).\n(3) Under two-person control both must agree. NIST SP 800-53 Rev 5.2.0, control AC-3(2) Dual Authorization: \"Dual authorization mechanisms require the approval of two authorized individuals to execute.\" (NIST OSCAL catalog, https://github.com/usnistgov/oscal-content, read 2026-12-23). So one refusal does block, unless a tie-break exists.\n(4) Today's control has one approver, not two: \"The planner or operator overrides with `cli-hierarchy resume --budget`\" (docs/operations/cli-hierarchy.md line 1538).\n4. Options.\na. Close as moot with the burst mechanism (OQ-10.1); the operator alone can refuse to go over budget.\nb. No veto: any split goes to the tie-break (the RFC's position; line 202 must be corrected).\nc. Any single \"no\" ends it, as in plain two-person control.\nd. Only the budget holder can veto.\nReject all if spending should need no approval, only a report afterwards.\n5. Recommendation: a. If the mechanism is ever built, use b and fix line 202 first. Cost: no product voice in budget overrides. Strongest counter-argument: this gives the operator the unilateral say the RFC set out to prevent. It survives because the operator pays the bill, and no second approver exists in the running system. Trace: pacer override exists (pipeline-cli/src/hierarchy/budget.ts line 368); approver roles, request states and tie-break do not exist. Silent failure: product work is starved by budget holds without product knowing; task priority and hold-events.jsonl are where it would show.\n6. Domain review. Product (Alexander Kline, author). Class: a, because it closes an unbuilt design and loosens no control.\nWeakest assumption: the operator is the only budget holder. Falsified by an adopter whose product lead owns part of the budget.\n"
+}

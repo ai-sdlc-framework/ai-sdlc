@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-8",
+  "draftSha256": "7420b8c035a95d7df77824aefc2e9d0adb31da6c86486be40de7554225e88e16",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:36Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-8 asks whether the limit is tokens or dollars.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 327,
+        "quote": "**OQ-8 — Budget unit for AI tokens:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The unit belongs to the per-research budget.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 154,
+        "quote": "\"maxAgentTokens\": 500000,"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes tracking both, with costGovernance choosing the display.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 327,
+        "quote": "primary display is whichever the operator's `costGovernance` config prioritizes"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-usage task AISDLC-1033 prints a unit total and a dollar total.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs task AISDLC-1033 2>/dev/null | grep -E '^(Task|TOTAL)' | sed -E 's/[0-9][0-9,.]*/N/g; s/ +/ /g'",
+        "output": "Task AISDLC-N\nTOTAL N N N N N N N $N",
+        "ranAt": "2026-12-23T17:13:30Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-usage task AISDLC-1659 prints a unit total and 'unpriced'.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs task AISDLC-1659 2>/dev/null | grep -E '^(Task|TOTAL|Cost total)' | sed -E 's/[0-9][0-9,.]*/N/g; s/ +/ /g'",
+        "output": "Task AISDLC-N\nTOTAL N N N N N N N unpriced\nCost total is partial: claude-opus-N-N claude-sonnet-N-N have no price and are left out.",
+        "ranAt": "2026-12-23T17:13:31Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The report calls dollars API-equivalent cost.",
+      "source": {
+        "file": "pipeline-cli/src/usage/report.ts",
+        "line": 38,
+        "quote": "API-equivalent cost of the priced calls"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Work runs on subscription billing.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 62,
+        "quote": "(subscription billing)"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pacer compares 5-hour and 7-day utilization with a straight line.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 8,
+        "quote": "window start to 100 percent at its reset"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It reads five_hour and seven_day utilization.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 4,
+        "quote": "The account's `five_hour` and `seven_day` utilization"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pacer holds new claims only.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 6,
+        "quote": "The pacer holds new claims"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The name costGovernance appears only in the RFC.",
+      "source": {
+        "command": "git grep -l costGovernance",
+        "output": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "ranAt": "2026-12-23T17:13:31Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The older orchestrator has a cost policy budget.",
+      "source": {
+        "file": "orchestrator/src/cost-governance.ts",
+        "line": 51,
+        "quote": "this.costPolicy.budget?.amount"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "This repository's .ai-sdlc/*.yaml files do not set costPolicy.",
+      "source": {
+        "command": "echo \"yaml files setting costPolicy: $(grep -l costPolicy .ai-sdlc/*.yaml | wc -l | tr -d ' ')\"",
+        "output": "yaml files setting costPolicy: 0",
+        "ranAt": "2026-12-23T17:13:31Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "cli-usage exists.",
+      "what": "usage report",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-usage.mjs"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The pacer exists.",
+      "what": "usage pacer",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "maxAgentTokens does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'maxAgentTokens' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:31Z"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Money decisions are operator-only class c.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only (legal, money"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A per-research limit was never built, so there is nothing to count against; usage is measured anyway; setting no limit is class a and setting a spending limit is c, owned by the operator.",
+      "restsOn": [
+        "f5",
+        "f7",
+        "f18"
+      ],
+      "falsifiedBy": "a per-research limit is found, or a record delegating spend limits"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Deferring a limit costs nothing and removes no protection, though one task could use a large share of a week; weighted units would be the unit if a limit were wanted.",
+      "restsOn": [
+        "f7",
+        "f13"
+      ],
+      "falsifiedBy": "a per-task spend protection is found that option d would remove"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "No single research task takes a worrying share of the weekly allowance, and none has been shown to.",
+      "restsOn": [
+        "f7",
+        "f8"
+      ],
+      "falsifiedBy": "a cli-usage by-task report showing one that does"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-8: should a limit on AI use be counted in tokens or in dollars?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:327), as part of a per-research budget. The budget was never built, so there is nothing to count against. If deleted, usage is still measured for every task.\n\n2. Problem. If research had an AI limit, which unit would be fair? The trade-off is a number people understand versus a number that matches how we are billed.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) Both units are already reported per task. `cli-usage task AISDLC-1033` prints a weighted unit total and a dollar total.\n(3) Dollars are not always available. `cli-usage task AISDLC-1659` prints a unit total and the word \"unpriced\".\n(4) Dollars are an estimate here: the report calls them \"API-equivalent cost\" (pipeline-cli/src/usage/report.ts:38), and work runs on \"subscription billing\" (CLAUDE.md:62).\n(5) The control in use here needs neither unit. It compares the share of the 5-hour and 7-day allowance used with a planned line (pipeline-cli/src/hierarchy/budget.ts).\n(6) No setting named `costGovernance` exists. The older orchestrator has a dollar limit, `costPolicy` (orchestrator/src/cost-governance.ts), but this repository's own .ai-sdlc/*.yaml files do not set it.\n\n4. Options.\na. Track both, and show whichever `costGovernance` prefers (the RFC's proposal).\nb. Tokens only.\nc. Weighted units, the measure the usage report already uses.\nd. No limit per research task. Read the usage report when curious; the account-wide pacer slows new claims when usage runs high.\nAll would be rejected if the real worry were one runaway task of any kind; the limit would then belong to all tasks.\n\n5. Recommendation: d. It costs nothing and removes no protection. The strongest case against it is that the pacer protects the account, not one task, so a single piece of research could use a large share of a week. It survives because no research task has been shown to do that. If a limit is ever wanted, use c.\nTrace: `cli-usage` (exists, pipeline-cli/bin/cli-usage.mjs), pacer (exists). `maxAgentTokens` and `costGovernance` do not exist.\nSilent failure: one task quietly uses a large share of the week. `cli-usage by-task` would show it, but only if someone looks.\n\n6. Domain review. The operator owns spending.\nClass: a for option d, which changes no limit. Setting any spending limit is c, because it concerns money.\n\nWeakest assumption: no single research task takes a worrying share of the weekly allowance. It is falsified by a `cli-usage by-task` report showing one that does.\n"
+}

@@ -1,0 +1,250 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-6",
+  "draftSha256": "bd4705f945b4e6ba8639f9e08d8cad1f2f71875224080439e0fbac3e1f1eaffc",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:35Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-6 asks how a prototype is promoted.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 323,
+        "quote": "**OQ-6 — Prototype-to-production promotion:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC says prototypes never go to production directly.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 323,
+        "quote": "prototypes never go to production directly"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes a promote-prototype command with confirmation and a new execution issue, without publishing the prototype.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 323,
+        "quote": "`cli-explore promote-prototype <task-id> <subdir>`"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The AISDLC-1033 prototype was inert unless AI_SDLC_HIERARCHY_SPIKE=1.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 60,
+        "quote": "inert unless AI_SDLC_HIERARCHY_SPIKE=1"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Its plan said phase 1 removes the spike module.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 43,
+        "quote": "the spike module is removed by phase 1"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Commit 074da2981 (AISDLC-1034) deleted 6 spike files, 309 lines.",
+      "source": {
+        "command": "git show --numstat --format='%h %s' 074da2981 | grep -E 'feat|hierarchy-spike'",
+        "output": "074da2981 feat: hierarchy hooks module executor role, executor-start loses --wait and token (AISDLC-1034) (#1947)\n0\t7\tai-sdlc-plugin/hooks/hierarchy-spike/.claude-plugin/plugin.json\n0\t21\tai-sdlc-plugin/hooks/hierarchy-spike/README.md\n0\t5\tai-sdlc-plugin/hooks/hierarchy-spike/commands/hier-ping.md\n0\t1\tai-sdlc-plugin/hooks/hierarchy-spike/hooks/hooks.json\n0\t158\tai-sdlc-plugin/hooks/hierarchy-spike/hooks/register.ts\n0\t117\tai-sdlc-plugin/mods/tests/hierarchy-spike.test.ts",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The commits show the prototype merged and removed the same night.",
+      "source": {
+        "command": "for c in 1ace88144 0a4b417b3 29f5776dd 074da2981; do git log -1 --date=iso --format='%h %ad %s' $c; done",
+        "output": "1ace88144 2026-10-22 20:07:02 -0700 feat: add RFC-0058 phase 0 hierarchy spike mod behind env guard (AISDLC-1033) (#1913)\n0a4b417b3 2026-10-22 21:15:27 -0700 fix: hierarchy spike matches inner envelope text and namespaced ping (AISDLC-1050) (#1944)\n29f5776dd 2026-10-22 22:05:51 -0700 fix: return string consumed and strip escaped wrapper in hierarchy spike (AISDLC-1051) (#1946)\n074da2981 2026-10-23 00:15:30 -0700 feat: hierarchy hooks module executor role, executor-start loses --wait and token (AISDLC-1034) (#1947)",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "dark-code:check fails on a module with no non-test importer.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 29,
+        "quote": "`pnpm dark-code:check` fails on a module with no non-test importer"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It scans only reference/src, orchestrator/src and pipeline-cli/src.",
+      "source": {
+        "file": "scripts/check-dark-code.mjs",
+        "line": 66,
+        "quote": "export const DEFAULT_ROOTS = ['reference/src', 'orchestrator/src', 'pipeline-cli/src'];"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Task files exist.",
+      "what": "task files",
+      "exists": {
+        "path": "backlog/completed"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The dark-code baseline exists.",
+      "what": "dark-code check",
+      "exists": {
+        "path": ".ai-sdlc/dark-code-baseline.json"
+      }
+    },
+    {
+      "id": "d3",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Code review agents exist.",
+      "what": "code review",
+      "exists": {
+        "path": "ai-sdlc-plugin/agents/code-reviewer.md"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "promote-prototype does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'promote-prototype' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "prototype.json does not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'prototype.json' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No tool found that reports old or unused feature switches.",
+      "source": {
+        "command": "echo \"stale-flag tools: $(git grep -ilE 'stale (feature )?flags?|flag[- ](sweep|expiry)|unused flags?' -- pipeline-cli/src orchestrator/src scripts ai-sdlc-plugin/scripts | wc -l | tr -d ' ')\"",
+        "output": "stale-flag tools: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Deleting the rule leaves prototypes under the same review and merge rules as other code; the concern about rough code drifting into the product still holds; class a.",
+      "restsOn": [
+        "f3",
+        "f5",
+        "f16"
+      ],
+      "falsifiedBy": "a separate merge path for prototypes is found"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A habit of naming the removing task can be forgotten; a promote command would not remove forgotten prototypes either, since it only acts on promotion.",
+      "restsOn": [
+        "f4",
+        "f9"
+      ],
+      "falsifiedBy": "the promote command design is changed to remove unpromoted prototypes"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Authors will name the task that removes the prototype; this rests on one example.",
+      "restsOn": [
+        "f8",
+        "f9"
+      ],
+      "falsifiedBy": "a merged prototype with no removal task"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-6: how does throw-away prototype code become production code?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:323), to stop rough code from drifting into the product. That concern still holds. The prototypes folder and the promote command were never built. If deleted, prototypes follow the same review and merge rules as all other code.\n\n2. Problem. When a prototype turns out to be good, what is the route to production? The trade-off is reusing work that already runs versus shipping code written to be thrown away.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) The ordinary route has worked. The AISDLC-1033 prototype was merged switched off, \"inert unless AI_SDLC_HIERARCHY_SPIKE=1\" (its task file, line 60). Its plan said \"the spike module is removed by phase 1\" (line 43).\n(3) That happened. Commit 074da2981, the next phase (AISDLC-1034), deleted all 6 prototype files, 309 lines.\n(4) Unused code has a guard: \"`pnpm dark-code:check` fails on a module with no non-test importer\" (CLAUDE.md:29). It would not have caught this prototype: it scans only `reference/src`, `orchestrator/src` and `pipeline-cli/src` (scripts/check-dark-code.mjs:66), not the plugin folder where the prototype lived.\n\n4. Options.\na. A `promote-prototype` command that asks for confirmation and opens a new task (the RFC's proposal).\nb. No command. Production work is a new ordinary task, which rewrites or moves the prototype and deletes the original.\nc. Prototypes never merge; they stay on a branch and only the findings land.\nd. The prototype may be merged into production directly after normal review.\nAll would be rejected if prototypes were rare enough to need no stated rule.\n\n5. Recommendation: b. It costs no code, and needs one habit: the prototype's task must name the later task that removes it. The strongest case against it is that a habit can be forgotten, leaving a switched-off prototype in the product. It survives because the one clear example was removed the same night, and a promote command would not remove forgotten prototypes either.\nTrace: task files (exist), code review (exists), dark-code check (exists, .ai-sdlc/dark-code-baseline.json). `promote-prototype` and `prototype.json` do not exist.\nSilent failure: a prototype stays in the product behind a switch nobody uses. Nothing reports old switches today.\n\n6. Domain review. None.\nClass: a. Normal review and merge rules stay as they are.\n\nWeakest assumption: authors will name the task that removes the prototype. This rests on one example. It is falsified by finding a merged prototype with no removal task.\n"
+}

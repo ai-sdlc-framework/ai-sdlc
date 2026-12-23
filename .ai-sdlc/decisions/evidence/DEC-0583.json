@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-1",
+  "draftSha256": "f2b7eb70098a2b574ccac8f46d5fe180ddaa5f5f22b2b53a38f3d9b0a274e5f5",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:34Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-1 asks for the default budget.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 313,
+        "quote": "**OQ-1 — Default budget:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's reason for time limits is to stop unbounded work.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 65,
+        "quote": "exploration work absorbs unbounded operator + AI time"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC recommends a default of 1 day.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 313,
+        "quote": "Recommendation: 1 day"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The budget field (budget.durationDays) was never built.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'durationDays' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1033 was a one-day spike with no production change.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 31,
+        "quote": "A one-day spike with no production change"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The spike merged 2026-10-22 20:07 (1ace88144), the next phase commit 074da2981 landed 00:15 the same night, and the PR #1946 commit merged 22:05.",
+      "source": {
+        "command": "for c in 1ace88144 0a4b417b3 29f5776dd 074da2981; do git log -1 --date=iso --format='%h %ad %s' $c; done",
+        "output": "1ace88144 2026-10-22 20:07:02 -0700 feat: add RFC-0058 phase 0 hierarchy spike mod behind env guard (AISDLC-1033) (#1913)\n0a4b417b3 2026-10-22 21:15:27 -0700 fix: hierarchy spike matches inner envelope text and namespaced ping (AISDLC-1050) (#1944)\n29f5776dd 2026-10-22 22:05:51 -0700 fix: return string consumed and strip escaped wrapper in hierarchy spike (AISDLC-1051) (#1946)\n074da2981 2026-10-23 00:15:30 -0700 feat: hierarchy hooks module executor role, executor-start loses --wait and token (AISDLC-1034) (#1947)",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Commit 074da2981 deleted the spike's files.",
+      "source": {
+        "command": "git show --numstat --format='%h %s' 074da2981 | grep -E 'feat|hierarchy-spike'",
+        "output": "074da2981 feat: hierarchy hooks module executor role, executor-start loses --wait and token (AISDLC-1034) (#1947)\n0\t7\tai-sdlc-plugin/hooks/hierarchy-spike/.claude-plugin/plugin.json\n0\t21\tai-sdlc-plugin/hooks/hierarchy-spike/README.md\n0\t5\tai-sdlc-plugin/hooks/hierarchy-spike/commands/hier-ping.md\n0\t1\tai-sdlc-plugin/hooks/hierarchy-spike/hooks/hooks.json\n0\t158\tai-sdlc-plugin/hooks/hierarchy-spike/hooks/register.ts\n0\t117\tai-sdlc-plugin/mods/tests/hierarchy-spike.test.ts",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The AISDLC-1033 task closed with its live measurements not done.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 60,
+        "quote": "The live measurements (ACs 2, 3, 4) are not done"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0058 records measured numbers and credits a live run in PR #1946.",
+      "source": {
+        "file": "spec/rfcs/RFC-0058-session-hierarchy-on-mods.md",
+        "line": 341,
+        "quote": "Measured (live run, PR #1946)"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "PR #1946's description carries a live protocol run dated 2026-10-23T05:14Z (22:14 PDT on 10-22) with the measured saving; the PR merged 05:05:52Z (22:05 PDT), and its opening text said no live rerun was possible.",
+      "source": {
+        "command": "gh pr view 1946 -R ai-sdlc-framework/ai-sdlc --json mergedAt,body -q '.mergedAt, (.body | split(\"\\n\") | map(select(test(\"^ACs:|^## Live protocol run|Measured saving\"))) | .[])'",
+        "output": "2026-10-23T05:05:52Z\nACs: 1 (string consumed), 2 (escaped and plain tests), 3 (README note; no live rerun was possible here, so no measured numbers), 4 (RFC untouched, no OQ changes), 5 (build/test/lint/format green).\n## Live protocol run on head f484f6354 (2026-10-23T05:14Z)\n- Measured saving, hook versus baseline: **about 2.0 s and 66 output tokens per message** (baseline median 2.05 s and 66 output tokens plus ~300 cache-creation and ~47k cache-read input tokens per turn; hook path median 7.5 ms, 0 model tokens). Cost of the hook path is 7-10 ms per consume, 52-90 ms for clear/dump dispatch.",
+        "ranAt": "2026-12-23T17:13:25Z"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "AISDLC-1051's task file says it had no measured numbers.",
+      "source": {
+        "file": "backlog/completed/AISDLC-1051 - hierarchy spike returns the consumed string shape and strips the escaped wrapper.md",
+        "line": 74,
+        "quote": "so I have no measured numbers"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0446 deleted the developer turn budget: the 120 default had no derivation and it had never parked a task.",
+      "source": {
+        "command": "cat .ai-sdlc/_decisions/events/*DEC-0446__decision-opened* | grep -oE 'Delete the developer turn budget|The 120 default has no derivation|It has never parked a task'; grep -o '\"chosenOptionId\":\"a\"' .ai-sdlc/_decisions/events/*DEC-0446__operator-answered* | cut -d: -f2-",
+        "output": "Delete the developer turn budget\nThe 120 default has no derivation\nIt has never parked a task\n\"a\"",
+        "ranAt": "2026-12-23T17:13:25Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pacer holds new claims while usage is above its line.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 6,
+        "quote": "The pacer holds new claims"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Shape Up fixes a time limit per project with no extension by default.",
+      "source": {
+        "url": "https://basecamp.com/shapeup/2.2-chapter-08",
+        "readAt": "2026-12-23T17:13:25Z",
+        "quote": "If they don’t finish, by default the project doesn’t get an extension"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "A per-task usage report exists and shows spend.",
+      "what": "per-task usage report",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-usage.mjs"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The usage pacer exists.",
+      "what": "usage pacer",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-usage by-task reports calls and cost per task, not elapsed time.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs by-task 2>/dev/null | sed -n '/^task /p'",
+        "output": "task           calls   work_calls  work_usd   polling_calls  polling_usd",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Alexander Kline, Product Lead, signed v0.1 on 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 344,
+        "quote": "| Alexander Kline | Product Lead | ✅ Signed v0.1 | 2026-05-04 |"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Product's review endorses the RFC.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 350,
+        "quote": "**Endorse with PPA integration specified.**"
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers legal, money, credentials and operator-identity actions; a change that adds or loosens no limit is not one of those.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Nothing would enforce a limit stated only in task text, and no added limit or loosening means class a.",
+      "restsOn": [
+        "f6",
+        "f20"
+      ],
+      "falsifiedBy": "a hook or pipeline step is found that reads a time limit from task text"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Research tasks rarely overrun their stated limit; this rests on one timed spike.",
+      "restsOn": [
+        "f7",
+        "f8",
+        "f12"
+      ],
+      "falsifiedBy": "several research tasks run well past the limit written in them"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-1: what time budget should an exploration get when nobody states one?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:313) to stop open-ended research from using up time. The budget field was never built, so deleting the question changes nothing that runs today.\n\n2. Problem. Should research tasks carry a default time limit, and if so what number? The trade-off is protection against runaway work versus a guessed number that stops good work.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/.\n(2) Research already runs as ordinary tasks. AISDLC-1033 was \"A one-day spike with no production change\" (backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md:31).\n(3) The AISDLC-1033 spike merged on 2026-10-22 at 20:07 (commit 1ace88144) and the next phase deleted it at 00:15 the same night (commit 074da2981). The task itself closed with its live measurements not done. A later live run, recorded in PR #1946's description and summarised in RFC-0058 (spec/rfcs/RFC-0058-session-hierarchy-on-mods.md:341), supplied them. The task file of that PR (AISDLC-1051) says it had no measured numbers; that was written before the run, which is dated 22:14, after the 22:05 merge.\n(4) DEC-0446 deleted a similar limit, the developer turn budget: \"The 120 default has no derivation\", and \"It has never parked a task\".\n(5) Total spend is already paced: \"The pacer holds new claims\" while usage is above its line (pipeline-cli/src/hierarchy/budget.ts:6).\n(6) Shape Up, a published method, fixes a limit per project: \"If they don’t finish, by default the project doesn’t get an extension\" (https://basecamp.com/shapeup/2.2-chapter-08).\n\n4. Options.\na. Default of 1 day (the RFC's proposal).\nb. No default; the author must state a limit in a required field.\nc. No budget field. The task text states its limit and its stopping point, as AISDLC-1033 did.\nd. A default in tokens instead of days.\nAll would be rejected if every kind of task overran; the limit would then belong to all tasks.\n\n5. Recommendation: c. Nothing would enforce the stated limit. The strongest case against it: a sentence in a task stops nobody. It survives because the account-wide pacer still slows spend by holding new claims (it does not stop a task already running), and the one-day spike above was over within its day, even counting the later live run (dated 22:14).\nTrace: task text (exists), usage pacer (exists, pipeline-cli/src/hierarchy/budget.ts), per-task usage report (exists, pipeline-cli/bin/cli-usage.mjs). `budget.durationDays` does not exist.\nSilent failure: a research task runs for days unnoticed; `cli-usage by-task` would show its spend, not how long it has run.\n\n6. Domain review. Product (Alexander Kline) endorsed the RFC on 2026-05-04, so dropping the whole pattern needs Product's view.\nClass: a. No limit is added or loosened.\n\nWeakest assumption: research tasks rarely overrun their stated limit. This rests on one timed spike. It is falsified if several research tasks run well past the limit written in them.\n"
+}

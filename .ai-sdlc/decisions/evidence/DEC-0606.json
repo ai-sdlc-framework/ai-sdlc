@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0032#OQ-10.2",
+  "draftSha256": "9136185cbd7f5fb1fc2dddf166552e872da4f76aaaf4ca5816b6e7debf999fd6",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "shardq",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 asks who wins when two shards file burst requests at once.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 259,
+        "quote": "If two shards file simultaneous burst requests"
+      }
+    },
+    {
+      "id": "share",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "tenantQuotaShare is in the pipeline schema.",
+      "source": {
+        "file": "spec/schemas/pipeline.schema.json",
+        "line": 294,
+        "quote": "\"tenantQuotaShare\": {"
+      }
+    },
+    {
+      "id": "noconsumer",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "In TypeScript, tenantQuotaShare appears only in field lists, generated schemas and tests.",
+      "source": {
+        "command": "git grep -l tenantQuotaShare -- '*.ts'",
+        "output": "orchestrator/src/substrate/identity-class.test.ts\norchestrator/src/substrate/identity-class.ts\norchestrator/src/variant/conformance.test.ts\norchestrator/src/variant/inheritance-validator.test.ts\norchestrator/src/variant/inheritance-validator.ts\nreference/src/core/generated-schemas.ts",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "ledger",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0062 records the SubscriptionLedger as deleted.",
+      "source": {
+        "file": "spec/rfcs/RFC-0062-algorithm-improvement-directions.md",
+        "line": 426,
+        "quote": "SubscriptionLedger, `runWorkerPool` and `evaluateSchedule` deleted (OQ-1, DEC-0385)"
+      }
+    },
+    {
+      "id": "noburst",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "BurstSpend appears only in spec/rfcs/ files; no code implements it.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "range",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The ER cost modifier is bounded to [0.5, 1.0].",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 102,
+        "quote": "`[0.5, 1.0]` range"
+      }
+    },
+    {
+      "id": "trigger",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A burst request requires the modifier to be below 0.5.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 191,
+        "quote": "`ER_cost_effort(w, s) < 0.5`"
+      }
+    },
+    {
+      "id": "window",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pacer works on whole-account five-hour and seven-day windows.",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 31,
+        "quote": "export type WindowName = 'fiveHour' | 'sevenDay';"
+      }
+    },
+    {
+      "id": "floor",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A priority floor is configurable, default none, and skips lower-priority claims under projected exhaustion.",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1536,
+        "quote": "takes `none` (default), `high` or `medium`"
+      }
+    },
+    {
+      "id": "dec",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "DEC-0385 added the priority floor.",
+      "source": {
+        "record": "DEC-0385"
+      }
+    },
+    {
+      "id": "k8s",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Kubernetes resource quota contention is first come, first served (live documentation page).",
+      "source": {
+        "url": "https://kubernetes.io/docs/concepts/policy/resource-quotas/",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "there may be contention for resources. This is handled on a first-come-first-served basis."
+      }
+    },
+    {
+      "id": "pos",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position: defer to v2; v1 is first come, first served at the executive escalation point.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 259,
+        "quote": "defer to v2; v1 first-come-first-served at the executive escalation point"
+      }
+    },
+    {
+      "id": "dpacer",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Pacer and priority floor exist.",
+      "what": "pacer",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "noarb",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No per-shard budget ledger, burst event or arbitration code exists.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend|shard_budget_remaining|ShardBudgetLedger|burstArbitrat' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "usage",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-usage groups by model, role, task, repo, pool, day or window, not by shard.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-usage.mjs report --help | grep -A1 'group-by' ",
+        "output": "--group-by  Grouping (repeatable): model, role, task, repo, pool, day, window\n     [array] [choices: \"model\", \"role\", \"task\", \"repo\", \"pool\", \"day\", \"window\"]",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Closing as moot means a future shard-budget design must answer again; a written rule with no code would read as a promise.",
+      "restsOn": [
+        "noconsumer",
+        "noburst",
+        "pos"
+      ],
+      "falsifiedBy": "Shard budgets ship using a rule already written here."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "One shard could use the whole account window unseen, visible by repo only where each shard is its own repository.",
+      "restsOn": [
+        "window",
+        "usage"
+      ],
+      "falsifiedBy": "Shard-level usage reporting is found on main."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a): it only declines to add a rule and moves no money.",
+      "restsOn": [
+        "noconsumer"
+      ],
+      "falsifiedBy": "A running budget split is found that the choice changes."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "No adopter runs several shards on one budget.",
+      "restsOn": [
+        "noconsumer"
+      ],
+      "falsifiedBy": "One adopter sets tenantQuotaShare and expects enforcement."
+    }
+  ],
+  "draft": "RFC-0032 (cost-governance seam) OQ-10.2: if two parts of a platform ask for extra budget at the same moment, which one gets it?\n1. Requirement. Set by Alexander Kline in RFC-0032 (Draft, 2026-05-04), for platforms split into \"shards\", each with a share of one budget. It does not hold on today's main: no running code gives a shard a budget share. Deleting it changes nothing that runs.\n2. Problem. Is a tie-break rule needed for competing over-budget requests, and if so which? The axes are fairness between shards against building a rule for a case that cannot occur yet.\n3. Evidence.\n(1) The share field, `tenantQuotaShare`, appears in spec/schemas/pipeline.schema.json line 294, but `git grep tenantQuotaShare` over the TypeScript finds only field lists, generated schemas and tests, and no budget calculation.\n(2) The ledger that would hold each share was deleted: RFC-0062 line 426, \"SubscriptionLedger, `runWorkerPool` and `evaluateSchedule` deleted (OQ-1, DEC-0385)\".\n(3) No burst request exists in code, and its trigger cannot be met (RFC-0032 line 102 against line 191; see OQ-10.1).\n(4) The live control works on whole-account windows: pipeline-cli/src/hierarchy/budget.ts line 31, \"export type WindowName = 'fiveHour' | 'sevenDay'\". Under pressure it can skip low-priority tasks, if a floor is configured (the default is none; DEC-0385, `priorityFloor`).\n(5) Kubernetes resource quotas, a comparable shared-capacity system, use the RFC's rule: \"there may be contention for resources. This is handled on a first-come-first-served basis.\" (https://kubernetes.io/docs/concepts/policy/resource-quotas/, live documentation page, read 2026-12-23).\n4. Options.\na. Close as moot; write no rule until shard budgets exist.\nb. First come, first served, with the executive still deciding (the RFC's position for version 1).\nc. Highest priority score wins.\nd. Split the remaining budget between the requests.\nReject all if shards should never share a budget; then each gets a hard cap and no contention arises.\n5. Recommendation: a. Cost: a future shard-budget design must answer this again. Strongest counter-argument: first come, first served costs nothing to write down and has good precedent. It survives because a written rule with no code behind it reads as a promise to adopters. Trace: pacer and priority floor exist (budget.ts); per-shard budget ledger, burst request event and arbitration code do not exist. Silent failure: one shard uses the whole account window and nobody sees it, because no shard-level usage is reported; `cli-usage report --group-by repo` would show it only where each shard is its own repository.\n6. Domain review. Product (Alexander Kline, author). Class: a, because it only declines to add a rule and moves no money.\nWeakest assumption: no adopter runs several shards on one budget. Falsified by one adopter that sets `tenantQuotaShare` and expects it to be enforced.\n"
+}

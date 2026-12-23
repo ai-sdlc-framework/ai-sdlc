@@ -1,0 +1,262 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-2",
+  "draftSha256": "89cb1bad30038c1d743c51e22846a5b959130a0794005c2e130e00ddc68855b3",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060 OQ-2 asks pull or push.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 182,
+        "quote": "Pull or push; long-poll or SSE."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0060 phase 2 includes pull-based worker registration.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 159,
+        "quote": "pull-based worker registration |"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "DEC-0487: a feature is enterprise when collaborative across a team or needing paid server-side resources.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-01-48.146Z__DEC-0487__decision-opened__16921e1cf900.json",
+        "line": 1,
+        "quote": "a feature is enterprise when it is collaborative across a team, or when it needs server-side resources that cost money"
+      }
+    },
+    {
+      "id": "f3-op",
+      "kind": "fact",
+      "claim": "DEC-0487 records the operator's direction.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-02-35.060Z__DEC-0487__operator-answered__7361cb0bf577.json",
+        "line": 1,
+        "quote": "Records the operator's direction of 2026-12-12"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The hook shipped on 2026-12-06 (AISDLC-1513, e111ce8b8).",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %ad %s' --date=short e111ce8b8",
+        "output": "e111ce8b8 2026-12-06 feat(pipeline-cli): scheduler plugin hook in the dispatch tick (AISDLC-1513) (#3356)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "With scheduler.url set, each tick loads a plugin and calls it once.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 3,
+        "quote": "When `scheduler.url` is set, each tick loads a scheduler plugin"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The plugin registers one worker per roster and renews claims each tick.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 28,
+        "quote": "It is responsible for registering one worker per roster with the coordinator and renewing claims each tick."
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "A roster is one repository's set of sessions.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 73,
+        "quote": "repository's roster only."
+      }
+    },
+    {
+      "id": "f7b",
+      "kind": "fact",
+      "claim": "The roster is on one machine's filesystem.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0051-session-hierarchy-parallel-dispatch.md",
+        "line": 120,
+        "quote": "The roster and board are filesystem-local"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The plugin context type starts with the board view.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 63,
+        "quote": "export interface SchedulerTickContext {"
+      }
+    },
+    {
+      "id": "f8b",
+      "kind": "fact",
+      "claim": "The context has a worker id.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 66,
+        "quote": "/** The roster's dispatch worker id"
+      }
+    },
+    {
+      "id": "f8c",
+      "kind": "fact",
+      "claim": "The context has the configured address.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 68,
+        "quote": "/** The configured `scheduler.url`. */"
+      }
+    },
+    {
+      "id": "f8d",
+      "kind": "fact",
+      "claim": "The context has an enqueue function.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 75,
+        "quote": "enqueue(entries: EnqueueEntry[]): string[];"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The component diagram draws claim and heartbeat calls from the workers.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 128,
+        "quote": "W1 -- claim / heartbeat --> IA"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "GitHub self-hosted runners need outbound HTTPS.",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/actions/reference/runners/self-hosted-runners",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "The host machine must be able to make outbound HTTPS connections over port 443."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The busy tick is 30 seconds.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1728,
+        "quote": "**Two cadences (AISDLC-960).** The busy 30 s tick"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Upstream ships the hook and contract only; no plugin ships here.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 3,
+        "quote": "Upstream ships the hook and this contract only"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Hook failures are logged to scheduler-hook-events.jsonl.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 38,
+        "quote": "appended to `<board-dir>/scheduler-hook-events.jsonl`"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The status line reports only whether the hook ran.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.ts",
+        "line": 309,
+        "quote": ": `scheduler hook: ok (${cfg.plugin}, last run ${s.at})`;"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The scheduler block lives in the board's config.json.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 7,
+        "quote": "A `scheduler` block in `<board-dir>/config.json`"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "SchedulerPlugin type exists.",
+      "status": "checked",
+      "what": "SchedulerPlugin type",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/scheduler-hook.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A plugin calling out from the machine on each tick is pull and needs no open port.",
+      "status": "checked",
+      "restsOn": [
+        "f5",
+        "f6",
+        "f10"
+      ],
+      "falsifiedBy": "the coordinator has to open a connection to the machine"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A coding task runs far longer than one tick, so the delay is acceptable.",
+      "status": "checked",
+      "restsOn": [
+        "f11"
+      ],
+      "falsifiedBy": "a pilot needs work to start faster than the tick"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-2: how does a worker machine join and get work: does it ask (pull), or is it told (push)?\n\n1. Requirement. Set by RFC-0060 phase 2 (\"pull-based worker registration\"). It holds only once more than one machine shares work, which DEC-0487 makes enterprise when a team shares it. If deleted here, single-machine use is unaffected.\n2. Problem. Choose who opens the connection and what counts as one worker. The axes are firewall reach, response time, and how much new protocol this repository must carry.\n3. Evidence.\n(1) The seam shipped on 2026-12-06 (AISDLC-1513, commit e111ce8b8). docs/operations/scheduler-hook.md: when `scheduler.url` is set, \"each tick loads a scheduler plugin\" and calls it once.\n(2) The same page gives the plugin the job \"of registering one worker per roster with the coordinator and renewing claims each tick\". A roster is one project's set of sessions on one machine.\n(3) The plugin gets a board view, a worker id, the address and an `enqueue` function (pipeline-cli/src/hierarchy/scheduler-hook.ts:63-76). The call goes out from the machine, so this is pull.\n(4) The RFC-0060 component diagram draws claim and heartbeat calls going from the workers, not to them.\n(5) GitHub's self-hosted runners also dial out: \"The host machine must be able to make outbound HTTPS connections over port 443.\" (docs.github.com/en/actions/reference/runners/self-hosted-runners, read 2026-12-23).\n4. Options.\na. Pull on the dispatch tick through the shipped hook; registration and tokens belong to the scheduler plugin. No new open source protocol.\nb. Open source defines its own registration protocol with long polling.\nc. Push: the coordinator calls each machine, over a held-open stream or an open port.\nd. No registry: machines only claim issues in the tracker.\nReject all if work must start within a second or two of being filed.\n5. Recommendation: a. Cost: a new task waits for the next tick, 30 seconds by default on a busy board (docs/operations/cli-hierarchy.md, \"Two cadences\"). Strongest case against: a tick is slower than a held-open stream. It survives because a coding task runs far longer than the wait, and a laptop needs no open port.\nTrace: `scheduler` block in the board's config.json (exists); SchedulerPlugin type (exists); scheduler-hook-events.jsonl failure log (exists); a scheduler plugin (none ships here: the hook page says upstream ships the hook and contract only). Silent failure: the plugin runs but receives no work; `cli-hierarchy status` shows only whether the hook ran, not whether work arrived.\n6. Domain review. Security, for plugin tokens. Class: a. It records what already shipped.\nWeakest assumption: one tick of delay is acceptable to teams. Falsified if a pilot needs work to start faster than the tick.\n"
+}

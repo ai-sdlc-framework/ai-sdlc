@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0033#OQ-9.4",
+  "draftSha256": "ddf18b8fac9d372e16dfdaf0f06523f9259e90ca9eeb75344a166447960b97d8",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0033 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "pos",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position: cluster summary only, no customer attribution; compliance posture may override.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 284,
+        "quote": "cluster summary only, no individual customer attribution"
+      }
+    },
+    {
+      "id": "posov",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0022 posture may override.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 284,
+        "quote": "RFC-0022 compliance posture may override"
+      }
+    },
+    {
+      "id": "aud",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Reports are for auditors and accountants.",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 76,
+        "quote": "auditors and accountants can consume directly"
+      }
+    },
+    {
+      "id": "summary",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Cluster summary is not implemented.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/clustering.ts",
+        "line": 33,
+        "quote": "left undefined; cluster summarisation is post-MVP"
+      }
+    },
+    {
+      "id": "mem",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A cluster holds its members.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/clustering.ts",
+        "line": 72,
+        "quote": "members: ClusteredSignalInput[];"
+      }
+    },
+    {
+      "id": "sig",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Each member holds the raw signal.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/clustering-types.ts",
+        "line": 31,
+        "quote": "signal: RawSignal;"
+      }
+    },
+    {
+      "id": "cid",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A raw signal may carry a customer id.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/types.ts",
+        "line": 25,
+        "quote": "customerId?: string;"
+      }
+    },
+    {
+      "id": "payload",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A raw signal carries free text.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/types.ts",
+        "line": 29,
+        "quote": "payload: string;"
+      }
+    },
+    {
+      "id": "priv",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The pipeline is not a privacy layer; adapters are responsible.",
+      "source": {
+        "file": "spec/rfcs/RFC-0030-signal-ingestion-pipeline.md",
+        "line": 117,
+        "quote": "**Not a privacy/anonymization layer** — adapters are responsible for source-specific privacy guarantees; the pipeline assumes signals arriving are already privacy-cleared"
+      }
+    },
+    {
+      "id": "gdpr",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "GDPR Recital 26: anonymous information includes data rendered anonymous so the data subject is not or no longer identifiable.",
+      "source": {
+        "url": "http://publications.europa.eu/resource/celex/32016R0679",
+        "readAt": "2026-12-23T17:11:30Z",
+        "quote": "personal data rendered anonymous in such a manner that the data subject is not or no longer identifiable"
+      }
+    },
+    {
+      "id": "schema",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The compliance posture schema has no \"personal\" or \"anonymi\" text.",
+      "source": {
+        "command": "grep -ciE 'personal|anonymi' spec/schemas/compliance-posture.v1.schema.json || true",
+        "output": "0",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "clid",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Cluster ids exist.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/clustering.ts",
+        "line": 70,
+        "quote": "clusterId: string;"
+      }
+    },
+    {
+      "id": "counts",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Cluster counts exist.",
+      "source": {
+        "file": "orchestrator/src/signal-ingestion/clustering.ts",
+        "line": 27,
+        "quote": "tier1SignalCount"
+      }
+    },
+    {
+      "id": "nogen",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No report, allowed-field list or field test exists.",
+      "source": {
+        "command": "git grep -lE 'GovernanceReport|allowedReportFields' || echo 'no matches'",
+        "output": "spec/rfcs/README.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-risk",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Without a decision the first implementer decides by accident; a printed cluster would leak messages and ids.",
+      "restsOn": [
+        "mem",
+        "sig",
+        "payload",
+        "cid"
+      ],
+      "falsifiedBy": "A report builder already enforces a field list."
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Numbers and ids say little and the section loses meaning, but a leaked report cannot be recalled and a theme can be added by hand; auditors get originals from the source system under its access rules.",
+      "restsOn": [
+        "aud",
+        "payload"
+      ],
+      "falsifiedBy": "Auditors require originals inside the report."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A new free-text cluster field could be added to output; a test on allowed fields would catch it.",
+      "restsOn": [
+        "summary",
+        "mem"
+      ],
+      "falsifiedBy": "No new fields are ever added."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a) for the strict default; allowing customer-level data later is legal, class (c).",
+      "restsOn": [
+        "gdpr"
+      ],
+      "falsifiedBy": "The planner classes the default itself as a legal matter."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Counts and ids identify nobody.",
+      "restsOn": [
+        "clid",
+        "counts"
+      ],
+      "falsifiedBy": "A one-signal cluster lets a reader tell who it is."
+    }
+  ],
+  "draft": "RFC-0033 (periodic governance report) OQ-9.4: what customer information may appear in a report?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04). It holds: reports are meant to be handed to auditors and accountants, and customer feedback contains names and free text. Deleting it means the first implementer decides by accident.\n2. Problem. Should reports carry anything drawn from customer messages, and may a compliance setting add more? The axes are usefulness to the reader against exposing personal data.\n3. Evidence.\n(1) The RFC relies on a \"cluster summary only\", but that field is empty: orchestrator/src/signal-ingestion/clustering.ts line 33, \"left undefined; cluster summarisation is post-MVP\".\n(2) A cluster object carries its full messages: clustering.ts line 72, \"members: ClusteredSignalInput[];\", each with (clustering-types.ts line 31) \"signal: RawSignal;\", and that type has \"customerId?: string;\" and \"payload: string;\" (types.ts lines 25 and 29). Printing a whole cluster would leak them.\n(3) The signal pipeline does not remove personal data itself. RFC-0030 line 117: \"Not a privacy/anonymization layer\"; it leaves that to each source adapter and assumes signals arrive cleared.\n(4) A summary is not automatically anonymous. GDPR Recital 26 exempts anonymous information, including personal data \"rendered anonymous in such a manner that the data subject is not or no longer identifiable\" (Regulation (EU) 2016/679, Publications Office of the EU, http://publications.europa.eu/resource/celex/32016R0679, read 2026-12-23).\n(5) The compliance setting has no report override: a search of spec/schemas/compliance-posture.v1.schema.json for \"personal\" or \"anonymi\" finds nothing.\n4. Options.\na. Numbers and cluster ids only, from a fixed list of allowed fields: no summary, message text or customer id, and no override.\nb. Cluster summaries, with an override for regulated adopters (the RFC's position).\nc. Summaries after automatic removal of personal data.\nd. No customer signals in the report.\nReject all if reports never leave the operator's machine; then this is ordinary local data.\n5. Recommendation: a. An auditor who needs the originals gets them from the source system, under its own access rules. Cost: \"cluster 4f2a, 37 signals\" says little about what customers wanted. Strongest counter-argument: the section loses most of its meaning. It survives because a leaked report cannot be recalled and a theme can be added by hand. Trace: cluster ids and counts exist in clustering.ts; the report, the allowed-field list and a test that fails on any other field do not. Silent failure: a new cluster field with free text is added to the output; that test is what would catch it.\n6. Domain review. Product (Alexander Kline) and whoever handles privacy for the adopter. Class: a for this strict default; allowing any customer-level data later is c (legal).\nWeakest assumption: counts and ids identify nobody. Falsified by a cluster so small, such as one signal, that a reader can tell who it is.\n"
+}

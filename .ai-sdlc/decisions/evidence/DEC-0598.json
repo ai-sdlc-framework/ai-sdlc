@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-4",
+  "draftSha256": "c2f05f353c6a137d6ce334c72e153fa7288c42376bcfe890673fc8032ccfe17f",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:55Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-ea",
+      "kind": "fact",
+      "claim": "Dominique Legault is the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 44,
+        "quote": "| Dominique Legault | CTO / Engineering Authority"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-oq",
+      "kind": "fact",
+      "claim": "OQ-4 changes shipped behaviour and is deferred to the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 622,
+        "quote": "This changes shipped behaviour. Defer to Engineering Authority."
+      }
+    },
+    {
+      "id": "f-side",
+      "kind": "fact",
+      "claim": "The two checks run side by side in v1.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 553,
+        "quote": "They run side by side in v1."
+      }
+    },
+    {
+      "id": "f-q",
+      "kind": "fact",
+      "claim": "DesignIntentDrift asks whether the DSB has any rule for a principle; the new rule asks whether the implementation meets the intent.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 553,
+        "quote": "It answers \"does the DSB have any rule for this design principle?\"."
+      }
+    },
+    {
+      "id": "f-kw",
+      "kind": "fact",
+      "claim": "The old check is a keyword match.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/reconciler/design-intent-reconciler.ts",
+        "line": 286,
+        "quote": "const covered = terms.some((t) => ruleCorpus.includes(t));"
+      }
+    },
+    {
+      "id": "f-fn",
+      "kind": "fact",
+      "claim": "The function is findPrinciplesWithoutDsbCoverage.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/reconciler/design-intent-reconciler.ts",
+        "line": 275,
+        "quote": "export function findPrinciplesWithoutDsbCoverage("
+      }
+    },
+    {
+      "id": "f-one",
+      "kind": "fact",
+      "claim": "One event per document carries all uncoveredPrinciples.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/reconciler/design-intent-reconciler.ts",
+        "line": 495,
+        "quote": "type: 'DesignIntentDrift',"
+      }
+    },
+    {
+      "id": "f-list",
+      "kind": "fact",
+      "claim": "The event is emitted once when the list is non-empty.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/reconciler/design-intent-reconciler.ts",
+        "line": 493,
+        "quote": "if (uncoveredPrinciples.length > 0) {"
+      }
+    },
+    {
+      "id": "f-factory",
+      "kind": "fact",
+      "claim": "createDesignIntentReconciler is exported at line 393.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/reconciler/design-intent-reconciler.ts",
+        "line": 393,
+        "quote": "export function createDesignIntentReconciler("
+      }
+    },
+    {
+      "id": "f-tests",
+      "kind": "fact",
+      "claim": "Outside tests, it appears only at its definition and barrel re-export.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc createDesignIntentReconciler reference/src orchestrator/src pipeline-cli/src dogfood/src | grep -v '\\.test\\.'",
+        "output": "reference/src/reconciler/design-intent-reconciler.ts:393:export function createDesignIntentReconciler(\nreference/src/reconciler/index.ts:49:  createDesignIntentReconciler,",
+        "ranAt": "2026-12-23T17:16:55Z"
+      }
+    },
+    {
+      "id": "f-pub",
+      "kind": "fact",
+      "claim": "The reference package is published publicly.",
+      "status": "checked",
+      "source": {
+        "file": "reference/package.json",
+        "line": 12,
+        "quote": "\"access\": \"public\","
+      }
+    },
+    {
+      "id": "f-barrel",
+      "kind": "fact",
+      "claim": "The package root re-exports the reconciler.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/index.ts",
+        "line": 11,
+        "quote": "export * from './reconciler/index.js';"
+      }
+    },
+    {
+      "id": "f-noschema",
+      "kind": "fact",
+      "claim": "principles and designPrincipleRef are in no schema.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl '\"principles\"\\|designPrincipleRef' spec/schemas; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-23T17:16:55Z"
+      }
+    },
+    {
+      "id": "f-noruleref",
+      "kind": "fact",
+      "claim": "ruleRef is in no schema.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl '\"ruleRef\"' spec/schemas; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-23T17:16:55Z"
+      }
+    },
+    {
+      "id": "f-norecord",
+      "kind": "fact",
+      "claim": "No adopter report of alert noise from this check is recorded among decisions or backlog tasks.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rl 'DesignIntentDrift' backlog/tasks .ai-sdlc/decisions; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-23T17:16:55Z"
+      }
+    },
+    {
+      "id": "f-phases",
+      "kind": "fact",
+      "claim": "The new fields arrive in Phases 1 to 3.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 604,
+        "quote": "Phase 2 (M): `DesignCoherenceDriftRule` with `declared` class only"
+      }
+    },
+    {
+      "id": "d-rec",
+      "kind": "dependency",
+      "claim": "DesignIntentDrift exists.",
+      "status": "checked",
+      "what": "DesignIntentDrift reconciler",
+      "exists": {
+        "path": "reference/src/reconciler/design-intent-reconciler.ts"
+      }
+    },
+    {
+      "id": "a-noise",
+      "kind": "assumption",
+      "claim": "The overlap between the two alerts will be small.",
+      "status": "checked",
+      "restsOn": [
+        "f-one",
+        "f-noschema"
+      ],
+      "falsifiedBy": "a validation pass where most uncoveredPrinciples already have a passing linked check"
+    },
+    {
+      "id": "a-premise",
+      "kind": "assumption",
+      "claim": "The question assumes two alerts for one principle would be noise, and the new check is not built.",
+      "status": "checked",
+      "restsOn": [
+        "f-side",
+        "f-noschema",
+        "f-norecord"
+      ],
+      "falsifiedBy": "an adopter report of duplicate alerts"
+    },
+    {
+      "id": "a-c",
+      "kind": "assumption",
+      "claim": "Option c would make the reconciler depend on run results it does not receive today.",
+      "status": "checked",
+      "restsOn": [
+        "f-kw",
+        "f-fn"
+      ],
+      "falsifiedBy": "the reconciler already taking check results as input"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "People learning to ignore DesignIntentDrift would show as a principle listed uncovered while its linked check passes.",
+      "status": "checked",
+      "restsOn": [
+        "f-kw"
+      ],
+      "falsifiedBy": "no principle ever being linked"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "No change to shipped behaviour, so class a.",
+      "status": "checked",
+      "restsOn": [
+        "f-side"
+      ],
+      "falsifiedBy": "option b, c or d being chosen"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-4: an older check compares design principles by keyword. Should it go quiet once a real check covers the same principle?\n1. Requirement. The question comes from RFC-0027's author, who defers it to the Engineering Authority. It assumes two alerts for one principle would be noise. This repository records no adopter report of that, and the new check is not built.\n2. Problem. `DesignIntentDrift` asks whether the design system has any rule that mentions a principle. The proposed check asks whether the product obeys it. The axes are noise, lost signal, and changing shipped behaviour.\n3. Evidence.\n1) The old check is a keyword match: `const covered = terms.some((t) => ruleCorpus.includes(t));` (reference/src/reconciler/design-intent-reconciler.ts, `findPrinciplesWithoutDsbCoverage`).\n2) It emits one event per document, listing all `uncoveredPrinciples`, so one linked principle adds a list entry and not an extra alert.\n3) In this repo `createDesignIntentReconciler` (same file, line 393) is exported and called only from tests. Adopters may call it from the published package.\n4) RFC-0027 already says the two \"run side by side in v1\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:553).\n5) `principles` and `designPrincipleRef` are in no schema today, so no principle can be linked yet.\n4. Options.\na. Leave the old check unchanged; look again when linked principles exist and someone reports noise.\nb. Keep it firing but mark linked principles in the event details.\nc. Stop it for a linked principle once its new check resolves and has run.\nd. Delete the keyword check entirely once the new rule ships.\nReject all if the keyword check proves mostly wrong on real documents; then it should be fixed or removed whatever happens here.\n5. Recommendation: a. The two checks answer different questions, and there is nothing to suppress yet. Cost: possible duplicate mentions later. Strongest counter-argument: a keyword match is weak evidence, and adding a stronger check beside it without retiring it is how noise builds up. It survives because c makes the reconciler depend on run results it does not receive today, to save one list entry. If noise is reported, b is the next step and d the end point.\nTrace: `DesignIntentDrift` (exists); `designPrincipleRef`, `ruleRef` and check-run status (do not exist; Phases 1 to 3). Option a needs none of them. Silent failure: people learn to ignore `DesignIntentDrift`; a principle that is listed as uncovered while its linked check passes would show the overlap.\n6. Domain review. Engineering Authority (Dominique Legault) owns the shipped behaviour. The Design Authority (Morgan Hirtle) reviews, because design principles are Design-owned. Class: a, no change to shipped behaviour.\nWeakest assumption: the overlap will be small. Falsified if, in the validation pass, most entries in `uncoveredPrinciples` are principles that already have a passing linked check.\n"
+}

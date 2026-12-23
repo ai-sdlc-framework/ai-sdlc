@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0045#OQ-6",
+  "draftSha256": "e3fab8bc03c36ed2285a14afc191dccc12ebf267e854379d80b8cb3ba02f9849",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:09:05Z",
+  "entries": [
+    {
+      "id": "f-trade",
+      "kind": "fact",
+      "claim": "The RFC poses the default as adoption signal against consent purity.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 111,
+        "quote": "Trade adoption-signal against consent-purity."
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Dominique Legault authored the RFC.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 6,
+        "quote": "author: Dominique Legault"
+      }
+    },
+    {
+      "id": "f-push",
+      "kind": "fact",
+      "claim": "Product's push-back asks for an empty default (line 136).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 136,
+        "quote": "Resolve the default `repoUrl` to empty."
+      }
+    },
+    {
+      "id": "f-why",
+      "kind": "fact",
+      "claim": "A project-pointing default makes the first run an act the adopter did not choose.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 136,
+        "quote": "makes the first run an act the adopter did not choose"
+      }
+    },
+    {
+      "id": "f-pr",
+      "kind": "fact",
+      "claim": "The push-back text was merged in PR #2981.",
+      "status": "checked",
+      "source": {
+        "command": "git log -S'Resolve the default `repoUrl` to empty' --oneline -- spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "output": "cd7521aee docs(rfc): RFC-0045 product sign-off (#2981)",
+        "ranAt": "2026-12-23T17:09:05Z"
+      }
+    },
+    {
+      "id": "f-blank",
+      "kind": "fact",
+      "claim": "The shipped default is blank (line 435).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/quality/quality-monitoring-config.ts",
+        "line": 435,
+        "quote": "repoUrl: '',"
+      }
+    },
+    {
+      "id": "f-r25",
+      "kind": "fact",
+      "claim": "RFC-0025 ships defaults empty so adopters must opt in.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0025-framework-quality-monitoring.md",
+        "line": 410,
+        "quote": "defaults ship empty so adopters must opt in"
+      }
+    },
+    {
+      "id": "f-refuse",
+      "kind": "fact",
+      "claim": "With it blank the command stops with a message naming the setting.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/quality.ts",
+        "line": 101,
+        "quote": "'repoUrl is required. Set `quality.upstream-reporting.repoUrl`"
+      }
+    },
+    {
+      "id": "f-prop",
+      "kind": "fact",
+      "claim": "The RFC's proposal says repoUrl defaults to the ai-sdlc project (line 53).",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 53,
+        "quote": "`repoUrl` defaults to the ai-sdlc project"
+      }
+    },
+    {
+      "id": "f-go",
+      "kind": "fact",
+      "claim": "Go sends nothing until users opt in.",
+      "status": "checked",
+      "source": {
+        "url": "https://go.dev/doc/telemetry",
+        "readAt": "2026-12-23T17:09:05Z",
+        "quote": "users may opt in to uploading"
+      }
+    },
+    {
+      "id": "f-human",
+      "kind": "fact",
+      "claim": "Under per-report approval nothing is sent without the human submitting.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 53,
+        "quote": "The human submits."
+      }
+    },
+    {
+      "id": "f-noreport",
+      "kind": "fact",
+      "claim": "orchestrator/src has no `--report-upstream` option or HealthReport schema, builder or test: the hits are comments about the future option and template text about cli-quality report-upstream.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nE 'report-upstream|HealthReport|reportUpstream' -- orchestrator/src | cut -c1-160",
+        "output": "orchestrator/src/cli/commands/doctor-checks.ts:24: *    `--json` consumers and for a future `--report-upstream` (RFC-0045,\norchestrator/src/cli/commands/doctor-checks.ts:124: * `--report-upstream` (separate RFC extending RFC-0025's anonymized\norchestrator/src/cli/commands/init-templates.ts:1119:  # \\`repoUrl\\` to your framework-repo to enable \\`cli-quality report-upstream\\`.\norchestrator/src/cli/commands/init-templates.ts:1158: * template for the OQ-5 upstream-reporting CLI (\\`cli-quality report-upstream\\`).\norchestrator/src/cli/commands/init-templates.ts:1217:_This issue was pre-generated by \\`cli-quality report-upstream\\` (RFC-0025 §13 OQ-5)._",
+        "ranAt": "2026-12-23T17:09:05Z"
+      }
+    },
+    {
+      "id": "f-product",
+      "kind": "fact",
+      "claim": "Alexander Kline signed for Product on 2026-11-24.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0045-adopter-health-upstream-reporting.md",
+        "line": 127,
+        "quote": "| Product | Alexander Kline |"
+      }
+    },
+    {
+      "id": "d-cfg",
+      "kind": "dependency",
+      "claim": "The setting and blank default exist.",
+      "status": "checked",
+      "what": "quality-monitoring config",
+      "exists": {
+        "path": "pipeline-cli/src/quality/quality-monitoring-config.ts"
+      }
+    },
+    {
+      "id": "d-qc",
+      "kind": "dependency",
+      "claim": "The refusal exists.",
+      "status": "checked",
+      "what": "cli-quality refusal",
+      "exists": {
+        "path": "pipeline-cli/src/cli/quality.ts"
+      }
+    },
+    {
+      "id": "a-step",
+      "kind": "assumption",
+      "claim": "One extra step does not reduce reports to nothing.",
+      "status": "checked",
+      "restsOn": [
+        "f-refuse",
+        "f-blank"
+      ],
+      "falsifiedBy": "adopters saying they wanted to report but stopped at the setting"
+    },
+    {
+      "id": "a-consent",
+      "kind": "assumption",
+      "claim": "Option b changes what adopters agree to, so it would be class c.",
+      "status": "checked",
+      "restsOn": [
+        "f-why",
+        "f-blank"
+      ],
+      "falsifiedBy": "a record classing a preset destination as class a or b"
+    }
+  ],
+  "draft": "RFC-0045 (let adopters send setup-check results to the ai-sdlc project) OQ-6: should the destination for reports be blank until the adopter fills it in, or point to our project from the start?\n1. Requirement. A report needs a destination repository. Dominique Legault posed the default as a trade between more reports and cleaner consent. It still holds, although the shipped bug-report command already uses a blank default. The new command could reuse that default, but the RFC's proposal says otherwise (3(5)).\n2. Problem. Choose what happens before the adopter has decided anything. The axes are consent and set-up effort.\n3. Evidence.\n(1) Product's one push-back: \"Resolve the default `repoUrl` to empty\" (line 136, merged in PR #2981). Their reason is that a preset \"makes the first run an act the adopter did not choose\".\n(2) Blank is what ships: `repoUrl: ''` (pipeline-cli/src/quality/quality-monitoring-config.ts:435).\n(3) RFC-0025 gives the same reason: \"defaults ship empty so adopters must opt in\" (spec/rfcs/RFC-0025-framework-quality-monitoring.md:410).\n(4) With it blank, the command stops with a message naming the setting (pipeline-cli/src/cli/quality.ts:99-101).\n(5) The RFC's own proposal says the opposite: \"`repoUrl` defaults to the ai-sdlc project\" (line 53). That line must change if blank is chosen.\n(6) Go also sends nothing until users \"opt in\" (https://go.dev/doc/telemetry).\n4. Options.\na. Blank; the message for a blank setting shows the exact line to add for our project.\nb. Preset to our project, with a visible way to turn it off.\nc. Blank, and `ai-sdlc init` asks once.\nd. No setting; the address is given on the command line each time.\nReject all if reports stop being GitHub issues, since the setting would then mean something else.\n5. Recommendation: a. It costs one set-up step, which will reduce reports. The strongest case against it: with OQ-1 set to approve every report, nothing is sent without a click, so a preset address does no harm and saves a step. It survives because Product has asked for blank, it matches what ships, and showing the exact line makes the step a copy and paste.\nTrace: the setting, its blank default and the refusal exist. The refusal does not yet show our project's address, and `doctor --report-upstream` does not exist. Silent failure: no adopter fills it in and the project reads silence as good health; documentation should say that no reports does not mean no problems.\n6. Domain review. Product (Alexander Kline) has already given its view, and a follows it. Class: a. It keeps the shipped default. Option b would be class c, because it changes what adopters agree to.\nWeakest assumption: one extra step does not reduce reports to nothing. Falsified if adopters say they wanted to report but stopped at the setting.\n"
+}

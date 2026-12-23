@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0032#OQ-10.4",
+  "draftSha256": "8ac7d059c7d61ce5af85d5658aec2f7ff3260764e04e0bbc476015f77132b1c1",
+  "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:11:30Z",
+  "entries": [
+    {
+      "id": "rfc-author",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC is by Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "rfc-status",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is a Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "rfc-date",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 is dated 2026-05-04.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 7,
+        "quote": "created: 2026-05-04"
+      }
+    },
+    {
+      "id": "hook",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC says implementation is deferred but the calibration hook is required.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 267,
+        "quote": "Implementation deferred but the calibration hook is required."
+      }
+    },
+    {
+      "id": "pos",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's position: rejection feeds CK calibration as over-weighting; similar work scores lower.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 267,
+        "quote": "evidence that the composite over-weighted the work item; future similar work scores lower"
+      }
+    },
+    {
+      "id": "cost",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0032 calls cost an Execution constraint, not an importance judgement.",
+      "source": {
+        "file": "spec/rfcs/RFC-0032-cost-governance-seam.md",
+        "line": 78,
+        "quote": "Cost is fundamentally an **Execution constraint**"
+      }
+    },
+    {
+      "id": "noburst",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "BurstSpend appears only in spec/rfcs/ files; no code implements it.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "kappa",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Admission defers C-kappa to runtime.",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 365,
+        "quote": "C-kappa deferred to runtime"
+      }
+    },
+    {
+      "id": "nomult",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Admission does not multiply calibration into the composite.",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 366,
+        "quote": "but do not multiply it into `composite`"
+      }
+    },
+    {
+      "id": "clamp",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The calibration coefficient is clamped to 0.7 to 1.3.",
+      "source": {
+        "file": "orchestrator/src/calibration.ts",
+        "line": 25,
+        "quote": "export const CALIBRATION_MIN = 0.7;"
+      }
+    },
+    {
+      "id": "clampmax",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The calibration maximum is 1.3.",
+      "source": {
+        "file": "orchestrator/src/calibration.ts",
+        "line": 26,
+        "quote": "export const CALIBRATION_MAX = 1.3;"
+      }
+    },
+    {
+      "id": "fields",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Category feedback takes accepts, dismisses, escalates and overrides only.",
+      "source": {
+        "file": "orchestrator/src/calibration.ts",
+        "line": 34,
+        "quote": "overrides?: number;"
+      }
+    },
+    {
+      "id": "callers",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "buildCategoryCoefficients has no caller beyond its file, exports, tests and documents.",
+      "source": {
+        "command": "git grep -l buildCategoryCoefficients -- '*.ts'",
+        "output": "orchestrator/src/calibration.test.ts\norchestrator/src/calibration.ts\norchestrator/src/index.ts",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "events",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The decision event log exists.",
+      "what": "decision event log",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events"
+      }
+    },
+    {
+      "id": "dcli",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "cli-decisions exists.",
+      "what": "cli-decisions",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-decisions.mjs"
+      }
+    },
+    {
+      "id": "nomatch",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No burst refusal event or similar-work scorer input exists.",
+      "source": {
+        "command": "git grep -lE 'BurstSpend|burst[-_ ]refus|burstReject|similarWork' || echo 'no matches'",
+        "output": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md\nspec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md\nspec/rfcs/RFC-0032-cost-governance-seam.md",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "a-cost",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "With record-only, the scorer will not notice repeated refusals; if burst requests are dropped this needs no work.",
+      "restsOn": [
+        "noburst",
+        "nomult"
+      ],
+      "falsifiedBy": "The scorer is found to read decision records."
+    },
+    {
+      "id": "a-counter",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A refusal for lack of budget is a likely reason and stops being true at the next reset, while a lowered score stays.",
+      "restsOn": [
+        "cost",
+        "pos"
+      ],
+      "falsifiedBy": "Recorded reasons mostly say the work was not worth doing."
+    },
+    {
+      "id": "a-silent",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Refused items returning repeatedly would show as repeated decision records with the same task scope.",
+      "restsOn": [
+        "noburst"
+      ],
+      "falsifiedBy": "Refusals are not recorded as decisions."
+    },
+    {
+      "id": "a-class",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Class (a): no scoring change and easy to reverse.",
+      "restsOn": [
+        "nomult"
+      ],
+      "falsifiedBy": "Option b requires a scoring change."
+    },
+    {
+      "id": "a-weakest",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Most refusals are about timing, not value.",
+      "restsOn": [
+        "noburst"
+      ],
+      "falsifiedBy": "Recorded reasons mostly say the work was not worth doing."
+    }
+  ],
+  "draft": "RFC-0032 (cost-governance seam) OQ-10.4: when extra budget for a work item is refused, should similar work score lower in future?\n1. Requirement. Set by Alexander Kline in RFC-0032 (Draft, 2026-05-04), who calls the hook \"required\" but defers building it. It does not hold on today's main: nothing produces a refusal. Deleting it loses no behaviour.\n2. Problem. Does a \"no\" on cost say anything about how valuable the work was? The axes are learning from every decision against teaching the scorer the wrong lesson.\n3. Evidence.\n(1) No refusal event exists: `git grep BurstSpend` finds only files in spec/rfcs/.\n(2) The place it would feed, a calibration multiplier (0.7 to 1.3), is not applied when work is admitted. orchestrator/src/admission-composite.ts line 365: \"C-kappa deferred to runtime\", and the comment continues \"but do not multiply it into `composite`\".\n(3) The per-category helper takes accepts, dismisses, escalates and overrides (orchestrator/src/calibration.ts); a cost refusal is not one of them. `git grep buildCategoryCoefficients` finds no caller outside its own file, exports and tests.\n(4) RFC-0032 sits uneasily with itself here: line 78 separates cost from importance (\"Cost is fundamentally an **Execution constraint**\"), and section 10.4 then treats a cost refusal as evidence that the work was \"over-weighted\".\n4. Options.\na. Do not build it: a cost refusal never changes a value score.\nb. Record the refusal and its reason as a decision record; people read it, and the scorer does not.\nc. Lower the scores of similar work (the RFC's position).\nd. Feed refusals into cost estimates instead, since the estimate was the disputed part.\nReject all if burst requests are dropped under OQ-10.1; then there are no refusals to learn from.\n5. Recommendation: b, using the existing decision records, with no scoring link; if OQ-10.1 drops burst requests this needs no work at all. Cost: the scorer will not notice repeated refusals. Strongest counter-argument: work that is refused three times keeps rising to the top and wastes attention. It survives because a likely reason, no budget this week, stops being true at the next reset, while a lowered score stays. Trace: `cli-decisions` and its event log exist (.ai-sdlc/_decisions/events/); refusal event, \"similar work\" matcher and scorer input do not exist. Silent failure: refused items return repeatedly; repeated decision records with the same task scope would show it.\n6. Domain review. Product (Alexander Kline, owner of the scoring model). Class: a, because it adds no scoring change and is easy to reverse.\nWeakest assumption: most refusals are about timing, not value. Falsified if recorded reasons mostly say the work was not worth doing.\n"
+}

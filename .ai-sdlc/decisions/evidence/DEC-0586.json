@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-4",
+  "draftSha256": "24ad3b454cedfc11d61e4fdf47e4e057a203b41f0575722ea98b4123da45fd24",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:35Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-4 asks whether two operators can own one exploration.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 319,
+        "quote": "**OQ-4 — Multi-operator exploration:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes a single owner first and cites no user request.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 319,
+        "quote": "Recommendation: v1 = single owner; multi-owner is a follow-up RFC if demand emerges."
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Of 1,829 task files, 42 name an assignee and none lists more than one.",
+      "source": {
+        "command": "python3 -I -c 'import glob,re\nfs=glob.glob(\"backlog/tasks/*.md\")+glob.glob(\"backlog/completed/*.md\")\nn=m=0\nfor f in fs:\n    x=re.search(r\"^assignee:(.*)\\n((?:[ \\t]*- .*\\n)*)\",open(f,errors=\"replace\").read(),re.M)\n    if x:\n        k=len(re.findall(\"- \",x.group(2))) or (0 if x.group(1).strip() in (\"[]\",\"\") else len(x.group(1).split(\",\")))\n        n+=k>0; m+=k>1\nprint(len(fs),\"files\",n,\"with an assignee\",m,\"with more than one\")'",
+        "output": "1829 files 42 with an assignee 0 with more than one",
+        "ranAt": "2026-12-23T17:13:27Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A feature is enterprise when collaborative across a team or needing server-side resources that cost money.",
+      "source": {
+        "file": "spec/rfcs/RFC-0013-product-first-implementation-strategy.md",
+        "line": 945,
+        "quote": "enterprise when it is collaborative across a team, or when it needs server-side resources"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "This repository is published under an open-source licence.",
+      "source": {
+        "file": "LICENSE",
+        "line": 1,
+        "quote": "Apache License"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "This repository is public.",
+      "source": {
+        "command": "gh repo view ai-sdlc-framework/ai-sdlc --json visibility -q .visibility",
+        "output": "PUBLIC",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC cites Nygard's pattern.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 239,
+        "quote": "Michael Nygard"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Nygard's status is proposed until stakeholders agree, then accepted.",
+      "source": {
+        "url": "https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions",
+        "readAt": "2026-12-23T17:13:28Z",
+        "quote": "A decision may be \"proposed\" if the project stakeholders haven't agreed with it yet, or \"accepted\" once it is agreed."
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The assignee field exists.",
+      "what": "assignee field",
+      "exists": {
+        "path": "pipeline-cli/src/backlog/index.ts"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A parent task field exists.",
+      "source": {
+        "file": "pipeline-cli/src/backlog/index.ts",
+        "line": 57,
+        "quote": "parent_task_id?: string;"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No exploration brief exists, so its owner and stakeholders fields do not either.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'exploration-brief' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Making no rule gives the same result as one owner now, at the cost of splitting shared work into two tasks; deleting the question changes nothing; class a since nothing is built.",
+      "restsOn": [
+        "f4",
+        "f6",
+        "f12",
+        "f14"
+      ],
+      "falsifiedBy": "a task type is found that already requires a single owner or allows several"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A duplicate task would be the only sign of two people doing the same research unknowingly; product input is needed only for enterprise joint ownership.",
+      "restsOn": [
+        "f6",
+        "f7"
+      ],
+      "falsifiedBy": "another signal of overlapping work is found"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "This repository's backlog, run mostly by one operator, reflects what others need.",
+      "restsOn": [
+        "f6"
+      ],
+      "falsifiedBy": "a team adopter asks for shared ownership of a task"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-4: can two people jointly own one piece of research?\n\n1. Requirement. The RFC author raised it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:319) and proposed one owner first. No user request is cited. If deleted, tasks keep working as they do now.\n\n2. Problem. Should research allow several owners? The trade-off is shared credit and shared work versus one clear person who decides when to stop.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) Joint ownership has not been used. A scan of all 1,829 files in backlog/tasks and backlog/completed on 2026-12-23 found 42 whose `assignee` field names someone and none that lists more than one.\n(3) Collaboration has a recorded home. The product rule says a feature is enterprise \"when it is collaborative across a team\", or when it needs paid server-side resources (spec/rfcs/RFC-0013-product-first-implementation-strategy.md:945). This repository is the open-source part.\n(4) Nygard's decision-record format, which the RFC cites, tracks agreement by stakeholders through a status such as proposed or accepted (https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions). Several people can therefore agree on a result without co-owning the task.\n\n4. Options.\na. One owner now, and a later RFC if people ask for more (the RFC's proposal).\nb. Several owners from the start.\nc. Make no rule. Research is an ordinary task; a second person gets their own linked task.\nd. Joint ownership as an enterprise feature.\nAll would be rejected if the real need were shared approval of the result rather than shared work; decision records would then be the place to solve it.\n\n5. Recommendation: c. In practice it gives the same result as a, without writing a rule for something that does not exist. The cost is that two people working together must split the work into two tasks. The strongest case against it is that splitting is artificial when two people think through one problem together. It survives because none of the 1,829 task files lists two assignees.\nTrace: `assignee` field (exists in task files), parent task field (exists, pipeline-cli/src/backlog/index.ts:57). `owner` and `stakeholders` in an exploration brief do not exist.\nSilent failure: two people do the same research without knowing. Duplicate tasks in the backlog would be the only sign.\n\n6. Domain review. Product, but only if option d is ever wanted, because it changes what is sold.\nClass: a. Nothing is built or loosened.\n\nWeakest assumption: this repository's own backlog reflects what other users need. It is run mostly by one operator, so it may not. It is falsified by a team adopter asking for shared ownership of a task.\n"
+}

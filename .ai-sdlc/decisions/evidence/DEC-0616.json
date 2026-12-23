@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0044#OQ-2",
+  "draftSha256": "df0e010e313434a13aa99fd745c19905507d80d88188185353f67eacecf7fa91",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:08:56Z",
+  "entries": [
+    {
+      "id": "f-proposed",
+      "kind": "fact",
+      "claim": "The RFC proposes an environment variable for emergencies such as a hotfix behind a long run.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 185,
+        "quote": "blocking a time-sensitive hotfix"
+      }
+    },
+    {
+      "id": "f-var",
+      "kind": "fact",
+      "claim": "The proposed variable is AI_SDLC_SKIP_WORKTREE_CONCURRENCY_GATE.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 188,
+        "quote": "AI_SDLC_SKIP_WORKTREE_CONCURRENCY_GATE=1 /ai-sdlc execute"
+      }
+    },
+    {
+      "id": "f-onlyrfc",
+      "kind": "fact",
+      "claim": "The variable, the flag and the event OrchestratorWorktreeConcurrencyGateBypassed exist only as RFC text.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -nE 'WORKTREE_CONCURRENCY|WorktreeConcurrency' | cut -c1-120",
+        "output": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md:188:AI_SDLC_SKIP_WORKTREE_CONCURRENCY_GATE=1 /ai-sdlc execute <\nspec/rfcs/RFC-0044-worktree-head-parent-serialization.md:246:- [ ] Implement `AI_SDLC_SKIP_WORKTREE_CONCURRENCY_GATE=1` \nspec/rfcs/RFC-0044-worktree-head-parent-serialization.md:254:2. **Gate-bypass escape hatch design**: `AI_SDLC_SKIP_WORKT",
+        "ranAt": "2026-12-23T17:08:55Z"
+      }
+    },
+    {
+      "id": "f-env",
+      "kind": "fact",
+      "claim": "The executor maximum is set by environment variable or config file.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 4,
+        "quote": "`executors.max` comes from the environment (`AI_SDLC_EXECUTORS_MAX`)"
+      }
+    },
+    {
+      "id": "f-min",
+      "kind": "fact",
+      "claim": "The configured maximum always bounds the cap.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 74,
+        "quote": "return Math.max(1, Math.min(max, ceiling, allowance, headroom));"
+      }
+    },
+    {
+      "id": "f-budgetov",
+      "kind": "fact",
+      "claim": "`cli-hierarchy resume --budget` overrides the budget pacer for the window.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 204,
+        "quote": "resume --budget: override the budget pacer for the window"
+      }
+    },
+    {
+      "id": "f-budgetlog",
+      "kind": "fact",
+      "claim": "That override is logged as an event.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 382,
+        "quote": "event: 'budget-override'"
+      }
+    },
+    {
+      "id": "f-tighten",
+      "kind": "fact",
+      "claim": "The runtime scale command can only lower the cap, and each change is appended to scale-events.jsonl.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1693,
+        "quote": "**Tighten-only:**"
+      }
+    },
+    {
+      "id": "f-scalelog",
+      "kind": "fact",
+      "claim": "The scale events file is scale-events.jsonl.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scale.ts",
+        "line": 22,
+        "quote": "SCALE_LOG_FILENAME = 'scale-events.jsonl'"
+      }
+    },
+    {
+      "id": "f-precedent",
+      "kind": "fact",
+      "claim": "An environment bypass precedent exists: AI_SDLC_BLAST_RADIUS_OVERLAP_BYPASS=1.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/orchestrator/events.ts",
+        "line": 154,
+        "quote": "Operator override: `AI_SDLC_BLAST_RADIUS_OVERLAP_BYPASS=1`"
+      }
+    },
+    {
+      "id": "f-hooks",
+      "kind": "fact",
+      "claim": "The project rule is that hooks are never bypassed.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Hooks are never bypassed"
+      }
+    },
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "`cli-hierarchy status` prints an EXECUTOR CAP line.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 129,
+        "quote": "return `EXECUTOR CAP ${c.cap}"
+      }
+    },
+    {
+      "id": "f-product",
+      "kind": "fact",
+      "claim": "Alexander Kline is the RFC author.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0044-worktree-head-parent-serialization.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "d-cap",
+      "kind": "dependency",
+      "claim": "The executor limit setting exists.",
+      "status": "checked",
+      "what": "executor cap setting",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-cap.ts"
+      }
+    },
+    {
+      "id": "d-scale",
+      "kind": "dependency",
+      "claim": "The scale-events writer exists.",
+      "status": "checked",
+      "what": "scale events writer",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/scale.ts"
+      }
+    },
+    {
+      "id": "a-nogate",
+      "kind": "assumption",
+      "claim": "OQ-1 is answered \"no gate\".",
+      "status": "checked",
+      "restsOn": [
+        "f-onlyrfc"
+      ],
+      "falsifiedBy": "the gate is approved; then option d applies"
+    },
+    {
+      "id": "a-self",
+      "kind": "assumption",
+      "claim": "A per-run flag would let an agent calling these programs lift its own limit more easily than a setting change would.",
+      "status": "checked",
+      "restsOn": [
+        "f-proposed",
+        "f-min"
+      ],
+      "falsifiedBy": "evidence that agents change the limit setting as readily as they would pass a flag"
+    }
+  ],
+  "draft": "RFC-0044 (stop parallel agents from committing to each other's branches) OQ-2: how should an operator get past the proposed limit on parallel agents, and should each bypass be logged?\n1. Requirement. The RFC's author proposed an environment variable for emergencies, such as an urgent fix waiting behind a long run. It only matters if the gate in OQ-1 is built. If OQ-1 is answered \"no gate\", there is nothing to bypass.\n2. Problem. Decide whether a bypass exists, who can use it (a person at a shell or any calling program), and whether it leaves a record. The axes are emergency speed, how easily a safety check gets skipped, and extra surface.\n3. Evidence.\n(1) `AI_SDLC_SKIP_WORKTREE_CONCURRENCY_GATE` appears only in the RFC (command: `git grep WORKTREE_CONCURRENCY`).\n(2) The shipped executor maximum has no skip switch. It is raised by setting: `AI_SDLC_EXECUTORS_MAX` or `executors.max` in the board's config.json (pipeline-cli/src/hierarchy/executor-cap.ts:4-5). Only the budget-pacing part of the limit has a logged override, `cli-hierarchy resume --budget` (pipeline-cli/src/cli/hierarchy.ts:204).\n(3) The runtime `scale` command can only lower it: \"Tighten-only\" (docs/operations/cli-hierarchy.md:1693), and each change is written to `scale-events.jsonl`.\n(4) There is a precedent for an environment bypass: `AI_SDLC_BLAST_RADIUS_OVERLAP_BYPASS=1` (pipeline-cli/src/orchestrator/events.ts:154).\n(5) The project rule is \"Hooks are never bypassed\" (CLAUDE.md, Decision authority).\n4. Options.\na. No bypass, because no gate is built.\nb. Environment variable only, logged as an event.\nc. Environment variable plus a per-run flag for calling programs, both logged.\nd. If a gate is ever built: no bypass; raise the configured limit instead.\nReject all if an emergency needs a reserved slot for urgent work; that is a scheduling feature, not a bypass.\n5. Recommendation: a, with d as the rule if OQ-1 goes the other way. It costs nothing now. Under d, an urgent run needs a settings change first. The strongest case against it: raising a limit is easy to forget to undo, while a one-run bypass ends by itself. It survives because agents call these programs themselves, so a per-run flag would let the thing being limited lift its own limit.\nTrace: the executor limit setting and `scale-events.jsonl` writer exist; the bypass variable, the flag and the event `OrchestratorWorktreeConcurrencyGateBypassed` do not. Silent failure: under d, a raised limit stays raised; for spawned executors the `EXECUTOR CAP` line in `cli-hierarchy status` shows it.\n6. Domain review. Alexander Kline, as RFC author, together with OQ-1. Class: a. Nothing is loosened. Options b and c would be class b, because they add a way around a safety control.\nWeakest assumption: OQ-1 is answered \"no gate\". Falsified if the gate is approved; then d applies.\n"
+}

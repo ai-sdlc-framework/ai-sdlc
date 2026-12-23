@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-4",
+  "draftSha256": "bc4ab2c0d444a6c0c4d090485628a9829e7da4b68a54d142dc3261d2ae3fcc91",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060 lists affinity, fair share and cost-aware routing.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 42,
+        "quote": "**Advanced scheduling**: affinity"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Product: no policy engine until an eval shows claim-based dispatch failing.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 242,
+        "quote": "A policy engine on top is routing, and it should not be built until an eval shows claim-based dispatch failing."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The sign-off came in PR #2982.",
+      "status": "checked",
+      "source": {
+        "command": "git log --format='%h %s' -1 fe6752c3c",
+        "output": "fe6752c3c docs(rfc): RFC-0060 product sign-off (#2982)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Condition 1: 90 days of phase 1 showing single-host capacity was binding.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 246,
+        "quote": "has run for 90 days and the result is recorded in this RFC, showing that single-host capacity was the binding constraint."
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AISDLC-1083 landed 2026-11-02 and 90 days later is 2027-01-31.",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %ad %s' --date=short 5a5b929f4; python3 -I -c 'import datetime as d;print(d.date(2026,11,2)+d.timedelta(90))'",
+        "output": "5a5b929f4 2026-11-02 feat: cli-hierarchy scale ceiling and load-aware spawn cap (AISDLC-1083) (#2277)\n2027-01-31",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Executors are limited by configuration, ceiling, pace and load.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 64,
+        "quote": "`min(max, ceiling, allowance, headroom)`"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The cap records a winner.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 60,
+        "quote": "winner: 'executors.max' | 'board ceiling' | 'pacer allowance' | 'load headroom';"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "status prints which limit applies.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-hierarchy.mjs status 2>&1 | grep 'EXECUTOR CAP'",
+        "output": "EXECUTOR CAP 5 (executors.max 5, board ceiling none, pacer allowance unlimited, load headroom 6; limited by executors.max)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "No top-level .jsonl or .log file of the board records which limit applied (count of matching lines is 0).",
+      "status": "checked",
+      "source": {
+        "command": "cd .ai-sdlc/dispatch && grep -cE 'limited by|\"winner\"|EXECUTOR CAP' *.jsonl *.log | grep -v ':0$'; grep -E 'limited by|\"winner\"|EXECUTOR CAP' *.jsonl *.log | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "DEC-0487: a feature is enterprise when collaborative across a team or needing paid server-side resources.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-01-48.146Z__DEC-0487__decision-opened__16921e1cf900.json",
+        "line": 1,
+        "quote": "a feature is enterprise when it is collaborative across a team, or when it needs server-side resources that cost money"
+      }
+    },
+    {
+      "id": "f11-op",
+      "kind": "fact",
+      "claim": "DEC-0487 records the operator's direction.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-02-35.060Z__DEC-0487__operator-answered__7361cb0bf577.json",
+        "line": 1,
+        "quote": "Records the operator's direction of 2026-12-12"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "DEC-0389 keeps packing to one machine.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-11-06T18-45-04.802Z__DEC-0389__decision-opened__bec2db92dee6.json",
+        "line": 1,
+        "quote": "resource-aware packing is single-host"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "executor-cap.ts exists.",
+      "status": "checked",
+      "what": "executor cap",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-cap.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The need for a placement engine is unproven and no eval or target exists.",
+      "status": "checked",
+      "restsOn": [
+        "f2",
+        "f4"
+      ],
+      "falsifiedBy": "an eval and target for claim-based dispatch are found"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Fair shares between people are collaborative, so any engine is out of open source scope.",
+      "status": "checked",
+      "restsOn": [
+        "f11"
+      ],
+      "falsifiedBy": "the operator rules a placement engine open source"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "The 90 days run from 2026-11-02.",
+      "status": "checked",
+      "restsOn": [
+        "f4",
+        "f5"
+      ],
+      "falsifiedBy": "Product counts from a formal phase 1 start"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "Claiming favours whoever polls first; idle machines may stay idle.",
+      "status": "checked",
+      "restsOn": [
+        "f6",
+        "f4"
+      ],
+      "falsifiedBy": "claims are shown to be shared evenly"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-4: which machine gets which task: simple fit, or fair shares between people with preferences?\n\n1. Requirement. The operator's vision lists affinity, fair share and cost-aware routing (RFC-0060, Motivation item 6). Product has since objected, so the need is unproven. If deleted, each machine takes the next eligible task when it has room.\n2. Problem. Decide whether to build a placement engine or let machines claim work. The axes are better use of idle machines against another routing layer that can fail.\n3. Evidence.\n(1) Product sign-off in PR #2982 (RFC-0060:242): \"A policy engine on top is routing, and it should not be built until an eval shows claim-based dispatch failing.\"\n(2) Its condition 1 (RFC-0060:246): phase 2 and later wait until phase 1 \"has run for 90 days\" and the result shows \"that single-host capacity was the binding constraint\".\n(3) Phase 1's core shipped on 2026-11-02 (AISDLC-1083, commit 5a5b929f4): the number of executors is limited by configuration, a ceiling, quota pace and machine load (executor-cap.ts:74). Ninety days from then is 2027-01-31.\n(4) The proof is not being collected. `cli-hierarchy status` prints which limit applies (the `EXECUTOR CAP` line), but no .jsonl or .log file at the top of the dispatch board folder keeps a history of it.\n(5) Fair shares between people are collaborative, so enterprise under DEC-0487. DEC-0389 keeps this repository's packing to one machine.\n4. Options.\na. Build no placement engine. Machines claim work; record which limit applied on each tick, and reopen only on that evidence. Any later engine is enterprise.\nb. Simple fit across machines now.\nc. Fair share with backfill, as in Slurm.\nd. Manual pinning only: a label names the machine.\nReject all if a legal or data rule dictates where work may run.\n5. Recommendation: a. Cost: one small logging task, and idle machines may stay idle meanwhile. Strongest case against: claiming favours whoever polls first, so one person could take a team's whole queue. It survives because no team runs this yet, and Product asked for the evidence first.\nTrace: executor-cap.ts `winner` field (exists); per-tick history of it (does not exist, needs a task); the eval and its target (do not exist); placement engine (does not exist; any would be out of open source scope). Silent failure: 90 days pass, nobody recorded the limit, and the engine is approved on opinion.\n6. Domain review. Product (Alexander Kline), who set the condition; provisional until they confirm. Class: b.\nWeakest assumption: the 90 days run from 2026-11-02. Falsified if Product counts from a formal phase 1 start, which was never recorded.\n"
+}

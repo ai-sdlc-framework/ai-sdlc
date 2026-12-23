@@ -1,0 +1,328 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-1",
+  "draftSha256": "3d449c72521dcc29998a1e744b01544d07796d4660b04ac79267e77fc7a7fc06",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:53Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-oq",
+      "kind": "fact",
+      "claim": "OQ-1 is in RFC-0027 §10: Addendum A sets 44px and labels it SC 2.5.8; the author leans to correct the label and keep 44px.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 616,
+        "quote": "Author's lean: correct the label as an erratum and keep 44px as the RFC-0006 default."
+      }
+    },
+    {
+      "id": "f-label",
+      "kind": "fact",
+      "claim": "RFC-0006 on main labels a 44px minimum as WCAG 2.5.8.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0006-design-system-governance-v5-final.md",
+        "line": 2162,
+        "quote": "width: 44                        # 44px minimum (WCAG 2.5.8)"
+      }
+    },
+    {
+      "id": "f-final",
+      "kind": "fact",
+      "claim": "RFC-0006 is Final.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0006-design-system-governance-v5-final.md",
+        "line": 4,
+        "quote": "status: Final"
+      }
+    },
+    {
+      "id": "f-w22",
+      "kind": "fact",
+      "claim": "WCAG 2.2 is a W3C Recommendation dated 12 December 2024.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "W3C Recommendation 12 December 2024"
+      }
+    },
+    {
+      "id": "f-258",
+      "kind": "fact",
+      "claim": "SC 2.5.8 Target Size (Minimum) is Level AA and requires at least 24 by 24 CSS pixels, with exceptions that include inline targets.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "(Minimum)(Level AA) New The size of the target for pointer inputs is at least 24 by 24 CSS pixels, except when: Spacing Undersized targets (those less than 24 by 24 CSS pixels) are positioned so that if a 24 CSS pixel diameter circle is centered on the bounding box of each, the circles do not intersect another target or the circle for another undersized target; Equivalent The function can be achieved through a different control on the same page that meets this criterion; Inline The target is in a sentence or its size is otherwise constrained by the line-height of non-target text; User Agent Control The size of the target is determined by the user agent and is not modified by the author; Essential A particular presentation of the target is essential or is legally required for the information being conveyed. Note 1"
+      }
+    },
+    {
+      "id": "f-255",
+      "kind": "fact",
+      "claim": "SC 2.5.5 Target Size (Enhanced) is Level AAA and requires at least 44 by 44 CSS pixels, with exceptions that include inline targets.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.w3.org/TR/WCAG22/",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "ze (Enhanced)(Level AAA) The size of the target for pointer inputs is at least 44 by 44 CSS pixels except when: Equivalent The target is available through an equivalent link or control on the same page that is at least 44 by 44 CSS pixels; Inline The target is in a sentence or block of text; User Agent Control The size of the target is determined by the user agent and is not modified by the author; Essential A particular presentation of the"
+      }
+    },
+    {
+      "id": "f-w21",
+      "kind": "fact",
+      "claim": "WCAG 2.1 (Recommendation, 06 May 2025) has target size only as SC 2.5.5 at AAA.",
+      "status": "checked",
+      "source": {
+        "url": "https://www.w3.org/TR/WCAG21/",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "W3C Recommendation 06 May 2025"
+      }
+    },
+    {
+      "id": "f-w21no258",
+      "kind": "fact",
+      "claim": "The WCAG 2.1 page contains no SC 2.5.8, so 2.1 AA has no target-size criterion.",
+      "status": "checked",
+      "source": {
+        "command": "curl -sSL https://www.w3.org/TR/WCAG21/ | grep -c '2\\.5\\.8'; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:16:53Z"
+      }
+    },
+    {
+      "id": "f-t255",
+      "kind": "fact",
+      "claim": "The repo criteria table lists 2.5.5 as AAA.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/journey/wcag-criteria-table.ts",
+        "line": 148,
+        "quote": "num: '2.5.5', level: 'AAA', versions: ['2.1', '2.2']"
+      }
+    },
+    {
+      "id": "f-t258",
+      "kind": "fact",
+      "claim": "The repo criteria table lists 2.5.8 as AA in version 2.2 only.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/journey/wcag-criteria-table.ts",
+        "line": 151,
+        "quote": "num: '2.5.8', level: 'AA', versions: ['2.2']"
+      }
+    },
+    {
+      "id": "f-def44",
+      "kind": "fact",
+      "claim": "The shipped touch-target check defaults to 44x44.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/policy/design-ci.ts",
+        "line": 69,
+        "quote": "minimumSize: { width: 44, height: 44 }"
+      }
+    },
+    {
+      "id": "f-noexc",
+      "kind": "fact",
+      "claim": "The shipped check is a raw size comparison with no WCAG exceptions.",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/policy/design-ci.ts",
+        "line": 74,
+        "quote": "if (el.width < config.minimumSize.width || el.height < config.minimumSize.height) {"
+      }
+    },
+    {
+      "id": "f-noschema",
+      "kind": "fact",
+      "claim": "Neither interactiveElementSize nor accessibilityAudit appears in the quality gate schema.",
+      "status": "checked",
+      "source": {
+        "command": "grep -c 'interactiveElementSize\\|accessibilityAudit' spec/schemas/quality-gate.schema.json; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:16:53Z"
+      }
+    },
+    {
+      "id": "f-closed",
+      "kind": "fact",
+      "claim": "Schema rule variants are closed (additionalProperties false), and a Tool-based rule requires `tool`.",
+      "status": "checked",
+      "source": {
+        "file": "spec/schemas/quality-gate.schema.json",
+        "line": 91,
+        "quote": "\"required\": [\"tool\"],"
+      }
+    },
+    {
+      "id": "f-stricter",
+      "kind": "fact",
+      "claim": "§5.1.1 takes the stricter of the soul floor and the parsed accessibilityAudit standard.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 188,
+        "quote": "The effective floor for any check is the stricter of the soul floor and the parsed DSB standard."
+      }
+    },
+    {
+      "id": "f-std",
+      "kind": "fact",
+      "claim": "Addendum A declares that standard as WCAG22-AA.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0006-design-system-governance-v5-final.md",
+        "line": 2115,
+        "quote": "standard: WCAG22-AA"
+      }
+    },
+    {
+      "id": "f-floor",
+      "kind": "fact",
+      "claim": "§5.1.1 already says that with no minTargetSizePx the WCAG requirement for the declared level applies (24 at 2.2 AA) and 44 may be set.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 177,
+        "quote": "When absent, the WCAG requirement for the declared level applies (24 at 2.2 AA, SC 2.5.8). Adopters may set 44"
+      }
+    },
+    {
+      "id": "f-editorial",
+      "kind": "fact",
+      "claim": "Editorial fixes that do not change meaning need no RFC.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/README.md",
+        "line": 20,
+        "quote": "Editorial fixes (typos, formatting, clarifications that do not change meaning)"
+      }
+    },
+    {
+      "id": "f-phase1",
+      "kind": "fact",
+      "claim": "minTargetSizePx is added by RFC-0027 Phase 1 schema work.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 600,
+        "quote": "Phase 1 (M): schema additions to `triad.design`"
+      }
+    },
+    {
+      "id": "f-nofield",
+      "kind": "fact",
+      "claim": "minTargetSizePx does not exist in any schema today.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rc 'minTargetSizePx' spec/schemas | grep -v ':0$'; echo \"matches above (none means absent)\"",
+        "output": "matches above (none means absent)",
+        "ranAt": "2026-12-23T17:16:53Z"
+      }
+    },
+    {
+      "id": "d-rfc6",
+      "kind": "dependency",
+      "claim": "RFC-0006 line 2162 exists.",
+      "status": "checked",
+      "what": "RFC-0006 touch-target label",
+      "exists": {
+        "path": "spec/rfcs/RFC-0006-design-system-governance-v5-final.md"
+      }
+    },
+    {
+      "id": "d-table",
+      "kind": "dependency",
+      "claim": "The criteria table exists.",
+      "status": "checked",
+      "what": "WCAG criteria table",
+      "exists": {
+        "path": "orchestrator/src/journey/wcag-criteria-table.ts"
+      }
+    },
+    {
+      "id": "d-check",
+      "kind": "dependency",
+      "claim": "checkTouchTargets exists.",
+      "status": "checked",
+      "what": "checkTouchTargets",
+      "exists": {
+        "path": "reference/src/policy/design-ci.ts"
+      }
+    },
+    {
+      "id": "a-reject",
+      "kind": "assumption",
+      "claim": "Keeping 44px as a house default and 24px as the AA conformance floor means a 30px button fails RFC-0006's check and passes the floor.",
+      "status": "checked",
+      "restsOn": [
+        "f-def44",
+        "f-floor",
+        "f-noexc"
+      ],
+      "falsifiedBy": "the floor or the check being changed to the same size"
+    },
+    {
+      "id": "a-comfort",
+      "kind": "assumption",
+      "claim": "Adopters chose 44px as a comfort default, not because they believed AA required it.",
+      "status": "checked",
+      "restsOn": [
+        "f-label",
+        "f-def44"
+      ],
+      "falsifiedBy": "the RFC-0006 authors saying AA was the only reason for 44px"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "A soul on 2.1 AA with no minTargetSizePx should get not-applicable for target size, not a pass.",
+      "status": "checked",
+      "restsOn": [
+        "f-w21no258",
+        "f-floor"
+      ],
+      "falsifiedBy": "a 2.1 AA target-size criterion existing"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Correcting a label is reversible and loosens no control, so class a.",
+      "status": "checked",
+      "restsOn": [
+        "f-editorial",
+        "f-label",
+        "f-def44"
+      ],
+      "falsifiedBy": "the change altering which size any shipped check enforces"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-1: RFC-0006 asks for 44px touch targets but cites the accessibility rule that asks for 24px. Which is right, and what does the new accessibility floor use?\n1. Requirement. The Design Authority raised this in RFC-0027 §10. It still holds: the wrong label is on main. If deleted, adopters keep reading an AAA size as an AA duty.\n2. Problem. Decide whether to correct the label, and whether a soul that declares only \"WCAG 2.2 AA\" is held to 24px or 44px. The axes are accuracy, strictness and adopter churn.\n3. Evidence.\n(1) spec/rfcs/RFC-0006-design-system-governance-v5-final.md:2162 says \"width: 44                        # 44px minimum (WCAG 2.5.8)\".\n(2) WCAG 2.2 is a \"W3C Recommendation 12 December 2024\" (https://www.w3.org/TR/WCAG22/). SC 2.5.8 is Level AA: \"at least 24 by 24 CSS pixels\". SC 2.5.5 is Level AAA: \"at least 44 by 44 CSS pixels\". Both except inline targets.\n(3) The repo's criteria table is already correct: orchestrator/src/journey/wcag-criteria-table.ts:148 has 2.5.5 as 'AAA' and line 151 has 2.5.8 as 'AA', in version 2.2 only.\n(4) The shipped check defaults to 44: reference/src/policy/design-ci.ts:69 \"minimumSize: { width: 44, height: 44 }\". It applies no exceptions.\n(5) RFC-0006's `interactiveElementSize` gate type is not in spec/schemas/quality-gate.schema.json, so no schema-valid gate can declare 44px today.\n(6) RFC-0027 §5.1.1 takes the stricter of the soul floor and the parsed `accessibilityAudit` standard. That value (\"WCAG22-AA\") carries no pixel size, so Addendum A's 44px does not enter the comparison. The `accessibilityAudit` rule type is not in that schema either.\n(7) spec/rfcs/README.md:20: \"Editorial fixes (typos, formatting, clarifications that do not change meaning)\" need no RFC.\n4. Options.\na. Correct the label to SC 2.5.5 (AAA) as an erratum and keep 44px as the RFC-0006 default. The RFC-0027 floor stays as §5.1.1 already writes it: the soul's `minTargetSizePx`, or else the WCAG size for the declared level (24px at 2.2 AA).\nb. Apply 44px to every soul: fails surfaces that conform to AA.\nc. Correct the label and lower the default to 24px: loosens a shipped default.\nd. Drop `minTargetSizePx`: no way for a soul to ask for 44px.\nReject all of these if the size should belong to the design system and not the soul.\n5. Recommendation: a. It costs one comment change in RFC-0006 (a Final RFC) and closing OQ-1 in RFC-0027. The strongest case against it: two numbers remain, so RFC-0006's check fails a 30px button that the floor accepts. It survives because one is a house default and the other a conformance claim, and the label will say so.\nTrace: RFC-0006 line 2162 (exists); criteria table (exists); `checkTouchTargets` (exists, needs the WCAG exceptions before the floor can use it); `minTargetSizePx` (does not exist, RFC-0027 Phase 1). Silent failure: a soul on WCAG 2.1 AA that sets no `minTargetSizePx` has no target-size criterion at all, so the check must report not-applicable and not pass.\n6. Domain review. Owner: Design Authority (Morgan Hirtle), who already leans this way; provisional until they confirm. Class: a, reversible and loosens nothing.\nWeakest assumption: adopters chose 44px as a comfort default, not because they believed AA required it. Falsified if the RFC-0006 authors say AA was the only reason for 44px.\n"
+}

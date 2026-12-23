@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-7",
+  "draftSha256": "9a24ed181e050bc9599248dbbfb8f7e6526f2b001cfe64afc5ce8027e7a58ac4",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:36Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-7 asks whether framework-bug captures are batched.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 325,
+        "quote": "**OQ-7 — Captures during exploration: when to triage:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Section 12 holds triage until the end of the exploration.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 261,
+        "quote": "the operator triages at the end (during `Crystallizing`), not continuously"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes routing framework-bug captures immediately.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 325,
+        "quote": "Recommendation: framework-bug captures route immediately"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "cli-capture file records a finding.",
+      "source": {
+        "file": "pipeline-cli/src/cli/capture.ts",
+        "line": 438,
+        "quote": "'file <finding>',"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Capture commands require AI_SDLC_EMERGENT_CAPTURE, unset meaning disabled.",
+      "source": {
+        "file": "pipeline-cli/src/cli/capture.ts",
+        "line": 100,
+        "quote": "Set AI_SDLC_EMERGENT_CAPTURE=experimental to enable."
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "framework-bug is one of the labels.",
+      "source": {
+        "file": "spec/schemas/capture-record.v1.schema.json",
+        "line": 52,
+        "quote": "\"framework-bug\","
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The automatic labeller never chooses framework-bug; it is for the operator or orchestrator.",
+      "source": {
+        "file": "pipeline-cli/src/capture/auto-triage.ts",
+        "line": 23,
+        "quote": "is intentionally NOT producible by auto-classification"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "This checkout holds no recorded findings.",
+      "source": {
+        "command": "for p in .ai-sdlc/artifacts/_captures .ai-sdlc/captures-drafts _artifacts/_captures; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": ".ai-sdlc/artifacts/_captures absent\n.ai-sdlc/captures-drafts absent\n_artifacts/_captures absent",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Only the older orchestrator loop runs the filter chain that holds the captures-pending filter.",
+      "source": {
+        "command": "git grep -l 'runFilterChain(' -- pipeline-cli/src ':!*.test.ts'",
+        "output": "pipeline-cli/src/orchestrator/filters/chain.ts\npipeline-cli/src/orchestrator/loop.ts",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "pipeline-cli/src/hierarchy never mentions that filter.",
+      "source": {
+        "command": "echo \"captures filter references in hierarchy: $(git grep -lE 'captures-pending|CapturesPending|capture-reader' -- pipeline-cli/src/hierarchy | wc -l | tr -d ' ')\"",
+        "output": "captures filter references in hierarchy: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "cli-capture exists.",
+      "what": "cli-capture",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-capture.mjs"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The capture schema exists.",
+      "what": "capture record schema",
+      "exists": {
+        "path": "spec/schemas/capture-record.v1.schema.json"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "crystallized-issues.md and the end-of-research review step do not exist.",
+      "source": {
+        "command": "echo \"matches outside spec/rfcs and VISION.md: $(git grep -l -- 'crystallized-issues' -- . ':!spec/rfcs' ':!VISION.md' | wc -l | tr -d ' ')\"",
+        "output": "matches outside spec/rfcs and VISION.md: 0",
+        "ranAt": "2026-12-23T17:13:28Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "With no holding step built, findings are reported when found; reporting at once needs no code or exception and keeps today's behaviour (class a); the cost is more interruptions.",
+      "restsOn": [
+        "f3",
+        "f5",
+        "f15"
+      ],
+      "falsifiedBy": "a step that holds findings until research ends is found"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A framework fault noticed during research and written nowhere would not be shown by anything.",
+      "restsOn": [
+        "f11"
+      ],
+      "falsifiedBy": "a detector for unrecorded faults is found"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Volume of findings stays low enough to handle one by one; this rests on one checkout with capture off by default.",
+      "restsOn": [
+        "f8",
+        "f11"
+      ],
+      "falsifiedBy": "a research task producing more findings than its author can sort as they arrive"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-7: if research uncovers a fault in our own framework, is it reported at once or held until the research ends?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:325). The question exists only because section 12 of the RFC holds every finding until the end. That holding step was never built, so there is nothing to make an exception to. If deleted, findings are reported when found.\n\n2. Problem. Should findings made during research wait for one review at the end? The trade-off is fewer interruptions versus faults that sit unreported.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) With the capture feature switched on (`AI_SDLC_EMERGENT_CAPTURE`, off by default), findings can be recorded at any moment with `cli-capture file <finding>` (pipeline-cli/src/cli/capture.ts:438), and \"framework-bug\" is one of the labels (spec/schemas/capture-record.v1.schema.json).\n(3) The automatic labeller never chooses that label. It \"is intentionally NOT producible by auto-classification\", because it is a judgement for the operator or the orchestrator (pipeline-cli/src/capture/auto-triage.ts:23). A rule that routes only framework bugs at once would depend on the operator or orchestrator labelling them first.\n(4) This checkout holds no recorded findings: .ai-sdlc/artifacts/_captures does not exist.\n(5) Unsorted findings block work only in the older orchestrator (pipeline-cli/src/orchestrator/filters/captures-pending.ts). The current session hierarchy, in pipeline-cli/src/hierarchy, never mentions that filter.\n\n4. Options.\na. Hold everything until the end, except framework bugs (the RFC's proposal).\nb. Hold everything, including framework bugs.\nc. Hold nothing. Report each finding when it is made, as today.\nd. Hold only minor findings and report serious ones at once.\nAll would be rejected if findings stopped being recorded separately and went straight into the research report.\n\n5. Recommendation: c. It needs no code and no exception. The cost is more small interruptions during research. The strongest case against it is that research produces many half-formed findings, and reporting each one creates noise. It survives because nothing here shows too many findings, though this is weak evidence: capture is off by default.\nTrace: `cli-capture` (exists, pipeline-cli/bin/cli-capture.mjs), capture schema (exists). The end-of-research review step and `crystallized-issues.md` do not exist.\nSilent failure: a framework fault is noticed during research and written down nowhere. Nothing would show it.\n\n6. Domain review. None.\nClass: a. It keeps today's behaviour.\n\nWeakest assumption: the volume of findings stays low enough to handle one by one. It rests on this one checkout; other machines may hold findings. It is falsified by a research task that produces more findings than its author can sort as they arrive.\n"
+}

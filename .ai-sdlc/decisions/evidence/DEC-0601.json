@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-7",
+  "draftSha256": "57f82d4c08bc88ce4dc113f1a0da8abdb1c33746478c006f0be1cca03c3d4483",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:58Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-ea",
+      "kind": "fact",
+      "claim": "Dominique Legault is the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 44,
+        "quote": "| Dominique Legault | CTO / Engineering Authority"
+      }
+    },
+    {
+      "id": "f-never",
+      "kind": "fact",
+      "claim": "§5.8 says never skip silently.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 351,
+        "quote": "2. **Never skip silently.**"
+      }
+    },
+    {
+      "id": "f-practice",
+      "kind": "fact",
+      "claim": "§5.8 comes from InternalAdopter practice of checks failing quietly.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 346,
+        "quote": "drift checks fail quietly more often than they fail loudly"
+      }
+    },
+    {
+      "id": "f-missing",
+      "kind": "fact",
+      "claim": "A missing status is treated as not-run.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 350,
+        "quote": "A missing status is treated as `not-run`."
+      }
+    },
+    {
+      "id": "f-oq",
+      "kind": "fact",
+      "claim": "OQ-7 options are medium always or warning then medium after three; deferred to Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 628,
+        "quote": "**OQ-7: Severity of `not-run`.**"
+      }
+    },
+    {
+      "id": "f-med",
+      "kind": "fact",
+      "claim": "medium surfaces as a non-blocking decision.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/tessellation/rule-registry.ts",
+        "line": 41,
+        "quote": "`'medium'`  — surfaces non-blocking via RFC-0035 G0 catalog route."
+      }
+    },
+    {
+      "id": "f-warn",
+      "kind": "fact",
+      "claim": "warning is informational for batch review.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/tessellation/rule-registry.ts",
+        "line": 42,
+        "quote": "`'warning'` — informational; surfaces for operator batch review."
+      }
+    },
+    {
+      "id": "f-stateless",
+      "kind": "fact",
+      "claim": "Rules must be stateless.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/tessellation/rule-registry.ts",
+        "line": 93,
+        "quote": "Rules MUST be stateless"
+      }
+    },
+    {
+      "id": "f-runs",
+      "kind": "fact",
+      "claim": "Pull requests cover changed surfaces; a full run covers all on the default branch on a schedule.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 292,
+        "quote": "A full run over all attributed surfaces runs on the default branch on a schedule the adopter sets (nightly recommended)."
+      }
+    },
+    {
+      "id": "f-gh",
+      "kind": "fact",
+      "claim": "GitHub treats success, skipped and neutral as successful check statuses.",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "Successful check statuses are success, skipped, and neutral"
+      }
+    },
+    {
+      "id": "f-inap",
+      "kind": "fact",
+      "claim": "axe-core inapplicable means no matching content was found.",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/dequelabs/axe-core/blob/develop/doc/API.md",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "because no matching content was found"
+      }
+    },
+    {
+      "id": "f-inc",
+      "kind": "fact",
+      "claim": "axe-core incomplete results were aborted and require further testing.",
+      "status": "checked",
+      "source": {
+        "url": "https://github.com/dequelabs/axe-core/blob/develop/doc/API.md",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "these results were aborted and require further testing"
+      }
+    },
+    {
+      "id": "f-norun",
+      "kind": "fact",
+      "claim": "The framework does not run browsers itself.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 290,
+        "quote": "The framework does not run browsers or scanners itself."
+      }
+    },
+    {
+      "id": "f-block",
+      "kind": "fact",
+      "claim": "The only blocking case is an accessibility floor regression.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 334,
+        "quote": "**Why one blocking case.**"
+      }
+    },
+    {
+      "id": "f-signoff",
+      "kind": "fact",
+      "claim": "The Design Authority's condition 3 protects the blocking rule before the validation pass.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 43,
+        "quote": "no material change to accessibility floor inheritance or the blocking rule"
+      }
+    },
+    {
+      "id": "f-noimpl",
+      "kind": "fact",
+      "claim": "design-coherence-check-not-run and a run-kind field do not exist in code or schemas.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc -l 'design-coherence-check-not-run\\|design-coherence-evidence' orchestrator pipeline-cli reference spec/schemas; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-23T17:16:58Z"
+      }
+    },
+    {
+      "id": "f-p3",
+      "kind": "fact",
+      "claim": "The evidence schema is Phase 3.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 605,
+        "quote": "Phase 3 (L): `design-coherence-evidence` schema"
+      }
+    },
+    {
+      "id": "f-fields",
+      "kind": "fact",
+      "claim": "Evidence records list no run-kind field.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 290,
+        "quote": "Each record carries: check ID, check status (§5.8), surface ID, fidelity, evidence class, finding details, and the name and version of the tool"
+      }
+    },
+    {
+      "id": "d-sev",
+      "kind": "dependency",
+      "claim": "DriftSeverity exists.",
+      "status": "checked",
+      "what": "DriftSeverity type",
+      "exists": {
+        "path": "orchestrator/src/tessellation/rule-registry.ts"
+      }
+    },
+    {
+      "id": "a-flood",
+      "kind": "assumption",
+      "claim": "Medium on every miss floods the decision list, and too few alerts hide a check that never runs.",
+      "status": "checked",
+      "restsOn": [
+        "f-med",
+        "f-runs"
+      ],
+      "falsifiedBy": "deduplication that makes repeated medium findings one record"
+    },
+    {
+      "id": "a-day",
+      "kind": "assumption",
+      "claim": "With nightly full runs the delay to a medium alert is about a day.",
+      "status": "checked",
+      "restsOn": [
+        "f-runs"
+      ],
+      "falsifiedBy": "an adopter scheduling full runs less often"
+    },
+    {
+      "id": "a-d",
+      "kind": "assumption",
+      "claim": "Blocking on not-run would block every adopter who turns the check on without a browser in CI.",
+      "status": "checked",
+      "restsOn": [
+        "f-norun",
+        "f-block"
+      ],
+      "falsifiedBy": "all adopters having a browser in CI"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "If the full run is never scheduled nothing reaches medium; a warning on a run older than seven days (proposed) would show it.",
+      "status": "checked",
+      "restsOn": [
+        "f-runs"
+      ],
+      "falsifiedBy": "the framework scheduling the full run itself"
+    },
+    {
+      "id": "a-sched",
+      "kind": "assumption",
+      "claim": "Adopters will schedule a full run on a runner with a browser.",
+      "status": "checked",
+      "restsOn": [
+        "f-runs",
+        "f-norun"
+      ],
+      "falsifiedBy": "a reference implementation with no such run"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Unbuilt and reversible, so class a.",
+      "status": "checked",
+      "restsOn": [
+        "f-noimpl"
+      ],
+      "falsifiedBy": "the rule shipping before the decision"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-7: when a design check could not run, for example because the runner has no browser, how loud should we be?\n1. Requirement. RFC-0027 section 5.8, by the Design Authority, from practice where checks failed quietly: \"Never skip silently\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:351). It holds. Without it, a missing browser looks like a pass.\n2. Problem. Raising every missed run floods the decision list; raising too few hides a check that never runs. The axes are noise, delay and stored state.\n3. Evidence.\n1) Severities already have meanings: `medium` surfaces as a non-blocking decision, `warning` is informational for batch review (orchestrator/src/tessellation/rule-registry.ts, `DriftSeverity`).\n2) Rules must keep no state: \"Rules MUST be stateless\" (same file). Counting \"three in a row\" needs a stored count nobody has defined.\n3) The RFC plans two kinds of run: changed screens on a pull request, and a full scheduled run on the default branch (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:292).\n4) Silence is a real risk on GitHub: \"Successful check statuses are success, skipped, and neutral\" (https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks).\n5) axe-core keeps the cases apart: `inapplicable` means \"no matching content was found\", `incomplete` means \"aborted and require further testing\" (https://github.com/dequelabs/axe-core/blob/develop/doc/API.md).\n4. Options.\na. `medium` every time.\nb. `warning`, then `medium` after three misses in a row.\nc. `warning` on a pull request, `medium` on the full default-branch run.\nd. Block the pull request when the accessibility check did not run.\nReject all if the framework ran the browser itself; it does not, by design.\n5. Recommendation: c, a new option. The full run is where a browser is expected, and no counter is needed. The pull request's status line must say \"accessibility check did not run\". Cost: with nightly runs, about a day's delay. Strongest counter-argument: the accessibility floor is the one blocking rule, and a pull request that breaks both the runner and the floor would merge, so d is safer. It survives because d blocks every adopter who turns the check on without a browser in CI; the Design Authority may still want d as an opt-in.\nTrace: `DriftSeverity` (exists); check status in the evidence file (does not exist; Phase 3); a run-kind field, pull request or full (does not exist); the decision `design-coherence-check-not-run` (does not exist), which must reuse an open record, not file one a night. Silent failure: the adopter never schedules the full run, so nothing reaches `medium`; the check should warn when the newest full run is over seven days old (proposed).\n6. Domain review. Engineering Authority (Dominique Legault) decides. Design Authority review (Morgan Hirtle) is required, because it touches the blocking rule their sign-off protects. Class: a, unbuilt and reversible.\nWeakest assumption: adopters will schedule a full run on a runner with a browser. Falsified if the reference implementation has none.\n"
+}

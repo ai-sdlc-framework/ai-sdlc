@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-5",
+  "draftSha256": "417c3fb7e3abb163c5197e8d28e2b9c9c39d591284c7df42ab7a3c39aa2d3636",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:56Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-pa",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 45,
+        "quote": "| Alexander Kline | Head of Product Strategy / Product Authority"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-formula",
+      "kind": "fact",
+      "claim": "The proposed term is (1 - coherence) x k.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 531,
+        "quote": "Eτ_expression = (1 − coherence) × k"
+      }
+    },
+    {
+      "id": "f-k",
+      "kind": "fact",
+      "claim": "RFC §6.5.1 says k is fixed and set at the operator walkthrough.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 538,
+        "quote": "Its value is set at the operator walkthrough (OQ-5)."
+      }
+    },
+    {
+      "id": "f-shadow",
+      "kind": "fact",
+      "claim": "Product requires a 90-day shadow with no effect on admission before Phase 4 promotes the term.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 57,
+        "quote": "in shadow for 90 days, with no effect on admission, before Phase 4 promotes it into scoring."
+      }
+    },
+    {
+      "id": "f-cond",
+      "kind": "fact",
+      "claim": "Product requires k to be set from shadow data.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 58,
+        "quote": "Set `k` (OQ-5) from that shadow data and not at the operator walkthrough alone."
+      }
+    },
+    {
+      "id": "f-date",
+      "kind": "fact",
+      "claim": "The Product review is dated 2026-11-24.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 47,
+        "quote": "### Product review (2026-11-24)"
+      }
+    },
+    {
+      "id": "f-lean",
+      "kind": "fact",
+      "claim": "Author leans to unweighted in v1, journey criticality the only weighting to revisit.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 624,
+        "quote": "Author's lean: unweighted in v1"
+      }
+    },
+    {
+      "id": "f-zero",
+      "kind": "fact",
+      "claim": "Admission sets entropyTax to 0 with the comment that E-tau is deferred to runtime.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 361,
+        "quote": "// E-tau deferred to runtime — admission does not apply the"
+      }
+    },
+    {
+      "id": "f-zero2",
+      "kind": "fact",
+      "claim": "Admission composite entropyTax is 0.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 363,
+        "quote": "entropyTax: 0,"
+      }
+    },
+    {
+      "id": "f-mult",
+      "kind": "fact",
+      "claim": "The runtime score multiplies by (1 - entropyTax).",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/priority.ts",
+        "line": 282,
+        "quote": "(1 - entropyTax) *"
+      }
+    },
+    {
+      "id": "f-ent",
+      "kind": "fact",
+      "claim": "computeEntropyTax averages competitiveDrift and marketDivergence; no design input.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/priority.ts",
+        "line": 148,
+        "quote": "const raw = (drift + divergence) / 2;"
+      }
+    },
+    {
+      "id": "f-lh",
+      "kind": "fact",
+      "claim": "Lighthouse accessibility score is a weighted average of audits.",
+      "status": "checked",
+      "source": {
+        "url": "https://developer.chrome.com/docs/lighthouse/accessibility/scoring",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "weighted average of all accessibility audits"
+      }
+    },
+    {
+      "id": "f-snap",
+      "kind": "fact",
+      "claim": "The snapshot is listed in Phase 4.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 606,
+        "quote": "baseline-growth CI check; `DesignCoherenceSnapshot`"
+      }
+    },
+    {
+      "id": "f-p2",
+      "kind": "fact",
+      "claim": "Phase 2 is the declared-only rule.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 604,
+        "quote": "Phase 2 (M): `DesignCoherenceDriftRule` with `declared` class only"
+      }
+    },
+    {
+      "id": "f-noshadow",
+      "kind": "fact",
+      "claim": "No implementation phase names a shadow log.",
+      "status": "checked",
+      "source": {
+        "command": "sed -n '/^## 9. Implementation Plan/,/^## 10/p' spec/rfcs/RFC-0027-design-coherence-drift-detection.md | grep -ci shadow; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:16:55Z"
+      }
+    },
+    {
+      "id": "f-nocode",
+      "kind": "fact",
+      "claim": "No coherence snapshot, shadow log or journey criticality field exists in code or schemas.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc -i 'DesignCoherenceSnapshot\\|journeyCriticality' orchestrator/src pipeline-cli/src reference/src spec/schemas; echo \"grep exit $?\"",
+        "output": "grep exit 1",
+        "ranAt": "2026-12-23T17:16:56Z"
+      }
+    },
+    {
+      "id": "d-adm",
+      "kind": "dependency",
+      "claim": "The admission composite exists.",
+      "status": "checked",
+      "what": "admission composite",
+      "exists": {
+        "path": "orchestrator/src/admission-composite.ts"
+      }
+    },
+    {
+      "id": "d-pri",
+      "kind": "dependency",
+      "claim": "The runtime priority score exists.",
+      "status": "checked",
+      "what": "priority score",
+      "exists": {
+        "path": "orchestrator/src/priority.ts"
+      }
+    },
+    {
+      "id": "a-bound",
+      "kind": "assumption",
+      "claim": "k bounded to 0..1 keeps the penalty a fraction of the score.",
+      "status": "checked",
+      "restsOn": [
+        "f-formula",
+        "f-mult"
+      ],
+      "falsifiedBy": "a k above 1 being needed to affect ranking"
+    },
+    {
+      "id": "a-seq",
+      "kind": "assumption",
+      "claim": "As written there is nothing to shadow until coherence is computed, so the plan must compute it before Phase 4 or the 90 days start late.",
+      "status": "checked",
+      "restsOn": [
+        "f-shadow",
+        "f-snap",
+        "f-p2"
+      ],
+      "falsifiedBy": "coherence being computed and logged in Phase 2"
+    },
+    {
+      "id": "a-enough",
+      "kind": "assumption",
+      "claim": "90 days yields enough scored work to choose k.",
+      "status": "checked",
+      "restsOn": [
+        "f-shadow"
+      ],
+      "falsifiedBy": "fewer than a few dozen items touching attributed screens in that time"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "The shadow period could end with nobody setting k; a dated decision record would show it.",
+      "status": "checked",
+      "restsOn": [
+        "f-cond",
+        "f-noshadow"
+      ],
+      "falsifiedBy": "an automatic reminder at the end of the shadow"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Recording no number is reversible (a); choosing k later changes ranking (b).",
+      "status": "checked",
+      "restsOn": [
+        "f-zero",
+        "f-cond"
+      ],
+      "falsifiedBy": "k being applied to admission without a separate decision"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-5: how strongly should poor design coherence lower a work item's priority, and should some journeys count more?\n1. Requirement. The author proposes a penalty of (1 - coherence) x k. The Product Authority set a condition on 2026-11-24: \"Set `k` (OQ-5) from that shadow data and not at the operator walkthrough alone\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:58). Deleting it leaves findings visible but unranked.\n2. Problem. Pick the size of a penalty before any coherence score exists and decide on weighting. The axes are effect on ranking, evidence, and simplicity.\n3. Evidence.\n1) Partly answered: Product also requires 90 days in shadow \"with no effect on admission\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:57). The RFC body still says k \"is set at the operator walkthrough\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:538), so it must be corrected.\n2) Admission ignores this whole term today: `entropyTax: 0` under the comment \"E-tau deferred to runtime\" (orchestrator/src/admission-composite.ts). The runtime score does multiply by `(1 - entropyTax)` (orchestrator/src/priority.ts).\n3) Its `computeEntropyTax` averages two market signals; it has no design input.\n4) Weighting has precedent: Lighthouse's accessibility score is \"a weighted average of all accessibility audits\" (https://developer.chrome.com/docs/lighthouse/accessibility/scoring).\n4. Options.\na. Record no number now: run k as 0 in effect, log what several values would have done, and set k by a separate decision after 90 days; unweighted.\nb. Fix a small k now, such as 0.2, and adjust later.\nc. As a, but weight by journey criticality from the start.\nd. Drop the penalty; keep coherence as a report.\nReject all if shadow data shows coherence does not track what the Design Authority sees.\n5. Recommendation: a. Keep one bound: k is between 0 and 1. Cost: no ranking effect for at least 90 days. Strongest counter-argument: d is simpler. It survives because Product asked for the signal, and if no value of k improves ranking, d follows. Weighting waits for a criticality field and data.\nTrace: the coherence snapshot (does not exist; Phase 4); a shadow log of would-be scores (does not exist; no phase names it, so one must); a design input to the entropy tax and a journey criticality field (do not exist). Product's condition starts the shadow with Phase 2, but the plan puts the snapshot that holds coherence in Phase 4, so the plan must compute it earlier or the 90 days start late. Silent failure: the shadow period ends and nobody sets k; a dated decision record would show it.\n6. Domain review. Product Authority (Alexander Kline) owns k. The Design Authority (Morgan Hirtle) reviews the no-weighting choice. Class: a for \"no number yet\"; choosing k later is b, since it changes ranking.\nWeakest assumption: 90 days yields enough scored work to choose k. Falsified if fewer than a few dozen items touch attributed screens in that time.\n"
+}

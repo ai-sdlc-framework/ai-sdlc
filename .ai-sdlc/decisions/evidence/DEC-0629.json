@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-7",
+  "draftSha256": "0cd12c971050824065f995d2a36d7842581f21c08b1ec8b0474f22acb4c20eed",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060 OQ-7 asks re-queue, cap or operator only.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 204,
+        "quote": "Re-queue on worker death, cap on retries, or operator-only re-dispatch."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Pane death requeues at once.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall.ts",
+        "line": 5,
+        "quote": "Pane death requeues the claim at once"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "A finished claim with no verdict is reaped.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall.ts",
+        "line": 6,
+        "quote": "A terminal phase (`done` or `aborted`) with no verdict is reaped here"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Retry limit is 2.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/session-reaper.ts",
+        "line": 273,
+        "quote": "export const DEFAULT_REQUEUE_RETRY_LIMIT = 2;"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "DEC-0152 allows a fresh manifest after mechanical stops with approvals.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-10-12T21-06-37.341Z__DEC-0152__operator-answered__000e22babbf3.json",
+        "line": 1,
+        "quote": "scoped to mechanical stops with approvals on the current head."
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The tick does not use heartbeat age.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/stall.ts",
+        "line": 4,
+        "quote": "heartbeat age is never one of them"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "DEC-0392 removed the age rule after a mid-round reap.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-11-07T03-49-05.643Z__DEC-0392__operator-answered__ab3974646d49.json",
+        "line": 1,
+        "quote": "AISDLC-1209 reaped mid-round"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Claims are renames on one filesystem.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board.ts",
+        "line": 15,
+        "quote": "Atomic claim — Workers and the supervisor use `fs.renameSync` on the same"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0060 places cross-machine coordination in the enterprise tier.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 62,
+        "quote": "The distributed scheduler concerns (multi-tenant SaaS, regional sharding, cross-machine"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "DEC-0487: a feature is enterprise when collaborative across a team or needing paid server-side resources.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-01-48.146Z__DEC-0487__decision-opened__16921e1cf900.json",
+        "line": 1,
+        "quote": "a feature is enterprise when it is collaborative across a team, or when it needs server-side resources that cost money"
+      }
+    },
+    {
+      "id": "f10-op",
+      "kind": "fact",
+      "claim": "DEC-0487 records the operator's direction.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-02-35.060Z__DEC-0487__operator-answered__7361cb0bf577.json",
+        "line": 1,
+        "quote": "Records the operator's direction of 2026-12-12"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Kubernetes nodes renew a Lease as heartbeat.",
+      "status": "checked",
+      "source": {
+        "url": "https://kubernetes.io/docs/concepts/architecture/leases/",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "every kubelet heartbeat is an update request to this `Lease` object"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The dispatch board has no cross-machine lease.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn 'leaseExpires\\|claimLease\\|renewLease' pipeline-cli/src/dispatch pipeline-cli/src/hierarchy --include='*.ts'; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "stall.ts exists.",
+      "status": "checked",
+      "what": "idle-with-claim check",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/stall.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "pane-exit.ts exists.",
+      "status": "checked",
+      "what": "pane exit signal",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/pane-exit.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Executors die, and without requeue a dead worker would keep its task.",
+      "status": "checked",
+      "restsOn": [
+        "f2",
+        "f3"
+      ],
+      "falsifiedBy": "claims are shown to expire by another route"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Open source shares no claim between machines, so it cannot recover or double-run across them.",
+      "status": "checked",
+      "restsOn": [
+        "f8",
+        "f12"
+      ],
+      "falsifiedBy": "a claim is shared between two machines by open source code"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Two machines given the same task by hand would both finish it.",
+      "status": "checked",
+      "restsOn": [
+        "f8"
+      ],
+      "falsifiedBy": "a check refuses the second run"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "No open source user needs one task recovered across two machines.",
+      "status": "checked",
+      "restsOn": [
+        "f9",
+        "f10"
+      ],
+      "falsifiedBy": "an adopter asks for it"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-7: when a worker dies, is its task retried, how often, and who decides?\n\n1. Requirement. Set by RFC-0060. It holds: executors do die. If deleted, a dead worker would keep its task forever.\n2. Problem. Two different failures are mixed together: a session dying on a live machine, and a whole machine disappearing. The axes are recovering quickly against running one task twice.\n3. Evidence.\n(1) The first is solved here. A task goes back to the queue when its pane dies or its run ends without a verdict (pipeline-cli/src/hierarchy/stall.ts:4-9, following DEC-0392).\n(2) Retries are capped: `DEFAULT_REQUEUE_RETRY_LIMIT = 2` (pipeline-cli/src/dispatch/session-reaper.ts:273). DEC-0152 lets a task stopped for purely mechanical reasons, with approved reviews, start afresh.\n(3) The dispatch tick does not use time without a heartbeat as a sign of death. DEC-0392 deleted that rule after it reaped a task mid-round.\n(4) The second cannot be seen from one machine: claims are file renames on \"the same filesystem\" (dispatch/board.ts:15-18).\n(5) Cross-machine coordination is placed in the enterprise tier by RFC-0060 (RFC-0060:62-65), and DEC-0487 puts team features there.\n(6) Kubernetes works the same way for machines: \"every kubelet heartbeat is an update request to this `Lease` object\" (kubernetes.io/docs/concepts/architecture/leases, read 2026-12-23).\n4. Options.\na. Keep the local rules as they are; losing a whole machine is out of open source scope. Nothing new in open source.\nb. Add leases to the open source board too.\nc. Never retry automatically; the operator restarts each task.\nd. Retry without a limit.\nReject all if tasks become safe to run twice, which would make strict claims unnecessary.\n5. Recommendation: a. Cost: open source alone never recovers a task from a lost machine. Strongest case against: one person with two machines is not a team, yet gets no recovery. It survives because open source shares no claim between machines, so there is nothing for a second machine to take over.\nTrace: retry cap, stall.ts, pane-exit signal (exist); a shared claim with a lease (does not exist in this repository; out of open source scope). Silent failure: two machines given the same task by hand both finish it, and the second pull request looks like normal work.\n6. Domain review. None. Class: a. It records shipped rules and applies DEC-0487.\nWeakest assumption: no open source user needs one task recovered across two machines. Falsified by an adopter who asks for it.\n"
+}

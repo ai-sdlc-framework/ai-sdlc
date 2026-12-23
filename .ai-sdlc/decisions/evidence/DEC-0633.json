@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0070#OQ-2",
+  "draftSha256": "c09834906be6ff9aeaf4d337d747959f35ba3c0255f388559fb87b1e95a9d64f",
+  "researchedBy": "general-purpose checker subagent (claude-sonnet-5-6), not the author",
+  "researchedAt": "2026-12-23T17:15:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The operator asked that agents bring in context when they need it, from a single source of truth.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 88,
+        "quote": "2. Agents bring in the context they need dynamically, when they need it."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The RFC treats a gitignored rebuildable index as a cache, not a copy.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 49,
+        "quote": "gitignored index that rebuilds from the homes is a cache, not a copy"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "A query for \"decision\" returns no results in this checkout.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs query \"decision\" | tr -d \"\\n \"",
+        "output": "{\"results\":[]}",
+        "ranAt": "2026-12-23T17:15:52Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The store holds 496 entries.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs list | wc -l",
+        "output": "496",
+        "ranAt": "2026-12-23T17:15:53Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The index is dated 2026-12-10 and its entries table has 0 rows.",
+      "status": "checked",
+      "source": {
+        "command": "ls -lT .ai-sdlc/context-index.db | awk '{print $6,$7,$9}'; sqlite3 -readonly .ai-sdlc/context-index.db 'select count(*) from entries;'",
+        "output": "Dec 10 2026\n0",
+        "ranAt": "2026-12-23T17:15:53Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "cli-context index calls rebuildIndex.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/context.ts",
+        "line": 697,
+        "quote": "const n = await rebuildIndex(String(args"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Backend sync calls rebuildIndex.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/sync.ts",
+        "line": 90,
+        "quote": "const indexed = await (deps.rebuild ?? rebuildIndex)(projectRoot);"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "No other non-test caller exists.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'rebuildIndex\\)?\\(' pipeline-cli/src orchestrator/src ai-sdlc-plugin/hooks | grep -v test",
+        "output": "pipeline-cli/src/cli/context.ts:697:          const n = await rebuildIndex(String(args['project-dir']));\npipeline-cli/src/knowledge/retrieval/service.ts:52:export async function rebuildIndex(projectRoot: string, embedder?: Embedder): Promise<number> {\npipeline-cli/src/knowledge/sync.ts:90:    const indexed = await (deps.rebuild ?? rebuildIndex)(projectRoot);",
+        "ranAt": "2026-12-23T17:15:53Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The files backend has no sync.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/knowledge-store.ts",
+        "line": 250,
+        "quote": "Optional: the files backend has no remote,"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "related and graph report a missing index as an error.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/service.ts",
+        "line": 192,
+        "quote": "throw new Error('retrieval index not found; build it with: cli-context index');"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Only the existence of the index file is checked.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/service.ts",
+        "line": 191,
+        "quote": "if (!existsSync(abs(projectRoot, loadRetrievalConfig(projectRoot).indexPath))) {"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Local runs: 574 decisions, 1,811 completed tasks (9,406,207 bytes) and 65 RFC files load in tens of milliseconds or less.",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"import('./pipeline-cli/dist/decisions/projection.js').then(m=>{const fs=require('fs');const t=(n,f)=>{const s=performance.now();const r=f();console.log(n,r,(performance.now()-s).toFixed(1),'ms')};for(let i=0;i<3;i++){t('decisions',()=>m.projectAll({workDir:process.cwd()}).decisions.size);for(const d of ['backlog/completed','spec/rfcs'])t(d,()=>{const x=fs.readdirSync(d).filter(f=>f.endsWith('.md'));let b=0;for(const f of x)b+=fs.readFileSync(d+'/'+f).length;return x.length+' files '+b+' bytes'})}})\"",
+        "output": "decisions 574 34.4 ms\nbacklog/completed 1811 files 9406207 bytes 37.2 ms\nspec/rfcs 65 files 3049002 bytes 1.7 ms\ndecisions 574 31.7 ms\nbacklog/completed 1811 files 9406207 bytes 26.3 ms\nspec/rfcs 65 files 3049002 bytes 1.3 ms\ndecisions 574 26.9 ms\nbacklog/completed 1811 files 9406207 bytes 26.7 ms\nspec/rfcs 65 files 3049002 bytes 1.3 ms",
+        "ranAt": "2026-12-23T17:15:53Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The context hook gives the query 4 seconds.",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/context-surface.js",
+        "line": 437,
+        "quote": "{ encoding: 'utf-8', timeout: 4000, cwd: projectDir },"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The index and rebuildIndex exist.",
+      "status": "checked",
+      "what": "retrieval index",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/retrieval/service.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The hook exists.",
+      "status": "checked",
+      "what": "context surface hook",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/context-surface.js"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Per-layer adapters, a source fingerprint and partial refresh do not exist.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'fingerprint|partial refresh|refreshIndex|ReadAdapter' pipeline-cli/src/knowledge; echo \"matches exit: $?\"",
+        "output": "matches exit: 1",
+        "ranAt": "2026-12-23T17:15:53Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Ranking across layers needs word statistics that a plain read does not have.",
+      "status": "checked",
+      "restsOn": [
+        "f12",
+        "f6"
+      ],
+      "falsifiedBy": "A read-everything search ranks as well on the eval set"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A change check on each search costs tens of milliseconds.",
+      "status": "checked",
+      "restsOn": [
+        "f12"
+      ],
+      "falsifiedBy": "A measured check costs far more"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A refresh fits inside the 4-second limit.",
+      "status": "checked",
+      "restsOn": [
+        "f12",
+        "f13"
+      ],
+      "falsifiedBy": "A rebuild over all layers takes longer than 4 seconds"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "An empty or stale index looks like no results.",
+      "status": "checked",
+      "restsOn": [
+        "f3",
+        "f5",
+        "f11"
+      ],
+      "falsifiedBy": "A query on an empty index reports an error"
+    }
+  ],
+  "draft": "RFC-0070 (one home per fact) OQ-2: does an agent read each layer directly, or through a prebuilt search index? Still live, and the current index is broken in practice.\n1. Requirement. The operator asked on 2026-12-15 that agents bring in context when they need it, from one source of truth. An index is a rebuildable cache, so it is allowed. Without an answer the read adapters cannot be built.\n2. Problem. Search needs ranking, which an index gives; exact reads need current data, which the original file gives. Axes: freshness, speed, amount of code.\n3. Evidence.\n(1) Search returns nothing today in this checkout. `cli-context query \"decision\"` printed `\"results\": []` on 2026-12-23 while the store holds 496 entries. The index .ai-sdlc/context-index.db is dated 2026-12-10 and its `entries` table has 0 rows.\n(2) Nothing refreshes it for the default file store: `rebuildIndex` is called only by `cli-context index` (pipeline-cli/src/cli/context.ts:697) and by backend sync (knowledge/sync.ts:90).\n(3) `related` and `graph` report a missing index as an error (retrieval/service.ts:192), but an empty or stale one passes.\n(4) Direct reads are cheap: loading all 574 decisions took well under 100 ms, as did 1,811 completed tasks (9.4 MB), and the 65 files in spec/rfcs about 2 ms or less (local runs, warm disk cache).\n(5) The context hook allows 4 seconds for a query (ai-sdlc-plugin/hooks/lib/context-surface.js:437).\n4. Options.\na. Search uses the index; `get`, `related` and `graph` read the layer directly. The index refreshes itself when a source changed.\nb. Everything uses the index, rebuilt on change.\nc. Everything reads directly; no index for the other layers.\nd. No adapters: agents use the tools each layer already has.\nAll fail if one layer lives on a remote service too slow to read during a prompt.\n5. Recommendation: a, with self-refresh as a condition. Without it, a ships the failure in (1). Cost: a change check on each search, estimated from (4) at tens of milliseconds. Strongest counter-argument: c is simpler, and (4) shows reading everything is affordable. It survives because ranking across layers needs word statistics that a plain read does not have.\nTrace: index and `rebuildIndex` (exist, retrieval/service.ts); hook (exists); per-layer adapters, a source fingerprint in the index and partial refresh (do not exist).\nSilent failure: an empty or stale index looks like \"no results\". Search should state the index age and entry count, and fail when the index is empty but the store is not.\n6. Domain review: none. Class: a (reversible, local).\nWeakest assumption: a refresh fits inside the 4-second limit. Rebuild time was not measured; falsified if a rebuild over all layers takes longer.\n"
+}

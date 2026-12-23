@@ -1,0 +1,261 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0026#OQ-10",
+  "draftSha256": "1a3dfdc8c28d324bbc8b7d780947eefc95b6a8a7c7cdf39461025d17617a1bf5",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:13:37Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0026 OQ-10 asks whether findings.md should be structured.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 331,
+        "quote": "**OQ-10 — Findings markdown vs structured:**"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC's author is the person who set the question, on 2026-05-03.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC proposes a template via cli-explore init with no enforcement; sections Background, Options Considered, Recommendation, Trade-offs.",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 331,
+        "quote": "Recommendation: provide a template via `cli-explore init` but don't enforce structure"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A grep for the RFC's names returns only VISION.md and files under spec/rfcs/, so nothing from RFC-0026 was built.",
+      "source": {
+        "command": "git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.",
+      "source": {
+        "command": "for p in pipeline-cli/bin/cli-explore.mjs explorations; do test -e $p && echo \"$p exists\" || echo \"$p absent\"; done",
+        "output": "pipeline-cli/bin/cli-explore.mjs absent\nexplorations absent",
+        "ranAt": "2026-12-23T17:13:24Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Since DEC-0442, facts are verified by a research subagent and gated.",
+      "source": {
+        "file": "ai-sdlc-plugin/skills/decision-rubric/SKILL.md",
+        "line": 65,
+        "quote": "**before** the question is asked or answered (DEC-0442)"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The rubric's draft has requirement, problem, options, recommendation, counter-argument and trace.",
+      "source": {
+        "file": "ai-sdlc-plugin/skills/decision-rubric/SKILL.md",
+        "line": 67,
+        "quote": "**Draft the full question**: problem, options, recommendation, counter-argument and trace"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The draft starts each step with its name, including Requirement and Problem.",
+      "source": {
+        "file": "ai-sdlc-plugin/skills/decision-rubric/SKILL.md",
+        "line": 114,
+        "quote": "(`1. Requirement.`, `2. Problem.`, ...)"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The report has a Method heading.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 7,
+        "quote": "## Method"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It has a Results heading.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 29,
+        "quote": "## Results"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "It has a Decision requested heading at line 139.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 139,
+        "quote": "## Decision requested"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "That report led to DEC-0439.",
+      "source": {
+        "file": "docs/operations/process-load-measurement-2026-11.md",
+        "line": 141,
+        "quote": "as DEC-0439"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Nygard: the whole document should be one or two pages long.",
+      "source": {
+        "url": "https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "The whole document should be one or two pages long."
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "MADR 4.0.0 was released 2024-09-17.",
+      "source": {
+        "url": "https://adr.github.io/madr/",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "2024-09-17: Release of MADR 4.0.0"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "MADR marks template sections optional.",
+      "source": {
+        "url": "https://adr.github.io/madr/",
+        "readAt": "2026-12-23T17:13:33Z",
+        "quote": "This is an optional element. Feel free to remove."
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The evidence ledger schema exists.",
+      "what": "decision evidence format",
+      "exists": {
+        "path": "spec/schemas/decision-evidence-ledger.v1.schema.json"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The reports folder exists.",
+      "what": "reports folder",
+      "exists": {
+        "path": "docs/operations"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The knowledge store has a fact entry type.",
+      "source": {
+        "file": ".ai-sdlc/knowledge/ontology.yaml",
+        "line": 3,
+        "quote": "entryTypes: [fact,"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No findings.md research template and no cli-explore init exist.",
+      "source": {
+        "command": "echo \"files named findings.md: $(git ls-files | grep -c '/findings\\.md$'); cli-explore init mentions outside RFCs: $(git grep -l 'cli-explore init' -- . ':!spec/rfcs' | wc -l | tr -d ' ')\"",
+        "output": "files named findings.md: 0; cli-explore init mentions outside RFCs: 0",
+        "ranAt": "2026-12-23T17:13:33Z"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Class c covers only legal, money, credentials and operator-identity actions.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Class (c) is operator-only"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Deleting the question leaves findings in reports and decision records; usability by someone absent still matters; no new template avoids a second one; class a.",
+      "restsOn": [
+        "f4",
+        "f16",
+        "f18"
+      ],
+      "falsifiedBy": "a required findings layout is found elsewhere"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Some research produces knowledge and no decision; a free-form report or knowledge entry covers it; findings left in a PR description may be lost.",
+      "restsOn": [
+        "f12",
+        "f16"
+      ],
+      "falsifiedBy": "a gate that refuses a free-form report"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Most research here ends in a decision.",
+      "restsOn": [
+        "f12"
+      ],
+      "falsifiedBy": "a run of research tasks closing with useful findings and no decision record"
+    }
+  ],
+  "draft": "RFC-0026 (a special \"exploration\" task type for research work) OQ-10: should research findings follow a required layout?\n\n1. Requirement. The RFC author set it on 2026-05-03 (spec/rfcs/RFC-0026-exploration-workstream-pattern.md:331). The need still holds: findings must be usable by someone who was not there. The `findings.md` file and its template command were never built. If deleted, findings keep going into reports and decision records.\n\n2. Problem. How much structure should a research write-up have? The trade-off is easy comparison and checking versus freedom to write what the subject needs.\n\n3. Evidence.\n(1) Nothing from this RFC was built. `git grep -lE \"RFC-0026|cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` returns only VISION.md and files under spec/rfcs/; there is no pipeline-cli/bin/cli-explore.mjs and no explorations/ folder.\n(2) The structured part now exists elsewhere. Since DEC-0442, a decision needs a separately checked list of facts, and the decision rubric (ai-sdlc-plugin/skills/decision-rubric/SKILL.md) has the author write a draft with a requirement, problem, evidence, options and recommendation. This covers the sections the RFC proposed: background, options considered, recommendation and trade-offs.\n(3) Free-form reports work beside it. docs/operations/process-load-measurement-2026-11.md chose its own headings, including \"Method\", \"Results\" and \"Decision requested\" (line 139), and led to DEC-0439.\n(4) Published formats are short and light. Nygard: \"The whole document should be one or two pages long\" (https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions). MADR 4.0.0, released 2024-09-17, marks several template sections \"This is an optional element. Feel free to remove.\" (https://adr.github.io/madr/).\n\n4. Options.\na. Provide a template but do not enforce it (the RFC's proposal).\nb. Require fixed sections and check them automatically.\nc. No new template. The conclusion goes in a decision record, which is already structured; any longer report is free-form.\nd. Adopt a published format such as MADR.\nAll would be rejected if most research ended without a decision; findings would then need a home of their own.\n\n5. Recommendation: c. It costs nothing to build and avoids a second template beside the decision draft. The strongest case against it is that some research produces knowledge and no decision, and the decision format fits that badly. It survives because a free-form report is still allowed, and the knowledge store can hold plain facts.\nTrace: decision draft and evidence format (exist, spec/schemas/decision-evidence-ledger.v1.schema.json), reports folder (exists, docs/operations/), knowledge store with a \"fact\" entry type (exists, .ai-sdlc/knowledge/ontology.yaml). `findings.md` and `cli-explore init` do not exist.\nSilent failure: findings stay in a pull request description and are never found again. Repeated research on one topic would be the only sign.\n\n6. Domain review. None.\nClass: a. No rule is added or loosened.\n\nWeakest assumption: most research here ends in a decision. It is falsified by a run of research tasks that close with useful findings and no decision record.\n"
+}

@@ -1,0 +1,239 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-8",
+  "draftSha256": "7db40464bf8ce1a0080da847a5a6bf01faf99eaf55832941da4009c401cf1160",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060 asks for real-time visibility.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 37,
+        "quote": "real-time visibility into issue development across all in-flight work."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "OQ-8 asks extend the TUI, a web dashboard, or both.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 208,
+        "quote": "Extend the existing TUI, a web dashboard, or both."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The terminal UI source is gone.",
+      "status": "checked",
+      "source": {
+        "command": "ls pipeline-cli/src/tui 2>&1",
+        "output": "ls: pipeline-cli/src/tui: No such file or directory",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "DEC-0483 decided the deletion.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T22-52-56.463Z__DEC-0483__decision-opened__6db8b53add70.json",
+        "line": 1,
+        "quote": "delete the terminal UI and `dashboard/`, each behind its precondition"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AISDLC-1570 is blocked on app views and an enterprise record.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1570 - delete dashboard once the app has its views and the enterprise repository has recorded its.md",
+        "line": 29,
+        "quote": "Waits on two things: the app views"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The desktop app is open source (DEC-0488).",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-22-31.728Z__DEC-0488__decision-opened__af1a4a6632ba.json",
+        "line": 1,
+        "quote": "the desktop app is open source and lives in this repository"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "cli-logs landed (AISDLC-1695).",
+      "status": "checked",
+      "source": {
+        "command": "git log --oneline -1 --grep='AISDLC-1695'",
+        "output": "b37e15c49 feat(pipeline-cli): cli-logs shows a task run as one timeline (AISDLC-1695) (#3911)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0071: OQ-8 stays open.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0071-local-first-observability.md",
+        "line": 59,
+        "quote": "RFC-0060 OQ-8 (observability surface for a multi-machine scheduler) stays open."
+      }
+    },
+    {
+      "id": "f8b",
+      "kind": "fact",
+      "claim": "Its log shape and trace id are what a later surface reads.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0071-local-first-observability.md",
+        "line": 61,
+        "quote": "later RFC-0060 surface would read."
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0066 rules out team use.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 186,
+        "quote": "**Not a team product.** Shared views, accounts, roles and anything hosted are"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0060 places the observability dashboard in enterprise scope.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 73,
+        "quote": "the observability dashboard. Whether the full walkthrough"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Phase 4 still says TUI and/or dashboard.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 161,
+        "quote": "(TUI and/or dashboard)"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Design's row is pending.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 234,
+        "quote": "| Design | | pending | |"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "DEC-0487: a feature is enterprise when collaborative across a team or needing paid server-side resources.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-01-48.146Z__DEC-0487__decision-opened__16921e1cf900.json",
+        "line": 1,
+        "quote": "a feature is enterprise when it is collaborative across a team, or when it needs server-side resources that cost money"
+      }
+    },
+    {
+      "id": "f13-op",
+      "kind": "fact",
+      "claim": "DEC-0487 records the operator's direction.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T23-02-35.060Z__DEC-0487__operator-answered__7361cb0bf577.json",
+        "line": 1,
+        "quote": "Records the operator's direction of 2026-12-12"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "desktop-app exists.",
+      "status": "checked",
+      "what": "desktop app",
+      "exists": {
+        "path": "desktop-app"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "control-service exists.",
+      "status": "checked",
+      "what": "control service",
+      "exists": {
+        "path": "control-service"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "cli-logs exists.",
+      "status": "checked",
+      "what": "cli-logs",
+      "exists": {
+        "path": "pipeline-cli/src/cli/logs.ts"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "No view across machines exists here.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'multi-?machine|multi-?host' control-service/src desktop-app/src; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A view across machines and people is out of open source scope; joining machines needs something reachable by both.",
+      "status": "checked",
+      "restsOn": [
+        "f9",
+        "f10",
+        "f13"
+      ],
+      "falsifiedBy": "the operator rules a cross-machine view open source"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "One person with several machines does not need a combined view, and nobody has asked.",
+      "status": "checked",
+      "restsOn": [
+        "f8",
+        "f14"
+      ],
+      "falsifiedBy": "an open source user running two machines asks for one"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-8: where does a person see work in progress: the terminal screen, a web dashboard, or both?\n\n1. Requirement. The operator asked for \"real-time visibility into issue development across all in-flight work\" (RFC-0060, Motivation item 1). It holds. If deleted, one machine is still covered, but a team has no shared view.\n2. Problem. The choices RFC-0060 lists are out of date, so the question is now which view covers one person and which covers a team. The axes are who pays, who hosts, and not building the same screen twice.\n3. Evidence.\n(1) \"Extend the existing TUI\" is void: the terminal screen is gone (`ls pipeline-cli/src/tui` finds nothing), as DEC-0483 decided.\n(2) The open source web `dashboard/` is to be deleted too (AISDLC-1570, blocked until the app has its views and the enterprise repository records its plan).\n(3) One person on one machine is covered: the desktop app is open source (DEC-0488), and `cli-logs` shows a task run as one timeline (AISDLC-1695).\n(4) RFC-0071:59 says OQ-8 \"stays open\"; its log format and trace id \"are what a later RFC-0060 surface would read\".\n(5) RFC-0066:186 rules out team use of the app: \"Shared views, accounts, roles and anything hosted are enterprise\".\n(6) RFC-0060's tier boundary puts \"the observability dashboard\" in the enterprise tier, and its phase 4 still says \"TUI and/or dashboard\" (RFC-0060:161).\n4. Options.\na. Split by audience: the desktop app and `cli-logs` for one machine, open source; a web view across machines and people, enterprise. No terminal screen.\nb. Let the open source app connect to several machines.\nc. A web dashboard in open source.\nd. Build nothing across machines; use the tracker's own board.\nReject all if teams already send everything to their own monitoring tool; an export would then be enough.\n5. Recommendation: a. Cost: RFC-0060 phase 4 must be reworded, and one person with two machines sees them separately. Strongest case against: that person is not a team, so the boundary rule does not clearly make their combined view enterprise. It survives because joining machines needs something reachable by both, and nobody has asked for it yet.\nTrace: desktop-app/, control-service/, cli-logs (exist); a view across machines (does not exist here; out of open source scope); the RFC-0060 phase 4 rewording (owed). Silent failure: someone tasks phase 4 as written and plans work for a deleted screen.\n6. Domain review. Product, and Design (its RFC-0060 row is pending). Class: b, because it places a paid feature by applying DEC-0487.\nWeakest assumption: one person with several machines does not need a combined view. Falsified by an open source user who runs two machines and asks for one.\n"
+}

@@ -1,0 +1,318 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-3",
+  "draftSha256": "eeab84f965f721b5ce407049651c3a361c36f1292262604cd4ddb26981d1fa9b",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:55Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-c3",
+      "kind": "fact",
+      "claim": "RFC-0009 C3: the Design Authority commits to enrichment including voice register structure.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0009-tessellated-design-intent-documents.md",
+        "line": 60,
+        "quote": "design token version, voice register structure, interaction principles) as RFC-0027"
+      }
+    },
+    {
+      "id": "f-ratify",
+      "kind": "fact",
+      "claim": "The Design Authority's 2026-10-22 sign-off ratifies the C3 record in §5.1.6.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 43,
+        "quote": "the C3 record in §5.1.6 are ratified"
+      }
+    },
+    {
+      "id": "f-rescoped",
+      "kind": "fact",
+      "claim": "§5.1.6 marks voice register structure Re-scoped, open.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 257,
+        "quote": "| Voice register structure | Re-scoped, open |"
+      }
+    },
+    {
+      "id": "f-four",
+      "kind": "fact",
+      "claim": "Four C3 items are answered and the fifth is re-scoped; Part A is not yet built.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 25,
+        "quote": "Meets four of C3's five items"
+      }
+    },
+    {
+      "id": "f-todo",
+      "kind": "fact",
+      "claim": "Part A implementation is still an unchecked item.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 600,
+        "quote": "- [ ] Phase 1 (M): schema additions to `triad.design`"
+      }
+    },
+    {
+      "id": "f-ruling",
+      "kind": "fact",
+      "claim": "RFC-0017 OQ-5 (revisit 2026-05-26) removed voiceRegister from the visual token layer.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0017-in-soul-variant-pattern.md",
+        "line": 368,
+        "quote": "**Revisit (2026-05-26, Mo's editorial pass):** **Closed framework enum revised"
+      }
+    },
+    {
+      "id": "f-trigger",
+      "kind": "fact",
+      "claim": "RFC-0017 names a sibling contentOverrides block in a future content-layer RFC, gated by the OQ-8 two-adopter threshold.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0017-in-soul-variant-pattern.md",
+        "line": 368,
+        "quote": "gated by the same ≥2-adopter activation threshold OQ-8 uses"
+      }
+    },
+    {
+      "id": "f-nocontent",
+      "kind": "fact",
+      "claim": "No content-layer or voice RFC exists in spec/rfcs.",
+      "status": "checked",
+      "source": {
+        "command": "ls spec/rfcs | grep -ic 'content\\|voice'; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "f-va",
+      "kind": "fact",
+      "claim": "voiceAttributes is in the DID schema.",
+      "status": "checked",
+      "source": {
+        "file": "spec/schemas/design-intent-document.schema.json",
+        "line": 454,
+        "quote": "\"voiceAttributes\""
+      }
+    },
+    {
+      "id": "f-vap",
+      "kind": "fact",
+      "claim": "voiceAntiPatterns is in the DID schema.",
+      "status": "checked",
+      "source": {
+        "file": "spec/schemas/design-intent-document.schema.json",
+        "line": 455,
+        "quote": "\"voiceAntiPatterns\""
+      }
+    },
+    {
+      "id": "f-compiled",
+      "kind": "fact",
+      "claim": "Voice anti-patterns are compiled for scoring.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/sa-scoring/did-compiler.ts",
+        "line": 271,
+        "quote": "compileAntiPattern(a, 'brandIdentity.voiceAntiPatterns', unlabeled)"
+      }
+    },
+    {
+      "id": "f-counter",
+      "kind": "fact",
+      "claim": "A request-counting helper exists for variants.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/variant/cardinality-activation.ts",
+        "line": 136,
+        "quote": "export function trackCardinalityActivationRequest("
+      }
+    },
+    {
+      "id": "f-nocaller",
+      "kind": "fact",
+      "claim": "Nothing outside tests calls it.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc trackCardinalityActivationRequest orchestrator/src pipeline-cli/src dogfood/src | grep -v '\\.test\\.'",
+        "output": "orchestrator/src/variant/index.ts:89:  trackCardinalityActivationRequest,\norchestrator/src/variant/cardinality-activation.ts:77: * Returned by `trackCardinalityActivationRequest()`.\norchestrator/src/variant/cardinality-activation.ts:136:export function trackCardinalityActivationRequest(",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "f-onlyrfc",
+      "kind": "fact",
+      "claim": "content-layer-voice-activation-request exists only in RFC-0027.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -l content-layer-voice-activation-request -- . ':!.ai-sdlc'",
+        "output": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "f-lean",
+      "kind": "fact",
+      "claim": "Author leans to the content-layer RFC, triggered at two or more adopter requests.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 620,
+        "quote": "Author's lean: the content-layer RFC that RFC-0017 anticipates"
+      }
+    },
+    {
+      "id": "f-voiceref",
+      "kind": "fact",
+      "claim": "voiceRef points at existing brandIdentity fields and adds no voice fields.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 226,
+        "quote": "It adds no voice tokens and no new voice fields"
+      }
+    },
+    {
+      "id": "f-rej",
+      "kind": "fact",
+      "claim": "RFC-0027 §8.3 rejects a voice token on the design vertex for consistency with RFC-0017 OQ-5.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 580,
+        "quote": "**Rejected** for consistency with RFC-0017 OQ-5."
+      }
+    },
+    {
+      "id": "f-c3update",
+      "kind": "fact",
+      "claim": "RFC-0027 updates the RFC-0009 C3 record at sign-off.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 608,
+        "quote": "On sign-off, update the RFC-0009 C3 record item by item"
+      }
+    },
+    {
+      "id": "f-c3now",
+      "kind": "fact",
+      "claim": "RFC-0009 carries no per-item C3 status yet.",
+      "status": "checked",
+      "source": {
+        "command": "grep -ci 're-scoped' spec/rfcs/RFC-0009-tessellated-design-intent-documents.md; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "f-novoiceref",
+      "kind": "fact",
+      "claim": "voiceRef is not in the DID schema.",
+      "status": "checked",
+      "source": {
+        "command": "grep -c voiceRef spec/schemas/design-intent-document.schema.json; echo done",
+        "output": "0\ndone",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "d-c3",
+      "kind": "dependency",
+      "claim": "The RFC-0009 C3 condition exists.",
+      "status": "checked",
+      "what": "RFC-0009 C3 record",
+      "exists": {
+        "path": "spec/rfcs/RFC-0009-tessellated-design-intent-documents.md"
+      }
+    },
+    {
+      "id": "a-delete",
+      "kind": "assumption",
+      "claim": "Deleting the open item breaks nothing at runtime, since voice fields exist and nothing reads the item.",
+      "status": "checked",
+      "restsOn": [
+        "f-va",
+        "f-compiled",
+        "f-onlyrfc"
+      ],
+      "falsifiedBy": "code or a gate that depends on the C3 item being open"
+    },
+    {
+      "id": "a-owner",
+      "kind": "assumption",
+      "claim": "C3 is the Design Authority's own condition, so only they can withdraw it; the fifth item has no owner document.",
+      "status": "checked",
+      "restsOn": [
+        "f-c3",
+        "f-nocontent"
+      ],
+      "falsifiedBy": "another authority being recorded as able to close C3 items"
+    },
+    {
+      "id": "a-need",
+      "kind": "assumption",
+      "claim": "No adopter needs structured voice now.",
+      "status": "checked",
+      "restsOn": [
+        "f-va",
+        "f-onlyrfc"
+      ],
+      "falsifiedBy": "one adopter whose souls differ mainly in voice and cannot express it with the existing fields"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "Requests phrased differently would not be counted.",
+      "status": "checked",
+      "restsOn": [
+        "f-onlyrfc",
+        "f-nocaller"
+      ],
+      "falsifiedBy": "a shipped counter for this request kind"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Bookkeeping that is easy to reverse, so class a.",
+      "status": "checked",
+      "restsOn": [
+        "f-rescoped",
+        "f-c3update"
+      ],
+      "falsifiedBy": "the choice changing a schema or shipped behaviour"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-3: one promised item, a structured \"voice register\", was moved out of this RFC. What closes it?\n1. Requirement. The Design Authority set it as condition C3 on RFC-0009 (spec/rfcs/RFC-0009-tessellated-design-intent-documents.md:60): enrich the design vertex, including \"voice register structure\". They later ruled that voice sits outside the visual token layer. If the item is deleted, nothing breaks: voice fields already exist elsewhere.\n2. Problem. C3 has five items; this RFC answers four with proposed fields (not yet built) and the fifth has no owner document. The axes are honest bookkeeping and avoiding a schema nobody has asked for.\n3. Evidence.\n1) Partly answered already: the Design Authority's 2026-10-22 sign-off ratifies \"the C3 record in §5.1.6\", which marks voice \"Re-scoped, open\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:43 and :257). Only the closing trigger is live.\n2) RFC-0017 OQ-5 (revisit 2026-05-26) already names a trigger: a sibling `contentOverrides` block in a future content-layer RFC, \"gated by the same ≥2-adopter activation threshold OQ-8 uses\".\n3) No content-layer RFC exists in spec/rfcs.\n4) Voice is partly structured today: `voiceAttributes` and `voiceAntiPatterns` are in the DID schema (spec/schemas/design-intent-document.schema.json:454), and the anti-patterns are compiled for scoring (orchestrator/src/sa-scoring/did-compiler.ts:270).\n5) A request-counting helper exists for variants only (orchestrator/src/variant/cardinality-activation.ts:136); nothing outside tests calls it. `content-layer-voice-activation-request` exists only in RFC-0027's text.\n4. Options.\na. Keep it open; a content-layer RFC closes it, started at two adopter requests.\nb. Close it now as withdrawn: the existing voice fields are enough, and a new request opens a new item.\nc. Write the content-layer RFC now.\nd. Add a voice structure to the design vertex here.\nReject all if the Design Authority says voice belongs to Product or marketing.\n5. Recommendation: a, without building a counter. Have the RFC-0009 C3 record say \"re-scoped, open; closed by the content-layer RFC\", and a request is an ordinary filed decision. Cost: one open line that may stay for a long time. Strongest counter-argument: b is more honest, because an item with no date and no owner is abandoned in practice. It survives because C3 is the Design Authority's own condition and only they can withdraw it; b should be offered to them. Option d contradicts their RFC-0017 ruling.\nTrace: the RFC-0009 C3 record (exists; no per-item status yet; RFC-0027 §9 adds it at sign-off); `voiceRef` (does not exist in the schema; Phase 1); the content-layer RFC and the voice activation decision kind (do not exist). Silent failure: requests arrive in different words and nobody counts them; a yearly look at the open C3 item would show it.\n6. Domain review. Design Authority (Morgan Hirtle), required and decisive. Class: a, bookkeeping that is easy to reverse.\nWeakest assumption: no adopter needs structured voice now. Falsified by one adopter whose souls differ mainly in voice and cannot express that with the existing fields.\n"
+}

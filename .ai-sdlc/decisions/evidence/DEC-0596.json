@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0027#OQ-2",
+  "draftSha256": "33b69cc62ccc1b0973a5948b6d99a1fe0345c9e62113941d2db8f884e6b26497",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-23T17:16:54Z",
+  "entries": [
+    {
+      "id": "f-status",
+      "kind": "fact",
+      "claim": "RFC-0027 is a Draft.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f-author",
+      "kind": "fact",
+      "claim": "Morgan Hirtle is RFC-0027's author and the Design Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 29,
+        "quote": "**Authors:** Morgan Hirtle (Design Authority)"
+      }
+    },
+    {
+      "id": "f-ea",
+      "kind": "fact",
+      "claim": "Dominique Legault is the Engineering Authority.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 44,
+        "quote": "| Dominique Legault | CTO / Engineering Authority"
+      }
+    },
+    {
+      "id": "f-attr",
+      "kind": "fact",
+      "claim": "§5.3.1: static and rendered findings must be attributed to a soul before they can be scored or block.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 284,
+        "quote": "`static` and `rendered` findings must be attributed to a soul"
+      }
+    },
+    {
+      "id": "f-nomap",
+      "kind": "fact",
+      "claim": "The framework has no surface-to-soul mapping today.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 284,
+        "quote": "The framework has no surface-to-soul mapping today"
+      }
+    },
+    {
+      "id": "f-cfg",
+      "kind": "fact",
+      "claim": "Proposed config: path, route or artifact globs to soul IDs; unmatched surfaces are unattributed and never block.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 286,
+        "quote": "Findings on surfaces that match no entry are reported as `unattributed`, count toward no soul's score, and never block."
+      }
+    },
+    {
+      "id": "f-nofield",
+      "kind": "fact",
+      "claim": "surfaceAttribution appears only in the RFC, in no code or schema.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -l surfaceAttribution -- . ':!.ai-sdlc'",
+        "output": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "ranAt": "2026-12-23T17:16:53Z"
+      }
+    },
+    {
+      "id": "f-nodid",
+      "kind": "fact",
+      "claim": "The DID schema has no field for paths or surfaces (the only matches for these words are prose descriptions).",
+      "status": "checked",
+      "source": {
+        "command": "grep -niE 'surface|\"(paths?|routes?|globs?|filePatterns?)\"' spec/schemas/design-intent-document.schema.json | cut -c1-160",
+        "output": "29:          \"description\": \"Planned design changes surfaced to engineering for lookahead (RFC-0008 §A.9).\",\n635:      \"description\": \"Closed framework enum of visual-token surfaces the variant may specialize per RFC-0017 §6.1 + OQ-5 revisit (2026-05-26). voiceRegister",
+        "ranAt": "2026-12-23T17:16:53Z"
+      }
+    },
+    {
+      "id": "f-codeowners",
+      "kind": "fact",
+      "claim": "GitHub CODEOWNERS can require code-owner approval of pull requests.",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners",
+        "readAt": "2026-12-23T17:06:51Z",
+        "quote": "admin or owner permissions can require that pull requests have to be approved by code owners"
+      }
+    },
+    {
+      "id": "f-counter",
+      "kind": "fact",
+      "claim": "The variant helper counts distinct adopters and flags at the threshold.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/variant/cardinality-activation.ts",
+        "line": 148,
+        "quote": "const promotedToOperatorReview = distinctAdopterCount >= threshold;"
+      }
+    },
+    {
+      "id": "f-two",
+      "kind": "fact",
+      "claim": "That threshold is 2.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/variant/cardinality-activation.ts",
+        "line": 46,
+        "quote": "export const DEFAULT_CARDINALITY_ACTIVATION_THRESHOLD = 2;"
+      }
+    },
+    {
+      "id": "f-nocaller",
+      "kind": "fact",
+      "claim": "Nothing outside tests calls the helper (only its definition and barrel re-export).",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=.git --exclude-dir=.worktrees --exclude-dir=.ai-sdlc trackCardinalityActivationRequest orchestrator/src pipeline-cli/src dogfood/src | grep -v '\\.test\\.'",
+        "output": "orchestrator/src/variant/index.ts:89:  trackCardinalityActivationRequest,\norchestrator/src/variant/cardinality-activation.ts:77: * Returned by `trackCardinalityActivationRequest()`.\norchestrator/src/variant/cardinality-activation.ts:136:export function trackCardinalityActivationRequest(",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "f-phase3",
+      "kind": "fact",
+      "claim": "surfaceAttribution config is RFC-0027 Phase 3.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 605,
+        "quote": "Phase 3 (L): `design-coherence-evidence` schema; `surfaceAttribution` config"
+      }
+    },
+    {
+      "id": "f-lean",
+      "kind": "fact",
+      "claim": "Author leans to config for v1, DID at two or more adopter requests.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "line": 618,
+        "quote": "Author's lean: config for v1; promote to the DID at two or more adopter requests."
+      }
+    },
+    {
+      "id": "f-nocfgfile",
+      "kind": "fact",
+      "claim": "The config file does not exist.",
+      "status": "checked",
+      "source": {
+        "command": "ls .ai-sdlc/design-coherence-config.yaml 2>&1; echo \"exit $?\"",
+        "output": "ls: .ai-sdlc/design-coherence-config.yaml: No such file or directory\nexit 1",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "f-noloader",
+      "kind": "fact",
+      "claim": "No loader or schema for the config or evidence exists.",
+      "status": "checked",
+      "source": {
+        "command": "git grep -l 'design-coherence-config\\|design-coherence-evidence' -- . ':!.ai-sdlc'",
+        "output": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md",
+        "ranAt": "2026-12-23T17:16:54Z"
+      }
+    },
+    {
+      "id": "d-rfc",
+      "kind": "dependency",
+      "claim": "RFC-0027 defines the draft config.",
+      "status": "checked",
+      "what": "RFC-0027 §10.1 config",
+      "exists": {
+        "path": "spec/rfcs/RFC-0027-design-coherence-drift-detection.md"
+      }
+    },
+    {
+      "id": "d-did",
+      "kind": "dependency",
+      "claim": "The DID schema that option b would extend exists.",
+      "status": "checked",
+      "what": "DID schema",
+      "exists": {
+        "path": "spec/schemas/design-intent-document.schema.json"
+      }
+    },
+    {
+      "id": "a-paths",
+      "kind": "assumption",
+      "claim": "File paths change more often than product intent.",
+      "status": "checked",
+      "restsOn": [
+        "f-cfg",
+        "f-nofield"
+      ],
+      "falsifiedBy": "a pilot adopter's map staying unchanged over a quarter while its DID changes"
+    },
+    {
+      "id": "a-silent",
+      "kind": "assumption",
+      "claim": "A renamed folder stops matching its glob and its findings become unattributed; a printed count would show it.",
+      "status": "checked",
+      "restsOn": [
+        "f-cfg"
+      ],
+      "falsifiedBy": "attribution that fails loudly on unmatched globs"
+    },
+    {
+      "id": "a-class",
+      "kind": "assumption",
+      "claim": "Unbuilt and reversible, so class a.",
+      "status": "checked",
+      "restsOn": [
+        "f-nofield",
+        "f-nocfgfile"
+      ],
+      "falsifiedBy": "the config shipping before the decision"
+    },
+    {
+      "id": "a-repo",
+      "kind": "assumption",
+      "claim": "If every soul lived in its own repository, the repository would be the map.",
+      "status": "checked",
+      "restsOn": [
+        "f-nomap"
+      ],
+      "falsifiedBy": "one repository holding several souls"
+    }
+  ],
+  "draft": "RFC-0027 (design coherence drift detection, Draft) OQ-2: where do we record which screens belong to which product (\"soul\")?\n1. Requirement. RFC-0027 section 5.3.1, by the Design Authority: a finding from a source scan or a rendered screen must be tied to a soul before it can score or block. It holds: \"The framework has no surface-to-soul mapping today\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:284). Without one, source and rendered findings count for nothing.\n2. Problem. The map can sit in tool configuration, in the soul's design intent document (the DID), or in the evidence itself. The axes are who reviews a change, how often it changes, and how hard it is to move later.\n3. Evidence.\n1) The proposed config is path, route or artifact globs mapped to soul IDs; unmatched surfaces are reported `unattributed` and \"never block\" (spec/rfcs/RFC-0027-design-coherence-drift-detection.md:286).\n2) No `surfaceAttribution` field exists in code or schemas today (grep of the repo finds only the RFC).\n3) The DID schema has no field for paths or surfaces (grep of spec/schemas/design-intent-document.schema.json).\n4) GitHub CODEOWNERS is a comparable path-to-owner map kept in a repository file: \"admin or owner permissions can require that pull requests have to be approved by code owners\" (https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners).\n5) A helper that counts requests and flags two distinct adopters for operator review exists for variants (orchestrator/src/variant/cardinality-activation.ts:136), not for this field; nothing outside tests calls it and it files nothing.\n4. Options.\na. Config file for v1; reconsider the DID later.\nb. A DID field, `spec.surfaces[]`, now.\nc. No map: the tool that writes the evidence names the soul.\nd. Do not build: ship only the `declared` checks, which need no attribution.\nReject all if every soul already lives in its own repository, since the repository would then be the map.\n5. Recommendation: a, built in Phase 3 and not before. File paths change with refactors, and putting them in the DID would mix code layout into a statement of intent. Cost: the map is reviewed apart from the soul. Strongest counter-argument: a config edit can quietly drop a screen out of scope and so out of the blocking check. It survives if the check prints the `unattributed` count on every run and the file gets a code-owner entry.\nTrace: `.ai-sdlc/design-coherence-config.yaml` (does not exist); its loader and schema (do not exist); the evidence schema (does not exist); the two-request counter for this field (does not exist; a plain filed request is enough). Silent failure: a renamed folder stops matching and its findings become `unattributed`; a rising count would show it.\n6. Domain review. Design Authority (Morgan Hirtle) for who reviews the map; Engineering Authority (Dominique Legault) for the file. Class: a, unbuilt and reversible.\nWeakest assumption: paths change more often than product intent. Falsified if a pilot adopter's map stays unchanged over a quarter while its DID changes.\n"
+}

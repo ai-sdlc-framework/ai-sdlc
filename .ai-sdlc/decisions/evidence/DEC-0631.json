@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-9",
+  "draftSha256": "c32a286ea720988772358c6c51b981030344df5ff1d6b60339a2c25e9af3d1cb",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Condition 2: unconfigured adopters see unchanged behavior.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 247,
+        "quote": "An adopter who configures nothing sees RFC-0051 and RFC-0059 behavior unchanged."
+      }
+    },
+    {
+      "id": "f1b",
+      "kind": "fact",
+      "claim": "The RFC must state this in the OQ-9 answer.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 247,
+        "quote": "the RFC states this degenerate case in its compatibility answer (OQ-9)."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "OQ-9 asks whether the board stays as offline fallback.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 212,
+        "quote": "Whether the existing Dispatch Board remains as an offline fallback."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Plugin enqueue uses cli-dispatch enqueue validation.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 26,
+        "quote": "enqueues manifests through the same validation as `cli-dispatch enqueue`"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Unset url leaves the board untouched.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 32,
+        "quote": "With `scheduler.url` unset the board is untouched: the hook makes one read of `config.json`, resolves no module and writes nothing"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Test: off without url.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.test.ts",
+        "line": 79,
+        "quote": "is off without scheduler.url and writes nothing"
+      }
+    },
+    {
+      "id": "f5b",
+      "kind": "fact",
+      "claim": "Test: tick does not run the plugin when unset.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/scheduler-hook.test.ts",
+        "line": 139,
+        "quote": "does not run the plugin from runDispatchTick when unset"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "A failing plugin does not stop the tick.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 36,
+        "quote": "the rest of the tick (claims, reconcile, requeue) completes"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The hook logs failures to scheduler-hook-events.jsonl.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 38,
+        "quote": "appended to `<board-dir>/scheduler-hook-events.jsonl`"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "RFC-0060 has no compatibility statement yet.",
+      "status": "checked",
+      "source": {
+        "command": "grep -niE 'compatib' spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "output": "210:### OQ-9: Backward compatibility\n247:2. An adopter who configures nothing sees RFC-0051 and RFC-0059 behavior unchanged. The adapter contract is optional, and the RFC states this degenerate case in its compatibility answer (OQ-9).",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "board.ts exists.",
+      "status": "checked",
+      "what": "dispatch board",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/board.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "scheduler hook exists.",
+      "status": "checked",
+      "what": "scheduler hook",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/scheduler-hook.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The board is the only place executors claim from; a plugin only adds to it by contract, so keeping it means one code path.",
+      "status": "checked",
+      "restsOn": [
+        "f3",
+        "f4"
+      ],
+      "falsifiedBy": "a plugin is shown to hand work to executors outside the board"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Offline a machine keeps working on tasks another may also start, and stopping all local work would be worse.",
+      "status": "checked",
+      "restsOn": [
+        "f6"
+      ],
+      "falsifiedBy": "double runs cost more than lost local work"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "The hook is the only place scheduler code touches the default path, and the tests cover the hook only.",
+      "status": "checked",
+      "restsOn": [
+        "f4",
+        "f5",
+        "f5b"
+      ],
+      "falsifiedBy": "a board diff after a tick differs with and without a plugin installed"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-9: does the existing dispatch board stay, as a fallback when offline?\n\n1. Requirement. Product set it as a condition of signing (RFC-0060:247): \"An adopter who configures nothing sees RFC-0051 and RFC-0059 behavior unchanged\", and the RFC must say so in this answer. It holds. If deleted, existing users have no promise that an upgrade leaves them alone.\n2. Problem. \"Fallback\" assumes a new system replaces the board. The real choice is whether the board is the foundation or a spare. The axes are one code path against two, and what happens when the network is down.\n3. Evidence.\n(1) The board is the foundation. The scheduler hook adds tasks to it through the same checks as `cli-dispatch enqueue` (docs/operations/scheduler-hook.md, Contract).\n(2) With nothing configured: \"With `scheduler.url` unset the board is untouched: the hook makes one read of `config.json`, resolves no module and writes nothing\" (scheduler-hook.md:32).\n(3) That is tested: pipeline-cli/src/hierarchy/scheduler-hook.test.ts:79, \"is off without scheduler.url and writes nothing\", and :139.\n(4) When the plugin fails or times out, \"the rest of the tick (claims, reconcile, requeue) completes\" (scheduler-hook.md, Failure handling).\n4. Options.\na. The board stays as the only place executors claim from, on every tier. With no `scheduler.url`, nothing changes. With one, the coordinator only adds tasks to it.\nb. Keep the board as a spare, used only when the coordinator cannot be reached.\nc. Retire the board once a coordinator exists.\nd. Say nothing and rely on the tests.\nReject all if executors had to run where no local disk survives between steps.\n5. Recommendation: a. Cost: the board's format becomes a promise to scheduler plugins, so changes need care. Strongest case against: offline, a machine keeps working on tasks whose shared claim may have lapsed, so another may start them too. It survives because that is the lease question in OQ-7, and stopping all local work whenever the network drops would be worse.\nTrace: board, scheduler hook, its tests, scheduler-hook-events.jsonl (exist); the compatibility statement in RFC-0060 (does not exist, owed); a test with a real plugin installed (does not exist here). Silent failure: a later change makes the tick do extra work with no scheduler configured; the two tests above cover the hook only, not other new work in the tick.\n6. Domain review. Product (Alexander Kline) checks the wording against condition 2; provisional until then. Class: a.\nWeakest assumption: the hook is the only place scheduler code touches the default path. Falsified by a diff of the board after a tick with and without a scheduler plugin installed.\n"
+}

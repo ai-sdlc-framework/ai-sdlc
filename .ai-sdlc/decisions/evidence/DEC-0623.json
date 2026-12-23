@@ -1,0 +1,431 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-1",
+  "draftSha256": "57e6788b5ff31a6d94663b5dc1db5a6a7347ba13eb07bff61943dc013b74d224",
+  "researchedBy": "checker subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:21:03Z",
+  "entries": [
+    {
+      "id": "f-ask",
+      "claim": "The operator asked for work across machines (AISDLC-461): the task records the operator's vision, and every earlier pattern was single-machine.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "backlog/completed/aisdlc-461 - RFC-distributed-LLM-worker-scheduler-for-multi-machine-multi-tenant-concurrent-dispatch.md",
+        "line": 26,
+        "quote": "The operator's vision (paraphrased from their own words):"
+      }
+    },
+    {
+      "id": "f-ask2",
+      "claim": "The need covers several machines and several humans.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 39,
+        "quote": "N laptops per human, N humans per org"
+      }
+    },
+    {
+      "id": "f-oss",
+      "claim": "RFC-0060:66 puts the interface in open source scope so adopters can implement it.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 66,
+        "quote": "the Layer 1 adapter contract (`IssueStateAdapter` interface), so adopters can implement it;"
+      }
+    },
+    {
+      "id": "f-backlog-ref",
+      "claim": "RFC-0060:67 also puts a Backlog.md reference adapter in open source scope.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 67,
+        "quote": "the Backlog.md reference adapter (validates the contract);"
+      }
+    },
+    {
+      "id": "f-product",
+      "claim": "Product endorsed state behind the IssueStateAdapter contract.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 240,
+        "quote": "behind the `IssueStateAdapter` contract"
+      }
+    },
+    {
+      "id": "f-optional",
+      "claim": "Product calls the contract optional.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 247,
+        "quote": "The adapter contract is optional"
+      }
+    },
+    {
+      "id": "f-0496",
+      "claim": "DEC-0496 gives the board a new narrow contract in pipeline-cli.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-13T04-30-56.017Z__DEC-0496__decision-opened__5a834520b0ee.json",
+        "line": 1,
+        "quote": "through a new narrow contract in pipeline-cli that wraps the reference adapters"
+      }
+    },
+    {
+      "id": "f-0496-op",
+      "claim": "DEC-0496 was answered by the operator.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-13T04-31-35.393Z__DEC-0496__operator-answered__9d66566527da.json",
+        "line": 1,
+        "quote": "\"by\":\"operator\""
+      }
+    },
+    {
+      "id": "f-writeback",
+      "claim": "The board contract has no exclusive reservation method; its write-back records a claim.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 188,
+        "quote": "- **Write back:** record the claim, link the pull request, and mark the issue done or"
+      }
+    },
+    {
+      "id": "f-comments",
+      "claim": "Write-back is comments only.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 22,
+        "quote": "write-back is comments only"
+      }
+    },
+    {
+      "id": "f-ext",
+      "claim": "DEC-0496's text says RFC-0060's contract can be defined as an extension of the new one.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-13T04-30-56.017Z__DEC-0496__decision-opened__5a834520b0ee.json",
+        "line": 1,
+        "quote": "when RFC-0060 is walked, its contract can be defined as an extension of this one"
+      }
+    },
+    {
+      "id": "f-0497",
+      "claim": "DEC-0497 makes the GitHub Issues, Jira and Linear adapters open source.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-13T04-32-52.653Z__DEC-0497__decision-opened__5fcbba3bb8d9.json",
+        "line": 1,
+        "quote": "the tracker adapter contract and the GitHub Issues, Jira and Linear adapters are open source"
+      }
+    },
+    {
+      "id": "f-0497-shared",
+      "claim": "DEC-0497 leaves the shared claim to the enterprise scheduler.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-13T04-32-52.653Z__DEC-0497__decision-opened__5fcbba3bb8d9.json",
+        "line": 1,
+        "quote": "the shared claim is the enterprise scheduler's subject"
+      }
+    },
+    {
+      "id": "f-0497-op",
+      "claim": "DEC-0497 was answered by the operator.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-13T04-33-31.887Z__DEC-0497__operator-answered__a54053b62b16.json",
+        "line": 1,
+        "quote": "\"by\":\"operator\""
+      }
+    },
+    {
+      "id": "f-noforbid",
+      "claim": "Neither DEC-0496 nor DEC-0497 mentions forbidding a public claim interface (their claim sentences were read).",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "command": "grep -ohiE '[^.]{0,80}claim[^.]{0,80}' .ai-sdlc/_decisions/events/*DEC-0496__* .ai-sdlc/_decisions/events/*DEC-0497__*",
+        "output": "The draft contract in RFC-0060 lists setStatus, attachWorkResult, claimByWorker, releaseClaim, listClaimedByWorker, listUnclaimedReady and getStatus, a\n: it rests on a Draft RFC and on an interface with no source file here, and its claim methods are about claiming across machines, which RFC-0065 lists as a non-goal\n\\n- RFC-0065 keeps claiming across machines, tenants or a fleet as a non-goal and leaves it to the enter\nading an issue is open source and something collaborative (for example a shared claim across machines) is enterprise\n That split already exists: the shared claim is the enterprise scheduler's subject, so option A plus the existing non-goal i",
+        "ranAt": "2026-12-23T17:21:03Z"
+      }
+    },
+    {
+      "id": "f-hook",
+      "claim": "The scheduler hook is a precedent: upstream ships the hook and contract only.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "docs/operations/scheduler-hook.md",
+        "line": 3,
+        "quote": "Upstream ships the hook and this contract only"
+      }
+    },
+    {
+      "id": "f-0483",
+      "claim": "DEC-0483 leaves any tier row or price to the operator, class c.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T22-53-20.731Z__DEC-0483__operator-answered__e73a6540d19d.json",
+        "line": 1,
+        "quote": "any tier row or price, stay with the operator (class c)"
+      }
+    },
+    {
+      "id": "f-0483-planner",
+      "claim": "DEC-0483 is a planner record for RFC-0066.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-12T22-53-20.731Z__DEC-0483__operator-answered__e73a6540d19d.json",
+        "line": 1,
+        "quote": "\"by\":\"ai-sdlc-planner\""
+      }
+    },
+    {
+      "id": "f-nocode",
+      "claim": "No file in pipeline-cli/src, orchestrator/src or reference/src defines or names the interface.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "command": "grep -rn 'IssueStateAdapter\\|claimByWorker\\|listUnclaimedReady' pipeline-cli/src orchestrator/src reference/src; echo \"exit=$?\"",
+        "output": "exit=1",
+        "ranAt": "2026-12-23T17:21:03Z"
+      }
+    },
+    {
+      "id": "f-atomic",
+      "claim": "RFC-0060:94 promises an atomic claim.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 94,
+        "quote": "(atomic, prevents double dispatch)"
+      }
+    },
+    {
+      "id": "f-gh",
+      "claim": "GitHub says conditional requests for unsafe methods are not supported unless otherwise noted.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "url": "https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api",
+        "readAt": "2026-12-23T17:21:03Z",
+        "quote": "Conditional requests for unsafe methods, such as `POST`, `PUT`, `PATCH`, and `DELETE` are not supported unless otherwise noted in the documentation for a specific endpoint."
+      }
+    },
+    {
+      "id": "a-atomic",
+      "claim": "An atomic claim on a GitHub issue is unproven.",
+      "status": "checked",
+      "kind": "assumption",
+      "restsOn": [
+        "f-atomic",
+        "f-gh"
+      ],
+      "falsifiedBy": "an endpoint that documents a compare-and-set usable as a claim is found and tested"
+    },
+    {
+      "id": "f-phase2",
+      "claim": "Multi-host coordination is RFC-0060 phase 2.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 159,
+        "quote": "| 2 | Multi-host coordination"
+      }
+    },
+    {
+      "id": "f-cond1",
+      "claim": "Product condition 1 holds phase 2 until phase 1 has run 90 days.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 246,
+        "quote": "Phase 2 and later are tasked only after Phase 1 has run for 90 days"
+      }
+    },
+    {
+      "id": "f-confirm",
+      "claim": "Product (Alexander Kline) confirms the final text.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 238,
+        "quote": "Product confirms the final text then"
+      }
+    },
+    {
+      "id": "f-kline",
+      "claim": "The Product owner is Alexander Kline.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 238,
+        "quote": "**From:** Alexander Kline, Head of Product Strategy."
+      }
+    },
+    {
+      "id": "f-nocontract65",
+      "claim": "The RFC-0065 contract is not in code yet.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "command": "ls pipeline-cli/src/work-items pipeline-cli/src/sources; grep -rnE 'WorkItemSource|SourceAdapter' pipeline-cli/src; echo \"exit=$?\"",
+        "output": "exit=1\nls: pipeline-cli/src/sources: No such file or directory\nls: pipeline-cli/src/work-items: No such file or directory",
+        "ranAt": "2026-12-23T17:21:03Z"
+      }
+    },
+    {
+      "id": "f-phase65",
+      "claim": "The RFC-0065 contract is its phase 2.",
+      "status": "checked",
+      "kind": "fact",
+      "source": {
+        "file": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md",
+        "line": 296,
+        "quote": "2. The board's adapter contract in `pipeline-cli`"
+      }
+    },
+    {
+      "id": "d-hook",
+      "claim": "scheduler hook contract exists.",
+      "status": "checked",
+      "kind": "dependency",
+      "what": "scheduler hook contract",
+      "exists": {
+        "path": "docs/operations/scheduler-hook.md"
+      }
+    },
+    {
+      "id": "d-hookcode",
+      "claim": "scheduler hook code exists.",
+      "status": "checked",
+      "kind": "dependency",
+      "what": "scheduler hook code",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/scheduler-hook.ts"
+      }
+    },
+    {
+      "id": "d-rfc65",
+      "claim": "RFC-0065 contract definition exists.",
+      "status": "checked",
+      "kind": "dependency",
+      "what": "RFC-0065 contract definition",
+      "exists": {
+        "path": "spec/rfcs/RFC-0065-native-tracker-issue-execution.md"
+      }
+    },
+    {
+      "id": "d-rfc60",
+      "claim": "RFC-0060, whose edit is owed exists.",
+      "status": "checked",
+      "kind": "dependency",
+      "what": "RFC-0060, whose edit is owed",
+      "exists": {
+        "path": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md"
+      }
+    },
+    {
+      "id": "d-0496",
+      "claim": "DEC-0496 exists.",
+      "status": "checked",
+      "kind": "dependency",
+      "what": "DEC-0496",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events/2026-12-13T04-31-35.393Z__DEC-0496__operator-answered__9d66566527da.json"
+      }
+    },
+    {
+      "id": "d-0497",
+      "claim": "DEC-0497 exists.",
+      "status": "checked",
+      "kind": "dependency",
+      "what": "DEC-0497",
+      "exists": {
+        "path": ".ai-sdlc/_decisions/events/2026-12-13T04-33-31.887Z__DEC-0497__operator-answered__a54053b62b16.json"
+      }
+    },
+    {
+      "id": "a-ext",
+      "claim": "The claim extension does not exist; deleting the contract breaks nothing today and nothing in open source would call its methods.",
+      "status": "checked",
+      "kind": "assumption",
+      "restsOn": [
+        "f-nocode",
+        "f-nocontract65"
+      ],
+      "falsifiedBy": "a non-test open source caller or implementer of a claim method appears"
+    },
+    {
+      "id": "a-teams",
+      "claim": "The requirement holds for teams and the offer to outside authors is what deletion would withdraw.",
+      "status": "checked",
+      "kind": "assumption",
+      "restsOn": [
+        "f-ask2",
+        "f-oss"
+      ],
+      "falsifiedBy": "the operator drops multi-machine work"
+    },
+    {
+      "id": "a-reversible",
+      "claim": "Option a is cheap to undo and publishing the full interface (b) is hard to take back.",
+      "status": "checked",
+      "kind": "assumption",
+      "restsOn": [
+        "f-nocode",
+        "f-oss"
+      ],
+      "falsifiedBy": "an outside adapter is built against the RFC text before option a is revised"
+    },
+    {
+      "id": "a-drift",
+      "claim": "A claim layer built elsewhere can drift from the RFC without any test here noticing.",
+      "status": "checked",
+      "kind": "assumption",
+      "restsOn": [
+        "f-nocode"
+      ],
+      "falsifiedBy": "a conformance test for the contract is added to this repository"
+    },
+    {
+      "id": "a-outside",
+      "claim": "Someone outside this repository will want to implement the contract.",
+      "status": "checked",
+      "kind": "assumption",
+      "restsOn": [
+        "f-oss"
+      ],
+      "falsifiedBy": "RFC-0060 phase 2 is tasked and no adapter author has asked"
+    }
+  ],
+  "draft": "RFC-0060 (work spread over several machines) OQ-1: where does the claim contract live (`IssueStateAdapter`, by which a machine reserves an issue), and which trackers does version 1 support?\n\n1. Requirement. The operator asked for work across machines (AISDLC-461). It holds for teams. Deleting the contract breaks nothing today, but withdraws an interface offered to outside authors.\n2. Problem. Keep the claim contract open source or drop it; if kept, publish now or later. Axes: a promise to authors against freezing an untried interface.\n3. Evidence.\n(1) RFC-0060:66 puts the interface in open source scope, \"so adopters can implement it\", and :67 puts a Backlog.md reference adapter there too. Product endorsed state \"behind the `IssueStateAdapter` contract\" (:240) and calls the contract \"optional\" (:247).\n(2) DEC-0496 (operator) gives the board a narrower contract with no method that reserves an issue exclusively; its text says RFC-0060's contract \"can be defined as an extension of this one\".\n(3) DEC-0497 (operator) makes the GitHub Issues, Jira and Linear adapters open source and leaves the shared claim to the enterprise scheduler. Neither record forbids a public claim interface.\n(4) Precedent: docs/operations/scheduler-hook.md, \"Upstream ships the hook and this contract only\".\n(5) DEC-0483 (planner, for RFC-0066) leaves \"any tier row or price\" to the operator, class c.\n(6) No file in pipeline-cli/src, orchestrator/src or reference/src defines the interface.\n(7) RFC-0060:94 promises an \"atomic\" claim. GitHub says conditional writes \"are not supported unless otherwise noted\" (docs.github.com, REST best practices, read 2026-12-23), so that is unproven there.\n4. Options.\na. Keep it open source as an optional extension of the RFC-0065 contract; add code only with its first implementation. The Backlog.md reference adapter (RFC-0060:67) stays listed and is built with it. Class a.\nb. Keep it and publish the full interface now. Class b: hard to take back.\nc. Drop claim methods from open source. Class c: changes a tier.\nd. Drop the interface; keep only the scheduler hook. Class c, same reason.\nReject all if trackers cannot hold a safe claim.\n5. Recommendation: a. Version 1 covers DEC-0497's three trackers; Backlog.md stays single-machine. Cost: an RFC edit; no code for authors yet. Strongest case against: nothing open source would call these methods, so c is simpler. It survives because c withdraws a public offer, while a costs no code until needed.\nTrace: the DECs and scheduler hook (exist); RFC-0065 contract (not in code, its phase 2); claim extension (does not exist; RFC-0060 phase 2, held by Product's condition 1); RFC-0060 edit (owed). Silent failure: a claim layer built elsewhere drifts from the RFC, untested here.\n6. Domain review. Product (Alexander Kline) confirms the final text. Class: a. It keeps the interface's recorded placement (not the Backlog.md reference adapter's) and is cheap to undo.\nWeakest assumption: someone outside this repository will want to implement the contract. Falsified if RFC-0060 phase 2 is tasked and no adapter author has asked; c should then go to the operator.\n"
+}

@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0060#OQ-10",
+  "draftSha256": "bc112e5fdb70305057c314674538ffd32bbbb2c8bd06cc4600f139c2dc20900e",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T17:10:53Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0060: API tokens are overflow.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 38,
+        "quote": "**Subscription billing primary**: the pipeline runs inside Claude Code sessions; API tokens are overflow."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "Product: OQ-4 and OQ-10 routing not to be built until an eval shows failure.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 242,
+        "quote": "A policy engine on top is routing, and it should not be built until an eval shows claim-based dispatch failing."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Sign-off came in PR #2982, dated 2026-11-24.",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %ad %s' --date=short fe6752c3c",
+        "output": "fe6752c3c 2026-11-24 docs(rfc): RFC-0060 product sign-off (#2982)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Condition 3: pacer ships in shadow mode first.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 248,
+        "quote": "The burn pacer ships in shadow mode first, reporting projected against actual quota use"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The local pacer holds claims.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 6,
+        "quote": "The pacer holds new claims"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "AISDLC-1072 landed 2026-10-31.",
+      "status": "checked",
+      "source": {
+        "command": "git log -1 --format='%h %ad %s' --date=short ea65e34bc",
+        "output": "ea65e34bc 2026-10-31 feat: weekly token budget pacer holds claims ahead of the reset line (AISDLC-1072) (#2064)",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "resume --budget overrides the pacer.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/budget.ts",
+        "line": 367,
+        "quote": "/** Record `resume --budget`: the current windows are exempt until their reset; logged. */"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "CLAUDE.md forbids silent API-key billing.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 62,
+        "quote": "Never fall back silently to `ANTHROPIC_API_KEY` billing."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "RFC-0060 places burn pacing in the enterprise tier.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0060-distributed-llm-worker-scheduler.md",
+        "line": 63,
+        "quote": "coordination, subscription burn pacing) belong in the enterprise tier"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The api-key fallback is now a no-op.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/orchestrator/loop.ts",
+        "line": 2878,
+        "quote": "it is now a no-op"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The billing page still warns of silent retry.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/billing-and-cost-optimization.md",
+        "line": 128,
+        "quote": "a spawner error will silently retry with paid API tokens"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Interactive sessions ask about the API key once and remember.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/authentication",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "In interactive mode, you are prompted once to approve or decline the key, and your choice is remembered."
+      }
+    },
+    {
+      "id": "f13b",
+      "kind": "fact",
+      "claim": "Non-interactive use of the key.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/authentication",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "In non-interactive mode (`-p`), the key is always used when present."
+      }
+    },
+    {
+      "id": "f13c",
+      "kind": "fact",
+      "claim": "/status shows the method in use.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/authentication",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "check `/status` to confirm which method is active"
+      }
+    },
+    {
+      "id": "f13d",
+      "kind": "fact",
+      "claim": "API key outranks the subscription login.",
+      "status": "checked",
+      "source": {
+        "url": "https://code.claude.com/docs/en/authentication",
+        "readAt": "2026-12-23T17:10:53Z",
+        "quote": "If you have an active Claude subscription but also have `ANTHROPIC_API_KEY` set in your environment, Claude Code uses the API key once you approve it."
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "DEC-0037 exists.",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0037"
+      }
+    },
+    {
+      "id": "f14b",
+      "kind": "fact",
+      "claim": "DEC-0037 chose client API or cloud key for unattended enterprise pilot runs.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/knowledge/decisions/dec-0037.md",
+        "line": 7,
+        "quote": "client subscription seats for interactive work, client API or cloud key for"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "No overflow routing or API remaining-budget reader exists.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rniE 'overflow.?(cap|routing)|apiOverflow|remainingApiBudget' pipeline-cli/src orchestrator/src --include='*.ts'; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The orchestrator's cost limits are a separate configured budget.",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cost-governance.ts",
+        "line": 62,
+        "quote": "perExecution.hardLimit.action === 'abort'"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "budget.ts exists.",
+      "status": "checked",
+      "what": "budget pacer",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/budget.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Money spent by mistake cannot be recovered and opt-in overflow can be added later.",
+      "status": "checked",
+      "restsOn": [
+        "f9",
+        "f15"
+      ],
+      "falsifiedBy": "a refundable or capped provider mechanism makes the spend reversible"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Waiting costs less than paying.",
+      "status": "checked",
+      "restsOn": [
+        "f1"
+      ],
+      "falsifiedBy": "the operator names work that lost more from a hold than its API price"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "With no API path, throttling on a low API budget is moot.",
+      "status": "checked",
+      "restsOn": [
+        "f15",
+        "f11"
+      ],
+      "falsifiedBy": "an API overflow path is added"
+    }
+  ],
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-10: when the subscription is nearly used up, should work move to pay-per-use API billing, and what if that budget runs low?\n\n1. Requirement. From the operator's vision: subscription first, \"API tokens are overflow\" (RFC-0060, Motivation item 2). Later rules point the other way, so it needs confirming. If deleted, work waits for the quota to reset.\n2. Problem. Decide whether software may start spending money when the subscription runs short. The axes are finishing sooner against unplanned cost.\n3. Evidence.\n(1) Product sign-off in PR #2982 (RFC-0060:242) names OQ-10 with OQ-4: routing \"should not be built until an eval shows claim-based dispatch failing\".\n(2) Condition 3 (RFC-0060:248): \"The burn pacer ships in shadow mode first, reporting projected against actual quota use\".\n(3) The local pacer already holds work, not in shadow (budget.ts:6-9; AISDLC-1072, 2026-10-31, before that condition of 2026-11-24). `cli-hierarchy resume --budget` overrides it.\n(4) CLAUDE.md:62: \"Never fall back silently to `ANTHROPIC_API_KEY` billing.\"\n(5) RFC-0060 places \"subscription burn pacing\" in the enterprise tier (RFC-0060:62-65), while a local pacer already ships here.\n(6) The old switch does nothing: pipeline-cli/src/orchestrator/loop.ts:2876-2880 calls the api-key fallback \"now a no-op\". docs/operations/billing-and-cost-optimization.md still warns that it silently retries on paid tokens.\n(7) A key can still take over: Claude Code ranks `ANTHROPIC_API_KEY` above the subscription login. Interactive sessions ask once and remember; with `-p` \"the key is always used when present\" (code.claude.com/docs/en/authentication, read 2026-12-23).\n4. Options.\na. No automatic routing. Near the limit, work holds until the reset or an operator override. With no API path, throttling on a low API budget is moot.\nb. Opt-in overflow with a hard spending cap, chosen by the operator per repository.\nc. Automatic routing by cost.\nd. Ask the operator each time the limit is near.\nReject all if clients run unattended work on their own API key from the start, as DEC-0037 chose for enterprise pilots.\n5. Recommendation: a. Cost: waiting for the reset. Strongest case against: a deadline can be worth more than the API cost, and the operator did ask for overflow. It survives because b can be added later, and money spent by mistake cannot be recovered.\nTrace: budget.ts, budget-override.json (exist); eval, overflow routing with its cap, a reader of the API account's remaining budget (do not exist; the orchestrator's cost limits are a separate, configured budget); correction of the billing page (owed). Silent failure: a key left in a shell bills executors; `/status` in the session shows which credential is active.\n6. Domain review. Product; the operator decides. Class: c, because it is about spending money.\nWeakest assumption: waiting costs less than paying. Falsified if the operator names work that lost more from a hold than its API price.\n"
+}
