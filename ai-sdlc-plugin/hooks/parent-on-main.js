@@ -11,6 +11,13 @@
  * every call it can classify as a parent write is denied.
  */
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { readStdinSync } = require('./lib/read-stdin');
 const { evaluatePreToolUse, checkParentOnMain } = require('./lib/parent-on-main');
 

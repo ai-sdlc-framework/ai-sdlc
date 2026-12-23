@@ -350,6 +350,12 @@ export async function executorStart(
     }
   }
   recordStart(opts.boardDir, self.name, !(result.claimed && result.manifest), queue);
+  const { traceId, previousTraceId } = result.manifest ?? {};
+  if (result.claimed && traceId) {
+    deps.log?.(
+      `[executor] trace id ${traceId}${previousTraceId ? ` (previous run ${previousTraceId})` : ''}`,
+    );
+  }
   let leasePreflight: LeasePreflight | undefined;
   if (result.claimed && result.manifest) {
     leasePreflight = (deps.preflight ?? claimPreflight)(

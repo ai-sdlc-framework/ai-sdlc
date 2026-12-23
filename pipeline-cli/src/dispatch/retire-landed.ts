@@ -7,6 +7,7 @@
  * original failed verdict is kept inside the done record.
  */
 
+import { traceFields } from '@ai-sdlc/reference/log';
 import {
   appendFileSync,
   existsSync,
@@ -299,7 +300,8 @@ export function retireFailedLanded(boardDir: string, deps: RetireFailedLandedDep
     }
     appendFileSync(
       path.join(boardDir, UNLAND_LOG),
-      JSON.stringify({ event: 'retire-failed-landed', taskId, reason, at }) + '\n',
+      JSON.stringify({ event: 'retire-failed-landed', taskId, reason, at, ...traceFields() }) +
+        '\n',
       'utf-8',
     );
     retired.push(taskId);

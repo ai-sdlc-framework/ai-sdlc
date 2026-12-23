@@ -62,6 +62,7 @@
  * not authentication; a session running as the same user can defeat it.
  */
 
+import { setTraceEnv } from '@ai-sdlc/reference/log';
 import { describeHolder, inspectVerifySlots } from '../runtime/verify-slots.js';
 import {
   formatSlowSpans,
@@ -2373,6 +2374,8 @@ export async function runHierarchyCli(
               log: deps.log,
             },
           );
+          // AISDLC-1694: this command's own records carry the id of the claim it just made.
+          if (result.manifest?.traceId) setTraceEnv(process.env, result.manifest.traceId);
           deps.log(JSON.stringify(result));
           return 0;
         } catch (err) {

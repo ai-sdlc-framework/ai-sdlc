@@ -6,6 +6,7 @@
  *   create branch -> invoke agent -> authorize -> validate -> push -> create PR -> comment
  */
 
+import { mintTraceId, traceIdFromEnv } from '@ai-sdlc/reference/log';
 import {
   routeByComplexity,
   evaluatePromotion,
@@ -1374,7 +1375,7 @@ async function executePipelineBody(
   if (options.costTracker && result.tokenUsage) {
     const tu = result.tokenUsage;
     options.costTracker.recordCost({
-      runId: `run-${Date.now()}-${issueId}`,
+      runId: traceIdFromEnv() ?? mintTraceId(),
       agentName: agentRole.metadata.name,
       pipelineType: 'execute',
       model: tu.model,

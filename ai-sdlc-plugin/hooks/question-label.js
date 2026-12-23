@@ -25,6 +25,13 @@
 
 'use strict';
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { existsSync, readFileSync } = require('fs');
 const { resolve } = require('path');
 const { readStdinSync } = require('./lib/read-stdin');

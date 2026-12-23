@@ -8,6 +8,13 @@
  * Opt out with AI_SDLC_SKIP_FORMAT_ON_WRITE=1.
  */
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { readFileSync, existsSync, statSync } = require('fs');
 const { join, dirname, resolve, isAbsolute } = require('path');
 const { spawnSync } = require('child_process');

@@ -22,7 +22,7 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { safeLabel } from '@ai-sdlc/reference/log';
+import { isTraceId, safeLabel, traceFields } from '@ai-sdlc/reference/log';
 
 export type SpanKind = 'command' | 'gate' | 'wait';
 
@@ -43,6 +43,8 @@ export interface TimingSpan {
   signal?: string;
   pid: number;
   taskId?: string;
+  /** Trace id of the task run, when one is set (AISDLC-1694). */
+  traceId?: string;
 }
 
 export { safeLabel };
@@ -97,6 +99,7 @@ export function sanitizeSpan(input: Record<string, unknown>): TimingSpan | null 
     span.signal = input.signal;
   }
   if (typeof input.taskId === 'string' && TASK_ID.test(input.taskId)) span.taskId = input.taskId;
+  if (isTraceId(input.traceId)) span.traceId = input.traceId;
   return span;
 }
 
@@ -255,6 +258,7 @@ export function startSpan(kind: SpanKind, name: string, opts: SpanOptions = {}):
           signal: extra.signal,
           pid: opts.pid ?? process.pid,
           taskId: env.AI_SDLC_ACTIVE_TASK_ID || env.AI_SDLC_EXECUTOR_TASK,
+          ...traceFields(env),
         },
         opts.file === undefined ? timingsFile(env) : opts.file,
       );

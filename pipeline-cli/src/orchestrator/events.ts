@@ -25,6 +25,7 @@
  * @module orchestrator/events
  */
 
+import { traceFields } from '@ai-sdlc/reference/log';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -411,6 +412,8 @@ export interface OrchestratorEvent {
   taskId?: string;
   /** Orchestrator session UUID — stable across all ticks within one run. */
   runId?: string;
+  /** Trace id of the task run, when one is set (AISDLC-1694). */
+  traceId?: string;
   /** Tick number this event was emitted in (0-indexed). */
   tick?: number;
   /** Worker identifier — present on worker-scoped events. */
@@ -504,7 +507,11 @@ export function writeEvent(event: OrchestratorEvent, opts: WriteEventOpts = {}):
   const artifactsDir = resolveArtifactsDir(opts);
   const now = opts.now ?? ((): Date => new Date());
   const date = now();
-  const stamped: OrchestratorEvent = { ...event, ts: event.ts || date.toISOString() };
+  const stamped: OrchestratorEvent = {
+    ...traceFields(),
+    ...event,
+    ts: event.ts || date.toISOString(),
+  };
   const path = eventsFilePath(artifactsDir, date);
   const line = JSON.stringify(stamped) + '\n';
 

@@ -46,5 +46,8 @@ const HIERARCHY_SESSION_ENV_VARS = [
   'CLAUDE_PROJECT_DIR',
   'AI_SDLC_GH_CALL_LOG',
   'AI_SDLC_WORKFLOW_STATE',
+  // AISDLC-1694: a run's trace id must not leak into test records.
+  'AI_SDLC_TRACE_ID',
+  'TRACEPARENT',
 ];
 for (const k of HIERARCHY_SESSION_ENV_VARS) delete process.env[k];

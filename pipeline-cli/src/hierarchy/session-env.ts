@@ -19,6 +19,9 @@ export const HIERARCHY_SESSION_ENV_VARS = [
   // the ship step passes it only to the sign/push spawns. verifyV6Envelope reads it, so keep it
   // stripped in case an operator or a future caller leaks it into a verify child.
   'AI_SDLC_WORKFLOW_STATE',
+  // AISDLC-1694: a run's trace id must not leak into test records.
+  'AI_SDLC_TRACE_ID',
+  'TRACEPARENT',
 ] as const;
 
 /**

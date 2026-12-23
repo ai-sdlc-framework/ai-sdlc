@@ -6,6 +6,7 @@
  * and the next tick may start.
  */
 
+import { traceFields } from '@ai-sdlc/reference/log';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -104,6 +105,7 @@ export function checkRunningTick(deps: WatchdogDeps): 'running' | 'reaped' | 'id
     path.join(deps.boardDir, EVENTS_FILE),
     JSON.stringify({
       event: 'tick-stalled',
+      ...traceFields(),
       pid: rec.pid,
       startedAt: new Date(rec.startedAt).toISOString(),
       ageSec: Math.round(ageMs / 1000),

@@ -40,7 +40,7 @@
     "orchestrator/src/embedding/pipeline-load.ts": 1,
     "orchestrator/src/embedding/storage/jsonl-backend.ts": 5,
     "orchestrator/src/episodic-enhanced.ts": 2,
-    "orchestrator/src/execute.ts": 3,
+    "orchestrator/src/execute.ts": 2,
     "orchestrator/src/handoff-executor.ts": 2,
     "orchestrator/src/harness/adapters/claude-code.ts": 5,
     "orchestrator/src/journey/inheritance-validator.ts": 1,

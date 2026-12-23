@@ -8,8 +8,15 @@
 
 import { performance } from 'node:perf_hooks';
 
+import { applyClaimTrace } from '../telemetry/claim-trace.js';
 import { installCommandLog } from '../telemetry/command-log.js';
 import { installCommandSpan } from '../telemetry/timings.js';
+
+try {
+  applyClaimTrace();
+} catch {
+  // the trace id never stops the command
+}
 
 try {
   installCommandSpan(process, { startMs: Math.round(performance.timeOrigin) });

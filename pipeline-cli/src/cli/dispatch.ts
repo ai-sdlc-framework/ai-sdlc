@@ -840,6 +840,11 @@ export async function runDispatchCli(
         out({ claimed: false });
         return 0;
       }
+      // AISDLC-1694: this command's own records carry the id of the claim it just made.
+      if (result.manifest?.traceId) {
+        const { setTraceEnv } = await import('@ai-sdlc/reference/log');
+        setTraceEnv(process.env, result.manifest.traceId);
+      }
       out({
         claimed: true,
         manifestPath: result.manifestPath,

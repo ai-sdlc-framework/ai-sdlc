@@ -60,6 +60,7 @@ import {
   type SweepResult,
   type WorkerKind,
 } from './types.js';
+import { mintTraceId } from '@ai-sdlc/reference/log';
 import { DEFAULT_BOARD_DIR, repoRootOfBoard } from './board-dir.js';
 
 export { DEFAULT_BOARD_DIR, repoRootOfBoard };
@@ -664,21 +665,22 @@ export function claimNext(
     } catch {
       /* best effort: the reaper falls back to dispatchedAt */
     }
-    if (hooks.workerId !== undefined) {
+    try {
+      if (hooks.workerId !== undefined) manifest.workerId = hooks.workerId;
+      // AISDLC-1694: one trace id per claim; a re-claimed task keeps the id of the run before.
+      if (manifest.traceId) manifest.previousTraceId = manifest.traceId;
+      manifest.traceId = mintTraceId();
+      writeJsonAtomic(inflightPath, manifest);
+    } catch (err) {
       try {
-        manifest.workerId = hooks.workerId;
-        writeJsonAtomic(inflightPath, manifest);
-      } catch (err) {
-        try {
-          const back = enqueueTime(manifest);
-          if (back) utimesSync(inflightPath, back, back);
-          renameSync(inflightPath, fullPath);
-        } catch {
-          /* best effort: the reaper returns an orphaned claim */
-        }
-        reportBoard(boardDir, 'degraded', degradedReason('recording the worker failed', err));
-        throw err;
+        const back = enqueueTime(manifest);
+        if (back) utimesSync(inflightPath, back, back);
+        renameSync(inflightPath, fullPath);
+      } catch {
+        /* best effort: the reaper returns an orphaned claim */
       }
+      reportBoard(boardDir, 'degraded', degradedReason('recording the claim failed', err));
+      throw err;
     }
     reportBoard(boardDir, 'live');
     return { claimed: true, manifestPath: inflightPath, manifest };

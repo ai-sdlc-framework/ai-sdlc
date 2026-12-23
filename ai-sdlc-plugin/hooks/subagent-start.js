@@ -38,6 +38,13 @@
  * absent stdin still fails safe) fixes the hook itself.
  */
 
+// AISDLC-1694: carry the task run's trace id.
+try {
+  require('./lib/trace-env').applyTraceEnv();
+} catch {
+  // never fails the hook
+}
+
 const { readFileSync, readSync, existsSync, mkdirSync, writeFileSync, readdirSync } = require('fs');
 const { join } = require('path');
 const { execSync } = require('child_process');

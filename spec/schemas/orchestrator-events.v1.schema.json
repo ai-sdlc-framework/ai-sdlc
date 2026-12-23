@@ -29,6 +29,11 @@
       "minimum": 0,
       "description": "Tick number this event was emitted in (0-indexed). Present on tick + dispatch + completion/failure events, omitted on out-of-band events (e.g. `WorkerStateTransition` emitted by a long-poll handler outside the tick loop)."
     },
+    "traceId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "W3C trace id of the task run, when one is set."
+    },
     "workerId": {
       "type": "string",
       "minLength": 1,

@@ -84,6 +84,10 @@ export interface DispatchManifest {
    * In a hierarchy it equals the roster `name` exactly, collision suffix included.
    */
   workerId?: string;
+  /** W3C trace id of this run, minted by the claim (AISDLC-1694). */
+  traceId?: string;
+  /** Trace id of the claim before this one, on a resumed or re-entered run. */
+  previousTraceId?: string;
   /**
    * Set when a finished task is sent back for another round (AISDLC-738). The
    * executor reads it before running the task and the pipeline re-enters the

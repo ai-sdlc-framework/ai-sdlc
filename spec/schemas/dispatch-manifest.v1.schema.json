@@ -143,6 +143,16 @@
       "minimum": 0,
       "description": "Number of times the reaper has returned this manifest from inflight/ to queue/. Default 0."
     },
+    "traceId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "W3C trace id of this run, minted when the manifest is claimed."
+    },
+    "previousTraceId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$",
+      "description": "Trace id of the claim before this one."
+    },
     "workerId": {
       "type": "string",
       "minLength": 1,

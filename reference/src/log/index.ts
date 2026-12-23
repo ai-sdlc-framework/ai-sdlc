@@ -24,3 +24,14 @@ export {
   type RepoIdentity,
   type RepoSelection,
 } from './repo-id.js';
+export {
+  TRACEPARENT_ENV,
+  TRACE_ID_ENV,
+  isTraceId,
+  mintTraceId,
+  setTraceEnv,
+  traceBodyLine,
+  traceFields,
+  traceIdFromBody,
+  traceIdFromEnv,
+} from './trace.js';

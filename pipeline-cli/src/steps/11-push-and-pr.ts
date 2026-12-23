@@ -28,6 +28,7 @@
  * @module steps/11-push-and-pr
  */
 
+import { traceBodyLine, traceIdFromEnv } from '@ai-sdlc/reference/log';
 import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkOwnWorktreeForOperator, isProtectedBranch } from '../hierarchy/lease-policy.js';
@@ -221,9 +222,11 @@ export function composeBody(opts: PushAndPrOptions): string {
   // AISDLC-1397: a backlog task's own issues get `Refs #N`, never a closing keyword.
   const refs = isGhIssue ? [] : referencedIssues(opts.task, opts.repoSlug);
   const refsLines = refs.map((n) => `Refs #${n}\n`).join('');
+  const traceId = traceIdFromEnv();
+  const traceLine = traceId ? `\n${traceBodyLine(traceId)}` : '';
   const footer = isGhIssue
-    ? `\nCloses #${opts.issueNumber}\n`
-    : `\nReferences ${opts.taskId}\n${refsLines}`;
+    ? `${traceLine}\nCloses #${opts.issueNumber}\n`
+    : `${traceLine}\nReferences ${opts.taskId}\n${refsLines}`;
 
   return (
     headerWarning +
