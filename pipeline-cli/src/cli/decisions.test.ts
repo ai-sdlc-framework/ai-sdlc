@@ -3068,7 +3068,7 @@ describe('withdraw subcommand (AISDLC-1501)', () => {
     await run('show', 'DEC-0001', '--format', 'json');
     expect(stdoutJson<{ decision: Decision }>().decision.status.lifecycle).toBe('withdrawn');
     expect(readEventLogText(tmp)).toContain('decision-withdrawn');
-    await run('list', '--format', 'table');
+    await run('list', '--all', '--format', 'table');
     expect(stdoutText()).toContain('withdrawn');
     await run('list', '--expired', '--format', 'json');
     expect(stdoutJson<{ decisions: unknown[] }>().decisions).toEqual([]);

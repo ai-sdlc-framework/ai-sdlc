@@ -99,7 +99,6 @@ import {
   filterExpiredDecisions,
   isDecisionTimeboxExpired,
   listDecisions,
-  isSettledLifecycle,
   isClosedLifecycle,
   projectDecision,
   isUnattributedFallbackAnswer,
@@ -220,8 +219,8 @@ export function listDecisionsPage(opts: {
   cursor?: string;
 }): DecisionPage {
   const { decisions, skipped } = listDecisions({ workDir: opts.projectRoot });
-  const open = decisions.filter((d) => !isSettledLifecycle(d.status.lifecycle));
-  const settled = decisions.filter((d) => isSettledLifecycle(d.status.lifecycle));
+  const open = decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle));
+  const settled = decisions.filter((d) => isClosedLifecycle(d.status.lifecycle));
   const ordered = [...rankDecisions(open), ...rankDecisions(settled)];
   const requested =
     opts.limit !== undefined && Number.isFinite(opts.limit)
@@ -962,7 +961,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             type: 'boolean',
             default: false,
             describe:
-              'AISDLC-1545 — include settled decisions (answered, superseded). By default `list` shows only decisions still waiting for an answer.',
+              'AISDLC-1545 — include settled decisions (answered, superseded, archived, withdrawn). By default `list` shows only decisions still waiting for an answer.',
           }),
       async (argv) => {
         const workDir = String(argv['work-dir']);
@@ -993,7 +992,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         // AISDLC-1545 — settled decisions are history; hide them unless --all.
         const filtered = argv.all
           ? scopeFiltered
-          : scopeFiltered.filter((d) => !isSettledLifecycle(d.status.lifecycle));
+          : scopeFiltered.filter((d) => !isClosedLifecycle(d.status.lifecycle));
         const hidden = scopeFiltered.length - filtered.length;
         // AISDLC-463 — `--ranked` is a third ordering mode alongside the
         // AISDLC-447 `--sort timebox|created`. When set it takes precedence
