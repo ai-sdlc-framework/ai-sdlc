@@ -81,9 +81,32 @@ jobs:
           # for the canonical rationale.
           token: ${{ secrets.AI_SDLC_PAT }}
 
+  # AISDLC-1702: ask npm, without publishing, whether it accepts this workflow
+  # as a trusted publisher of every publishable package. Runs on every push to
+  # main and before each publish; npm matches the workflow file name, so it has
+  # to live in release.yml. No dependency install: the script uses Node only.
+  npm-trust-check:
+    name: Check npm trusted publishers
+    runs-on: ubuntu-latest
+    if: |
+      github.repository == 'ai-sdlc-framework/ai-sdlc' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      id-token: write # the OIDC token npm exchanges; nothing is published
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/check-npm-trusted-publishers.mjs
+
   publish-npm:
     name: Publish npm packages
-    needs: release-please
+    needs: [release-please, npm-trust-check]
     # Normal path: release-please created a new release. Recovery path: an
     # operator-triggered workflow_dispatch with force_publish=true (used when a
     # prior publish failed and a re-run would otherwise

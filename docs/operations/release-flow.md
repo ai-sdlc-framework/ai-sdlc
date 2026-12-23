@@ -75,6 +75,36 @@ for a new publishable package before its first CI publish. Renaming
 `release.yml` or adding a job `environment` breaks publishing until every
 package's publisher is updated.
 
+npm does not verify a trusted publisher when it is saved, and a new publisher
+**expires unless its first publish succeeds within 2 days**
+([npm docs](https://docs.npmjs.com/trusted-publishers)). So create a new
+package's publisher only when its release is ready to merge.
+
+### Trusted publisher check (`npm-trust-check`, AISDLC-1702)
+
+The `release.yml` job `npm-trust-check` runs on every push to `main` and on
+manual runs, and `publish-npm` does not start when it fails. It publishes
+nothing and installs nothing: for every non-private workspace package
+`scripts/check-npm-trusted-publishers.mjs` requests a GitHub OIDC token and
+exchanges it at npm
+(`POST /-/npm/v1/oidc/token/exchange/package/<name>`, success is 201), the step
+`npm publish` performs first. npm matches the workflow file name, so the check
+only means something from `release.yml`.
+
+| Result | Effect |
+|---|---|
+| 201 | accepted |
+| Other 4xx (except 408 and 429) | job fails and names each rejected package with the fix |
+| 408, 429, 5xx, redirect or other status, network error | warning, job passes |
+
+npm does not document which status means "no matching trusted publisher". A
+successful exchange shows that npm accepts this workflow for the package; it does
+not prove that the later publish succeeds.
+
+A newly public package keeps the job red from the push that adds it until its
+publisher exists. If the check stops a release publish, fix the publisher, then
+run `gh workflow run release.yml --ref main -f force_publish=true`.
+
 ## What contributors do (and don't do)
 
 | Do | Don't |
