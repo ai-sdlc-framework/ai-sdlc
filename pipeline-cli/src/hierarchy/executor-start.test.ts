@@ -78,7 +78,7 @@ const verdictOf = (taskId: string, outcome: 'success' | 'failed') => ({
 });
 
 const parkInflightFromQueue = (taskId: string): void => {
-  const r = blockQueued(board, taskId, 'waiting on a ruling');
+  const r = blockQueued(board, taskId, 'waiting on a ruling', 'DEC-0001');
   expect(r.ok).toBe(true);
 };
 
@@ -521,7 +521,10 @@ describe('executorStart under AI_SDLC_EXECUTOR_TASK (AISDLC-1073)', () => {
     const r = await run('AISDLC-9');
     expect(r).toMatchObject({ taskId: null });
     expect(r.held).toMatch(/AISDLC-8/);
-    writeVerdict(board, { ...verdictOf('AISDLC-8', 'success'), landed: true });
+    writeVerdict(board, {
+      ...verdictOf('AISDLC-8', 'success'),
+      landed: '2026-05-20T11:30:00.000Z',
+    });
     await expect(run('AISDLC-9')).resolves.toMatchObject({ taskId: 'AISDLC-9' });
     expect(readStartRecord(board, 'proj-executor-alpha').waiting).toBeUndefined();
   });
