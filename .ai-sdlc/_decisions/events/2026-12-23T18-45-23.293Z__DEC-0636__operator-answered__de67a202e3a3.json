@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"operator-answered","ts":"2026-12-23T18:45:23.293Z","decisionId":"DEC-0636","chosenOptionId":"format-files","rationale":"Class a. #3923 formatted the 54 evidence files on main, so the blocker is gone and format:check stays as strict as before; ignoring the path would loosen it.","by":"ai-sdlc-planner","recordedBy":"ai-sdlc-planner"}
