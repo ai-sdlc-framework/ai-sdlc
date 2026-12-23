@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1691
 title: "feat: one shared log file per component with age and size limits"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - observability
