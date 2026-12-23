@@ -72,7 +72,7 @@
     "test:adopter-facing-strings": "node --import ./vitest.git-env.setup.mjs --test scripts/check-adopter-facing-strings.test.mjs",
     "test:patch-coverage-gate": "node --import ./vitest.git-env.setup.mjs --test scripts/check-pr-patch-coverage.test.mjs",
     "test:pr-coverage-gate": "node --import ./vitest.git-env.setup.mjs --test scripts/pr-coverage.test.mjs",
-    "test:release-please-config": "node --import ./vitest.git-env.setup.mjs --test .github/workflows/__tests__/release-please-config.test.mjs .github/workflows/__tests__/release-yml-pin-sync.test.mjs",
+    "test:release-please-config": "node --import ./vitest.git-env.setup.mjs --test .github/workflows/__tests__/release-please-config.test.mjs .github/workflows/__tests__/release-yml-pin-sync.test.mjs .github/workflows/__tests__/release-npm-oidc.test.mjs",
     "test:require-issue-link": "node --import ./vitest.git-env.setup.mjs --test .github/workflows/__tests__/require-issue-link.test.mjs scripts/issue-link-decision.test.mjs",
     "test:sdk-go-schema-mirror": "node --import ./vitest.git-env.setup.mjs --test scripts/check-sdk-go-agent-role-schema.test.mjs",
     "test:single-pr-ci-run": "node --import ./vitest.git-env.setup.mjs --test .github/workflows/__tests__/single-pr-ci-run.test.mjs",
