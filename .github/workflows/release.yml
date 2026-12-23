@@ -408,7 +408,9 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-      - run: pnpm install --frozen-lockfile
+      # AISDLC-1699: only the desktop app and its workspace dependencies. Other
+      # projects pull in native modules that may not build on these runners.
+      - run: pnpm install --frozen-lockfile --filter '@ai-sdlc/desktop-app...'
       - name: Build the control contract the client imports
         run: pnpm --filter @ai-sdlc/control-contract build
       - name: Build the bundles
