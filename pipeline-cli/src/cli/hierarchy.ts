@@ -157,7 +157,8 @@ import { createSnapshotRunner, readRefusalReason } from '../hierarchy/pr-snapsho
 import type { RestartAllResult } from '../hierarchy/restart.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
-import { createTickTimer, runningTickStep } from '../hierarchy/tick-log.js';
+import { appendUpkeepNote, createTickTimer, runningTickStep } from '../hierarchy/tick-log.js';
+import type { TickJobName, TickJobSpawn } from '../hierarchy/tick-jobs.js';
 import {
   closeStaleTickFiles,
   recordTickFailure,
@@ -594,6 +595,11 @@ export async function runHierarchyCli(
     gitRun?: CommandRunner | AsyncCommandRunner;
     /** Replaces the git lookup `check-repo` uses for the working directory's repository (tests). */
     repoGit?: GitRunner;
+    /**
+     * Run the slow tick parts in detached `tick-job` children (AISDLC-1681.1). The bin sets
+     * `true`; tests pass their own spawn. Unset, they run inside the tick.
+     */
+    detachTickJobs?: boolean | TickJobSpawn;
     /** Replaces the board enqueue (tests). */
     enqueue?: (entries: EnqueueEntry[]) => string[];
     /** Replaces the attestation verification of a repaired push (tests). */
@@ -670,6 +676,103 @@ export async function runHierarchyCli(
       processLookup: extras.processLookup,
       trustedBoard: extras.trustedBoard,
       installDir: extras.installDir,
+    });
+  };
+
+  /** The tick's parent upkeep, run in the tick or in its detached job. */
+  const tickParentUpkeep = async (
+    repoRoot: string,
+    wakeGh: CommandRunner,
+    note: (msg: string) => void,
+  ): Promise<ParentUpkeepResult> => {
+    const { retryDecisionSync } = await import('../hierarchy/decision-sync.js');
+    const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
+    const { runParentUpkeep } = await import('../steps/00-parent-upkeep.js');
+    const { sweepDue } = await import('../steps/00-sweep.js');
+    const { dispatchTriageIfDue } = await import('../hierarchy/worktree-triage.js');
+    const { PluginScriptsNotFoundError, resolvePluginScriptsDir } = await import('./next-step.js');
+    // AISDLC-1108: sweep every N ticks (hierarchy.worktrees.sweepEveryTicks, default 1).
+    const wtConfig = loadPrLifecycleConfig(repoRoot).hierarchy.worktrees;
+    const skipSweep = !sweepDue(repoRoot, wtConfig.sweepEveryTicks);
+    const open = new Set<string>();
+    const listed = wakeGh(
+      'gh',
+      ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,headRefName'],
+      { cwd: repoRoot },
+    );
+    try {
+      const rows = listed.status === 0 ? JSON.parse(listed.stdout) : [];
+      for (const r of rows as { headRefName?: string }[]) {
+        if (r.headRefName) open.add(r.headRefName);
+      }
+    } catch {
+      /* unreadable list: the sweep asks gh for every branch */
+    }
+    let pluginScriptsDir = '';
+    let exists: (p: string) => boolean = existsSync;
+    try {
+      pluginScriptsDir = resolvePluginScriptsDir(deps.env, repoRoot);
+    } catch (err) {
+      if (!(err instanceof PluginScriptsNotFoundError)) throw err;
+      exists = () => false;
+      if (!pluginScriptsWarned) {
+        pluginScriptsWarned = true;
+        deps.log(`warning: parent upkeep skipped the orchestrator-state check: ${err.message}`);
+      }
+    }
+    // AISDLC-1653: before the upkeep, so a parent recovery cannot drop unpushed events.
+    retryDecisionSync({
+      workDir: repoRoot,
+      boardDir: deps.boardDir,
+      openBranches: open,
+    });
+    return runParentUpkeep({
+      workDir: repoRoot,
+      runner: defaultRunner,
+      pluginScriptsDir,
+      exists,
+      knownOpenBranches: open,
+      worktreeConfig: wtConfig,
+      skipSweep,
+      // AISDLC-1645: a sweep that kept worktrees may dispatch one triage run.
+      onSwept: (kept) => {
+        // AISDLC-1646: hourly disk figures for the watchdog's disk-growth row.
+        try {
+          refreshDiskReport({
+            repoRoot,
+            boardDir: deps.boardDir,
+            home: deps.env.HOME || os.homedir(),
+            now: deps.now(),
+            ps: () => deps.run('ps', ['-axo', 'pid=,command='], { cwd: repoRoot })?.stdout ?? '',
+          });
+        } catch (err) {
+          note(`disk report not refreshed: ${(err as Error).message}`);
+        }
+        dispatchTriageIfDue({
+          boardDir: deps.boardDir,
+          repoRoot,
+          kept,
+          threshold: wtConfig.triageThreshold,
+          now: () => deps.now().getTime(),
+          log: note,
+        });
+      },
+      // AISDLC-1577: upkeep lines go to the tick log; stdout holds the JSON result only.
+      logger: { info: note, warn: note },
+    });
+  };
+
+  /** One landing pass over the open PRs. */
+  const tickLandEligible = async (repoRoot: string, wakeGh: CommandRunner): Promise<LandReport> => {
+    const { createLander, landEligiblePrs, readMergeAuthors } =
+      await import('../hierarchy/land-eligible.js');
+    const { resolveGovernanceFromYaml } = await import('../governance/merge-if-eligible.js');
+    return landEligiblePrs({
+      boardDir: deps.boardDir,
+      repoRoot,
+      run: wakeGh,
+      mergeAuthors: readMergeAuthors(repoRoot, (y) => resolveGovernanceFromYaml(y).mergeAuthors),
+      land: createLander({ repoRoot }),
     });
   };
 
@@ -1661,8 +1764,7 @@ export async function runHierarchyCli(
         const { notifyChannel, runDigestProducer } =
           await import('../decisions/digest-delivery.js');
         const { nextDecisionIdDurable } = await import('../decisions/remote-persist.js');
-        const { persistBoardDecisionLog, retryDecisionSync } =
-          await import('../hierarchy/decision-sync.js');
+        const { persistBoardDecisionLog } = await import('../hierarchy/decision-sync.js');
         const { runCapabilityLiveness } = await import('../orchestrator/capability-liveness.js');
         const { peekQueueOrder } = await import('../dispatch/board.js');
         const { enqueueTasks } = await import('../dispatch/enqueue.js');
@@ -1673,22 +1775,19 @@ export async function runHierarchyCli(
         const { watchdogJobInstalled } = await import('../hierarchy/watchdog-job.js');
         const { sendNotice } = await import('../hierarchy/watchdog-channel.js');
         const { DEFAULT_REQUEUE_RETRY_LIMIT } = await import('../dispatch/session-reaper.js');
-        const { resolveGovernanceFromYaml } = await import('../governance/merge-if-eligible.js');
         const { createSystemIdentity } = await import('../hierarchy/caller-identity.js');
         const { hierarchySpawn, reapOrphanExecutorSessions, executorSessionGone } =
           await import('../hierarchy/spawn.js');
         const { createTmuxBriefSender } = await import('../hierarchy/brief-notify.js');
         const { hierarchyDown } = await import('../hierarchy/down.js');
         const { hierarchyRestart } = await import('../hierarchy/restart.js');
-        const { hierarchyStatus } = await import('../hierarchy/status.js');
+        const { repairHierarchy, readStatusRows } = await import('../hierarchy/status.js');
         const { markReadyAfterCodeql, codeqlRunsOnPullRequests } =
           await import('../hierarchy/mark-ready.js');
         const { buildStuckPrDecision, fileStuckPrDecision } =
           await import('../hierarchy/stuck-pr-decision.js');
         const { resolveStuckTimeboxHours } = await import('../hierarchy/drain-stall.js');
         const { desktopNotice } = await import('../hierarchy/stall-notice.js');
-        const { createLander, landEligiblePrs, readMergeAuthors } =
-          await import('../hierarchy/land-eligible.js');
         const { readRosterChecked } = await import('../hierarchy/roster.js');
         const { settleMessageRequests } = await import('../hierarchy/message-request.js');
         const { readParentHead, runDispatchTick } = await import('../hierarchy/dispatch-loop.js');
@@ -1704,12 +1803,6 @@ export async function runHierarchyCli(
         const { makeWebhookRepair } = await import('../hierarchy/webhook-repair.js');
         const { resolveTranscriptSource, pendingOperatorQuestion } =
           await import('../hierarchy/transcript-recall.js');
-        const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
-        const { runParentUpkeep } = await import('../steps/00-parent-upkeep.js');
-        const { sweepDue } = await import('../steps/00-sweep.js');
-        const { dispatchTriageIfDue } = await import('../hierarchy/worktree-triage.js');
-        const { PluginScriptsNotFoundError, resolvePluginScriptsDir } =
-          await import('./next-step.js');
         const {
           fileTurnBudgetDecision,
           hasOpenTurnBudgetDecision,
@@ -1766,6 +1859,26 @@ export async function runHierarchyCli(
         const wakeGh = createSnapshotRunner(extras.ghRun ?? deps.run, { boardDir: deps.boardDir });
         // AISDLC-1440: cached reads are shared with the reconcile child and later ticks.
         useGhReadCacheDir(deps.boardDir);
+        const { startTickJob, takeTickJobResult } = await import('../hierarchy/tick-jobs.js');
+        // AISDLC-1681.1: the rows alone; the full status report costs several times as much.
+        const tickRows = () => {
+          repairHierarchy(deps);
+          return readStatusRows(deps);
+        };
+        const startJob = (name: TickJobName): void => {
+          startTickJob({
+            boardDir: deps.boardDir,
+            name,
+            flags: (['board-dir', 'work-dir'] as const).flatMap((k) =>
+              flags[k] === undefined ? [] : [`--${k}`, flags[k]],
+            ),
+            cwd: deps.cwd,
+            now: deps.now(),
+            ...(typeof extras.detachTickJobs === 'function'
+              ? { spawn: extras.detachTickJobs }
+              : {}),
+          });
+        };
         // AISDLC-1577: one log line per tick with the duration of each step.
         const timer = createTickTimer(deps.boardDir, () => deps.now().getTime());
         let tickExit = 1;
@@ -1841,7 +1954,7 @@ export async function runHierarchyCli(
             },
             parentHead: () => readParentHead(repoRoot),
             sessions: () =>
-              hierarchyStatus(deps, { rosterOnly: true }).rows.map((r) => ({
+              tickRows().map((r) => ({
                 name: r.entry.name,
                 role: r.entry.role,
                 // AISDLC-1448: an unanswered AskUserQuestion is busy, never idle.
@@ -1876,8 +1989,8 @@ export async function runHierarchyCli(
             },
             escalateRotation: (name) => escalateRotation(deps, repoRoot, name),
             idleExecutors: () =>
-              hierarchyStatus(deps, { rosterOnly: true })
-                .rows.filter(
+              tickRows()
+                .filter(
                   (r) =>
                     r.entry.role === 'executor' &&
                     r.state === 'idle' &&
@@ -1969,91 +2082,17 @@ export async function runHierarchyCli(
             // AISDLC-981: the tick owns the parent; the open-PR list is the wake's snapshot.
             parentUpkeep: timer.timed(
               'parentUpkeep',
-              extras.parentUpkeep ??
-                (async () => {
-                  // AISDLC-1108: sweep every N ticks (hierarchy.worktrees.sweepEveryTicks, default 1).
-                  const wtConfig = loadPrLifecycleConfig(repoRoot).hierarchy.worktrees;
-                  const skipSweep = !sweepDue(repoRoot, wtConfig.sweepEveryTicks);
-                  const open = new Set<string>();
-                  const listed = wakeGh(
-                    'gh',
-                    [
-                      'pr',
-                      'list',
-                      '--state',
-                      'open',
-                      '--limit',
-                      '100',
-                      '--json',
-                      'number,headRefName',
-                    ],
-                    { cwd: repoRoot },
-                  );
-                  try {
-                    const rows = listed.status === 0 ? JSON.parse(listed.stdout) : [];
-                    for (const r of rows as { headRefName?: string }[]) {
-                      if (r.headRefName) open.add(r.headRefName);
-                    }
-                  } catch {
-                    /* unreadable list: the sweep asks gh for every branch */
+              extras.detachTickJobs
+                ? async () => {
+                    // AISDLC-1681.1: the last pass's result, then the next pass, never waited for.
+                    const last = takeTickJobResult<ParentUpkeepResult>(
+                      deps.boardDir,
+                      'parent-upkeep',
+                    );
+                    startJob('parent-upkeep');
+                    return last;
                   }
-                  let pluginScriptsDir = '';
-                  let exists: (p: string) => boolean = existsSync;
-                  try {
-                    pluginScriptsDir = resolvePluginScriptsDir(deps.env, repoRoot);
-                  } catch (err) {
-                    if (!(err instanceof PluginScriptsNotFoundError)) throw err;
-                    exists = () => false;
-                    if (!pluginScriptsWarned) {
-                      pluginScriptsWarned = true;
-                      deps.log(
-                        `warning: parent upkeep skipped the orchestrator-state check: ${err.message}`,
-                      );
-                    }
-                  }
-                  // AISDLC-1653: before the upkeep, so a parent recovery cannot drop unpushed events.
-                  retryDecisionSync({
-                    workDir: repoRoot,
-                    boardDir: deps.boardDir,
-                    openBranches: open,
-                  });
-                  return runParentUpkeep({
-                    workDir: repoRoot,
-                    runner: defaultRunner,
-                    pluginScriptsDir,
-                    exists,
-                    knownOpenBranches: open,
-                    worktreeConfig: wtConfig,
-                    skipSweep,
-                    // AISDLC-1645: a sweep that kept worktrees may dispatch one triage run.
-                    onSwept: (kept) => {
-                      // AISDLC-1646: hourly disk figures for the watchdog's disk-growth row.
-                      try {
-                        refreshDiskReport({
-                          repoRoot,
-                          boardDir: deps.boardDir,
-                          home: deps.env.HOME || os.homedir(),
-                          now: deps.now(),
-                          ps: () =>
-                            deps.run('ps', ['-axo', 'pid=,command='], { cwd: repoRoot })?.stdout ??
-                            '',
-                        });
-                      } catch (err) {
-                        timer.note(`disk report not refreshed: ${(err as Error).message}`);
-                      }
-                      dispatchTriageIfDue({
-                        boardDir: deps.boardDir,
-                        repoRoot,
-                        kept,
-                        threshold: wtConfig.triageThreshold,
-                        now: () => deps.now().getTime(),
-                        log: timer.note,
-                      });
-                    },
-                    // AISDLC-1577: upkeep lines go to the tick log; stdout holds the JSON result only.
-                    logger: { info: timer.note, warn: timer.note },
-                  });
-                }),
+                : (extras.parentUpkeep ?? (() => tickParentUpkeep(repoRoot, wakeGh, timer.note))),
             ),
             // AISDLC-1440: the ledger's latest reading; the tick never polls `gh api rate_limit`.
             quota: () => ledgerQuota(readGhCallsTail(ghCallsPath(deps.boardDir)), deps.now()),
@@ -2067,27 +2106,28 @@ export async function runHierarchyCli(
                 hasCodeql: codeqlRunsOnPullRequests(repoRoot),
               }),
             ),
-            landEligible: timer.timed(
-              'landEligible',
-              extras.landEligible ??
-                (() =>
-                  landEligiblePrs({
-                    boardDir: deps.boardDir,
-                    repoRoot,
-                    run: wakeGh,
-                    mergeAuthors: readMergeAuthors(
-                      repoRoot,
-                      (y) => resolveGovernanceFromYaml(y).mergeAuthors,
-                    ),
-                    land: createLander({ repoRoot }),
-                  })),
-            ),
-            // AISDLC-1189: one reconcile pass before the spawn step, so repairs queue ahead of new tasks.
-            reconcileNow: timer.timed(
-              'reconcileNow',
-              extras.reconcileNow ??
-                (() => reconcileBeforeSpawn(deps.run, deps.boardDir, repoRoot, deps.log)),
-            ),
+            // AISDLC-1681.1: in the installed CLI, landing then reconcile run in one detached pass.
+            ...(extras.detachTickJobs
+              ? {
+                  landJob: (start: boolean) => {
+                    const last = takeTickJobResult<LandReport>(deps.boardDir, 'land');
+                    if (start) startJob('land');
+                    return last;
+                  },
+                }
+              : {
+                  landEligible: timer.timed(
+                    'landEligible',
+                    extras.landEligible ?? (() => tickLandEligible(repoRoot, wakeGh)),
+                  ),
+                  // AISDLC-1189: one reconcile pass before the spawn step, so repairs queue
+                  // ahead of new tasks.
+                  reconcileNow: timer.timed(
+                    'reconcileNow',
+                    extras.reconcileNow ??
+                      (() => reconcileBeforeSpawn(deps.run, deps.boardDir, repoRoot, deps.log)),
+                  ),
+                }),
             // AISDLC-1023: a red pipeline canary files its hotfix through cli-file.
             fileHotfix: ({ sha, detail }) => {
               const id = hotfixTaskId(sha);
@@ -2203,9 +2243,9 @@ export async function runHierarchyCli(
             ),
           );
           const { waitingExecutors } = await import('../hierarchy/start-record.js');
-          let idleRows: ReturnType<typeof hierarchyStatus>['rows'] | undefined;
+          let idleRows: ReturnType<typeof tickRows> | undefined;
           const idleExecutorRows = () =>
-            (idleRows ??= hierarchyStatus(deps, { rosterOnly: true }).rows.filter(
+            (idleRows ??= tickRows().filter(
               (r) =>
                 r.entry.role === 'executor' &&
                 r.state === 'idle' &&
@@ -2257,6 +2297,61 @@ export async function runHierarchyCli(
         } finally {
           timer.finish(tickExit);
         }
+      }
+      // AISDLC-1681.1: a part of the tick the tick started detached. Not for hand use.
+      case 'tick-job': {
+        const { finishTickJob, holdsTickTicket, TICK_JOB_NAMES } =
+          await import('../hierarchy/tick-jobs.js');
+        const name = TICK_JOB_NAMES.find((n) => n === argv[1]);
+        if (!name) {
+          process.stderr.write(`cli-hierarchy tick-job: unknown job '${argv[1] ?? ''}'\n`);
+          return 2;
+        }
+        const caller = await dispatchCaller('tick', true);
+        if (!caller.ok) {
+          process.stderr.write(`${caller.reason}\n`);
+          return 1;
+        }
+        if (!holdsTickTicket(deps.boardDir, name, flags.ticket ?? '')) {
+          process.stderr.write('cli-hierarchy tick-job: no tick issued this ticket\n');
+          return 1;
+        }
+        const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
+        const { operational } = await playbookSetup(repoRoot, name);
+        const wakeGh = createSnapshotRunner(extras.ghRun ?? deps.run, { boardDir: deps.boardDir });
+        useGhReadCacheDir(deps.boardDir);
+        const startedAt = deps.now();
+        const note = (msg: string): void => appendUpkeepNote(deps.boardDir, msg, startedAt);
+        let result: unknown;
+        try {
+          if (name === 'parent-upkeep') {
+            try {
+              result = await (extras.parentUpkeep?.() ?? tickParentUpkeep(repoRoot, wakeGh, note));
+            } catch (err) {
+              const reason = `parent upkeep threw: ${(err as Error).message}`;
+              result = { ok: false, swept: 0, reason };
+            }
+          } else {
+            if (operational.has('land-eligible-prs')) {
+              try {
+                result = await (extras.landEligible?.() ?? tickLandEligible(repoRoot, wakeGh));
+              } catch (err) {
+                result = { landed: [], refused: [], error: (err as Error).message };
+              }
+            }
+            // Landing first, then the reconcile pass, under the lock the watch also takes.
+            const { withReconcileLock } = await import('../hierarchy/reconcile-lock.js');
+            await withReconcileLock(deps.boardDir, deps.now(), () =>
+              extras.reconcileNow
+                ? extras.reconcileNow()
+                : reconcileBeforeSpawn(deps.run, deps.boardDir, repoRoot, note),
+            );
+          }
+        } finally {
+          finishTickJob(deps.boardDir, name, result);
+          note(`tick job ${name} took ${deps.now().getTime() - startedAt.getTime()}ms`);
+        }
+        return 0;
       }
       case 'executor-start': {
         const { createSystemIdentity } = await import('../hierarchy/caller-identity.js');

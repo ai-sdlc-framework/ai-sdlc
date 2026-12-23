@@ -522,6 +522,11 @@ export interface LoopDeps {
   /** Lands eligible own-author PRs through merge-if-eligible; called only when `land-eligible-prs` is granted. */
   landEligible?: () => Promise<LandReport>;
   /**
+   * AISDLC-1681.1: replaces `landEligible` and `reconcileNow` with a detached pass. Returns the
+   * report of the last finished pass and, when `start`, begins the next one.
+   */
+  landJob?: (start: boolean) => LandReport | undefined;
+  /**
    * In-tick reconcile pass (AISDLC-1189): queues repairs before the spawn step. Runs under the
    * reconcile lock, after landing; called only on a fresh GitHub read.
    */
@@ -547,7 +552,7 @@ export interface LoopDeps {
    * Parent upkeep (AISDLC-981): orchestrator-state recovery, merged-worktree sweep and
    * untracked-file sync, once per tick. The executors only assert the parent.
    */
-  parentUpkeep?: () => Promise<ParentUpkeepResult>;
+  parentUpkeep?: () => Promise<ParentUpkeepResult | undefined>;
   /** Starts a detached usage-ledger ingest once per tick (AISDLC-1122); must not block. */
   usageIngest?: () => void;
   /** Daily board backup (AISDLC-1130); best effort, must not block the tick. */
@@ -1339,12 +1344,20 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   let landed: LandReport | undefined;
   let landDone = false;
   const landAndRepair = async (): Promise<void> => {
-    if (landDone || !readGithub) return;
+    if (landDone) return;
     landDone = true;
-    if (deps.landEligible && !deps.operational.has('land-eligible-prs')) {
+    const { landJob } = deps;
+    const lands = deps.landEligible ?? landJob;
+    if (readGithub && lands && !deps.operational.has('land-eligible-prs')) {
       // AISDLC-1351: the pass is skipped for lack of a grant; say so once instead of silently.
       noteMissingLandGrant(deps.boardDir);
     }
+    if (landJob) {
+      // A finished pass is read on every tick; a new one starts only with a GitHub read.
+      landed = part('landJob', () => landJob(readGithub));
+      return;
+    }
+    if (!readGithub) return;
     if (deps.landEligible && deps.operational.has('land-eligible-prs')) {
       try {
         landed = await deps.landEligible();
@@ -1603,7 +1616,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     reports.push({ kind: 'progress', text: formatHumanAttentionRow(r) });
     if (r.stalled) reports.push({ kind: 'progress', text: formatHumanAttentionStall(r) });
   }
-  if (readGithub && (deps.listPrs || deps.markReady || deps.landEligible)) {
+  if (readGithub && (deps.listPrs || deps.markReady || deps.landEligible || deps.landJob)) {
     state.lastGithubReadAt = deps.now().toISOString();
   }
   state.lastSpawnErrors = ephemeral.report?.spawnErrors ?? [];

@@ -1018,6 +1018,8 @@ AISDLC-1107's typed path (wait for the pane prompt, type `/clear`, type `/ai-sdl
 
 **Tick log.** Every `cli-hierarchy tick` appends one line to `<board>/tick-log.jsonl`: `startedAt`, `durationMs`, `exitCode` and `steps`, the milliseconds of each step (`parentUpkeep`, `listPrs`, `listAllPrs`, `markReady`, `landEligible`, `reconcileNow`). A `tick-running.json` marker names the step in flight. A tick the host aborted never clears it, so the next tick appends an `aborted` line with `failedStep` naming the step that was running. A failed tick's line also carries `failedStep`. The worktree sweep and parent upkeep lines go to this log as `upkeep` lines: the tick's stdout holds its JSON result only, one line.
 
+**Detached tick jobs (AISDLC-1681.1).** The installed CLI runs two slow parts in a detached `cli-hierarchy tick-job` child that the tick never waits for: `parent-upkeep`, and `land` (the landing pass, then the in-tick reconcile pass). The tick's `parentUpkeep` and `landed` result fields report the last finished pass, so they arrive one tick later than the pass ran. A tick issues a one-use ticket in `<board>/tick-jobs/<name>.running.json`; `tick-job` refuses to run without it and runs the same board-location checks as `tick --by scheduler`. One child per job runs at a time; after 10 minutes a job no longer blocks the next. Each job appends `tick job <name> took <ms>ms` to the tick log. `tick-job` is not for hand use.
+
 **One record.** The dispatch module reports each failed tick to `cli-hierarchy tick-failure --cause <json>`. The cause holds the one-line message, the full stderr, the last 2,000 characters of stdout, the stdout line the JSON parse failed on (when the process exited 0 without a result), the duration and how it ended. Failures update `<board>/tick-failures.json`; the third in a row opens one `escalations/TICK-<ms>.json` (and tells the planner once), and each later failure updates that file in place (`tickFailures`: `count`, `firstAt`, `lastAt`, `lastCause`). Fewer than three failures are logged, not escalated. The first successful tick writes the `.answered` marker beside the record with the reason `ticks recovered at <time> after <n> failures` and starts the count over. A tick failure no longer writes a file per failure.
 
 **One-off close.** `cli-hierarchy close-tick-files` marks every unanswered `TICK-*.json` in `escalations/` answered, only when the latest line of the tick log is a tick that succeeded. It deletes nothing and prints `{"closed": <n>}`.
@@ -2494,11 +2496,11 @@ to claim. `board.queued` of 0 with all executors idle means the queue is drained
 
 ## Land and repair before new tasks (AISDLC-1189)
 
-Each dispatch tick, on a fresh GitHub read, runs in this order before any executor is spawned:
-landing (`landEligible`), then one in-tick `cli-dispatch reconcile` pass that queues repairs, then
-the spawn step. A repair queued by that pass is spawned in the same tick, ahead of brief entries.
-The in-tick pass and `reconcile --watch` never run a pass at once: both take
-`<board>/reconcile.lock` (stale after 10 minutes), and the watch skips a pass while the tick holds it.
+Each dispatch tick, on a fresh GitHub read, starts the detached `land` job: landing
+(`landEligible`), then one `cli-dispatch reconcile` pass that queues repairs (AISDLC-1681.1). The
+tick does not wait, so a repair queued by that pass is spawned by a later tick. The job's pass and
+`reconcile --watch` never run a pass at once: both take `<board>/reconcile.lock` (stale after 10
+minutes), and the watch skips a pass while the job holds it.
 
 No open-PR limit applies (DEC-0467): a tick claims a queued task whatever the number of open task
 PRs. `executors.max`, the budget pacer, load headroom and the scale ceiling bound the executors.
