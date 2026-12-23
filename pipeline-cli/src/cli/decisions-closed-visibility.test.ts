@@ -93,6 +93,28 @@ describe('closed decisions are not shown as open (AISDLC-1701)', () => {
     expect(page.total).toBe(LIFECYCLES.length);
   });
 
+  it('the state filter keeps one half, and total and the cursor follow it (AISDLC-1703)', () => {
+    const open = listDecisionsPage({ projectRoot: tmp, state: 'open', limit: 1 });
+    expect(open.items.map((d) => d.status.lifecycle)).toEqual(['open']);
+    expect(open.total).toBe(1);
+    expect(open.nextCursor).toBeNull();
+
+    const closed = listDecisionsPage({ projectRoot: tmp, state: 'closed', limit: 3 });
+    expect(closed.total).toBe(4);
+    expect(closed.nextCursor).toBe('3');
+    const rest = listDecisionsPage({
+      projectRoot: tmp,
+      state: 'closed',
+      cursor: closed.nextCursor!,
+    });
+    expect([...closed.items, ...rest.items].map((d) => d.status.lifecycle).sort()).toEqual([
+      'answered',
+      'archived',
+      'superseded',
+      'withdrawn',
+    ]);
+  });
+
   it('orient counts and lists only the open decision', async () => {
     const lines: string[] = [];
     const code = await runHierarchyCli(['orient', '--role', 'planner'], {

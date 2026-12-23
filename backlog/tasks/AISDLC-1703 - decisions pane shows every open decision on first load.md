@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1703
 title: "fix(desktop-app): the Decisions pane shows every open decision on first load"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - bug

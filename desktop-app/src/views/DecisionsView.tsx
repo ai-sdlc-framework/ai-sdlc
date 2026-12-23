@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Button,
   EmptyState,
@@ -24,10 +24,10 @@ import styles from './DecisionsView.module.css';
 import {
   LoadedBody,
   PAGE_SIZE,
-  PagedBody,
   useLoaded,
   usePaged,
   useRefreshOn,
+  type Paged,
   type ViewProps,
 } from './use-view.js';
 
@@ -553,17 +553,103 @@ function DecisionDetail({
 
 type Item = CallResponse<'decisions.list'>['items'][number];
 
-function DecisionRow({
-  api,
-  project,
-  d,
-  selected,
-  onOpen,
-  version,
-}: ViewProps & { d: Item; selected: boolean; onOpen: () => void; version: number }) {
-  const id = d.metadata.id;
-  const isOpen = d.status.lifecycle === 'open';
+/** The largest page the service serves; the open decisions are read whole, in pages of this size. */
+const OPEN_PAGE_SIZE = 100;
+
+const CLOSED_LIFECYCLES: readonly string[] = ['answered', 'superseded', 'archived', 'withdrawn'];
+const isClosed = (d: Item) => CLOSED_LIFECYCLES.includes(d.status.lifecycle);
+
+/**
+ * Every page of the open decisions. A service older than contract 1.11.0 ignores `state` and
+ * answers with every decision, so the closed ones it sent are recognised by the caller.
+ */
+async function readOpen({ api, project }: ViewProps) {
+  const byId = new Map<string, Item>();
+  let cursor: string | undefined;
+  let total: number;
+  do {
+    const r = await api.call(
+      'decisions.list',
+      { state: 'open', cursor, limit: OPEN_PAGE_SIZE },
+      project,
+    );
+    for (const d of r.items) byId.set(d.metadata.id, d);
+    total = r.total;
+    cursor = r.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return { items: [...byId.values()], next: null, total };
+}
+
+/**
+ * The two groups of the list. The open one is complete. The closed one is only counted (one
+ * item is asked for) until it is first expanded, and is then read in pages.
+ */
+function useDecisionGroups({ api, project }: ViewProps, version: number, wanted: boolean) {
+  const all = usePaged(() => readOpen({ api, project }), [api, project], version);
+  // Set when the count request came back with an open decision: the service ignores `state`.
+  const [probedOpen, setProbedOpen] = useState(false);
+  // The closed decisions the open read carried; none unless the service ignores `state`.
+  const strays = all.items.filter(isClosed);
+  const ignored = probedOpen || strays.length > 0;
+  const paging = wanted && !ignored;
+  const closed = usePaged(
+    async (cursor) => {
+      const r = await api.call(
+        'decisions.list',
+        { state: 'closed', cursor, limit: paging ? PAGE_SIZE : 1 },
+        project,
+      );
+      if (r.items.some((d) => !isClosed(d))) setProbedOpen(true);
+      return {
+        items: paging ? r.items : [],
+        next: paging ? r.nextCursor : null,
+        total: r.total,
+      };
+    },
+    [api, project, paging],
+    version,
+  );
+  // Without the filter the closed decisions are already here; they are only revealed in pages.
+  const [revealed, setRevealed] = useState(PAGE_SIZE);
+  const open = all.items.filter((d) => !isClosed(d));
+  const closedGroup: ClosedList = ignored
+    ? {
+        items: strays.slice(0, revealed),
+        total: strays.length,
+        hasMore: strays.length > revealed,
+        loadingMore: false,
+        error: null,
+        loadMore: () => setRevealed((n) => n + PAGE_SIZE),
+      }
+    : { ...closed, items: closed.items.filter(isClosed) };
+  return {
+    status: all.status === 'ready' && closed.status === 'loading' ? 'loading' : all.status,
+    error: all.error,
+    open,
+    openTotal: ignored ? open.length : (all.total ?? open.length),
+    closed: closedGroup,
+  };
+}
+
+type ClosedList = Pick<
+  Paged<Item>,
+  'items' | 'total' | 'hasMore' | 'loadingMore' | 'error' | 'loadMore'
+>;
+
+type Selection = ViewProps & {
+  selected: string | null;
+  onOpen: (id: string) => void;
+  version: number;
+};
+
+/** The research state of an open row; a closed row never asks for it. */
+function RowResearch({ api, project, id, version }: ViewProps & { id: string; version: number }) {
   const research = useResearch({ api, project, id, version });
+  return <ResearchState research={research} />;
+}
+
+function DecisionRow({ api, project, d, selected, onOpen, version }: Selection & { d: Item }) {
+  const id = d.metadata.id;
   const age = ageOf(openedAt(d));
   return (
     <li data-lifecycle={d.status.lifecycle}>
@@ -571,19 +657,89 @@ function DecisionRow({
         type="button"
         className={styles.row}
         data-nav
-        aria-current={selected ? 'true' : undefined}
+        aria-current={selected === id ? 'true' : undefined}
         aria-label={`${id} ${str(rec(d.spec).summary) ?? '(no summary)'}`}
-        onClick={onOpen}
+        onClick={() => onOpen(id)}
       >
         <span className={styles.meta}>
           <StateBadge word={d.status.lifecycle} />
           <span className={styles.mono}>{id}</span>
-          {isOpen && <ResearchState research={research} />}
+          {!isClosed(d) && <RowResearch api={api} project={project} id={id} version={version} />}
           {age && <RowMeta>{age}</RowMeta>}
         </span>
         <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
       </button>
     </li>
+  );
+}
+
+function DecisionList({ name, items, ...row }: Selection & { name: string; items: Item[] }) {
+  return (
+    <ul className={styles.list} aria-label={`${name} decisions list`}>
+      {items.map((d) => (
+        <DecisionRow key={d.metadata.id} {...row} d={d} />
+      ))}
+    </ul>
+  );
+}
+
+/** The closed decisions: collapsed at first. After "Load more", focus moves to the first new row. */
+function ClosedGroup({
+  list,
+  expanded,
+  onToggle,
+  ...row
+}: Selection & { list: ClosedList; expanded: boolean; onToggle: () => void }) {
+  const wrap = useRef<HTMLElement>(null);
+  const before = useRef<number | null>(null);
+  const count = list.items.length;
+  useEffect(() => {
+    if (before.current === null || count <= before.current) return;
+    wrap.current?.querySelectorAll<HTMLElement>('li [data-nav]')[before.current]?.focus();
+    before.current = null;
+  }, [count]);
+  const heading = (
+    <>
+      Closed <span className={styles.count}>{list.total}</span>
+    </>
+  );
+  return (
+    <section ref={wrap} aria-label="Closed decisions">
+      <h3 className={styles.group}>
+        {list.total === 0 ? (
+          heading
+        ) : (
+          <button
+            type="button"
+            className={styles.toggle}
+            data-nav
+            aria-expanded={expanded}
+            onClick={onToggle}
+          >
+            <span aria-hidden="true">{expanded ? '\u25be' : '\u25b8'}</span> {heading}
+          </button>
+        )}
+      </h3>
+      {list.total === 0 && <EmptyState>None.</EmptyState>}
+      {expanded && count > 0 && <DecisionList name="Closed" items={list.items} {...row} />}
+      {expanded && count === 0 && list.total !== 0 && list.error === null && (
+        <LoadingState>Loading closed decisions.</LoadingState>
+      )}
+      {list.error !== null && (
+        <ErrorState>Could not load closed decisions: {list.error}</ErrorState>
+      )}
+      {expanded && list.hasMore && (
+        <Button
+          disabled={list.loadingMore}
+          onClick={() => {
+            before.current = count;
+            list.loadMore();
+          }}
+        >
+          {list.loadingMore ? 'Loading.' : 'Load more'}
+        </Button>
+      )}
+    </section>
   );
 }
 
@@ -593,6 +749,9 @@ export function DecisionsView(props: ViewProps) {
   // A research request record lives on the board.
   const researchVersion = useRefreshOn(api, project, ['decisions', 'board']);
   const [open, setOpen] = useState<string | null>(props.focusId ?? null);
+  const [expanded, setExpanded] = useState(false);
+  // Stays set after a collapse, so the loaded closed pages are kept.
+  const [wanted, setWanted] = useState(false);
   // An item opened from elsewhere (the palette, the next waiting item) takes focus when the
   // detail first appears; Enter on a row of the list does not.
   const focused = useRef(false);
@@ -603,75 +762,66 @@ export function DecisionsView(props: ViewProps) {
     }
   };
   const split = useSplitWidth(SPLIT);
-  const paged = usePaged(
-    async (cursor) => {
-      const r = await api.call('decisions.list', { cursor, limit: PAGE_SIZE }, project);
-      return { items: r.items, next: r.nextCursor, total: r.total };
-    },
-    [api, project],
-    version,
-  );
+  const groups = useDecisionGroups(props, version, wanted);
+  if (groups.status === 'loading') return <LoadingState>Loading decisions.</LoadingState>;
+  if (groups.status === 'failed')
+    return <ErrorState role="status">Could not load decisions: {groups.error}</ErrorState>;
+  if (
+    open === null &&
+    groups.open.length === 0 &&
+    groups.closed.total === 0 &&
+    groups.closed.error === null
+  )
+    return <EmptyState>There are no decisions.</EmptyState>;
+  const row = { api, project, selected: open, onOpen: setOpen, version: researchVersion };
   return (
-    <PagedBody paged={paged} what="decisions" empty="There are no decisions.">
-      {(items) => {
-        const isOpen = (d: (typeof items)[number]) => d.status.lifecycle === 'open';
-        const groups = [
-          { name: 'Open', items: items.filter(isOpen) },
-          { name: 'Answered and withdrawn', items: items.filter((d) => !isOpen(d)) },
-        ];
-        return (
-          <div className={styles.split} ref={split.ref}>
-            <section className={styles.left} aria-label="Decision list">
-              {groups.map((g) => (
-                <section key={g.name} aria-label={`${g.name} decisions`}>
-                  <h3 className={styles.group}>
-                    {g.name} <span className={styles.count}>{g.items.length}</span>
-                  </h3>
-                  {g.items.length === 0 ? (
-                    <EmptyState>None.</EmptyState>
-                  ) : (
-                    <ul className={styles.list} aria-label={`${g.name} decisions list`}>
-                      {g.items.map((d) => (
-                        <DecisionRow
-                          key={d.metadata.id}
-                          api={api}
-                          project={project}
-                          d={d}
-                          selected={open === d.metadata.id}
-                          onOpen={() => setOpen(d.metadata.id)}
-                          version={researchVersion}
-                        />
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              ))}
-            </section>
-            <Splitter label="Width of the decision list" split={split} />
-            <section
-              ref={detail}
-              className={styles.right}
-              aria-label="Decision detail"
-              data-pane="detail"
-              tabIndex={-1}
-            >
-              {open ? (
-                <DecisionDetail
-                  key={open}
-                  api={api}
-                  project={project}
-                  id={open}
-                  version={researchVersion}
-                />
-              ) : (
-                <EmptyState>
-                  Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.
-                </EmptyState>
-              )}
-            </section>
-          </div>
-        );
-      }}
-    </PagedBody>
+    <div className={styles.split} ref={split.ref}>
+      <section className={styles.left} aria-label="Decision list">
+        <section aria-label="Open decisions">
+          <h3 className={styles.group}>
+            Open <span className={styles.count}>{groups.openTotal}</span>
+          </h3>
+          {groups.open.length === 0 ? (
+            <EmptyState>None.</EmptyState>
+          ) : (
+            <DecisionList name="Open" items={groups.open} {...row} />
+          )}
+          {groups.error !== null && (
+            <ErrorState>Could not reload decisions: {groups.error}</ErrorState>
+          )}
+        </section>
+        <ClosedGroup
+          {...row}
+          list={groups.closed}
+          expanded={expanded}
+          onToggle={() => {
+            setExpanded((v) => !v);
+            setWanted(true);
+          }}
+        />
+      </section>
+      <Splitter label="Width of the decision list" split={split} />
+      <section
+        ref={detail}
+        className={styles.right}
+        aria-label="Decision detail"
+        data-pane="detail"
+        tabIndex={-1}
+      >
+        {open ? (
+          <DecisionDetail
+            key={open}
+            api={api}
+            project={project}
+            id={open}
+            version={researchVersion}
+          />
+        ) : (
+          <EmptyState>
+            Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.
+          </EmptyState>
+        )}
+      </section>
+    </div>
   );
 }
