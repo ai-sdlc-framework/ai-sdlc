@@ -9,13 +9,14 @@ import {
   type StructuredLogger,
   type LogEntry,
 } from '@ai-sdlc/reference';
+import { createFileLog } from '@ai-sdlc/reference/log';
 import type { Logger } from './logger.js';
 
 /**
  * Create a Logger backed by the reference createConsoleLogger.
  */
 export function createStructuredConsoleLogger(name = 'ai-sdlc'): Logger {
-  const structured = createConsoleLogger(name);
+  const structured = withFileLog(createConsoleLogger(name));
   return wrapStructuredLogger(structured);
 }
 
@@ -37,6 +38,29 @@ export function createStructuredBufferLogger(name = 'ai-sdlc'): Logger & {
     },
     clear() {
       buffer.clear();
+    },
+  };
+}
+
+/** The console logger, with a copy of each record in the shared log file (RFC-0071). */
+function withFileLog(console: StructuredLogger): StructuredLogger {
+  const file = createFileLog('orchestrator');
+  return {
+    debug(msg, attrs) {
+      console.debug(msg, attrs);
+      file.debug(msg, { attrs });
+    },
+    info(msg, attrs) {
+      console.info(msg, attrs);
+      file.info(msg, { attrs });
+    },
+    warn(msg, attrs) {
+      console.warn(msg, attrs);
+      file.warn(msg, { attrs });
+    },
+    error(msg, attrs, err) {
+      console.error(msg, attrs, err);
+      file.error(msg, { attrs, err });
     },
   };
 }

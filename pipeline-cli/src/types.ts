@@ -7,8 +7,11 @@
  *  - MCP tool wrappers (Phase 3) — re-export the step signatures as MCP tools
  *
  * Keep this file dependency-free so it can be imported anywhere without
- * pulling in node-only or test-only modules.
+ * pulling in node-only or test-only modules. The one exception is the shared log that
+ * `DEFAULT_LOGGER` writes to.
  */
+
+import { createFileLog } from '@ai-sdlc/reference/log';
 
 // ── Pipeline orchestration shapes ────────────────────────────────────
 
@@ -945,9 +948,24 @@ export interface PipelineLogger {
   progress(stage: string, status: string): void;
 }
 
+const logFile = createFileLog('pipeline-cli');
+
+/** Console output, with a copy of each line in the shared log file (RFC-0071). */
 export const DEFAULT_LOGGER: PipelineLogger = {
-  info: (m) => console.log(m),
-  warn: (m) => console.warn(m),
-  error: (m) => console.error(m),
-  progress: (stage, status) => console.log(`[ai-sdlc-progress] ${stage}: ${status}`),
+  info: (m) => {
+    console.log(m);
+    logFile.info(m);
+  },
+  warn: (m) => {
+    console.warn(m);
+    logFile.warn(m);
+  },
+  error: (m) => {
+    console.error(m);
+    logFile.error(m);
+  },
+  progress: (stage, status) => {
+    console.log(`[ai-sdlc-progress] ${stage}: ${status}`);
+    logFile.info(status, { attrs: { stage } });
+  },
 };

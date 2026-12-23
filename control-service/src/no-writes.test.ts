@@ -45,7 +45,14 @@ describe('the service process changes no file under the project (AC8)', () => {
         '--token-file',
         fx.tokenFile,
       ],
-      { env: { PATH: process.env.PATH, HOME: fx.home }, stdio: ['ignore', 'pipe', 'inherit'] },
+      {
+        env: {
+          PATH: process.env.PATH,
+          HOME: fx.home,
+          AI_SDLC_LOG_DIR: process.env.AI_SDLC_LOG_DIR,
+        },
+        stdio: ['ignore', 'pipe', 'inherit'],
+      },
     );
     const exited = new Promise<number | null>((resolve) => child.once('exit', (c) => resolve(c)));
     const first = await new Promise<string>((resolve, reject) => {

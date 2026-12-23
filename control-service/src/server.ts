@@ -32,6 +32,7 @@ import {
   type EventSource,
 } from '@ai-sdlc/control-contract';
 import { StoreReadUnsupportedError } from '@ai-sdlc/pipeline-cli/knowledge';
+import { createFileLog, type FileLog } from '@ai-sdlc/reference/log';
 import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
 import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
@@ -81,6 +82,8 @@ export interface ControlServiceOptions {
   terminal?: TerminalOptions;
   /** Replaces the window or the log of the research notice (tests). */
   researchNotify?: ResearchNotifierOptions;
+  /** Replaces the shared log file (tests). */
+  log?: FileLog;
 }
 
 export interface ServedProject {
@@ -142,6 +145,8 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   let boundPort = 0;
   let closing = false;
+  // The service serves several projects, so a record names one only when it is about one.
+  const log = opts.log ?? createFileLog('control-service', { projectRoot: null });
 
   const served = new Map<string, Served>();
   const terminals = createTerminals(opts.terminal);
@@ -265,6 +270,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const http: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     // No route serves anything: a request that passes the gate is told to use the WebSocket.
     const refusal = authorize(req, boundPort, token);
+    if (refusal) log.warn('connection refused', { attrs: { status: refusal.status } });
     res.writeHead(refusal?.status ?? 426, { 'Content-Length': 0, Connection: 'close' }).end();
   });
   const wss = new WebSocketServer({
@@ -276,6 +282,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   http.on('upgrade', (req, socket, head) => {
     const refusal = authorize(req, boundPort, token);
     if (refusal) {
+      log.warn('connection refused', { attrs: { status: refusal.status } });
       refuse(socket, refusal.status, refusal.text);
       return;
     }
@@ -297,7 +304,14 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   }
 
   /** The answer to a call that threw, naming the cause when a client words it itself. */
-  function failCall(ws: WebSocket, id: string | number, err: unknown): void {
+  function failCall(
+    ws: WebSocket,
+    id: string | number,
+    err: unknown,
+    call: string,
+    projectRoot?: string,
+  ): void {
+    log.error('request failed', { attrs: { call }, err, projectRoot });
     fail(
       ws,
       id,
@@ -330,10 +344,17 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   }
 
   wss.on('connection', (ws) => {
+    log.info('client connected', { attrs: { count: wss.clients.size } });
     // An oversized or malformed frame closes the socket (ws sends the close code); nothing else.
-    ws.on('error', () => ws.terminate());
+    ws.on('error', (err) => {
+      log.warn('connection error', { err });
+      ws.terminate();
+    });
     // Closing the connection ends its terminals; the tmux sessions keep running.
-    ws.on('close', () => terminals.release(ws));
+    ws.on('close', (code) => {
+      log.info('client disconnected', { attrs: { code } });
+      terminals.release(ws);
+    });
     ws.on('message', (data, isBinary) => {
       if (isBinary) return fail(ws, null, 'bad-request', 'binary frames are not accepted');
       let raw: unknown;
@@ -352,6 +373,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       }
       sync();
       let result: unknown;
+      let projectRoot: string | undefined;
       try {
         if (call === 'projects.list') {
           result = { projects: listed() };
@@ -381,6 +403,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         } else {
           const target = projectFor(project);
           if ('code' in target) return fail(ws, id, target.code, target.message);
+          projectRoot = target.root;
           if ((terminalCallNames as readonly string[]).includes(call)) {
             const sink = {
               send: (f: TerminalFrame) => {
@@ -413,8 +436,9 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
           }
         }
       } catch (err) {
-        return failCall(ws, id, err);
+        return failCall(ws, id, err, call, projectRoot);
       }
+      log.debug('request', { attrs: { call }, projectRoot });
       Promise.resolve(result).then(
         (value) => {
           if (!calls[call].response.safeParse(value).success) {
@@ -426,7 +450,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
           }
           if (ws.readyState === ws.OPEN) ws.send(text);
         },
-        (err: unknown) => failCall(ws, id, err),
+        (err: unknown) => failCall(ws, id, err, call, projectRoot),
       );
     });
   });
@@ -470,6 +494,11 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   }, SERVICE_HEARTBEAT_MS);
   heartbeat.unref();
 
+  log.info('service started', {
+    attrs: { port: address.port },
+    projectRoot: opts.projectRoot,
+  });
+
   return {
     address: { address: address.address, port: address.port },
     token,
@@ -488,6 +517,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     close: async () => {
       closing = true;
       clearInterval(heartbeat);
+      log.info('service stopping', { projectRoot: opts.projectRoot });
       removeServiceState(stateFile);
       researchNotifier.flush();
       for (const p of served.values()) p.watcher?.close();

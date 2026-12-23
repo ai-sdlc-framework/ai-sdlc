@@ -14,6 +14,14 @@
  * Only repository-location variables are removed. GIT_AUTHOR_*, GIT_EDITOR,
  * GIT_CONFIG_* and friends are left alone because tests rely on them.
  */
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// AISDLC-1691: tests never write to the operator's log folder (~/.ai-sdlc/logs). Spawned bins
+// inherit the temporary folder. Loaded by every vitest worker and `node --test` gate.
+process.env.AI_SDLC_LOG_DIR = join(tmpdir(), 'ai-sdlc-test-logs');
+delete process.env.AI_SDLC_LOG_LEVEL;
+
 for (const k of [
   'GIT_DIR',
   'GIT_WORK_TREE',

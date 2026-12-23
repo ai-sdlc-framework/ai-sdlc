@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createFileLog } from '@ai-sdlc/reference/log';
 import { parseArgs } from './args.js';
 import { watchForOrphaning } from './orphan.js';
 import { startControlService } from './server.js';
@@ -10,6 +11,10 @@ if ('error' in args) {
   process.stderr.write(`${args.error}\n`);
   process.exit(2);
 }
+
+// A crash leaves a record on disk; the monitor does not change how the process dies.
+const log = createFileLog('control-service', { projectRoot: null });
+process.on('uncaughtExceptionMonitor', (err) => log.error('service crashed', { err }));
 
 const service = await startControlService({
   projectRoot: args.project,

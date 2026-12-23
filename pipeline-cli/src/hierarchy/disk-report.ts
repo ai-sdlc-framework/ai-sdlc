@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { LOG_LIMITS, resolveLogDir } from '@ai-sdlc/reference/log';
 import { now as clockNow } from '../clock.js';
 import { WORKTREE_SWEEP_DEFAULTS } from '../steps/00-worktree-disposition.js';
 
@@ -37,6 +38,7 @@ export const DISK_LIMITS = {
   worktreeBytes: 10 * GIB,
   worktreeAgeDays: 14,
   logBytes: 500 * MIB,
+  sharedLogBytes: LOG_LIMITS.maxDirBytes,
   boardBackupBytes: 2 * GIB,
   pipelineBuildBytes: 1 * GIB,
   usageBytes: 1 * GIB,
@@ -291,6 +293,9 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
   add('pipelineBuildBytes', 'board', 'pipeline builds', builds, measured(builds), 'bytes');
   const usage = join(opts.home, '.ai-sdlc', 'usage');
   add('usageBytes', 'machine', 'usage ledger', usage, measured(usage), 'bytes');
+
+  const sharedLogs = resolveLogDir(process.env, opts.home) ?? join(opts.home, '.ai-sdlc', 'logs');
+  add('sharedLogBytes', 'machine', 'shared log folder', sharedLogs, measured(sharedLogs), 'bytes');
 
   const installed = installedVersions(opts.home);
   const newest = [...installed].sort(compareVersions).pop();

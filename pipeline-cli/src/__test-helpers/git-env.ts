@@ -39,6 +39,8 @@ export function makeGitEnv(): NodeJS.ProcessEnv {
     ...(process.env['TMPDIR'] ? { TMPDIR: process.env['TMPDIR'] } : {}),
     ...(process.env['TEMP'] ? { TEMP: process.env['TEMP'] } : {}),
     ...(process.env['TMP'] ? { TMP: process.env['TMP'] } : {}),
+    // A spawned bin logs to the test folder, never to the real home (AISDLC-1691).
+    ...(process.env['AI_SDLC_LOG_DIR'] ? { AI_SDLC_LOG_DIR: process.env['AI_SDLC_LOG_DIR'] } : {}),
     // Locale — prevent non-ASCII error strings in git output.
     LANG: process.env['LANG'] ?? 'en_US.UTF-8',
     LC_ALL: 'C',

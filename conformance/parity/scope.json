@@ -32,6 +32,10 @@
       "class": "typescript-only",
       "reason": "Reference-only judgment engine used by the pipeline; no SDK carries it."
     },
+    "log": {
+      "class": "typescript-only",
+      "reason": "The shared log file of the reference runtime's own processes; no SDK carries it."
+    },
     "metrics": {
       "class": "shared",
       "reason": "Exported by sdk-typescript, packaged in sdk-python, directory in sdk-go."
