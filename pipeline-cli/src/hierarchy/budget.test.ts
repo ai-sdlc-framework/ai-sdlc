@@ -13,6 +13,7 @@ import {
   paceOf,
   readUsage,
   recordUsage,
+  resolveLineFloor,
   resolveMargins,
   sameWindow,
   runBudgetPacer,
@@ -319,6 +320,75 @@ describe('reset-time jitter (AISDLC-1166)', () => {
     expect(pace?.line).toBeLessThan(16.5);
     expect(pace && pace.ahead < 0).toBe(true);
     expect(pacerAllowance(budgetStatus(dir, now))).toBe(Number.POSITIVE_INFINITY);
+  });
+});
+
+describe('seven-day line floor (AISDLC-1633, DEC-0520)', () => {
+  const RESET = '2026-12-22T19:00:00Z'; // the window opened 2026-12-15T19:00Z
+  const EARLY = Date.parse('2026-12-15T21:41:00Z');
+  const DAY3 = Date.parse('2026-12-18T19:00:00Z'); // linear line 42.86
+  const at = async (now: number, weekly: number) => {
+    clock = now;
+    return runBudgetPacer(dir, {
+      ...deps(),
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          seven_day: { utilization: weekly, resets_at: RESET },
+          five_hour: { utilization: 0, resets_at: new Date(now + 3600_000).toISOString() },
+        }),
+      }),
+    });
+  };
+  const config = (budget: Record<string, unknown>): void =>
+    writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ budget }));
+
+  it('does not hold at 4 percent in the first hours after the weekly reset', async () => {
+    expect((await at(EARLY, 4)).set).toBeUndefined();
+    expect(readHold(dir)).toBeNull();
+    const b = budgetStatus(dir, EARLY)!;
+    expect(b.sevenDay?.line).toBe(10);
+    expect(pacerAllowance(b)).toBe(Number.POSITIVE_INFINITY);
+    expect(formatBudget(b)).toContain('7d 4% (line 10%, behind 6 points)');
+  });
+
+  it('prints the floored line in the hold reason', async () => {
+    expect((await at(EARLY, 13)).set).toBe(
+      'budget: sevenDay 13% is 3 points above the line 10% (margin 2)',
+    );
+  });
+
+  it('still holds past the early window at 2.4 points above the line', async () => {
+    expect((await at(DAY3, 45.26)).set).toContain('2.4 points above the line 42.9% (margin 2)');
+  });
+
+  it('reads the floor from config and applies it to the seven-day line only', async () => {
+    expect(resolveLineFloor(dir)).toBe(10);
+    config({ lineFloorPercent: 0 });
+    expect(resolveLineFloor(dir)).toBe(0);
+    expect((await at(EARLY, 4)).set).toContain('above the line 1.6%');
+    config({ lineFloorPercent: 25 });
+    const b = budgetStatus(dir, EARLY)!;
+    expect(b.sevenDay?.line).toBe(25);
+    expect(b.fiveHour?.line).toBeCloseTo(80, 5);
+    const early5 = paceOf(
+      'fiveHour',
+      { ...readUsage(dir), sample: { at: 'x', fiveHour: { utilization: 0, resetsAt: RESET } } },
+      10,
+      Date.parse(RESET) - 5 * 3600_000,
+      25,
+    );
+    expect(early5?.line).toBe(0);
+  });
+
+  it('falls back to the default on an invalid value', () => {
+    for (const bad of [-1, 101, '20', null, {}]) {
+      config({ lineFloorPercent: bad });
+      expect(resolveLineFloor(dir)).toBe(10);
+    }
+    writeFileSync(path.join(dir, 'config.json'), '{nope');
+    expect(resolveLineFloor(dir)).toBe(10);
   });
 });
 
