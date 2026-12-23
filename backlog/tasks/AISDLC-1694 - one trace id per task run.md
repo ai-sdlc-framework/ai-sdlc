@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1694
 title: "feat: one trace id per task run in logs, timings and board events"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - observability
