@@ -133,7 +133,7 @@
       "claim": "A priority floor is configurable, default none, and skips lower-priority claims under projected exhaustion.",
       "source": {
         "file": "docs/operations/cli-hierarchy.md",
-        "line": 1536,
+        "line": 1571,
         "quote": "takes `none` (default), `high` or `medium`"
       }
     },
