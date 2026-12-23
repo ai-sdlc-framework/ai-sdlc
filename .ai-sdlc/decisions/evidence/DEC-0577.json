@@ -1,0 +1,386 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0071#OQ-4",
+  "draftSha256": "da1a7d9028ee78798ea41dddef4acf83f60d4beb247b29a31d1581a4c4db0854",
+  "researchedBy": "research subagent (Sonnet 5.6), not the draft author",
+  "researchedAt": "2026-12-23T02:32:58Z",
+  "entries": [
+    {
+      "id": "r1",
+      "claim": "RFC-0024 OQ-9 set the ladder: day 3 TUI highlight, day 7 Slack DM, day 14 email digest, day 21 classify and archive",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+        "line": 403,
+        "quote": "Ladder: day 3 TUI highlight → day 7 Slack DM → day 14 email digest (weekly Sunday) → day 21 classify-via-OQ-3-classifier + archive"
+      }
+    },
+    {
+      "id": "r2",
+      "claim": "RFC-0024 OQ-6: the rate-ceiling notice surfaces via Slack DM and TUI",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+        "line": 391,
+        "quote": "Threshold notification surfaces via Slack DM + TUI"
+      }
+    },
+    {
+      "id": "r3",
+      "claim": "The code writes slack-pending.jsonl",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 949,
+        "quote": "'slack-pending.jsonl',"
+      }
+    },
+    {
+      "id": "r4",
+      "claim": "The code writes email-digest-pending.jsonl",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 913,
+        "quote": "'email-digest-pending.jsonl',"
+      }
+    },
+    {
+      "id": "r5",
+      "claim": "The 7-day step records stale-7d-slack-notified",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 955,
+        "quote": "action: 'stale-7d-slack-notified',"
+      }
+    },
+    {
+      "id": "r6",
+      "claim": "The 14-day step records stale-14d-email-notified",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 919,
+        "quote": "action: 'stale-14d-email-notified',"
+      }
+    },
+    {
+      "id": "r7",
+      "claim": "The 3-day step records stale-3d-tui-notified",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 986,
+        "quote": "action: 'stale-3d-tui-notified',"
+      }
+    },
+    {
+      "id": "r9",
+      "claim": "The 3-day step writes only the history entry; nothing reads it or sends anything",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "/usr/bin/grep -rnIE 'sendDecisionNotifications\\(|stale-3d-tui' . --exclude-dir={node_modules,.git,dist,.worktrees,target,coverage} --exclude='*.test.ts' --exclude='*.json' --exclude='*.md'",
+        "output": "stale-3d-tui only at capture-lifecycle.ts:830, :982, :986 (and its build copy); other hits are session records and transcripts",
+        "ranAt": "2026-12-23T02:32:29Z"
+      }
+    },
+    {
+      "id": "n1",
+      "claim": "The product sends nothing; the ladder's actions show only in the tick's own output",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/capture-lifecycle.ts",
+        "line": 120,
+        "quote": "action(s) fired:"
+      }
+    },
+    {
+      "id": "r8",
+      "claim": "The terminal view the 3-day step was meant for has been removed",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/concepts/operator-tui.md",
+        "line": 6,
+        "quote": "was retired on 2026-10-13 and removed in AISDLC-1569"
+      }
+    },
+    {
+      "id": "r10",
+      "claim": "Rate-ceiling notices are also written to slack-pending.jsonl",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 1091,
+        "quote": "const filePath = join(dir, 'slack-pending.jsonl');"
+      }
+    },
+    {
+      "id": "r12",
+      "claim": "The module header says external operator-wired cron jobs consume the two files",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 19,
+        "quote": "External cron jobs (operator-wired `curl`) consume these files"
+      }
+    },
+    {
+      "id": "r11",
+      "claim": "No other non-test source file names either file",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "/usr/bin/grep -rlIE 'slack-pending|email-digest-pending' . --exclude-dir={node_modules,.git,dist,.worktrees,target,coverage} (includes gitignored files)",
+        "output": "Source: pipeline-cli/src/capture/capture-lifecycle.ts, its test, and a build copy of both under .ai-sdlc/pipeline-builds/; other hits are only drafts, ledgers, session records, transcripts and planner memory",
+        "ranAt": "2026-12-23T02:32:29Z"
+      }
+    },
+    {
+      "id": "r15",
+      "claim": "The user crontab and launch agents on this machine name neither file",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "crontab -l; grep -rlE 'slack-pending|email-digest' ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons /etc/crontab /etc/periodic; inspected ProgramArguments of every user plist",
+        "output": "crontab: no crontab for dominique; grep: (no matches); no plist runs a capture or slack sender",
+        "ranAt": "2026-12-23T02:32:29Z"
+      }
+    },
+    {
+      "id": "n2",
+      "claim": "No sender for these files is wired in this repository",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "/usr/bin/grep -rnIE '_capture-notifications|capture-lifecycle[^ ]* tick' .github scripts ai-sdlc-plugin/hooks dogfood/src .ai-sdlc/*.yaml",
+        "output": "(no matches)",
+        "ranAt": "2026-12-23T02:32:29Z"
+      }
+    },
+    {
+      "id": "r19",
+      "claim": "docs/api-reference/capture.md says the tick never runs on its own",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/api-reference/capture.md",
+        "line": 69,
+        "quote": "The tick therefore never runs on its own."
+      }
+    },
+    {
+      "id": "n3",
+      "claim": "pipeline-cli is configured for public npm publication",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 198,
+        "quote": "\"publishConfig\": {"
+      }
+    },
+    {
+      "id": "n4",
+      "claim": "The release workflow publishes every workspace package",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/release.yml",
+        "line": 124,
+        "quote": "pnpm -r publish --no-git-checks --provenance"
+      }
+    },
+    {
+      "id": "r17",
+      "claim": "The 21-day archive is reversible",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 323,
+        "quote": "This is the §15.1 reversibility mechanism for auto-archive."
+      }
+    },
+    {
+      "id": "n5",
+      "claim": "Each notification is written once per finding, so the deprecation line appears only when a file is written during the deprecation release",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 839,
+        "quote": "Each notification fires exactly once (guarded by the audit trail)."
+      }
+    },
+    {
+      "id": "n6",
+      "claim": "tick has two output formats (table and json), so the proposed deprecation line has to appear in both",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/capture-lifecycle.ts",
+        "line": 166,
+        "quote": "choices: ['json', 'table'] as const,"
+      }
+    },
+    {
+      "id": "r21",
+      "claim": "slackDmDays is a config key",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 91,
+        "quote": "slackDmDays: 7,"
+      }
+    },
+    {
+      "id": "r22",
+      "claim": "emailDigestDays is a config key",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/capture/capture-lifecycle.ts",
+        "line": 92,
+        "quote": "emailDigestDays: 14,"
+      }
+    },
+    {
+      "id": "n7",
+      "claim": "The capture config template carries the keys",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/templates/capture-config.yaml",
+        "line": 37,
+        "quote": "slackDmDays: 7"
+      }
+    },
+    {
+      "id": "n8",
+      "claim": "docs/api-reference/capture.md carries the keys",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "docs/api-reference/capture.md",
+        "line": 102,
+        "quote": "staleNotificationLadder.emailDigestDays"
+      }
+    },
+    {
+      "id": "r25",
+      "claim": "cli-capture-lifecycle show-config also prints slackDmDays and emailDigestDays",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/capture-lifecycle.ts",
+        "line": 327,
+        "quote": "emailDigestDays:     ${config.staleNotificationLadder.emailDigestDays}d"
+      }
+    },
+    {
+      "id": "r27",
+      "claim": "RFC-0024 is Implemented and can be amended",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+        "line": 5,
+        "quote": "lifecycle: Implemented"
+      }
+    },
+    {
+      "id": "r16",
+      "claim": "sendDecisionNotifications has no non-test caller",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "/usr/bin/grep -rnIE 'sendDecisionNotifications\\(|stale-3d-tui' . --exclude-dir={node_modules,.git,dist,.worktrees,target,coverage} --exclude='*.test.ts' --exclude='*.json' --exclude='*.md'; grep for the import path, and grep of ../ai-sdlc-enterprise, ../ai-sdlc-io",
+        "output": "Only the definition at pipeline-cli/src/decisions/notification.ts:135 (and its build copy), session records and transcripts; re-exported by decisions/index.ts:34; no sibling-repo hit",
+        "ranAt": "2026-12-23T02:32:29Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/capture/capture-lifecycle.ts exists",
+      "what": "capture lifecycle module",
+      "exists": {
+        "path": "pipeline-cli/src/capture/capture-lifecycle.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/cli/capture-lifecycle.ts exists",
+      "what": "lifecycle CLI that prints the config keys",
+      "exists": {
+        "path": "pipeline-cli/src/cli/capture-lifecycle.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md exists",
+      "what": "RFC-0024",
+      "exists": {
+        "path": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/decisions/notification.ts exists",
+      "what": "decision notifier",
+      "exists": {
+        "path": "pipeline-cli/src/decisions/notification.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": ".ai-sdlc/templates/capture-config.yaml exists",
+      "what": "capture config template (holds the two keys)",
+      "exists": {
+        "path": ".ai-sdlc/templates/capture-config.yaml"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "docs/api-reference/capture.md exists",
+      "what": "capture API reference (documents the keys)",
+      "exists": {
+        "path": "docs/api-reference/capture.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "Few or no adopters read these files",
+      "restsOn": ["r11", "r12", "r15", "n2", "n3"],
+      "falsifiedBy": "An adopter report during the deprecation release. Weak: the repo grep cannot see adopters' senders, and the module header invites them"
+    }
+  ],
+  "draft": "RFC-0071 (local-first observability) OQ-4: what happens to the Slack and email \"pending\" files that nothing in the product sends?\n1. Requirement. RFC-0024 OQ-9 set a ladder for captured findings that nobody triages: a highlight in the terminal view at 3 days, a Slack message at 7, an email digest at 14, and automatic archiving at 21. The purpose is that a person notices.\n2. Problem. The first three steps record in the finding's history that the person was notified, but the product sends nothing and shows it only in the tick's own output. Either deliver them or stop claiming it. The axes are honesty of the history, credentials needed, and adopters who may have wired their own sender.\n3. Evidence. pipeline-cli/src/capture/capture-lifecycle.ts writes slack-pending.jsonl and email-digest-pending.jsonl, and its header says external cron jobs wired by the operator consume them. It also writes capture rate-ceiling notices to slack-pending.jsonl. No other non-test source file names either file, and the user crontab and launch agents on this machine name neither. The 3-day step writes only the history entry stale-3d-tui-notified; the terminal view it was meant for has been removed (docs/concepts/operator-tui.md). docs/api-reference/capture.md says the tick never runs on its own. pipeline-cli is a published package.\n4. Options.\nA. Deprecate, then delete. In the next release, drop the 3-day history entry, and print a deprecation line in the tick's output every time it writes either file. In a later release, delete both writers, their history entries and the rate-ceiling notice to the same file. Keep the 21-day archive, which is reversible. Amend RFC-0024 OQ-6 and OQ-9 to match.\nB. Wire a sender: needs a Slack webhook and an email account, which are credentials and so the operator's to grant.\nC. Keep the files and rename the history entries to say \"queued\": honest, but the product keeps a delivery path it never completes.\nD. Delete everything now: the least code, but an adopter with their own sender loses it without notice.\nReject all of these if an adopter reports a working sender during the deprecation release; C would then be the answer.\n5. Recommendation: A. The strongest case against it is that the files are a documented hand-over point, not an accident, so C respects the design better. It survives because no sender has been wired in this repository, and the deprecation line gives a real user a chance to say so before anything is deleted. The line does not depend on configuration: it appears in both output formats whenever a file is written during that release.\nTrace: capture-lifecycle.ts (exists); the keys slackDmDays and emailDigestDays (exist) also appear in the capture config template, cli-capture-lifecycle show-config and docs/api-reference/capture.md, and go with the writers; RFC-0024 (exists, amended in RFC-0071 phase 5). sendDecisionNotifications (pipeline-cli/src/decisions/notification.ts) has no non-test caller either; phase 5 decides separately whether it is wired or deleted. Silent failure: an adopter's scheduled job throws the tick's output away and never sees the line; the release note is the second signal.\n6. Domain review. None owns this area. Assumption: few or no adopters read these files. It rests on no other source file in the repository naming them, and is falsified by an adopter report during the deprecation release.\n"
+}
