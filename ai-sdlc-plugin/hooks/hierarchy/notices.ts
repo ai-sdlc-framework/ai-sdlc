@@ -1,0 +1,258 @@
+// AISDLC-1682 (DEC-0523 `coalesce`): a session holds a limited number of undelivered peer messages and drops the
+// rest, and an accepted message cannot be edited. So while the last notice to a recipient has no receipt, later
+// notices are kept on the board (`handoff/notices.json`) and folded into one message before the next send.
+// Commands (`enqueue`, `rotate`, `reenter`) are not notices and never come here.
+import { ran, resolveBoardDir, safe, writeBoardFile } from './executor.ts';
+
+type Any = any;
+
+/** With no receipt for this long, the outstanding and held notices are sent again. */
+export const NOTICE_RESEND_MS = 60 * 60_000;
+export const NOTICES_FILE = 'handoff/notices.json';
+
+export interface NoticeItem {
+  text: string;
+  /** Ids of the message requests this line settles; each gets its `.delivered` marker once it is sent. */
+  requestIds?: string[];
+}
+
+export interface NoticeBox {
+  /** The last message the host accepted, until its receipt is seen. */
+  inflight?: {
+    at: string;
+    /** `pid:startedAt` of the recipient at send time; a different one means the session was replaced. */
+    incarnation: string;
+    /** `at` of the receipt that existed at send time, which therefore does not answer this send. */
+    prior: string;
+    items: NoticeItem[];
+  };
+  pending: NoticeItem[];
+}
+
+interface Board {
+  boxes: Record<string, NoticeBox>;
+  receipts: Record<string, { at?: unknown; from?: unknown }>;
+  incarnations: Record<string, string>;
+}
+
+export interface NoticePorts {
+  runProcess: (a: { command: string; args: string[] }) => Promise<Any>;
+  send: (a: { to: string; text: string }) => Promise<Any>;
+}
+
+export interface NoticeState {
+  boardDir?: string;
+  projectDir?: string;
+  sessionName?: string;
+  /** Ids of message requests already sent. */
+  messageSent?: Record<string, true>;
+  /** Serialises the read-change-write of the notices file between the tick and received messages. */
+  noticeChain?: Promise<unknown>;
+}
+
+/** Records one send, so `cli-hierarchy status` can set it beside the receipt. */
+export type RecordSend = (to: string, text: string, ok: boolean) => Promise<void>;
+
+/** `held` and `refused` items stay on the board for a later send. */
+export type NoticeOutcome = 'sent' | 'held' | 'refused';
+
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/**
+ * Prints `{boxes, receipts, incarnations}` for the board in argv[1]: the notices file, the receipt of every
+ * recipient named in it or in argv[2], and the roster's `pid:startedAt` per session name.
+ */
+export const NOTICE_READ_SCRIPT =
+  "const fs=require('fs'),p=require('path');const b=process.argv[1];const j=f=>{try{return JSON.parse(fs.readFileSync(p.join(b,f),'utf8'))}catch(e){}};const boxes=j('handoff/notices.json')||{};const receipts={},incarnations={};for(const n of [...Object.keys(boxes),process.argv[2]]){if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n||''))continue;const r=j('handoff/receipt-'+n+'.json');if(r)receipts[n]=r}for(const s of (j('hierarchy.json')||{}).sessions||[])if(s&&s.name&&(s.status==='running'||!incarnations[s.name]))incarnations[s.name]=s.pid+':'+s.startedAt;process.stdout.write(JSON.stringify({boxes,receipts,incarnations}))";
+
+async function readBoard(
+  p: NoticePorts,
+  state: NoticeState,
+  to: string,
+): Promise<Board | undefined> {
+  const board = await resolveBoardDir(p.runProcess, state.boardDir, state.projectDir);
+  if (!board) return undefined;
+  const r = await safe(() =>
+    p.runProcess({ command: 'node', args: ['-e', NOTICE_READ_SCRIPT, board, to] }),
+  );
+  try {
+    const v = JSON.parse(String(((r.value ?? {}) as Any).stdout ?? '')) as Board;
+    return v?.boxes && v.receipts && v.incarnations ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeBoxes(p: NoticePorts, state: NoticeState, boxes: Board['boxes']): Promise<boolean> {
+  return writeBoardFile(p.runProcess, state, NOTICES_FILE, JSON.stringify(boxes));
+}
+
+function locked<T>(state: NoticeState, fn: () => Promise<T>): Promise<T> {
+  const run = (state.noticeChain ?? Promise.resolve()).then(fn);
+  state.noticeChain = run.catch(() => undefined);
+  return run;
+}
+
+const WATCHDOG = /^\[watchdog-report [^\]]+\] row (\S+) .*?: item ([^,;]+), \d+s old/;
+
+/** Two notices with the same key are the same fact or an older value of the same state. */
+export function noticeKey(text: string): string {
+  const w = WATCHDOG.exec(text);
+  if (w) return `watchdog:${w[1]}/${w[2]}`;
+  return text.startsWith('blockers changed:') ? 'blockers' : text;
+}
+
+/** Keep the newest line of each key, carrying over the request ids of the lines it replaces. */
+export function foldNotices(items: NoticeItem[]): NoticeItem[] {
+  const out = new Map<string, NoticeItem>();
+  for (const item of items) {
+    const key = noticeKey(item.text);
+    const ids = [...new Set([...(out.get(key)?.requestIds ?? []), ...(item.requestIds ?? [])])];
+    out.delete(key);
+    out.set(key, { text: item.text, ...(ids.length ? { requestIds: ids } : {}) });
+  }
+  return [...out.values()];
+}
+
+/** One line; watchdog reports first, so the message still starts with their marker. */
+export function foldedLine(items: NoticeItem[]): string {
+  const rank = (i: NoticeItem) => (i.text.startsWith('[watchdog-report ') ? 0 : 1);
+  return [...items]
+    .sort((a, b) => rank(a) - rank(b))
+    .map((i) => i.text.replace(/\s*[\r\n]+\s*/g, '; ').trim())
+    .join(' | ');
+}
+
+/** Send one message and, once the host accepts it, mark every message request in it delivered. */
+async function sendNow(
+  p: NoticePorts,
+  state: NoticeState,
+  record: RecordSend,
+  to: string,
+  text: string,
+  items: NoticeItem[],
+): Promise<boolean> {
+  const ok = ran(await safe(() => p.send({ to, text })));
+  await record(to, text, ok);
+  if (!ok) return false;
+  for (const id of items.flatMap((i) => i.requestIds ?? [])) {
+    (state.messageSent ??= {})[id] = true;
+    await writeBoardFile(p.runProcess, state, `message-requests/${id}.delivered`, '');
+  }
+  return true;
+}
+
+function answered(
+  box: NoticeBox,
+  receipt: Board['receipts'][string] | undefined,
+  me: string,
+): boolean {
+  const inflight = box.inflight;
+  if (!inflight || typeof receipt?.at !== 'string' || typeof receipt.from !== 'string')
+    return false;
+  if (receipt.at === inflight.prior || Date.parse(receipt.at) < Date.parse(inflight.at))
+    return false;
+  return receipt.from === me || receipt.from.endsWith(`-${me}`);
+}
+
+/**
+ * Send what `to` is due: nothing while its last message is unreceipted and recent, else every outstanding and
+ * held notice as one message. `asIs` is the text to use when the box holds only that new notice.
+ */
+async function flushBox(
+  p: NoticePorts,
+  state: NoticeState,
+  record: RecordSend,
+  board: Board,
+  to: string,
+  asIs?: string,
+): Promise<NoticeOutcome> {
+  const box = board.boxes[to]!;
+  const receipt = board.receipts[to];
+  const incarnation = board.incarnations[to] ?? '';
+  if (answered(box, receipt, state.sessionName ?? 'operator-dispatch')) delete box.inflight;
+  const out = box.inflight;
+  if (out) {
+    const replaced = !!out.incarnation && !!incarnation && out.incarnation !== incarnation;
+    if (!replaced && Date.now() - Date.parse(out.at) < NOTICE_RESEND_MS) return 'held';
+  }
+  const items = foldNotices([...(out?.items ?? []), ...box.pending]);
+  if (items.length === 0) {
+    delete board.boxes[to];
+    return 'held';
+  }
+  const at = new Date().toISOString();
+  const only = items.length === 1 && items[0]!.text === asIs;
+  const ok = await sendNow(p, state, record, to, only ? asIs! : foldedLine(items), items);
+  delete box.inflight;
+  box.pending = ok ? [] : items;
+  if (ok) {
+    const prior = typeof receipt?.at === 'string' ? receipt.at : '';
+    box.inflight = { at, incarnation, prior, items };
+  }
+  return ok ? 'sent' : 'refused';
+}
+
+/**
+ * Hand `item` to `to`: sent at once when nothing is outstanding, else kept on the board. Without a readable
+ * board it is sent at once, so a notice is never held where it could be lost.
+ */
+export async function postNotice(
+  p: NoticePorts,
+  state: NoticeState,
+  record: RecordSend,
+  to: string,
+  item: NoticeItem,
+): Promise<NoticeOutcome> {
+  return locked(state, async () => {
+    const board = SAFE_NAME.test(to) ? await readBoard(p, state, to) : undefined;
+    if (!board) {
+      return (await sendNow(p, state, record, to, item.text, [item])) ? 'sent' : 'refused';
+    }
+    const box = (board.boxes[to] ??= { pending: [] });
+    const known = [...(box.inflight?.items ?? []), ...box.pending].flatMap(
+      (i) => i.requestIds ?? [],
+    );
+    // A held request is reported by every tick until it is sent; it is kept once.
+    if (!item.requestIds?.some((id) => known.includes(id))) {
+      box.pending = foldNotices([...box.pending, item]);
+    }
+    // Written before the send, so a reload during it loses nothing.
+    await writeBoxes(p, state, board.boxes);
+    const outcome = await flushBox(p, state, record, board, to, item.text);
+    if (outcome !== 'held') await writeBoxes(p, state, board.boxes);
+    return outcome;
+  });
+}
+
+/** Once per tick: send the kept notices of every recipient whose last message was receipted or is overdue. */
+export async function flushNotices(
+  p: NoticePorts,
+  state: NoticeState,
+  record: RecordSend,
+): Promise<void> {
+  await locked(state, async () => {
+    const board = await readBoard(p, state, '');
+    if (!board) return;
+    const before = JSON.stringify(board.boxes);
+    for (const to of Object.keys(board.boxes)) {
+      if (SAFE_NAME.test(to)) await flushBox(p, state, record, board, to);
+    }
+    if (JSON.stringify(board.boxes) !== before) await writeBoxes(p, state, board.boxes);
+  });
+}
+
+/** A blockers list that emptied: a kept, not yet sent list is out of date and is dropped. */
+export async function dropHeldBlockers(p: NoticePorts, state: NoticeState): Promise<void> {
+  await locked(state, async () => {
+    const board = await readBoard(p, state, '');
+    if (!board) return;
+    let changed = false;
+    for (const box of Object.values(board.boxes)) {
+      const kept = box.pending.filter((i) => noticeKey(i.text) !== 'blockers');
+      changed ||= kept.length !== box.pending.length;
+      box.pending = kept;
+    }
+    if (changed) await writeBoxes(p, state, board.boxes);
+  });
+}
