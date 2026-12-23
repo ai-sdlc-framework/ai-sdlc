@@ -164,7 +164,9 @@ describe('lazy CLI entries', () => {
 
     it(`cli-${name} loads no heavy package before a subcommand runs`, () => {
       const packages = packagesLoadedBy(entry);
-      expect(packages.filter((p) => p !== 'yargs' && p !== 'yargs/helpers')).toEqual([]);
+      // `@ai-sdlc/reference/log` imports node builtins only (the shared log, AISDLC-1691).
+      const light = ['yargs', 'yargs/helpers', '@ai-sdlc/reference/log'];
+      expect(packages.filter((p) => !light.includes(p))).toEqual([]);
     });
   }
 });

@@ -207,8 +207,16 @@ healthCheck:
 |---|---|---|
 | `AI_SDLC_MODEL` | Default LLM model for agent operations | `claude-sonnet-4-5-20250929` |
 | `AI_SDLC_LOG_LEVEL` | Logging level (debug, info, warn, error) | `info` |
+| `AI_SDLC_LOG_DIR` | Folder of the shared log files; `off` writes none | `~/.ai-sdlc/logs` |
 | `GITHUB_TOKEN` | GitHub API token for adapters | (required for GitHub adapters) |
 | `LINEAR_API_KEY` | Linear API key for issue tracking | (required for Linear adapter) |
+
+## Log Files
+
+The orchestrator, pipeline-cli and the control service each append to
+`~/.ai-sdlc/logs/<component>-YYYY-MM-DD.jsonl`, one JSON record per line. Files older than 14 days
+are deleted, the oldest files are deleted while the folder is over 500 MB, and one file takes no
+records past 100 MB. The desktop app keeps its own log.
 
 ## Common Test Failures
 

@@ -22,6 +22,7 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { safeLabel } from '@ai-sdlc/reference/log';
 
 export type SpanKind = 'command' | 'gate' | 'wait';
 
@@ -44,6 +45,8 @@ export interface TimingSpan {
   taskId?: string;
 }
 
+export { safeLabel };
+
 export const TIMINGS_FILE_ENV = 'AI_SDLC_TIMINGS_FILE';
 export const SLOW_SPAN_ENV = 'AI_SDLC_SLOW_SPAN_SECONDS';
 export const DEFAULT_SLOW_SPAN_MS = 120_000;
@@ -65,20 +68,7 @@ export const LONG_RUNNING = new Set([
 ]);
 
 const KINDS = new Set<SpanKind>(['command', 'gate', 'wait']);
-/** A label is a short plain phrase: letters, digits, space, `.`, `_`, `:`, `-`. */
-const SAFE_LABEL = /^[A-Za-z0-9][A-Za-z0-9 ._:-]{0,79}$/;
-/** Anything that looks like a credential, or a long opaque run, is never written. */
-const SECRET_LIKE =
-  /(gh[pousr]_|github_pat_|sk-ant-|sk-[A-Za-z0-9]{12}|xox[abprs]-|AKIA[0-9A-Z]{8}|bearer|token|secret|passw|credential|api[-_ ]?key|[A-Za-z0-9_-]{32,})/i;
 const TASK_ID = /^[A-Za-z]+-\d+(\.\d+)*$/;
-
-/** The label when it is safe to store, else undefined. */
-export function safeLabel(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
-  const s = raw.trim();
-  if (!SAFE_LABEL.test(s) || SECRET_LIKE.test(s)) return undefined;
-  return s;
-}
 
 /**
  * A span holding only whitelisted fields with checked values; null when the kind is unknown.

@@ -2,6 +2,8 @@
  * Structured logger with stage timing for the AI-SDLC pipeline.
  */
 
+import { createFileLog } from '@ai-sdlc/reference/log';
+
 export interface Logger {
   /** Mark the start of a named stage. */
   stage(name: string): void;
@@ -15,7 +17,9 @@ export interface Logger {
   summary(): void;
 }
 
+/** Console output, with a copy of each record in the shared log file (RFC-0071). */
 export function createLogger(): Logger {
+  const file = createFileLog('orchestrator');
   const starts = new Map<string, number>();
   const durations = new Map<string, number>();
   const pipelineStart = performance.now();
@@ -24,6 +28,7 @@ export function createLogger(): Logger {
     stage(name: string) {
       starts.set(name, performance.now());
       console.log(`[ai-sdlc] \u25B8 ${name}`);
+      file.info('stage start', { attrs: { stage: name } });
     },
 
     stageEnd(name: string) {
@@ -32,15 +37,18 @@ export function createLogger(): Logger {
         const duration = Math.round(performance.now() - start);
         durations.set(name, duration);
         console.log(`[ai-sdlc] \u2713 ${name} (${duration}ms)`);
+        file.info('stage end', { attrs: { stage: name, durationMs: duration } });
       }
     },
 
     info(msg: string) {
       console.log(`[ai-sdlc] ${msg}`);
+      file.info(msg);
     },
 
     error(msg: string) {
       console.error(`[ai-sdlc] ERROR: ${msg}`);
+      file.error(msg);
     },
 
     summary() {
@@ -50,6 +58,9 @@ export function createLogger(): Logger {
         console.log(`[ai-sdlc]   ${name}: ${ms}ms`);
       }
       console.log(`[ai-sdlc]   total: ${total}ms`);
+      file.info('pipeline summary', {
+        attrs: { stages: Object.fromEntries(durations), totalMs: total },
+      });
     },
   };
 }

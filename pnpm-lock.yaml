@@ -150,6 +150,9 @@ importers:
       '@ai-sdlc/pipeline-cli':
         specifier: workspace:*
         version: link:../pipeline-cli
+      '@ai-sdlc/reference':
+        specifier: workspace:*
+        version: link:../reference
       ws:
         specifier: ^8.23.4
         version: 8.23.4
