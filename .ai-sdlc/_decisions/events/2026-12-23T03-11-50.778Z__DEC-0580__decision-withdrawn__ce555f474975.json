@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-23T03:11:50.778Z","decisionId":"DEC-0580","reason":"Moot: ai-sdlc-planner rotated at 2026-12-23T02:41:42Z, 36 seconds after this opened, with handoff ok and clear ok (cli-hierarchy status). It is now at 77k tokens, under its 150k threshold.","by":"ai-sdlc-planner"}
