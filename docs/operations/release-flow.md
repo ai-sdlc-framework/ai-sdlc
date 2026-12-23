@@ -64,9 +64,10 @@ a collision rate that became visible once the merge queue was dropped (AISDLC-40
 
 `publish-npm` authenticates to npm by trusted publishing (OIDC): the job's
 `id-token: write` permission is the credential, and no npm token is stored.
-`pnpm publish` runs the `npm` on `PATH`, so the job installs a pinned npm that
-supports it (11.5.1 or later, see
-<https://docs.npmjs.com/trusted-publishers>).
+`pnpm publish` shells out to npm, so the job installs a pinned npm that supports
+it (11.5.1 or later, see <https://docs.npmjs.com/trusted-publishers>) and passes
+it with `--npm-path`. Prepending it to `PATH` is not enough: pnpm puts Node's own
+directory, with the bundled npm, ahead of `PATH`.
 
 Every published package needs a trusted publisher on npmjs.com: repository
 `ai-sdlc-framework/ai-sdlc`, workflow file `release.yml`, no environment. Add it

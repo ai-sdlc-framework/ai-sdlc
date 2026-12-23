@@ -44,7 +44,10 @@ describe('release.yml — npm trusted publishing (AISDLC-1542)', () => {
     assert.ok(version, 'npm must be pinned to an exact version');
     const [major, minor, patch] = version.slice(1).map(Number);
     assert.ok(major * 1e6 + minor * 1e3 + patch >= 11_005_001);
-    assert.match(publish.run, /export PATH="\$RUNNER_TEMP\/npm-oidc\/node_modules\/\.bin:\$PATH"/);
+    // pnpm puts Node's bundled npm ahead of PATH, so only --npm-path selects it.
+    assert.match(job.steps[installAt].run, /--prefix "\$RUNNER_TEMP\/npm-oidc"/);
+    assert.match(publish.run, /^NPM_BIN="\$RUNNER_TEMP\/npm-oidc\/node_modules\/\.bin\/npm"$/m);
+    assert.match(publish.run, /pnpm -r publish [^\n]*--npm-path="\$NPM_BIN"/);
   });
 
   it('keeps provenance on for every package', () => {

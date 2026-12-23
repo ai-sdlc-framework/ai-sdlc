@@ -125,15 +125,17 @@ jobs:
       # AISDLC-1542: publish by npm trusted publishing (OIDC); no stored token.
       # Each published package needs a trusted publisher on npmjs.com (this
       # repository, release.yml, no environment). `pnpm publish` shells out to
-      # the `npm` on PATH, and OIDC needs npm >= 11.5.1; Node 22 bundles npm 10.
+      # npm, and OIDC needs npm >= 11.5.1; Node 22 bundles npm 10. pnpm puts
+      # Node's own directory ahead of PATH for that child, so prepending to
+      # PATH has no effect: the pinned binary must be passed with --npm-path.
       # Installed into its own prefix so no other step changes npm version.
       - name: Install an npm client with trusted publishing support
         run: npm install --prefix "$RUNNER_TEMP/npm-oidc" npm@11.21.3 --no-audit --no-fund
       - name: Publish npm packages
         run: |
-          export PATH="$RUNNER_TEMP/npm-oidc/node_modules/.bin:$PATH"
-          echo "[release] publishing with npm $(npm --version)"
-          pnpm -r publish --no-git-checks --provenance
+          NPM_BIN="$RUNNER_TEMP/npm-oidc/node_modules/.bin/npm"
+          echo "[release] publishing with npm $("$NPM_BIN" --version)"
+          pnpm -r publish --no-git-checks --provenance --npm-path="$NPM_BIN"
         env:
           # Mint npm provenance attestations via the job's id-token: write
           # permission (Sigstore OIDC). publishConfig.provenance:true in each
