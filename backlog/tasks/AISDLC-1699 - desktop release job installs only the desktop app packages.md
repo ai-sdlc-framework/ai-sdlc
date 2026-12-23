@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1699
 title: "fix(ci): desktop release job installs only the desktop app packages"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - bug
