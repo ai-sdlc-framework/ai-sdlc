@@ -1,6 +1,6 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createStubApi } from '../__test-helpers/stub-api.js';
 import { DecisionsView } from './DecisionsView.js';
 
@@ -127,6 +127,13 @@ describe('list and detail splitter', () => {
   });
 
   it('follows a drag, clamped to the measured container', async () => {
+    // jsdom 31 throws for a pointer id that is not active, and jsdom 27 has no method to spy on.
+    const capture = Object.getOwnPropertyDescriptor(Element.prototype, 'setPointerCapture');
+    Element.prototype.setPointerCapture = () => {};
+    onTestFinished(() => {
+      if (capture) Object.defineProperty(Element.prototype, 'setPointerCapture', capture);
+      else Reflect.deleteProperty(Element.prototype, 'setPointerCapture');
+    });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       left: 100,
       width: 1000,
