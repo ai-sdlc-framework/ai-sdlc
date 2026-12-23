@@ -1,0 +1,352 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0071#OQ-6",
+  "draftSha256": "b646bb0140226928002464c81fa5234195fe642fa963d44f4a1897bd5e6a6603",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T02:33:45Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "A task runs in its own worktree under .worktrees/.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/steps/03-setup-worktree.ts",
+        "line": 607,
+        "quote": "mkdirSync(join(opts.workDir, '.worktrees'), { recursive: true });"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The control service job runs with the home directory as its working directory and is one per machine, serving every registered project.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 408,
+        "quote": "(the user's home directory) and never uses it to find a project."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "One control service serves several projects.",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 129,
+        "quote": "* Starts the service for the projects it is given: `projectRoot` and every root of the registry. It"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC-0063 OQ-4: each checkout computes the KPI numbers from GitHub and nothing else is stored shared.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0063-flow-kpis-and-agent-accountability.md",
+        "line": 275,
+        "quote": "**Resolution (2026-12-07, full rubric, operator):** **(a) Each checkout computes from"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "RFC-0063 breach episodes are shared decision records.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0063-flow-kpis-and-agent-accountability.md",
+        "line": 276,
+        "quote": "GitHub; episodes are shared decision records.** Nothing else is stored shared; the numbers"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "RFC-0063 targets are shared, stored in committed config.",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0063-flow-kpis-and-agent-accountability.md",
+        "line": 45,
+        "quote": "committed config; (3) an owner per KPI, a role that must answer for a breach; (4) a breach"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The computed KPI readings are written to the board directory of the checkout.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 15,
+        "quote": "and writes `<board>/kpi-flow.json`."
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Command timings go to one per-machine file by default.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/telemetry/timings.ts",
+        "line": 118,
+        "quote": "return path.join(os.homedir(), '.ai-sdlc', 'timings.jsonl');"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "A timing span carries an optional taskId (set when a task env var is set); the TimingSpan interface has no project or repository field.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/telemetry/timings.ts",
+        "line": 44,
+        "quote": "taskId?: string;"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Only whitelisted fields are written, so no project field can reach the file.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/telemetry/timings.ts",
+        "line": 84,
+        "quote": "* A span holding only whitelisted fields with checked values; null when the kind is unknown."
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "repoIdFor in pipeline-cli/src/usage/repo-id.ts derives a repository identity (origin URL plus root commit).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/usage/repo-id.ts",
+        "line": 125,
+        "quote": "export function repoIdFor(root: string, run: GitRunner = runGit): string | undefined {"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "A repository with no commits (or a failing git) has no identity.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/usage/repo-id.ts",
+        "line": 122,
+        "quote": "* directory and cached on success. `undefined` when `root` has no commits or git"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The identity is built from remote.origin.url and the root commit, neither of which differs between a repository's worktrees.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/usage/repo-id.ts",
+        "line": 138,
+        "quote": "id = `${url}#${roots[0]}`;"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Run from the main checkout and from four worktrees, repoIdFor returns one identical value.",
+      "status": "checked",
+      "source": {
+        "command": "node -e \"import(process.cwd()+'/pipeline-cli/dist/usage/repo-id.js').then(m=>{for(const d of ['','/.worktrees/aisdlc-1542','/.worktrees/aisdlc-1685','/.worktrees/file-dec-answers','/.ai-sdlc/pipeline-builds/d63ca322527f3769e2f28b6c55623ad330d8f335'])console.log(d||'(main)',m.repoIdFor(process.cwd()+d))})\"",
+        "output": "(main) github.com/ai-sdlc-framework/ai-sdlc#a2c549fd07202dc587875d170a44c36cc5132abb\n/.worktrees/aisdlc-1542 github.com/ai-sdlc-framework/ai-sdlc#a2c549fd07202dc587875d170a44c36cc5132abb\n/.worktrees/aisdlc-1685 github.com/ai-sdlc-framework/ai-sdlc#a2c549fd07202dc587875d170a44c36cc5132abb\n/.worktrees/file-dec-answers github.com/ai-sdlc-framework/ai-sdlc#a2c549fd07202dc587875d170a44c36cc5132abb\n/.ai-sdlc/pipeline-builds/d63ca322527f3769e2f28b6c55623ad330d8f335 github.com/ai-sdlc-framework/ai-sdlc#a2c549fd07202dc587875d170a44c36cc5132abb",
+        "ranAt": "2026-12-23T02:26:06Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "repoIdFor in memory-dream/backup.ts hashes the folder path, so it differs between a worktree and the main checkout.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/memory-dream/backup.ts",
+        "line": 22,
+        "quote": "return `${basename(abs)}-${createHash('sha256').update(abs).digest('hex').slice(0, 8)}`;"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "repoId in dispatch/board-recovery.ts hashes the folder path.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/dispatch/board-recovery.ts",
+        "line": 249,
+        "quote": "const hash = createHash('sha1').update(abs).digest('hex').slice(0, 8);"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "pipeline-cli has no package export for usage/repo-id, so the control service cannot import repoIdFor today without one.",
+      "status": "checked",
+      "source": {
+        "command": "grep -c \"usage/repo-id\" pipeline-cli/package.json; true",
+        "output": "0",
+        "ranAt": "2026-12-23T02:26:06Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "pipeline-cli depends on the reference package, so a module in reference cannot import repoIdFor from pipeline-cli without a cycle.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 213,
+        "quote": "\"@ai-sdlc/reference\": \"workspace:*\","
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "repoIdFor exists.",
+      "status": "checked",
+      "what": "repoIdFor",
+      "exists": {
+        "path": "pipeline-cli/src/usage/repo-id.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The command timings module exists.",
+      "status": "checked",
+      "what": "timings",
+      "exists": {
+        "path": "pipeline-cli/src/telemetry/timings.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The board files cli-logs would read have emitters: gh-calls.jsonl.",
+      "status": "checked",
+      "what": "gh-calls emitter",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/gh-calls.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "board-events.jsonl emitter exists.",
+      "status": "checked",
+      "what": "board events emitter",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/tick-watchdog.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "The KPI file writer exists.",
+      "status": "checked",
+      "what": "KPI flow writer",
+      "exists": {
+        "path": "pipeline-cli/src/kpi/flow.ts"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "The watchdog report writer exists.",
+      "status": "checked",
+      "what": "watchdog",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/watchdog.ts"
+      }
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "claim": "RFC-0063 exists.",
+      "status": "checked",
+      "what": "RFC-0063",
+      "exists": {
+        "path": "spec/rfcs/RFC-0063-flow-kpis-and-agent-accountability.md"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The RFC-0071 draft (not on main) covers one machine only.",
+      "status": "checked",
+      "source": {
+        "command": "grep -n \"covers one machine only\" /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "56:  covers one machine only and does not resolve OQ-8. Its log shape and trace id are what a",
+        "ranAt": "2026-12-23T02:32:55Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "usage/repo-id.ts imports only Node built-ins, so moving it into the reference package pulls in no pipeline-cli import.",
+      "status": "checked",
+      "source": {
+        "command": "grep -nE \"^import|from '|import\\(|require\\(\" pipeline-cli/src/usage/repo-id.ts",
+        "output": "21:import { execFileSync } from 'node:child_process';\n22:import { createHash } from 'node:crypto';",
+        "ranAt": "2026-12-23T02:32:55Z"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "The reference package does not depend on pipeline-cli.",
+      "status": "checked",
+      "source": {
+        "command": "grep -c \"@ai-sdlc/pipeline-cli\" reference/package.json; true",
+        "output": "0",
+        "ranAt": "2026-12-23T02:32:55Z"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "reference/src has nothing named repoIdFor, normalizeRemoteUrl, selectByRepo or gitEnv, so the move has no name clash there.",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnwE \"repoIdFor|normalizeRemoteUrl|selectByRepo|gitEnv\" reference/src | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-23T02:32:55Z"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "A remote that is a local path or file URL is normalized to \"local\", so a clone of a local clone does not share the identifier of a clone from the hosted URL.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/usage/repo-id.ts",
+        "line": 95,
+        "quote": "return 'local';"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "A depth-1 clone has a different root commit from the full checkout, hence a different identifier.",
+      "status": "checked",
+      "source": {
+        "command": "git rev-list --max-parents=0 HEAD; git -C /private/tmp/claude-501/s/542069392599/scratchpad/shallow rev-list --max-parents=0 HEAD",
+        "output": "a2c549fd07202dc587875d170a44c36cc5132abb\n739e7e55136cc7f8f7ef31f14676b38090611be6",
+        "ranAt": "2026-12-23T02:32:55Z"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Merging the logs of two clones of one repository on one machine is acceptable; two full clones of the same remote get the same identifier.",
+      "status": "checked",
+      "restsOn": ["f11", "f13", "f23", "f24"],
+      "falsifiedBy": "someone needing to tell two clones apart"
+    }
+  ],
+  "draft": "RFC-0071 (local-first observability) OQ-6: is the log store per machine or per checkout, and does that change where the flow measurements live?\n1. Requirement. One command must show everything that happened in one task run. A task runs in its own worktree while the dispatch session and the control service run elsewhere, so the records come from several folders.\n2. Problem. Per-checkout logs scatter one run over several places; per-machine logs mix projects together. The axes are finding one run, keeping projects apart, and not reopening RFC-0063.\n3. Evidence. Under RFC-0063 each checkout computes the flow measurements (KPIs) into its own board files, while targets and breach episodes are shared. Command timings are per machine and carry taskId but no project field (pipeline-cli/src/telemetry/timings.ts). repoIdFor in pipeline-cli/src/usage/repo-id.ts already derives an identifier for a repository, and gives the same value in a worktree and in the main checkout. Two other functions, repoIdFor in memory-dream/backup.ts and repoId in dispatch/board-recovery.ts, hash the folder path, so they differ between the two and must not be used here.\n4. Options.\nA. Logs per machine, each record carrying a project field from the existing repository identifier. cli-logs shows the current project unless told otherwise. The KPI and watchdog files stay where they are, and cli-logs reads the current checkout's board files next to the log.\nB. Logs per checkout: projects never mix, but the control service, which serves several projects, has no single checkout to write to.\nC. Move the KPI files to the machine store as well: one place for everything, but it reopens a settled RFC-0063 decision for no stated need.\nReject all of these if several machines had to be read together; RFC-0071 covers one machine only.\n5. Recommendation: A. The strongest case against it is that a record with no project field could show one project's work under another. It survives because a record without the field is shown only when all projects are asked for.\nTrace: repoIdFor in usage/repo-id.ts (exists; phase 2 moves it into the reference package, because the shared log module lives there and reference cannot import from pipeline-cli), the log record's project field (new, specified here: a string, omitted when no repository is known), the board files (exist). Silent failure: a component forgets the field and its records vanish from the default view; cli-logs prints a count of records it left out for that reason.\n6. Domain review. None owns this area. Assumption: merging the logs of two clones of one repository on one machine is acceptable. It rests on repoIdFor giving two full clones of the same remote the same identifier, and is falsified by someone needing to tell two clones apart.\n"
+}
