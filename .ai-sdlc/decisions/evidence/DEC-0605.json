@@ -111,7 +111,7 @@
       "claim": "The planner or operator overrides a budget hold with cli-hierarchy resume --budget.",
       "source": {
         "file": "docs/operations/cli-hierarchy.md",
-        "line": 1538,
+        "line": 1573,
         "quote": "The planner or operator overrides with `cli-hierarchy resume --budget`"
       }
     },
@@ -186,7 +186,7 @@
       "claim": "Budget overrides are logged as budget-override in hold-events.jsonl.",
       "source": {
         "file": "docs/operations/cli-hierarchy.md",
-        "line": 1538,
+        "line": 1573,
         "quote": "logged as `budget-override` in `hold-events.jsonl`"
       }
     },
@@ -197,7 +197,7 @@
       "claim": "An agent session with the planner role may run the override.",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 1481,
+        "line": 1492,
         "quote": "if (who && who.role !== 'planner') {"
       }
     },
