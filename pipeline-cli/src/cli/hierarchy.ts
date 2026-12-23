@@ -2202,24 +2202,41 @@ export async function runHierarchyCli(
               (e) => e.role === 'planner' && e.status === 'running',
             ),
           );
+          const { waitingExecutors } = await import('../hierarchy/start-record.js');
+          let idleRows: ReturnType<typeof hierarchyStatus>['rows'] | undefined;
+          const idleExecutorRows = () =>
+            (idleRows ??= hierarchyStatus(deps, { rosterOnly: true }).rows.filter(
+              (r) =>
+                r.entry.role === 'executor' &&
+                r.state === 'idle' &&
+                !r.inflightTask &&
+                !busyBeyondPane(deps, r.entry),
+            ));
           const output = {
             ...result,
             holdLifted: result.holdLifted === true,
             eligibleQueued: part('resultEligibleQueued', () =>
               result.held ? [] : peekQueueOrder(deps.boardDir).map((e) => e.taskId),
             ),
+            // AISDLC-1543: a dynamic executor serves its own task only; never wake it for another.
             idleExecutors: part('resultIdleExecutors', () =>
-              hierarchyStatus(deps, { rosterOnly: true })
-                .rows.filter(
-                  // AISDLC-1543: a dynamic executor serves its own task only; never wake it for another.
-                  (r) =>
-                    r.entry.role === 'executor' &&
-                    r.entry.taskId === undefined &&
-                    r.state === 'idle' &&
-                    !r.inflightTask &&
-                    !busyBeyondPane(deps, r.entry),
-                )
+              idleExecutorRows()
+                .filter((r) => r.entry.taskId === undefined)
                 .map((r) => r.entry.name),
+            ),
+            // AISDLC-1689: a dynamic executor that found its task not eligible is woken for it.
+            waitingExecutors: part('resultWaitingExecutors', () =>
+              result.held
+                ? []
+                : waitingExecutors(
+                    deps.boardDir,
+                    idleExecutorRows().map((r) => r.entry),
+                    new Set(
+                      peekQueueOrder(deps.boardDir, undefined, 'in-session-agent').map(
+                        (e) => e.taskId,
+                      ),
+                    ),
+                  ),
             ),
             // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
             rotateRequests: part('resultRotateRequests', () => readRotateRequests(deps.boardDir)),

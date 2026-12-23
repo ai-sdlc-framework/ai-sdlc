@@ -16,6 +16,7 @@ import type { DispatchVerdict } from '../dispatch/types.js';
 import { clearDownFailure, DOWN_FAILURE_NOTICE_AT, recordDownFailure } from './down-failures.js';
 import { listInflight } from './inflight.js';
 import { readRosterChecked } from './roster.js';
+import { readStartRecord } from './start-record.js';
 import type { RosterEntry } from './types.js';
 import { isSpawnedExecutorNameOf } from './validate.js';
 
@@ -130,9 +131,16 @@ export function finishedAt(
   return newest;
 }
 
+/** True when this executor's own `executor-start` found its task finished (AISDLC-1689). */
+function startedFinished(boardDir: string, entry: RosterEntry): boolean {
+  const r = readStartRecord(boardDir, entry.name);
+  // A record older than the session belongs to an earlier executor of the same name.
+  return r.finished === entry.taskId && !(Date.parse(r.at ?? '') < Date.parse(entry.startedAt));
+}
+
 /**
  * AISDLC-1417: the one teardown owner. Down every rostered dynamic executor whose task has a
- * verdict newer than its start and that holds no inflight claim (an `iterate-needed` verdict
+ * verdict newer than its start (or whose start found the task finished) and that holds no inflight claim (an `iterate-needed` verdict
  * keeps its claim, so its executor stays). Level-triggered: a down that fails this tick is
  * retried on the next. No grace delay: the verdict is the executor's last act.
  *
@@ -152,7 +160,7 @@ export async function downFinishedExecutors(
   const inflight = listInflight(boardDir);
   for (const entry of live) {
     if (inflight.some((i) => i.workerId === entry.name || i.taskId === entry.taskId)) continue;
-    if (finishedAt(entry, verdicts) !== undefined)
+    if (finishedAt(entry, verdicts) !== undefined || startedFinished(boardDir, entry))
       await downOne(boardDir, deps, entry, 'verdict', out);
   }
 }
