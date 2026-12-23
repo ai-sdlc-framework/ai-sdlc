@@ -432,6 +432,22 @@ describe('ownership (AC4)', () => {
     expect(summariseLanding(board)).toContain('#20 docs');
   });
 
+  it('the progress summary omits closed-unlanded records and keeps their files (AISDLC-1696)', () => {
+    const execute = () => ({ ran: false });
+    reconcile([docsPr(), taskPr()], { boardDir: board, execute, now: fixedNow });
+    const closed = {
+      ...readLanding(board, 10)!,
+      state: 'rate-limited' as const,
+      closedUnlanded: '2026-10-14T00:00:00.000Z',
+    };
+    writeLanding(board, closed);
+    const summary = summariseLanding(board);
+    expect(summary).toContain('#20 docs');
+    expect(summary).not.toContain('#10');
+    expect(summary).not.toContain('rate-limited:');
+    expect(readLanding(board, 10)).toEqual(closed);
+  });
+
   it('an unownedReason fact yields owner unowned with the reason in the note (AISDLC-1091)', () => {
     const execute = () => ({ ran: false });
     reconcile([docsPr({ unownedReason: 'no lane can land this' })], {
