@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1690
 title: "feat(control-service): sign of life the watchdog can read"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - observability

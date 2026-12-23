@@ -21,6 +21,10 @@ export const REGISTRY_FILE = 'projects.json';
 export const SERVICE_STATE_FILE = 'control-service.json';
 export const SERVICE_LOG_FILE = 'control-service.log';
 export const CONTROL_SERVICE_LABEL = 'com.ai-sdlc.control-service';
+/** How often a running service refreshes `lastSeenAt`. */
+export const SERVICE_HEARTBEAT_MS = 30_000;
+/** A `lastSeenAt` older than this means a live process that is not responding (DEC-0576). */
+export const SERVICE_STALE_MS = 120_000;
 
 /** `$XDG_CONFIG_HOME/ai-sdlc` when absolute, else `<home>/.config/ai-sdlc`. */
 export function controlConfigDir(
@@ -79,6 +83,8 @@ export interface ServiceState {
   serviceVersion: string;
   contractVersion: string;
   startedAt: string;
+  /** Last sign of life; absent from a service that predates it, which is judged on the pid alone. */
+  lastSeenAt?: string;
 }
 
 export function writeServiceState(file: string, state: ServiceState): void {

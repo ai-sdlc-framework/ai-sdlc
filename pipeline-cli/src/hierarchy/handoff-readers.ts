@@ -18,6 +18,7 @@ import {
   controlServiceJobInstalled,
   readServiceState,
   serviceStateFilePath,
+  SERVICE_STALE_MS,
 } from './control-registry.js';
 import { readPermissionBlocked } from './permission-blocked.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
@@ -593,6 +594,16 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
         id: 'control-service',
         since: state?.startedAt ?? null,
         detail: 'the control service job is installed and the service is not answering',
+      });
+    } else if (
+      // AISDLC-1690: a live pid with an old `lastSeenAt` is a frozen service.
+      state.lastSeenAt !== undefined &&
+      ctx.now.getTime() - Date.parse(state.lastSeenAt) > SERVICE_STALE_MS
+    ) {
+      out.push({
+        id: 'control-service',
+        since: state.lastSeenAt,
+        detail: `the control service is not responding (last seen ${state.lastSeenAt})`,
       });
     }
   }

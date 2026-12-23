@@ -1,8 +1,13 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ControlCallError, type ControlEvent } from '@ai-sdlc/control-contract';
-import { registerProject, serviceStateFilePath } from '@ai-sdlc/pipeline-cli/control-registry';
+import {
+  readServiceState,
+  registerProject,
+  SERVICE_HEARTBEAT_MS,
+  serviceStateFilePath,
+} from '@ai-sdlc/pipeline-cli/control-registry';
 import { open, type Opened } from './__test-helpers/client.js';
 import {
   appendDecision,
@@ -163,6 +168,68 @@ describe('a registered root that is gone (AC2)', () => {
       expect(s.lastSeq('nope')).toBe(0);
     } finally {
       await s.close();
+    }
+  });
+});
+
+describe('the sign of life of a running service', () => {
+  const start = async () => {
+    const tokenFile = path.join(tmpDir('control-cfg-'), 'token');
+    const service = await startControlService({ port: 0, tokenFile });
+    return { service, file: serviceStateFilePath(path.dirname(tokenFile)) };
+  };
+
+  it('refreshes lastSeenAt on each timer run, also after sleep, and never after close', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-13T04:00:00.000Z'));
+      const { service, file } = await start();
+      expect(readServiceState(file)?.lastSeenAt).toBe('2026-12-13T04:00:00.000Z');
+      vi.advanceTimersByTime(SERVICE_HEARTBEAT_MS);
+      expect(readServiceState(file)?.lastSeenAt).toBe('2026-12-13T04:00:30.000Z');
+      // The machine sleeps: the clock moves on while no timer runs.
+      vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
+      expect(readServiceState(file)?.lastSeenAt).toBe('2026-12-13T04:00:30.000Z');
+      vi.advanceTimersByTime(SERVICE_HEARTBEAT_MS);
+      expect(readServiceState(file)).toMatchObject({
+        startedAt: '2026-12-13T04:00:00.000Z',
+        lastSeenAt: '2026-12-13T12:00:30.000Z',
+      });
+      await service.close();
+      vi.advanceTimersByTime(SERVICE_HEARTBEAT_MS * 3);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not let the timer keep the process alive', async () => {
+    const spy = vi.spyOn(globalThis, 'setInterval');
+    const { service } = await start();
+    try {
+      const at = spy.mock.calls.findIndex(([, ms]) => ms === SERVICE_HEARTBEAT_MS);
+      const timer = spy.mock.results[at]?.value as NodeJS.Timeout;
+      expect(timer.hasRef()).toBe(false);
+    } finally {
+      spy.mockRestore();
+      await service.close();
+    }
+  });
+
+  it('keeps running when a heartbeat write fails', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const { service, file } = await start();
+      // A directory in the way makes the rename fail.
+      rmSync(file);
+      mkdirSync(path.join(file, 'in-the-way'), { recursive: true });
+      expect(() => vi.advanceTimersByTime(SERVICE_HEARTBEAT_MS)).not.toThrow();
+      rmSync(file, { recursive: true });
+      vi.advanceTimersByTime(SERVICE_HEARTBEAT_MS);
+      expect(readServiceState(file)?.lastSeenAt).toBeDefined();
+      await service.close();
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

@@ -383,6 +383,45 @@ describe('the watchdog liveness item (AC7)', () => {
     expect(dead).toMatchObject([{ id: 'control-service', since: '2026-12-13T10:00:00Z' }]);
   });
 
+  const writeState = (lastSeenAt?: string) =>
+    writeServiceState(serviceStateFilePath(controlConfigDir({ HOME: home }, home)), {
+      pid: 9,
+      port: 1,
+      serviceVersion: 'a',
+      contractVersion: 'b',
+      startedAt: '2026-12-13T10:00:00Z',
+      ...(lastSeenAt === undefined ? {} : { lastSeenAt }),
+    });
+
+  it('reports a live pid not seen for more than 120 seconds as not responding', () => {
+    installControlServiceJob(mkDeps(), { platform: 'darwin', resolveMain: found });
+    writeState('2026-12-13T11:58:00Z');
+    expect(readComponentLiveness(ctx(true))).toEqual([]);
+    writeState('2026-12-13T11:57:59Z');
+    expect(readComponentLiveness(ctx(true))).toEqual([
+      {
+        id: 'control-service',
+        since: '2026-12-13T11:57:59Z',
+        detail: 'the control service is not responding (last seen 2026-12-13T11:57:59Z)',
+      },
+    ]);
+  });
+
+  it('judges a state without lastSeenAt on the pid alone', () => {
+    installControlServiceJob(mkDeps(), { platform: 'darwin', resolveMain: found });
+    writeState();
+    expect(readComponentLiveness(ctx(true))).toEqual([]);
+    expect(readComponentLiveness(ctx(false))).toHaveLength(1);
+  });
+
+  it('stops reporting once a lastSeenAt left old by sleep is refreshed', () => {
+    installControlServiceJob(mkDeps(), { platform: 'darwin', resolveMain: found });
+    writeState('2026-12-13T04:00:00Z');
+    expect(readComponentLiveness(ctx(true))).toHaveLength(1);
+    writeState('2026-12-13T12:00:00Z');
+    expect(readComponentLiveness(ctx(true))).toEqual([]);
+  });
+
   it('reports nothing when the job is not installed', () => {
     expect(readComponentLiveness(ctx(false))).toEqual([]);
   });
