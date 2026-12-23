@@ -524,6 +524,26 @@ async function wakeIdleExecutors(
   }
 }
 
+/**
+ * AISDLC-1689: wake each dynamic executor that waits for its own task, now eligible, with the same
+ * one-tick back-off. It is only ever sent its own task (AISDLC-1543).
+ */
+async function wakeWaitingExecutors(
+  p: DispatchPorts,
+  state: DispatchState,
+  waiting: { name: string; taskId: string }[],
+): Promise<void> {
+  const tickNo = state.tickNo ?? 0;
+  const lastWoke = (state.lastWoke ??= {});
+  for (const { name, taskId } of waiting) {
+    if (lastWoke[name] !== undefined && tickNo - lastWoke[name] <= 1) continue;
+    lastWoke[name] = tickNo;
+    const ok = await wake(p, name, taskId);
+    await recordSend(p, state, name, `enqueue ${taskId}`, ok);
+    note(state, ok ? `woke ${name} for ${taskId}` : `wake of ${name} refused`);
+  }
+}
+
 /** The KPI episode events that wake the dispatch model (RFC-0063 phase 3, AISDLC-1533). */
 export const KPI_WAKE_KINDS = ['opened', 'reopened', 'unacknowledged'] as const;
 const CAUSES =
@@ -835,13 +855,19 @@ export async function tick(p: DispatchPorts, state: DispatchState): Promise<void
               !r.inflightTask,
           )
           .map((r) => String(r.entry.name));
+    const waiting = (Array.isArray(result.waitingExecutors) ? result.waitingExecutors : []).filter(
+      (w: Any) => typeof w?.name === 'string' && typeof w?.taskId === 'string',
+    ) as { name: string; taskId: string }[];
+    // A task its own executor waits for is not offered to a standing one.
     const tasks = [
       ...new Set([...strings(result.eligibleQueued), ...(result.held ? [] : ingested)]),
-    ];
-    if (idle.length && tasks.length) {
+    ].filter((t) => !waiting.some((w) => w.taskId === t));
+    const wakeStanding = idle.length > 0 && tasks.length > 0;
+    if (wakeStanding) {
       await wakeIdleExecutors(p, state, idle, tasks, result.holdLifted === true);
-      await refreshPane(p, state);
     }
+    await wakeWaitingExecutors(p, state, waiting);
+    if (wakeStanding || waiting.length > 0) await refreshPane(p, state);
   } finally {
     // AISDLC-1682: a receipt since the last tick, or an overdue message, releases the kept notices.
     await safe(() => flushNotices(p, state, recorder(p, state)));

@@ -9,7 +9,14 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runHierarchyCli } from '../cli/hierarchy.js';
-import { readHeartbeat, writeManifest } from '../dispatch/board.js';
+import {
+  blockQueued,
+  claimNext,
+  readHeartbeat,
+  removeVerdict,
+  writeManifest,
+  writeVerdict,
+} from '../dispatch/board.js';
 import type { DispatchManifest } from '../dispatch/types.js';
 import type { IdentityDeps } from './caller-identity.js';
 import { withIsolatedBoard, type IsolatedBoard } from './__test-helpers/isolated-board.js';
@@ -17,6 +24,7 @@ import { executorStart, PARENT_DIRTY_NOTICE_DIR } from './executor-start.js';
 import { readHold, writeHold } from './hold.js';
 import { MESSAGE_REQUEST_DIR, settleMessageRequests } from './message-request.js';
 import { writeRoster } from './roster.js';
+import { readStartRecord, waitingExecutors, writeStartRecord } from './start-record.js';
 import type { RosterEntry } from './types.js';
 
 let iso: IsolatedBoard;
@@ -60,6 +68,19 @@ const mkManifest = (taskId: string): DispatchManifest => ({
   dispatchedBy: 'test',
   spec: { taskFile: 'backlog/tasks/x.md', verifyCommands: ['pnpm build'] },
 });
+
+const verdictOf = (taskId: string, outcome: 'success' | 'failed') => ({
+  schemaVersion: 'v1' as const,
+  taskId,
+  outcome,
+  completedAt: '2026-05-20T11:00:00.000Z',
+  workerId: 'proj-executor-beta',
+});
+
+const parkInflightFromQueue = (taskId: string): void => {
+  const r = blockQueued(board, taskId, 'waiting on a ruling', 'DEC-0001');
+  expect(r.ok).toBe(true);
+};
 
 /** A git runner that reports `root` as the repository's main checkout. */
 const gitAt = (root: string) => (_args: readonly string[]) => path.join(root, '.git');
@@ -460,10 +481,76 @@ describe('executorStart under AI_SDLC_EXECUTOR_TASK (AISDLC-1073)', () => {
     await expect(run('nope')).rejects.toThrow(/not a valid task id/);
   });
 
-  it('refuses on a held board', async () => {
+  it('returns held on a held board, without claiming (AISDLC-1689)', async () => {
     writeManifest(board, mkManifest('AISDLC-9'));
     writeHold(board, { reason: 'spend paused', since: 'now', by: 'planner' });
+    await expect(run('AISDLC-9')).resolves.toMatchObject({ taskId: null, held: 'spend paused' });
+    expect(readHeartbeat(board, 'AISDLC-9')).toBeUndefined();
+    expect(readStartRecord(board, 'proj-executor-alpha').waiting).toBe('AISDLC-9');
+  });
+
+  it('keeps refusing a task that is not on the board while it is held', async () => {
+    writeHold(board, { reason: 'spend paused', since: 'now', by: 'planner' });
     await expect(run('AISDLC-9')).rejects.toThrow(/board is held/);
+  });
+
+  it.each(['success', 'completion marker'])(
+    'returns finished for a task in done/ (%s) and claims nothing (AISDLC-1689)',
+    async (kind) => {
+      writeManifest(board, mkManifest('AISDLC-8'));
+      writeVerdict(board, verdictOf('AISDLC-9', 'success'));
+      if (kind === 'completion marker') removeVerdict(board, 'AISDLC-9');
+      writeHold(board, { reason: 'spend paused', since: 'now', by: 'planner' });
+      const r = await run('AISDLC-9');
+      expect(r).toMatchObject({ taskId: null, finished: true });
+      expect(r.held).toBeUndefined();
+      expect(readHeartbeat(board, 'AISDLC-8')).toBeUndefined();
+      expect(readStartRecord(board, 'proj-executor-alpha').finished).toBe('AISDLC-9');
+    },
+  );
+
+  it('returns finished for a queued manifest whose task already landed', async () => {
+    writeVerdict(board, verdictOf('AISDLC-9', 'success'));
+    removeVerdict(board, 'AISDLC-9');
+    writeManifest(board, mkManifest('AISDLC-9'));
+    await expect(run('AISDLC-9')).resolves.toMatchObject({ taskId: null, finished: true });
+  });
+
+  it('returns held for a queued task that is not eligible, then claims it (AISDLC-1689)', async () => {
+    writeManifest(board, { ...mkManifest('AISDLC-9'), after: ['AISDLC-8'] });
+    const r = await run('AISDLC-9');
+    expect(r).toMatchObject({ taskId: null });
+    expect(r.held).toMatch(/AISDLC-8/);
+    writeVerdict(board, {
+      ...verdictOf('AISDLC-8', 'success'),
+      landed: '2026-05-20T11:30:00.000Z',
+    });
+    await expect(run('AISDLC-9')).resolves.toMatchObject({ taskId: 'AISDLC-9' });
+    expect(readStartRecord(board, 'proj-executor-alpha').waiting).toBeUndefined();
+  });
+
+  it('returns held for a queued task of another worker kind', async () => {
+    writeManifest(board, { ...mkManifest('AISDLC-9'), workerKind: 'claude-p-shell' });
+    await expect(run('AISDLC-9')).resolves.toMatchObject({
+      held: expect.stringContaining('not claimable'),
+    });
+  });
+
+  it('returns held for a task parked in blocked/', async () => {
+    writeManifest(board, mkManifest('AISDLC-9'));
+    parkInflightFromQueue('AISDLC-9');
+    await expect(run('AISDLC-9')).resolves.toMatchObject({
+      taskId: null,
+      held: expect.any(String),
+    });
+  });
+
+  it('refuses a task inflight under another session or in failed/ (AISDLC-1689)', async () => {
+    writeManifest(board, mkManifest('AISDLC-9'));
+    claimNext(board, 'in-session-agent', undefined, { workerId: 'proj-executor-beta' });
+    await expect(run('AISDLC-9')).rejects.toThrow(/cannot claim AISDLC-9: it is not in the queue/);
+    writeVerdict(board, verdictOf('AISDLC-7', 'failed'));
+    await expect(run('AISDLC-7')).rejects.toThrow(/cannot claim AISDLC-7: it is not in the queue/);
   });
 
   it('reads deps.env, not process.env, for the pinned task (AISDLC-1137)', async () => {
@@ -616,5 +703,21 @@ describe('executorStart tells the planner about a dirty parent (AISDLC-1678)', (
     const r = await run(['a.md'], { lines });
     expect(r.held).toContain('a.md');
     expect(lines.join('\n')).toContain('nothing queued for the planner');
+  });
+});
+
+describe('waitingExecutors (AISDLC-1689)', () => {
+  it('lists only an executor recorded as waiting for its own, now claimable, task', () => {
+    writeStartRecord(board, 'x-waiting', { waiting: 'AISDLC-9' });
+    writeStartRecord(board, 'x-early', { waiting: 'AISDLC-8' });
+    const idle = [
+      { name: 'x-waiting', taskId: 'AISDLC-9' },
+      { name: 'x-early', taskId: 'AISDLC-8' },
+      { name: 'x-starting', taskId: 'AISDLC-9' },
+      { name: 'x-standing' },
+    ];
+    expect(waitingExecutors(board, idle, new Set(['AISDLC-9']))).toEqual([
+      { name: 'x-waiting', taskId: 'AISDLC-9' },
+    ]);
   });
 });

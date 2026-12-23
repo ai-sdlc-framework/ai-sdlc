@@ -14,7 +14,9 @@
  *     before any model call: the lease-push hook binds an executor to its task by
  *     that heartbeat, so it must hold from the first push. A write failure throws.
  *  Under `AI_SDLC_EXECUTOR_TASK=<id>` (a spawned executor, RFC-0059) step 3 claims exactly that
- *  task and never polls: `--wait` is refused, and a held board or a task that is not claimable
+ *  task and never polls: `--wait` is refused. A task already in `done/` returns `finished`, and a
+ *  queued one that is not eligible, or a held board, returns `held` (AISDLC-1689); both are
+ *  ordinary results, not errors. A task inflight elsewhere, in `failed/` or not on the board
  *  exits non-zero with the reason.
  *  5. Run the lease-push preflight (AISDLC-798) on the new claim and print what the
  *     PreToolUse hook would refuse later (missing launch env, a second claim, a missing
@@ -24,11 +26,17 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { now } from '../clock.js';
-import { claimNext, writeHeartbeat } from '../dispatch/board.js';
+import {
+  boardStateOf,
+  claimNext,
+  listBoard,
+  loadEligibilityContext,
+  writeHeartbeat,
+} from '../dispatch/board.js';
 import { claimWithWait } from '../dispatch/claim-wait.js';
 import { changedPathsOf, PARENT_DIRTY_CAUSE, parentDirtyMessage } from '../steps/parent-dirty.js';
 import { formatResumeFeedback } from '../dispatch/resume.js';
@@ -39,6 +47,7 @@ import { readHold } from './hold.js';
 import { readModuleHealth } from './module-health.js';
 import { checkRepoMatch, rosterProject } from './peer-guard.js';
 import { readRosterChecked } from './roster.js';
+import { readStartRecord, writeStartRecord } from './start-record.js';
 import { isValidTaskId } from './validate.js';
 import type { GitRunner } from './trusted-root.js';
 import { createPlannerSend } from './watchdog-notify.js';
@@ -65,34 +74,35 @@ function queueSignature(boardDir: string): string {
   }
 }
 
-function startsFile(boardDir: string, name: string): string {
-  return path.join(boardDir, 'starts', `${name}.json`);
-}
-
 function lastIdleStart(boardDir: string, name: string): { at: number; queue: string } | undefined {
-  try {
-    const r = JSON.parse(readFileSync(startsFile(boardDir, name), 'utf8')) as {
-      at?: unknown;
-      queue?: unknown;
-    };
-    const at = typeof r.at === 'string' ? Date.parse(r.at) : NaN;
-    if (Number.isNaN(at) || typeof r.queue !== 'string') return undefined;
-    return { at, queue: r.queue };
-  } catch {
-    return undefined;
-  }
+  const r = readStartRecord(boardDir, name);
+  const at = typeof r.at === 'string' ? Date.parse(r.at) : NaN;
+  if (Number.isNaN(at) || typeof r.queue !== 'string') return undefined;
+  return { at, queue: r.queue };
 }
 
 function recordStart(boardDir: string, name: string, idle: boolean, queue: string): void {
-  try {
-    mkdirSync(path.join(boardDir, 'starts'), { recursive: true });
-    writeFileSync(
-      startsFile(boardDir, name),
-      JSON.stringify(idle ? { at: now().toISOString(), queue } : {}),
-    );
-  } catch {
-    // The guard is advisory: a write failure must never block a claim.
-  }
+  writeStartRecord(boardDir, name, idle ? { at: now().toISOString(), queue } : {});
+}
+
+/** True when the pinned task has finished: it is in `done/`, or its queued manifest has landed. */
+function isFinished(boardDir: string, taskId: string): boolean {
+  const state = boardStateOf(boardDir, taskId);
+  if (state === 'done') return true;
+  return state === 'queue' && loadEligibilityContext(boardDir).doneTaskIds.has(taskId);
+}
+
+/** Why a task that is queued (or parked in `blocked/`) cannot be claimed now; undefined otherwise. */
+function waitingReason(boardDir: string, taskId: string): string | undefined {
+  const state = boardStateOf(boardDir, taskId);
+  if (state !== 'queue' && state !== 'blocked') return undefined;
+  const reason = listBoard(boardDir, now).find(
+    (e) => e.taskId === taskId && e.state === state,
+  )?.reason;
+  if (reason) return reason;
+  return state === 'blocked'
+    ? 'parked in blocked/'
+    : 'not claimable by this session now (worker kind or budget floor)';
 }
 
 /** One marker per dirty file set the planner was told about (AISDLC-1678). */
@@ -190,8 +200,10 @@ export interface ExecutorStartResult {
   dispatch: string;
   /** The claimed task, or null when nothing is eligible or the board is held. */
   taskId: string | null;
-  /** The hold reason when the board is held (AISDLC-899); nothing was claimed. */
+  /** Why nothing was claimed: the board hold (AISDLC-899), a dirty parent, or a pinned task's wait. */
   held?: string;
+  /** True when the pinned task of this executor is already finished (AISDLC-1689). */
+  finished?: boolean;
   /** True when this idle session called again within a minute with no new enqueue (AISDLC-1065). */
   repeat?: boolean;
   manifest?: DispatchManifest;
@@ -254,9 +266,26 @@ export async function executorStart(
     deps.log?.('[executor] already idle; stop the turn');
     return { name: self.name, project: project.project, dispatch, taskId: null, repeat: true };
   }
+  const idle = { name: self.name, project: project.project, dispatch, taskId: null };
+  const waitFor = (taskId: string, reason: string): ExecutorStartResult => {
+    writeStartRecord(opts.boardDir, self.name, { at: now().toISOString(), waiting: taskId });
+    deps.log?.(`[executor] WAITING for ${taskId}: ${reason}`);
+    return { ...idle, held: reason };
+  };
+  if (pinnedTask && isFinished(opts.boardDir, pinnedTask)) {
+    writeStartRecord(opts.boardDir, self.name, {
+      at: now().toISOString(),
+      finished: pinnedTask,
+    });
+    deps.log?.(`[executor] FINISHED: ${pinnedTask} is in done/; not claiming.`);
+    return { ...idle, finished: true };
+  }
   const hold = readHold(opts.boardDir);
   if (hold && pinnedTask) {
-    throw new Error(`cannot claim ${pinnedTask}: the board is held: ${hold.reason}`);
+    if (waitingReason(opts.boardDir, pinnedTask) === undefined) {
+      throw new Error(`cannot claim ${pinnedTask}: the board is held: ${hold.reason}`);
+    }
+    return waitFor(pinnedTask, hold.reason);
   }
   if (hold) {
     recordStart(opts.boardDir, self.name, true, queue);
@@ -289,6 +318,8 @@ export async function executorStart(
       : {}),
   });
   if (pinnedTask && !(result.claimed && result.manifest)) {
+    const reason = waitingReason(opts.boardDir, pinnedTask);
+    if (reason !== undefined) return waitFor(pinnedTask, reason);
     throw new Error(
       `cannot claim ${pinnedTask}: it is not in the queue or not eligible (held by another session, cooling down, blocked by a dependency or its sequence group)`,
     );

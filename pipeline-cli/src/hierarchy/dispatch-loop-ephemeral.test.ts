@@ -12,6 +12,7 @@ import { enqueueTasks } from '../dispatch/enqueue.js';
 import { requeueFailed, snapshotFailedManifest } from '../dispatch/requeue.js';
 import { readLoopState, runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import { readRosterChecked, writeRoster } from './roster.js';
+import { writeStartRecord } from './start-record.js';
 import type { RosterEntry } from './types.js';
 import { spawnedExecutorName } from './validate.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -182,6 +183,23 @@ describe('ephemeral executors in the tick', () => {
     expect(downs).toEqual(['ai-sdlc-executor-aisdlc-71']);
     expect(r.ephemeral?.spawned).toEqual(['AISDLC-72']);
     expect(spawns).toEqual(['AISDLC-72']);
+  });
+
+  it('downs an executor whose start found its task finished, not one recorded before it (AISDLC-1689)', async () => {
+    writeRoster(board, {
+      schemaVersion: 'v1',
+      sessions: [entry('AISDLC-71'), entry('AISDLC-72')],
+    });
+    writeStartRecord(board, spawnedExecutorName('AISDLC-71'), {
+      at: new Date(clock - MIN).toISOString(),
+      finished: 'AISDLC-71',
+    });
+    writeStartRecord(board, spawnedExecutorName('AISDLC-72'), {
+      at: new Date(clock - 120 * MIN).toISOString(),
+      finished: 'AISDLC-72',
+    });
+    await runDispatchTick(deps());
+    expect(downs).toEqual(['ai-sdlc-executor-aisdlc-71']);
   });
 
   it('leaves a static executor to the clear path', async () => {

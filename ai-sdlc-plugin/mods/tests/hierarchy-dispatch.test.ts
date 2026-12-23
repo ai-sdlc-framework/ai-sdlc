@@ -599,6 +599,24 @@ describe('dispatch host (AISDLC-1035)', () => {
     expect(sends(s)).toEqual([{ to: 'executor-alpha', text: 'enqueue AISDLC-31' }]);
   });
 
+  it('wakes a waiting dynamic executor for its own task only, backing off one tick (AISDLC-1689)', async () => {
+    const name = 'ai-sdlc-executor-aisdlc-31';
+    const s = setup({
+      ...EMPTY_TICK,
+      eligibleQueued: ['AISDLC-31'],
+      idleExecutors: ['executor-alpha'],
+      waitingExecutors: [{ name, taskId: 'AISDLC-31' }],
+    });
+    await s.start();
+    await s.timer();
+    expect(sends(s)).toEqual([{ to: name, text: 'enqueue AISDLC-31' }]);
+    s.$.session.send.mockClear();
+    await s.timer();
+    expect(sends(s)).toEqual([]);
+    await s.timer();
+    expect(sends(s)).toEqual([{ to: name, text: 'enqueue AISDLC-31' }]);
+  });
+
   it('wakes idle executors on a tick with eligible queued work and no ingest, backing off one tick (AISDLC-1089)', async () => {
     const s = setup({
       ...EMPTY_TICK,

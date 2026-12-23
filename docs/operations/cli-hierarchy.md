@@ -1107,8 +1107,12 @@ never holds a spawn slot. The down returns any inflight manifest the entry held 
 that exists is never downed by this rule: a live session, and one tagged with another board's dir,
 stay. Only tmux's clean "no such session" answer counts as gone: a timed-out or failed probe
 (a stalled tmux server) leaves the entry in place. No timer or setting applies; the next spawn step on the same tick uses the freed slots.
-With the variable set, `executor-start` claims only that task, exits `1` naming the reason
-when it is not claimable (or the board is held), and refuses `--wait`.
+With the variable set, `executor-start` claims only that task and refuses `--wait`. It exits `0` with
+`taskId: null` and `finished: true` when the task is already in `done/`, and with the reason in `held`
+when the task is queued (or parked in `blocked/`) but not eligible, or the board is held. It exits `1`
+naming the reason when the task is inflight under another session, in `failed/` or not on the board.
+The executor sends no message in the exit-`0` cases. The tick downs a finished one, and wakes a
+waiting one with `enqueue <task>` once its task is eligible (`waitingExecutors` in the tick result).
 
 ### `executor-start`
 
@@ -1125,7 +1129,7 @@ Prints the `[executor] I am '<name>'` identity line, then one JSON line
 executor or the working directory is not the project's repository.
 
 **Dirty parent (AISDLC-1678).** With uncommitted changes to tracked files in the parent checkout nothing is
-claimed (`held` names them; a pinned executor exits `1`), and one message request naming the files is queued to
+claimed (`held` names them; a pinned executor with an eligible or waiting task exits `1`), and one message request naming the files is queued to
 the roster's running planner. The same file set is not queued again until the set changes or an `executor-start`
 sees the parent clean. With no running planner, or a failed queue write, the refusal is unchanged, the reason is
 logged and the next call tries again.
