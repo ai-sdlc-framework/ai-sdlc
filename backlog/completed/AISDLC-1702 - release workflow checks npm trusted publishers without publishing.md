@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1702
 title: "feat(ci): release workflow checks npm trusted publishers without publishing"
-status: In Progress
+status: Done
 priority: medium
 labels:
   - ci
@@ -40,11 +40,43 @@ npm does not verify a trusted publisher when it is saved, and a new one expires 
 
 ## Acceptance Criteria
 
-- [ ] #1 `release.yml` has the job `npm-trust-check`, limited to this repository, on push to main and on manual runs, with only `contents: read` and `id-token: write`, and no dependency install.
-- [ ] #2 `publish-npm` needs `npm-trust-check` and does not start when it fails; its existing release and `force_publish` conditions still hold.
-- [ ] #3 The package list is derived from the workspace; a test shows that a private package is left out and a newly public one is included.
-- [ ] #4 Tests with a fake token issuer and registry cover: all accepted; two rejected packages both named with the fix in one run; 429, 5xx and network error give a warning and exit 0.
-- [ ] #5 A test shows that neither token appears in the output outside the mask command, and that the script sends no request other than the token request and the exchange.
-- [ ] #6 `docs/operations/release-flow.md` describes the check, the 2-day limit, and creating a new package's publisher only when its release is ready.
-- [ ] #7 The PR body says that the real exchange is first proven by the Release run after the merge, and that npm's status for a missing publisher is not documented.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `release.yml` has the job `npm-trust-check`, limited to this repository, on push to main and on manual runs, with only `contents: read` and `id-token: write`, and no dependency install.
+- [x] #2 `publish-npm` needs `npm-trust-check` and does not start when it fails; its existing release and `force_publish` conditions still hold.
+- [x] #3 The package list is derived from the workspace; a test shows that a private package is left out and a newly public one is included.
+- [x] #4 Tests with a fake token issuer and registry cover: all accepted; two rejected packages both named with the fix in one run; 429, 5xx and network error give a warning and exit 0.
+- [x] #5 A test shows that neither token appears in the output outside the mask command, and that the script sends no request other than the token request and the exchange.
+- [x] #6 `docs/operations/release-flow.md` describes the check, the 2-day limit, and creating a new package's publisher only when its release is ready.
+- [x] #7 The PR body says that the real exchange is first proven by the Release run after the merge, and that npm's status for a missing publisher is not documented.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Final Summary
+
+## Summary
+
+release.yml now has an npm-trust-check job that exchanges a GitHub OIDC token with npm for each publishable package without publishing, and publish-npm needs it. A dependency-free script, tests and release-flow docs are included.
+
+## Changes
+
+- .github/workflows/release.yml
+- .github/workflows/__tests__/release-npm-oidc.test.mjs
+- scripts/check-npm-trusted-publishers.mjs
+- scripts/check-npm-trusted-publishers.test.mjs
+- docs/operations/release-flow.md
+- backlog/tasks/AISDLC-1702 - release workflow checks npm trusted publishers without publishing.md
+
+## Design decisions
+
+The real npm token exchange has not been run; the Release run after the merge is its first proof, and npm does not document the status for a missing publisher. Any 4xx other than 408 and 429 is treated as a rejection, so an unexpected 4xx would block publish-npm. The task file is still in backlog/tasks/ (status In Progress): the pre-push task-move hook reported it as not found and did not move it, so finalize needs to move it to backlog/completed/ in this PR.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
