@@ -52,6 +52,7 @@ import { validate, enforce, PipelineBuilder } from '@ai-sdlc/reference';
 | [Audit](audit.md) | `@ai-sdlc/reference` | Tamper-evident audit logging | `createAuditLog`, `createFileSink`, `computeEntryHash` |
 | [Metrics](metrics.md) | `@ai-sdlc/reference` | Metric collection and querying | `createMetricStore`, `STANDARD_METRICS` |
 | [Telemetry](telemetry.md) | `@ai-sdlc/reference` | OpenTelemetry + structured logging | `withSpan`, `createConsoleLogger`, `createBufferLogger` |
+| [OpenTelemetry export](opentelemetry.md) | `@ai-sdlc/orchestrator` | Starting an SDK and the metrics bridge | `createOTelBridge`, `isOTelAvailable` |
 | [Security](security.md) | `@ai-sdlc/reference` | Enterprise security primitives | `Sandbox`, `KillSwitch`, `JITCredentialIssuer`, `ApprovalWorkflow` |
 | [Compliance](compliance.md) | `@ai-sdlc/reference` | Regulatory framework coverage | `checkCompliance`, `checkAllFrameworks`, `getAllControlIds` |
 | [Capture CLI](capture.md) | `pipeline-cli` | RFC-0024 `cli-capture`, `cli-capture-lifecycle`, `capture-config.yaml` | `file`, `submit`, `tick`, `show-config` |
