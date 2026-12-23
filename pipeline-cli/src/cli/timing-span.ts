@@ -12,6 +12,8 @@
 
 import { pathToFileURL } from 'node:url';
 
+import { repoIdFor } from '@ai-sdlc/reference/log';
+
 import { appendSpan, timingsFile } from '../telemetry/timings.js';
 
 export function runTimingSpan(
@@ -38,6 +40,7 @@ export function runTimingSpan(
       exitCode: Number.isInteger(exit) ? exit : null,
       pid: process.ppid,
       taskId: env.AI_SDLC_ACTIVE_TASK_ID || env.AI_SDLC_EXECUTOR_TASK,
+      project: repoIdFor(process.cwd()),
     },
     deps.file === undefined ? timingsFile() : deps.file,
   );

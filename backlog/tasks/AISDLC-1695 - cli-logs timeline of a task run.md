@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1695
 title: "feat(pipeline-cli): cli-logs shows a task run as one timeline"
-status: To Do
+status: In Progress
 priority: medium
 labels:
   - observability
