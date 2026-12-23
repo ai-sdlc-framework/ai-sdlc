@@ -1205,7 +1205,7 @@ export function reportDocsBump(
 
 /** One-line summary of the open landing records, for the tick's progress line. */
 export function summariseLanding(boardDir: string): string {
-  const open = listLanding(boardDir).filter((r) => !r.landed);
+  const open = listLanding(boardDir).filter((r) => !r.landed && !r.closedUnlanded);
   const line = open.map((r) => `#${r.pr} ${r.kind} ${r.state}`).join(', ');
   const limited = open.filter((r) => r.state === 'rate-limited');
   if (limited.length === 0) return line;
