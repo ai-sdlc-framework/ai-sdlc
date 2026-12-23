@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0071#OQ-7",
+  "draftSha256": "be24e957720e7004ea7fb24238c75aa994b84765bb53b87ff977ed12726f60ef",
+  "researchedBy": "research subagent (Sonnet 5.6), not the draft author",
+  "researchedAt": "2026-12-23T02:26:08Z",
+  "entries": [
+    {
+      "id": "s1",
+      "claim": "The operator asked for observability to reach the desktop app first",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".claude/memory/project_planner_handoff_2026_12_22.md",
+        "line": 125,
+        "quote": "observability -> desktop app first"
+      }
+    },
+    {
+      "id": "s2",
+      "claim": "The operator was told a Logs view is left for a follow-up and has not answered",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".claude/memory/project_planner_handoff_2026_12_22.md",
+        "line": 132,
+        "quote": "told them a Logs view in the app is left for a follow-up task unless they say otherwise; no answer."
+      }
+    },
+    {
+      "id": "s3",
+      "claim": "No later handoff records the operator stating whether a Logs screen is wanted",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nE 'RFC-0071|Logs|log screen' .claude/memory/project_planner_handoff_2026_12_2{2,3}.md",
+        "output": "Only the 'left for a follow-up ... no answer' line (22:132, 23:130) and the OQ-7 defer recommendation",
+        "ranAt": "2026-12-23T02:26:08Z"
+      }
+    },
+    {
+      "id": "s4",
+      "claim": "AISDLC-1673 is merged to main",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git log origin/main --format='%h %cI %s' --grep=AISDLC-1673",
+        "output": "58eb94f42 2026-12-20T19:48:02-07:00 feat: desktop app writes a rotating log file and records crashes (AISDLC-1673) (#3806)",
+        "ranAt": "2026-12-23T02:26:08Z"
+      }
+    },
+    {
+      "id": "s5",
+      "claim": "The app's Rust and webview records, including fatal ones, go to one log file",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/logging.rs",
+        "line": 1,
+        "quote": "The app's one log file (AISDLC-1673)"
+      }
+    },
+    {
+      "id": "s6",
+      "claim": "Webview uncaught errors and unhandled rejections are logged",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src/logging.ts",
+        "line": 59,
+        "quote": "window.addEventListener('unhandledrejection', onRejection);"
+      }
+    },
+    {
+      "id": "s7",
+      "claim": "cli-logs does not exist yet",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ls pipeline-cli/bin/cli-logs*; /usr/bin/grep -rlI cli-logs . --exclude-dir={node_modules,.git,dist,.worktrees,target,coverage}",
+        "output": "ls: no matches found; grep: only evidence drafts and ledgers, session records and transcripts, no source file",
+        "ranAt": "2026-12-23T02:26:08Z"
+      }
+    },
+    {
+      "id": "s8",
+      "claim": "cli-logs is phase 4 of the RFC-0071 draft (not on main)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -n '4. `cli-logs`' /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "| 4. `cli-logs` | the timeline command; watchdog and orient quote the last errors of a failed task | Phase 3 |",
+        "ranAt": "2026-12-23T02:26:08Z"
+      }
+    },
+    {
+      "id": "s9",
+      "claim": "The desktop app is the RFC-0066 application, a client of the control service",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 250,
+        "quote": "A client of the service: it runs no commands of its own, and the only file it reads is the"
+      }
+    },
+    {
+      "id": "s10",
+      "claim": "The session hierarchy (planner, dispatch) runs Claude Code sessions in tmux terminals",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md",
+        "line": 114,
+        "quote": "The session hierarchy launches Claude Code sessions in tmux"
+      }
+    },
+    {
+      "id": "s11",
+      "claim": "Desktop app designs are approved by the operator as mockups before building",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1614 - desktop app Plans view matches the approved mockup.md",
+        "line": 21,
+        "quote": "the operator approved the mockup on 2026-12-14 as the reference for layout and wording"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "desktop-app exists",
+      "what": "desktop app",
+      "exists": {
+        "path": "desktop-app"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "control-service/src/server.ts exists",
+      "what": "control service",
+      "exists": {
+        "path": "control-service/src/server.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md exists",
+      "what": "RFC-0066",
+      "exists": {
+        "path": "spec/rfcs/RFC-0066-local-control-service-and-desktop-app.md"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "desktop-app/src-tauri/src/logging.rs exists",
+      "what": "desktop log module (AISDLC-1673)",
+      "exists": {
+        "path": "desktop-app/src-tauri/src/logging.rs"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "backlog/completed/AISDLC-1673 - desktop app log file and crash record.md exists",
+      "what": "AISDLC-1673 task record",
+      "exists": {
+        "path": "backlog/completed/AISDLC-1673 - desktop app log file and crash record.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "The cli-logs command alone is useful enough to land first",
+      "restsOn": ["s7", "s8", "s10"],
+      "falsifiedBy": "The operator cannot answer a question with cli-logs"
+    }
+  ],
+  "draft": "RFC-0071 (local-first observability) OQ-7: does the desktop app get a Logs screen as part of this RFC?\n1. Requirement. The operator asked for observability to reach the desktop app first, and the app's own errors are already logged (AISDLC-1673). Whether a screen is wanted has not been stated; the operator was told it would be left for later and has not answered.\n2. Problem. A screen needs data to show and a design the operator approves. Building it before the records exist means designing it against guesses. The axes are time to something useful, and rework.\n3. Evidence. cli-logs does not exist yet; it is phase 4 of this RFC. The desktop app is the RFC-0066 application and reads its data through the control service.\n4. Options.\nA. Defer: not in this RFC. When cli-logs works, file a separate task with a mockup for the operator to approve.\nB. Include it as a last phase now: one plan, but the RFC cannot finish until a design is approved.\nC. Never build it: the command is enough, but it closes a door for no gain.\nReject all of these if the operator asks for the screen; that instruction would replace this answer.\n5. Recommendation: A. The strongest case against it is that a deferred screen may be forgotten. It survives because the phase 4 task carries a criterion to file the follow-up.\nTrace: cli-logs (new, phase 4), the control service (exists), the desktop app (exists). Silent failure: phase 4 lands and nobody files the follow-up; the acceptance criterion on that task is what shows it.\n6. Domain review. The operator approves the design when the screen is proposed. Assumption: the command alone is useful enough to land first. It rests on cli-logs being a terminal command and the planner and dispatch sessions running in terminals, and is falsified if the operator cannot answer a question with it.\n"
+}
