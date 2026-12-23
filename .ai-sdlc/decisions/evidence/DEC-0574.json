@@ -1,0 +1,333 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0071#OQ-1",
+  "draftSha256": "5dcf42c7b00029d9008241dba991e2972ba53046935c8cef6d72b60d0d895743",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T02:33:12Z",
+  "entries": [
+    {
+      "id": "f-ask",
+      "claim": "The operator asked for observability in the application on 2026-12-20 (human-typed message in a session transcript).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I -c 'import json,os,glob\nfor f in glob.glob(os.path.expanduser(\"~/.claude/projects/*ai-sdlc*/7e64b5f3-*.jsonl\")):\n  for l in open(f):\n    d=json.loads(l); c=d.get(\"message\",{}).get(\"content\")\n    if d.get(\"type\")==\"user\" and (d.get(\"origin\") or {}).get(\"kind\")==\"human\" and isinstance(c,str) and \"add observability\" in c: print(d[\"timestamp\"],c)'",
+        "output": "2026-12-20T17:23:17.260Z Okay, let's add observability into the application, we should have had these from the begginging, for the rest that needs me ask me through the rubric",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-stdout1",
+      "claim": "The orchestrator's default logger writes log lines to stdout.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/logger.ts",
+        "line": 39,
+        "quote": "console.log(`[ai-sdlc] ${msg}`);"
+      }
+    },
+    {
+      "id": "f-stderr",
+      "claim": "Orchestrator errors go to stderr.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/logger.ts",
+        "line": 43,
+        "quote": "console.error(`[ai-sdlc] ERROR: ${msg}`);"
+      }
+    },
+    {
+      "id": "f-structured",
+      "claim": "The structured console logger writes JSON to the console only (no file sink).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/telemetry/logging.ts",
+        "line": 89,
+        "quote": "export function createConsoleLogger(name?: string): StructuredLogger {"
+      }
+    },
+    {
+      "id": "f-nofile",
+      "claim": "The orchestrator's only file appends are event/audit style JSONL records, none is the logger.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'appendFile(Sync)?\\(' orchestrator/src --include=*.ts | grep -v test",
+        "output": "orchestrator/src/artifacts/index.ts:103:  await appendFile(path, JSON.stringify(event) + '\\n', 'utf8');\norchestrator/src/dispatch/requeue.ts:161:  await appendFile(path, JSON.stringify(entry) + '\\n', 'utf8');\norchestrator/src/models/classifier.ts:368:  await appendFile(path, JSON.stringify(entry) + '\\n', 'utf8');\norchestrator/src/signal-ingestion/governance-events.ts:212:    appendFileSync(path, line, { encoding: 'utf8' });",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-timings-path",
+      "claim": "Command timings live per machine in ~/.ai-sdlc/timings.jsonl (env override exists).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/telemetry/timings.ts",
+        "line": 118,
+        "quote": "return path.join(os.homedir(), '.ai-sdlc', 'timings.jsonl');"
+      }
+    },
+    {
+      "id": "f-timings-5m",
+      "claim": "The timings file rotates at 5 MiB, one predecessor kept.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/telemetry/timings.ts",
+        "line": 52,
+        "quote": "export const MAX_FILE_BYTES = 5 * 1024 * 1024;"
+      }
+    },
+    {
+      "id": "d-timings",
+      "claim": "Existing per-machine timings store.",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "timings module",
+      "exists": {
+        "path": "pipeline-cli/src/telemetry/timings.ts"
+      }
+    },
+    {
+      "id": "f-desk-size",
+      "claim": "The desktop log rotates at 1 MB per file.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/logging.rs",
+        "line": 10,
+        "quote": "pub const MAX_FILE_BYTES: u128 = 1_000_000;"
+      }
+    },
+    {
+      "id": "f-desk-keep",
+      "claim": "4 rotated files are kept beside the active one.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/logging.rs",
+        "line": 12,
+        "quote": "pub const KEPT_ROTATED_FILES: usize = 4;"
+      }
+    },
+    {
+      "id": "f-desk-dir",
+      "claim": "The desktop log goes to the platform app log directory only.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/logging.rs",
+        "line": 55,
+        "quote": ".target(Target::new(TargetKind::LogDir { file_name: Some(FILE_NAME.to_string()) }))"
+      }
+    },
+    {
+      "id": "f-desk-task",
+      "claim": "The desktop log file is AISDLC-1673's.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/logging.rs",
+        "line": 1,
+        "quote": "//! The app's one log file (AISDLC-1673)"
+      }
+    },
+    {
+      "id": "f-desk-wired",
+      "claim": "The log plugin is wired into the app.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/lib.rs",
+        "line": 119,
+        "quote": ".plugin(logging::plugin())"
+      }
+    },
+    {
+      "id": "f-desk-exists",
+      "claim": "The desktop app has written its log on this machine (text lines, not JSONL).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ls -l ~/Library/Logs/dev.ai-sdlc.desktop/; head -c 200 ~/Library/Logs/dev.ai-sdlc.desktop/desktop.log",
+        "output": "total 8\n-rw-r--r--@ 1 dominique  staff  398 Dec 22 13:11 desktop.log\n[2026-12-21 2:48:42.869079 +00:00:00][info][desktop-rust] desktop app 0.0.0 started\n[2026-12-21 2:52:09.107345 +00:00:00][info][desktop-web] web client started\n[2026-12-21 2:52:15.022393 +00:00:00][in",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "d-desklog",
+      "claim": "cli-logs reads the existing desktop log.",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "desktop log writer",
+      "exists": {
+        "path": "desktop-app/src-tauri/src/logging.rs"
+      }
+    },
+    {
+      "id": "f-13gb",
+      "claim": "reconcile-watch.log on this machine is over 13 GB (decimal); last written Oct 29.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ls -l ~/.config/ai-sdlc/reconcile-watch.log",
+        "output": "-rw-r--r--@ 1 dominique  staff  13700127415 Oct 29 23:25 /Users/dominique/.config/ai-sdlc/reconcile-watch.log",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-service-multi",
+      "claim": "The control service serves several projects.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "control-service/src/server.ts",
+        "line": 129,
+        "quote": "Starts the service for the projects it is given: `projectRoot` and every root of the registry."
+      }
+    },
+    {
+      "id": "d-board",
+      "claim": "Option B's board directory / hierarchy files are per checkout.",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "dispatch board",
+      "exists": {
+        "path": "pipeline-cli/src/dispatch/board.ts"
+      }
+    },
+    {
+      "id": "f-os-win",
+      "claim": "Operating system log stores differ per platform: Windows.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://learn.microsoft.com/en-us/windows/win32/wes/windows-event-log",
+        "readAt": "2026-12-23T02:33:12Z",
+        "quote": "Windows Event Log supersedes the Event Logging API beginning with the Windows Vista operating system."
+      }
+    },
+    {
+      "id": "f-os-linux",
+      "claim": "Linux (systemd) uses the journal.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "url": "https://man7.org/linux/man-pages/man1/journalctl.1.html",
+        "readAt": "2026-12-23T02:33:12Z",
+        "quote": "journalctl is used to print the log entries stored in the journal by systemd-journald.service(8)"
+      }
+    },
+    {
+      "id": "f-os-mac",
+      "claim": "macOS uses the unified log read by `log`.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "man log | col -b | grep -m1 -A1 'log is used to access'",
+        "output": "log is used to access system wide log messages created by os_log,\n     os_trace and other logging systems.  Some commands require root",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-diskrow",
+      "claim": "The watchdog has a disk-growth row (report only).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-table.ts",
+        "line": 203,
+        "quote": "id: 'disk-growth',"
+      }
+    },
+    {
+      "id": "f-disk-logs",
+      "claim": "The disk report's log figure counts only top-level board-directory log files, so a new ~/.ai-sdlc/logs figure would have to be added.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/disk-report.ts",
+        "line": 279,
+        "quote": "const logs = names(opts.boardDir).filter"
+      }
+    },
+    {
+      "id": "f-disk-tick",
+      "claim": "The disk report is refreshed by the hierarchy dispatch tick, hourly.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 2030,
+        "quote": "hourly disk figures for the watchdog's disk-growth row."
+      }
+    },
+    {
+      "id": "d-disk",
+      "claim": "Watchdog disk-growth report named by the silent-failure sentence.",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "disk report",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/disk-report.ts"
+      }
+    },
+    {
+      "id": "f-phase2",
+      "claim": "RFC-0071 phase 2 creates the shared log module and retention sweep (RFC draft, not on main).",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep -nF -- '| 2. Shared log shape |' /private/tmp/claude-501/s/404955264371/scratchpad/rfc0071/RFC-0071-local-first-observability.md",
+        "output": "182:| 2. Shared log shape | one `log-record` module (reference package) with a file sink, used by orchestrator, pipeline-cli and control service; `AI_SDLC_LOG_LEVEL`; retention sweep | OQ-1 |",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-timings-rate",
+      "claim": "The two timings files hold about 9.8 MB covering about 22 hours (2026-12-22T04:40Z to 2026-12-23T02:31Z), about 10.8 MB a day, about 150 MB in 14 days.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "for f in ~/.ai-sdlc/timings.jsonl.1 ~/.ai-sdlc/timings.jsonl; do echo \"$(basename $f) bytes=$(wc -c <$f) first=$(head -1 $f | grep -o '\"startedAt\":\"[^\"]*\"') last=$(tail -1 $f | grep -o '\"startedAt\":\"[^\"]*\"')\"; done",
+        "output": "timings.jsonl.1 bytes= 5242973 first=\"startedAt\":\"2026-12-22T04:40:57.769Z\" last=\"startedAt\":\"2026-12-22T17:56:39.345Z\"\ntimings.jsonl bytes= 4622268 first=\"startedAt\":\"2026-12-22T17:56:39.911Z\" last=\"startedAt\":\"2026-12-23T02:33:11.959Z\"",
+        "ranAt": "2026-12-23T02:33:12Z"
+      }
+    },
+    {
+      "id": "f-desk-plain",
+      "claim": "The desktop log is plain text lines, so cli-logs needs a second reader.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "desktop-app/src-tauri/src/logging.rs",
+        "line": 44,
+        "quote": "format!(\"[{timestamp}][{level}][{source}] {}\", redact(message))"
+      }
+    },
+    {
+      "id": "f-doctor",
+      "claim": "ai-sdlc doctor collects the disk report live, so it shows it whenever run, without the hierarchy.",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/cli/commands/doctor-checks.ts",
+        "line": 4144,
+        "quote": "report = collectDiskReport({"
+      }
+    },
+    {
+      "id": "a-limits",
+      "claim": "The 14-day, 500 MB and 100 MB figures are assumptions: they rest on the one-day timings sample.",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["f-timings-rate"],
+      "falsifiedBy": "A normal two weeks on an active machine passes 500 MB."
+    }
+  ],
+  "draft": "RFC-0071 (local-first observability) OQ-1: where do the platform's log files live, and what removes old ones?\n1. Requirement. The operator asked for observability in the application on 2026-12-20. A failed run must be explainable afterwards, so its log has to outlive the process and the task worktree. Deleting the requirement leaves today's state: the orchestrator writes its log lines to stdout and stderr only.\n2. Problem. Choose one directory and one rule that bounds it. The axes are: does the log survive worktree and board cleanup, can one command find it, and can it fill the disk.\n3. Evidence. Command timings already live per machine in ~/.ai-sdlc/timings.jsonl and rotate at 5 MiB (pipeline-cli/src/telemetry/timings.ts). The desktop app already writes its own log to the platform log folder, 1 MB per file with 4 rotated files kept (desktop-app/src-tauri/src/logging.rs, AISDLC-1673). On this machine ~/.config/ai-sdlc/reconcile-watch.log has grown to over 13 GB, so a log with no size limit is a failure that has already happened. The timings files alone took about 10 MB in 22 hours on 2026-12-22, which is about 150 MB in 14 days.\n4. Options.\nA. ~/.ai-sdlc/logs/<component>-YYYY-MM-DD.jsonl, one file per component per day; files are kept at most 14 days, and less when the folder passes 500 MB, oldest first. The desktop app's log stays where it is; it is plain text, so cli-logs needs a small second reader for it.\nB. The dispatch board directory, per checkout: next to the hierarchy files, but a service that serves several projects has no single board to write to.\nC. One file per component with size rotation only: simplest, but it promises nothing about how far back a record goes.\nD. No files, keep stdout: costs nothing and explains nothing afterwards.\nReject all of these if the operating system's own log store were the better home; it is ruled out because each platform has a different one and cli-logs would need a reader for each.\n5. Recommendation: A. The strongest case against it is that two limits are more code than one. It survives because an age limit alone does not stop a runaway writer inside one day, and a size limit alone gives a quiet component no predictable history. One day's file could fill the folder by itself, so a writer stops appending once its file reaches 100 MB and records that it stopped.\nTrace: reads and writes the new log folder (created by the shared log module, RFC-0071 phase 2); reads the desktop log (exists). Silent failure: the cleanup never runs and the folder grows; the disk report is where that would show, once phase 2 adds the folder to it with its own limit. The watchdog raises it only while the hierarchy runs; ai-sdlc doctor shows it whenever it is run.\n6. Domain review. None owns this area. The 14-day, 500 MB and 100 MB figures are assumptions: they rest on the one-day timings sample above, and are falsified if a normal two weeks on an active machine passes 500 MB.\n"
+}
