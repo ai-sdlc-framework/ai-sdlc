@@ -2,7 +2,8 @@ import { logInfo } from '../logging.js';
 
 /**
  * Pointer and focus evidence for AISDLC-1651 (DEC-0557), written to the app log while a terminal
- * pane is mounted. Privacy: an element is named by tag and class names only. There is no keyboard,
+ * pane is mounted, and in the terminal window of AISDLC-1652, whose records carry its name
+ * (AISDLC-1706). Privacy: an element is named by tag and class names only. There is no keyboard,
  * input, paste, clipboard or composition listener, and no value, text, label, title, selection or
  * terminal data is read, because the emulator's helper textarea holds what a person typed.
  */
@@ -16,8 +17,12 @@ function name(target: EventTarget | null): string {
   return target === document ? 'document' : 'window';
 }
 
-/** Starts the records; the returned function removes every listener. */
-export function logPointerAndFocus(): () => void {
+/**
+ * Starts the records; the returned function removes every listener. `windowName` marks the records
+ * of a window other than the app window.
+ */
+export function logPointerAndFocus(windowName?: string): () => void {
+  const prefix = windowName ? `${DIAG_PREFIX} window=${windowName}` : DIAG_PREFIX;
   // The last thing a mouse event said, for the focus records, which say nothing about the pointer.
   let pointer: { x: number; y: number; buttons: number; under: EventTarget | null } | null = null;
   let movedOver: EventTarget | null = null;
@@ -32,7 +37,7 @@ export function logPointerAndFocus(): () => void {
         ` bottom=${window.innerHeight - pointer.y}`
       : 'unknown';
     logInfo(
-      `${DIAG_PREFIX} ${event} target=${name(target)} active=${name(document.activeElement)}` +
+      `${prefix} ${event} target=${name(target)} active=${name(document.activeElement)}` +
         ` buttons=${pointer?.buttons ?? 'unknown'} cursor=${cursorOf(pointer?.under ?? target)}` +
         ` pointer ${at}`,
     );

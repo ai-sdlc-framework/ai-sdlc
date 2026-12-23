@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1706
 title: 'fix(desktop-app): a click then typing reaches the session in the popped-out terminal window, proven by an end-to-end test'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23'
 labels:

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { Button, ErrorState } from '../../design/index.js';
 import { THEME_STORAGE_KEY, applyTheme, readStoredTheme } from '../../design/theme.js';
+import { logPointerAndFocus } from '../pointer-focus-log.js';
 import { createXterm, type CreateTerm } from '../xterm-term.js';
 import paneStyles from '../TerminalPane.module.css';
-import { CHANNEL_NAME, type ToApp, type ToWindow } from './channel.js';
+import { CHANNEL_NAME, TERMINAL_LABEL, type ToApp, type ToWindow } from './channel.js';
 import styles from './TerminalWindow.module.css';
 
 /**
@@ -19,6 +20,9 @@ export function TerminalWindow(props: { createTerm?: CreateTerm }) {
   const [session, setSession] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [pinned, setPinned] = useState(true);
+
+  // Typing happens here too, so this window records what the pane records (AISDLC-1706).
+  useEffect(() => logPointerAndFocus(TERMINAL_LABEL), []);
 
   useEffect(() => {
     const el = host.current!;

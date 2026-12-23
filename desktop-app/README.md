@@ -10,7 +10,7 @@ The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_
 
 Rust and webview records go to one file, `desktop.log`, in the app's log directory (on macOS `~/Library/Logs/dev.ai-sdlc.desktop/`). Each record has a UTC timestamp, a level and a source: `desktop-rust` or `desktop-web`. The file rotates at 1 MB and four rotated files are kept. A Rust panic is written as `fatal`; the webview's `console.error`, uncaught errors, unhandled rejections and errors caught by the React error boundary are written as `error`. The service token is removed from every record, and objects passed to `console.error` are written by type name only, so that terminal data is not copied.
 
-While a terminal pane is mounted (AISDLC-1683), `info` records starting with `terminal-diag` report pointer and focus events (tag and class names, the focused element, buttons, computed cursor, pointer position against the window edges), changes of the element or cursor under the pointer, and whether the attach came from "Attach" or "Attach again". No typed keys, element text or terminal data is read.
+While a terminal pane is mounted (AISDLC-1683), and in the terminal window (AISDLC-1706, marked `window=terminal`), `info` records starting with `terminal-diag` report pointer and focus events (tag and class names, the focused element, buttons, computed cursor, pointer position against the window edges), changes of the element or cursor under the pointer, and whether the attach came from "Attach" or "Attach again". No typed keys, element text or terminal data is read.
 
 ## What the client does
 
@@ -19,6 +19,18 @@ While a terminal pane is mounted (AISDLC-1683), `info` records starting with `te
 - Says so, and names `cli-hierarchy service install`, when the service is not installed or not answering.
 - Lists every registered project with its count of decisions waiting for a person, sessions running and failures, kept current from events.
 - Shows the RFC's per-project menu (Decisions, Plans, Tasks, Knowledge, Memories, Sessions, Worktrees, Settings) with empty views; the views are AISDLC-1563 and AISDLC-1564.
+
+## Typing checks (AISDLC-1706)
+
+`test:e2e` runs the built page in WebKit against a throwaway control service and a real tmux session on a private socket: a click, then typing, in the pane and in the pop-out page. The Tauri core is stood in for, so it covers nothing native: no window activation, no click on an inactive window, no throttling of a hidden window.
+
+```sh
+pnpm build
+pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit   # once
+pnpm --filter @ai-sdlc/desktop-app test:e2e
+```
+
+`native:focus-check` covers the native windows with a person at the keyboard: it starts the built app against its own service and tmux session, asks for each step and reads the typed marker back. It takes the keyboard focus, so run it only on the operator's go, with the operator's app and service closed (the script's header has the commands).
 
 ## Commands
 

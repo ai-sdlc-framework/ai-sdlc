@@ -380,6 +380,14 @@ jobs:
       # The non-vitest remainder of `pnpm test` (root gates and checks, and the
       # ucvg-demo node:test suite that has no coverage script).
       - run: pnpm --filter ./ucvg-demo test
+      # AISDLC-1706: a click then typing reaches a real tmux session through the built desktop
+      # page in WebKit, the pane and the pop-out page. Page level only: no native window.
+      - name: Desktop app end-to-end typing test
+        if: needs.detect.outputs.desktop_app == 'true'
+        run: |
+          command -v tmux || sudo apt-get install -y tmux
+          pnpm --filter @ai-sdlc/desktop-app exec playwright install --with-deps webkit
+          pnpm --filter @ai-sdlc/desktop-app test:e2e
       # AISDLC-1068: only the manifest self-consistency check (`--pr`) runs here;
       # the workspace-version comparison is main state and runs in main-health-monitor.yml.
       - run: pnpm test:gates && pnpm rfc:check && pnpm dark-code:check && pnpm parity:check && pnpm knowledge:check
