@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.0...desktop-app-v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* the Decisions pane shows every open decision on first load (AISDLC-1703) ([#3932](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3932)) ([a538e88](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a538e888aab0180173420c66a910c0c5e4d0da7f))
+
 ## [0.3.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.2.0...desktop-app-v0.3.0) (2026-12-23)
 
 

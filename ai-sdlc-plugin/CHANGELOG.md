@@ -5,6 +5,13 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.56.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.55.0...ai-sdlc-plugin-v0.56.0) (2026-12-23)
+
+
+### Bug Fixes
+
+* **plugin:** session rotation clears when the plugin store is full (AISDLC-1704) ([#3929](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3929)) ([dd82aaf](https://github.com/ai-sdlc-framework/ai-sdlc/commit/dd82aafc8b26c62454de253a316bdd7bb1e436cf))
+
 ## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.54.0...ai-sdlc-plugin-v0.55.0) (2026-12-23)
 
 
