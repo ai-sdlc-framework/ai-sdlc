@@ -419,7 +419,9 @@ export const calls = {
 
   // ./decisions
   'decisions.list': {
-    request: z.object(cursorRequest),
+    // `state` (contract 1.11.0): only the decisions still open, or only the closed ones
+    // (answered, superseded, archived, withdrawn). `total` and `nextCursor` follow it.
+    request: z.object({ ...cursorRequest, state: z.enum(['open', 'closed']).optional() }),
     response: z.object({
       items: z.array(decision),
       total: count,

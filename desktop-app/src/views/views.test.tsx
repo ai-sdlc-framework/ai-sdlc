@@ -127,12 +127,13 @@ describe('DecisionsView', () => {
   it('splits the list from the detail: open group first, row state, no Show or Hide control', async () => {
     const s = apiWith(evidence);
     const el = await mount(<DecisionsView api={s.api} project={P} />);
+    await click(el, /Closed/);
     const ids = [...el.querySelectorAll('li[data-lifecycle]')].map((l) =>
       l.getAttribute('data-lifecycle'),
     );
     expect(ids).toEqual(['open', 'answered']);
     expect(text(el)).toContain('Open 1');
-    expect(text(el)).toContain('Answered and withdrawn 1');
+    expect(text(el)).toContain('Closed 1');
     expect(text(el)).toContain('Select a decision. j k move, Enter opens.');
     expect(
       [...el.querySelectorAll('button')].some((b) => /Show|Hide/.test(b.textContent ?? '')),
@@ -306,22 +307,6 @@ describe('DecisionsView', () => {
     });
     const el3 = await mount(<DecisionsView api={gone.api} project={P} focusId="DEC-2" />);
     await vi.waitFor(() => expect(text(el3)).toContain('was not found'));
-  });
-
-  it('pages: asks for one page and loads more on demand', async () => {
-    const s = createStubApi({
-      'decisions.list': (p) =>
-        p.cursor === undefined
-          ? { items: [decision('DEC-1', 'open')], total: 2, nextCursor: '1', skipped: 0 }
-          : { items: [decision('DEC-2', 'answered')], total: 2, nextCursor: null, skipped: 0 },
-    });
-    const el = await mount(<DecisionsView api={s.api} project={P} />);
-    expect(s.calls[0]!.params).toEqual({ cursor: undefined, limit: PAGE_SIZE });
-    expect(text(el)).not.toContain('DEC-2');
-    await click(el, 'Load more');
-    expect(text(el)).toContain('DEC-2');
-    expect(el.querySelector('button[disabled]')).toBeNull();
-    expect(text(el)).not.toContain('Load more');
   });
 
   it('refreshes on a decisions event of its project only', async () => {

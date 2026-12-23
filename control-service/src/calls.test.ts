@@ -51,7 +51,7 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
 
   it('serves the content of the fixture, not an empty shape', async () => {
     expect(await client.call('meta', {})).toMatchObject({
-      contractVersion: '1.10.0',
+      contractVersion: '1.11.0',
       project: service.projectId,
     });
     expect((await client.call('hierarchy.roster', {})).total).toBe(2);

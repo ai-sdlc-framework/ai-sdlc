@@ -202,7 +202,7 @@ export const DECISION_PAGE_DEFAULT_LIMIT = 25;
 
 export interface DecisionPage {
   items: Decision[];
-  /** Every decision, before paging. */
+  /** Every decision the `state` filter admits (all of them without one), before paging. */
   total: number;
   /** Pass back as `cursor` for the next page; null on the last page. */
   nextCursor: string | null;
@@ -212,16 +212,21 @@ export interface DecisionPage {
 /**
  * One page of decisions: those still waiting for an answer first (ranked as
  * `rankDecisions` orders them), settled ones after. The cursor is an opaque offset.
+ * `state` keeps only one of the two halves; `total` and the cursor then follow it.
  */
 export function listDecisionsPage(opts: {
   projectRoot: string;
   limit?: number;
   cursor?: string;
+  state?: 'open' | 'closed';
 }): DecisionPage {
   const { decisions, skipped } = listDecisions({ workDir: opts.projectRoot });
   const open = decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle));
   const settled = decisions.filter((d) => isClosedLifecycle(d.status.lifecycle));
-  const ordered = [...rankDecisions(open), ...rankDecisions(settled)];
+  const ordered = [
+    ...(opts.state === 'closed' ? [] : rankDecisions(open)),
+    ...(opts.state === 'open' ? [] : rankDecisions(settled)),
+  ];
   const requested =
     opts.limit !== undefined && Number.isFinite(opts.limit)
       ? Math.floor(opts.limit)

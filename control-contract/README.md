@@ -16,6 +16,9 @@ The `meta` call returns the service version and the contract version. `createCon
 calls `meta` and throws `UnsupportedContractError` when the service reports a major version the
 client does not know.
 
+`decisions.list` takes an optional `state` of `open` or `closed` (contract 1.11.0); `total` and
+`nextCursor` then describe the filtered list.
+
 ## Error reasons
 
 A failed response carries a `code`, a `message` and, for a cause a client words itself, an optional

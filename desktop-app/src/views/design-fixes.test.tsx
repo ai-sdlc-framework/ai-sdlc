@@ -149,11 +149,11 @@ describe('decision detail', () => {
     });
   }
 
-  it('groups decisions under Open and Answered headings and focuses the opened row', async () => {
+  it('groups decisions under Open and Closed headings and focuses the opened row', async () => {
     const s = show(true);
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="D-1" />);
     await vi.waitFor(() => expect(text(el)).toContain('Open 1'));
-    expect(text(el)).toContain('Answered and withdrawn 0');
+    expect(text(el)).toContain('Closed 0');
     await vi.waitFor(() =>
       expect(document.activeElement?.getAttribute('data-pane')).toBe('detail'),
     );
