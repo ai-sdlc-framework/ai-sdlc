@@ -133,7 +133,7 @@
       "claim": "The planner or operator overrides a budget hold with cli-hierarchy resume --budget.",
       "source": {
         "file": "docs/operations/cli-hierarchy.md",
-        "line": 1538,
+        "line": 1573,
         "quote": "The planner or operator overrides with `cli-hierarchy resume --budget`"
       }
     },
