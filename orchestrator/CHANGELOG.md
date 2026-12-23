@@ -5,6 +5,28 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.54.0...orchestrator-v0.55.0) (2026-12-23)
+
+
+### Features
+
+* one shared log file per component with age and size limits (AISDLC-1691) ([#3898](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3898)) ([40b27cd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/40b27cde3139b2a24eff608bedd4c2cf9cc53073))
+* one trace id per task run in logs, timings and board events (AISDLC-1694) ([#3907](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3907)) ([9f7f86e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9f7f86e730ccf88d997199d66adfd16f4350a21b))
+
+
+### Bug Fixes
+
+* export OpenTelemetry gauges correctly and document SDK use (AISDLC-1692) ([#3892](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3892)) ([8e766c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8e766c9ae5e717030ff64282627154903289b199))
+* **pipeline-cli:** write judgment state where the liveness alarm reads (AISDLC-1684) ([#3871](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3871)) ([e0c5a51](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e0c5a5163e4f41a11847bea31ed467691d54a50a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.55.0
+    * @ai-sdlc/reference bumped to 0.55.0
+
 ## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.53.0...orchestrator-v0.54.0) (2026-12-22)
 
 

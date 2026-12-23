@@ -1,5 +1,13 @@
 # @ai-sdlc/reference
 
+## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.54.0...reference-v0.55.0) (2026-12-23)
+
+
+### Features
+
+* one shared log file per component with age and size limits (AISDLC-1691) ([#3898](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3898)) ([40b27cd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/40b27cde3139b2a24eff608bedd4c2cf9cc53073))
+* one trace id per task run in logs, timings and board events (AISDLC-1694) ([#3907](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3907)) ([9f7f86e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9f7f86e730ccf88d997199d66adfd16f4350a21b))
+
 ## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.53.0...reference-v0.54.0) (2026-12-22)
 
 

@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.54.0...pipeline-cli-v0.55.0) (2026-12-23)
+
+
+### Features
+
+* **control-service:** sign of life the watchdog can read (AISDLC-1690) ([#3891](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3891)) ([c213dc2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c213dc212ab49b9a440cb751a9b6ce802f3ca476))
+* one shared log file per component with age and size limits (AISDLC-1691) ([#3898](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3898)) ([40b27cd](https://github.com/ai-sdlc-framework/ai-sdlc/commit/40b27cde3139b2a24eff608bedd4c2cf9cc53073))
+* one trace id per task run in logs, timings and board events (AISDLC-1694) ([#3907](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3907)) ([9f7f86e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9f7f86e730ccf88d997199d66adfd16f4350a21b))
+* **pipeline-cli:** cli-logs shows a task run as one timeline (AISDLC-1695) ([#3911](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3911)) ([b37e15c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b37e15c493d9025bdc234a1008c337c216c8414d))
+
+
+### Bug Fixes
+
+* a finished or waiting executor goes idle without an alert (AISDLC-1689) ([#3895](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3895)) ([f332674](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f33267450199b361de4690755f40f9380a5af1a3))
+* **hooks:** tell the planner at once about a dirty parent checkout (AISDLC-1678) ([#3861](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3861)) ([6acd694](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6acd694fcf71b9ee7648f4e1fe94026f0fcab301))
+* **pipeline-cli:** floor the seven-day budget line after a weekly reset (AISDLC-1633) ([#3875](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3875)) ([630b63d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/630b63dabd56f1ab23bc37418918656912ee3fbc))
+* **pipeline-cli:** move the slow tick parts out of the tick (AISDLC-1681.1) ([#3908](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3908)) ([06ba29b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/06ba29bc661d1b265156cfbff155b660d17cfc00))
+* **pipeline-cli:** progress report lists only open pull requests (AISDLC-1696) ([#3905](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3905)) ([0053859](https://github.com/ai-sdlc-framework/ai-sdlc/commit/00538591324c70057234be76ea530aed42a64c1c))
+* **pipeline-cli:** refuse backlog filenames Windows cannot check out (AISDLC-1688) ([#3862](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3862)) ([b2382be](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b2382be06651f08bdcab2432a250ecdd31ff850e))
+* **pipeline-cli:** skip documented gate-run pair in duplicate-gate-run alarm (AISDLC-1677) ([#3828](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3828)) ([c867da2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c867da28852d2a29f8e58bedb5ccf643da880dab))
+* **pipeline-cli:** tests start no background usage ingest (AISDLC-1698) ([#3910](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3910)) ([0fbba21](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0fbba21e7240bec16925fb886313aa004d8f49a0))
+* **pipeline-cli:** watchdog skips answered escalation files unread (AISDLC-1697) ([#3909](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3909)) ([c891064](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c891064d0d045406f2813346ef7daca1d19954a5))
+* **pipeline-cli:** write judgment state where the liveness alarm reads (AISDLC-1684) ([#3871](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3871)) ([e0c5a51](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e0c5a5163e4f41a11847bea31ed467691d54a50a))
+* time the dispatch tick work outside the named steps (AISDLC-1681) ([#3869](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3869)) ([73b8c0c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/73b8c0ca09ee4d78b1d171e9e8c9849856afa3a1))
+* watchdog skips a held PR whose change is already on main (AISDLC-1679) ([#3863](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3863)) ([2130475](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2130475d9d3e59a32d98c9cfdad4027d09d3c44e))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.55.0
+
 ## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.53.0...pipeline-cli-v0.54.0) (2026-12-22)
 
 

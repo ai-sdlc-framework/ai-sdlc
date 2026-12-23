@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.2.0...desktop-app-v0.3.0) (2026-12-23)
+
+
+### Features
+
+* **desktop-app:** log terminal pointer and focus diagnostics (AISDLC-1683) ([#3867](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3867)) ([1ab2c2f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/1ab2c2fb90c7b88ca25160cea4edc3cf2de4d705))
+* **desktop-app:** open the attached terminal in its own always-on-top window (AISDLC-1652) ([#3870](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3870)) ([d5bb2bb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d5bb2bb3f05c07c9daaf08a4022df895bd5aee6e))
+
+
+### Bug Fixes
+
+* **desktop-app:** drop the inset stripe on the selected decision row (AISDLC-1686) ([#3872](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3872)) ([daa9859](https://github.com/ai-sdlc-framework/ai-sdlc/commit/daa985910bb1aeeb17e1f3ddcb5b5b501cc57cab))
+* keep an attached terminal attached across view switches (AISDLC-1650) ([#3715](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3715)) ([d45559d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d45559d2a65c4ad464d2e00c1d301b658b05d9fd))
+
 ## [0.2.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.1.0...desktop-app-v0.2.0) (2026-12-22)
 
 
