@@ -18,7 +18,8 @@ on:
   #
   # `force_publish` (default false) is a RECOVERY path: when a release was
   # created (tags + GitHub release) but the `publish-npm` job failed — e.g. a
-  # bad/expired NPM_TOKEN — a plain re-run does NOT republish, because
+  # registry outage or a package with no trusted publisher on npmjs.com — a
+  # plain re-run does NOT republish, because
   # release-please now reports `releases_created=false` (the release already
   # exists) and the publish job is skipped. Dispatching with force_publish=true
   # runs `pnpm -r publish` against main, which publishes every workspace version
@@ -85,7 +86,7 @@ jobs:
     needs: release-please
     # Normal path: release-please created a new release. Recovery path: an
     # operator-triggered workflow_dispatch with force_publish=true (used when a
-    # prior publish failed — e.g. bad NPM_TOKEN — and a re-run would otherwise
+    # prior publish failed and a re-run would otherwise
     # skip because the release already exists). `inputs` is operator-controlled
     # (a typed boolean input), so this is safe to use in the job condition.
     if: needs.release-please.outputs.releases_created == 'true' || (github.event_name == 'workflow_dispatch' && inputs.force_publish == true)
@@ -93,7 +94,7 @@ jobs:
     permissions:
       contents: write # push the ai-sdlc/mcp-envelope-<version> branch (never main)
       pull-requests: write # open the envelope PR against main
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing (OIDC) and provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,9 +122,19 @@ jobs:
       # simply ensures the published tarball has an up-to-date copy.
       - name: Regenerate MCP server npm-shrinkwrap.json
         run: node ai-sdlc-plugin/mcp-server/scripts/regen-shrinkwrap.mjs
-      - run: pnpm -r publish --no-git-checks --provenance
+      # AISDLC-1542: publish by npm trusted publishing (OIDC); no stored token.
+      # Each published package needs a trusted publisher on npmjs.com (this
+      # repository, release.yml, no environment). `pnpm publish` shells out to
+      # the `npm` on PATH, and OIDC needs npm >= 11.5.1; Node 22 bundles npm 10.
+      # Installed into its own prefix so no other step changes npm version.
+      - name: Install an npm client with trusted publishing support
+        run: npm install --prefix "$RUNNER_TEMP/npm-oidc" npm@11.21.3 --no-audit --no-fund
+      - name: Publish npm packages
+        run: |
+          export PATH="$RUNNER_TEMP/npm-oidc/node_modules/.bin:$PATH"
+          echo "[release] publishing with npm $(npm --version)"
+          pnpm -r publish --no-git-checks --provenance
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # Mint npm provenance attestations via the job's id-token: write
           # permission (Sigstore OIDC). publishConfig.provenance:true in each
           # package.json is the per-package opt-in; this env var is the belt-and

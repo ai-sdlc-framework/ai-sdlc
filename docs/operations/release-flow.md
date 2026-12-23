@@ -60,6 +60,20 @@ a collision rate that became visible once the merge queue was dropped (AISDLC-40
 4. **Operator merges the rolling release PR** when ready to cut a release.
    After merge, `release.yml`'s `publish-npm` job runs and pushes to npm.
 
+## npm authentication (trusted publishing, AISDLC-1542)
+
+`publish-npm` authenticates to npm by trusted publishing (OIDC): the job's
+`id-token: write` permission is the credential, and no npm token is stored.
+`pnpm publish` runs the `npm` on `PATH`, so the job installs a pinned npm that
+supports it (11.5.1 or later, see
+<https://docs.npmjs.com/trusted-publishers>).
+
+Every published package needs a trusted publisher on npmjs.com: repository
+`ai-sdlc-framework/ai-sdlc`, workflow file `release.yml`, no environment. Add it
+for a new publishable package before its first CI publish. Renaming
+`release.yml` or adding a job `environment` breaks publishing until every
+package's publisher is updated.
+
 ## What contributors do (and don't do)
 
 | Do | Don't |

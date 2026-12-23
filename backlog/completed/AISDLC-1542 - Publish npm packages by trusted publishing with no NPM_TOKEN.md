@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1542
 title: "Publish npm packages by trusted publishing (OIDC) with no NPM_TOKEN"
-status: To Do
+status: Done
 priority: medium
 labels:
   - ci
@@ -32,12 +32,12 @@ Packages published by `pnpm -r publish` (every non-private workspace package): `
 
 ## Acceptance Criteria
 
-- [ ] #1 The `publish-npm` job in `.github/workflows/release.yml` references no `NPM_TOKEN` secret and keeps `permissions: id-token: write`.
-- [ ] #2 The npm client that runs the publish supports trusted publishing; the PR names the version and the doc that states support.
-- [ ] #3 Publishing still sets provenance for every package.
-- [ ] #4 A workflow test fails if `NPM_TOKEN` is reintroduced into the publish step or `id-token: write` is removed.
-- [ ] #5 The `force_publish` comment no longer describes token expiry as the expected failure.
-- [ ] #6 The PR body tells the operator to delete the `NPM_TOKEN` secret after the first successful OIDC publish.
+- [x] #1 The `publish-npm` job in `.github/workflows/release.yml` references no `NPM_TOKEN` secret and keeps `permissions: id-token: write`.
+- [x] #2 The npm client that runs the publish supports trusted publishing; the PR names the version and the doc that states support.
+- [x] #3 Publishing still sets provenance for every package.
+- [x] #4 A workflow test fails if `NPM_TOKEN` is reintroduced into the publish step or `id-token: write` is removed.
+- [x] #5 The `force_publish` comment no longer describes token expiry as the expected failure.
+- [x] #6 The PR body tells the operator to delete the `NPM_TOKEN` secret after the first successful OIDC publish.
 
 ## Context
 
