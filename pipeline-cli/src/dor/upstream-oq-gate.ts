@@ -334,7 +334,10 @@ const OQ_SECTION_RE = /^#{2,3}\s+(?:\d+\.\s+)?Open Questions\s*$/im;
  * Deliberately conservative — we look for lines that START a new question
  * record, not lines that are part of a resolution block.
  */
-const OQ_QUESTION_RE = /^(?:\*\*)?(?:OQ-\d+|Q\d+|\d+\.)[\s\-—:*]+(.+?)(?:\*\*)?$/im;
+const OQ_QUESTION_RE = /^(?:\*\*)?(?:OQ-\d+(?:\.\d+)*\.?|Q\d+|\d+\.)[\s\-—:*]+(.+?)(?:\*\*)?$/im;
+
+/** AISDLC-1700: `- **OQ-n ...` bullets are questions too (RFC-0045). */
+const OQ_BULLET_RE = /^[-*]\s+\*\*OQ-\d+/;
 
 /**
  * AISDLC-1175: a line starts a question block only in heading form: a
@@ -344,6 +347,7 @@ const OQ_QUESTION_RE = /^(?:\*\*)?(?:OQ-\d+|Q\d+|\d+\.)[\s\-—:*]+(.+?)(?:\*\*)
 function isQuestionHeading(line: string): boolean {
   const heading = line.match(/^#{1,6}\s+(.*)$/);
   if (heading) return OQ_QUESTION_RE.test(heading[1] ?? '');
+  if (OQ_BULLET_RE.test(line)) return true;
   if (!OQ_QUESTION_RE.test(line)) return false;
   return /^(?:\d+\.\s|\*\*)/.test(line);
 }
@@ -399,6 +403,15 @@ export interface OqEntry extends UnresolvedOqEntry {
   resolved: boolean;
 }
 
+/**
+ * AISDLC-1700: the id of a question line without its prefix (`OQ-10.1`,
+ * `Q10.1` and `### 10.1` are all `10.1`), or null when it has none.
+ */
+export function oqId(text: string): string | null {
+  const bare = text.replace(/^[\s#*\-✅]+/u, '');
+  return bare.match(/^(?:OQ-?|Q)?(\d+(?:\.\d+)*)/i)?.[1] ?? null;
+}
+
 /** Every question of the RFC's Open Questions section, resolved or not. */
 export function findOqEntries(rfcContent: string): OqEntry[] {
   const sectionMatch = rfcContent.match(OQ_SECTION_RE);
@@ -443,6 +456,22 @@ export function findOqEntries(rfcContent: string): OqEntry[] {
     }
   });
   if (current) blocks.push(current);
+
+  // AISDLC-1700: a section whose only questions are numbered sub-headings of the
+  // section itself (`## 10. Open Questions` with `### 10.1 ...`, RFC-0032/0033).
+  const sectionNumber = sectionMatch[0].match(/^#+\s+(\d+)\./)?.[1];
+  if (blocks.length === 0 && sectionNumber !== undefined) {
+    const sub = new RegExp(`^#{3,6}\\s+${sectionNumber}\\.\\d+\\s`);
+    let open: Block | null = null;
+    lines.forEach((line, i) => {
+      if (sub.test(line)) {
+        open = { heading: line.trim(), line: baseLine + i, headingForm: true, lines: [] };
+        blocks.push(open);
+      } else {
+        open?.lines.push(line);
+      }
+    });
+  }
 
   // A resolution marker anywhere in the block (including the heading line)
   // resolves it. RFC-0011's §13 uses inline markers on the heading line

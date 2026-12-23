@@ -116,7 +116,17 @@ If an OQ is genuinely non-blocking (implementation can proceed without resolving
 
 ### RFC-0035 Decision Catalog (default-ON since AISDLC-392)
 
-The mechanism for architectural / OQ-style decision routing is the [Decision Catalog (RFC-0035)](../../spec/rfcs/RFC-0035-decision-catalog-operator-routing.md). OQs project into the catalog as `Decision` records, routed to the appropriate actor (Engineering / Product / Operator), resolved asynchronously with full audit trail.
+The mechanism for architectural / OQ-style decision routing is the [Decision Catalog (RFC-0035)](../../spec/rfcs/RFC-0035-decision-catalog-operator-routing.md). Each unresolved Open Question of an RFC has a `Decision` record (scope `rfc:RFC-NNNN`, summary `RFC-NNNN OQ-<id>: ...`); the RFC keeps the question text.
+
+**How records are opened (AISDLC-1700).** Nothing projects them automatically. The author of an RFC change runs the command below and commits the new events with it; it opens one record for each unresolved question that has none. A record opened this way has no evidence ledger: `list` and `show` mark it not researched, and `answer` refuses it until a passing ledger is attached. `add` still requires a ledger.
+
+```bash
+node pipeline-cli/bin/cli-decisions.mjs open-rfc-questions RFC-NNNN
+```
+
+**The check.** `scripts/check-rfc-oq-counts.mjs` (part of `pnpm rfc:check`) fails for an unresolved question with no record in any lifecycle state. Questions that had none when the check landed are listed in `spec/rfcs/open-question-record-baseline.json`, which may only shrink. The reader sees questions written as headings, numbered items, bold lines and `- **OQ-n` bullets; it does not see table questions.
+
+Separately, the DoR decision point files a question under a task (scope `issue:<task-id>`) just before dispatch.
 
 **Feature flag `AI_SDLC_DECISION_CATALOG` is default-ON (AISDLC-392, 2026-05-22).** File decisions with:
 

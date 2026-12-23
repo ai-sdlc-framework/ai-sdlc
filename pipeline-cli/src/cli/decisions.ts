@@ -5,6 +5,7 @@
  *   list                 — enumerate decisions projected from the event log
  *   show <id>            — render one decision with full event history
  *   add                  — author a new Decision (interactive or via flags)
+ *   open-rfc-questions   — record the unrecorded open questions of an RFC (AISDLC-1700)
  *   import <path>        — record historical decisions from a JSON batch (AISDLC-1491)
  *   withdraw <id>        — close a moot decision with a reason and an actor (AISDLC-1501)
  *   kpi-ack <id>         — record the cause and mitigations of a KPI breach episode (AISDLC-1533)
@@ -49,7 +50,7 @@ import {
 } from '../kpi/mitigations.js';
 import { resolveCatalogRoot, resolveWriteRoot } from '../decisions/catalog-root.js';
 import { existsSync, readFileSync } from 'node:fs';
-import { join as joinPath } from 'node:path';
+import { join as joinPath, relative } from 'node:path';
 import { createInterface, type Interface as ReadlineInterface } from 'node:readline';
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
@@ -421,7 +422,7 @@ function formatTimeboxBadge(decision: Decision, now: Date = new Date()): string 
   return `${sign}${mins}m`;
 }
 
-function renderListTable(decisions: Decision[]): string {
+function renderListTable(decisions: Decision[], notResearched: Set<string>): string {
   if (decisions.length === 0) return '(no decisions in the catalog)\n';
   const anyTimebox = decisions.some((d) => Boolean(d.status.timeboxExpiresAt));
   const headers = anyTimebox
@@ -438,7 +439,10 @@ function renderListTable(decisions: Decision[]): string {
       d.metadata.created.slice(0, 10),
     ];
     if (anyTimebox) base.push(formatTimeboxBadge(d, now));
-    base.push(d.spec.summary.length > 60 ? d.spec.summary.slice(0, 57) + '...' : d.spec.summary);
+    const mark = notResearched.has(d.metadata.id) ? '[not researched] ' : '';
+    const summary =
+      d.spec.summary.length > 60 ? d.spec.summary.slice(0, 57) + '...' : d.spec.summary;
+    base.push(mark + summary);
     return base;
   });
   const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => (r[i] ?? '').length)));
@@ -1003,10 +1007,18 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         } else {
           decisions = sortDecisionsByTimeboxUrgency(filtered);
         }
+        // AISDLC-1700: an open RFC question without a ledger is shown as not researched.
+        const { isNotResearched } = await import('../decisions/rfc-oq-records.js');
+        const notResearched = new Set(
+          decisions.filter((d) => isNotResearched(d, workDir)).map((d) => d.metadata.id),
+        );
         if (String(argv.format) === 'json') {
-          emit({ ok: true, enabled: true, decisions, skipped, hiddenSettled: hidden });
+          const marked = decisions.map((d) =>
+            notResearched.has(d.metadata.id) ? { ...d, researched: false } : d,
+          );
+          emit({ ok: true, enabled: true, decisions: marked, skipped, hiddenSettled: hidden });
         } else {
-          process.stdout.write(renderListTable(decisions));
+          process.stdout.write(renderListTable(decisions, notResearched));
           if (hidden > 0) {
             emitText(`(${hidden} settled decision(s) hidden; pass --all to show them)`);
           }
@@ -1064,6 +1076,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           }
           process.exit(1);
         }
+        const { isNotResearched } = await import('../decisions/rfc-oq-records.js');
         if (String(argv.format) === 'json') {
           // Always include the structured support view alongside the raw
           // decision so callers (TUI, web surface) can consume it without
@@ -1071,12 +1084,78 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           // always buildable from the decision (empty sections when stages
           // haven't run, per AC#5).
           const supportSurface: DecisionSupportView = buildDecisionSupportView(decision);
-          emit({ ok: true, enabled: true, decision, supportSurface });
+          emit({
+            ok: true,
+            enabled: true,
+            decision,
+            supportSurface,
+            ...(isNotResearched(decision, workDir) ? { researched: false } : {}),
+          });
         } else if (supportSurfaceOnly) {
           process.stdout.write(renderDecisionSupportSurface(buildDecisionSupportView(decision)));
         } else {
+          if (isNotResearched(decision, workDir)) {
+            emitText('NOT RESEARCHED: no evidence ledger; attach one with `evidence attach`.');
+          }
           process.stdout.write(renderShowWithSupportSurface(decision));
         }
+      },
+    )
+    .command(
+      'open-rfc-questions <rfc>',
+      'AISDLC-1700 — open one record (source rfc-open-question, no ledger) for each unresolved Open Question of an RFC that has none. Answering still needs a passing ledger.',
+      (y) =>
+        y
+          .positional('rfc', { type: 'string', demandOption: true, describe: 'RFC-NNNN' })
+          .option('by', { type: 'string', describe: "Author 'by' field of the records." }),
+      async (argv) => {
+        const { nextDecisionIdDurable } = await import('../decisions/remote-persist.js');
+        const { recordEvents } = await import('./decisions-record.js');
+        const { findUnrecordedOqs } = await import('../decisions/rfc-oq-records.js');
+        const { resolveRfcFilePath } = await import('../dor/upstream-oq-gate.js');
+        // One filing PR per record is not wanted: the events go in the RFC's own PR.
+        if (argv.file) fail('open-rfc-questions: --file is not supported');
+        const workDir = writeRoot(Boolean(argv.file));
+        if (!isDecisionCatalogEnabled()) {
+          fail(decisionCatalogDisabledMessage());
+        }
+        const rfcId = String(argv.rfc).toUpperCase();
+        if (!/^RFC-\d{4}$/.test(rfcId)) fail(`open-rfc-questions: expected RFC-NNNN, got ${rfcId}`);
+        const projectRoot = String(argv['work-dir']);
+        const file = resolveRfcFilePath(rfcId, projectRoot);
+        if (file === null) fail(`open-rfc-questions: no file for ${rfcId} under spec/rfcs`);
+        const questions = findUnrecordedOqs(
+          readFileSync(file, 'utf8'),
+          rfcId,
+          listDecisions({ workDir }).decisions,
+        );
+        const rel = relative(projectRoot, file);
+        const by =
+          typeof argv.by === 'string' && argv.by.trim() !== ''
+            ? argv.by
+            : process.env.AI_SDLC_ACTIVE_TASK_ID
+              ? `dispatched-session:${process.env.AI_SDLC_ACTIVE_TASK_ID}`
+              : (process.env.USER ?? 'unknown-cli');
+        for (const [i, q] of questions.entries()) {
+          const decisionId = nextDecisionIdDurable({ workDir });
+          const event = makeDecisionOpenedEvent({
+            decisionId,
+            source: 'rfc-open-question',
+            scope: `rfc:${rfcId}`,
+            summary: `${rfcId} OQ-${q.id}: ${q.title}`,
+            body: `Open question ${q.id} of \`${rel}\` (line ${q.line}). The RFC holds the question text. Not researched: no evidence ledger is attached.`,
+            reversible: true,
+            options: [
+              { id: 'opt-answer', description: "Answer it in the RFC's walkthrough." },
+              { id: 'opt-defer', description: 'Keep it open and defer the dependent work.' },
+            ],
+            by,
+          });
+          // One sync of the catalog after the last record, not one per record.
+          recordEvents(argv, workDir, decisionId, [event], i === questions.length - 1);
+          emitText(`decision added: ${decisionId} (${rfcId} OQ-${q.id})`);
+        }
+        if (questions.length === 0) emitText(`${rfcId}: every open question has a record`);
       },
     )
     .command(
