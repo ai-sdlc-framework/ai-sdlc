@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1682
 title: 'fix(hierarchy): while a notice to a session is undelivered, fold later notices into one pending message instead of filling the harness peer queue'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-22'
 labels:
