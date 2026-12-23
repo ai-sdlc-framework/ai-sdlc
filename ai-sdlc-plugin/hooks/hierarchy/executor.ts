@@ -25,7 +25,7 @@ export const ROTATE_AT_TOKENS = 120_000;
  * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
  * reads this line from the checkout's copy of this file.
  */
-export const HOOKS_MODULE_BUILD = 6;
+export const HOOKS_MODULE_BUILD = 7;
 /**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
@@ -80,6 +80,10 @@ export function hierarchyKey(project: string | undefined, name: string): string 
 export const LEGACY_REENTER_QUEUE_KEY = 'hierarchy/dispatch-reenter-queue';
 
 export const LOG_KEY = 'log';
+/** AISDLC-1704: the newest lines kept per log key; the store is capped at 4 MiB for the whole machine. */
+export const LOG_MAX_LINES = 300;
+/** The unscoped log key written before AISDLC-1517; removed at session start. */
+export const LEGACY_LOG_KEY = 'hierarchy/log';
 /** AISDLC-1464: the rotation log, one JSON line per module rotation attempt, under `<board>/log/`. */
 export const ROTATION_LOG_FILE = 'rotations.jsonl';
 export const ROTATION_KEY = 'rotation';
@@ -246,9 +250,10 @@ export function ran(r: { ok: boolean; value?: unknown }): boolean {
 /** Append one line to the module log (`$.store`, since there is no file API) and echo it when possible. */
 export async function log(p: Pick<Ports, 'storeGet' | 'storeSet'>, line: string): Promise<void> {
   const msg = `[hierarchy] ${line}`;
-  await safe(async () =>
-    p.storeSet(LOG_KEY, [...(((await p.storeGet(LOG_KEY)) as string[]) ?? []), msg]),
-  );
+  await safe(async () => {
+    const lines = [...(((await p.storeGet(LOG_KEY)) as string[]) ?? []), msg];
+    await p.storeSet(LOG_KEY, lines.slice(-LOG_MAX_LINES));
+  });
   if (typeof console !== 'undefined') console.error(msg);
 }
 
@@ -684,6 +689,13 @@ export interface ExecutorState {
    * {@link CEILING_FACTOR} times its threshold, and exits if the compaction is refused.
    */
   ceilingArmed?: boolean;
+  /**
+   * AISDLC-1704: the clear step threw, so no further handoff prompt is submitted until a rotate request,
+   * a new session, or a measure under the threshold (the context was cleared by hand).
+   */
+  clearFailed?: boolean;
+  /** AISDLC-1704: the rotation record in memory, so a refused store write cannot lose the resume. */
+  carried?: Record<string, unknown>;
   /** `CLAUDE_PROJECT_DIR`, read at session.start; resolves the board for the rotation log. */
   projectDir?: string;
   /** AISDLC-1517: the roster's project of this session; scopes every plugin-store key (see {@link hierarchyKey}). */
@@ -827,7 +839,7 @@ export async function beginRotation(
     return;
   }
   // A failed handoff write is not retried on every measure: the ceiling (or a new rotate request) acts.
-  if (state.ceilingArmed) return;
+  if (state.ceilingArmed || state.clearFailed) return;
   state.rotationBusy = true;
   try {
     await startRotation(p, state, plan);
@@ -900,7 +912,16 @@ export async function finishRotation(
       await recordRotation(p, state, plan.role, false, false, 'none', `retrying: ${w.reason}`);
   }
   if (w.ok) {
-    await rotate(p, state, plan, `${trigger}; ${w.reason}`);
+    const epoch = state.sessionEpoch ?? 0;
+    const rotated = await safe(() => rotate(p, state, plan, `${trigger}; ${w.reason}`), 'rotate');
+    // A throw after the clear ran belongs to the old session: the new one is not blocked.
+    if (rotated.ok || (state.sessionEpoch ?? 0) !== epoch) return;
+    state.clearFailed = true;
+    state.resumePending = false;
+    state.carried = undefined;
+    const why = `${trigger}; the clear step failed: ${rotated.error}; no further handoff prompt until a rotate request or a new session`;
+    await log(p, `${plan.role}: ${why}`);
+    await recordRotation(p, state, plan.role, true, false, 'none', why);
     return;
   }
   state.ceilingArmed = true;
@@ -955,6 +976,11 @@ export async function rotationOnMeasure(
   if (state.handoffTurnPending) {
     if (Date.now() >= (state.handoffTurnDeadline ?? 0))
       await finishRotation(p, state, plan, 'the handoff turn ran past its 5-minute limit');
+    return true;
+  }
+  if (state.clearFailed) {
+    // 0 is an unrecognised payload, not a small context.
+    if (tokens > 0 && tokens < (state.rotateAt ?? plan.rotateAt)) state.clearFailed = false;
     return true;
   }
   return false;
@@ -1033,15 +1059,31 @@ export async function rotate(
   // AISDLC-1466: rotate runs only once the code-run `handoff write` succeeded, so the handoff is ok here.
   const handoffOk = true;
   // AISDLC-1464: one log line per attempt, so whether a module clear happened is on record.
+  let refused = '';
   const record = (clearOk: boolean, fallback: RotationLogLine['fallback'], why: string) =>
-    recordRotation(p, state, plan.role, handoffOk, clearOk, fallback, `${reason}; ${why}`);
-  await p.storeSet(ROTATION_KEY, {
+    recordRotation(
+      p,
+      state,
+      plan.role,
+      handoffOk,
+      clearOk,
+      fallback,
+      `${reason}; ${why}${refused}`,
+    );
+  // AISDLC-1704: a full plugin store refuses writes; that must not stop the clear.
+  const store = async (value: unknown): Promise<void> => {
+    const w = await safe(() => p.storeSet(ROTATION_KEY, value), 'p.storeSet');
+    if (!w.ok) refused = `; plugin store write refused: ${w.error?.slice(0, 200)}`;
+  };
+  const carried = {
     role: plan.role,
     resume: plan.resume,
     lastReply: state.lastReply,
     replyAsArgs: plan.replyAsArgs === true,
     at: Date.now(),
-  });
+  };
+  state.carried = carried;
+  await store(carried);
   state.resumePending = true;
   state.pendingRotate = false;
   if (ran(await safe(() => p.runCommand({ command: 'clear' })))) {
@@ -1057,13 +1099,15 @@ export async function rotate(
     return 'clear';
   }
   if (ran(await safe(() => p.compact({ instructions: plan.summary })))) {
-    await p.storeSet(ROTATION_KEY, null);
+    await store(null);
+    state.carried = undefined;
     state.resumePending = false;
     await log(p, 'clear refused; rotated with compact');
     await record(false, 'compact', 'clear refused, compacted');
     return 'compact';
   }
-  await p.storeSet(ROTATION_KEY, null);
+  await store(null);
+  state.carried = undefined;
   state.resumePending = false;
   await log(p, 'clear and compact refused; ending the session for cli-hierarchy up');
   await record(false, 'exit', 'clear and compact refused, ending the session');
@@ -1090,7 +1134,8 @@ async function rotateUnlessHeld(p: Ports, state: ExecutorState, event: string): 
 export async function resumeAfterClear(p: Ports, state: ExecutorState): Promise<void> {
   if (!state.resumePending) return;
   state.resumePending = false;
-  const carried = (await safe(() => p.storeGet(ROTATION_KEY))).value as Any;
+  const carried = (state.carried ?? (await safe(() => p.storeGet(ROTATION_KEY))).value) as Any;
+  state.carried = undefined;
   await safe(() => p.storeSet(ROTATION_KEY, null));
   if (!carried?.resume || Date.now() - Number(carried.at ?? 0) > ROTATION_TTL_MS) return;
   state.lastReply = String(carried.lastReply ?? '');
@@ -1204,6 +1249,7 @@ export async function executorSessionReceive(
       // AISDLC-1121: a rotate wake is a signal, never a prompt; consume it and act deterministically.
       // AISDLC-1466: a new request retries a handoff write that failed (the ceiling is disarmed).
       state.ceilingArmed = false;
+      state.clearFailed = false;
       if (taskRunning(state) || state.handoffTurnPending) {
         state.pendingRotate = true;
         await logWake(p, state, 'rotate', 'skip', 'turn state says a task runs; rotate at its end');

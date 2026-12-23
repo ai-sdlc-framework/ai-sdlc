@@ -881,6 +881,11 @@ request (step 4); the module no longer calls `handoff mark` or `verify`.
      Every step (a retry, the clear and its fallbacks, the ceiling) appends one JSON line (role,
      session, tokens, `handoffOk`, `clearOk`, `fallback`, `reason`) to
      `<board-dir>/log/rotations.jsonl` (AISDLC-1464, AISDLC-1466).
+     A full plugin store (4 MiB for the whole machine) does not stop a rotation (AISDLC-1704): the
+     record is kept in memory and the line's `reason` names the refused write. A clear step that
+     throws is logged once, and no further handoff prompt follows until a `rotate` request, a new
+     session or a measure under the threshold. The module log keeps the newest 300 lines per key and
+     removes the old unscoped `hierarchy/log` key at session start.
 2. If the session is still over threshold when the streak holds, the tick records a rotate
    request in `rotate-requests/<session>.json` (the same record `cli-hierarchy clear <name>`
    writes) and reports `requested-rotate`. A rotate request types nothing into a pane and writes nothing to a
