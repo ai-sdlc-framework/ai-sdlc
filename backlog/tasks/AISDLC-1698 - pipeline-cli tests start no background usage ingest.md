@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1698
 title: "fix(pipeline-cli): tests start no background usage ingest"
-status: To Do
+status: In Progress
 priority: high
 labels:
   - bug
