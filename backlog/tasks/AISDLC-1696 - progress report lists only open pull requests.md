@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1696
 title: "fix(pipeline-cli): the dispatch progress report lists only open pull requests"
-status: To Do
+status: In Progress
 priority: low
 labels:
   - bug
