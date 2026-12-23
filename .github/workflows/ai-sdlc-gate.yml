@@ -1231,8 +1231,19 @@ jobs:
           set -euo pipefail
           node scripts/check-rfc-registry.mjs
           node scripts/check-completed-status.mjs
+      # AISDLC-1700: RFC changes are mostly docs-only, which skip build-test (and
+      # with it `rfc:check`), so the Open Question count and record check runs here.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: needs.detect.outputs.docs_only == 'true'
+      - name: RFC Open Question counts and decision records
+        if: needs.detect.outputs.docs_only == 'true'
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm --filter "@ai-sdlc/pipeline-cli..." build
+          node scripts/check-rfc-oq-counts.mjs
 
-  # ── Issue / task link (AISDLC-934) ──────────────────────────────────────
+  # ── Issue / task link (AISDLC-934)──────────────────────────────────────
   # Folded in from the removed require-issue-link.yml (AISDLC-443, AISDLC-700).
   # The decision logic stays in scripts/issue-link-decision.mjs, taken from the
   # BASE commit so a PR cannot weaken its own check. Title, body and labels are
