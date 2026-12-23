@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-23T03:40:26.505Z","decisionId":"DEC-0543","reason":"Moot: PR #3715 merged at 2026-12-22T20:15:14Z. Its wait had a recorded cause, the order on AISDLC-1651, removed on 2026-12-22.","by":"ai-sdlc-planner"}
