@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0636",
+  "draftSha256": "f23b615894376cbced34855beec961990699aef94c5e1f0d8e69081455baf0f9",
+  "researchedBy": "independent checker subagent (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-23T18:44:15Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "format:check is `prettier --check .`",
+      "status": "checked",
+      "source": {
+        "file": "package.json",
+        "line": 23,
+        "quote": "\"format:check\": \"prettier --check .\""
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The PR gate lint job runs pnpm format:check",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 320,
+        "quote": "- run: pnpm format:check"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "That job is skipped for draft pull requests and docs-only changesets",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 309,
+        "quote": "if: needs.detect.outputs.draft != 'true' && needs.detect.outputs.docs_only != 'true'"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Decision evidence files count as docs-only, so a records-only PR skips the format check",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/attestation-core/docs-only-paths.mjs",
+        "line": 20,
+        "quote": "\\.ai-sdlc\\/decisions\\/evidence\\/DEC-[0-9]{4,}\\.json$)/;"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "#3915 added 54 files under .ai-sdlc/decisions/evidence/",
+      "status": "checked",
+      "source": {
+        "command": "git show --name-status --format= 5e3a0087c | grep decisions/evidence | cut -c1 | sort | uniq -c",
+        "output": "54 A",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "All 54 files were unformatted before #3923",
+      "status": "checked",
+      "source": {
+        "command": "git show --name-only --format= 3ade8754f | while read -r f; do a=$(git show \"3ade8754f^:$f\"); b=$(printf '%s\\n' \"$a\" | npx prettier --stdin-filepath \"$f\"); [ \"$a\" = \"$b\" ] || echo x; done | wc -l",
+        "output": "54",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1701 (PR #3921) reported format:check failing on the 54 files, which the branch does not touch",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3921 --json body,files --jq '(.body|split(\"## Verification\")[1]), .files[].path'",
+        "output": "Build, test and lint pass. `pnpm format:check` fails on 54 files under `.ai-sdlc/decisions/evidence/`, which this branch does not touch; prettier is clean on the changed source.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\npipeline-cli/src/cli/decisions-closed-visibility.test.ts\npipeline-cli/src/cli/decisions.test.ts\npipeline-cli/src/cli/decisions.ts\npipeline-cli/src/cli/hierarchy.ts\npipeline-cli/src/decisions/projection.ts",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "#3923 (commit 3ade8754f) is merged on main",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3923 --json state,mergeCommit --jq '.state+\" \"+.mergeCommit.oid'; git merge-base --is-ancestor 3ade8754f main && echo ancestor-of-main",
+        "output": "MERGED 3ade8754f9ebc859472e23fb1e701758c55b79c4\nancestor-of-main",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The 54 files now pass prettier",
+      "status": "checked",
+      "source": {
+        "command": "git show --name-only --format= 3ade8754f | xargs npx prettier --check; git show --name-only --format= 3ade8754f | wc -l",
+        "output": "Checking formatting...\nAll matched files use Prettier code style!\n      54",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": ".prettierignore does not list the evidence folder, so adding it would remove those files from the check (loosens it)",
+      "status": "checked",
+      "source": {
+        "command": "grep -c 'decisions/evidence' .prettierignore; grep -n 'decisions' .prettierignore",
+        "output": "0\n18:.ai-sdlc/_decisions/events/",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "reenter releases the loop guard only for an answered record",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reenter.ts",
+        "line": 113,
+        "quote": "if (d.status.lifecycle !== 'answered') {"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "DEC-0636 is open, reversible, scoped to AISDLC-1701",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0636 | sed -n 2,7p",
+        "output": "lifecycle:   open\n  source:      subagent-escalation\n  scope:       task:AISDLC-1701\n  created:     2026-12-23T18:23:37.852Z\n  updated:     2026-12-23T18:23:37.852Z\n  reversible:  true",
+        "ranAt": "2026-12-23T18:44:15Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Class (a) is cheap to reverse, small, and touches no control",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 17,
+        "quote": "| (a) decide-and-proceed | Reversible cheaply"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The CI gate workflow exists",
+      "status": "checked",
+      "what": "PR gate workflow",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": ".prettierignore exists",
+      "status": "checked",
+      "what": "format ignore list",
+      "exists": {
+        "path": ".prettierignore"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The reenter command exists",
+      "status": "checked",
+      "what": "cli-dispatch reenter",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/reenter.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "The evidence folder exists",
+      "status": "checked",
+      "what": "decision evidence files",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "format:check must pass on main",
+      "status": "checked",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "CI stops running format:check"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "A later records-only pull request can add unformatted files again",
+      "status": "checked",
+      "restsOn": ["f3", "f4"],
+      "falsifiedBy": "the filing path or CI starts formatting or checking evidence files"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Formatting the files is class (a), easy to undo and loosens no control; domain is Engineering",
+      "status": "checked",
+      "restsOn": ["f12", "f13", "f10"],
+      "falsifiedBy": "the change alters ledger content or a governance surface"
+    }
+  ],
+  "draft": "DEC-0636: how do we clear the formatting failure that blocked AISDLC-1701?\n\n1. Requirement. Is it needed? Yes: `pnpm format:check` must pass on main, because CI runs the same command on code pull requests that are ready for review (not drafts).\n\n2. Problem. Pull request #3915 added 54 evidence files under .ai-sdlc/decisions/evidence/ that were not formatted, so the check failed on main and AISDLC-1701 could not pass verification, although its branch does not touch those files.\n\n3. Evidence. Pull request #3923 (commit 3ade8754f) formatted the 54 files and is merged on main. Those files now pass prettier.\n\n4. Options.\na. format-files: format the 54 files on main (already done by #3923), then resume AISDLC-1701.\nb. ignore-path: add .ai-sdlc/decisions/evidence/ to .prettierignore, so the check skips these files.\n\n5. Recommendation: format-files. It keeps the check as strict as it was. Counter-argument: a later records-only pull request can add unformatted files again; ignoring the path would prevent that, but it loosens the check. Dependency: `cli-dispatch reenter --decision DEC-0636` accepts this decision only once it is answered.\n\n6. Domain review. Engineering. Class: a, because it loosens no control and is easy to undo.\n"
+}
