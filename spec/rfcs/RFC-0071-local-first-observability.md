@@ -1,8 +1,8 @@
 ---
 id: RFC-0071
 title: Local-first observability for every ai-sdlc process, one trace per task run
-status: Ready for Review
-lifecycle: Ready for Review
+status: Signed Off
+lifecycle: Signed Off
 author: 'Dominique Legault'
 created: 2026-12-20
 updated: 2026-12-23
@@ -17,8 +17,8 @@ deferredDocs: true
 
 # RFC-0071: Local-first observability for every ai-sdlc process, one trace per task run
 
-**Status:** Ready for Review (v0.2, 2026-12-23): all seven Open Questions are answered, six by the planner under DEC-0468 (DEC-0574 to DEC-0579) and OQ-5 by the operator. Waiting for the operator's sign-off.
-**Lifecycle:** Ready for Review
+**Status:** Signed Off, Engineering + Operator (v0.2, 2026-12-23): all seven Open Questions are answered, six by the planner under DEC-0468 (DEC-0574 to DEC-0579) and OQ-5 by the operator.
+**Lifecycle:** Signed Off (Engineering + Operator, 2026-12-23)
 **Author:** Dominique Legault
 **Created:** 2026-12-20
 **Updated:** 2026-12-23
@@ -247,10 +247,10 @@ DEC-0557, DEC-0558, DEC-0574 to DEC-0579, AISDLC-1561, AISDLC-1570, AISDLC-1673,
 
 ## Sign-Off
 
-- [ ] Engineering
-- [ ] Operator
+- [x] Engineering (Dominique Legault, 2026-12-23)
+- [x] Operator (Dominique Legault, 2026-12-23)
 
-Pending. The Open Questions are answered; no owner has signed.
+Signed on the operator's instruction of 2026-12-23, after all Open Questions were answered.
 
 ## Revision History
 
@@ -258,3 +258,4 @@ Pending. The Open Questions are answered; no owner has signed.
 |---|---|---|
 | 0.1 | 2026-12-20 | Draft from the operator direction relayed by dispatch. |
 | 0.2 | 2026-12-23 | All Open Questions answered (DEC-0574 to DEC-0579; OQ-5 by the operator). Desktop crash record removed from the plan (AISDLC-1673 delivered it); the `health` request replaced by `lastSeenAt`; no SDK bundled. |
+| 0.2 | 2026-12-23 | Signed Off (Engineering + Operator) on the operator's instruction. No change to the design. |
