@@ -173,11 +173,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "One report per project means several reports, though usage is combined; an average would hide a bad project, so the loop over the registry is not worth it now.",
-      "restsOn": [
-        "one",
-        "usage",
-        "reg"
-      ],
+      "restsOn": ["one", "usage", "reg"],
       "falsifiedBy": "Operators ask for a combined governance view."
     },
     {
@@ -185,9 +181,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Reports of different format versions could be summed; a version stamp would show it.",
-      "restsOn": [
-        "r63"
-      ],
+      "restsOn": ["r63"],
       "falsifiedBy": "Reports are never combined."
     },
     {
@@ -195,9 +189,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): a small reversible scope choice.",
-      "restsOn": [
-        "pos"
-      ],
+      "restsOn": ["pos"],
       "falsifiedBy": "The choice commits money or outside publication."
     },
     {
@@ -205,9 +197,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Operators rarely need one combined governance document.",
-      "restsOn": [
-        "one"
-      ],
+      "restsOn": ["one"],
       "falsifiedBy": "An operator or auditor asks for one across projects."
     }
   ],

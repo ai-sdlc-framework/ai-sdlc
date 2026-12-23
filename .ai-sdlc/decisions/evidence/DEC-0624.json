@@ -240,11 +240,7 @@
       "kind": "assumption",
       "claim": "A plugin calling out from the machine on each tick is pull and needs no open port.",
       "status": "checked",
-      "restsOn": [
-        "f5",
-        "f6",
-        "f10"
-      ],
+      "restsOn": ["f5", "f6", "f10"],
       "falsifiedBy": "the coordinator has to open a connection to the machine"
     },
     {
@@ -252,9 +248,7 @@
       "kind": "assumption",
       "claim": "A coding task runs far longer than one tick, so the delay is acceptable.",
       "status": "checked",
-      "restsOn": [
-        "f11"
-      ],
+      "restsOn": ["f11"],
       "falsifiedBy": "a pilot needs work to start faster than the tick"
     }
   ],

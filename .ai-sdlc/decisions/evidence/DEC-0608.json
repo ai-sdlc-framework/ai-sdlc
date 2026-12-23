@@ -184,10 +184,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "With record-only, the scorer will not notice repeated refusals; if burst requests are dropped this needs no work.",
-      "restsOn": [
-        "noburst",
-        "nomult"
-      ],
+      "restsOn": ["noburst", "nomult"],
       "falsifiedBy": "The scorer is found to read decision records."
     },
     {
@@ -195,10 +192,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A refusal for lack of budget is a likely reason and stops being true at the next reset, while a lowered score stays.",
-      "restsOn": [
-        "cost",
-        "pos"
-      ],
+      "restsOn": ["cost", "pos"],
       "falsifiedBy": "Recorded reasons mostly say the work was not worth doing."
     },
     {
@@ -206,9 +200,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Refused items returning repeatedly would show as repeated decision records with the same task scope.",
-      "restsOn": [
-        "noburst"
-      ],
+      "restsOn": ["noburst"],
       "falsifiedBy": "Refusals are not recorded as decisions."
     },
     {
@@ -216,9 +208,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): no scoring change and easy to reverse.",
-      "restsOn": [
-        "nomult"
-      ],
+      "restsOn": ["nomult"],
       "falsifiedBy": "Option b requires a scoring change."
     },
     {
@@ -226,9 +216,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Most refusals are about timing, not value.",
-      "restsOn": [
-        "noburst"
-      ],
+      "restsOn": ["noburst"],
       "falsifiedBy": "Recorded reasons mostly say the work was not worth doing."
     }
   ],

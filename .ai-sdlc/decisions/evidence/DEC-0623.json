@@ -241,10 +241,7 @@
       "claim": "An atomic claim on a GitHub issue is unproven.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": [
-        "f-atomic",
-        "f-gh"
-      ],
+      "restsOn": ["f-atomic", "f-gh"],
       "falsifiedBy": "an endpoint that documents a compare-and-set usable as a claim is found and tested"
     },
     {
@@ -378,10 +375,7 @@
       "claim": "The claim extension does not exist; deleting the contract breaks nothing today and nothing in open source would call its methods.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": [
-        "f-nocode",
-        "f-nocontract65"
-      ],
+      "restsOn": ["f-nocode", "f-nocontract65"],
       "falsifiedBy": "a non-test open source caller or implementer of a claim method appears"
     },
     {
@@ -389,10 +383,7 @@
       "claim": "The requirement holds for teams and the offer to outside authors is what deletion would withdraw.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": [
-        "f-ask2",
-        "f-oss"
-      ],
+      "restsOn": ["f-ask2", "f-oss"],
       "falsifiedBy": "the operator drops multi-machine work"
     },
     {
@@ -400,10 +391,7 @@
       "claim": "Option a is cheap to undo and publishing the full interface (b) is hard to take back.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": [
-        "f-nocode",
-        "f-oss"
-      ],
+      "restsOn": ["f-nocode", "f-oss"],
       "falsifiedBy": "an outside adapter is built against the RFC text before option a is revised"
     },
     {
@@ -411,9 +399,7 @@
       "claim": "A claim layer built elsewhere can drift from the RFC without any test here noticing.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": [
-        "f-nocode"
-      ],
+      "restsOn": ["f-nocode"],
       "falsifiedBy": "a conformance test for the contract is added to this repository"
     },
     {
@@ -421,9 +407,7 @@
       "claim": "Someone outside this repository will want to implement the contract.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": [
-        "f-oss"
-      ],
+      "restsOn": ["f-oss"],
       "falsifiedBy": "RFC-0060 phase 2 is tasked and no adapter author has asked"
     }
   ],

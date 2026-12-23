@@ -163,9 +163,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "One refusal blocks under two-person control unless a tie-break exists.",
-      "restsOn": [
-        "nist"
-      ],
+      "restsOn": ["nist"],
       "falsifiedBy": "The control allows an action with one approval."
     },
     {
@@ -173,12 +171,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Closing as moot leaves no product voice in overrides and gives the operator the unilateral say; it survives because the operator pays and no second approver exists in the running system. If built, use the tie-break and fix the veto line first.",
-      "restsOn": [
-        "override",
-        "veto",
-        "esc",
-        "noroles"
-      ],
+      "restsOn": ["override", "veto", "esc", "noroles"],
       "falsifiedBy": "A second approver exists in the running system."
     },
     {
@@ -186,9 +179,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Product work starved by budget holds would show in task priority and hold-events.jsonl.",
-      "restsOn": [
-        "override"
-      ],
+      "restsOn": ["override"],
       "falsifiedBy": "Holds are not logged."
     },
     {
@@ -196,9 +187,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): the recommended option keeps the current spending control and loosens nothing.",
-      "restsOn": [
-        "override"
-      ],
+      "restsOn": ["override"],
       "falsifiedBy": "The recommended option is shown to loosen a spending control."
     },
     {
@@ -206,9 +195,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "The operator is the only budget holder.",
-      "restsOn": [
-        "override"
-      ],
+      "restsOn": ["override"],
       "falsifiedBy": "An adopter whose product lead owns part of the budget."
     }
   ],

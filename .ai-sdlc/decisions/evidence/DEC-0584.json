@@ -227,11 +227,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Ordinary task rules already allow closing on a negative answer, so the need is met without a special rule, and this class-a choice is reversible.",
-      "restsOn": [
-        "f8",
-        "f9",
-        "f17"
-      ],
+      "restsOn": ["f8", "f9", "f17"],
       "falsifiedBy": "a gate is found that refuses to close a task with no follow-up"
     },
     {
@@ -239,10 +235,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "The evidence check tests the facts behind a 'no', while option b only tests that a sentence was written earlier; cost is one evidence check per result ending in a decision.",
-      "restsOn": [
-        "f3",
-        "f13"
-      ],
+      "restsOn": ["f3", "f13"],
       "falsifiedBy": "a 'no' is recorded with a passing ledger that does not bear on the answer"
     },
     {
@@ -250,10 +243,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "People will file the 'no' as a decision without being forced to.",
-      "restsOn": [
-        "f8",
-        "f9"
-      ],
+      "restsOn": ["f8", "f9"],
       "falsifiedBy": "closed research tasks whose negative answer appears in no decision or report"
     }
   ],

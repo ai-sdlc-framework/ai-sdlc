@@ -228,11 +228,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deleting the question leaves findings in reports and decision records; usability by someone absent still matters; no new template avoids a second one; class a.",
-      "restsOn": [
-        "f4",
-        "f16",
-        "f18"
-      ],
+      "restsOn": ["f4", "f16", "f18"],
       "falsifiedBy": "a required findings layout is found elsewhere"
     },
     {
@@ -240,10 +236,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Some research produces knowledge and no decision; a free-form report or knowledge entry covers it; findings left in a PR description may be lost.",
-      "restsOn": [
-        "f12",
-        "f16"
-      ],
+      "restsOn": ["f12", "f16"],
       "falsifiedBy": "a gate that refuses a free-form report"
     },
     {
@@ -251,9 +244,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Most research here ends in a decision.",
-      "restsOn": [
-        "f12"
-      ],
+      "restsOn": ["f12"],
       "falsifiedBy": "a run of research tasks closing with useful findings and no decision record"
     }
   ],

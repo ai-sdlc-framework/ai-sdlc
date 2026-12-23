@@ -216,11 +216,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deleting the rule leaves prototypes under the same review and merge rules as other code; the concern about rough code drifting into the product still holds; class a.",
-      "restsOn": [
-        "f3",
-        "f5",
-        "f16"
-      ],
+      "restsOn": ["f3", "f5", "f16"],
       "falsifiedBy": "a separate merge path for prototypes is found"
     },
     {
@@ -228,10 +224,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A habit of naming the removing task can be forgotten; a promote command would not remove forgotten prototypes either, since it only acts on promotion.",
-      "restsOn": [
-        "f4",
-        "f9"
-      ],
+      "restsOn": ["f4", "f9"],
       "falsifiedBy": "the promote command design is changed to remove unpromoted prototypes"
     },
     {
@@ -239,10 +232,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Authors will name the task that removes the prototype; this rests on one example.",
-      "restsOn": [
-        "f8",
-        "f9"
-      ],
+      "restsOn": ["f8", "f9"],
       "falsifiedBy": "a merged prototype with no removal task"
     }
   ],

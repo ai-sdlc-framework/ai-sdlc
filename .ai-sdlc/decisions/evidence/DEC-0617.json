@@ -163,9 +163,7 @@
       "kind": "assumption",
       "claim": "No adopter needs two methods side by side.",
       "status": "checked",
-      "restsOn": [
-        "f-onlyrfc"
-      ],
+      "restsOn": ["f-onlyrfc"],
       "falsifiedBy": "an adopter request naming a case that needs both"
     },
     {
@@ -173,9 +171,7 @@
       "kind": "assumption",
       "claim": "With no setting shipped there is nothing to migrate today.",
       "status": "checked",
-      "restsOn": [
-        "f-onlyrfc"
-      ],
+      "restsOn": ["f-onlyrfc"],
       "falsifiedBy": "a released version that reads worktree.concurrencyCap"
     }
   ],

@@ -217,10 +217,7 @@
       "kind": "assumption",
       "claim": "Without a baseline, turning the check on would block teams for old accessibility findings.",
       "status": "checked",
-      "restsOn": [
-        "f-first",
-        "f-new"
-      ],
+      "restsOn": ["f-first", "f-new"],
       "falsifiedBy": "the blocking rule applying only to lines changed in a pull request"
     },
     {
@@ -228,10 +225,7 @@
       "kind": "assumption",
       "claim": "Reviewers may skim files under .ai-sdlc/, so the growth check is the control.",
       "status": "checked",
-      "restsOn": [
-        "f-grow",
-        "f-dark"
-      ],
+      "restsOn": ["f-grow", "f-dark"],
       "falsifiedBy": "growth merging without a Decision ID"
     },
     {
@@ -239,9 +233,7 @@
       "kind": "assumption",
       "claim": "Fingerprints could be added citing an unrelated decision unless the check verifies the decision kind.",
       "status": "checked",
-      "restsOn": [
-        "f-grow"
-      ],
+      "restsOn": ["f-grow"],
       "falsifiedBy": "the check verifying kind design-coherence-baseline-expansion"
     },
     {
@@ -249,9 +241,7 @@
       "kind": "assumption",
       "claim": "Each soul's screens live in one repository.",
       "status": "checked",
-      "restsOn": [
-        "f-first"
-      ],
+      "restsOn": ["f-first"],
       "falsifiedBy": "an adopter whose soul spans two or more repositories"
     },
     {
@@ -259,10 +249,7 @@
       "kind": "assumption",
       "claim": "Adopters commit the file, so moving it later is work for each; class b.",
       "status": "checked",
-      "restsOn": [
-        "f-first",
-        "f-p4"
-      ],
+      "restsOn": ["f-first", "f-p4"],
       "falsifiedBy": "a tool that migrates the file automatically"
     }
   ],

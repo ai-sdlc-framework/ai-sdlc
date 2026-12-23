@@ -174,12 +174,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Making no rule gives the same result as one owner now, at the cost of splitting shared work into two tasks; deleting the question changes nothing; class a since nothing is built.",
-      "restsOn": [
-        "f4",
-        "f6",
-        "f12",
-        "f14"
-      ],
+      "restsOn": ["f4", "f6", "f12", "f14"],
       "falsifiedBy": "a task type is found that already requires a single owner or allows several"
     },
     {
@@ -187,10 +182,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A duplicate task would be the only sign of two people doing the same research unknowingly; product input is needed only for enterprise joint ownership.",
-      "restsOn": [
-        "f6",
-        "f7"
-      ],
+      "restsOn": ["f6", "f7"],
       "falsifiedBy": "another signal of overlapping work is found"
     },
     {
@@ -198,9 +190,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "This repository's backlog, run mostly by one operator, reflects what others need.",
-      "restsOn": [
-        "f6"
-      ],
+      "restsOn": ["f6"],
       "falsifiedBy": "a team adopter asks for shared ownership of a task"
     }
   ],

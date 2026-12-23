@@ -228,11 +228,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A per-research limit was never built, so there is nothing to count against; usage is measured anyway; setting no limit is class a and setting a spending limit is c, owned by the operator.",
-      "restsOn": [
-        "f5",
-        "f7",
-        "f18"
-      ],
+      "restsOn": ["f5", "f7", "f18"],
       "falsifiedBy": "a per-research limit is found, or a record delegating spend limits"
     },
     {
@@ -240,10 +236,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deferring a limit costs nothing and removes no protection, though one task could use a large share of a week; weighted units would be the unit if a limit were wanted.",
-      "restsOn": [
-        "f7",
-        "f13"
-      ],
+      "restsOn": ["f7", "f13"],
       "falsifiedBy": "a per-task spend protection is found that option d would remove"
     },
     {
@@ -251,10 +244,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "No single research task takes a worrying share of the weekly allowance, and none has been shown to.",
-      "restsOn": [
-        "f7",
-        "f8"
-      ],
+      "restsOn": ["f7", "f8"],
       "falsifiedBy": "a cli-usage by-task report showing one that does"
     }
   ],
