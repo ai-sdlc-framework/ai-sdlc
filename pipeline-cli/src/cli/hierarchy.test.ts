@@ -53,6 +53,8 @@ const backups = vi.hoisted(() => ({ dir: '' }));
 vi.mock('../dispatch/board-recovery.js', async (original) => ({
   ...(await original<typeof import('../dispatch/board-recovery.js')>()),
   backupDirFor: () => backups.dir,
+  // AISDLC-1694: the detached backup child writes into the temp dir while teardown removes it.
+  launchBoardBackupDetached: vi.fn(),
 }));
 
 let tmp: string;
