@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.54.0...ai-sdlc-plugin-v0.55.0) (2026-12-23)
+
+
+### Features
+
+* one trace id per task run in logs, timings and board events (AISDLC-1694) ([#3907](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3907)) ([9f7f86e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9f7f86e730ccf88d997199d66adfd16f4350a21b))
+
+
+### Bug Fixes
+
+* a finished or waiting executor goes idle without an alert (AISDLC-1689) ([#3895](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3895)) ([f332674](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f33267450199b361de4690755f40f9380a5af1a3))
+* **hooks:** name the allowed memory folder when refusing a memory write (AISDLC-1676) ([#3830](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3830)) ([41a393f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/41a393ff7db8336467c335641391035db5e4e4cb))
+* **hooks:** tell the planner at once about a dirty parent checkout (AISDLC-1678) ([#3861](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3861)) ([6acd694](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6acd694fcf71b9ee7648f4e1fe94026f0fcab301))
+* **plugin:** fold notices while one is undelivered (AISDLC-1682) ([#3877](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3877)) ([c9f8ef1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c9f8ef1724ea1d0fc97379aab3475a5a03cda83d))
+
 ## [0.54.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.53.0...ai-sdlc-plugin-v0.54.0) (2026-12-22)
 
 
