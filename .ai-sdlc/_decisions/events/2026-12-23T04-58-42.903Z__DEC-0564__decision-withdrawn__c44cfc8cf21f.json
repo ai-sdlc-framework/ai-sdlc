@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-23T04:58:42.903Z","decisionId":"DEC-0564","reason":"Moot: dor.stage-b is now observed. AISDLC-1684 (#3871) made the state land in the folder the alarm reads; the last outcome is shadow at 2026-12-23T04:54:08Z, which the alarm does not count as degraded.","by":"ai-sdlc-planner"}

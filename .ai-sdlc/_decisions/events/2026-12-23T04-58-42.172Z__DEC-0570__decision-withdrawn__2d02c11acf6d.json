@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"decision-withdrawn","ts":"2026-12-23T04:58:42.172Z","decisionId":"DEC-0570","reason":"Moot: AISDLC-1684 (#3871) removed this capability from spec.required in .ai-sdlc/capabilities.yaml on main, so the alarm no longer covers it.","by":"ai-sdlc-planner"}
