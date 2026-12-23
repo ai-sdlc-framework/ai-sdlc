@@ -9,6 +9,7 @@
  * or `npm` process.
  */
 
+import { ensureWebhookSecretFile, webhookSecretPath } from '@ai-sdlc/pipeline-cli/webhook-secret';
 import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import {
   mkdtempSync,
@@ -3347,6 +3348,21 @@ describe('prerequisite checks (AISDLC-1356)', () => {
       JSON.stringify({ pid: 1, port: 2, feed: { kind: 'gh-forward' } }),
     );
     expect(checkWebhookConfig(noFeed).severity).toBe('pass');
+  });
+
+  it('webhook-config reads the secret file, and names a refused one (AISDLC-1705)', () => {
+    const board = join(tmpDir, '.ai-sdlc', 'dispatch');
+    write(
+      '.ai-sdlc/dispatch/webhook.json',
+      JSON.stringify({ pid: 1, port: 2, feed: { kind: 'gh-forward' } }),
+    );
+    const ctx = makeCtx(makeAdapters({ env: { HOME: join(tmpDir, 'home') } }));
+    expect(checkWebhookConfig(ctx).severity).toBe('warn');
+    const env = { HOME: join(tmpDir, 'home') };
+    ensureWebhookSecretFile({ boardDir: board, env });
+    expect(checkWebhookConfig(ctx).severity).toBe('pass');
+    chmodSync(webhookSecretPath({ boardDir: board, env })!, 0o644);
+    expect(checkWebhookConfig(ctx).title).toContain('group or others can read it');
   });
 
   it('scheduler-alive warns with no record or a dead pid, passes with a live pid', () => {

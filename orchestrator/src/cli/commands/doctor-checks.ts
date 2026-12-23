@@ -89,6 +89,7 @@ import {
   isCrossed,
   type DiskReport,
 } from '@ai-sdlc/pipeline-cli/disk-report';
+import { resolveWebhookSecret } from '@ai-sdlc/pipeline-cli/webhook-secret';
 import { watchdogLabel, watchdogPlistPath } from '@ai-sdlc/pipeline-cli/watchdog-job';
 import { now as clockNow } from '../../clock.js';
 import {
@@ -4013,9 +4014,15 @@ export function fixBacklogTasks(ctx: DoctorRunContext): DoctorFixResult {
 export function checkWebhookConfig(ctx: DoctorRunContext): DoctorCheckResult {
   const id = 'webhook-config';
   const missing: string[] = [];
-  if (!ctx.adapters.env.AI_SDLC_WEBHOOK_SECRET) missing.push('AI_SDLC_WEBHOOK_SECRET is not set');
-  const state = readJson(ctx, join(ctx.projectDir, '.ai-sdlc', 'dispatch', 'webhook.json')) as
+  const boardDir = join(ctx.projectDir, '.ai-sdlc', 'dispatch');
+  const state = readJson(ctx, join(boardDir, 'webhook.json')) as
     { feed?: { kind?: string } } | undefined;
+  const { secret, refusal } = resolveWebhookSecret(
+    { boardDir, env: ctx.adapters.env },
+    state?.feed?.kind,
+  );
+  if (refusal) missing.push(refusal);
+  else if (!secret) missing.push('no webhook secret file and AI_SDLC_WEBHOOK_SECRET is not set');
   if (!state?.feed || !state.feed.kind) {
     missing.push('webhook.json records no feed');
   }
@@ -4027,7 +4034,7 @@ export function checkWebhookConfig(ctx: DoctorRunContext): DoctorCheckResult {
     severity: 'warn',
     title: `webhook delivery is not configured: ${missing.join('; ')}`,
     remediation:
-      'Export AI_SDLC_WEBHOOK_SECRET and run `cli-hierarchy up --feed gh-forward` (polling still works without it).',
+      'Run `cli-hierarchy webhook up --feed gh-forward`, which creates the secret file (for a tunnel feed export AI_SDLC_WEBHOOK_SECRET); polling still works without it.',
   };
 }
 

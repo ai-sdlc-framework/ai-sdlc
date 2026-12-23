@@ -360,7 +360,7 @@ export async function runComponentRestarts(
             component,
             evidence,
             outcome: 'skipped',
-            detail: 'no webhook secret in the environment; not restarted',
+            detail: 'no webhook secret; not restarted',
           });
           continue;
         }

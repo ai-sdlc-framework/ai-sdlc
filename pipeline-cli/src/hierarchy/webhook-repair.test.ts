@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,6 +21,7 @@ import {
   type WebhookEscalationInput,
 } from './webhook-health.js';
 import { makeWebhookRepair, redactSecrets } from './webhook-repair.js';
+import { webhookSecretPath, writeWebhookSecretFile } from './webhook-secret.js';
 import type { WebhookHealth } from './webhook.js';
 
 let dir: string;
@@ -218,7 +227,7 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     expect(s.calls.filter(([f]) => f === 'launchctl')).toHaveLength(0);
     expect(filed).toHaveLength(1);
     expect(filed[0]!.body).toContain('out of date');
-    expect(filed[0]!.body).toContain('is not set');
+    expect(filed[0]!.body).toContain('there is no webhook secret');
   });
 
   it('never writes the secret to the decision or the state file (AC5)', () => {
@@ -503,5 +512,53 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     expect(filed).toHaveLength(1);
     expect(filed[0]!.body).not.toContain('operator only');
     expect(filed[0]!.body).toContain('Self-repair tried 3 time(s)');
+  });
+});
+
+describe('repair with a secret file (AISDLC-1705)', () => {
+  const FILE_SECRET = 'f'.repeat(64);
+  const withFile = (secret: string | undefined, plistSecretValue: string) => {
+    const s = setup({ secret, plist: 'none' });
+    mkdirSync(path.dirname(webhookSecretPath(s.deps)!), { recursive: true });
+    writeWebhookSecretFile(webhookSecretPath(s.deps)!, FILE_SECRET);
+    const args = forwarderArgs('o/r', 9, plistSecretValue);
+    args[0] = '/usr/bin/gh';
+    mkdirSync(path.dirname(s.plistPath), { recursive: true });
+    writeFileSync(
+      s.plistPath,
+      renderPlist(args, path.join(dir, 'webhook-forward.log'), agentPath(s.deps), s.label),
+    );
+    return s;
+  };
+
+  it('a process with an old variable keeps the agent file and only restarts it', () => {
+    const s = withFile('old-value', FILE_SECRET);
+    const attempt = makeWebhookRepair(s.deps, 'darwin').run();
+    expect(attempt).toMatchObject({ action: 'kickstart', ok: true });
+    expect(readFileSync(s.plistPath, 'utf-8')).toContain(FILE_SECRET);
+    expect(readFileSync(s.plistPath, 'utf-8')).not.toContain('old-value');
+  });
+
+  it('rewrites an agent file that holds the old value, with no variable set', () => {
+    const s = withFile(undefined, 'old-value');
+    const attempt = makeWebhookRepair(s.deps, 'darwin').run();
+    expect(attempt).toMatchObject({ action: 'reinstall', ok: true });
+    expect(readFileSync(s.plistPath, 'utf-8')).toContain(FILE_SECRET);
+  });
+
+  it('keeps the file secret out of the log tail and the attempt', () => {
+    const s = withFile(undefined, 'old-value');
+    writeFileSync(path.join(dir, 'webhook-forward.log'), `using ${FILE_SECRET} now\n`);
+    const repair = makeWebhookRepair(s.deps, 'darwin');
+    expect(repair.logTail()).toBe('using [redacted] now');
+    expect(JSON.stringify(repair.run())).not.toContain(FILE_SECRET);
+  });
+
+  it('is blocked, naming the reason, when the file is refused', () => {
+    const s = withFile(undefined, FILE_SECRET);
+    chmodSync(webhookSecretPath(s.deps)!, 0o644);
+    const attempt = makeWebhookRepair(s.deps, 'darwin').run();
+    expect(attempt.action).toBe('blocked');
+    expect(attempt.detail).toContain('group or others can read it');
   });
 });

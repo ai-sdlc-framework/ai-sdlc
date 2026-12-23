@@ -197,7 +197,7 @@ Commands:
   scheduled-restart  The OS job that runs restart --all on a schedule: scheduled-restart install|remove|show
   register   Re-record an executor whose process was restarted by hand (register <executor>)
   stall-notice  Alert once when queued work has not moved for N minutes (no relaunch, no model)
-  webhook    Local GitHub webhook receiver: webhook up|down|status (needs AI_SDLC_WEBHOOK_SECRET)
+  webhook    Local GitHub webhook receiver: webhook up|down|status|rotate-secret
   hold       Pause claims and relaunches, never reporting (--reason <text>); planner or operator only
   pr-hold    Keep one PR from being armed or merged (pr-hold <pr> --reason <text> [--until <date>] | <pr> --clear); planner or operator only
   scale      Set or clear the runtime executor ceiling (scale --max <n> --reason <text> | --clear); tightens only
@@ -1049,17 +1049,28 @@ export async function runHierarchyCli(
         } else if (action === 'down') webhookDown(deps);
         else if (action === 'status') {
           const w = webhookStatus(deps);
-          const h = deps.env.AI_SDLC_WEBHOOK_SECRET ? webhookHealth(deps) : undefined;
+          const { resolveWebhookSecret } = await import('../hierarchy/webhook-secret.js');
+          const h = resolveWebhookSecret(deps).secret ? webhookHealth(deps) : undefined;
           const persisted = webhookPersistence(deps);
           deps.log(
             flags.json === 'true'
               ? JSON.stringify({ ...w, ...(h ? { health: h } : {}), persisted })
               : `${formatWebhookStatus(w, h)}\n${persisted}`,
           );
+        } else if (action === 'rotate-secret') {
+          const { rotateWebhookSecret } = await import('../hierarchy/webhook-rotate.js');
+          try {
+            await rotateWebhookSecret(deps);
+          } catch (e) {
+            process.stderr.write(`cli-hierarchy: ${(e as Error).message}\n`);
+            return 1;
+          }
         } else if (action === 'serve')
           await webhookServe(deps, flags.port, feed, { scan: flags.scan === 'true' });
         else {
-          process.stderr.write(`cli-hierarchy: webhook needs up, down or status\n\n${USAGE}`);
+          process.stderr.write(
+            `cli-hierarchy: webhook needs up, down, status or rotate-secret\n\n${USAGE}`,
+          );
           return 2;
         }
         return 0;
@@ -1808,6 +1819,7 @@ export async function runHierarchyCli(
         const { catalogWebhookEscalation, stallChannelNotifier } =
           await import('../hierarchy/webhook-health.js');
         const { makeWebhookRepair } = await import('../hierarchy/webhook-repair.js');
+        const { resolveWebhookSecret } = await import('../hierarchy/webhook-secret.js');
         const { resolveTranscriptSource, pendingOperatorQuestion } =
           await import('../hierarchy/transcript-recall.js');
         const {
@@ -2158,7 +2170,7 @@ export async function runHierarchyCli(
             watchdogExpected: () => watchdogJobInstalled(deps),
             webhookHealth: {
               health: () => {
-                if (!deps.env.AI_SDLC_WEBHOOK_SECRET) return undefined;
+                if (!resolveWebhookSecret(deps).secret) return undefined;
                 trackPrActivity(deps.boardDir, deps.now());
                 return webhookHealth(deps);
               },

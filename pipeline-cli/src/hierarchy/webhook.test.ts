@@ -35,6 +35,7 @@ import {
   webhookStatus,
   webhookUp,
 } from './webhook.js';
+import { ensureWebhookSecretFile, webhookSecretPath } from './webhook-secret.js';
 import {
   agentPath,
   FORWARD_EVENTS,
@@ -433,10 +434,12 @@ describe('supervised gh forwarder (AISDLC-1207)', () => {
     await done;
   };
 
-  it('refuses without the secret', () => {
-    expect(() =>
-      webhookUp(mkd({ HOME: home }), undefined, vi.fn(), { kind: 'gh-forward' }, 'darwin'),
-    ).toThrow(/AI_SDLC_WEBHOOK_SECRET/);
+  it('creates the secret file for the supervised feed when there is none', () => {
+    const deps = mkd({ HOME: home });
+    const spawner = vi.fn();
+    webhookUp(deps, undefined, spawner, { kind: 'gh-forward' }, 'darwin');
+    expect(spawner).toHaveBeenCalled();
+    expect(readFileSync(webhookSecretPath(deps)!, 'utf-8')).toMatch(/^[0-9a-f]{64}\n$/);
   });
 
   it('deletes only the forwarder own non-2xx cli hook, writes the plist with --secret and loads it', async () => {
@@ -867,6 +870,7 @@ describe('receiver binds first, then records and installs (AISDLC-1350)', () => 
 
   it('a running receiver with the machine-wide label is re-pointed in place (AC-8)', () => {
     const deps = mkd();
+    ensureWebhookSecretFile(deps);
     writeFileSync(
       path.join(dir, 'webhook.json'),
       JSON.stringify({
@@ -935,6 +939,7 @@ describe('forwarder subscribes to the kinds the receiver accepts (AISDLC-1399)',
 
   it('webhook up reinstalls a running forwarder whose agent lacks push (AC-2)', () => {
     const deps = mkd();
+    ensureWebhookSecretFile(deps);
     writeAgent(deps, 'pull_request,check_suite,check_run,workflow_run,status,pull_request_review');
     recordRunning(deps);
     expect(forwarderEventsStale(deps)).toBe(true);
@@ -948,6 +953,7 @@ describe('forwarder subscribes to the kinds the receiver accepts (AISDLC-1399)',
 
   it('webhook up leaves a running forwarder with the current events alone (AC-2)', () => {
     const deps = mkd();
+    ensureWebhookSecretFile(deps);
     writeAgent(deps, FORWARD_EVENTS);
     recordRunning(deps);
     webhookUp(deps, undefined, vi.fn(), undefined, 'darwin');
