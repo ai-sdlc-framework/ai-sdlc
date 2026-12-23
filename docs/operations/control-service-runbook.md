@@ -57,7 +57,7 @@ What the rule does not cover: it is a static matcher over the text of a call. A 
 
 ## 8. The watchdog's liveness item
 
-When the job is installed, the gap watchdog's `component-liveness` row adds a `control-service` item with the detail "the control service job is installed and the service is not answering" whenever there is no `control-service.json` or its pid is dead. With no job there is no item. The watchdog reads files and a pid only; it never connects to the service.
+When the job is installed, the gap watchdog's `component-liveness` row adds a `control-service` item with the detail "the control service job is installed and the service is not answering" whenever there is no `control-service.json` or its pid is dead. A running service also refreshes `lastSeenAt` there every 30 seconds; when the pid is alive and `lastSeenAt` is more than 120 seconds old, the item says the control service is not responding (restart the job). A watchdog run just after the machine wakes can show it once; the next timer run clears it. Without `lastSeenAt` the service is judged on the pid alone. With no job there is no item. The watchdog reads files and a pid only; it never connects to the service.
 
 ## 9. Build and run the unsigned desktop app
 

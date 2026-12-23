@@ -6,6 +6,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
+  SERVICE_HEARTBEAT_MS,
   SERVICE_STATE_FILE,
   readRegistry,
   removeServiceState,
@@ -449,13 +450,25 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   writeTokenFile(tokenFile, token);
   // So a reader that never connects (the watchdog) can tell the service is up.
   const stateFile = path.join(path.dirname(tokenFile), SERVICE_STATE_FILE);
-  writeServiceState(stateFile, {
+  const startedAt = now().toISOString();
+  const state = {
     pid: process.pid,
     port: address.port,
     serviceVersion: version,
     contractVersion: CONTRACT_VERSION,
-    startedAt: now().toISOString(),
-  });
+    startedAt,
+  };
+  writeServiceState(stateFile, { ...state, lastSeenAt: startedAt });
+  // The sign of life: a frozen process stops refreshing it. The writes are synchronous, so none is
+  // pending once the timer is cleared.
+  const heartbeat = setInterval(() => {
+    try {
+      writeServiceState(stateFile, { ...state, lastSeenAt: now().toISOString() });
+    } catch {
+      // A write that fails (a full disk) must not end the service; the next run tries again.
+    }
+  }, SERVICE_HEARTBEAT_MS);
+  heartbeat.unref();
 
   return {
     address: { address: address.address, port: address.port },
@@ -474,6 +487,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     },
     close: async () => {
       closing = true;
+      clearInterval(heartbeat);
       removeServiceState(stateFile);
       researchNotifier.flush();
       for (const p of served.values()) p.watcher?.close();
