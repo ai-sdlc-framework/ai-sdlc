@@ -1276,7 +1276,8 @@ export async function rotateHost(p: DispatchPorts, state: DispatchState): Promis
   await safe(() =>
     p.runCommand({ command: 'ai-sdlc:hierarchy', args: 'handoff write --role operator-dispatch' }),
   );
-  await p.storeSet(BOARD_KEY, state.pane);
+  // AISDLC-1704: a refused store write loses the kept pane, never the clear.
+  await safe(() => p.storeSet(BOARD_KEY, state.pane), 'p.storeSet');
   note(state, 'rotating');
   await safe(() => p.runCommand({ command: 'clear' }));
 }

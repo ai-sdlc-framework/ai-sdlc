@@ -217,6 +217,7 @@ export async function plannerSessionReceive(
       if (/^rotate\b/i.test(text)) {
         // AISDLC-1466: a new request retries a handoff write that failed (the ceiling is disarmed).
         state.ceilingArmed = false;
+        state.clearFailed = false;
         if ((await turnRunning(p, state)) || state.handoffTurnPending)
           await scheduleRotation(
             p,

@@ -296,6 +296,7 @@ describe('no fixed hierarchy key remains in the module source (AISDLC-1517)', ()
           ? [
               '`hierarchy/${project || UNSCOPED_PROJECT}/${name}`',
               "'hierarchy/dispatch-reenter-queue'",
+              "'hierarchy/log'", // AISDLC-1704: named only to delete it
             ]
           : [];
       expect(

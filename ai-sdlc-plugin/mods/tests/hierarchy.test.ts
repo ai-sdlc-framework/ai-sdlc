@@ -18,7 +18,11 @@ import {
   HANDOFF_TURN_MAX_MS,
   beginRotation,
   LAST_REPLY_MAX_CHARS,
+  LOG_MAX_LINES,
   RESUME_COMMAND,
+  EXECUTOR_PLAN,
+  rotationOnMeasure,
+  rotationTurnEnd,
   ROTATION_TTL_MS,
   ROSTER_SCRIPT,
   ROTATION_KEY,
@@ -119,6 +123,7 @@ function setup(
     store: {
       get: async (k: string) => kv.get(k),
       set: async (k: string, v: unknown) => void kv.set(k, v),
+      delete: async (k: string) => void kv.delete(k),
     },
     command: {
       run: vi.fn(async (a: any) => {
@@ -1904,4 +1909,211 @@ describe('rotation log, receipts and unsent control words (AISDLC-1464)', () => 
     execFileSync('node', ['-e', WRITE_SCRIPT, receipt, '{"b":2}']);
     expect(readFileSync(receipt, 'utf8')).toBe('{"b":2}');
   });
+});
+
+describe('hierarchy module: a full plugin store (AISDLC-1704)', () => {
+  const rotations = (f: CliFake): any[] =>
+    f.calls
+      .filter((a) => a[1] === '-e' && String(a[3]).endsWith('/log/rotations.jsonl'))
+      .map((a) => JSON.parse(String(a[4])));
+  const full = (s: ReturnType<typeof setup>) => {
+    s.$.store.set = async () => {
+      throw new Error('the store would be 4195191 characters, over the 4194304 limit');
+    };
+  };
+  const turn = async (s: ReturnType<typeof setup>) => {
+    await s.handlers.get('turn.start')(s.$, {}, s.next);
+    await s.handlers.get('turn.complete')(s.$, {}, s.next);
+  };
+  const measure = (s: ReturnType<typeof setup>, tokens: number) =>
+    s.handlers.get('session.measure')(s.$, { tokens }, s.next);
+
+  it('log keeps the newest lines per key and trims an older longer list on the first append', async () => {
+    const s = setup();
+    const old = Array.from({ length: 5000 }, (_, i) => `line ${i}`);
+    s.kv.set(K('log'), old);
+    await s.start();
+    const lines = logOf(s.kv);
+    expect(lines).toHaveLength(LOG_MAX_LINES);
+    expect(lines).not.toContain('line 0');
+    expect(lines).toContain('line 4999');
+    expect(lines.at(-1)).toContain('registered role=executor');
+  });
+
+  it('removes the unscoped log key at session start and no other key', async () => {
+    const s = setup();
+    s.kv.set('hierarchy/log', ['old']);
+    s.kv.set('hierarchy/other/log', ['kept']);
+    const removed = vi.spyOn(s.$.store, 'delete');
+    await s.start();
+    expect(removed.mock.calls).toEqual([['hierarchy/log']]);
+    expect(s.kv.has('hierarchy/log')).toBe(false);
+    expect(s.kv.get('hierarchy/other/log')).toEqual(['kept']);
+  });
+
+  it('an executor rotation still clears once, resumes, and records the refused write', async () => {
+    const s = setup();
+    const f = cliFake(s);
+    full(s);
+    await s.start();
+    await measure(s, 130_000);
+    await turn(s);
+    await measure(s, 10);
+    expect(submits(s)).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear', RESUME_COMMAND]);
+    expect(rotations(f)).toEqual([
+      expect.objectContaining({
+        role: 'executor',
+        clearOk: true,
+        reason: expect.stringContaining('plugin store write refused: the store would be'),
+      }),
+    ]);
+  });
+
+  it('a planner rotation still clears once and resumes with the last reply', async () => {
+    const s = setup({ role: 'planner', name: 'proj-planner' });
+    const f = cliFake(s, { reply: 'ruling recorded' });
+    full(s);
+    await s.start();
+    await turn(s);
+    await measure(s, PLANNER_ROTATE_AT_TOKENS);
+    await turn(s);
+    await s.handlers.get('turn.start')(s.$, {}, s.next);
+    expect(submits(s)).toHaveLength(1);
+    expect(ran(s)).toEqual(['clear', PLANNER_RESUME_COMMAND]);
+    expect(s.$.command.run).toHaveBeenLastCalledWith({
+      command: PLANNER_RESUME_COMMAND,
+      args: 'last-reply: ruling recorded',
+    });
+    expect(rotations(f)).toEqual([
+      expect.objectContaining({
+        role: 'planner',
+        clearOk: true,
+        reason: expect.stringContaining('plugin store write refused'),
+      }),
+    ]);
+  });
+
+  it('a compact fallback on a full store is recorded too', async () => {
+    const s = setup({ drop: ['clear'] });
+    const f = cliFake(s);
+    full(s);
+    await s.start();
+    await measure(s, 130_000);
+    await turn(s);
+    expect(compacts(s)).toHaveLength(1);
+    expect(rotations(f)).toEqual([
+      expect.objectContaining({
+        fallback: 'compact',
+        reason: expect.stringContaining('plugin store write refused'),
+      }),
+    ]);
+  });
+
+  describe('a clear step that throws', () => {
+    const failing = () => {
+      const submit = vi.fn(async (_a: { text: string }) => ({}));
+      const runCommand = vi.fn(async (_a: { command: string }) => ({}));
+      const lines: any[] = [];
+      const ports = {
+        storeGet: async () => undefined,
+        storeSet: async () => undefined,
+        compact: async () => ({}),
+        submit,
+        runCommand,
+        runProcess: async (a: { command: string; args: string[] }) => {
+          if (a.args[0] === '-e' && String(a.args[2]).endsWith('/log/rotations.jsonl'))
+            lines.push(JSON.parse(String(a.args[3])));
+          if (a.args[1] === 'handoff' && a.args[2] === 'write')
+            return { exitCode: 0, stdout: JSON.stringify({ file: '/b/handoff/x.md' }) };
+          return { exitCode: a.args[2] === 'asking' ? 1 : 0, stdout: '' };
+        },
+      };
+      // The record cannot be built, so the clear step throws.
+      const plan = {
+        ...PLANNER_PLAN,
+        pinHandoffPath: false,
+        get resume(): string {
+          throw new Error('boom');
+        },
+      };
+      const state: any = {
+        pendingRotate: false,
+        lastReply: '',
+        boardDir: '/b',
+        cliBin: '/bin/cli-hierarchy.mjs',
+      };
+      return { ports, plan, state, submit, runCommand, lines };
+    };
+
+    it('submits no second handoff prompt and records one line with the reason', async () => {
+      const t = failing();
+      await beginRotation(t.ports, t.state, t.plan);
+      await rotationTurnEnd(t.ports, t.state, t.plan).catch(() => undefined);
+      for (const tokens of [200_000, 210_000]) {
+        if (!(await rotationOnMeasure(t.ports, t.state, t.plan, tokens)))
+          await beginRotation(t.ports, t.state, t.plan);
+      }
+      await beginRotation(t.ports, t.state, t.plan);
+      expect(t.submit).toHaveBeenCalledTimes(1);
+      expect(t.runCommand).not.toHaveBeenCalled();
+      expect(t.state.resumePending).toBe(false);
+      expect(t.lines).toHaveLength(1);
+      expect(t.lines[0]).toMatchObject({
+        clearOk: false,
+        reason: expect.stringContaining('the clear step failed: boom'),
+      });
+    });
+
+    it('a measure under the threshold (a new context) allows the next rotation', async () => {
+      const t = failing();
+      await beginRotation(t.ports, t.state, t.plan);
+      await rotationTurnEnd(t.ports, t.state, t.plan);
+      await rotationOnMeasure(t.ports, t.state, t.plan, 0);
+      expect(t.state.clearFailed).toBe(true);
+      await rotationOnMeasure(t.ports, t.state, t.plan, 1_000);
+      await beginRotation(t.ports, t.state, t.plan);
+      expect(t.submit).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it.each(['executor', 'planner'])(
+    'a new rotate request unblocks a %s after a failed clear step',
+    async (role) => {
+      const s = setup({ role, name: `proj-${role}` });
+      cliFake(s);
+      await s.start();
+      const plan = role === 'planner' ? PLANNER_PLAN : EXECUTOR_PLAN;
+      const command = plan.resume;
+      let throws = true;
+      Object.defineProperty(plan, 'resume', {
+        configurable: true,
+        enumerable: true,
+        get: () => {
+          if (!throws) return command;
+          throws = false;
+          throw new Error('boom');
+        },
+      });
+      try {
+        await measure(s, 200_000);
+        await turn(s);
+        await measure(s, 210_000);
+        expect(submits(s)).toHaveLength(1);
+        await s.handlers.get('session.receive')(
+          s.$,
+          { text: env('proj-operator-dispatch', 'rotate') },
+          s.next,
+        );
+        expect(submits(s)).toHaveLength(2);
+      } finally {
+        Object.defineProperty(plan, 'resume', {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: command,
+        });
+      }
+    },
+  );
 });

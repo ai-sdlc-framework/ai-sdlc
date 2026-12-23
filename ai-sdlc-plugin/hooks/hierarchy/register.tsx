@@ -3,6 +3,7 @@
 // the session.start gate arms a role, and without one the forwarders pass events through.
 // `$` is only ever spelled `$.noun.verb(...)` here (the validator refuses anything else).
 import {
+  LEGACY_LOG_KEY,
   LEGACY_REENTER_QUEUE_KEY,
   ROTATION_KEY,
   exists,
@@ -164,6 +165,10 @@ export const register = (on: Any, options?: Any): void => {
     ]);
     // A session with no role has no roster and so no project: it owns no hierarchy key to clear or write.
     if (!role) return next(e);
+    // AISDLC-1704: nothing reads the unscoped log any more, and it can fill the store.
+    await safe(() => $.store.delete(LEGACY_LOG_KEY), '$.store.delete');
+    state.clearFailed = false;
+    planner.clearFailed = false;
     // AISDLC-1061: the name keys the heartbeat file `cli-hierarchy status`, `up` and `doctor` read.
     const named = (await safe(() => $.env.get('AI_SDLC_HIERARCHY_SESSION'))).value;
     const sessionName = typeof named === 'string' && named ? named : role;
