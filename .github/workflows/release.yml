@@ -300,7 +300,10 @@ jobs:
           echo "skipped=false" >> "$GITHUB_OUTPUT"
 
       # Land the envelope through a PR: main requires a pull request (also for
-      # admins), so this step never pushes to main (AISDLC-1253). Idempotent: a
+      # admins), so this step never pushes to main (AISDLC-1253). The branch
+      # starts from current main, not the release commit: a workflow change
+      # merged during the job would otherwise be part of the push, which the
+      # token may not do (AISDLC-1707). Idempotent: a
       # rerun lease-pushes the rebuilt commit to the same branch and skips
       # `gh pr create` when a PR for the branch is already open.
       - name: Commit signed MCP server tarball envelope
@@ -320,10 +323,18 @@ jobs:
           git config user.email "release-bot@ai-sdlc.io"
           git config user.name "AI-SDLC Release Bot"
 
+          # The lease names the remote branch's current commit: this depth-1
+          # checkout has no tracking ref for it.
+          REMOTE_SHA="$(git ls-remote origin "refs/heads/${BRANCH}" | cut -f1)"
+
+          # The mixed reset moves HEAD and the index to current main and leaves
+          # the runner's modified files in the tree, outside the commit.
+          git fetch --no-tags origin main
           git checkout -B "$BRANCH"
+          git reset --quiet FETCH_HEAD
           git add "$ENVELOPE_PATH"
           git commit --no-verify -m "$SUBJECT"
-          git push --no-verify --force-with-lease -u origin "HEAD:refs/heads/${BRANCH}"
+          git push --no-verify --force-with-lease="refs/heads/${BRANCH}:${REMOTE_SHA}" -u origin "HEAD:refs/heads/${BRANCH}"
 
           PR_NUMBER="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -z "$PR_NUMBER" ]; then

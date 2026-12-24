@@ -29,7 +29,7 @@ anchor, not GitHub OIDC, not npm provenance, not a new key).
    - Builds a DSSE predicate (`predicateType: https://ai-sdlc.io/mcp-server-tarball/v1`).
    - Signs it with the `AISDLC_SIGNING_KEY` repository secret (ed25519 private key).
    - Writes `.ai-sdlc/attestations/mcp-server-<version>.dsse.json`.
-4. Commits the envelope back to `main`.
+4. Lands the envelope through a PR (see [Automatic landing](#automatic-landing-branch--pr)).
 
 If `AISDLC_SIGNING_KEY` is not set, the step emits a `::warning::` and continues
 (soft-fail). The same applies when the sign script fails, including when the
@@ -85,7 +85,9 @@ export AISDLC_SIGNING_KEY_PATH=~/.ai-sdlc/signing-key.pem
 node scripts/sign-mcp-tarball.mjs --version <VERSION>
 
 # 3. Land the envelope through a PR (main requires one; never push main).
-git checkout -b ai-sdlc/mcp-envelope-<VERSION>
+#    Start the branch from current main, not from the release tag or commit.
+git fetch origin main
+git checkout --no-track -b ai-sdlc/mcp-envelope-<VERSION> origin/main
 git add .ai-sdlc/attestations/mcp-server-<VERSION>.dsse.json
 git commit -m "chore(ci): sign @ai-sdlc/plugin-mcp-server@<VERSION> tarball DSSE envelope (AISDLC-439)"
 git push --force-with-lease -u origin HEAD:refs/heads/ai-sdlc/mcp-envelope-<VERSION>
@@ -94,8 +96,11 @@ gh pr create --base main --title "chore(ci): sign @ai-sdlc/plugin-mcp-server@<VE
 
 ## Automatic landing (branch + PR)
 
-The release workflow commits the envelope on `ai-sdlc/mcp-envelope-<version>`
-(scope `ci`), pushes that branch with the workflow token, opens a PR against
+The release workflow fetches `origin/main` and commits the envelope, and no other
+file, on `ai-sdlc/mcp-envelope-<version>`, which starts from current `main` rather
+than the release commit. A workflow change merged while the release ran therefore
+does not enter the push, which the token (no workflow permission) could not make.
+The workflow then (commit scope `ci`) pushes that branch with the workflow token, opens a PR against
 `main`, and arms it with
 `node pipeline-cli/bin/cli-merge-if-eligible.mjs <pr> --source-kind release --arm`.
 It never pushes `main`. Reruns are idempotent: the branch is lease-pushed
