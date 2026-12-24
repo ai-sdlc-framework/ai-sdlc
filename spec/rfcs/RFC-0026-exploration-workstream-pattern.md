@@ -1,11 +1,11 @@
 ---
 id: RFC-0026
 title: Exploration Workstream Pattern
-status: Draft
-lifecycle: Draft
+status: Withdrawn
+lifecycle: Superseded
 author: Dominique Legault
 created: 2026-05-03
-updated: 2026-05-03
+updated: 2026-12-24
 targetSpecVersion: v1alpha1
 requires: [RFC-0011, RFC-0015, RFC-0024]
 requiresDocs: []
@@ -13,8 +13,14 @@ requiresDocs: []
 
 # RFC-0026: Exploration Workstream Pattern
 
-**Status:** Draft (initial seed; structure may shift)
-**Lifecycle:** Draft
+> **Retired by DEC-0642 (2026-12-24), with no successor.** Nothing in this RFC was built. Research runs as ordinary backlog tasks. `lifecycle: Superseded` is used because it is the only terminal lifecycle value; no newer RFC replaces this one. The text below is kept as history. Its 12 open questions are moot, not answered.
+>
+> **Provisional:** Product signed v0.1 on 2026-05-04 and may still object.
+>
+> **When to revisit:** if research tasks close without an answer, or are repeatedly sent back by the readiness check. Research tasks carry the `research` label; the review is due after five of them or on 2027-03-24, whichever comes first.
+
+**Status:** Withdrawn (DEC-0642). Previously: Draft
+**Lifecycle:** Superseded (retired without a successor)
 **Author:** Dominique Legault
 **Created:** 2026-05-03
 **Target Spec Version:** v1alpha1
@@ -308,7 +314,7 @@ Total: ~5–6 weeks wall-clock; sequenced after RFC-0024 (capture pattern is the
 
 ## 16. Open questions
 
-These need operator walkthrough before Lifecycle: Draft → Ready for Review.
+Moot since the RFC was retired (DEC-0642); none of them was answered. Kept as history.
 
 **OQ-1 — Default budget:** What's the right default for `budget.durationDays` when not specified? Recommendation: 1 day — small enough to force explicit re-approval for substantial investments, large enough to do meaningful work.
 
@@ -382,3 +388,4 @@ Position grounded in RFC-0029 Part II + Principle 4 (the soul holds — explorat
 | Version | Date | Author | Notes |
 |---|---|---|---|
 | v0.1 | 2026-05-03 | Dominique Legault | Initial draft seed; 12 open questions |
+| — | 2026-12-24 | Dominique Legault | Retired without a successor (DEC-0642) |

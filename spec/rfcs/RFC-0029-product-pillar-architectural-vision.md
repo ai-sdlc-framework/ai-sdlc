@@ -194,6 +194,8 @@ PPA v1.3 notes this as a v1.4 deferral; Product wants it tracked. The exclusion 
 
 ### RFC-0026: Exploration Workstream Pattern
 
+> **Note (2026-12-24):** RFC-0026 was retired by DEC-0642 without a successor. Product's position below is kept as written; the retirement is provisional until Product has had the chance to object.
+
 **Position: Endorse with PPA integration specified.** PPA v1.3 Change 9 defines exploration scoring mode: exploration work bypasses DoR and the standard PPA composite, enters a separate queue scored by SA1 × time-box-urgency only, and re-enters the standard pipeline when it produces a handoff artifact. This preserves PPA's integrity (the composite scores what it's designed to score) while giving exploration a governed pathway.
 
 Product's philosophical position: exploration is pre-strategic work. Its purpose is to produce the knowledge that makes strategic scoring possible. PPA should not score exploration with the full composite because the full composite requires exactly the inputs that exploration is trying to discover (testable criteria, bounded scope, demand signal, execution feasibility). Scoring exploration through the execution-ready composite produces near-zero scores, which means the autonomous pipeline would never pick up exploration work. That's wrong.
