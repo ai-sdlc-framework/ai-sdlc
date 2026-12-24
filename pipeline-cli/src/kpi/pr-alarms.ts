@@ -9,7 +9,8 @@
  *  - `push-before-verdict`: the "Review verdict" check is running while the head has no verdict
  *    record on origin and no carry-forward applies, so the check is certain to fail;
  *  - `duplicate-gate-run`: two runs of one workflow on one head sha. Not counted: a finished run
- *    whose only non-skipped job is `Detect Changes` (made while the PR was a draft, DEC-0563).
+ *    whose only non-skipped job is `Detect Changes` (made while the PR was a draft, DEC-0563), or
+ *    whose listed jobs were all skipped, so it did no gate work (DEC-0639).
  *    Not raised: exactly two `pull_request` runs both created within 60 s of a `ready_for_review`
  *    event, the push plus ready-flip pair `ai-sdlc-gate.yml` documents (AISDLC-1462, DEC-0562).
  *
@@ -276,6 +277,7 @@ function judgeDuplicate(deps: PrAlarmDeps, pr: number, sha: string, ids: string[
     const jobs = listJobs(id);
     const ran = jobs?.filter((j) => j.conclusion !== 'skipped');
     const onlyDetect = ran?.length === 1 && ran[0].name === DRAFT_ONLY_JOB;
+    const allSkipped = !!jobs?.length && ran?.length === 0;
     // A run still going has not listed the jobs that wait on detect.
     const finished = run?.status === undefined || run.status === 'completed';
     return {
@@ -283,10 +285,11 @@ function judgeDuplicate(deps: PrAlarmDeps, pr: number, sha: string, ids: string[
       run,
       jobsRead: jobs !== undefined,
       draft: onlyDetect && finished,
+      skipped: allSkipped && finished,
       young: onlyDetect && !finished,
     };
   });
-  const counted = found.filter((f) => !f.draft);
+  const counted = found.filter((f) => !f.draft && !f.skipped);
   if (counted.length < 2) return { verdict: 'clear', detail: '' } satisfies DuplicateVerdict;
   if (counted.some((f) => f.young)) {
     return { verdict: 'wait', detail: '' } satisfies DuplicateVerdict;
@@ -313,6 +316,7 @@ function judgeDuplicate(deps: PrAlarmDeps, pr: number, sha: string, ids: string[
       `action ${actionOf(f.run)}`,
       ...(f.run.createdAt ? [`created ${f.run.createdAt}`] : []),
       ...(f.draft ? ['draft run, not counted'] : []),
+      ...(f.skipped ? ['all jobs skipped, not counted'] : []),
       ...(f.jobsRead ? [] : ['jobs unreadable']),
     ];
     return `run ${f.id} (${notes.join('; ')})`;

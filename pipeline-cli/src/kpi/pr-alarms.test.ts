@@ -445,6 +445,63 @@ describe('runPrAlarmTick', () => {
     ]);
   });
 
+  // AISDLC-1722
+  const skippedJobs = () => [
+    { name: 'Detect Changes', conclusion: 'skipped' },
+    { name: 'Build & Test', conclusion: 'skipped' },
+  ];
+  const at = (ids: number[]) => () => ids.map((id) => run(id, '2026-12-13T02:00:00Z'));
+
+  it('raises no alarm for two runs whose jobs were all skipped', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const r = await runPrAlarmTick(deps({ listRuns: at([1, 2]), listJobs: skippedJobs }));
+    expect(r.alarms).toHaveLength(0);
+    expect(scopes()).toEqual([]);
+  });
+
+  it.each([
+    [[1, 2], 0],
+    [[1, 2, 3], 1],
+  ])('does not count the all-skipped run 1 among runs %j', async (ids, alarms) => {
+    snapshot([gateRollup(...ids)]);
+    const r = await runPrAlarmTick(
+      deps({
+        listRuns: at(ids),
+        listJobs: (id) => (id === '1' ? skippedJobs() : fullJobs()),
+        readyFlips: () => [],
+      }),
+    );
+    expect(r.alarms).toHaveLength(alarms);
+    if (alarms) {
+      expect(body()).toContain('has 2 runs');
+      expect(body()).toContain('all jobs skipped, not counted');
+    }
+  });
+
+  it('counts a run whose job list is empty', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const r = await runPrAlarmTick(
+      deps({ listRuns: at([1, 2]), listJobs: () => [], readyFlips: () => [] }),
+    );
+    expect(r.alarms).toHaveLength(1);
+  });
+
+  it('counts a running run whose listed jobs are all skipped', async () => {
+    snapshot([gateRollup(1, 2)]);
+    const listRuns = () => [
+      run(1, '2026-12-13T02:00:00Z'),
+      run(2, '2026-12-13T02:00:00Z', { status: 'in_progress' }),
+    ];
+    const r = await runPrAlarmTick(
+      deps({
+        listRuns,
+        listJobs: (id) => (id === '1' ? fullJobs() : skippedJobs()),
+        readyFlips: () => [],
+      }),
+    );
+    expect(r.alarms).toHaveLength(1);
+  });
+
   it.each(['not json', '{}'])('counts a run whose jobs read as %s', async (stdout) => {
     snapshot([gateRollup(1, 2)]);
     const r = await runPrAlarmTick(
