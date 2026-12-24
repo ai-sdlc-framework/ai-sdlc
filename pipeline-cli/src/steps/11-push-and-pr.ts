@@ -542,7 +542,10 @@ async function untrustedPushCheck(
 }
 
 /** AISDLC-1054: append "Fixed by <task id>" to the body of the PR this task fixes; creates no PR. */
-async function noteFixedBy(opts: PushAndPrStepOptions, runner: Runner): Promise<PushAndPrResult> {
+export async function noteFixedBy(
+  opts: Pick<PushAndPrStepOptions, 'fixesPr' | 'taskId' | 'worktreePath' | 'logger'>,
+  runner: Runner,
+): Promise<PushAndPrResult> {
   const pr = String(opts.fixesPr);
   const view = await runner('gh', ['pr', 'view', pr, '--json', 'body,url'], {
     cwd: opts.worktreePath,

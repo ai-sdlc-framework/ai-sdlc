@@ -43,6 +43,7 @@ import {
 } from '../dispatch/recommend-worker.js';
 import type { ManifestWorkerKind } from '../dispatch/types.js';
 import { fetchedCompletedOnMain } from '../dispatch/retire-landed.js';
+import { loadEligibilityContext, readInflightManifest, TASK_ID_RE } from '../dispatch/board.js';
 import { appendOverrideEntry, loadOverrides } from '../deps/override-log.js';
 import {
   gcRollingSnapshots,
@@ -61,6 +62,27 @@ import {
 
 function emit(result: unknown): void {
   process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+}
+
+/**
+ * AISDLC-1717: blockers that count as completed for `preflight`: those on origin/main, plus,
+ * for a claimed `fixesPr` task, those delivered onto the same PR (the board's chain rule).
+ */
+export function satisfiedBlockers(
+  workDir: string,
+  taskId: string,
+): ReadonlyMap<string, string> | undefined {
+  const onMain = fetchedCompletedOnMain(workDir);
+  const boardDir = join(workDir, '.ai-sdlc', 'dispatch');
+  const fixesPr = TASK_ID_RE.test(taskId)
+    ? readInflightManifest(boardDir, taskId)?.fixesPr
+    : undefined;
+  if (fixesPr === undefined) return onMain;
+  const all = new Map(onMain);
+  for (const [id, pr] of loadEligibilityContext(boardDir, workDir).deliveredFixesPr ?? []) {
+    if (pr === fixesPr) all.set(id.toUpperCase(), `PR #${pr}`);
+  }
+  return all;
 }
 
 function emitText(text: string): void {
@@ -388,7 +410,7 @@ export function buildDepsCli(): Argv {
         const g = buildDependencyGraph({ workDir: argv['work-dir'] as string }, warnToStderr);
         const workDir = argv['work-dir'] as string;
         const r = preflight(g, String(argv['task-id']), {
-          completedOnMain: () => fetchedCompletedOnMain(workDir),
+          completedOnMain: () => satisfiedBlockers(workDir, String(argv['task-id'])),
         });
         emit({
           ok: r.ok,

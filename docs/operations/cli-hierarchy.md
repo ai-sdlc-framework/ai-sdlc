@@ -2251,6 +2251,24 @@ then `backlog/completed/` and accepts `<id> - <title>.md` and `<id>-<slug>.md`, 
 resolves to `backlog/completed/` enqueues only with `fixesPr` (so a bot PR on a finished task is
 repairable); without it the enqueue fails with `task <id> is completed; fix-on-PR entries need fixesPr`.
 
+In the `next-step` engine (`/ai-sdlc execute`, AISDLC-1717) a `fixesPr` task starts from the current
+head of the target branch, always asks `gh pr view` about it, and pushes to it. It never runs
+`gh pr create` or `gh pr ready`, so a draft target stays a draft. It never rebases that branch and
+never lease-pushes it: if the target gained commits during the run, the push is refused and the run
+stops with cause `fix-target-moved`, overwriting nothing. A retained worktree that is only behind the
+target is fast-forwarded. A fork head, a protected head (built in or
+`spec.governance.protectedBranches`), an unreadable PR, a diverged local branch, or (on a fresh task)
+a local branch holding commits that origin lacks stops the run with that reason; there is no
+fallback to a new branch. A
+retained worktree of an earlier task on the branch is detached (not removed) when it is clean and has
+no `.active-task`; otherwise the run stops. An open task PR whose base is not the target branch is
+routed to the planner with the reason.
+
+**Chain rule.** A queued task with `after: [X]` normally waits until `X` has landed. When the queued
+task and `X` carry the same `fixesPr`, a success verdict for `X` is enough: the two share one open
+PR, which may be waiting for the second task. `cli-deps preflight` applies the same rule to the
+claimed task. An `X` with another `fixesPr`, or none, holds the task as before.
+
 **Scheduler** (`pipeline-cli/src/hierarchy/scheduler.ts`, `reconcile --watch`): a reconcile
 runs at start (session start or machine wake), within a 2 s debounce after the webhook
 receiver touches `<board>/.reconcile-wake`, and on a timer of 60 s (`BUSY_INTERVAL_MS`, `scheduler.ts:10`) while any task or docs PR

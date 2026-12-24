@@ -239,6 +239,7 @@ interface ClaimableManifest {
   blockedBy?: string;
   ruling?: { until?: string };
   sequenceGroup?: string;
+  fixesPr?: number;
 }
 
 /** Queued manifests a claim could take now: past `noClaimBefore` and passing the eligibility rules. */

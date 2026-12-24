@@ -17,6 +17,7 @@ import { readInflightManifest } from '../dispatch/board.js';
 import { DEPENDENCY_BLOCKED_CAUSE } from '../dispatch/complete.js';
 import { formatResumeFeedback } from '../dispatch/resume.js';
 import { resolveResumeBranch } from './resume-branch.js';
+import { readyFixBranch, resolveFixTarget, syncFixWorktree } from './fixes-pr.js';
 import { setupWorktree } from '../steps/03-setup-worktree.js';
 import { beginTask, patchFrontmatterStatus } from '../steps/04-flip-status.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
@@ -40,6 +41,8 @@ export interface InitSuccess {
   developerRound?: boolean;
   /** AISDLC-1715: the manifest's resume feedback, for a developer spawned later in the round. */
   resume?: ResumePromptOptions;
+  /** AISDLC-1717: the open PR this task fixes; the run pushes to it and creates none. */
+  fixesPr?: number;
 }
 
 /** The resume fields of the developer prompt. */
@@ -146,13 +149,41 @@ export async function initTask(
   }
 
   // Steps 2-4.
+  const inflightManifest = readInflightManifest(join(workDir, '.ai-sdlc', 'dispatch'), taskId);
+  // AISDLC-1717: a task that fixes a PR runs on that PR's head branch, or not at all.
+  const fixesPr = inflightManifest?.fixesPr;
+  let fixBranch: string | undefined;
+  if (fixesPr !== undefined) {
+    const target = await resolveFixTarget(ctx, taskId, task, fixesPr);
+    if (!target.ok) return target;
+    fixBranch = target.branch;
+    if (!existsSync(join(knownWorktree, '.git'))) {
+      const keep = known?.source === 'manifest';
+      const refusal = await readyFixBranch(ctx, taskId, fixBranch, knownWorktree, keep);
+      if (refusal) return { ok: false, reason: refusal };
+    }
+  }
+
   // AISDLC-762.2: on a resume the branch is read from the manifest, the PR or the
   // worktree; the title-derived name is computed only for a fresh task.
-  const branch = known
-    ? { branch: known.branch, worktreePath: join(workDir, '.worktrees', taskId.toLowerCase()) }
-    : await computeBranchName({ taskId, task, workDir });
-  const resume = known ? true : await hasExistingWork(ctx, branch.branch, branch.worktreePath);
-  if (known) {
+  const recorded = fixBranch ?? known?.branch;
+  const branch =
+    recorded !== undefined
+      ? { branch: recorded, worktreePath: knownWorktree }
+      : await computeBranchName({ taskId, task, workDir });
+  // The target PR's branch always exists, so only this task's own worktree or manifest
+  // resume counts as earlier work on a fix task.
+  const resume =
+    fixesPr !== undefined
+      ? priorWork
+      : known
+        ? true
+        : await hasExistingWork(ctx, branch.branch, branch.worktreePath);
+  // Step 3 re-enters an existing branch; Step 4 tolerates an already-completed task file.
+  const reenter = resume || fixesPr !== undefined;
+  if (fixesPr !== undefined) {
+    ctx.logger.info(`[Step 3] fixing PR #${fixesPr} on its branch ${branch.branch}`);
+  } else if (known) {
     ctx.logger.info(`[Step 3] resuming ${branch.branch} (source: ${known.source})`);
   } else if (resume) {
     ctx.logger.info(`[Step 3] ${branch.branch} already exists: resuming it (source: recomputed)`);
@@ -163,17 +194,23 @@ export async function initTask(
     worktreePath: branch.worktreePath,
     workDir,
     runner,
-    ...(resume ? { resume: true } : {}),
+    ...(reenter ? { resume: true } : {}),
   });
+  if (fixesPr !== undefined) {
+    const behind = await syncFixWorktree(ctx, taskId, branch.branch, branch.worktreePath);
+    if (behind) return { ok: false, reason: behind };
+  }
+  // The target branch may predate the task file; Step 4 copies it into the worktree then.
+  const parentTaskFile = fixesPr !== undefined ? findTaskFile(taskId, workDir) : null;
   await beginTask({
     taskId,
     worktreePath: branch.worktreePath,
     workDir,
     sourceKind: 'backlog',
-    ...(resume ? { resume: true } : {}),
+    ...(reenter ? { resume: true } : {}),
+    ...(parentTaskFile ? { taskFilePathOverride: parentTaskFile } : {}),
   });
 
-  const inflightManifest = readInflightManifest(join(workDir, '.ai-sdlc', 'dispatch'), taskId);
   const manifestResume = inflightManifest?.resume;
   const developerRound = resume && manifestResume?.developerRound === true;
   // AISDLC-1715: every developer of a resumed task reads the feedback, not only an ordered round.
@@ -200,6 +237,7 @@ export async function initTask(
       iteration: 1,
       sourceKind: 'backlog',
       ...resumePrompt,
+      ...(fixesPr !== undefined ? { fixesPr } : {}),
       ...(!resume && inflightManifest?.note ? { plannerNote: inflightManifest.note } : {}),
     });
     promptFile = writeRunFile(ctx, 'developer-prompt-1.md', built.prompt);
@@ -217,6 +255,7 @@ export async function initTask(
     ...(resume ? { resumed: true } : {}),
     ...(developerRound ? { developerRound: true } : {}),
     ...(resumePrompt ? { resume: resumePrompt } : {}),
+    ...(fixesPr !== undefined ? { fixesPr } : {}),
     ...(built.model && built.modelArm !== 'default' ? { model: built.model } : {}),
   };
 }

@@ -11,6 +11,8 @@
  *         converted the PR back to draft (AISDLC-1716)
  *   15    sentinel cleanup
  *
+ * A `fixesPr` task is neither rebased nor lease-pushed (AISDLC-1717).
+ *
  * Hard rules honoured here: no force-push of any kind, no merge command, the
  * CI-skip tokens are scrubbed from the chore-commit body (AISDLC-88), and a
  * rebase conflict is never auto-resolved.
@@ -34,7 +36,12 @@ import { tryResolveFile } from '../steps/11-late-rebase.js';
 import { findTaskFile } from '../steps/01-validate.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 import { buildFinalSummary } from '../steps/10-finalize.js';
-import { composeBody, composeTitle, readTitleTemplate } from '../steps/11-push-and-pr.js';
+import {
+  composeBody,
+  composeTitle,
+  noteFixedBy,
+  readTitleTemplate,
+} from '../steps/11-push-and-pr.js';
 import { siblingPrs } from '../steps/12-sibling-prs.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
 import {
@@ -57,6 +64,10 @@ import type { DoneInstruction, NextStepContext, NextStepState, StopInstruction }
  * or signing is spent.
  */
 export function leasePreflightStep(ctx: NextStepContext, state: NextStepState): LeasePreflight {
+  // AISDLC-1717: a fix task only ever pushes plainly, so no lease condition applies to it.
+  if (state.fixesPr !== undefined) {
+    return { status: 'skipped', blocking: false, failing: [], message: 'fix task: no lease push' };
+  }
   const dir = ctx.env['CLAUDE_PROJECT_DIR'];
   return leasePushPreflight({
     projectDir: dir && dir.startsWith('/') ? dir : ctx.workDir,
@@ -122,6 +133,10 @@ export async function preSignRebase(
   ctx: NextStepContext,
   state: NextStepState,
 ): Promise<PreSignRebaseResult> {
+  // AISDLC-1717: a fix task's branch is the target PR's history; it is never rewritten.
+  if (state.fixesPr !== undefined) {
+    return { kind: 'skipped', reason: `the branch of PR #${state.fixesPr} is not rebased` };
+  }
   const wt = state.worktreePath;
   const target = resolveTargetBranch(ctx.workDir);
   const before = await contentHash(ctx, wt, `origin/${target}`);
@@ -161,7 +176,7 @@ export async function preSignRebase(
   // (backlog/completed/) file adds no path and no commit.
   const taskRel = findTaskFileRelative(state.taskId, wt);
   const taskOwned = taskRel?.startsWith('backlog/tasks/') ? taskRel : undefined;
-  const stageable = taskOwned ? [...owned, taskOwned] : owned;
+  const stageable = taskOwned && existsSync(join(wt, taskOwned)) ? [...owned, taskOwned] : owned;
   const pending = await ctx.runner('git', ['status', '--porcelain', '--', ...stageable], {
     cwd: wt,
     allowFailure: true,
@@ -375,6 +390,8 @@ function reviewsSummary(state: NextStepState): DoneInstruction['reviews'] {
 const PUSH_ATTEMPTS = 2;
 /** A push that failed for a reason other than a real divergence (hook refusal, auth, network). */
 const PUSH_FAILED_CAUSE = 'push-failed';
+/** The target PR's branch gained commits; not a mechanical shape, so no playbook rebases it. */
+const FIX_TARGET_MOVED_CAUSE = 'fix-target-moved';
 const PUSH_TIMEOUT_MS = 30 * 60_000;
 
 /**
@@ -465,7 +482,13 @@ async function shipInner(
     AI_SDLC_HARNESS_NOTE: verdict.harnessNote,
   };
   // AISDLC-1365: read once; the task file's summary carries the marker only when Step 11b opens the PR.
-  const priorPr = needsHuman ? null : await detectDraftPrForBranch(runner, wt, state.branch);
+  // AISDLC-1717: a fix task's PR is the target, known without asking.
+  const fixesPr = state.fixesPr;
+  const priorPr = needsHuman
+    ? null
+    : fixesPr !== undefined
+      ? { prNumber: fixesPr }
+      : await detectDraftPrForBranch(runner, wt, state.branch);
   if (!needsHuman) {
     const { finalSummary, acceptanceCriteriaCheck } = buildFinalSummary({
       prOpenedByPipeline: !priorPr,
@@ -568,6 +591,19 @@ async function shipInner(
     pushRc = push.code;
     pushErr = (push.stderr || push.stdout).trim();
     if (pushRc === 0) break;
+    // AISDLC-1717: nobody but this run may be overwritten on the target PR's branch, so a fix
+    // task stops here; it never takes the lease fallback below.
+    if (fixesPr !== undefined && /non-fast-forward|fetch first/i.test(pushErr)) {
+      return stop(
+        state,
+        'aborted',
+        `push to '${state.branch}', the head branch of PR #${fixesPr}, was refused as ` +
+          `non-fast-forward: it holds commits this run does not. Nothing was overwritten. ` +
+          `Keep the branch (PR #${fixesPr} is open on it); rebase this task's commits in ${wt} ` +
+          `onto origin/${state.branch}, then run the task again`,
+        { cause: FIX_TARGET_MOVED_CAUSE },
+      );
+    }
     if (/non-fast-forward/i.test(pushErr)) {
       // AISDLC-1164: only git's own non-fast-forward line, confirmed by a fetch showing the
       // remote tip is not an ancestor of HEAD, is a divergence. A remote that is an ancestor
@@ -628,11 +664,21 @@ async function shipInner(
   }
 
   // Step 11b — DRAFT PR (CI must not fire until Step 13).
-  const existing = await detectDraftPrForBranch(runner, wt, state.branch);
+  const existing =
+    fixesPr !== undefined ? null : await detectDraftPrForBranch(runner, wt, state.branch);
   let prUrl: string | null = existing?.prUrl || null;
   let prNumber: number | null = existing?.prNumber ?? null;
   const notes: string[] = [...new Set(verdictNotes)];
-  if (existing) {
+  if (fixesPr !== undefined) {
+    // AISDLC-1717: the push landed on the target PR; no PR is created.
+    const fixed = await noteFixedBy(
+      { fixesPr, taskId: state.taskId, worktreePath: wt, logger: ctx.logger },
+      runner,
+    );
+    prUrl = fixed.prUrl;
+    prNumber = fixesPr;
+    notes.push(fixed.reason ?? `pushed to PR #${fixesPr}; its draft state is left as it was`);
+  } else if (existing) {
     notes.push(`reused open PR #${existing.prNumber} for ${state.branch} (already opened)`);
   } else {
     const template = readTitleTemplate(ctx.workDir, ctx.logger);
@@ -738,7 +784,10 @@ async function shipInner(
   }
 
   // Step 13 — flip draft to ready (CI fires exactly once). Non-fatal.
-  if (!needsHuman && prNumber !== null) await flipReady(ctx, prNumber, notes);
+  // A fix task never flips its target PR: a draft stays a draft (AISDLC-1717).
+  if (!needsHuman && prNumber !== null && fixesPr === undefined) {
+    await flipReady(ctx, prNumber, notes);
+  }
   await updateSessionState(ctx, state.taskIdLower, 'done');
 
   return {
