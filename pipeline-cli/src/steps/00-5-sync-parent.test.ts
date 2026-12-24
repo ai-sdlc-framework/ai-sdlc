@@ -9,7 +9,7 @@
  *   (b) 1 untracked random file (not in backlog/) → surfaces error (ok: false)
  *   (c) 1 untracked file matching an already-on-origin path → skipped (ok: true + skippedReason)
  *   (d) parent fully clean (no untracked files) → no-op (ok: true, syncedFiles: [])
- *   (e) parent dirty with backlog files + non-backlog files → refuses + surfaces error
+ *   (e) parent dirty with backlog files + non-backlog files → reports the others
  *   (f) git worktree add fails → ok: false with reason
  *   (g) git push fails → ok: false with reason
  *   (h) gh pr create fails → ok: false (but syncedFiles populated)
@@ -147,30 +147,30 @@ describe('Step 0.5 — syncParentUntrackedFiles', () => {
     expect(result.reason).toBeUndefined();
   });
 
-  it('(b) 1 untracked random file (not in backlog/) → surfaces error', async () => {
+  it('(b) 1 untracked random file (not in backlog/) → reported, not refused', async () => {
     const fake = new FakeRunner().on(/^git ls-files/, ok('dist/index.js\n'));
     const result = await syncParentUntrackedFiles({ workDir, runner: fake.toRunner() });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/non-backlog untracked files/);
-    expect(result.reason).toContain('dist/index.js');
+    expect(result.ok).toBe(true);
+    expect(result.notice).toMatch(/queued work continues/);
+    expect(result.notice).toContain('dist/index.js');
     expect(result.syncedFiles).toEqual([]);
-    // AISDLC-609: no backlog/config.yml in workDir → refusal names the
+    // AISDLC-609: no backlog/config.yml in workDir → notice names the
     // prefix-agnostic fallback shape explicitly (self-diagnosing, not just
     // "non-backlog" with no indication of what pattern was expected).
-    expect(result.reason).toContain('no task_prefix configured in backlog/config.yml');
+    expect(result.notice).toContain('no task_prefix configured in backlog/config.yml');
   });
 
-  it('AISDLC-1260: refusal names untracked subagent-session markers', async () => {
+  it('AISDLC-1260: notice names untracked subagent-session markers', async () => {
     const fake = new FakeRunner().on(
       /^git ls-files/,
       ok('.ai-sdlc/subagent-sessions/agent-1.json\n'),
     );
     const result = await syncParentUntrackedFiles({ workDir, runner: fake.toRunner() });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toContain('  .ai-sdlc/subagent-sessions/agent-1.json');
+    expect(result.ok).toBe(true);
+    expect(result.notice).toContain('  .ai-sdlc/subagent-sessions/agent-1.json');
   });
 
-  it('(b2) AISDLC-609: refusal message names the configured prefix when backlog/config.yml sets one', async () => {
+  it('(b2) AISDLC-609: notice names the configured prefix when backlog/config.yml sets one', async () => {
     writeFileSync(
       join(workDir, 'backlog/config.yml'),
       "project_name: 'local-trades'\ntask_prefix: 'LT'\n",
@@ -178,22 +178,22 @@ describe('Step 0.5 — syncParentUntrackedFiles', () => {
     );
     const fake = new FakeRunner().on(/^git ls-files/, ok('dist/index.js\n'));
     const result = await syncParentUntrackedFiles({ workDir, runner: fake.toRunner() });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toContain('prefix "lt" read from backlog/config.yml');
-    expect(result.reason).toContain('dist/index.js');
+    expect(result.ok).toBe(true);
+    expect(result.notice).toContain('prefix "lt" read from backlog/config.yml');
+    expect(result.notice).toContain('dist/index.js');
   });
 
-  it('(e) backlog + non-backlog untracked files → refuses with error listing non-backlog', async () => {
-    const fake = new FakeRunner().on(
-      /^git ls-files/,
-      ok('backlog/tasks/aisdlc-99 - new.md\norphan-artifact.json\n'),
-    );
+  it('(e) backlog + non-backlog untracked files → task file handled, others reported', async () => {
+    const fake = new FakeRunner()
+      .on(/^git ls-files/, ok('backlog/tasks/aisdlc-99 - new.md\norphan-artifact.json\n'))
+      .on(/^git ls-tree origin\/main/, ok('backlog/tasks/aisdlc-99 - new.md\n'));
     const result = await syncParentUntrackedFiles({ workDir, runner: fake.toRunner() });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/non-backlog untracked files/);
-    expect(result.reason).toContain('orphan-artifact.json');
-    // backlog file not listed in reason (only non-backlog files are the problem)
-    expect(result.syncedFiles).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(result.notice).toMatch(/queued work continues/);
+    expect(result.notice).toContain('orphan-artifact.json');
+    expect(result.otherUntracked).toEqual(['orphan-artifact.json']);
+    expect(result.skippedReason).toMatch(/already on origin\/main/);
+    expect(result.notice).not.toContain('git clean');
   });
 
   it('(c) 1 untracked file already on origin/main → skipped (ok: true + skippedReason)', async () => {
@@ -858,19 +858,17 @@ describe('Step 0.5 sync — non-aisdlc-prefix repo (AC-1, AC-4)', () => {
       'utf8',
     );
     writeFileSync(join(workDir, 'backlog/tasks/LT-9 - feature.md'), '# LT-9\n', 'utf8');
-    // A genuinely non-backlog untracked file should still trigger the refuse path.
+    // A genuinely non-backlog untracked file is still named.
     writeFileSync(join(workDir, 'random-debris.txt'), 'oops', 'utf8');
 
-    const fake = new FakeRunner().on(
-      /^git ls-files/,
-      ok('backlog/tasks/LT-9 - feature.md\nrandom-debris.txt\n'),
-    );
+    const fake = new FakeRunner()
+      .on(/^git ls-files/, ok('backlog/tasks/LT-9 - feature.md\nrandom-debris.txt\n'))
+      .on(/^git ls-tree origin\/main/, ok('backlog/tasks/LT-9 - feature.md\n'));
 
     const result = await syncParentUntrackedFiles({ workDir, runner: fake.toRunner() });
 
-    expect(result.ok).toBe(false);
-    expect(result.reason).toContain('random-debris.txt');
-    expect(result.reason).not.toContain('LT-9');
+    expect(result.ok).toBe(true);
+    expect(result.otherUntracked).toEqual(['random-debris.txt']);
   });
 });
 
@@ -1137,13 +1135,13 @@ describe('Step 0.5 — claude memory dream output (AISDLC-869)', () => {
     expect(result.syncedFiles).toEqual([]);
   });
 
-  it('still aborts on a genuinely stray untracked file', async () => {
+  it('still names a genuinely stray untracked file', async () => {
     await initRepo();
     writeDreamFiles();
     writeFileSync(join(workDir, 'stray.txt'), 'x');
     const result = await syncParentUntrackedFiles({ workDir });
-    expect(result.ok).toBe(false);
-    expect(result.reason).toMatch(/stray\.txt/);
+    expect(result.ok).toBe(true);
+    expect(result.otherUntracked).toEqual(['stray.txt']);
   });
 });
 

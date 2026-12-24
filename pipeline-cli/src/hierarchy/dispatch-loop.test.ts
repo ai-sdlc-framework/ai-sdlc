@@ -318,6 +318,27 @@ describe('auto-brief (AISDLC-930)', () => {
     ).toBe(sha);
   });
 
+  it('reports a parent upkeep refusal or notice once while unchanged (AISDLC-1710)', async () => {
+    // Every tick reads the state back from the board, as a restarted session does.
+    const tick = async (parentUpkeep: LoopDeps['parentUpkeep']) =>
+      (await runDispatchTick(deps({ parentUpkeep }))).reports
+        .map((x) => x.text)
+        .filter((t) => t.startsWith('parent upkeep'));
+    const refused = (reason: string) => async () => ({ ok: false as const, swept: 0, reason });
+    const clean = async () => ({ ok: true as const, swept: 0 });
+
+    expect(await tick(refused('a'))).toEqual(['parent upkeep refused: a']);
+    expect(await tick(refused('a'))).toEqual([]);
+    expect(await tick(async () => undefined)).toEqual([]);
+    expect(await tick(refused('a'))).toEqual([]);
+    expect(await tick(refused('b'))).toEqual(['parent upkeep refused: b']);
+    expect(await tick(clean)).toEqual([]);
+    expect(await tick(refused('b'))).toEqual(['parent upkeep refused: b']);
+    const noted = async () => ({ ok: true as const, swept: 0, notice: 'left alone' });
+    expect(await tick(noted)).toEqual(['parent upkeep notice: left alone']);
+    expect(await tick(noted)).toEqual([]);
+  });
+
   it('a throwing parent upkeep does not stop the tick (AISDLC-981)', async () => {
     const r = await runDispatchTick(
       deps({

@@ -43,8 +43,9 @@
  *    now on origin; Step 0 self-heal on the next run will clean them up.
  * - `ok: true` + `skippedReason` → all untracked task files were already
  *    on `origin/main` (exact or path-mismatched); nothing to sync.
- * - `ok: false` + `reason` → non-backlog untracked files detected; operator
- *    must resolve before dispatch can proceed.
+ * - `notice` + `otherUntracked` → untracked files that are neither task files
+ *    nor framework runtime files; reported and left alone (AISDLC-1710).
+ * - `ok: false` + `reason` → a new task file was refused or could not be filed.
  *
  * @module steps/00-5-sync-parent
  */
@@ -121,6 +122,19 @@ function resolveTaskIdPrefixSource(workDir: string): string {
  */
 const DECISION_EVENTS_PREFIX = '.ai-sdlc/_decisions/events/';
 
+/**
+ * AISDLC-1710 — paths the framework itself writes in the parent (planner memory,
+ * audit logs, evidence). They are expected, so the upkeep neither reports nor touches them.
+ */
+const RUNTIME_PREFIXES = [
+  DECISION_EVENTS_PREFIX,
+  '.claude/memory/',
+  'artifacts/_orchestrator/',
+  'artifacts/_governance/',
+  '.ai-sdlc/usage/',
+  '.ai-sdlc/context/',
+];
+
 function backlogTaskRegex(workDir: string): RegExp {
   return new RegExp(`^backlog/(tasks|completed)/${resolveTaskIdPrefixSource(workDir)}-\\d`, 'i');
 }
@@ -143,7 +157,7 @@ export interface SyncParentOptions {
 
 export interface SyncParentResult {
   ok: boolean;
-  /** Reason for a non-ok result (non-backlog untracked files detected). */
+  /** Reason for a non-ok result (a task file was refused or could not be filed). */
   reason?: string;
   /** Files successfully synced to origin via the sync PR. */
   syncedFiles: string[];
@@ -160,6 +174,10 @@ export interface SyncParentResult {
    * Populated only when path-mismatch files were detected.
    */
   pathMismatchedFiles?: string[];
+  /** AISDLC-1710: untracked files that are neither task files nor runtime files. */
+  otherUntracked?: string[];
+  /** AISDLC-1710: the message naming {@link otherUntracked}. */
+  notice?: string;
   /** AISDLC-860: set to 'blocked' when the cli-file checks refused one or more files. */
   verdict?: 'blocked';
   refused?: Array<{ file: string; reason: string }>;
@@ -315,8 +333,8 @@ export async function removeUntrackedIdenticalToMain(
  *
  * 1. Lists all untracked files in `workDir`.
  * 2. Partitions them into backlog task files vs. everything else.
- * 3. If non-backlog untracked files exist → returns `ok: false` with an
- *    operator-attention message.
+ * 3. Other untracked files outside the framework runtime paths are named in
+ *    `notice`; they never stop the sync (AISDLC-1710).
  * 4. For each backlog file, checks if it's already on `origin/main` (exact
  *    path OR alternate backlog directory — AISDLC-222 path-mismatch detection).
  *    Path-mismatched files are skipped with a log line and optionally deleted
@@ -347,43 +365,10 @@ export async function syncParentUntrackedFiles(opts: SyncParentOptions): Promise
   const backlogTaskRe = backlogTaskRegex(workDir);
   const backlogFiles = untracked.filter((f) => backlogTaskRe.test(f));
   // AISDLC-825: decision events filed from task worktrees land in the parent
-  // catalog untracked until a fast-forward brings them; tolerate them.
+  // catalog untracked until a fast-forward brings them.
   const otherFiles = untracked.filter(
-    (f) => !backlogTaskRe.test(f) && !f.startsWith(DECISION_EVENTS_PREFIX),
+    (f) => !backlogTaskRe.test(f) && !RUNTIME_PREFIXES.some((p) => f.startsWith(p)),
   );
-
-  // 3. Non-backlog untracked files → operator attention required
-  if (otherFiles.length > 0) {
-    // AISDLC-609: name the ACTUAL resolved pattern/prefix in the message, not
-    // a generic placeholder. Before this fix, a repo whose configured prefix
-    // wasn't recognized would have its real task files land in `otherFiles`
-    // and the refusal would misleadingly call them "non-backlog" without any
-    // indication of what pattern was expected — leaving the operator unable
-    // to tell whether their files were truly foreign or a prefix-resolution
-    // bug. Surfacing the resolved prefix source makes that failure mode
-    // self-diagnosing instead of silent/misleading.
-    const configuredPrefix = readConfiguredTaskPrefix(workDir);
-    const patternDesc = configuredPrefix
-      ? `backlog/{tasks,completed}/${configuredPrefix}-N*.md (prefix "${configuredPrefix}" read from backlog/config.yml's task_prefix)`
-      : `backlog/{tasks,completed}/<prefix>-N*.md (no task_prefix configured in backlog/config.yml — using the prefix-agnostic fallback shape: any lowercase-alphanumeric prefix followed by "-" and digits)`;
-    return {
-      ok: false,
-      reason:
-        `Step 0.5: non-backlog untracked files detected in parent — manual cleanup required ` +
-        `before dispatch can proceed.\n\nFiles:\n${otherFiles.map((f) => `  ${f}`).join('\n')}\n\n` +
-        `These do not match the recognized backlog task file pattern: ${patternDesc}. ` +
-        `If these ARE your project's task files, check backlog/config.yml's task_prefix — otherwise ` +
-        `clean them up manually (e.g. git clean -f <file>) and re-run.`,
-      syncedFiles: [],
-    };
-  }
-
-  // 4. All untracked files are backlog task files. Check which are genuinely new.
-  // AISDLC-222: also probe the alternate backlog directory to catch path-mismatched
-  // stale local copies.
-  const newFiles: string[] = [];
-  const alreadyOnOrigin: string[] = [];
-  const pathMismatchedFiles: string[] = [];
 
   // Security minor (AISDLC-222 review): filenames come from `git ls-files` and
   // a contributor could in principle commit a file whose name contains ANSI
@@ -394,6 +379,30 @@ export async function syncParentUntrackedFiles(opts: SyncParentOptions): Promise
   const safeForLog = (s: string): string =>
     // eslint-disable-next-line no-control-regex
     s.replace(/[\x00-\x1f\x7f-\x9f]/g, '?');
+
+  // 3. AISDLC-1710: other untracked files are reported, never a stop. The sync and the
+  // prune only act on task files, so nothing here depends on the rest being clean.
+  const other: Pick<SyncParentResult, 'otherUntracked' | 'notice'> = {};
+  if (otherFiles.length > 0) {
+    // AISDLC-609: name the resolved prefix, so task files missed because of a
+    // wrong task_prefix are self-diagnosing.
+    const configuredPrefix = readConfiguredTaskPrefix(workDir);
+    const patternDesc = configuredPrefix
+      ? `backlog/{tasks,completed}/${configuredPrefix}-N*.md (prefix "${configuredPrefix}" read from backlog/config.yml's task_prefix)`
+      : `backlog/{tasks,completed}/<prefix>-N*.md (no task_prefix configured in backlog/config.yml — using the prefix-agnostic fallback shape: any lowercase-alphanumeric prefix followed by "-" and digits)`;
+    other.otherUntracked = otherFiles;
+    other.notice =
+      `Step 0.5: ${otherFiles.length} untracked file(s) in the parent are left as they are; ` +
+      `queued work continues.\n\nFiles:\n${otherFiles.map((f) => `  ${safeForLog(f)}`).join('\n')}\n\n` +
+      `They are not synced: task files are recognized as ${patternDesc}.`;
+  }
+
+  // 4. Check which backlog task files are genuinely new.
+  // AISDLC-222: also probe the alternate backlog directory to catch path-mismatched
+  // stale local copies.
+  const newFiles: string[] = [];
+  const alreadyOnOrigin: string[] = [];
+  const pathMismatchedFiles: string[] = [];
 
   for (const file of backlogFiles) {
     const check = await isFileOnOriginMainInAnyDir(file, workDir, runner);
@@ -461,6 +470,7 @@ export async function syncParentUntrackedFiles(opts: SyncParentOptions): Promise
       skippedReason:
         `All ${totalSkipped} untracked backlog task file(s) skipped — nothing to sync. ` +
         skipParts.join('; '),
+      ...other,
       ...(pathMismatchedFiles.length > 0 ? { pathMismatchedFiles } : {}),
     };
   }
@@ -500,6 +510,7 @@ export async function syncParentUntrackedFiles(opts: SyncParentOptions): Promise
       ok: true,
       syncedFiles: [],
       skippedReason: `All untracked backlog task file(s) skipped — filing branch already exists for ${onExistingBranch.length} file(s)`,
+      ...other,
       ...(pathMismatchedFiles.length > 0 ? { pathMismatchedFiles } : {}),
     };
   }
@@ -561,6 +572,7 @@ export async function syncParentUntrackedFiles(opts: SyncParentOptions): Promise
     ok: true,
     syncedFiles: newFiles,
     prUrl: prUrls[prUrls.length - 1],
+    ...other,
     ...(pathMismatchedFiles.length > 0 ? { pathMismatchedFiles } : {}),
   };
 }

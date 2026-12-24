@@ -137,11 +137,11 @@ describe('initTask', () => {
     expect(calls.some((c) => c.includes('worktree add'))).toBe(false);
   });
 
-  it('refuses on non-backlog untracked files in the parent (Step 0.5)', async () => {
+  it('starts with a non-backlog untracked file in the parent and keeps it (AISDLC-1710)', async () => {
     writeFileSync(join(h.root, 'stray.txt'), 'oops');
     const res = await initTask(h.ctx, 'AISDLC-900');
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.reason).toMatch(/stray\.txt[\s\S]*clean them up/);
+    expect(res.ok).toBe(true);
+    expect(readFileSync(join(h.root, 'stray.txt'), 'utf8')).toBe('oops');
   });
 
   it('passes Step 0.5 with the dispatch board and harness dirs present (AISDLC-811)', async () => {

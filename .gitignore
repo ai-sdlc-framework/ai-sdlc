@@ -136,8 +136,8 @@ orchestrator/.gitignore
 .ai-sdlc/runtime/
 
 # AISDLC-811: machine-local runtime state in the parent checkout. Ignored so Step 0.5
-# (non-backlog untracked files) never refuses a fresh execute over the live dispatch
-# board or harness-side config. Nothing under .ai-sdlc/dispatch is tracked.
+# never reports the live dispatch board or harness-side config as other untracked
+# files. Nothing under .ai-sdlc/dispatch is tracked.
 # NOT .ai-sdlc/reviews/: those ledgers are committed; doctor --fix deletes untracked copies.
 .ai-sdlc/dispatch/
 .agents/

@@ -1822,7 +1822,14 @@ the single classifier `classifyHumanAttention` (`hierarchy/human-attention.ts`).
 runs the orchestrator-state recovery (`check-orchestrator-state.sh`), the merged-worktree
 sweep and the untracked-file sync with stale-debris prune; the sweep reuses the wake's
 open-PR snapshot, so branches with an open PR cost no `gh` call. A refusal is a progress line
-(`parent upkeep refused: ...`) and the `parentUpkeep` field of the tick result. The tick skips
+(`parent upkeep refused: ...`) and the `parentUpkeep` field of the tick result. The progress line
+is sent once while its text stays the same, and again when it changes or returns after a clean
+upkeep; the last one is kept in the board's loop state (AISDLC-1710).
+
+Untracked files never refuse the upkeep. The framework's runtime paths (`.claude/memory/`,
+`artifacts/_orchestrator/`, `artifacts/_governance/`, `.ai-sdlc/usage/`, `.ai-sdlc/context/`,
+`.ai-sdlc/_decisions/events/`) are ignored; any other untracked file that is not a task file is
+named in a `parent upkeep notice: ...` progress line and left as it is. The tick skips
 the upkeep for low quota. Executors no longer repair the parent: `initTask` (Step 0) only
 asserts the parent is on `main`, has no tracked changes and is at or behind `origin/main`, and
 otherwise refuses with a reason that points at the dispatch tick.

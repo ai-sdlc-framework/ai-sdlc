@@ -3,9 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   assertParentClean,
   changedPathsOf,
@@ -107,6 +107,70 @@ describe('runParentUpkeep worktree sweep (AISDLC-1108)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('runParentUpkeep with untracked files (AISDLC-1710)', () => {
+  const RUNTIME = [
+    '.claude/memory/planner.md',
+    'artifacts/_orchestrator/events.jsonl',
+    'artifacts/_governance/audit.jsonl',
+    '.ai-sdlc/usage/ledger.jsonl',
+    '.ai-sdlc/context/snapshot.json',
+  ];
+  const STALE = 'backlog/tasks/aisdlc-7 - done.md';
+  const upkeep = async (untracked: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), 'upkeep-untracked-'));
+    for (const f of [...untracked, STALE]) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      writeFileSync(join(dir, f), `content of ${f}`);
+    }
+    const fake = new FakeRunner()
+      .on(/^git ls-files/, ok([...untracked, STALE].join('\n')))
+      .on(
+        /^git ls-tree origin\/main --name-only backlog\/completed\/$/,
+        ok('backlog/completed/aisdlc-7 - done.md\n'),
+      )
+      .on(/^git ls-tree origin\/main/, ok(`${STALE}\n`))
+      .on(/^git show/, ok(`content of ${STALE}`))
+      .on(/./, ok(''));
+    const warned: string[] = [];
+    const result = await runParentUpkeep({
+      workDir: dir,
+      runner: fake.toRunner(),
+      pluginScriptsDir: dir,
+      exists: () => false,
+      skipSweep: true,
+      logger: { info: () => {}, warn: (m) => warned.push(m) },
+    });
+    const after = untracked.map((f) => readFileSync(join(dir, f), 'utf8'));
+    const pruned = !existsSync(join(dir, STALE));
+    rmSync(dir, { recursive: true, force: true });
+    return { result, fake, warned, after, pruned };
+  };
+
+  for (const file of RUNTIME) {
+    it(`accepts ${file}: syncs, prunes and leaves it unchanged`, async () => {
+      const { result, fake, warned, after, pruned } = await upkeep([file]);
+      expect(result).toEqual({ ok: true, swept: 0 });
+      expect(warned).toEqual([]);
+      expect(pruned).toBe(true);
+      expect(after).toEqual([`content of ${file}`]);
+      expect(fake.calls.some((c) => c.args.includes(file))).toBe(false);
+      expect(
+        fake.calls.some((c) => ['add', 'rm', 'mv', 'commit', 'clean'].includes(c.args[0])),
+      ).toBe(false);
+    });
+  }
+
+  it('reports another untracked file without refusing or suggesting git clean', async () => {
+    const { result, warned, after, pruned } = await upkeep(['notes/scratch.txt']);
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.notice).toContain('notes/scratch.txt');
+    expect(warned.join('\n')).toContain('queued work continues');
+    expect(warned.join('\n')).not.toContain('git clean');
+    expect(pruned).toBe(true);
+    expect(after).toEqual(['content of notes/scratch.txt']);
   });
 });
 

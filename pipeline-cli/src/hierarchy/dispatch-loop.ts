@@ -154,6 +154,8 @@ export interface LoopState {
   /** Verdicts already handled, as `<state>:<task>:<completedAt>`. */
   handled: string[];
   lastReportAt?: string;
+  /** The parent upkeep report last sent; absent after a clean upkeep (AISDLC-1710). */
+  lastUpkeepReport?: string;
   /** When the tick last read GitHub (AISDLC-960). */
   lastGithubReadAt?: string;
   /** Whether the board was held at the last tick; a held-to-free change is `holdLifted` (AISDLC-1089). */
@@ -247,6 +249,7 @@ export function readLoopState(boardDir: string): LoopState {
       rejected: parsed.rejected ?? {},
       handled: Array.isArray(parsed.handled) ? parsed.handled : [],
       ...(parsed.lastReportAt ? { lastReportAt: parsed.lastReportAt } : {}),
+      ...(parsed.lastUpkeepReport ? { lastUpkeepReport: parsed.lastUpkeepReport } : {}),
       ...(parsed.lastGithubReadAt ? { lastGithubReadAt: parsed.lastGithubReadAt } : {}),
       ...(parsed.wasHeld ? { wasHeld: true } : {}),
       ...(parsed.lastTickAt ? { lastTickAt: parsed.lastTickAt } : {}),
@@ -1520,8 +1523,14 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   if (schedulerHook?.status === 'failed') {
     reports.push({ kind: 'progress', text: `scheduler hook failed: ${schedulerHook.reason}` });
   }
-  if (parentUpkeep && !parentUpkeep.ok) {
-    reports.push({ kind: 'progress', text: `parent upkeep refused: ${parentUpkeep.reason}` });
+  // AISDLC-1710: report once while unchanged. A tick without an upkeep result changes nothing.
+  if (parentUpkeep) {
+    let text: string | undefined;
+    if (!parentUpkeep.ok) text = `parent upkeep refused: ${parentUpkeep.reason}`;
+    else if (parentUpkeep.notice) text = `parent upkeep notice: ${parentUpkeep.notice}`;
+    if (text && text !== state.lastUpkeepReport) reports.push({ kind: 'progress', text });
+    if (text) state.lastUpkeepReport = text;
+    else delete state.lastUpkeepReport;
   }
   for (const s of stalled) reports.push({ kind: 'progress', text: formatStall(s) });
   for (const r of restarts) {

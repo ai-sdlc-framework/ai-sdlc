@@ -49,7 +49,7 @@ export interface ParentUpkeepOptions {
 }
 
 export type ParentUpkeepResult =
-  { ok: true; swept: number } | { ok: false; reason: string; swept: number };
+  { ok: true; swept: number; notice?: string } | { ok: false; reason: string; swept: number };
 
 /** Where the parent mutations run for this process. */
 export function parentUpkeepMode(env: NodeJS.ProcessEnv): 'inline' | 'assert' {
@@ -97,7 +97,7 @@ export async function runParentUpkeep(opts: ParentUpkeepOptions): Promise<Parent
   for (const s of sweep.swept) logger?.info(`Swept worktree: ${JSON.stringify(s)}`);
   for (const f of sweep.failed ?? []) logger?.warn(`Worktree removal failed: ${JSON.stringify(f)}`);
 
-  // Step 0.5 — non-backlog untracked files in the parent are a hard stop.
+  // Step 0.5 — file new task files; other untracked files are only reported (AISDLC-1710).
   const sync = await syncParentUntrackedFiles({ workDir, runner });
   if (!sync.ok) {
     return {
@@ -106,14 +106,16 @@ export async function runParentUpkeep(opts: ParentUpkeepOptions): Promise<Parent
       reason: sync.reason ?? 'Step 0.5 sync-parent failed',
     };
   }
-  logger?.info(`[Step 0.5] ${JSON.stringify(sync)}`);
+  const { notice, ...synced } = sync;
+  if (notice) logger?.warn(notice);
+  logger?.info(`[Step 0.5] ${JSON.stringify(synced)}`);
   try {
     const pruned = await pruneStaleParentDebris({ workDir, runner });
     if (!pruned.ok) logger?.warn('Step 0.5b: prune-stale-parent-debris reported failure');
   } catch (err) {
     logger?.warn(`Step 0.5b: prune failed (non-fatal): ${(err as Error).message}`);
   }
-  return { ok: true, swept: sweep.swept.length };
+  return { ok: true, swept: sweep.swept.length, ...(notice ? { notice } : {}) };
 }
 
 const REPAIR =
