@@ -51,8 +51,6 @@ to your dispatch session; never retry in another spelling.
 
 ## Step 1 - Resolve the CLIs, then start
 
-Shell variables do not survive between Bash calls. This block saves them; every later block starts with `. .ai-sdlc/dispatch/cli-env.sh`.
-
 ```bash
 # >>> plugin-root preamble
 unset PLUGIN_SCRIPTS_DIR
@@ -65,11 +63,10 @@ bash "$PLUGIN_SCRIPTS_DIR/write-cli-env.sh" || exit 1
 node "$PLUGIN_SCRIPTS_DIR/render-role-tool-rules.mjs" --role executor
 ```
 
-Treat the printed tool rules as authoritative. Then start with one call. It reads the roster for your
+Treat the printed tool rules as authoritative (variables do not persist: later blocks source `cli-env.sh`). Start with one call: it reads the roster for your
 name and the dispatch session's (the nearest ancestor process that is a running claude roster entry,
 used exactly as listed: project qualifier and collision suffix included), checks the working directory is
-your project's repository, and claims the next eligible task once, with no wait. The board claim is the
-authority: it takes no flag beyond the board directory.
+your project's repository, and claims the next eligible task once, with no wait. The board claim is the authority: it takes no flag beyond the board directory.
 
 ```bash
 . .ai-sdlc/dispatch/cli-env.sh || exit 1
@@ -100,7 +97,7 @@ command with the `Skill` tool, passing `$TASK_ID` as the only argument. If it re
 no git hooks directory, run `pnpm install --frozen-lockfile && pnpm run prepare` there (scripts stay
 enabled); if still missing, report `failed` and stop: never commit from such a worktree. Reviews run only inside that command, through its shared incremental decision (`cli-incremental-decide plan`): never run reviewers any other way. The pipeline (`next-step`) refreshes your claim's `inflight/<task>.state.json` (step marker, `lastHeartbeat`, `phase`) at every step boundary itself; do not heartbeat by hand. The dispatch tick reaps your claim only when its phase is `done` or `aborted` with no verdict, or its heartbeat is older than the stall window (20 minutes), and in both cases no `next-step` is running under you. A rebased commit on a resume is pushed through the pipeline's push step from the task worktree, never by a hand-typed push from another directory (a reset shell cwd makes the lease-push guard refuse with `worktree-location`).
 
-**Record the recovery key.** The moment the `execute` command dispatches the developer subagent (its agent id is in the dispatch result), persist it, so a subagent killed by a usage limit can be resumed with `SendMessage <agentId>`. Run it again if the developer is re-dispatched:
+**Record the recovery key.** The moment the `execute` command dispatches the developer subagent (its agent id is in the dispatch result), persist it, so a subagent killed by a usage limit can be resumed with `SendMessage <agentId>`; rerun on re-dispatch:
 
 ```bash
 . .ai-sdlc/dispatch/cli-env.sh || exit 1
@@ -142,7 +139,7 @@ node "$PIPELINE_CLI_BIN/cli-dispatch.mjs" complete --board-dir "$BOARD_DIR" \
 `success` and `iterate-needed` land in `done/`, the rest in `failed/`. `--worker` must equal the claim-time name
 (a guard, not authentication). Pass a `next-step` stop's `cause` as `--cause "<cause>"`; for `dependency-blocked` report `failed` with the stop's `notes` verbatim (requeued behind its blockers, escalated). If `complete` refuses, say so; do not retry. The executor writes the verdict, the dispatch tick spares a `done` claim for `terminalGraceMs` (5 minutes) after the phase flip, and a `complete` that finds a verdict with the same outcome is a no-op while a different outcome is refused naming both.
 
-**`iterate-needed`** leaves the claim in place: release it right after reporting (`. .ai-sdlc/dispatch/cli-env.sh && cli-dispatch.mjs release --board-dir "$BOARD_DIR" --task-id "$TASK_ID"`; it refuses while unpushed or uncommitted work exists, and `--force` drops work). Dispatch continues the task with `reenter`. Details: "Continuation" in `docs/operations/cli-hierarchy.md`.
+**`iterate-needed`** leaves the claim in place: release it right after reporting (`. .ai-sdlc/dispatch/cli-env.sh && cli-dispatch.mjs release --board-dir "$BOARD_DIR" --task-id "$TASK_ID"`; it refuses while unpushed or uncommitted work exists, and `--force` drops work). Dispatch continues the task with `reenter`.
 
 ## Step 4 - Tell the dispatch session
 
@@ -152,4 +149,4 @@ Send `$DISPATCH_NAME` **one** status line with `SendMessage`, and nothing else:
 ## Step 5 - Stop and wait
 
 After the verdict run `. .ai-sdlc/dispatch/cli-env.sh && handoff write --role executor --name "$MY_NAME" --board-dir "$BOARD_DIR"` via `cli-hierarchy.mjs`, then
-end your reply with the line `[executor] verdict reported` and stop: one task per context, no second claim, no wake-up. The dispatch tick clears this pane from your verdict file (`/clear`, then `/ai-sdlc:executor`), falling back to a restart; you take no part and the line is for humans only (rotation at 120k tokens mid-task stays with the hooks module).
+end your reply with the line `[executor] verdict reported` and stop: one task per context, no second claim, no wake-up. The dispatch tick clears this pane from your verdict file (`/clear`, then `/ai-sdlc:executor`), falling back to a restart; you take no part and the line is for humans only.
