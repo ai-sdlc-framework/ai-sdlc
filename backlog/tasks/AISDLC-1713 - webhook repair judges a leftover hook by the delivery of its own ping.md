@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1713
 title: 'Webhook repair judges a leftover hook by the delivery of its own ping, not by a reread of last_response'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
