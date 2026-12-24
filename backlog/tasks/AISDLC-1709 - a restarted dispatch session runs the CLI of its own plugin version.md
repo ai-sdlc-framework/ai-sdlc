@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1709
 title: 'A restarted dispatch session runs the CLI of its own plugin version, from its first call'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
