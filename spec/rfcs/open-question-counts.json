@@ -2,16 +2,13 @@
   "RFC-0001-template.md": 2,
   "RFC-0012-two-tier-pipeline-architecture.md": 4,
   "RFC-0026-exploration-workstream-pattern.md": 12,
-  "RFC-0027-design-coherence-drift-detection.md": 10,
   "RFC-0032-cost-governance-seam.md": 5,
-  "RFC-0033-governance-reporting-layer.md": 5,
   "RFC-0036-spec-kit-bridge-adopter-authoring.md": 2,
   "RFC-0037-adopter-project-context-inheritance.md": 4,
   "RFC-0038-adopter-defined-reviewer-extension-point.md": 9,
   "RFC-0039-adopter-defined-pipeline-gate-extension.md": 8,
   "RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md": 4,
-  "RFC-0044-worktree-head-parent-serialization.md": 4,
-  "RFC-0045-adopter-health-upstream-reporting.md": 4,
-  "RFC-0060-distributed-llm-worker-scheduler.md": 10,
-  "RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md": 5
+  "RFC-0045-adopter-health-upstream-reporting.md": 1,
+  "RFC-0060-distributed-llm-worker-scheduler.md": 1,
+  "RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md": 1
 }

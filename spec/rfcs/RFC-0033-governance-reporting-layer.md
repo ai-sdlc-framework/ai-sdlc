@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-04
-updated: 2026-05-04
+updated: 2026-12-24
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0005
@@ -22,7 +22,7 @@ requiresDocs: []
 # RFC-0033: Governance Reporting Layer
 
 **Document type:** Normative (draft)
-**Status:** Draft v1 — Initial proposal. Defines a `GovernanceReport` resource that aggregates telemetry from across the admission chain into periodic auditable summaries.
+**Status:** Draft v2. All five Open Questions answered 2026-12-24 (DEC-0610 to DEC-0614), provisional until Product confirms (§9). Defines a `GovernanceReport` resource that aggregates telemetry from across the admission chain into periodic auditable summaries.
 **Lifecycle:** Draft
 **Authors:** Alexander Kline (Head of Product Strategy / Product Authority; PPA v1.0/v1.1 author)
 **Requires:** RFC-0005 (PPA), RFC-0008 (PPA Triad Integration), RFC-0011 (DoR Gate), RFC-0014 (Dependency Graph Composition), RFC-0015 (Autonomous Pipeline Orchestrator), RFC-0022 (Compliance Posture + Audit Surface), RFC-0029 (Product Pillar Architectural Vision — Principle 5 governance by composition), RFC-0030 (Signal Ingestion Pipeline)
@@ -44,6 +44,7 @@ requiresDocs: []
 | Version | Date | Author | Notes |
 |---------|------|--------|-------|
 | v1 | 2026-05-04 | Alexander | Initial draft. Defines `GovernanceReport` resource with five sections (scoring / cost / quality / calibration / R&D synthesis). Read-only — never influences scoring decisions; reads governance chain output after the fact. Composes with RFC-0022 audit evidence packs via shared evidence format. R&D section synthesizes existing telemetry into narratives suitable for tax-credit / R&D documentation without a dedicated agent. |
+| v2 | 2026-12-24 | Planner session (DEC-0468) | Five Open Questions answered: 9.1 DEC-0610, 9.2 DEC-0611, 9.3 DEC-0612, 9.4 DEC-0613, 9.5 DEC-0614. Manifest gains `project`, `formatVersion` and `status.sources`; §5.2, §6.5 and §8 aligned. The R&D section lists dated decision records and no longer writes a narrative. |
 
 ---
 
@@ -84,7 +85,7 @@ R&D tax credits (SR&ED in Canada, equivalents elsewhere) require evidence of:
 - **Experiments conducted** — what hypotheses did we test?
 - **Hypotheses tested with outcomes** — what did we learn?
 
-The framework's existing telemetry contains exactly this signal — demand-cluster SA-resonance gaps surface uncertainties; calibration deltas surface advances; explorations (per RFC-0026, retired by DEC-0642) surface hypotheses tested. A standard R&D synthesis section eliminates the bespoke quarterly write-up.
+The framework's existing telemetry contains exactly this signal — demand-cluster SA-resonance gaps surface uncertainties; calibration deltas surface advances; explorations (per RFC-0026, retired by DEC-0642) surface hypotheses tested. RFC-0026 was never built, so the dated decision records are the source instead (§9.1, DEC-0610). A standard R&D section supplies the dated evidence; a person writes the claim.
 
 This is **not** a dedicated R&D agent. It is a standard report section that happens to produce R&D-compatible output.
 
@@ -121,6 +122,8 @@ kind: GovernanceReport
 metadata:
   name: weekly-governance-2026-W18
 spec:
+  project: my-project                  # one project per report (§9.2, DEC-0611)
+  formatVersion: v1                    # lets reports be combined later (§9.2)
   period: P1W                          # ISO-8601 duration
   startedAt: 2026-05-01T00:00:00Z
   endedAt: 2026-05-08T00:00:00Z
@@ -134,7 +137,12 @@ spec:
   shardScope: all-shards               # or specific shardIds[]
 status:
   generatedAt: 2026-05-08T01:00:00Z
-  contentHash: sha256:abc123...        # deterministic over inputs
+  contentHash: sha256:abc123...        # deterministic over inputs; on every report (§9.5, DEC-0614)
+  sources:                             # one row per source (§9.3, DEC-0612)
+    - name: dor-calibration
+      newestRecordAt: 2026-05-07T22:10:00Z
+      recordCount: 412
+      state: present                   # present | empty | missing; a section with a missing source says "no data", never 0
   outputPath: $ARTIFACTS_DIR/_governance/weekly-2026-W18.json
 ```
 
@@ -149,8 +157,9 @@ A read-only library function `generateGovernanceReport(spec)` reads from:
 - Burst-spend request log (RFC-0032)
 - Signal ingestion logs (RFC-0030)
 - Post-ship defect log (where available)
+- Decision catalog event log (dated decision records, for the R&D section)
 
-No LLM calls in the read path; the synthesis is structural aggregation + templated narrative generation.
+No LLM calls in the read path; the synthesis is structural aggregation, plus quoted decision records in the R&D section (§9.1).
 
 ## 6. Section Schemas
 
@@ -229,20 +238,17 @@ calibration:
 
 ```yaml
 rd:
-  uncertaintiesAddressed:              # from low-saResonance clusters surfaced
-    - description: string
-      sourceClusterId: string
-  advancesAchieved:                    # from calibration deltas + post-ship retention
-    - description: string
-      evidence: { meanCompositeBefore, meanCompositeAfter, periodSpanned }
-  experimentsConducted: integer        # was: exploration workstreams completed (RFC-0026, retired by DEC-0642); needs a new source
-  hypothesesTested:                    # from exploration handoff artifacts
-    - hypothesis: string
-      outcome: confirmed | refuted | inconclusive
-      evidence: string
+  decisionRecords:                     # dated records of research-type decisions, quoted
+    - id: string                       # e.g. DEC-0123
+      openedAt: string
+      answeredAt: string
+      quote: string                    # verbatim from the record
+  signalClusters:                      # counts and ids only (§9.4, DEC-0613)
+    - clusterId: string
+      signalCount: integer
 ```
 
-The R&D synthesis is **template-driven narrative** generated from existing structured telemetry; no LLM is required for v1 (an LLM-augmented version may follow). The narratives are operator-reviewed before submission to any external party.
+No model and no template writes this section. It lists and quotes dated decision records with their ids, and a person writes any claim from them (§9.1, DEC-0610). Filing a tax claim is the operator's act. Customer signals appear only through a fixed list of allowed fields, with no override.
 
 ## 7. Composition with RFC-0022 Audit Evidence Packs
 
@@ -260,8 +266,8 @@ Reports generate on a schedule (cron-like) or on-demand. Default cadences:
 
 - **Weekly** — operator-throughput / drift / burst-request signals
 - **Sprint** (P2W default) — calibration / quality / DoR pattern signals
-- **Quarterly** (P3M) — R&D synthesis, audit-prep snapshot
-- **Annual** (P1Y) — full R&D-tax-credit-ready synthesis
+- **Quarterly** (P3M) — R&D synthesis, audit-prep snapshot; also committed through a pull request (§9.5)
+- **Annual** (P1Y) — full-year R&D evidence list; also committed through a pull request (§9.5)
 
 Reports are deterministic over their inputs; same period + same data → same content hash. Operators can re-generate without re-running expensive synthesis.
 
@@ -271,21 +277,61 @@ Reports are deterministic over their inputs; same period + same data → same co
 
 Should the R&D synthesis include LLM-generated narratives (with operator-edit) for non-quantitative description? **Position**: NO for v1; templates only. LLM-augmented narratives can land in v2 if the v1 templates prove too rigid. Deterministic-first per RFC-0029 Principle 2.
 
+**Resolution (2026-12-24, full rubric): no model writes the research section. The report lists and quotes dated decision records with their ids, and a person writes the claim.** (DEC-0610)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0610.json`.
+Requirement: a tax or audit reader needs dated evidence of what was uncertain. RFC-0026, the planned source of experiments, was retired by DEC-0642.
+**Counter-argument:** quoted records read badly, and a cited model draft would save hours. The evidence is the dated record; anyone can draft from the list later.
+**Depends on:** the decision event log (exists, `.ai-sdlc/_decisions/events/`); the report generator and a filter for research-type decisions (undefined).
+**Check:** decision records capture real technical uncertainty. Falsified if a tax adviser finds few usable entries in one quarter.
+**Provisional:** until Alexander Kline (Product Authority) confirms.
+
 ### 9.2 Cross-project rollups
 
 Operators running multiple projects may want consolidated reports. **Position**: defer to v2; v1 is single-project. Cross-project rollup is a downstream consumer of single-project reports.
+
+**Resolution (2026-12-24, full rubric): one project per report, stamped with its project name and a format version.** (DEC-0611)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0611.json`.
+Requirement: single-project scope is already Non-Goal 6; the stamp keeps later combination possible.
+**Counter-argument:** the project list exists, so looping over it is cheap. An average across projects hides the bad one.
+**Depends on:** the usage ledger and project registry (exist); the report, `project` and `formatVersion` (undefined, §5.1).
+**Check:** operators rarely need one combined document. Falsified when an operator or auditor asks for one.
+**Provisional:** until Alexander Kline (Product Authority) confirms.
 
 ### 9.3 Evidence freshness
 
 How fresh does telemetry need to be for a report? **Position**: report MUST declare its `dataFreshness` (oldest reading included); operators decide if it's fresh enough. No automatic re-fetch; reports are snapshots.
 
+**Resolution (2026-12-24, full rubric): one row per source with its newest record, record count, and present, empty or missing. The report is still produced, and a missing source reads "no data", never zero.** (DEC-0612)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0612.json`.
+Requirement: a single oldest-reading date, the position above, does not show which source stopped.
+**Counter-argument:** a warning nobody reads is no protection, so refusing the report is safer. Refusal would also hide the healthy sections, and any age limit today is a guess.
+**Depends on:** the DoR calibration log and the usage ledger (exist); the generator and `status.sources` (undefined, §5.1).
+**Check:** a zero or missing row makes a reader act. Falsified if a report with a missing source is accepted without comment.
+**Provisional:** until Alexander Kline (Product Authority) confirms.
+
 ### 9.4 PII / sensitive content in narratives
 
 R&D synthesis may surface customer signals (from RFC-0030 clusters). **Position**: by default, signals are anonymized in the report (cluster summary only, no individual customer attribution). RFC-0022 compliance posture may override (regulated industries with auditor data access requirements).
 
+**Resolution (2026-12-24, full rubric): counts and cluster ids only, from a fixed list of allowed fields, with no override and a test that fails on any other field.** (DEC-0613)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0613.json`.
+Requirement: a report travels to outside parties. The override in the position above is dropped; an auditor who needs originals gets them from the source system under its own access rules.
+**Counter-argument:** the section loses most of its meaning. A leaked report cannot be recalled, and a person can add a theme by hand.
+**Depends on:** cluster ids and counts (exist, `clustering.ts`); the allowed-field list and its test (undefined). Allowing customer-level data later is a class (c) question for the operator.
+**Check:** counts and ids identify nobody. Falsified by a cluster so small that a reader can tell who it is.
+**Provisional:** until Alexander Kline (Product Authority) confirms.
+
 ### 9.5 Tamper-evidence
 
 Should reports be content-addressed and integrity-attested (e.g., DSSE-signed)? **Position**: yes for `quarterly` and `annual` cadences; optional for shorter periods. Mirrors RFC-0022 audit evidence pack integrity requirements.
+
+**Resolution (2026-12-24, full rubric): every report carries a fingerprint, and quarterly and annual reports are also committed through a pull request. No signing key is used.** (DEC-0614)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0614.json`.
+Requirement: a reader must be able to tell that a report was not edited. Local-key signing, the position above, is not adopted.
+**Counter-argument:** whoever edits a file can recompute a fingerprint inside it. The copy on the protected `main` branch is the reference.
+**Depends on:** hashing code (exists, `compliance-audit.ts`); the generator, a committed folder and a compare command (undefined).
+**Check:** auditors accept git history. If one rejects it, use the GitHub Actions identity, which needs the operator.
+**Provisional:** until Alexander Kline (Product Authority) confirms.
 
 ## 10. Non-goals (re-stated)
 
