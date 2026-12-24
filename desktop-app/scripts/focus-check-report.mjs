@@ -5,10 +5,7 @@
 export const stepInstructions = (project, session) => [
   `In the app click "${project}", then "Sessions", then "Attach" (row ${session}). Click the terminal.`,
   'Click another application, then click ONCE in the terminal of the app and type at once.',
-  'Above the terminal in the app click "Pop out". Click the terminal in the new window.',
-  'Click another application, then click ONCE in the terminal window and type at once.',
-  'Cover or minimise the app window. Click the terminal window and type.',
-  'Close the terminal window. Click the terminal in the app window.',
+  'Cover or minimise the app window, then bring it back. Click the terminal and type.',
 ];
 
 /**

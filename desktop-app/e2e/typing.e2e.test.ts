@@ -1,7 +1,6 @@
 /**
  * A click, then typing, reaches the session (AISDLC-1706): the built page in WebKit, a real control
- * service and a real tmux session on a private socket. The Tauri core is stood in for: a second
- * page is the terminal window, and closing it raises the event the core raises.
+ * service and a real tmux session on a private socket. The Tauri core is stood in for.
  *
  * NOT covered: anything native. No window is activated, deactivated or covered, so the first click
  * on an inactive macOS window and WKWebView's throttling of a hidden window are not tested. "The
@@ -32,28 +31,13 @@ let origin = '';
 let browser: Browser;
 let context: BrowserContext;
 let main: Page;
-let popup: Page | null = null;
 const records: string[] = [];
 const errors: string[] = [];
 
-/** The part of the Tauri core the two pages call. */
-async function invoke(page: Page, command: string, args: Record<string, unknown>) {
+/** The part of the Tauri core the page calls. */
+function invoke(command: string, args: Record<string, unknown>) {
   if (command === 'read_token') return sandbox.service.token;
   if (command === 'plugin:log|log') records.push(String(args.message));
-  else if (command === 'plugin:webview|create_webview_window') {
-    const { url } = args.options as { url: string };
-    popup = await open(`${origin}/${url}`);
-  } else if (command === 'plugin:window|close' && page === popup) {
-    popup = null;
-    // After the answer: the page that asked is the one that goes.
-    setTimeout(() => {
-      void page
-        .close()
-        .then(() =>
-          main.evaluate(() => window.dispatchEvent(new Event('ai-sdlc-terminal-closed'))),
-        );
-    });
-  }
   return null;
 }
 
@@ -83,12 +67,10 @@ beforeAll(async () => {
   origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   browser = await webkit.launch();
   context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
-  await context.exposeBinding('__core', ({ page }, command: string, args) =>
-    invoke(page, command, args),
-  );
+  await context.exposeBinding('__core', (_source, command: string, args) => invoke(command, args));
   await context.addInitScript((port) => {
     const w = window as unknown as Record<string, unknown>;
-    const label = new URLSearchParams(location.search).get('window') ?? 'main';
+    const label = 'main';
     w.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label }, currentWebview: { label, windowLabel: label } },
       transformCallback: () => 0,
@@ -180,25 +162,8 @@ describe('a click then typing reaches the session', () => {
     await typed(main);
   });
 
-  it('in the popped-out window, also after it lost and regained focus', async () => {
-    await button(main, `Pop out the terminal for ${SESSION}`).click();
-    await main.getByText('Open in its own window').waitFor();
-    await expect.poll(() => popup !== null).toBe(true);
-    await popup!.getByRole('main', { name: `Terminal for ${SESSION}` }).waitFor();
-    const first = await typed(popup!);
-    await loseAndRegainFocus(popup!);
-    const second = await typed(popup!);
-    const own = records.filter((r) => r.startsWith('terminal-diag window=terminal '));
-    expect(own.some((r) => r.includes(' mousedown '))).toBe(true);
-    expect(records.join('\n')).not.toContain(first);
-    expect(records.join('\n')).not.toContain(second);
-  });
-
-  it('in the pane after "Bring back"', async () => {
-    await button(main, 'Bring back').click();
-    await attached();
-    await typed(main);
-    await expect.poll(() => popup).toBe(null);
+  it('left the pointer and focus records, and no page error', () => {
+    expect(records.some((r) => r.startsWith('terminal-diag mousedown '))).toBe(true);
     expect(errors).toEqual([]);
   });
 });

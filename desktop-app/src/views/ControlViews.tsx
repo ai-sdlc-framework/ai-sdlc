@@ -158,7 +158,7 @@ export function SessionsView({ createTerm, ...props }: ViewProps & { createTerm?
 }
 
 function Sessions({ api, project }: ViewProps) {
-  const { attached, toggle, slot, popped, bringBack } = useAttachedTerminal()!;
+  const { attached, toggle, slot } = useAttachedTerminal()!;
   const selected = attached?.project === project ? attached.session : null;
   const state = useRead(
     api,
@@ -235,15 +235,7 @@ function Sessions({ api, project }: ViewProps) {
           )}
         </Frame>
         {/* After the first read, so the terminal is fitted once, under the table. */}
-        {state.load.kind !== 'loading' &&
-          (popped ? (
-            <div className={styles.popped}>
-              <Notice>Open in its own window</Notice>
-              <Button onClick={bringBack}>Bring back</Button>
-            </div>
-          ) : (
-            <div ref={slot} className={styles.slot} />
-          ))}
+        {state.load.kind !== 'loading' && <div ref={slot} className={styles.slot} />}
       </div>
     </div>
   );

@@ -252,9 +252,6 @@ The in-app terminal takes its background, text, cursor and selection from Window
 selected-row fill, and its 16 ANSI colors from `--terminal-ansi-*`. The dark set is the xterm.js
 default except the two blacks; the light set is darkened for a light background.
 
-Pop out moves the attached terminal into its own window, always on top until unpinned. The window
-holds a Surface header (session name, pin toggle) and the terminal with the same focus border.
-
 ### Named Rules
 
 **The Status-Only Rule.** Amber, blue, violet, red and green appear only where they state the

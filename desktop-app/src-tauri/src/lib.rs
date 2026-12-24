@@ -68,26 +68,6 @@ fn zoom_script(step: &str) -> String {
 const PALETTE_ITEM: (&str, &str, &str) = ("go-to-anything", "Go to Anything…", "CmdOrCtrl+K");
 const PALETTE_SCRIPT: &str = "window.dispatchEvent(new CustomEvent('ai-sdlc-palette'))";
 
-/// The window the web client opens for a popped-out terminal (AISDLC-1652).
-const TERMINAL_WINDOW: &str = "terminal";
-/// Tells the app window that the terminal window is gone, so the terminal returns to its pane.
-const TERMINAL_CLOSED_SCRIPT: &str =
-    "window.dispatchEvent(new CustomEvent('ai-sdlc-terminal-closed'))";
-
-/// The terminal window lives only while the app window does, and the app window hears of its end.
-fn on_window_gone(app: &tauri::AppHandle, label: &str) {
-    use tauri::Manager;
-    if label == TERMINAL_WINDOW {
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.eval(TERMINAL_CLOSED_SCRIPT);
-        }
-    } else if label == "main" {
-        if let Some(window) = app.get_webview_window(TERMINAL_WINDOW) {
-            let _ = window.destroy();
-        }
-    }
-}
-
 fn build_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
     let mut view = SubmenuBuilder::new(app, "View");
@@ -121,12 +101,6 @@ pub fn run() {
         .setup(|_| {
             log::info!("desktop app {} started", env!("CARGO_PKG_VERSION"));
             Ok(())
-        })
-        .on_window_event(|window, event| {
-            use tauri::Manager;
-            if matches!(event, tauri::WindowEvent::Destroyed) {
-                on_window_gone(window.app_handle(), window.label());
-            }
         })
         .menu(|app| build_menu(app))
         .on_menu_event(|app, event| {
@@ -180,12 +154,6 @@ mod tests {
     fn palette_item_is_cmd_k() {
         assert_eq!(PALETTE_ITEM.2, "CmdOrCtrl+K");
         assert!(PALETTE_SCRIPT.contains("ai-sdlc-palette"));
-    }
-
-    #[test]
-    fn the_closed_script_raises_the_event_the_client_listens_for() {
-        assert!(TERMINAL_CLOSED_SCRIPT.contains("ai-sdlc-terminal-closed"));
-        assert_eq!(TERMINAL_WINDOW, "terminal");
     }
 
     #[test]

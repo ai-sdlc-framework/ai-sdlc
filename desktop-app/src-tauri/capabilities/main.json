@@ -1,12 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The main window may call the one command the core exposes (read the service token) open the native folder picker write to the app log, and create the terminal window (AISDLC-1652). No shell, no file-system access, no remote origin.",
+  "description": "The main window may call the one command the core exposes (read the service token) open the native folder picker and write to the app log. No shell, no file-system access, no remote origin.",
   "windows": ["main"],
-  "permissions": [
-    "allow-read-token",
-    "dialog:allow-open",
-    "log:allow-log",
-    "core:webview:allow-create-webview-window"
-  ]
+  "permissions": ["allow-read-token", "dialog:allow-open", "log:allow-log"]
 }
