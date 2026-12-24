@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1710
 title: 'Parent upkeep accepts the framework runtime files, never suggests git clean for them, and reports a refusal once'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
