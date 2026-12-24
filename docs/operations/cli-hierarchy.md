@@ -2639,17 +2639,26 @@ GitHub, classifies it (`pr-state.ts`) and then:
   task runs; the pipeline re-enters the existing worktree, injects the note into the developer
   prompt, re-runs the reviewers, re-signs, lease-pushes from that worktree and updates the PR.
 - An iterate-needed verdict in `done/` with a plain (resume-less) `queue/` manifest beside it (AISDLC-1228): `reenter` replaces the plain manifest, archiving it and the verdict under `landing/<pr>/history/`; a queue manifest that already carries a `resume` block is still refused, `dequeue` refuses the state and names `reenter`, and the pane-exit requeue leaves the `inflight/` claim in place.
-- A state that needs nothing (green, pending, armed): refused, unless `--note` orders a round.
-- `--developer-round` (AISDLC-1053) sets `resume.developerRound: true` on the manifest. By
-  default `next-step` skips the developer and reviewers when the patch id equals the newest
-  attested envelope (`review-skipped: unchanged`), so a note asking for new code (a missing
-  test, say) reaches nobody. With the flag, `next-step` bypasses that shortcut, builds the
-  developer prompt with the resume note as the feedback block, runs the developer, then clears
-  the flag from the inflight manifest and takes the normal delta review on the new patch id. A
-  later resume of the same manifest takes the normal path. Without the flag nothing changes.
-  The command output carries `resumePath` (`unchanged`, `delta`, `full` or `developer-round`)
-  for a manifest it writes: the path the next resume takes, so you see before the executor
-  runs whether the note will be acted on.
+- A state that needs nothing (green, pending, armed): refused, unless `--note` or `--push-only` orders a round.
+- A note (`--note` or `--note-file`) is an instruction a developer carries out (AISDLC-1715). It
+  always queues an executor round (never only a rebase or a rerun). What it does by flag:
+
+  | Flags with the note                                | What runs                          | Who reads the note     |
+  | -------------------------------------------------- | ---------------------------------- | ---------------------- |
+  | none, `--executor-round` or `--developer-round`    | developer first, then delta review | developer and executor |
+  | `--push-only` (alone or with another of the flags) | no developer, no reviewer          | executor only          |
+
+  A conflicted PR whose task a live executor still holds refuses a note; send it again when the
+  round ends.
+- `resume.developerRound: true` on the manifest (set by a note or by `--developer-round`,
+  AISDLC-1053) makes `next-step` bypass the `review-skipped: unchanged` shortcut, run the
+  developer, then clear the flag from the inflight manifest and take the normal delta review on
+  the new patch id. A later resume of the same manifest takes the normal path. With neither a
+  note nor the flag, an unchanged head with a verdict record runs no developer. Whenever a
+  resumed task does run a developer, its first prompt carries the resume feedback.
+- The reply carries `resumePath` (`developer-round`, `push-only`, `unchanged`, `delta`, `full`, or
+  `fresh` for a task that never ran) for a manifest it writes, and with a note `noteReaches`
+  (`developer` or `executor-only`). A machine action names its path in `action`.
 - Loop guard (AISDLC-883): the same `(action, head SHA)` is never taken twice. The second call
   exits 1 with `loop guard: <action>@<sha> x2 ...`; a push (new head) resets it. Two more
   releases serve a planner-ordered round (AISDLC-1105). (1) `--developer-round --note <text>`

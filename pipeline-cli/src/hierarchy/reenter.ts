@@ -69,7 +69,11 @@ export type ReenterResult =
 export interface ReenterInput {
   /** A PR number or a task id. */
   target: string;
-  /** Prose for the executor; with a note, a PR in any open state gets a round. */
+  /**
+   * Prose from the sender; with a note, a PR in any open state gets an executor round. Unless
+   * `pushOnly` is set, the note also orders a developer round, whatever other flag is given
+   * (AISDLC-1715).
+   */
   note?: string;
   /** Order a developer round even when the patch id is unchanged (AISDLC-1053). */
   developerRound?: boolean;
@@ -228,6 +232,9 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
   } else {
     throw new Error(`'${target}' is neither a pull request number nor a task id`);
   }
+  // AISDLC-1715: a sender's note is carried out by a developer, never only stored.
+  const senderNote = Boolean(input.note?.trim());
+  const developerRound = input.developerRound === true || senderNote;
   if (pr === undefined || !Number.isSafeInteger(pr) || pr < 1) {
     const prose = input.note?.trim();
     if (taskIdArg && prose) {
@@ -236,7 +243,7 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
       const resumed = resumeDone(
         deps.boardDir,
         taskIdArg,
-        { note: prose, ...(input.developerRound ? { developerRound: true } : {}) },
+        { note: prose, pushOnly: input.pushOnly === true, developerRound },
         {
           resumedBy: deps.reenteredBy,
           now,
@@ -336,7 +343,8 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
   type Route = 'rebase' | 'rerun' | 'executor';
   let route: Route;
   let rerunId: string | undefined;
-  if (localHead || input.executorRound) {
+  if (localHead || input.executorRound || senderNote) {
+    // A machine action would drop the sender's note (AISDLC-1715).
     route = 'executor';
   } else if (c.state === 'behind-or-dirty') {
     route = view.mergeStateStatus === 'BEHIND' ? 'rebase' : 'executor';
@@ -411,6 +419,12 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
   // AISDLC-1595: a live executor holds the claim, so no manifest can be queued; its own step
   // 10.5 rebase and atomic ship carry the conflict, and the guard records that it was handed over.
   if (c.state === 'behind-or-dirty' && holdsLiveClaim(deps.boardDir, taskId)) {
+    // AISDLC-1715: a claimed round cannot take a new note, so refuse instead of dropping it.
+    if (senderNote) {
+      throw new Error(
+        `${taskId} is inflight: an executor holds the claim, so the note cannot reach it; send it again when the round ends`,
+      );
+    }
     recordGuard(deps.boardDir, pr, entry);
     return {
       kind: 'machine',
@@ -443,7 +457,7 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
       ...(failingLine ? { failingLine: proseLine(failingLine).slice(5) } : {}),
       failingChecks: failedChecks.map((k) => `${k.name}${k.summary ? `: ${k.summary}` : ''}`),
       pushOnly: input.pushOnly === true,
-      ...(input.developerRound ? { developerRound: true } : {}),
+      developerRound,
     },
     {
       resumedBy: deps.reenteredBy,

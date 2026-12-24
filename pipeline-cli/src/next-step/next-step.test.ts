@@ -9,7 +9,8 @@
 
 import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as resumeDecision from './resume-decision.js';
 import {
   DEV_RETURN,
   makeHarness,
@@ -369,6 +370,30 @@ describe('happy path', () => {
       'spawn-developer',
     ]);
     expect(counters.devPrompts[0].feedback).toContain('security-reviewer');
+  });
+
+  it('gives the first developer after a skipped resume the resume feedback (AISDLC-1715)', async () => {
+    const base = deps({ approvals: [false, true] });
+    const decide = vi.spyOn(resumeDecision, 'decideResumeReview').mockResolvedValue({
+      branch: 'unchanged',
+      note: 'review-skipped: verdict record present',
+      lastHead: 'a'.repeat(40),
+      held: [],
+    });
+    try {
+      await drive({
+        ...base,
+        initTask: async (c, t) => ({
+          ...(await base.initTask!(c, t)),
+          ok: true as const,
+          resumed: true,
+          resume: { resumeFeedback: 'close the hole', resumePrNumber: 7 },
+        }),
+      } as Partial<NextStepDeps>);
+    } finally {
+      decide.mockRestore();
+    }
+    expect(counters.devPrompts[0].resume).toBe('close the hole');
   });
 
   it('lists the part paths in order on a spawn-reviewers instruction (AISDLC-1589)', async () => {
