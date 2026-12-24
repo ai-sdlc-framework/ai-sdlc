@@ -209,6 +209,7 @@ Commands:
   tick       One wake-up of the dispatch loop (ingest, verdict watch, playbook, reports)
   tick-failure  Record a failed tick in the one open record (tick-failure --cause <json>); the dispatch module calls it
   close-tick-files  Mark old unanswered TICK-* escalation files answered when the latest tick succeeded
+  close-escalation-files  Mark old CANARY-* and duplicate escalation files of one task answered (--dry-run lists only)
   escalation-file  Write a board file for the planner: failure record, log tail, PR check summary
   route-decision  Record that a decision was routed to a tier
   demo       Regenerate the terminal demo clip from a scenario: demo [run|cut|render]
@@ -1694,6 +1695,12 @@ export async function runHierarchyCli(
       }
       case 'close-tick-files': {
         deps.log(JSON.stringify(closeStaleTickFiles(deps.boardDir, deps.now())));
+        return 0;
+      }
+      case 'close-escalation-files': {
+        const { closeEscalationFiles } = await import('../hierarchy/escalation-file.js');
+        const dryRun = flags['dry-run'] === 'true';
+        deps.log(JSON.stringify(closeEscalationFiles(deps.boardDir, deps.now(), { dryRun })));
         return 0;
       }
       case 'escalation-file': {

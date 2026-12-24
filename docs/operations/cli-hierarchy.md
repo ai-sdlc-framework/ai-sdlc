@@ -1061,7 +1061,9 @@ AISDLC-1107's typed path (wait for the pane prompt, type `/clear`, type `/ai-sdl
 
 **One record.** The dispatch module reports each failed tick to `cli-hierarchy tick-failure --cause <json>`. The cause holds the one-line message, the full stderr, the last 2,000 characters of stdout, the stdout line the JSON parse failed on (when the process exited 0 without a result), the duration and how it ended. Failures update `<board>/tick-failures.json`; the third in a row opens one `escalations/TICK-<ms>.json` (and tells the planner once), and each later failure updates that file in place (`tickFailures`: `count`, `firstAt`, `lastAt`, `lastCause`). Fewer than three failures are logged, not escalated. The first successful tick writes the `.answered` marker beside the record with the reason `ticks recovered at <time> after <n> failures` and starts the count over. A tick failure no longer writes a file per failure.
 
-**One-off close.** `cli-hierarchy close-tick-files` marks every unanswered `TICK-*.json` in `escalations/` answered, only when the latest line of the tick log is a tick that succeeded. It deletes nothing and prints `{"closed": <n>}`.
+**Older files.** Each successful tick also marks every unanswered `TICK-*.json` from before it answered.
+
+**Manual close.** `cli-hierarchy close-tick-files` marks every unanswered `TICK-*.json` in `escalations/` answered, only when the latest line of the tick log is a tick that succeeded. It deletes nothing and prints `{"closed": <n>}`.
 
 ### `tick-failure`
 
@@ -1073,9 +1075,18 @@ cli-hierarchy tick-failure --cause '{"message":"...","stderr":"...","stdoutTail"
 
 Prints `{"count": <n>, "opened": <bool>, "file": <path>}`; `file` appears once the record is open (the third failure in a row). Exit 2 without a cause that has a `message`.
 
+### `close-escalation-files`
+
+Marks old `CANARY-*` files (24 hours or older) and duplicate files of one task in `escalations/` answered, with the reason in the `.answered` marker (AISDLC-1711). The newest unanswered file of a real task stays open, `TICK-*` files are left to the tick, and nothing is deleted. It prints `{"dryRun": <bool>, "closed": [{"file", "reason"}]}`; `--dry-run` writes nothing.
+
+```
+cli-hierarchy close-escalation-files --dry-run
+cli-hierarchy close-escalation-files --board-dir /absolute/path/to/.ai-sdlc/dispatch
+```
+
 ### `close-tick-files`
 
-The one-off pass over old `TICK-*` escalation files (AISDLC-1577), described above.
+The manual pass over old `TICK-*` escalation files (AISDLC-1577), described above; a successful tick does the same.
 
 ```bash
 cli-hierarchy close-tick-files
@@ -2005,8 +2016,9 @@ The block is optional; the committed file does not carry it yet. Overrides are r
 
 The planner loop is driven by the report. The watchdog has no model and `cli-hierarchy send` delivers nothing, so it queues a message request for the running planner (`message-requests/<id>.json`); the dispatch hooks module sends it with `$.session.send`.
 
-- **What is sent.** One message per distinct open gap whose item goes to the planner: every gap of a row with outcome `report`, a PR held for the planner past its limit (a hold whose `holdUntil` is in the future is not pending; one with no date or a past date is), and the component liveness items `judgment` (down), `executor-cap` (cap 0 with queued work) and `scheduler` (stalled). The same open gap is sent again every 60 minutes; a gap that closes and reopens is sent at once. Pane text and `status` lines are not reports. The line starts `[watchdog-report <id>]` and names the row, the item, its age and the limit in force; for `executor-cap` it also names the limiting input, the load and the usage state.
-- **Receipt.** When the planner's hooks module forwards a message carrying `[watchdog-report <id>]` to the model, it writes `handoff/watchdog-receipts/<id>.json`. The watchdog reads it on its next run and marks the delivery `confirmed`. The per-gap send record is `<board>/watchdog-notices.json`.
+- **What is sent.** At most one message per run for all the gaps that go to the planner: every gap of a row with outcome `report`, a PR held for the planner past its limit (a hold whose `holdUntil` is in the future is not pending; one with no date or a past date is), and the component liveness items `judgment` (down), `executor-cap` (cap 0 with queued work) and `scheduler` (stalled). The line starts `[watchdog-report <id>]` and gives the count, limit and source per row, names at most 10 gaps (new ones first) and ends with the command that lists all of them, `cli-hierarchy status --board-dir <path>`; with `executor-cap` it also names the limiting input, the load and the usage state. A new gap is reported in the next run; that message covers the new gaps and those whose earlier message is still undelivered. Once a gap was last sent 60 minutes ago, one repeat covers every open gap. A gap that closes and reopens is sent at once. Pane text and `status` lines are not reports.
+- **Dropping.** An undelivered watchdog request whose gaps have all closed, or are covered by a newer report, is removed, and a report the dispatch module still holds in `handoff/notices.json` is not sent. Messages from other senders are never removed.
+- **Receipt.** When the planner's hooks module forwards a message carrying `[watchdog-report <id>]` to the model, it writes `handoff/watchdog-receipts/<id>.json`. The watchdog reads it on its next run and marks the delivery of every gap the message covered `confirmed`. The per-gap send record is `<board>/watchdog-notices.json`.
 - **Unconfirmed.** A delivery with no receipt after its row's limit is `unconfirmed` in `watchdog-report.json` (`deliveries[]`, with `pending`, `confirmed`, `unconfirmed` and `unsent` for a message that could not be queued, for example with no running planner). `status` prints `watchdog delivery unconfirmed: ...` for each. The state stays until a receipt arrives, even across the 60-minute repeat.
 - **Nothing to send.** A report with no pushed gap sends nothing.
 

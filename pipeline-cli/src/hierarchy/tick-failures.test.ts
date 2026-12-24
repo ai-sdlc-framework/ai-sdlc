@@ -208,3 +208,20 @@ describe('tick log (AISDLC-1577)', () => {
     expect(lastTickLine(path.join(board, 'missing'))).toBeUndefined();
   });
 });
+
+describe('a successful tick closes older TICK files (AISDLC-1711)', () => {
+  it('marks unanswered files from before it, with no manual command', () => {
+    const dir = path.join(board, 'escalations');
+    mkdirSync(dir, { recursive: true });
+    const old = `TICK-${at(0).getTime()}`;
+    const later = `TICK-${at(20).getTime()}`;
+    for (const name of [old, later, 'AISDLC-9-1']) {
+      writeFileSync(path.join(dir, `${name}.json`), '{}');
+    }
+    expect(recordTickRecovered(board, at(5))).toEqual({ failures: 0, staleClosed: 1 });
+    expect(readFileSync(path.join(dir, `${old}.answered`), 'utf-8')).toContain('ticks recovered');
+    expect(existsSync(path.join(dir, `${later}.answered`))).toBe(false);
+    expect(existsSync(path.join(dir, 'AISDLC-9-1.answered'))).toBe(false);
+    expect(recordTickRecovered(board, at(6))).toEqual({ failures: 0 });
+  });
+});

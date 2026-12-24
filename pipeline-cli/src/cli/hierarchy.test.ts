@@ -1596,6 +1596,43 @@ describe('clear, tick and route-decision', () => {
     expect(fs.existsSync(path.join(tmp, 'dispatch', 'tick-running.json'))).toBe(false);
   });
 
+  it('close-escalation-files marks old canary and duplicate files, with a dry run (AISDLC-1711)', async () => {
+    const dir = path.join(tmp, 'dispatch', 'escalations');
+    mkdirSync(dir, { recursive: true });
+    const now = Date.now();
+    const files = [
+      'AISDLC-1-1000',
+      'AISDLC-1-2000',
+      'AISDLC-1-3000',
+      'AISDLC-2-1000',
+      'CANARY-7-1000',
+      `CANARY-8-${now}`,
+      'TICK-1000',
+      'TICK-2000',
+    ];
+    for (const f of files) writeFileSync(path.join(dir, `${f}.json`), '{}');
+    writeFileSync(path.join(dir, 'AISDLC-3-1000.json'), '{"answeredAt":"x"}');
+    writeFileSync(path.join(dir, 'AISDLC-3-2000.json'), '{}');
+    const markers = () => readdirSync(dir).filter((f) => f.endsWith('.answered'));
+    expect(await runHierarchyCli(['close-escalation-files', '--dry-run'], overrides())).toBe(0);
+    expect(JSON.parse(logs.at(-1)!).closed.map((c: { file: string }) => c.file)).toEqual([
+      'AISDLC-1-1000.json',
+      'AISDLC-1-2000.json',
+      'CANARY-7-1000.json',
+    ]);
+    expect(markers()).toEqual([]);
+    expect(await runHierarchyCli(['close-escalation-files'], overrides())).toBe(0);
+    expect(markers().sort()).toEqual([
+      'AISDLC-1-1000.answered',
+      'AISDLC-1-2000.answered',
+      'CANARY-7-1000.answered',
+    ]);
+    expect(readFileSync(path.join(dir, 'AISDLC-1-1000.answered'), 'utf8')).toContain(
+      'duplicate of AISDLC-1-3000.json',
+    );
+    expect(readdirSync(dir).filter((f) => f.endsWith('.json'))).toHaveLength(10);
+  });
+
   it('tick-failure and close-tick-files are commands (AISDLC-1577)', async () => {
     vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     expect(await runHierarchyCli(['tick-failure'], overrides())).toBe(2);
