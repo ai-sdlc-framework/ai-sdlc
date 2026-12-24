@@ -1,0 +1,717 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc-0026-retire",
+  "draftSha256": "fcb24df46897143996f941f7cad2ef5987ba726b4648d4807a6cbd0f71e71e60",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-24T18:19:06Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0026 was created on 2026-05-03",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 7,
+        "quote": "created: 2026-05-03"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The readiness check asks for every open question to be resolved before work starts",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 40,
+        "quote": "The DoR gate (RFC-0011) enforces:"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "RFC-0026's reason: in exploration the goal is to discover the unknowns",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 30,
+        "quote": "the goal is to discover what we don't know"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "A grep for the RFC's implementation names finds only the RFC file and the evidence files of DEC-0583 to DEC-0594 (VISION.md does not match these names)",
+      "status": "checked",
+      "source": {
+        "command": "git grep -lE \"cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"",
+        "output": ".ai-sdlc/decisions/evidence/DEC-0583.json\n.ai-sdlc/decisions/evidence/DEC-0584.json\n.ai-sdlc/decisions/evidence/DEC-0585.json\n.ai-sdlc/decisions/evidence/DEC-0586.json\n.ai-sdlc/decisions/evidence/DEC-0587.json\n.ai-sdlc/decisions/evidence/DEC-0588.json\n.ai-sdlc/decisions/evidence/DEC-0589.json\n.ai-sdlc/decisions/evidence/DEC-0590.json\n.ai-sdlc/decisions/evidence/DEC-0591.json\n.ai-sdlc/decisions/evidence/DEC-0592.json\n.ai-sdlc/decisions/evidence/DEC-0593.json\n.ai-sdlc/decisions/evidence/DEC-0594.json\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AISDLC-1033 is described as a one-day spike with no production change",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 31,
+        "quote": "A one-day spike with no production change"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "AISDLC-1033 has status Done in backlog/completed/",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 6,
+        "quote": "status: Done"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1033 closed with its live measurements (ACs 2, 3, 4) not done",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1033 - hierarchy mod phase 0 spike clear store receive and the measured saving.md",
+        "line": 60,
+        "quote": "The live measurements (ACs 2, 3, 4) are not done"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The measurements were supplied later by a live run recorded on PR #1946, summarised in RFC-0058",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0058-session-hierarchy-on-mods.md",
+        "line": 341,
+        "quote": "Measured (live run, PR #1946)"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "RFC-0026 has 12 open questions in the recorded counts",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/open-question-counts.json",
+        "line": 4,
+        "quote": "\"RFC-0026-exploration-workstream-pattern.md\": 12"
+      }
+    },
+    {
+      "id": "f-DEC-0583",
+      "kind": "fact",
+      "claim": "DEC-0583 recommends option c, which adds no code: No budget field. The task text states its limit and its stopping point, as AISDLC-1033 did.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-46-23.153Z__DEC-0583__decision-opened__e7c2589f6028.json",
+        "line": 1,
+        "quote": "No budget field. The task text states its limit and its stopping point, as AISDLC-1033 did."
+      }
+    },
+    {
+      "id": "r-DEC-0583",
+      "kind": "fact",
+      "claim": "DEC-0583 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0583"
+      }
+    },
+    {
+      "id": "f-DEC-0584",
+      "kind": "fact",
+      "claim": "DEC-0584 recommends option c, which adds no code: Allowed. The result is a decision record that lists \"do not do it\" as an option.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-46-33.102Z__DEC-0584__decision-opened__0bd992acd005.json",
+        "line": 1,
+        "quote": "Allowed. The result is a decision record that lists \\\"do not do it\\\" as an option."
+      }
+    },
+    {
+      "id": "r-DEC-0584",
+      "kind": "fact",
+      "claim": "DEC-0584 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0584"
+      }
+    },
+    {
+      "id": "f-DEC-0585",
+      "kind": "fact",
+      "claim": "DEC-0585 recommends option c, which adds no code: No boundary and no new types.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-46-39.902Z__DEC-0585__decision-opened__10d68b9f0462.json",
+        "line": 1,
+        "quote": "No boundary and no new types."
+      }
+    },
+    {
+      "id": "r-DEC-0585",
+      "kind": "fact",
+      "claim": "DEC-0585 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0585"
+      }
+    },
+    {
+      "id": "f-DEC-0586",
+      "kind": "fact",
+      "claim": "DEC-0586 recommends option c, which adds no code: Make no rule. Research is an ordinary task; a second person gets their own linked task.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-46-46.857Z__DEC-0586__decision-opened__29997dada944.json",
+        "line": 1,
+        "quote": "Make no rule. Research is an ordinary task; a second person gets their own linked task."
+      }
+    },
+    {
+      "id": "r-DEC-0586",
+      "kind": "fact",
+      "claim": "DEC-0586 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0586"
+      }
+    },
+    {
+      "id": "f-DEC-0587",
+      "kind": "fact",
+      "claim": "DEC-0587 recommends option b, which adds no code: Yes, as an ordinary task using the existing parent field.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-46-53.766Z__DEC-0587__decision-opened__ab0f6400e33a.json",
+        "line": 1,
+        "quote": "Yes, as an ordinary task using the existing parent field."
+      }
+    },
+    {
+      "id": "r-DEC-0587",
+      "kind": "fact",
+      "claim": "DEC-0587 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0587"
+      }
+    },
+    {
+      "id": "f-DEC-0588",
+      "kind": "fact",
+      "claim": "DEC-0588 recommends option b, which adds no code: No command. Production work is a new ordinary task, which rewrites or moves the prototype and deletes the original.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-00.864Z__DEC-0588__decision-opened__f8a551227c1a.json",
+        "line": 1,
+        "quote": "No command. Production work is a new ordinary task, which rewrites or moves the prototype and deletes the original."
+      }
+    },
+    {
+      "id": "r-DEC-0588",
+      "kind": "fact",
+      "claim": "DEC-0588 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0588"
+      }
+    },
+    {
+      "id": "f-DEC-0589",
+      "kind": "fact",
+      "claim": "DEC-0589 recommends option c, which adds no code: Hold nothing. Report each finding when it is made, as today.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-07.985Z__DEC-0589__decision-opened__4066e625b573.json",
+        "line": 1,
+        "quote": "Hold nothing. Report each finding when it is made, as today."
+      }
+    },
+    {
+      "id": "r-DEC-0589",
+      "kind": "fact",
+      "claim": "DEC-0589 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0589"
+      }
+    },
+    {
+      "id": "f-DEC-0590",
+      "kind": "fact",
+      "claim": "DEC-0590 recommends option d, which adds no code: No limit per research task. Read the usage report when curious; the account-wide pacer slows new claims when usage runs high.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-15.169Z__DEC-0590__decision-opened__c91d31bfefed.json",
+        "line": 1,
+        "quote": "No limit per research task. Read the usage report when curious; the account-wide pacer slows new claims when usage runs high."
+      }
+    },
+    {
+      "id": "r-DEC-0590",
+      "kind": "fact",
+      "claim": "DEC-0590 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0590"
+      }
+    },
+    {
+      "id": "f-DEC-0591",
+      "kind": "fact",
+      "claim": "DEC-0591 recommends option c, which adds no code: No clock. If a limit is ever needed, count usage, not time.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-22.859Z__DEC-0591__decision-opened__7840e638e0ae.json",
+        "line": 1,
+        "quote": "No clock. If a limit is ever needed, count usage, not time."
+      }
+    },
+    {
+      "id": "r-DEC-0591",
+      "kind": "fact",
+      "claim": "DEC-0591 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0591"
+      }
+    },
+    {
+      "id": "f-DEC-0592",
+      "kind": "fact",
+      "claim": "DEC-0592 recommends option c, which adds no code: No new template. The conclusion goes in a decision record, which is already structured; any longer report is free-form.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-30.153Z__DEC-0592__decision-opened__c4f3236be0bd.json",
+        "line": 1,
+        "quote": "No new template. The conclusion goes in a decision record, which is already structured; any longer report is free-form."
+      }
+    },
+    {
+      "id": "r-DEC-0592",
+      "kind": "fact",
+      "claim": "DEC-0592 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0592"
+      }
+    },
+    {
+      "id": "f-DEC-0593",
+      "kind": "fact",
+      "claim": "DEC-0593 recommends option c, which adds no code: No new folder. Working notes stay in the ignored artifacts folder; the conclusion is committed as a decision or report.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-37.364Z__DEC-0593__decision-opened__68dbb85422dc.json",
+        "line": 1,
+        "quote": "No new folder. Working notes stay in the ignored artifacts folder; the conclusion is committed as a decision or report."
+      }
+    },
+    {
+      "id": "r-DEC-0593",
+      "kind": "fact",
+      "claim": "DEC-0593 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0593"
+      }
+    },
+    {
+      "id": "f-DEC-0594",
+      "kind": "fact",
+      "claim": "DEC-0594 recommends option c, which adds no code: Do not build it and do not plan it. The agent that did the research proposes the follow-up in its report.",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/_decisions/events/2026-12-23T17-47-46.131Z__DEC-0594__decision-opened__858ef93a045e.json",
+        "line": 1,
+        "quote": "Do not build it and do not plan it. The agent that did the research proposes the follow-up in its report."
+      }
+    },
+    {
+      "id": "r-DEC-0594",
+      "kind": "fact",
+      "claim": "DEC-0594 is a recorded decision for an RFC-0026 open question",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0594"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "All twelve records DEC-0583 to DEC-0594 are still open",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs list 2>/dev/null | grep -E \"^DEC-0(58[3-9]|59[0-4]) \" | cut -c1-40",
+        "output": "DEC-0583  open       rfc-open-question  \nDEC-0584  open       rfc-open-question  \nDEC-0585  open       rfc-open-question  \nDEC-0586  open       rfc-open-question  \nDEC-0587  open       rfc-open-question  \nDEC-0588  open       rfc-open-question  \nDEC-0589  open       rfc-open-question  \nDEC-0590  open       rfc-open-question  \nDEC-0591  open       rfc-open-question  \nDEC-0592  open       rfc-open-question  \nDEC-0593  open       rfc-open-question  \nDEC-0594  open       rfc-open-question",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The stored evidence ledger of each of the twelve records passes the checker",
+      "status": "checked",
+      "source": {
+        "command": "for i in $(seq 583 594); do node pipeline-cli/bin/cli-decisions.mjs evidence check .ai-sdlc/decisions/evidence/DEC-0$i.json 2>&1 | tail -1; done",
+        "output": "evidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0583.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0584.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0585.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0586.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0587.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0588.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0589.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0590.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0591.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0592.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0593.json\nevidence ledger passes: .ai-sdlc/decisions/evidence/DEC-0594.json",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "RFC-0024 describes how exploration captures compose with it",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+        "line": 466,
+        "quote": "**Composition with RFC-0026 exploration workstreams**"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "RFC-0033 counts completed explorations as experiments",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0033-governance-reporting-layer.md",
+        "line": 238,
+        "quote": "exploration workstreams completed (RFC-0026)"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "RFC-0029 also refers to RFC-0026, with a Product position endorsing it",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "line": 195,
+        "quote": "### RFC-0026: Exploration Workstream Pattern"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The files under spec/ and VISION.md that name RFC-0026",
+      "status": "checked",
+      "source": {
+        "command": "git grep -lE \"RFC-0026\" -- spec VISION.md",
+        "output": "VISION.md\nspec/rfcs/README.md\nspec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md\nspec/rfcs/RFC-0033-governance-reporting-layer.md\nspec/rfcs/open-question-counts.json",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "VISION.md lists RFC-0026 as reserved",
+      "status": "checked",
+      "source": {
+        "file": "VISION.md",
+        "line": 126,
+        "quote": "**RFC-0026 — Exploration Workstream Pattern** (reserved"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "Alexander Kline signed RFC-0026 as Product Lead on 2026-05-04",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "line": 344,
+        "quote": "| Alexander Kline | Product Lead | ✅ Signed v0.1 | 2026-05-04 |"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "RFC-0015 has status Withdrawn",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md",
+        "line": 4,
+        "quote": "status: Withdrawn"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "RFC-0015 has lifecycle Superseded",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md",
+        "line": 5,
+        "quote": "lifecycle: Superseded"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "RFC-0047 has status Withdrawn",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0047-re-derivable-isolated-anchor.md",
+        "line": 4,
+        "quote": "status: Withdrawn"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "RFC-0047 has lifecycle Superseded",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0047-re-derivable-isolated-anchor.md",
+        "line": 5,
+        "quote": "lifecycle: Superseded"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "The registry defines Superseded as replaced by a newer RFC",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/README.md",
+        "line": 72,
+        "quote": "| **Superseded** | Replaced by newer RFC |"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "The registry's Withdrawn state covers a number whose work was folded into another RFC or abandoned",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/README.md",
+        "line": 371,
+        "quote": "- **Withdrawn** — number was claimed but the work was folded"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "Decision class (a) is for cheaply reversible, small-radius changes that touch no control",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 17,
+        "quote": "| (a) decide-and-proceed |"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The readiness log covers 2026-10-31 to 2026-12-24; no task whose title or file name matches research keywords ends on a non-admit verdict",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I -c \"\nimport json,glob,re\nm={}\nfor l in open('artifacts/_dor/calibration.jsonl'):\n    r=json.loads(l); m.setdefault(r['issueId'].upper(),[]).append(r)\nfiles={re.match(r'(?i)(aisdlc-[0-9.]+)',f.split('/')[-1]).group(1).upper().rstrip('.'):f for f in glob.glob('backlog/*/*.md') if re.match(r'(?i)aisdlc-',f.split('/')[-1])}\nrows=[m[i][-1] for i in m if i in files and re.search(r'spike|research|investigat|feasib|explor|diagnos',files[i],re.I)]\nall_=[x for v in m.values() for x in v]\nprint('entries',len(all_),'from',all_[0]['ts'][:10],'to',all_[-1]['ts'][:10])\nprint('research-titled',len(rows),'final non-admit',[r['issueId'] for r in rows if r['overallVerdict']!='admit'])\n\"",
+        "output": "entries 1395 from 2026-10-31 to 2026-12-24\nresearch-titled 5 final non-admit []",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "RFC-0026 file exists at spec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+      "status": "checked",
+      "what": "RFC-0026 file",
+      "exists": {
+        "path": "spec/rfcs/RFC-0026-exploration-workstream-pattern.md"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "RFC-0024 file exists at spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md",
+      "status": "checked",
+      "what": "RFC-0024 file",
+      "exists": {
+        "path": "spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "RFC-0033 file exists at spec/rfcs/RFC-0033-governance-reporting-layer.md",
+      "status": "checked",
+      "what": "RFC-0033 file",
+      "exists": {
+        "path": "spec/rfcs/RFC-0033-governance-reporting-layer.md"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "RFC registry exists at spec/rfcs/README.md",
+      "status": "checked",
+      "what": "RFC registry",
+      "exists": {
+        "path": "spec/rfcs/README.md"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "vision document exists at VISION.md",
+      "status": "checked",
+      "what": "vision document",
+      "exists": {
+        "path": "VISION.md"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "cli-decisions (has a withdraw command) exists at pipeline-cli/bin/cli-decisions.mjs",
+      "status": "checked",
+      "what": "cli-decisions (has a withdraw command)",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-decisions.mjs"
+      }
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "claim": "backlog/completed folder exists at backlog/completed",
+      "status": "checked",
+      "what": "backlog/completed folder",
+      "exists": {
+        "path": "backlog/completed"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "Nobody has built any part of RFC-0026: its field, file, command and flag names appear only in RFC text (RFC-0026, and RFC-0029's prose) and in the records and evidence of its 12 questions, never in code",
+      "status": "checked",
+      "source": {
+        "command": "git grep -lE \"parentExecution|parentExploration|prototype\\.json|promote-prototype|exploration-config|explorationStartedAt|AI_SDLC_EXPLORATION|exploration-brief|cli-explore|workstreamType|time-box-urgency\"",
+        "output": ".ai-sdlc/_decisions/events/2026-12-23T17-46-53.766Z__DEC-0587__decision-opened__ab0f6400e33a.json\n.ai-sdlc/_decisions/events/2026-12-23T17-47-00.864Z__DEC-0588__decision-opened__f8a551227c1a.json\n.ai-sdlc/decisions/evidence/DEC-0583.json\n.ai-sdlc/decisions/evidence/DEC-0584.json\n.ai-sdlc/decisions/evidence/DEC-0585.json\n.ai-sdlc/decisions/evidence/DEC-0586.json\n.ai-sdlc/decisions/evidence/DEC-0587.json\n.ai-sdlc/decisions/evidence/DEC-0588.json\n.ai-sdlc/decisions/evidence/DEC-0589.json\n.ai-sdlc/decisions/evidence/DEC-0590.json\n.ai-sdlc/decisions/evidence/DEC-0591.json\n.ai-sdlc/decisions/evidence/DEC-0592.json\n.ai-sdlc/decisions/evidence/DEC-0593.json\n.ai-sdlc/decisions/evidence/DEC-0594.json\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md\nspec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The only tracked files with exploration or ADR names are the RFC and two model-routing tasks, so the RFC's schema, ADR template and explorations/ folder do not exist",
+      "status": "checked",
+      "source": {
+        "command": "git ls-files | grep -iE \"explor|(^|/)adr[-_/]\"",
+        "output": "backlog/completed/aisdlc-651.5 - large tool output notice and explore first rule.md\nbacklog/completed/aisdlc-654 - model routing table resolver and exploration.md\nspec/rfcs/RFC-0026-exploration-workstream-pattern.md",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "README's status table defines Withdrawn as withdrawn by the author",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/README.md",
+        "line": 158,
+        "quote": "| `Withdrawn`    | RFC was withdrawn by the author"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "RFC-0015 had a successor, RFC-0051",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0015-autonomous-pipeline-orchestrator.md",
+        "line": 20,
+        "quote": "> **Superseded by RFC-0051"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "RFC-0047 had a successor, RFC-0061",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0047-re-derivable-isolated-anchor.md",
+        "line": 17,
+        "quote": "> **Superseded by RFC-0061"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "RFC-0029 records Product's position on RFC-0026: Endorse with PPA integration specified",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0029-product-pillar-architectural-vision.md",
+        "line": 197,
+        "quote": "**Position: Endorse with PPA integration specified.** PPA v1.3 Change 9 defines exploration"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "The follow-up live protocol run is recorded on PR #1946",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 1946 --json title,body -q '.title, (.body|split(\"\\n\")|map(select(test(\"^## Live protocol run|Consume silent from both\")))|.[])'",
+        "output": "fix: return string consumed and strip escaped wrapper in hierarchy spike (AISDLC-1051)\n## Live protocol run on head f484f6354 (2026-10-23T05:14Z)\n- Consume silent from both senders: **yes**. 5 of 5 `hier:consume` (3 headless, 2 subagent) were consumed by the hook with 0 model turns; the host accepted the string `{ consumed: 'hier:consume' }` and the escaped inner wrapper no longer defeats the match.",
+        "ranAt": "2026-12-24T18:19:06Z"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "A new RFC takes the next available number",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/README.md",
+        "line": 365,
+        "quote": "To pick the next available number:"
+      }
+    },
+    {
+      "id": "d8",
+      "kind": "dependency",
+      "claim": "RFC-0029 file exists",
+      "status": "checked",
+      "what": "RFC-0029 file",
+      "exists": {
+        "path": "spec/rfcs/RFC-0029-product-pillar-architectural-vision.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Research fits ordinary tasks; this rests on one spike that needed a follow-up run",
+      "status": "checked",
+      "restsOn": ["f5", "f6", "f7", "f8", "f32", "f25"],
+      "falsifiedBy": "research tasks refused by the readiness check, or closed with a question that no later work answers"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Retiring the RFC changes nothing that runs and is reversible",
+      "status": "checked",
+      "restsOn": ["f4", "f26", "f33"],
+      "falsifiedBy": "a code path, gate or workflow that reads RFC-0026, or a rule that stops a new RFC being written"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Research done outside the backlog would not show up in the backlog",
+      "status": "checked",
+      "restsOn": ["f26"],
+      "falsifiedBy": "a signal in the repository that records research done without a task"
+    }
+  ],
+  "draft": "Should we retire RFC-0026, the plan for a special \"exploration\" type of task for research work?\n\n1. Requirement. The RFC author wrote it in May 2026 because the readiness check asks for every question to be answered before work starts, and research exists to find the questions. Nothing has been built from it.\n\n2. Problem. Do we build a separate task type for research, or keep running research as ordinary tasks? The trade-off is a purpose-built path for open-ended work against a second task system to build and maintain.\n\n3. Evidence.\n(1) `git grep -lE \"cli-explore|workstreamType|EXPLORATION_WORKSTREAMS|exploration-brief\"` finds no code: only the RFC file itself and the evidence files of its 12 questions.\n(2) Research already runs as an ordinary task. AISDLC-1033 was \"A one-day spike with no production change\" and is closed in backlog/completed/. It closed with its live measurements not done; a later live run, recorded in RFC-0058, supplied them.\n(3) The RFC has 12 open questions, recorded as DEC-0583 to DEC-0594. For each one, the checked research recommends an option that needs no new code.\n(4) Three other RFCs refer to it: RFC-0024 (in how captured findings combine with it), RFC-0029 (Product's position, \"Endorse with PPA integration specified\") and RFC-0033 (it would count completed explorations as experiments in a report). VISION.md lists it as reserved.\n(5) Alexander Kline signed the RFC for Product on 2026-05-04.\n(6) RFC-0015 and RFC-0047 were retired with `status: Withdrawn` and `lifecycle: Superseded`, and each had a successor. RFC-0026 has none. spec/rfcs/README.md defines `Withdrawn` to cover abandoned work.\n\n4. Options.\na. Retire it. Withdraw its 12 questions, and correct the references in RFC-0024, RFC-0029, RFC-0033, VISION.md and the RFC index.\nb. Keep it as a draft and answer the 12 questions one by one.\nc. Shrink it to a short written guide on how to run research as an ordinary task.\nd. Build it as written.\nAll would be rejected if research work were regularly refused by the readiness check; the check would then need the change, not the task type.\n\n5. Recommendation: a. The strongest case against it: the example spike was closed before its measurements were done. It survives because a follow-up run answered the question without a new task type, nobody has built any part of the RFC since May, and a new RFC can be written if research starts to go wrong.\nTrace: spec/rfcs/RFC-0026-exploration-workstream-pattern.md, spec/rfcs/RFC-0024-emergent-issue-capture-and-triage.md, spec/rfcs/RFC-0029-product-pillar-architectural-vision.md, spec/rfcs/RFC-0033-governance-reporting-layer.md, spec/rfcs/README.md, VISION.md (all exist); DEC-0583 to DEC-0594 (exist).\nSilent failure: research gets done outside the backlog and its findings are lost. Nothing in the backlog would show that; the person doing it would have to say so.\n\n6. Domain review. Product. Alexander Kline signed the RFC and RFC-0029 records Product's endorsement, so retiring it is provisional until they have been told and had the chance to object.\nClass: a. Nothing running changes and it is reversible.\n\nWeakest assumption: research fits ordinary tasks. This rests on one spike that needed a follow-up run. It is falsified if research tasks are refused by the readiness check, or close with a question that no later work answers.\n"
+}
