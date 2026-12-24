@@ -463,7 +463,7 @@ Lifecycle: Implemented (AISDLC-269 landed capture authoring + triage flow; all 1
 
 **Composition with RFC-0033 governance reporting**: emergent captures feed RFC-0033's `rd.uncertaintiesAddressed` section directly — the synthesis between "what we discovered we didn't know" and "what we addressed" is exactly the shape an emergent capture log produces.
 
-**Composition with RFC-0026 exploration workstreams**: exploration captures (per RFC-0026) are emergent-by-construction — the entire point of an exploration is to convert unknowns into capturable findings. RFC-0024's mechanism IS the on-ramp for RFC-0026's outputs.
+**Composition with RFC-0026 exploration workstreams**: exploration captures (per RFC-0026) are emergent-by-construction — the entire point of an exploration is to convert unknowns into capturable findings. RFC-0024's mechanism IS the on-ramp for RFC-0026's outputs. *(RFC-0026 was retired by DEC-0642 on 2026-12-24. Research runs as ordinary tasks, and findings from those tasks are captured like any other.)*
 
 **Composition with RFC-0030 Signal Ingestion**: when a captured finding correlates with existing demand-cluster signal (per RFC-0030), the capture should reference the cluster ID. Cross-reference recommended once 0030 lands.
 
@@ -477,7 +477,7 @@ Position grounded in RFC-0029 Part II + Principle 5 (governance by composition).
 - [RFC-0015 — Autonomous Pipeline Orchestrator](RFC-0015-autonomous-pipeline-orchestrator.md) — playbook handler integration, decision-deferred
 - [RFC-0023 — Operator TUI](RFC-0023-operator-tui-pipeline-monitoring.md) — Blockers pane, triage actions
 - [RFC-0025 — Framework Quality Monitoring](RFC-0025-framework-quality-monitoring.md) — `triage: framework-bug` routing
-- [RFC-0026 — Exploration Workstream Pattern](RFC-0026-exploration-workstream-pattern.md) — captures during exploration are first-class
+- [RFC-0026 — Exploration Workstream Pattern](RFC-0026-exploration-workstream-pattern.md) — captures during exploration are first-class (retired by DEC-0642)
 
 ## 18. Revision history
 

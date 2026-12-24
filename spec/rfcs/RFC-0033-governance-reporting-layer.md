@@ -84,7 +84,7 @@ R&D tax credits (SR&ED in Canada, equivalents elsewhere) require evidence of:
 - **Experiments conducted** — what hypotheses did we test?
 - **Hypotheses tested with outcomes** — what did we learn?
 
-The framework's existing telemetry contains exactly this signal — demand-cluster SA-resonance gaps surface uncertainties; calibration deltas surface advances; explorations (per RFC-0026) surface hypotheses tested. A standard R&D synthesis section eliminates the bespoke quarterly write-up.
+The framework's existing telemetry contains exactly this signal — demand-cluster SA-resonance gaps surface uncertainties; calibration deltas surface advances; explorations (per RFC-0026, retired by DEC-0642) surface hypotheses tested. A standard R&D synthesis section eliminates the bespoke quarterly write-up.
 
 This is **not** a dedicated R&D agent. It is a standard report section that happens to produce R&D-compatible output.
 
@@ -235,7 +235,7 @@ rd:
   advancesAchieved:                    # from calibration deltas + post-ship retention
     - description: string
       evidence: { meanCompositeBefore, meanCompositeAfter, periodSpanned }
-  experimentsConducted: integer        # exploration workstreams completed (RFC-0026)
+  experimentsConducted: integer        # was: exploration workstreams completed (RFC-0026, retired by DEC-0642); needs a new source
   hypothesesTested:                    # from exploration handoff artifacts
     - hypothesis: string
       outcome: confirmed | refuted | inconclusive
@@ -300,7 +300,7 @@ Should reports be content-addressed and integrity-attested (e.g., DSSE-signed)? 
 - **RFC-0015**: Autonomous Pipeline Orchestrator (events.jsonl input)
 - **RFC-0022**: Compliance Posture + Audit Surface (shared evidence schema)
 - **RFC-0024**: Emergent Issue Capture + Triage (capture log inputs)
-- **RFC-0026**: Exploration Workstream Pattern (R&D experiment inputs)
+- **RFC-0026**: Exploration Workstream Pattern (R&D experiment inputs; retired by DEC-0642, so this input needs a new source)
 - **RFC-0029**: Product Pillar Architectural Vision (Principle 5 governance by composition)
 - **RFC-0030**: Signal Ingestion Pipeline (cluster log inputs)
 - **RFC-0031**: Calibration-Driven DID Revision Proposal (proposal log inputs)
