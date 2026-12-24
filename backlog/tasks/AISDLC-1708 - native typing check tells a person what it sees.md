@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1708
 title: 'The native typing check shows typed text and tells "nobody attached" apart from "typing was lost"'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23'
 labels:
