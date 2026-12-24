@@ -97,3 +97,30 @@ export async function readyFixBranch(
   }
   return null;
 }
+
+/**
+ * Require the worktree to hold the current head of origin's `branch`: a clean tree that is only
+ * behind is fast-forwarded, a diverged one is refused. Ship then needs a plain push only.
+ */
+export async function syncFixWorktree(
+  ctx: NextStepContext,
+  taskId: string,
+  branch: string,
+  worktree: string,
+): Promise<string | null> {
+  const git = (args: string[]) =>
+    ctx.runner('git', args, { cwd: worktree, allowFailure: true, timeout: 30_000 });
+  const refused = (why: string): string => `${taskId}: target branch '${branch}' ${why}`;
+  if ((await git(['fetch', 'origin', '--', branch])).code !== 0) {
+    return refused('could not be fetched from origin');
+  }
+  const remote = `refs/remotes/origin/${branch}`;
+  if ((await git(['merge-base', '--is-ancestor', remote, 'HEAD'])).code === 0) return null;
+  if ((await git(['merge-base', '--is-ancestor', 'HEAD', remote])).code !== 0) {
+    return refused(`has diverged from origin in ${worktree}; rebase the local commits there`);
+  }
+  if ((await git(['merge', '--ff-only', remote])).code !== 0) {
+    return refused(`could not be fast-forwarded in ${worktree}`);
+  }
+  return null;
+}

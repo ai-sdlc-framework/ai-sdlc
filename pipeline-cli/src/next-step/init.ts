@@ -17,7 +17,7 @@ import { readInflightManifest } from '../dispatch/board.js';
 import { DEPENDENCY_BLOCKED_CAUSE } from '../dispatch/complete.js';
 import { formatResumeFeedback } from '../dispatch/resume.js';
 import { resolveResumeBranch } from './resume-branch.js';
-import { readyFixBranch, resolveFixTarget } from './fixes-pr.js';
+import { readyFixBranch, resolveFixTarget, syncFixWorktree } from './fixes-pr.js';
 import { setupWorktree } from '../steps/03-setup-worktree.js';
 import { beginTask, patchFrontmatterStatus } from '../steps/04-flip-status.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
@@ -196,6 +196,10 @@ export async function initTask(
     runner,
     ...(reenter ? { resume: true } : {}),
   });
+  if (fixesPr !== undefined) {
+    const behind = await syncFixWorktree(ctx, taskId, branch.branch, branch.worktreePath);
+    if (behind) return { ok: false, reason: behind };
+  }
   // The target branch may predate the task file; Step 4 copies it into the worktree then.
   const parentTaskFile = fixesPr !== undefined ? findTaskFile(taskId, workDir) : null;
   await beginTask({

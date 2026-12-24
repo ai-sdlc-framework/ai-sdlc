@@ -2253,9 +2253,13 @@ repairable); without it the enqueue fails with `task <id> is completed; fix-on-P
 
 In the `next-step` engine (`/ai-sdlc execute`, AISDLC-1717) a `fixesPr` task starts from the current
 head of the target branch, always asks `gh pr view` about it, and pushes to it. It never runs
-`gh pr create` or `gh pr ready`, so a draft target stays a draft. A fork head, a protected head
-(built in or `spec.governance.protectedBranches`), an unreadable PR, or a local branch holding
-commits that origin lacks stops the run with that reason; there is no fallback to a new branch. A
+`gh pr create` or `gh pr ready`, so a draft target stays a draft. It never rebases that branch and
+never lease-pushes it: if the target gained commits during the run, the push is refused and the run
+stops with cause `fix-target-moved`, overwriting nothing. A retained worktree that is only behind the
+target is fast-forwarded. A fork head, a protected head (built in or
+`spec.governance.protectedBranches`), an unreadable PR, a diverged local branch, or (on a fresh task)
+a local branch holding commits that origin lacks stops the run with that reason; there is no
+fallback to a new branch. A
 retained worktree of an earlier task on the branch is detached (not removed) when it is clean and has
 no `.active-task`; otherwise the run stops. An open task PR whose base is not the target branch is
 routed to the planner with the reason.

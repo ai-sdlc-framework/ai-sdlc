@@ -11,6 +11,8 @@
  *         converted the PR back to draft (AISDLC-1716)
  *   15    sentinel cleanup
  *
+ * A `fixesPr` task is neither rebased nor lease-pushed (AISDLC-1717).
+ *
  * Hard rules honoured here: no force-push of any kind, no merge command, the
  * CI-skip tokens are scrubbed from the chore-commit body (AISDLC-88), and a
  * rebase conflict is never auto-resolved.
@@ -18,7 +20,7 @@
  * @module next-step/ship
  */
 
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { reviewsLedgerPath } from '../attestation/reviews-ledger.js';
 import { createHash } from 'node:crypto';
@@ -62,6 +64,10 @@ import type { DoneInstruction, NextStepContext, NextStepState, StopInstruction }
  * or signing is spent.
  */
 export function leasePreflightStep(ctx: NextStepContext, state: NextStepState): LeasePreflight {
+  // AISDLC-1717: a fix task only ever pushes plainly, so no lease condition applies to it.
+  if (state.fixesPr !== undefined) {
+    return { status: 'skipped', blocking: false, failing: [], message: 'fix task: no lease push' };
+  }
   const dir = ctx.env['CLAUDE_PROJECT_DIR'];
   return leasePushPreflight({
     projectDir: dir && dir.startsWith('/') ? dir : ctx.workDir,
@@ -127,6 +133,10 @@ export async function preSignRebase(
   ctx: NextStepContext,
   state: NextStepState,
 ): Promise<PreSignRebaseResult> {
+  // AISDLC-1717: a fix task's branch is the target PR's history; it is never rewritten.
+  if (state.fixesPr !== undefined) {
+    return { kind: 'skipped', reason: `the branch of PR #${state.fixesPr} is not rebased` };
+  }
   const wt = state.worktreePath;
   const target = resolveTargetBranch(ctx.workDir);
   const before = await contentHash(ctx, wt, `origin/${target}`);
@@ -166,19 +176,6 @@ export async function preSignRebase(
   // (backlog/completed/) file adds no path and no commit.
   const taskRel = findTaskFileRelative(state.taskId, wt);
   const taskOwned = taskRel?.startsWith('backlog/tasks/') ? taskRel : undefined;
-  // AISDLC-1717: a fix task's branch may predate its task file, which init copied in. Main's
-  // copy wins the rebase; an untracked one would block it, a committed one would conflict.
-  if (state.fixesPr !== undefined && taskOwned) {
-    const tracked = await ctx.runner('git', ['ls-files', '--error-unmatch', '--', taskOwned], {
-      cwd: wt,
-      allowFailure: true,
-    });
-    const onTarget = await ctx.runner('git', ['cat-file', '-e', `origin/${target}:${taskOwned}`], {
-      cwd: wt,
-      allowFailure: true,
-    });
-    if (tracked.code !== 0 && onTarget.code === 0) rmSync(join(wt, taskOwned));
-  }
   const stageable = taskOwned && existsSync(join(wt, taskOwned)) ? [...owned, taskOwned] : owned;
   const pending = await ctx.runner('git', ['status', '--porcelain', '--', ...stageable], {
     cwd: wt,
@@ -393,6 +390,8 @@ function reviewsSummary(state: NextStepState): DoneInstruction['reviews'] {
 const PUSH_ATTEMPTS = 2;
 /** A push that failed for a reason other than a real divergence (hook refusal, auth, network). */
 const PUSH_FAILED_CAUSE = 'push-failed';
+/** The target PR's branch gained commits; not a mechanical shape, so no playbook rebases it. */
+const FIX_TARGET_MOVED_CAUSE = 'fix-target-moved';
 const PUSH_TIMEOUT_MS = 30 * 60_000;
 
 /**
@@ -592,6 +591,19 @@ async function shipInner(
     pushRc = push.code;
     pushErr = (push.stderr || push.stdout).trim();
     if (pushRc === 0) break;
+    // AISDLC-1717: nobody but this run may be overwritten on the target PR's branch, so a fix
+    // task stops here; it never takes the lease fallback below.
+    if (fixesPr !== undefined && /non-fast-forward|fetch first/i.test(pushErr)) {
+      return stop(
+        state,
+        'aborted',
+        `push to '${state.branch}', the head branch of PR #${fixesPr}, was refused as ` +
+          `non-fast-forward: it holds commits this run does not. Nothing was overwritten. ` +
+          `Keep the branch (PR #${fixesPr} is open on it); rebase this task's commits in ${wt} ` +
+          `onto origin/${state.branch}, then run the task again`,
+        { cause: FIX_TARGET_MOVED_CAUSE },
+      );
+    }
     if (/non-fast-forward/i.test(pushErr)) {
       // AISDLC-1164: only git's own non-fast-forward line, confirmed by a fetch showing the
       // remote tip is not an ancestor of HEAD, is a divergence. A remote that is an ancestor

@@ -20,7 +20,7 @@ import { claimNext, ensureBoardDirs, writeManifest } from '../dispatch/board.js'
 import type { ExecOptions, Runner } from '../runtime/exec.js';
 import { initTask, type InitSuccess } from './init.js';
 import { approvedWithoutReviewers } from './review-finalize.js';
-import { shipTask } from './ship.js';
+import { leasePreflightStep, preSignRebase, shipTask } from './ship.js';
 
 const execFileP = promisify(execFile);
 const BRANCH = 'feat/target';
@@ -68,6 +68,20 @@ function commitFile(cwd: string, name: string, message: string): void {
   git(cwd, 'commit', '-q', '-m', message);
 }
 
+/** Someone else adds a commit to the target branch on origin. */
+function pushForeign(name: string): string {
+  const other = makeTmpProject();
+  try {
+    git(other, 'clone', '-q', '-b', BRANCH, origin, 'c');
+    const clone = join(other, 'c');
+    commitFile(clone, name, `feat: ${name}`);
+    git(clone, 'push', '-q', 'origin', BRANCH);
+    return git(clone, 'rev-parse', 'HEAD');
+  } finally {
+    cleanupTmpProject(other);
+  }
+}
+
 function claim(taskId: string): void {
   ensureBoardDirs(board());
   writeManifest(board(), {
@@ -100,6 +114,9 @@ async function deliver(taskId: string, init: InitSuccess, file: string) {
     verdict: approvedWithoutReviewers(''),
     fixesPr: init.fixesPr,
   });
+  // The order a real run takes. Main has advanced past the target branch in this fixture.
+  expect(leasePreflightStep(h.ctx, state).status).toBe('skipped');
+  expect((await preSignRebase(h.ctx, state)).kind).toBe('skipped');
   return shipTask(h.ctx, state);
 }
 
@@ -156,6 +173,40 @@ describe('a fixesPr task (AISDLC-1717)', () => {
     expect(tree).not.toContain('backlog/tasks/aisdlc-900');
     expect(prBody).toContain('Fixed by AISDLC-900');
     expect(calls.some((c) => /^gh pr (create|ready)/.test(c))).toBe(false);
+  });
+
+  it('keeps a commit pushed to the target between init and ship', async () => {
+    claim('AISDLC-900');
+    const init = await initTask(h.ctx, 'AISDLC-900');
+    if (!init.ok) throw new Error(init.reason);
+    const foreign = pushForeign('theirs.txt');
+    // A fetch elsewhere in the repo moves the shared remote-tracking ref before ship.
+    git(h.root, 'fetch', '-q', 'origin');
+
+    const res = await deliver('AISDLC-900', init, 'fix.txt');
+    expect(res).toMatchObject({ action: 'stop', cause: 'fix-target-moved' });
+    expect((res as { reason: string }).reason).not.toContain('delete');
+    expect(git(origin, 'rev-parse', BRANCH)).toBe(foreign);
+    expect(calls.some((c) => c.includes('--force'))).toBe(false);
+  });
+
+  it('fast-forwards a retained own worktree that is behind the target', async () => {
+    claim('AISDLC-900');
+    expect((await initTask(h.ctx, 'AISDLC-900')).ok).toBe(true);
+    const foreign = pushForeign('theirs.txt');
+    const again = await initTask(h.ctx, 'AISDLC-900');
+    if (!again.ok) throw new Error(again.reason);
+    expect(git(again.worktreePath, 'rev-parse', 'HEAD')).toBe(foreign);
+  });
+
+  it('refuses a retained own worktree that has diverged from the target', async () => {
+    claim('AISDLC-900');
+    const first = await initTask(h.ctx, 'AISDLC-900');
+    if (!first.ok) throw new Error(first.reason);
+    commitFile(first.worktreePath, 'mine.txt', 'fix: mine');
+    pushForeign('theirs.txt');
+    const again = await initTask(h.ctx, 'AISDLC-900');
+    expect(again).toMatchObject({ ok: false, reason: expect.stringContaining('diverged') });
   });
 
   it('lets the next task on the same PR start while the first worktree is retained', async () => {
