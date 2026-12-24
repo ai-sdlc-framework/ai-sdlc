@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1711
 title: 'The watchdog sends the planner one message per report, and a queued message is dropped when its gap closes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
