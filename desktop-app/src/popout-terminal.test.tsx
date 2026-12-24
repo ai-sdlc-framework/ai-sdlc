@@ -17,6 +17,11 @@ const core = vi.hoisted(() => ({
   pin: vi.fn((_on: boolean) => Promise.resolve()),
   close: vi.fn(() => Promise.resolve()),
 }));
+const log = vi.hoisted(() => ({
+  info: vi.fn((_message: string) => Promise.resolve()),
+  error: vi.fn((_message: string) => Promise.resolve()),
+}));
+vi.mock('@tauri-apps/plugin-log', () => log);
 vi.mock('@tauri-apps/api/webviewWindow', () => ({
   WebviewWindow: class {
     constructor(label: string, options: Record<string, unknown>) {
@@ -304,5 +309,32 @@ describe('the terminal in its own window', () => {
     expect(screen.written[0]!.length).toBeLessThan(600_000);
     expect(screen.written[0]!.endsWith('9')).toBe(true);
     stop();
+  });
+});
+
+describe('the records of the terminal window (AISDLC-1706)', () => {
+  it('names the window in pointer and focus records and puts no typed text in them', async () => {
+    log.info.mockClear();
+    const t = fakeTerm();
+    const el = await mount(<TerminalWindow createTerm={t.create} />);
+    const host = el.querySelector('[data-terminal]')!;
+    const input = host.appendChild(document.createElement('textarea'));
+    await act(async () => {
+      host.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      input.focus();
+      input.value = 'secret-marker';
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'q', bubbles: true }));
+      input.dispatchEvent(new InputEvent('input', { data: 'secret-marker', bubbles: true }));
+      t.type('secret-marker');
+      window.dispatchEvent(new FocusEvent('blur'));
+    });
+    const records = log.info.mock.calls.map(([message]) => message);
+    for (const event of ['mousedown', 'focusin', 'window-blur']) {
+      expect(records.some((r) => r.startsWith(`terminal-diag window=terminal ${event} `))).toBe(
+        true,
+      );
+    }
+    expect(records.join('\n')).not.toContain('secret-marker');
+    expect(records.join('\n')).not.toContain('keydown');
   });
 });

@@ -38,6 +38,7 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(terminal.permissions).toEqual([
       'core:window:allow-set-always-on-top',
       'core:window:allow-close',
+      'log:allow-log',
     ]);
     for (const cap of [main, terminal]) {
       expect(cap).not.toHaveProperty('remote');
