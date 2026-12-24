@@ -47,6 +47,8 @@ export interface BuildDeveloperPromptOptions {
   resumePrUrl?: string;
   /** AISDLC-1227 — existing PR number, used when the URL is not known. */
   resumePrNumber?: number;
+  /** AISDLC-1717 — the open PR this task fixes: the developer commits only. */
+  fixesPr?: number;
   /** Artifacts directory for the assignment log (defaults to $ARTIFACTS_DIR). */
   artifactsDir?: string;
   /** Project root anchoring the default artifacts dir (defaults to the worktree's parent repository). */
@@ -113,6 +115,16 @@ export async function buildDeveloperPrompt(
       `${existingPr} in \`prUrl\`.\n`
     : '';
 
+  const fixesBlock =
+    opts.fixesPr !== undefined
+      ? `\n\n## Fixes an open pull request\n\n` +
+        `This task lands on pull request #${opts.fixesPr}; the branch is that pull request's head. ` +
+        `Treat this as a resumed round: the pull request already exists and the orchestrator ` +
+        `pushes, so do NOT rebase, do NOT push and do NOT open a pull request. Commit only, and ` +
+        `return the URL of pull request #${opts.fixesPr} ` +
+        `(\`gh pr view ${opts.fixesPr} --json url\`) in \`prUrl\`.\n`
+      : '';
+
   // AISDLC-1269: issue text is written outside the project; fence it as untrusted data.
   const taskTextSection =
     opts.sourceKind === 'gh-issue'
@@ -138,6 +150,7 @@ export async function buildDeveloperPrompt(
     `<body>\n\n` +
     `Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>\n\n` +
     `## Branch\nYou are on branch \`${opts.branch}\` checked out at \`${opts.worktreePath}\`.\n` +
+    fixesBlock +
     resumeBlock +
     (opts.plannerNote && !opts.resumeFeedback
       ? `\n\n## Planner note\n\n` +

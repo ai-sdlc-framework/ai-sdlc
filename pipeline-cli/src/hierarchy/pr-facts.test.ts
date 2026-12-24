@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { firstFailingLine, gatherPrFacts, toMergeStateStatus } from './pr-facts.js';
 import { classifyPr } from './pr-state.js';
+import { gatherFacts, reconcile } from './reconcile.js';
 import type { CommandRunner } from './types.js';
 
 describe('toMergeStateStatus', () => {
@@ -198,5 +199,55 @@ describe('gatherPrFacts', () => {
     expect(
       gatherPrFacts(() => ({ status: 1, stdout: '', stderr: '' }), '/', board),
     ).toBeUndefined();
+  });
+});
+
+describe('a task PR with a base other than main (AISDLC-1717)', () => {
+  const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
+  const listed = (baseRefName: string): CommandRunner => {
+    return (_file, args) => {
+      const a = args.join(' ');
+      if (a.startsWith('pr list'))
+        return ok(
+          JSON.stringify([
+            {
+              number: 8,
+              title: 'fix: stacked (AISDLC-9)',
+              headRefName: 'ai-sdlc/aisdlc-9-stacked',
+              baseRefName,
+              isDraft: false,
+              isCrossRepository: false,
+              author: { login: 'me' },
+              files: [],
+            },
+          ]),
+        );
+      if (a.startsWith('api user')) return ok('me');
+      return ok('{}');
+    };
+  };
+  const run = (base: string, board: string, told: string[]) => {
+    const facts = gatherFacts(listed(base), board, board)!;
+    return reconcile(facts, {
+      boardDir: board,
+      notifyPlanner: (t) => told.push(t),
+      execute: () => ({ ran: false }),
+    });
+  };
+
+  it('is told to the planner once, with the reason', () => {
+    const board = mkdtempSync(path.join(os.tmpdir(), 'stacked-'));
+    const told: string[] = [];
+    const first = run('feat/target', board, told);
+    run('feat/target', board, told);
+    expect(first.records[0]).toMatchObject({ action: 'route-to-planner' });
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('base branch is "feat/target"');
+  });
+
+  it('leaves a PR based on main alone', () => {
+    const board = mkdtempSync(path.join(os.tmpdir(), 'stacked-'));
+    const facts = gatherFacts(listed('main'), board, board)!;
+    expect(facts[0]?.unownedReason).toBeUndefined();
   });
 });

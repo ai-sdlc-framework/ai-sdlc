@@ -36,6 +36,7 @@ import {
 } from './pr-state.js';
 import { draftHeldMessage, draftHoldQuery } from './mark-ready.js';
 import { collectVerdicts, readInflightManifest, readQueuedManifest } from '../dispatch/board.js';
+import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { DECISIONS_SYNC_BRANCH } from '../decisions/remote-persist.js';
 import { completeLandedIterateNeeded } from '../dispatch/complete.js';
 import { retireBlockedManifest, retireFailedVerdict } from '../dispatch/retire-landed.js';
@@ -100,6 +101,9 @@ export type PrKind = 'task' | 'docs' | 'decisions-sync' | 'deps' | 'release' | '
 
 const DRAFT_NO_CLAIM_REASON =
   'draft task PR with no live manifest on the board and no done verdict';
+
+/** AISDLC-1717: a task PR stacked on another branch; followed by the branch names. */
+const WRONG_BASE_REASON_PREFIX = 'base branch is';
 
 /** AISDLC-1656: a run that stopped wanting more work; followed by the start of its verdict notes. */
 const ITERATION_CAP_REASON_PREFIX = 'iteration cap hit:';
@@ -341,6 +345,10 @@ export function decide(
     return {
       ...base,
       action: 'route-to-planner',
+      // The planner notice carries `failingLine`; without it this one would read just the state.
+      ...(f.unownedReason.startsWith(WRONG_BASE_REASON_PREFIX)
+        ? { failingLine: f.unownedReason }
+        : {}),
       note: `unowned: ${f.unownedReason}${unownedRepair(f)}`,
     };
   }
@@ -1887,6 +1895,7 @@ interface ListedPr {
   autoMergeRequest?: unknown;
   files?: { path: string }[];
   isCrossRepository?: boolean;
+  baseRefName?: string;
   author?: { login?: string };
   labels?: { name?: string }[];
 }
@@ -2090,7 +2099,7 @@ export function gatherFacts(
       '--limit',
       '100',
       '--json',
-      'number,title,headRefName,headRefOid,isDraft,mergeStateStatus,autoMergeRequest,files,isCrossRepository,author,labels',
+      'number,title,headRefName,headRefOid,baseRefName,isDraft,mergeStateStatus,autoMergeRequest,files,isCrossRepository,author,labels',
     ],
     { cwd },
   );
@@ -2114,6 +2123,7 @@ export function gatherFacts(
     return autoMergeProbed;
   };
   const verdicts = collectVerdicts(boardDir);
+  const target = resolveTargetBranch(cwd);
   const facts: ReconcilePr[] = [];
   for (const p of prs) {
     // A fork PR can name any task id; never act on one.
@@ -2137,6 +2147,9 @@ export function gatherFacts(
         !DOCS_BRANCH_PREFIXES.some((x) => (p.headRefName ?? '').startsWith(x))
       ) {
         unownedReason = `branch "${p.headRefName ?? ''}" names no task id and is not a docs-lane branch, so no source kind can land it`;
+      } else if (kind === 'task' && p.baseRefName && p.baseRefName !== target) {
+        // AISDLC-1717: a stacked PR sat `pending` with no action and nobody was told.
+        unownedReason = `${WRONG_BASE_REASON_PREFIX} "${p.baseRefName}", not ${target}, so the merge gate refuses it`;
       }
     }
     const view = run('gh', ['pr', 'view', String(p.number), '--json', 'statusCheckRollup'], {

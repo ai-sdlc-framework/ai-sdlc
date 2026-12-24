@@ -192,6 +192,8 @@ export interface DispatchVerdict {
   notes?: string;
   /** Pull request the pipeline opened for the task. */
   prNumber?: number;
+  /** AISDLC-1717: the manifest's `fixesPr`, kept so a queued task on the same PR may follow. */
+  fixesPr?: number;
   /** Sub-ids of this task filed as follow-ups while it was worked. */
   followUpIds?: string[];
   /** Decision Catalog ids raised while the task was worked. */

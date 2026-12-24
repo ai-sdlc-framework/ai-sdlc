@@ -63,6 +63,11 @@
       "items": { "type": "integer", "minimum": 1 },
       "description": "Indices of the task's acceptance criteria the Worker self-assessed as met."
     },
+    "fixesPr": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The manifest's fixesPr, stamped on a success verdict: the existing PR the task landed on."
+    },
     "prNumber": {
       "type": "integer",
       "minimum": 1,

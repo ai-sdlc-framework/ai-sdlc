@@ -18,7 +18,7 @@
  * @module next-step/ship
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { reviewsLedgerPath } from '../attestation/reviews-ledger.js';
 import { createHash } from 'node:crypto';
@@ -34,7 +34,12 @@ import { tryResolveFile } from '../steps/11-late-rebase.js';
 import { findTaskFile } from '../steps/01-validate.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 import { buildFinalSummary } from '../steps/10-finalize.js';
-import { composeBody, composeTitle, readTitleTemplate } from '../steps/11-push-and-pr.js';
+import {
+  composeBody,
+  composeTitle,
+  noteFixedBy,
+  readTitleTemplate,
+} from '../steps/11-push-and-pr.js';
 import { siblingPrs } from '../steps/12-sibling-prs.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
 import {
@@ -161,7 +166,20 @@ export async function preSignRebase(
   // (backlog/completed/) file adds no path and no commit.
   const taskRel = findTaskFileRelative(state.taskId, wt);
   const taskOwned = taskRel?.startsWith('backlog/tasks/') ? taskRel : undefined;
-  const stageable = taskOwned ? [...owned, taskOwned] : owned;
+  // AISDLC-1717: a fix task's branch may predate its task file, which init copied in. Main's
+  // copy wins the rebase; an untracked one would block it, a committed one would conflict.
+  if (state.fixesPr !== undefined && taskOwned) {
+    const tracked = await ctx.runner('git', ['ls-files', '--error-unmatch', '--', taskOwned], {
+      cwd: wt,
+      allowFailure: true,
+    });
+    const onTarget = await ctx.runner('git', ['cat-file', '-e', `origin/${target}:${taskOwned}`], {
+      cwd: wt,
+      allowFailure: true,
+    });
+    if (tracked.code !== 0 && onTarget.code === 0) rmSync(join(wt, taskOwned));
+  }
+  const stageable = taskOwned && existsSync(join(wt, taskOwned)) ? [...owned, taskOwned] : owned;
   const pending = await ctx.runner('git', ['status', '--porcelain', '--', ...stageable], {
     cwd: wt,
     allowFailure: true,
@@ -465,7 +483,13 @@ async function shipInner(
     AI_SDLC_HARNESS_NOTE: verdict.harnessNote,
   };
   // AISDLC-1365: read once; the task file's summary carries the marker only when Step 11b opens the PR.
-  const priorPr = needsHuman ? null : await detectDraftPrForBranch(runner, wt, state.branch);
+  // AISDLC-1717: a fix task's PR is the target, known without asking.
+  const fixesPr = state.fixesPr;
+  const priorPr = needsHuman
+    ? null
+    : fixesPr !== undefined
+      ? { prNumber: fixesPr }
+      : await detectDraftPrForBranch(runner, wt, state.branch);
   if (!needsHuman) {
     const { finalSummary, acceptanceCriteriaCheck } = buildFinalSummary({
       prOpenedByPipeline: !priorPr,
@@ -628,11 +652,21 @@ async function shipInner(
   }
 
   // Step 11b — DRAFT PR (CI must not fire until Step 13).
-  const existing = await detectDraftPrForBranch(runner, wt, state.branch);
+  const existing =
+    fixesPr !== undefined ? null : await detectDraftPrForBranch(runner, wt, state.branch);
   let prUrl: string | null = existing?.prUrl || null;
   let prNumber: number | null = existing?.prNumber ?? null;
   const notes: string[] = [...new Set(verdictNotes)];
-  if (existing) {
+  if (fixesPr !== undefined) {
+    // AISDLC-1717: the push landed on the target PR; no PR is created.
+    const fixed = await noteFixedBy(
+      { fixesPr, taskId: state.taskId, worktreePath: wt, logger: ctx.logger },
+      runner,
+    );
+    prUrl = fixed.prUrl;
+    prNumber = fixesPr;
+    notes.push(fixed.reason ?? `pushed to PR #${fixesPr}; its draft state is left as it was`);
+  } else if (existing) {
     notes.push(`reused open PR #${existing.prNumber} for ${state.branch} (already opened)`);
   } else {
     const template = readTitleTemplate(ctx.workDir, ctx.logger);
@@ -738,7 +772,10 @@ async function shipInner(
   }
 
   // Step 13 — flip draft to ready (CI fires exactly once). Non-fatal.
-  if (!needsHuman && prNumber !== null) await flipReady(ctx, prNumber, notes);
+  // A fix task never flips its target PR: a draft stays a draft (AISDLC-1717).
+  if (!needsHuman && prNumber !== null && fixesPr === undefined) {
+    await flipReady(ctx, prNumber, notes);
+  }
   await updateSessionState(ctx, state.taskIdLower, 'done');
 
   return {

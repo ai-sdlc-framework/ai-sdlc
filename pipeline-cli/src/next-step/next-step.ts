@@ -278,6 +278,7 @@ export async function runVerifyGate(
     `red (${run.failing?.command}); back to the developer, fix round ${state.verifyRounds}`,
   );
   const built = await deps.buildDeveloperPrompt({
+    ...(state.fixesPr !== undefined ? { fixesPr: state.fixesPr } : {}),
     taskId: state.taskId,
     task: state.task,
     branch: state.branch,
@@ -504,6 +505,7 @@ class Machine {
       classifierLine: '',
       reviewRound: 0,
       calls: 1,
+      ...(init.fixesPr !== undefined ? { fixesPr: init.fixesPr } : {}),
     };
     this.state = state;
     await updateSessionState(ctx, state.taskIdLower, '01-validated');
@@ -593,6 +595,7 @@ class Machine {
     state.iteration += 1;
     state.postRebaseReviewed = false;
     const built = await deps.buildDeveloperPrompt({
+      ...(state.fixesPr !== undefined ? { fixesPr: state.fixesPr } : {}),
       taskId: state.taskId,
       task: state.task,
       branch: state.branch,
@@ -795,6 +798,7 @@ class Machine {
       state.iteration += 1;
       state.postRebaseReviewed = false;
       const built = await deps.buildDeveloperPrompt({
+        ...(state.fixesPr !== undefined ? { fixesPr: state.fixesPr } : {}),
         taskId: state.taskId,
         task: state.task,
         branch: state.branch,

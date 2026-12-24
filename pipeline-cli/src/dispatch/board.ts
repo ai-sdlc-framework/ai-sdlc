@@ -324,6 +324,8 @@ export interface EligibilityContext {
   doneTaskIds: ReadonlySet<string>;
   /** Task ids with a success verdict in `done/` that has not landed yet. */
   deliveredTaskIds?: ReadonlySet<string>;
+  /** AISDLC-1717: the `fixesPr` of each delivered-only task that ran on an existing PR. */
+  deliveredFixesPr?: ReadonlyMap<string, number>;
   /** Whether the task file for `id` is Done on main; absent when the repo root is unknown. */
   isDoneOnMain?: (id: string) => boolean;
   /** Task ids with a failure verdict or diagnostic in `failed/`. */
@@ -343,6 +345,7 @@ export interface EligibilityContext {
 export function loadEligibilityContext(boardDir: string, workDir?: string): EligibilityContext {
   const doneTaskIds = new Set<string>();
   const deliveredTaskIds = new Set<string>();
+  const deliveredFixesPr = new Map<string, number>();
   const failedTaskIds = new Set<string>();
   const onBoardTaskIds = new Set<string>();
   for (const sub of ['queue', 'inflight', 'blocked'] as const) {
@@ -365,7 +368,10 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
     const verdict = readVerdict(path.join(boardDir, 'done', entry));
     if (verdict && verdict.outcome === 'success') {
       if (verdict.landed) doneTaskIds.add(id);
-      else deliveredTaskIds.add(id);
+      else {
+        deliveredTaskIds.add(id);
+        if (verdict.fixesPr !== undefined) deliveredFixesPr.set(id, verdict.fixesPr);
+      }
     }
   }
   const root = workDir ?? repoRootOfBoard(boardDir);
@@ -406,6 +412,7 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
     ...(overlapHold ? { overlapHold } : {}),
     doneTaskIds,
     deliveredTaskIds,
+    deliveredFixesPr,
     ...(isDoneOnMain ? { isDoneOnMain } : {}),
     failedTaskIds,
     onBoardTaskIds,
@@ -429,8 +436,11 @@ export function checkEligibility(manifest: DispatchManifest, ctx: EligibilityCon
   if (until !== undefined && !ctx.doneTaskIds.has(until) && !ctx.deliveredTaskIds?.has(until)) {
     return { eligible: false, reason: `ruled: held until ${until} has a done/ verdict` };
   }
+  // AISDLC-1717: tasks on one open PR follow each other; waiting for it to merge would deadlock.
+  const onSamePr = (id: string): boolean =>
+    manifest.fixesPr !== undefined && ctx.deliveredFixesPr?.get(id) === manifest.fixesPr;
   const unmet = (manifest.after ?? []).filter(
-    (id) => !ctx.doneTaskIds.has(id) && !ctx.isDoneOnMain?.(id),
+    (id) => !ctx.doneTaskIds.has(id) && !onSamePr(id) && !ctx.isDoneOnMain?.(id),
   );
   if (unmet.length > 0) {
     const reasons = unmet.map((id) =>
@@ -1401,8 +1411,13 @@ export function writeVerdict(boardDir: string, verdict: DispatchVerdict): string
   const targetSubdir =
     verdict.outcome === 'success' || verdict.outcome === 'iterate-needed' ? 'done' : 'failed';
   const verdictPath = boardFile(boardDir, targetSubdir, verdict.taskId, VERDICT_SUFFIX);
+  // AISDLC-1717: read before the manifest is cleared below.
+  const fixesPr =
+    verdict.outcome === 'success'
+      ? readInflightManifest(boardDir, verdict.taskId)?.fixesPr
+      : undefined;
   try {
-    writeJsonAtomic(verdictPath, verdict);
+    writeJsonAtomic(verdictPath, fixesPr === undefined ? verdict : { ...verdict, fixesPr });
   } catch (err) {
     reportBoard(boardDir, 'degraded', degradedReason('verdict write failed', err));
     throw err;
