@@ -807,6 +807,66 @@ describe('shipTask: never stops for attestation reasons (RFC-0061 Phase 2, AISDL
   });
 });
 
+describe('shipTask: acceptance evidence gate', () => {
+  beforeEach(() => {
+    giveKey();
+    writeCodeqlOnPr();
+    writeDemoTaskFile(state.worktreePath);
+    writeFileSync(join(state.worktreePath, '.active-task'), 'AISDLC-900\n');
+  });
+
+  it('leaves the task open and flags the PR when acceptanceCriteriaMet is empty', async () => {
+    state.developer = { ...DEV_RETURN, acceptanceCriteriaMet: [] };
+    scriptShip();
+    const res = await shipTask(h.ctx, state);
+    expect(res).toMatchObject({ action: 'done', outcome: 'needs-human-attention', prUrl: PR });
+    expect(state.needsHumanAttention).toBe(true);
+    const taskPath = join(state.worktreePath, 'backlog', 'tasks', 'aisdlc-900 - demo-task.md');
+    expect(existsSync(taskPath)).toBe(true);
+    expect(readFileSync(taskPath, 'utf8')).not.toContain('status: Done');
+    expect(
+      existsSync(join(state.worktreePath, 'backlog', 'completed', 'aisdlc-900 - demo-task.md')),
+    ).toBe(false);
+    expect(indexOfCall(/git commit/)).toBe(-1);
+    expect(indexOfCall(/gh pr ready/)).toBe(-1);
+    const create = h.runner.calls.find((c) => c.args[0] === 'pr' && c.args[1] === 'create')!;
+    expect(create.args[create.args.indexOf('--title') + 1]).toContain('[needs-human-attention]');
+    const body = create.args[create.args.indexOf('--body') + 1];
+    expect(body).toContain('#1, #2');
+    expect(body).toContain('not marked Done');
+    expect(res.action === 'done' && res.notes).toContain('unresolved acceptance criteria: #1, #2');
+  });
+
+  it('checks only listed criteria and keeps the task open while others remain', async () => {
+    state.developer = { ...DEV_RETURN, acceptanceCriteriaMet: [1] };
+    scriptShip();
+    const res = await shipTask(h.ctx, state);
+    expect(res).toMatchObject({ action: 'done', outcome: 'needs-human-attention' });
+    expect(
+      existsSync(join(state.worktreePath, 'backlog', 'tasks', 'aisdlc-900 - demo-task.md')),
+    ).toBe(true);
+    expect(
+      existsSync(join(state.worktreePath, 'backlog', 'completed', 'aisdlc-900 - demo-task.md')),
+    ).toBe(false);
+    const body = cmds().find((c) => c.startsWith('gh pr create'));
+    expect(body).toContain('#2');
+    expect(res.action === 'done' && res.notes).toContain('unresolved acceptance criteria: #2');
+  });
+
+  it('completes a task with no acceptance criteria', async () => {
+    state.task = { ...state.task, acceptanceCriteria: [], acceptanceCriteriaChecked: [] };
+    state.developer = { ...DEV_RETURN, acceptanceCriteriaMet: [] };
+    scriptShip();
+    const res = await shipTask(h.ctx, state);
+    expect(res).toMatchObject({ action: 'done', outcome: 'approved' });
+    const done = readFileSync(
+      join(state.worktreePath, 'backlog', 'completed', 'aisdlc-900 - demo-task.md'),
+      'utf8',
+    );
+    expect(done).toContain('status: Done');
+  });
+});
+
 describe('shipTask: needs-human-attention', () => {
   it('opens the PR flagged, skips Done/sign/marker/ready and keeps the task file', async () => {
     writeDemoTaskFile(state.worktreePath);

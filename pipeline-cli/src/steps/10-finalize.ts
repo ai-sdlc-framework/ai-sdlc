@@ -25,7 +25,12 @@ import { checkFollowups, formatFollowupViolations } from '../backlog/followup-ru
 import { completeTaskAtomically } from '../cli/complete-task.js';
 import { loadVerification } from './verification-config.js';
 import { VERIFICATION_KEYS, type VerificationKey } from './verify-defaults.js';
-import type { DeveloperReturn, FinalizeTaskOptions, FinalizeTaskResult } from '../types.js';
+import type {
+  DeveloperReturn,
+  FinalizeTaskOptions,
+  FinalizeTaskResult,
+  TaskSpec,
+} from '../types.js';
 
 export interface FinalizeStepOptions extends FinalizeTaskOptions {
   runner?: Runner;
@@ -103,9 +108,39 @@ function reviewsLine(verdict: FinalizeTaskOptions['verdict']): string {
 }
 
 /**
+ * Normalise the developer's reported `acceptanceCriteriaMet` indices against the
+ * task's criteria: keep only valid 1-based indices, dedupe, and sort. An empty or
+ * absent list stays empty — missing evidence is never filled in from the verdict.
+ */
+export function normalizeAcceptanceCriteriaMet(
+  task: Pick<TaskSpec, 'acceptanceCriteria'>,
+  acceptanceCriteriaMet: readonly number[],
+): number[] {
+  const max = task.acceptanceCriteria.length;
+  const valid = new Set<number>();
+  for (const n of acceptanceCriteriaMet) {
+    if (Number.isInteger(n) && n >= 1 && n <= max) valid.add(n);
+  }
+  return [...valid].sort((a, b) => a - b);
+}
+
+/**
+ * Criteria with no acceptance evidence (1-based indices). A task with zero
+ * criteria has no outstanding criteria and is complete by definition.
+ */
+export function outstandingAcceptanceCriteria(
+  task: Pick<TaskSpec, 'acceptanceCriteria'>,
+  acceptanceCriteriaCheck: readonly number[],
+): number[] {
+  const checked = new Set(acceptanceCriteriaCheck);
+  return task.acceptanceCriteria.map((_, i) => i + 1).filter((n) => !checked.has(n));
+}
+
+/**
  * Build the `finalSummary` markdown block per CLAUDE.md template + the
- * `acceptanceCriteriaCheck` index list (defaults to all ACs unless the
- * developer reported an explicit subset).
+ * `acceptanceCriteriaCheck` index list derived solely from the developer's
+ * reported `acceptanceCriteriaMet` (valid, deduped, sorted). An empty list
+ * stays empty; it is never upgraded to "all criteria met".
  *
  * Every heading is followed by a blank line, and the reviews line is set apart
  * from the verification list, so the completed task file stays prettier-clean
@@ -117,11 +152,10 @@ export function buildFinalSummary(opts: FinalizeTaskOptions): {
   finalSummary: string;
   acceptanceCriteriaCheck: number[];
 } {
-  const allAcs = opts.task.acceptanceCriteria.map((_, i) => i + 1);
-  const acceptanceCriteriaCheck =
-    opts.developerReturn.acceptanceCriteriaMet.length > 0
-      ? opts.developerReturn.acceptanceCriteriaMet
-      : allAcs;
+  const acceptanceCriteriaCheck = normalizeAcceptanceCriteriaMet(
+    opts.task,
+    opts.developerReturn.acceptanceCriteriaMet,
+  );
 
   const filesBlock =
     opts.developerReturn.filesChanged.length > 0
@@ -166,6 +200,7 @@ export async function finalizeTask(opts: FinalizeStepOptions): Promise<FinalizeT
     return {
       finalSummary: '',
       acceptanceCriteriaCheck: [],
+      outstandingAcceptanceCriteria: [],
       attestationPath: null,
       choreCommitSha: null,
       skipped: true,
@@ -193,6 +228,24 @@ export async function finalizeTask(opts: FinalizeStepOptions): Promise<FinalizeT
   // envelope lands at HEAD before push.
   const alreadyCompleted =
     opts.resume === true && isTaskFileCompleted(opts.taskId, opts.worktreePath);
+
+  // Missing acceptance evidence keeps the task open. An APPROVED review verdict
+  // is not evidence: every criterion must be reported in acceptanceCriteriaMet.
+  // A resumed task whose file already landed in completed/ is left as-is.
+  const outstanding = alreadyCompleted
+    ? []
+    : outstandingAcceptanceCriteria(opts.task, acceptanceCriteriaCheck);
+  if (outstanding.length > 0) {
+    return {
+      finalSummary,
+      acceptanceCriteriaCheck,
+      outstandingAcceptanceCriteria: outstanding,
+      attestationPath: null,
+      choreCommitSha: null,
+      skipped: true,
+    };
+  }
+
   if (opts.sourceKind !== 'gh-issue' && !alreadyCompleted) {
     // 1. Flip status to Done in the on-disk task file (key-preserving patch).
     // Prefer the worktree-local copy (that's what gets committed in the chore
@@ -275,6 +328,7 @@ export async function finalizeTask(opts: FinalizeStepOptions): Promise<FinalizeT
   return {
     finalSummary,
     acceptanceCriteriaCheck,
+    outstandingAcceptanceCriteria: [],
     attestationPath: null,
     choreCommitSha,
     skipped: false,

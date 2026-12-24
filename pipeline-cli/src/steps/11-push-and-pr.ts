@@ -171,9 +171,15 @@ export function composeTitle(
 export function composeBody(opts: PushAndPrOptions): string {
   const isGhIssue = opts.sourceKind === 'gh-issue' && opts.issueNumber !== undefined;
 
-  const headerWarning = opts.needsHumanAttention
-    ? `> **⚠ This PR exceeded the auto-iteration cap with unresolved review findings. Human review/intervention requested.**\n\n`
-    : '';
+  const outstanding = opts.outstandingAcceptanceCriteria ?? [];
+  const headerWarning =
+    opts.needsHumanAttention && outstanding.length > 0
+      ? `> **⚠ This PR has unresolved acceptance criteria (#${outstanding.join(
+          ', #',
+        )}); the task was not marked Done. Human review/intervention requested.**\n\n`
+      : opts.needsHumanAttention
+        ? `> **⚠ This PR exceeded the auto-iteration cap with unresolved review findings. Human review/intervention requested.**\n\n`
+        : '';
   const closesHeader = isGhIssue ? `Closes #${opts.issueNumber}\n\n` : '';
   const filesBlock =
     opts.developerReturn.filesChanged.length > 0

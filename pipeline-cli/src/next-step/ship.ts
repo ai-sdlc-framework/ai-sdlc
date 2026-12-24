@@ -31,9 +31,13 @@ import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { decidePrDraft, draftHeldMessage, draftHoldQuery } from '../hierarchy/mark-ready.js';
 import { detectDraftPrForBranch } from '../steps/03-setup-worktree.js';
 import { tryResolveFile } from '../steps/11-late-rebase.js';
-import { findTaskFile } from '../steps/01-validate.js';
+import { findTaskFile, isTaskFileCompleted } from '../steps/01-validate.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
-import { buildFinalSummary } from '../steps/10-finalize.js';
+import {
+  buildFinalSummary,
+  normalizeAcceptanceCriteriaMet,
+  outstandingAcceptanceCriteria,
+} from '../steps/10-finalize.js';
 import { composeBody, composeTitle, readTitleTemplate } from '../steps/11-push-and-pr.js';
 import { siblingPrs } from '../steps/12-sibling-prs.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
@@ -458,6 +462,19 @@ async function shipInner(
   const verdict = state.verdict;
   if (!developer || !verdict)
     return stop(state, 'aborted', 'ship called before a developer pass and a review verdict exist');
+
+  // Missing acceptance evidence keeps the task open and routes through the
+  // existing human-attention path. An APPROVED verdict never auto-fills it.
+  const alreadyCompleted = isTaskFileCompleted(state.taskId, wt);
+  const acceptanceCriteriaCheck = normalizeAcceptanceCriteriaMet(
+    state.task,
+    developer.acceptanceCriteriaMet,
+  );
+  const outstandingCriteria =
+    verdict.decision === 'APPROVED' && !alreadyCompleted
+      ? outstandingAcceptanceCriteria(state.task, acceptanceCriteriaCheck)
+      : [];
+  if (outstandingCriteria.length > 0) state.needsHumanAttention = true;
   const needsHuman = state.needsHumanAttention;
 
   const pushEnv = {
@@ -467,7 +484,7 @@ async function shipInner(
   // AISDLC-1365: read once; the task file's summary carries the marker only when Step 11b opens the PR.
   const priorPr = needsHuman ? null : await detectDraftPrForBranch(runner, wt, state.branch);
   if (!needsHuman) {
-    const { finalSummary, acceptanceCriteriaCheck } = buildFinalSummary({
+    const { finalSummary } = buildFinalSummary({
       prOpenedByPipeline: !priorPr,
       taskId: state.taskId,
       workDir: ctx.workDir,
@@ -632,6 +649,9 @@ async function shipInner(
   let prUrl: string | null = existing?.prUrl || null;
   let prNumber: number | null = existing?.prNumber ?? null;
   const notes: string[] = [...new Set(verdictNotes)];
+  if (outstandingCriteria.length > 0) {
+    notes.push(`unresolved acceptance criteria: #${outstandingCriteria.join(', #')}`);
+  }
   if (existing) {
     notes.push(`reused open PR #${existing.prNumber} for ${state.branch} (already opened)`);
   } else {
@@ -646,6 +666,9 @@ async function shipInner(
       developerReturn: developer,
       verdict,
       needsHumanAttention: needsHuman,
+      ...(outstandingCriteria.length > 0
+        ? { outstandingAcceptanceCriteria: outstandingCriteria }
+        : {}),
       prOpenedByPipeline: true,
     });
     const footer = `\nReferences ${state.taskId}\n`;

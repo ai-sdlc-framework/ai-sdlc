@@ -645,6 +645,11 @@ export interface FinalizeTaskOptions {
 export interface FinalizeTaskResult {
   finalSummary: string;
   acceptanceCriteriaCheck: number[];
+  /**
+   * 1-based criteria with no reported acceptance evidence. Non-empty means the
+   * task was NOT marked Done; the PR must be flagged `[needs-human-attention]`.
+   */
+  outstandingAcceptanceCriteria: number[];
   /** Path to the chore commit's attestation envelope (if produced). */
   attestationPath: string | null;
   /** SHA of the chore commit, if one was created. */
@@ -676,6 +681,8 @@ export interface PushAndPrOptions {
   developerReturn: DeveloperReturn;
   verdict: AggregatedVerdict;
   needsHumanAttention?: boolean;
+  /** 1-based acceptance criteria with no reported evidence; reported in the PR warning. */
+  outstandingAcceptanceCriteria?: number[];
   /** AISDLC-1365 - this call opens the PR (no PR existed): head the summary with the stale-claim marker. */
   prOpenedByPipeline?: boolean;
   /** Optional logger; defaults to console. AISDLC-245.5 — used to surface deprecation warnings. */

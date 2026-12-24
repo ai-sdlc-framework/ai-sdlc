@@ -32,7 +32,11 @@ import { loadVerification } from '../steps/verification-config.js';
 import { verificationCommandList } from '../steps/verify-defaults.js';
 import { buildDeveloperPrompt } from '../steps/05-build-dev-prompt.js';
 import { DEFAULT_MAX_ITERATIONS } from '../steps/09-iterate.js';
-import { findTaskFile } from '../steps/01-validate.js';
+import { findTaskFile, isTaskFileCompleted } from '../steps/01-validate.js';
+import {
+  normalizeAcceptanceCriteriaMet,
+  outstandingAcceptanceCriteria,
+} from '../steps/10-finalize.js';
 import { patchFrontmatterStatus } from '../steps/04-flip-status.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
 import { parseDeveloperReturn } from '../steps/06-parse-dev-return.js';
@@ -769,6 +773,20 @@ class Machine {
     const { ctx, deps } = this;
     const verdict = state.verdict!;
     if (verdict.decision === 'APPROVED') {
+      const alreadyCompleted = isTaskFileCompleted(state.taskId, state.worktreePath);
+      const criteriaCheck = normalizeAcceptanceCriteriaMet(
+        state.task,
+        state.developer?.acceptanceCriteriaMet ?? [],
+      );
+      const outstanding = alreadyCompleted
+        ? []
+        : outstandingAcceptanceCriteria(state.task, criteriaCheck);
+      if (outstanding.length > 0) {
+        ctx.logger.warn(
+          `Step 10: unresolved acceptance criteria #${outstanding.join(', #')}; routing to needs-human-attention and leaving the task open`,
+        );
+        return this.finish(state, true);
+      }
       const lease = deps.leasePreflight(ctx, state);
       if (lease.status === 'refused') {
         if (lease.blocking) return this.fail(state, 'aborted', lease.message);
