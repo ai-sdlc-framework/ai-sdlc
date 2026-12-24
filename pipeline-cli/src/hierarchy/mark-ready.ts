@@ -98,6 +98,49 @@ export interface MarkReadyReport {
   error?: string;
 }
 
+/**
+ * AISDLC-1385 / AISDLC-1716: the one check for "did someone convert this PR back to draft",
+ * shared by the reconciler (sync runner) and Step 13 (async runner): the caller runs `gh` with
+ * `args` and hands the exit status and output to `read`.
+ *
+ * `read` returns the actor's login when the latest draft event is a conversion to draft,
+ * `undefined` when it is not (nobody converted it), and `null` when the timeline was not read
+ * (the caller must not flip). Read uncached: a stale "no event" answer would flip a PR a
+ * reviewer just stopped.
+ */
+export function draftHoldQuery(pr: number): {
+  args: string[];
+  read: (status: number | null, stdout: string) => string | undefined | null;
+} {
+  return {
+    args: [
+      'api',
+      '--paginate',
+      `repos/{owner}/{repo}/issues/${pr}/timeline`,
+      '--jq',
+      '.[] | select(.event == "convert_to_draft" or .event == "ready_for_review") | .event + ":" + (.actor.login // "unknown")',
+    ],
+    read: (status, stdout) => {
+      if (status !== 0) return null;
+      const last = stdout
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => /^(convert_to_draft|ready_for_review):/.test(l))
+        .at(-1);
+      if (!last?.startsWith('convert_to_draft:')) return undefined;
+      return last.slice('convert_to_draft:'.length) || 'unknown';
+    },
+  };
+}
+
+/** The held message, with the way to end the reconciler's repeated routing (`pr-hold`). */
+export function draftHeldMessage(by: string, pr: number): string {
+  return (
+    `converted to draft by ${by}: not flipped ready ` +
+    `(to end the repeats, the planner or operator runs: cli-hierarchy pr-hold ${pr} --reason <text>)`
+  );
+}
+
 const SUPERSEDED_RE = /supersed(?:ed|es)\s+by/i;
 
 interface ListedPr {

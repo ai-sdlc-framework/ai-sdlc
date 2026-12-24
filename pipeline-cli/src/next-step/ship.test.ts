@@ -610,6 +610,47 @@ describe('shipTask: approved path', () => {
     expect(cmds().find((c) => c.startsWith('git add'))).not.toContain('attestations');
   });
 
+  describe('a PR someone converted back to draft (AISDLC-1716)', () => {
+    const shipNotes = async (): Promise<string> => {
+      scriptShip();
+      const res = await shipTask(h.ctx, state);
+      expect(res.action).toBe('done');
+      return res.action === 'done' ? (res.notes ?? '') : '';
+    };
+
+    it('is not flipped ready, and the notes name who converted it', async () => {
+      h.runner.on(
+        /issues\/77\/timeline/,
+        ok('ready_for_review:pipeline\nconvert_to_draft:executor-bot\n'),
+      );
+      const notes = await shipNotes();
+      expect(indexOfCall(/^gh pr ready/)).toBe(-1);
+      expect(notes).toContain('PR #77 stays a draft, converted to draft by executor-bot');
+      expect(notes).toContain('cli-hierarchy pr-hold 77 --reason');
+    });
+
+    it('is flipped when the latest draft event is not a conversion', async () => {
+      h.runner.on(
+        /issues\/77\/timeline/,
+        ok('convert_to_draft:executor-bot\nready_for_review:someone\n'),
+      );
+      await shipNotes();
+      expect(indexOfCall(/^gh pr ready 77$/)).toBeGreaterThan(-1);
+    });
+
+    it('is not flipped when the timeline cannot be read, and the notes say so', async () => {
+      h.runner.on(/issues\/77\/timeline/, fail('HTTP 502', 1));
+      const notes = await shipNotes();
+      expect(indexOfCall(/^gh pr ready/)).toBe(-1);
+      expect(notes).toContain('its draft timeline could not be read');
+    });
+
+    it('reports a failed flip', async () => {
+      h.runner.on(/^gh pr ready/, fail('no permission', 1));
+      expect(await shipNotes()).toContain('gh pr ready failed (flip it manually): no permission');
+    });
+  });
+
   it('never force-pushes or merges, and exports iteration count + harness note to the push', async () => {
     scriptShip();
     await shipTask(h.ctx, state);

@@ -34,6 +34,7 @@ import {
   type PrFacts,
   type PrState,
 } from './pr-state.js';
+import { draftHeldMessage, draftHoldQuery } from './mark-ready.js';
 import { collectVerdicts, readInflightManifest, readQueuedManifest } from '../dispatch/board.js';
 import { DECISIONS_SYNC_BRANCH } from '../decisions/remote-persist.js';
 import { completeLandedIterateNeeded } from '../dispatch/complete.js';
@@ -416,7 +417,7 @@ export function decide(
       return {
         ...base,
         action: 'route-to-planner',
-        failingLine: `converted to draft by ${f.convertedToDraftBy}: not flipped ready`,
+        failingLine: draftHeldMessage(f.convertedToDraftBy, f.prNumber),
         note: DRAFT_HOLD_NOTE,
       };
     }
@@ -2062,36 +2063,15 @@ function allGreen(checks: readonly PrCheck[]): boolean {
   return live.length > 0 && live.every((c) => c.conclusion === 'success');
 }
 
-const CONVERT_TO_DRAFT_PREFIX = 'convert_to_draft:';
-
-/**
- * AISDLC-1385: the login of the last actor who converted the PR back to draft, `undefined`
- * when the timeline has no such event (dispatch opened it as draft), `null` when the read
- * failed. Read uncached: a stale "no event" answer would flip a PR a reviewer just stopped.
- */
+/** AISDLC-1385: {@link draftHoldQuery} run with the reconciler's sync runner. */
 export function convertedToDraftOf(
   run: CommandRunner,
   cwd: string,
   pr: number,
 ): string | undefined | null {
-  const r = run(
-    'gh',
-    [
-      'api',
-      '--paginate',
-      `repos/{owner}/{repo}/issues/${pr}/timeline`,
-      '--jq',
-      `.[] | select(.event == "convert_to_draft") | "${CONVERT_TO_DRAFT_PREFIX}" + (.actor.login // "unknown")`,
-    ],
-    { cwd },
-  );
-  if (r.status !== 0) return null;
-  const actors = r.stdout
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith(CONVERT_TO_DRAFT_PREFIX))
-    .map((l) => l.slice(CONVERT_TO_DRAFT_PREFIX.length) || 'unknown');
-  return actors.at(-1);
+  const query = draftHoldQuery(pr);
+  const r = run('gh', query.args, { cwd });
+  return query.read(r.status, r.stdout);
 }
 
 /** List open PRs and their checks. Returns undefined when GitHub cannot be read. */
