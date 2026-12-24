@@ -528,6 +528,7 @@ class Machine {
         state.resumeReview = decision;
       }
       if (decision.branch === 'unchanged' || decision.branch === 'top-up') {
+        if (init.resume) state.unreadResume = init.resume;
         const head = await ctx.runner('git', ['rev-parse', 'HEAD'], {
           cwd: init.worktreePath,
           allowFailure: true,
@@ -801,7 +802,9 @@ class Machine {
         iteration: state.iteration,
         reviewerFeedback: formatFeedback(verdict.verdicts),
         sourceKind: 'backlog',
+        ...state.unreadResume,
       });
+      delete state.unreadResume;
       const file = writeRunFile(ctx, `developer-prompt-${state.iteration}.md`, built.prompt);
       return this.spawnDeveloper(
         state,

@@ -38,6 +38,14 @@ export interface InitSuccess {
   resumed?: boolean;
   /** AISDLC-1053: the manifest orders a developer round despite an unchanged patch id. */
   developerRound?: boolean;
+  /** AISDLC-1715: the manifest's resume feedback, for a developer spawned later in the round. */
+  resume?: ResumePromptOptions;
+}
+
+/** The resume fields of the developer prompt. */
+export interface ResumePromptOptions {
+  resumeFeedback: string;
+  resumePrNumber?: number;
 }
 
 export interface InitFailure {
@@ -168,6 +176,17 @@ export async function initTask(
   const inflightManifest = readInflightManifest(join(workDir, '.ai-sdlc', 'dispatch'), taskId);
   const manifestResume = inflightManifest?.resume;
   const developerRound = resume && manifestResume?.developerRound === true;
+  // AISDLC-1715: every developer of a resumed task reads the feedback, not only an ordered round.
+  // The push-only instruction is for the executor, so a developer never sees it.
+  const resumePrompt: ResumePromptOptions | undefined =
+    resume && manifestResume
+      ? {
+          resumeFeedback: formatResumeFeedback({ ...manifestResume, resumeMode: undefined }),
+          ...(manifestResume.prNumber !== undefined
+            ? { resumePrNumber: manifestResume.prNumber }
+            : {}),
+        }
+      : undefined;
 
   let built: Awaited<ReturnType<typeof buildDeveloperPrompt>>;
   let promptFile: string;
@@ -180,14 +199,7 @@ export async function initTask(
       worktreePath: branch.worktreePath,
       iteration: 1,
       sourceKind: 'backlog',
-      ...(developerRound && manifestResume
-        ? {
-            resumeFeedback: formatResumeFeedback(manifestResume),
-            ...(manifestResume.prNumber !== undefined
-              ? { resumePrNumber: manifestResume.prNumber }
-              : {}),
-          }
-        : {}),
+      ...resumePrompt,
       ...(!resume && inflightManifest?.note ? { plannerNote: inflightManifest.note } : {}),
     });
     promptFile = writeRunFile(ctx, 'developer-prompt-1.md', built.prompt);
@@ -204,6 +216,7 @@ export async function initTask(
     promptFile,
     ...(resume ? { resumed: true } : {}),
     ...(developerRound ? { developerRound: true } : {}),
+    ...(resumePrompt ? { resume: resumePrompt } : {}),
     ...(built.model && built.modelArm !== 'default' ? { model: built.model } : {}),
   };
 }

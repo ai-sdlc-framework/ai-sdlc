@@ -2255,6 +2255,16 @@ describe('reenter --developer-round resumePath (AISDLC-1053)', () => {
     expect(r.resumePath).toBe('full');
   });
 
+  it('names the path and who reads a note (AISDLC-1715)', async () => {
+    const r = await run(['--executor-round', '--note', 'fix the hole']);
+    expect(r).toMatchObject({ resumePath: 'developer-round', noteReaches: 'developer' });
+  });
+
+  it('says a push-only note reaches only the executor (AISDLC-1715)', async () => {
+    const r = await run(['--push-only', '--note', 'ship it']);
+    expect(r).toMatchObject({ resumePath: 'push-only', noteReaches: 'executor-only' });
+  });
+
   it('wires --decision into the guard release (unknown record is refused)', async () => {
     await run([]);
     const { exit } = await captureStdout(() =>

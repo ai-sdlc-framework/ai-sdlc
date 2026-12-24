@@ -745,3 +745,27 @@ describe('AISDLC-1595: a conflict under a live executor claim is handed over in-
     expect(calls.some((c) => c.args.includes('update-branch'))).toBe(false);
   });
 });
+
+describe('AISDLC-1715: a sender note is carried out by a developer', () => {
+  it('a note orders a developer round with no round flag and on a BEHIND PR', () => {
+    failTask();
+    const r = reenter({ target: '7', note: 'open finding' }, deps(gh({ merge: 'BEHIND' })));
+    expect(r.kind === 'manifest' && r.resume.developerRound).toBe(true);
+    expect(calls.some((c) => c.args.includes('update-branch'))).toBe(false);
+  });
+
+  it('push-only with a note orders no developer round', () => {
+    failTask();
+    const r = reenter({ target: '7', note: 'ship it', pushOnly: true }, deps(gh()));
+    expect(r.kind === 'manifest' && r.resume.resumeMode).toBe('push-only');
+    expect(r.kind === 'manifest' && r.resume.developerRound).toBeUndefined();
+  });
+
+  it('refuses a note for a conflicted PR under a live claim instead of dropping it', () => {
+    writeManifest(board, manifest());
+    claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' });
+    expect(() =>
+      reenter({ target: '7', note: 'open finding' }, deps(gh({ merge: 'DIRTY', checks: [] }))),
+    ).toThrow(/inflight/);
+  });
+});

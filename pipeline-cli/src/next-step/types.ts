@@ -159,6 +159,8 @@ export interface NextStepState {
   resumeReview?: ResumeReviewDecision;
   /** AISDLC-1053: a `reenter --developer-round` developer round is pending; consumed once it runs. */
   developerRoundPending?: boolean;
+  /** AISDLC-1715: resume feedback no developer has read yet (the resume ran none). */
+  unreadResume?: { resumeFeedback: string; resumePrNumber?: number };
   /** AISDLC-1219: when the current developer round was handed out (ISO), for the round budget. */
   developerSpawnedAt?: string;
   review: ReviewRoundState | null;

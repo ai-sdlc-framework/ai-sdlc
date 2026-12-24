@@ -1772,21 +1772,33 @@ export async function runDispatchCli(
         process.stderr.write(`${run.message}\n`);
         return run.code;
       }
-      const { result, developerRound, workDir } = run;
-      // AISDLC-1053: say which path the next resume takes, so dispatch sees whether the note
-      // reaches a developer.
-      const resumePath =
-        result.kind === 'manifest' || result.kind === 'task-note'
-          ? developerRound
-            ? 'developer-round'
-            : await predictResumePath(workDir, result.taskId)
-          : undefined;
+      const { result, developerRound, senderNote, workDir } = run;
+      // AISDLC-1053, AISDLC-1715: name the path the round takes, and who gets the note.
+      let resumePath: string | undefined;
+      if (result.kind === 'manifest' || result.kind === 'task-note') {
+        if (result.resume?.resumeMode === 'push-only') resumePath = 'push-only';
+        else if (result.resume?.developerRound) resumePath = 'developer-round';
+        else if (result.kind === 'task-note' && result.fresh) resumePath = 'fresh';
+        else resumePath = await predictResumePath(workDir, result.taskId);
+      }
       if (developerRound && result.kind === 'machine') {
         process.stderr.write(
           'cli-dispatch reenter: --developer-round ignored; the PR was routed to the machine, not a manifest\n',
         );
       }
-      out({ ok: true, ...result, ...(resumePath ? { resumePath } : {}) });
+      const noteReaches =
+        senderNote && resumePath
+          ? resumePath === 'push-only'
+            ? 'executor-only'
+            : 'developer'
+          : undefined;
+      // These come first: the dispatch host relays the start of this line only.
+      out({
+        ok: true,
+        ...(resumePath ? { resumePath } : {}),
+        ...(noteReaches ? { noteReaches } : {}),
+        ...result,
+      });
       return 0;
     }
 

@@ -19,6 +19,10 @@ vi.mock('../steps/05-build-dev-prompt.js', async (orig) => {
   return { ...m, buildDeveloperPrompt: vi.fn(m.buildDeveloperPrompt) };
 });
 import { initTask, statusOf, writeRunFile } from './init.js';
+import { claimNext, ensureBoardDirs, writeManifest } from '../dispatch/board.js';
+import { completeTask } from '../dispatch/complete.js';
+import { reenter } from '../hierarchy/reenter.js';
+import type { CommandRunner } from '../hierarchy/types.js';
 import { makeTask } from '../__test-helpers/next-step-fixtures.js';
 
 const execFileP = promisify(execFile);
@@ -366,6 +370,77 @@ describe('resume branch sources (AISDLC-762.2)', () => {
     if (!res.ok) return;
     expect(readFileSync(res.promptFile, 'utf-8')).toContain('raise the next-step timeout');
   });
+
+  it('gives the developer the resume feedback without the developer-round flag (AISDLC-1715)', async () => {
+    pushShortBranch('ai-sdlc/aisdlc-900');
+    writeInflight({ note: 'close the open hole', prNumber: 5, resumeMode: 'push-only' });
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const prompt = readFileSync(res.promptFile, 'utf-8');
+    expect(prompt).toContain('close the open hole');
+    expect(prompt).not.toContain('RESUME MODE');
+    expect(res.developerRound).toBeUndefined();
+    expect(res.resume?.resumePrNumber).toBe(5);
+  });
+
+  it.each([
+    ['--executor-round', { executorRound: true }],
+    ['no round flag', {}],
+  ])(
+    'a reenter note with %s reaches the first developer prompt (AISDLC-1715)',
+    async (_n, extra) => {
+      pushShortBranch('ai-sdlc/aisdlc-900');
+      const board = join(h.root, '.ai-sdlc', 'dispatch');
+      ensureBoardDirs(board);
+      writeManifest(board, {
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-900',
+        branch: 'ai-sdlc/aisdlc-900',
+        worktree: '.worktrees/aisdlc-900',
+        baseSha: 'a'.repeat(40),
+        workerKind: 'any',
+        dispatchedAt: '2026-10-11T00:00:00.000Z',
+        dispatchedBy: 'dispatch',
+        spec: { taskFile: 'backlog/tasks/x.md', verifyCommands: [] },
+      });
+      claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-a' });
+      completeTask(board, {
+        taskId: 'AISDLC-900',
+        outcome: 'failed',
+        workerId: 'exec-a',
+        prNumber: 7,
+      });
+      const gh: CommandRunner = (file, args) => ({
+        status: 0,
+        stderr: '',
+        stdout:
+          file === 'gh' && args[1] === 'view'
+            ? JSON.stringify({
+                number: 7,
+                title: 'feat: demo (AISDLC-900)',
+                state: 'OPEN',
+                headRefName: 'ai-sdlc/aisdlc-900',
+                headRefOid: 'a'.repeat(40),
+                mergeStateStatus: 'BEHIND',
+                statusCheckRollup: [],
+              })
+            : '',
+      });
+      const sent = reenter(
+        { target: '7', note: 'fix the token leak in the handler', ...extra },
+        { boardDir: board, run: gh, cwd: h.root, reenteredBy: 'dispatch' },
+      );
+      expect(sent.kind).toBe('manifest');
+      claimNext(board, 'in-session-agent', undefined, { workerId: 'exec-b' });
+
+      const res = await initTask(h.ctx, 'AISDLC-900');
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.developerRound).toBe(true);
+      expect(readFileSync(res.promptFile, 'utf-8')).toContain('fix the token leak in the handler');
+    },
+  );
 
   it('prefers the PR head ref recorded in the manifest over manifest.branch', async () => {
     pushShortBranch('feat/recorded');

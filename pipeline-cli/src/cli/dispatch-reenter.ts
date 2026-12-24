@@ -67,7 +67,15 @@ function resolveBoardDir(flags: Record<string, string>): string {
 /** Outcome of {@link runReenter}: the result, or the exit code and the refusal line. */
 export type ReenterRun =
   | { ok: false; code: number; message: string }
-  | { ok: true; result: ReenterResult; developerRound: boolean; workDir: string };
+  | {
+      ok: true;
+      result: ReenterResult;
+      /** `--developer-round` was passed. */
+      developerRound: boolean;
+      /** The sender passed a note (`--note` or `--note-file`). */
+      senderNote: boolean;
+      workDir: string;
+    };
 
 /**
  * AISDLC-1488: how a session that may not run `reenter` asks the dispatch session for it. The dispatch hooks
@@ -194,7 +202,7 @@ export function runReenter(
         resolveTaskFile: (id) => findTaskFileRelative(id, workDir),
       },
     );
-    return { ok: true, result, developerRound, workDir };
+    return { ok: true, result, developerRound, senderNote: Boolean(note?.trim()), workDir };
   } catch (err) {
     return fail(1, `cli-dispatch reenter: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
