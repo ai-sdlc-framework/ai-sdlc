@@ -44,7 +44,7 @@ RFC-0036 OQ-4, and respects an explicit `--rfc-dir` flag override.
 ## Usage
 
 ```bash
-node "$PIPELINE_CLI_BIN/cli-rfc.mjs" init <slug> [--title <title>] [--author <name>] [--rfc-dir <path>] [--force] [--template <path>] [--format <text|json>]
+/ai-sdlc rfc-init <slug> [--title <title>] [--author <name>] [--rfc-dir <path>] [--force] [--template <path>] [--format <text|json>]
 ```
 
 `$ARGUMENTS` is the slug + any flags. Slug rules: lowercase

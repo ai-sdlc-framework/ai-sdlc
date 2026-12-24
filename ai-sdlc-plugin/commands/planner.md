@@ -52,6 +52,8 @@ Fix and rule tasks open their Fix with `**Five-step review (requirements first).
 
 ## Step 1 — Resolve the CLI
 
+Variables are lost between Bash calls. This saves them; later blocks start with `. .ai-sdlc/dispatch/cli-env.sh`.
+
 ```bash
 # >>> plugin-root preamble
 unset PLUGIN_SCRIPTS_DIR
@@ -60,18 +62,13 @@ for _c in "${CLAUDE_PLUGIN_DIR:-}" "${CLAUDE_PLUGIN_ROOT}" "$(pwd)/ai-sdlc-plugi
 done
 [ -n "${PLUGIN_SCRIPTS_DIR:-}" ] || { echo "ERROR: plugin not found: set CLAUDE_PLUGIN_DIR or CLAUDE_PLUGIN_ROOT, or install it (see ~/.claude/plugins/installed_plugins.json)" >&2; exit 1; }
 # <<< plugin-root preamble
-if [ -z "${PIPELINE_CLI_BIN:-}" ]; then
-  PIPELINE_CLI_BIN=$(bash "$PLUGIN_SCRIPTS_DIR/resolve-pipeline-cli.sh") || {
-    echo "ERROR: cannot resolve @ai-sdlc/pipeline-cli" >&2
-    exit 1
-  }
-fi
-BOARD_DIR="${AI_SDLC_DISPATCH_BOARD_DIR:-$(pwd)/.ai-sdlc/dispatch}"
+bash "$PLUGIN_SCRIPTS_DIR/write-cli-env.sh" || exit 1
 ```
 
 ## Step 2 — Orient
 
 ```bash
+. .ai-sdlc/dispatch/cli-env.sh || exit 1
 node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" check-repo --board-dir "$BOARD_DIR" || {
   echo "Stop: the working directory is not this session's project repository."
   exit 1
@@ -86,10 +83,10 @@ unhealthy parts, PRs needing action, open design decisions, digest status, brief
 
 ## Step 3 — Hand-off flow
 
-1. Draft: `node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --tasks <id,...>` or `brief --rfc RFC-NNNN`
+1. Draft: `. .ai-sdlc/dispatch/cli-env.sh && node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --tasks <id,...>` or `brief --rfc RFC-NNNN`
    (writes `.ai-sdlc/dispatch/briefs/<slug>.md`; `--force` to overwrite).
 2. Edit the brief with the operator; the `dispatchBrief` YAML block is what dispatch reads.
-3. When confirmed: `node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --rfc RFC-NNNN --notify`.
+3. When confirmed: `. .ai-sdlc/dispatch/cli-env.sh && node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --rfc RFC-NNNN --notify`.
 
 **Re-entering a PR.** `SendMessage` the dispatch session one line: `reenter <pr|task-id> [--executor-round|--developer-round] [--decision DEC-NNNN] [--note-file <absolute path>]`; any other wording is not run.
 
@@ -97,5 +94,5 @@ Messages never carry assignments. Summarize in a few lines; wait for direction.
 
 ## Context and handoff
 
-After each state change run `node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff write --role planner --board-dir "$BOARD_DIR"`.
+After each state change run `. .ai-sdlc/dispatch/cli-env.sh && node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff write --role planner --board-dir "$BOARD_DIR"`.
 After any clear (restart: `/ai-sdlc:planner`) run `handoff read --role planner` first. Filing, rotation and handoff routine: `docs/operations/cli-hierarchy.md` ("Planner session reference").

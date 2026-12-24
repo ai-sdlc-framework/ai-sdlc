@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1714
 title: 'Command prompts work when each shell block runs in a fresh shell: the CLI path is resolved where it is used'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
