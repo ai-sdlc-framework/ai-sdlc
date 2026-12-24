@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { webkit, type Browser, type BrowserContext, type Page } from 'playwright';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { received } from '../scripts/focus-check-report.mjs';
 import { PROJECT, SESSION, startSandbox } from '../scripts/typing-sandbox.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -126,7 +127,9 @@ async function typed(page: Page): Promise<string> {
   const marker = `marker-${++markers}-end`;
   await page.locator('[data-terminal]').click();
   await page.keyboard.type(`${marker}\n`);
-  await expect.poll(() => sandbox.screen(), { timeout: 15_000 }).toContain(`got:${marker}`);
+  await expect.poll(() => received(sandbox.screen(), marker), { timeout: 15_000 }).toBe(true);
+  // What was typed is visible too, on its own line.
+  expect(sandbox.screen().split('\n')).toContainEqual(marker);
   return marker;
 }
 
@@ -142,8 +145,10 @@ describe('a click then typing reaches the session', () => {
   it('in the pane after the first attach', async () => {
     await button(main, new RegExp(PROJECT)).first().click();
     await view('Sessions');
+    expect(sandbox.attached()).toBe(false);
     await attachButton().click();
     await attached();
+    await expect.poll(() => sandbox.attached()).toBe(true);
     await typed(main);
   });
 

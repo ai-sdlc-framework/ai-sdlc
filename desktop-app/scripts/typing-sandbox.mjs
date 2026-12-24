@@ -8,8 +8,11 @@ import { join } from 'node:path';
 export const SESSION = 'ai-sdlc-executor-aisdlc-1';
 export const PROJECT = 'typing-check';
 
-/** Prints `got:<line>` for each line it reads, so only input that reached it shows that. */
-const ECHO = `stty -echo; while IFS= read -r line; do printf 'got:%s\\n' "$line"; done`;
+/**
+ * Prints `got:<line>` for each line it reads, so only input that reached it shows that. The
+ * terminal's own echo stays on: a person must see what they type.
+ */
+const ECHO = `while IFS= read -r line; do printf 'got:%s\\n' "$line"; done`;
 
 /** Starts the sandbox. `port` 0 picks a free one. */
 export async function startSandbox({ port = 0 } = {}) {
@@ -87,6 +90,9 @@ export async function startSandbox({ port = 0 } = {}) {
     service,
     tmux,
     close,
+    /** Whether a terminal is attached to the session now, on this sandbox's tmux server. */
+    attached: () =>
+      tmux('list-clients', '-t', `=${SESSION}`, '-F', '#{client_pid}').stdout.trim() !== '',
     /** What the session's screen and history hold. */
     screen: () => tmux('capture-pane', '-p', '-J', '-S', '-500', '-t', `=${SESSION}:`).stdout,
   };
