@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1716
 title: 'The ship step does not mark a pull request ready that someone converted back to draft'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:

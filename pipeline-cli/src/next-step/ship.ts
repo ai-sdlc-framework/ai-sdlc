@@ -7,7 +7,8 @@
  *   11    push (hook may sign and ask for one re-push), DRAFT PR (AISDLC-218),
  *         incremental-review marker (AISDLC-142)
  *   12    sibling PRs
- *   13    `gh pr ready` (CI fires once, on the fully signed state)
+ *   13    `gh pr ready` (CI fires once, on the fully signed state), unless someone
+ *         converted the PR back to draft (AISDLC-1716)
  *   15    sentinel cleanup
  *
  * Hard rules honoured here: no force-push of any kind, no merge command, the
@@ -27,7 +28,7 @@ import { isProtectedBranch } from '../hierarchy/lease-policy.js';
 import { leasePushPreflight, type LeasePreflight } from '../hierarchy/lease-preflight.js';
 import { writeVerdictFile } from '../cli/execute.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
-import { decidePrDraft } from '../hierarchy/mark-ready.js';
+import { decidePrDraft, draftHeldMessage, draftHoldQuery } from '../hierarchy/mark-ready.js';
 import { detectDraftPrForBranch } from '../steps/03-setup-worktree.js';
 import { tryResolveFile } from '../steps/11-late-rebase.js';
 import { findTaskFile } from '../steps/01-validate.js';
@@ -737,17 +738,7 @@ async function shipInner(
   }
 
   // Step 13 — flip draft to ready (CI fires exactly once). Non-fatal.
-  if (!needsHuman && prNumber !== null) {
-    const ready = await runner('gh', ['pr', 'ready', String(prNumber)], {
-      cwd: ctx.workDir,
-      allowFailure: true,
-    });
-    if (ready.code !== 0) {
-      notes.push(
-        `gh pr ready failed (flip it manually): ${(ready.stderr || ready.stdout).trim() || 'unknown error'}`,
-      );
-    }
-  }
+  if (!needsHuman && prNumber !== null) await flipReady(ctx, prNumber, notes);
   await updateSessionState(ctx, state.taskIdLower, 'done');
 
   return {
@@ -763,6 +754,33 @@ async function shipInner(
     reviews: reviewsSummary(state),
     ...(notes.length > 0 ? { notes: notes.join('; ') } : {}),
   };
+}
+
+/**
+ * Step 13. A conversion to draft is a person's stop, so it is never undone (AISDLC-1716); an
+ * unreadable timeline also leaves the draft, and the reconciler decides on a later pass.
+ */
+async function flipReady(ctx: NextStepContext, prNumber: number, notes: string[]): Promise<void> {
+  const opts = { cwd: ctx.workDir, allowFailure: true };
+  const query = draftHoldQuery(prNumber);
+  const timeline = await ctx.runner('gh', query.args, opts);
+  const heldBy = query.read(timeline.code, timeline.stdout);
+  if (heldBy === null) {
+    notes.push(
+      `PR #${prNumber} not flipped ready: its draft timeline could not be read; the reconciler decides on a later pass`,
+    );
+    return;
+  }
+  if (heldBy !== undefined) {
+    notes.push(`PR #${prNumber} stays a draft, ${draftHeldMessage(heldBy, prNumber)}`);
+    return;
+  }
+  const ready = await ctx.runner('gh', ['pr', 'ready', String(prNumber)], opts);
+  if (ready.code !== 0) {
+    notes.push(
+      `gh pr ready failed (flip it manually): ${(ready.stderr || ready.stdout).trim() || 'unknown error'}`,
+    );
+  }
 }
 
 /**

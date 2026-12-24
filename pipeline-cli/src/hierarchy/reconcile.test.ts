@@ -2182,7 +2182,7 @@ describe('a PR converted back to draft is not flipped ready (AISDLC-1385)', () =
     expect(notify.mock.calls[0]![0]).toContain('converted to draft by planner-bot');
     expect(readLanding(board, 205)).toMatchObject({
       action: 'route-to-planner',
-      failingLine: 'converted to draft by planner-bot: not flipped ready',
+      failingLine: expect.stringContaining('cli-hierarchy pr-hold 205 --reason'),
     });
   });
 
@@ -2250,6 +2250,9 @@ describe('a PR converted back to draft is not flipped ready (AISDLC-1385)', () =
     expect(convertedToDraftOf(r(0, 'convert_to_draft:a\nconvert_to_draft:b\n'), '/', 1)).toBe('b');
     expect(convertedToDraftOf(r(0, 'convert_to_draft:\n'), '/', 1)).toBe('unknown');
     expect(convertedToDraftOf(r(0, 'me\n'), '/', 1)).toBeUndefined();
+    expect(
+      convertedToDraftOf(r(0, 'convert_to_draft:a\nready_for_review:b\n'), '/', 1),
+    ).toBeUndefined();
     expect(convertedToDraftOf(r(1, ''), '/', 1)).toBeNull();
   });
 });
