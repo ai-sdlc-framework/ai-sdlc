@@ -1,0 +1,531 @@
+{
+  "schemaVersion": 1,
+  "ref": "pull-request-target-policy",
+  "draftSha256": "2e940402ad2d7bebf8e5e7a777ae3a666929768e97257fdeed4bc54f3fd2cbf1",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-24T18:19:35Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "GitHub blocks pull_request_target by default in affected public repositories unless an event policy allows it, from 2 December 2026",
+      "status": "checked",
+      "source": {
+        "url": "https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "GitHub Actions will block pull_request_target workflows by default in affected public repositories unless an applicable GitHub Actions event policy explicitly allows them."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "pull_request_target runs with the base repository's token and secrets, also for fork pull requests",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "Workflows triggered by pull_request_target run with elevated trust: the job receives the base repository's GITHUB_TOKEN and access to repository and organization secrets."
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The repository is public",
+      "status": "checked",
+      "source": {
+        "command": "gh repo view ai-sdlc-framework/ai-sdlc --json visibility",
+        "output": "{\"visibility\":\"PUBLIC\"}",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The latest runs of both workflows, on 24 December 2026, ended in startup_failure",
+      "status": "checked",
+      "source": {
+        "command": "gh run list --workflow <untrusted-pr-gate.yml|auto-enable-auto-merge.yml> --limit 15 --json conclusion,createdAt,event",
+        "output": "All 15 latest runs of each: conclusion startup_failure, event pull_request_target; newest 2026-12-24T18:05Z",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Neither workflow has had a successful run since the failures began: the last non-failing run is 2026-12-02T01:56Z, the first startup_failure after it 2026-12-03T19:03Z",
+      "status": "checked",
+      "source": {
+        "command": "gh api 'repos/ai-sdlc-framework/ai-sdlc/actions/workflows/<file>/runs?created=2026-12-02T00:00:00Z..2026-12-03T23:59:59Z' ; gh api '.../runs?status=success&created=>=2026-12-03'",
+        "output": "5 runs on 12-02 (success/skipped/cancelled, last 01:56:00Z), 19 on 12-03 from 19:03:40Z all startup_failure; success/skipped/failure/cancelled counts since 12-03: 0",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The repository has no Actions policy (repository level)",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/policies",
+        "output": "{\"total_count\":0,\"policies\":[]}",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "untrusted-pr-gate.yml is triggered by pull_request_target",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 64,
+        "quote": "  pull_request_target:"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "pull_request_target is the only trigger of untrusted-pr-gate.yml, so none of its jobs has another trigger",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 63,66p .github/workflows/untrusted-pr-gate.yml",
+        "output": "on: / pull_request_target: / types: [opened, synchronize, reopened, ready_for_review] / branches: [main] (no other key under on:)",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "All seven jobs skip pull requests whose head repository is this repository",
+      "status": "checked",
+      "source": {
+        "command": "grep -n 'head.repo.full_name != github.repository' .github/workflows/untrusted-pr-gate.yml",
+        "output": "One job-level if condition in each of classify-and-gate, sandbox-and-review, clean-room-sign, gate-failure-watchdog, flag-off-status, trusted-author-status, governance-boundary",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The gate is switched on: AI_SDLC_UNTRUSTED_PR_GATE is 1",
+      "status": "checked",
+      "source": {
+        "command": "gh variable list | grep UNTRUSTED",
+        "output": "AI_SDLC_UNTRUSTED_PR_GATE 1 2026-11-14T22:54:28Z",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Both workflow files are in state active",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/{owner}/{repo}/actions/workflows",
+        "output": "untrusted-pr-gate.yml active; auto-enable-auto-merge.yml active; ai-sdlc-review.yml disabled_manually",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Exactly one fork pull request was created since 2 December: #3645, on 15 December, still open",
+      "status": "checked",
+      "source": {
+        "command": "gh pr list --state all --search 'created:>=2026-12-02' --limit 1000 --json number,isCrossRepository,state,createdAt --jq '[.[]|select(.isCrossRepository)]'",
+        "output": "[{\"createdAt\":\"2026-12-15T04:11:38Z\",\"isCrossRepository\":true,\"number\":3645,\"state\":\"OPEN\"}]",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "More than 600 pull requests merged after the failures began",
+      "status": "checked",
+      "source": {
+        "command": "gh api -X GET search/issues -f q='repo:ai-sdlc-framework/ai-sdlc is:pr is:merged merged:>2026-12-03T19:04:00Z' --jq .total_count",
+        "output": "668",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "cli-merge-if-eligible --arm arms auto-merge",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/merge-if-eligible.ts",
+        "line": 127,
+        "quote": "--arm    # arm auto-merge iff trusted (same policy gate)"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "merge-without-queue.md records that auto-enable-auto-merge.yml does not call the merge gate",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/merge-without-queue.md",
+        "line": 130,
+        "quote": "Known gap: `auto-enable-auto-merge.yml` arms a `mergeAuthors` PR with `gh pr merge --auto` and does not call the merge gate"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The policy API accepts a restrict_action_events rule with allowed_events, and a workflow_path condition",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/rest/actions/policies",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "restrict_action_events"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The workflow_path condition takes include and exclude arrays of file paths or globs",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/rest/actions/policies",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "Array of workflow file paths or glob patterns to include."
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "A policy can be scoped to specific workflow files",
+      "status": "checked",
+      "source": {
+        "url": "https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "You can scope the policy to specific workflow files."
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "GitHub says to allow the event only after confirming the workflow will not execute untrusted pull request code with secrets or a privileged token",
+      "status": "checked",
+      "source": {
+        "url": "https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "Only allow the event after confirming your workflow won't execute untrusted pull request code with access to secrets or a privileged token."
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The default block does not replace an applicable event policy already configured",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "does not replace an applicable event policy that you have already configured"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "ai-sdlc-review.yml also declares pull_request_target",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-review.yml",
+        "line": 67,
+        "quote": "  pull_request_target:"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "A pull_request run from a fork gets a read-only GITHUB_TOKEN",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "GitHub restricts these events to a read-only GITHUB_TOKEN"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "The workflow posts commit statuses on fork pull requests",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 324,
+        "quote": "context: 'ai-sdlc/untrusted-pr-gate',"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "No job checks out the fork head into a working tree on the runner; the fork head is fetched as git objects only",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 30,
+        "quote": "The fork PR head is NEVER checked out (AISDLC-704.6)"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "Every actions/checkout step in untrusted-pr-gate.yml has no ref or repository input, so it checks out the base",
+      "status": "checked",
+      "source": {
+        "command": "grep -nE '^ +(ref|repository):|gh pr checkout|git .*checkout ' .github/workflows/untrusted-pr-gate.yml",
+        "output": "Only two matches, lines 113 and 364, both step names reading (no checkout ...); no ref or repository input and no checkout command",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "The sandbox job does run the pull request's code: it applies the diff and runs the head test suite inside a container",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 1177,
+        "quote": "Runs the head (PR) test suite with coverage"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "That job waits for a maintainer's approval through the ucvg-review environment",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 344,
+        "quote": "environment: ucvg-review"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "The ucvg-review environment has a required-reviewers rule",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/environments/ucvg-review",
+        "output": "{\"rules\":[{\"type\":\"required_reviewers\",\"n\":1,\"types\":[\"User\"]}],\"can_admins_bypass\":true}",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "Repository tests and the gate registry load or list auto-enable-auto-merge.yml",
+      "status": "checked",
+      "source": {
+        "command": "grep -n auto-enable .github/workflows/__tests__/*.mjs scripts/check-gate-registry.test.mjs .ai-sdlc/gates.yaml",
+        "output": "auto-enable-author.test.mjs, load-discipline.test.mjs, fork-pr-safety.test.mjs, no-new-pr-gate.test.mjs, check-gate-registry.test.mjs, gates.yaml",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "GitHub's how-to says policies can be scoped to workflow paths",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "You can scope policies to specific workflow paths or required workflows."
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "untrusted-pr-gate.yml exists",
+      "status": "checked",
+      "what": "workflow to allow",
+      "exists": {
+        "path": ".github/workflows/untrusted-pr-gate.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "auto-enable-auto-merge.yml exists",
+      "status": "checked",
+      "what": "workflow to retire",
+      "exists": {
+        "path": ".github/workflows/auto-enable-auto-merge.yml"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "cli-merge-if-eligible exists",
+      "status": "checked",
+      "what": "replacement arming path",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-merge-if-eligible.mjs"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "A policy scoped to one workflow file leaves all other workflows unaffected",
+      "status": "checked",
+      "restsOn": ["f16", "f17", "f18", "f30"],
+      "falsifiedBy": "A workflow that starts today fails to start after the policy is created"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "The startup_failure runs are caused by GitHub's default block (the run page only says a workflow file issue is likely)",
+      "status": "checked",
+      "restsOn": ["f1", "f4", "f5", "f6"],
+      "falsifiedBy": "The runs still end in startup_failure after a matching policy is active"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A policy whose path matches no workflow file leaves the block in place, visible as a continued startup_failure",
+      "status": "checked",
+      "restsOn": ["f1", "f16", "f17"],
+      "falsifiedBy": "A pull request run of untrusted-pr-gate.yml starts although the configured path matches no file"
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "The container that runs the outside tests is started with no network",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 2271,
+        "quote": "'--network=none',"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "The sandbox job is the second job of the workflow and runs under environment ucvg-review",
+      "status": "checked",
+      "source": {
+        "command": "grep -nE '^  (classify-and-gate|sandbox-and-review|clean-room-sign):|environment:' .github/workflows/untrusted-pr-gate.yml",
+        "output": "classify-and-gate is the first job, sandbox-and-review the second; only environment: line is ucvg-review in sandbox-and-review",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "The API key secret is set on the host step's environment only",
+      "status": "checked",
+      "source": {
+        "command": "grep -n 'secrets\\.' .github/workflows/untrusted-pr-gate.yml",
+        "output": "Two lines, both in the Stage 2 step env: 485 ANTHROPIC_API_KEY, 496 an integration flag derived from whether the key is set",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f34",
+      "kind": "fact",
+      "claim": "The key is given to the step, not to the container",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 482,
+        "quote": "ANTHROPIC_API_KEY is passed to THIS step (not the container)"
+      }
+    },
+    {
+      "id": "f35",
+      "kind": "fact",
+      "claim": "docker run forwards only the diff and fixture variables into the container",
+      "status": "checked",
+      "source": {
+        "command": "grep -n -A1 \"'-e',\" pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "output": "SANDBOX_PR_DIFF_B64 and SANDBOX_FIXTURE_B64 only",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f36",
+      "kind": "fact",
+      "claim": "The networked dependency-fetch container sees the base tree only, with no pull request diff and no secret",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 2155,
+        "quote": "base tree: no PR diff, no fixture, no proxy host entry, no secret."
+      }
+    },
+    {
+      "id": "f37",
+      "kind": "fact",
+      "claim": "A change that weakens a governance or trust-chain control is class (b)",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 18,
+        "quote": "| (b) timeboxed"
+      }
+    },
+    {
+      "id": "f38",
+      "kind": "fact",
+      "claim": "ai-sdlc-review.yml is disabled by hand",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/{owner}/{repo}/actions/workflows/ai-sdlc-review.yml --jq .state",
+        "output": "disabled_manually",
+        "ranAt": "2026-12-24T18:19:35Z"
+      }
+    },
+    {
+      "id": "f39",
+      "kind": "fact",
+      "claim": "A workflow_run workflow can itself hold secrets",
+      "status": "checked",
+      "source": {
+        "url": "https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target",
+        "readAt": "2026-12-24T18:19:35Z",
+        "quote": "Any event that runs with secrets can introduce a pwn request if it checks out or downloads and executes untrusted code."
+      }
+    },
+    {
+      "id": "f40",
+      "kind": "fact",
+      "claim": "The repository already uses a workflow_run workflow",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/verdict-writer.yml",
+        "line": 29,
+        "quote": "github.event.workflow_run.event == 'pull_request_target' &&"
+      }
+    },
+    {
+      "id": "f41",
+      "kind": "fact",
+      "claim": "untrusted-pr-gate.yml runs for pull requests targeting main",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 66,
+        "quote": "    branches: [main]"
+      }
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "A pull_request plus workflow_run rebuild is new work on a security control whose second workflow would need the same write permission, and GitHub does not block it by default",
+      "status": "checked",
+      "restsOn": ["f2", "f22", "f39", "f40", "f23"],
+      "falsifiedBy": "A design that posts the status without a write-permission workflow, or GitHub blocking workflow_run by default"
+    },
+    {
+      "id": "a5",
+      "kind": "assumption",
+      "claim": "The repository's security settings are the operator's to decide",
+      "status": "checked",
+      "restsOn": ["f6", "f37"],
+      "falsifiedBy": "A recorded delegation of repository Actions policy changes to an agent role"
+    }
+  ],
+  "draft": "GitHub has blocked two of our workflows from starting since the start of December 2026. Which of them do we switch back on, and how?\n\n1. Requirement. `pull_request_target` is a GitHub event that runs a workflow with our repository's own permissions, even for a pull request from a stranger's copy of the repository (a fork). Since 2 December 2026 GitHub blocks it by default in affected public repositories unless a policy allows it. The safety check for outside contributors needs this event. Automatic arming of merges no longer needs it.\n\n2. Problem. Should we allow the event again, and for which workflow files? The trade-off is a working safety check for outside pull requests against reopening a trigger that GitHub now considers risky by default.\n\n3. Evidence.\n(1) GitHub's changelog says it \"will block `pull_request_target` workflows by default in affected public repositories unless an applicable GitHub Actions event policy explicitly allows them\" (https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/).\n(2) The latest runs of `untrusted-pr-gate.yml` and `auto-enable-auto-merge.yml`, on 24 December 2026, all ended in `startup_failure`. The repository has no Actions policy.\n(3) `untrusted-pr-gate.yml` is triggered only by `pull_request_target`. Its jobs skip pull requests from our own repository. It is switched on: the variable `AI_SDLC_UNTRUSTED_PR_GATE` is 1.\n(4) One fork pull request was opened since the block and is still open: #3645, from 15 December 2026.\n(5) More than 600 pull requests merged after 2 December 2026 while `auto-enable-auto-merge.yml` could not start, so merging does not depend on it. `cli-merge-if-eligible --arm` arms merges.\n(6) docs/operations/merge-without-queue.md records a known gap: `auto-enable-auto-merge.yml` \"does not call the merge gate\".\n(7) GitHub's policy interface accepts a rule of type `restrict_action_events` with `allowed_events`, and a `workflow_path` condition with `include` and `exclude` (https://docs.github.com/en/rest/actions/policies).\n(8) `ai-sdlc-review.yml` also declares the event, but it is already disabled by hand and stays disabled under every option.\n(9) No step of `untrusted-pr-gate.yml` checks out the outside code on the runner. Its second job, `sandbox-and-review`, does apply the outside change and run its tests, in a container without network access. That job uses the `ucvg-review` environment, which requires a named reviewer to approve each run, and the job's API key goes to the host step, not to the container.\n\n4. Options.\na. Allow the event for `untrusted-pr-gate.yml` only, and retire `auto-enable-auto-merge.yml` in this repository.\nb. Allow it for both workflows.\nc. Allow it for every workflow.\nd. Leave the block, and check outside pull requests by hand.\ne. Rebuild the safety check as an ordinary `pull_request` run followed by a `workflow_run` workflow, which GitHub does not block.\nOption e is rejected: it is new work on a security control, and the second workflow would hold the same permissions. All would be rejected if outside pull requests were no longer accepted at all; the safety check would then go too.\n\n5. Recommendation: a. The strongest case against it: the event is risky, and only one outside pull request came in three weeks. It survives because outside code runs only in the container and only after a person approves that run, and the check exists to judge exactly those pull requests.\nTrace: `.github/workflows/untrusted-pr-gate.yml` (exists), `.github/workflows/auto-enable-auto-merge.yml` (exists), `pipeline-cli/bin/cli-merge-if-eligible.mjs` (exists), GitHub's repository policy endpoint (exists).\nSilent failure: a policy with a path that matches nothing changes nothing. The next pull request to `main` shows it: the run of `untrusted-pr-gate.yml` must not end in `startup_failure`.\n\n6. Domain review. Security. The operator owns this repository's security settings and decides this.\nClass: b, because it loosens a control. The operator answers it in person.\n\nWeakest assumption: a policy scoped to one file leaves all other workflows unaffected. GitHub's pages imply this and do not state it. It is falsified if a workflow that starts today fails to start after the policy is created; the policy is then deleted.\n"
+}
