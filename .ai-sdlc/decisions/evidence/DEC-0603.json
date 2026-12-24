@@ -196,7 +196,10 @@
       "kind": "assumption",
       "claim": "Without levels early drafts get every check and produce noise.",
       "status": "checked",
-      "restsOn": ["f-levels", "f-sk"],
+      "restsOn": [
+        "f-levels",
+        "f-sk"
+      ],
       "falsifiedBy": "adopters keeping drafts out of scan scope entirely"
     },
     {
@@ -204,7 +207,10 @@
       "kind": "assumption",
       "claim": "Stricter-wins only tightens: a record can raise but not lower its path level, so marking a sketch needs a config edit.",
       "status": "checked",
-      "restsOn": ["f-rec", "f-tools"],
+      "restsOn": [
+        "f-rec",
+        "f-tools"
+      ],
       "falsifiedBy": "records needing to lower strictness for shared folders"
     },
     {
@@ -212,7 +218,10 @@
       "kind": "assumption",
       "claim": "Production can be defined (proposed) as any path configured full, which is also the default.",
       "status": "checked",
-      "restsOn": ["f-prod", "f-noprod"],
+      "restsOn": [
+        "f-prod",
+        "f-noprod"
+      ],
       "falsifiedBy": "another definition of production appearing"
     },
     {
@@ -220,7 +229,9 @@
       "kind": "assumption",
       "claim": "A path left at structure after launch never has contrast checked; listing paths below full would show it.",
       "status": "checked",
-      "restsOn": ["f-st"],
+      "restsOn": [
+        "f-st"
+      ],
       "falsifiedBy": "fidelity expiring automatically"
     },
     {
@@ -228,7 +239,9 @@
       "kind": "assumption",
       "claim": "Teams keep unfinished work in separate paths.",
       "status": "checked",
-      "restsOn": ["f-rec"],
+      "restsOn": [
+        "f-rec"
+      ],
       "falsifiedBy": "sketches and finished screens sharing folders in the reference implementation"
     },
     {
@@ -236,7 +249,9 @@
       "kind": "assumption",
       "claim": "Unbuilt versioned schema and the rule only tightens, so class a.",
       "status": "checked",
-      "restsOn": ["f-nofield"],
+      "restsOn": [
+        "f-nofield"
+      ],
       "falsifiedBy": "the schema shipping before the decision"
     }
   ],

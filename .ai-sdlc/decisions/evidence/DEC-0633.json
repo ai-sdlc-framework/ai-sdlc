@@ -184,7 +184,10 @@
       "kind": "assumption",
       "claim": "Ranking across layers needs word statistics that a plain read does not have.",
       "status": "checked",
-      "restsOn": ["f12", "f6"],
+      "restsOn": [
+        "f12",
+        "f6"
+      ],
       "falsifiedBy": "A read-everything search ranks as well on the eval set"
     },
     {
@@ -192,7 +195,9 @@
       "kind": "assumption",
       "claim": "A change check on each search costs tens of milliseconds.",
       "status": "checked",
-      "restsOn": ["f12"],
+      "restsOn": [
+        "f12"
+      ],
       "falsifiedBy": "A measured check costs far more"
     },
     {
@@ -200,7 +205,10 @@
       "kind": "assumption",
       "claim": "A refresh fits inside the 4-second limit.",
       "status": "checked",
-      "restsOn": ["f12", "f13"],
+      "restsOn": [
+        "f12",
+        "f13"
+      ],
       "falsifiedBy": "A rebuild over all layers takes longer than 4 seconds"
     },
     {
@@ -208,7 +216,11 @@
       "kind": "assumption",
       "claim": "An empty or stale index looks like no results.",
       "status": "checked",
-      "restsOn": ["f3", "f5", "f11"],
+      "restsOn": [
+        "f3",
+        "f5",
+        "f11"
+      ],
       "falsifiedBy": "A query on an empty index reports an error"
     }
   ],

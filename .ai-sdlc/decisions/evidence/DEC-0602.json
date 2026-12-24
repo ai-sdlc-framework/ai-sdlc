@@ -338,7 +338,10 @@
       "kind": "assumption",
       "claim": "state.db is the likely snapshot store, and how a CI result reaches the scorer is undefined.",
       "status": "checked",
-      "restsOn": ["f-snap", "f-ign"],
+      "restsOn": [
+        "f-snap",
+        "f-ign"
+      ],
       "falsifiedBy": "an RFC or code defining the transport"
     },
     {
@@ -346,7 +349,11 @@
       "kind": "assumption",
       "claim": "Option a would arrive only after about 90 days of violation and cannot name the soul.",
       "status": "checked",
-      "restsOn": ["f-n3", "f-d30", "f-nosoul"],
+      "restsOn": [
+        "f-n3",
+        "f-d30",
+        "f-nosoul"
+      ],
       "falsifiedBy": "non-default window settings or a soul id added to the event"
     },
     {
@@ -354,7 +361,10 @@
       "kind": "assumption",
       "claim": "A scorer finding no snapshot would treat it as no penalty; logging snapshot age would show it.",
       "status": "checked",
-      "restsOn": ["f-snap", "f-ign"],
+      "restsOn": [
+        "f-snap",
+        "f-ign"
+      ],
       "falsifiedBy": "the scorer failing on a missing snapshot"
     },
     {
@@ -362,7 +372,10 @@
       "kind": "assumption",
       "claim": "A large improvement could raise the standard deviation and be flagged; test before enabling alerts.",
       "status": "checked",
-      "restsOn": ["f-std", "f-sus"],
+      "restsOn": [
+        "f-std",
+        "f-sus"
+      ],
       "falsifiedBy": "a test showing an improving series is not flagged"
     },
     {
@@ -370,7 +383,10 @@
       "kind": "assumption",
       "claim": "Product cares about the signal, not the field name.",
       "status": "checked",
-      "restsOn": ["f-field", "f-noconsumer"],
+      "restsOn": [
+        "f-field",
+        "f-noconsumer"
+      ],
       "falsifiedBy": "a Product consumer already reading driftSource.expressionDrift"
     },
     {
@@ -378,7 +394,10 @@
       "kind": "assumption",
       "claim": "It fixes an interface between RFC-0027, RFC-0028 and RFC-0029, so class b.",
       "status": "checked",
-      "restsOn": ["f-field", "f-eval"],
+      "restsOn": [
+        "f-field",
+        "f-eval"
+      ],
       "falsifiedBy": "the choice being internal to one module"
     }
   ],

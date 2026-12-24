@@ -185,7 +185,10 @@
       "kind": "assumption",
       "claim": "Separating tenants on a shared service is team-collaborative or paid server-side, so out of open source scope.",
       "status": "checked",
-      "restsOn": ["f3", "f7"],
+      "restsOn": [
+        "f3",
+        "f7"
+      ],
       "falsifiedBy": "the operator rules tenant separation open source"
     },
     {
@@ -193,7 +196,10 @@
       "kind": "assumption",
       "claim": "A plugin can tie each roster to its tenant without a board field.",
       "status": "checked",
-      "restsOn": ["f9", "f11"],
+      "restsOn": [
+        "f9",
+        "f11"
+      ],
       "falsifiedBy": "a plugin needs tenant data from the board itself"
     },
     {
@@ -201,7 +207,10 @@
       "kind": "assumption",
       "claim": "No open source user needs several people on one board.",
       "status": "checked",
-      "restsOn": ["f4", "f5"],
+      "restsOn": [
+        "f4",
+        "f5"
+      ],
       "falsifiedBy": "an adopter runs one shared build machine for a team"
     },
     {
@@ -209,7 +218,10 @@
       "kind": "assumption",
       "claim": "Nothing in open source would notice two customers sharing one scheduler setting.",
       "status": "checked",
-      "restsOn": ["f11", "f9"],
+      "restsOn": [
+        "f11",
+        "f9"
+      ],
       "falsifiedBy": "an open source check of tenant identity is found"
     }
   ],

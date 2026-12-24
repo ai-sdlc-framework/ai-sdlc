@@ -197,7 +197,12 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Without a decision the first implementer decides by accident; a printed cluster would leak messages and ids.",
-      "restsOn": ["mem", "sig", "payload", "cid"],
+      "restsOn": [
+        "mem",
+        "sig",
+        "payload",
+        "cid"
+      ],
       "falsifiedBy": "A report builder already enforces a field list."
     },
     {
@@ -205,7 +210,10 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Numbers and ids say little and the section loses meaning, but a leaked report cannot be recalled and a theme can be added by hand; auditors get originals from the source system under its access rules.",
-      "restsOn": ["aud", "payload"],
+      "restsOn": [
+        "aud",
+        "payload"
+      ],
       "falsifiedBy": "Auditors require originals inside the report."
     },
     {
@@ -213,7 +221,10 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A new free-text cluster field could be added to output; a test on allowed fields would catch it.",
-      "restsOn": ["summary", "mem"],
+      "restsOn": [
+        "summary",
+        "mem"
+      ],
       "falsifiedBy": "No new fields are ever added."
     },
     {
@@ -221,7 +232,9 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a) for the strict default; allowing customer-level data later is legal, class (c).",
-      "restsOn": ["gdpr"],
+      "restsOn": [
+        "gdpr"
+      ],
       "falsifiedBy": "The planner classes the default itself as a legal matter."
     },
     {
@@ -229,7 +242,10 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Counts and ids identify nobody.",
-      "restsOn": ["clid", "counts"],
+      "restsOn": [
+        "clid",
+        "counts"
+      ],
       "falsifiedBy": "A one-signal cluster lets a reader tell who it is."
     }
   ],

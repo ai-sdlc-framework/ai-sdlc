@@ -185,7 +185,10 @@
       "kind": "assumption",
       "claim": "People run doctor often enough on their own.",
       "status": "checked",
-      "restsOn": ["f-nolast", "f-render"],
+      "restsOn": [
+        "f-nolast",
+        "f-render"
+      ],
       "falsifiedBy": "adopters saying they ran it only at setup"
     },
     {
@@ -193,7 +196,9 @@
       "kind": "assumption",
       "claim": "A hint in doctor output reaches only people who already ran doctor.",
       "status": "checked",
-      "restsOn": ["f-render"],
+      "restsOn": [
+        "f-render"
+      ],
       "falsifiedBy": "the hint being shown anywhere else"
     }
   ],

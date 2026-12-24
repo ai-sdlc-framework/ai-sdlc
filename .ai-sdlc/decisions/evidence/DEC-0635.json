@@ -173,7 +173,10 @@
       "kind": "assumption",
       "claim": "Reworded copies are what contradict each other, and a source check will not catch them.",
       "status": "checked",
-      "restsOn": ["f4", "f3"],
+      "restsOn": [
+        "f4",
+        "f3"
+      ],
       "falsifiedBy": "A check without ids is shown to catch reworded copies"
     },
     {
@@ -181,7 +184,10 @@
       "kind": "assumption",
       "claim": "An agent could copy a rule and write a different source; sampling new entries would show it.",
       "status": "checked",
-      "restsOn": ["f3", "f11"],
+      "restsOn": [
+        "f3",
+        "f11"
+      ],
       "falsifiedBy": "The source check verifies the text against its claimed source"
     },
     {
@@ -189,7 +195,9 @@
       "kind": "assumption",
       "claim": "Tools, not people, create most copies in the store.",
       "status": "checked",
-      "restsOn": ["f3"],
+      "restsOn": [
+        "f3"
+      ],
       "falsifiedBy": "A sample of new entries finds reworded rules with an unrelated source"
     },
     {
@@ -197,7 +205,10 @@
       "kind": "assumption",
       "claim": "Requiring every layer to cite rule ids would mean rewriting every layer, and today's patterns are too inaccurate to block on.",
       "status": "checked",
-      "restsOn": ["f7", "f9"],
+      "restsOn": [
+        "f7",
+        "f9"
+      ],
       "falsifiedBy": "The patterns are shown to match restatements without matching legitimate explanations"
     }
   ],

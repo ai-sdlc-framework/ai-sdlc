@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "ref": "rfc:RFC-0060#OQ-1",
-  "draftSha256": "57e6788b5ff31a6d94663b5dc1db5a6a7347ba13eb07bff61943dc013b74d224",
+  "draftSha256": "b5806ef5e14407f3762ad3519249b56889fab378d120cac28376e264e3cdd181",
   "researchedBy": "checker subagent (claude-sonnet-5-6)",
   "researchedAt": "2026-12-23T17:21:03Z",
   "entries": [
@@ -241,7 +241,10 @@
       "claim": "An atomic claim on a GitHub issue is unproven.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": ["f-atomic", "f-gh"],
+      "restsOn": [
+        "f-atomic",
+        "f-gh"
+      ],
       "falsifiedBy": "an endpoint that documents a compare-and-set usable as a claim is found and tested"
     },
     {
@@ -375,7 +378,10 @@
       "claim": "The claim extension does not exist; deleting the contract breaks nothing today and nothing in open source would call its methods.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": ["f-nocode", "f-nocontract65"],
+      "restsOn": [
+        "f-nocode",
+        "f-nocontract65"
+      ],
       "falsifiedBy": "a non-test open source caller or implementer of a claim method appears"
     },
     {
@@ -383,7 +389,10 @@
       "claim": "The requirement holds for teams and the offer to outside authors is what deletion would withdraw.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": ["f-ask2", "f-oss"],
+      "restsOn": [
+        "f-ask2",
+        "f-oss"
+      ],
       "falsifiedBy": "the operator drops multi-machine work"
     },
     {
@@ -391,7 +400,10 @@
       "claim": "Option a is cheap to undo and publishing the full interface (b) is hard to take back.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": ["f-nocode", "f-oss"],
+      "restsOn": [
+        "f-nocode",
+        "f-oss"
+      ],
       "falsifiedBy": "an outside adapter is built against the RFC text before option a is revised"
     },
     {
@@ -399,7 +411,9 @@
       "claim": "A claim layer built elsewhere can drift from the RFC without any test here noticing.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": ["f-nocode"],
+      "restsOn": [
+        "f-nocode"
+      ],
       "falsifiedBy": "a conformance test for the contract is added to this repository"
     },
     {
@@ -407,9 +421,11 @@
       "claim": "Someone outside this repository will want to implement the contract.",
       "status": "checked",
       "kind": "assumption",
-      "restsOn": ["f-oss"],
+      "restsOn": [
+        "f-oss"
+      ],
       "falsifiedBy": "RFC-0060 phase 2 is tasked and no adapter author has asked"
     }
   ],
-  "draft": "RFC-0060 (work spread over several machines) OQ-1: where does the claim contract live (`IssueStateAdapter`, by which a machine reserves an issue), and which trackers does version 1 support?\n\n1. Requirement. The operator asked for work across machines (AISDLC-461). It holds for teams. Deleting the contract breaks nothing today, but withdraws an interface offered to outside authors.\n2. Problem. Keep the claim contract open source or drop it; if kept, publish now or later. Axes: a promise to authors against freezing an untried interface.\n3. Evidence.\n(1) RFC-0060:66 puts the interface in open source scope, \"so adopters can implement it\", and :67 puts a Backlog.md reference adapter there too. Product endorsed state \"behind the `IssueStateAdapter` contract\" (:240) and calls the contract \"optional\" (:247).\n(2) DEC-0496 (operator) gives the board a narrower contract with no method that reserves an issue exclusively; its text says RFC-0060's contract \"can be defined as an extension of this one\".\n(3) DEC-0497 (operator) makes the GitHub Issues, Jira and Linear adapters open source and leaves the shared claim to the enterprise scheduler. Neither record forbids a public claim interface.\n(4) Precedent: docs/operations/scheduler-hook.md, \"Upstream ships the hook and this contract only\".\n(5) DEC-0483 (planner, for RFC-0066) leaves \"any tier row or price\" to the operator, class c.\n(6) No file in pipeline-cli/src, orchestrator/src or reference/src defines the interface.\n(7) RFC-0060:94 promises an \"atomic\" claim. GitHub says conditional writes \"are not supported unless otherwise noted\" (docs.github.com, REST best practices, read 2026-12-23), so that is unproven there.\n4. Options.\na. Keep it open source as an optional extension of the RFC-0065 contract; add code only with its first implementation. The Backlog.md reference adapter (RFC-0060:67) stays listed and is built with it. Class a.\nb. Keep it and publish the full interface now. Class b: hard to take back.\nc. Drop claim methods from open source. Class c: changes a tier.\nd. Drop the interface; keep only the scheduler hook. Class c, same reason.\nReject all if trackers cannot hold a safe claim.\n5. Recommendation: a. Version 1 covers DEC-0497's three trackers; Backlog.md stays single-machine. Cost: an RFC edit; no code for authors yet. Strongest case against: nothing open source would call these methods, so c is simpler. It survives because c withdraws a public offer, while a costs no code until needed.\nTrace: the DECs and scheduler hook (exist); RFC-0065 contract (not in code, its phase 2); claim extension (does not exist; RFC-0060 phase 2, held by Product's condition 1); RFC-0060 edit (owed). Silent failure: a claim layer built elsewhere drifts from the RFC, untested here.\n6. Domain review. Product (Alexander Kline) confirms the final text. Class: a. It keeps the interface's recorded placement (not the Backlog.md reference adapter's) and is cheap to undo.\nWeakest assumption: someone outside this repository will want to implement the contract. Falsified if RFC-0060 phase 2 is tasked and no adapter author has asked; c should then go to the operator.\n"
+  "draft": "RFC-0060 (work spread over several machines) OQ-1: where does the claim contract live (`IssueStateAdapter`, by which a machine reserves an issue), and which trackers does version 1 support?\n\n1. Requirement. The operator asked for work across machines (AISDLC-461). It holds for teams. Deleting the contract breaks nothing today, but withdraws an interface offered to outside authors.\n2. Problem. Keep the claim contract open source or drop it; if kept, publish now or later. Axes: a promise to authors against freezing an untried interface.\n3. Evidence.\n(1) RFC-0060:66 puts the interface in open source scope, \"so adopters can implement it\", and :67 puts a Backlog.md reference adapter there too. Product endorsed state \"behind the `IssueStateAdapter` contract\" (:240) and calls the contract \"optional\" (:247).\n(2) DEC-0496 (operator) gives the board a narrower contract with no method that reserves an issue exclusively; its text says RFC-0060's contract \"can be defined as an extension of this one\".\n(3) DEC-0497 (operator) makes the GitHub Issues, Jira and Linear adapters open source and leaves the shared claim to the enterprise scheduler. Neither record forbids a public claim interface.\n(4) Precedent: docs/operations/scheduler-hook.md, \"Upstream ships the hook and this contract only\".\n(5) DEC-0483 (planner, for RFC-0066) leaves \"any tier row or price\" to the operator, class c.\n(6) No file in pipeline-cli/src, orchestrator/src or reference/src defines the interface.\n(7) RFC-0060:94 promises an \"atomic\" claim. GitHub says conditional writes \"are not supported unless otherwise noted\" (docs.github.com, REST best practices, read 2026-12-23), so that is unproven there.\n4. Options.\na. Keep it open source as an optional extension of the RFC-0065 contract; add code only with its first implementation. Class a.\nb. Keep it and publish the full interface now. Class b: hard to take back.\nc. Drop claim methods from open source. Class c: changes a tier.\nd. Drop the interface; keep only the scheduler hook. Class c, same reason.\nReject all if trackers cannot hold a safe claim.\n5. Recommendation: a. Version 1 covers DEC-0497's three trackers; Backlog.md stays single-machine. Cost: an RFC edit; no code for authors yet. Strongest case against: nothing open source would call these methods, so c is simpler. It survives because c withdraws a public offer, while a costs no code until needed.\nTrace: the DECs and scheduler hook (exist); RFC-0065 contract (not in code, its phase 2); claim extension (does not exist; RFC-0060 phase 2, held by Product's condition 1); RFC-0060 edit (owed). Silent failure: a claim layer built elsewhere drifts from the RFC, untested here.\n6. Domain review. Product (Alexander Kline) confirms the final text. Class: a. It keeps the interface's recorded placement (not the Backlog.md reference adapter's) and is cheap to undo.\nWeakest assumption: someone outside this repository will want to implement the contract. Falsified if RFC-0060 phase 2 is tasked and no adapter author has asked; c should then go to the operator.\n"
 }

@@ -206,7 +206,10 @@
       "kind": "assumption",
       "claim": "File paths change more often than product intent.",
       "status": "checked",
-      "restsOn": ["f-cfg", "f-nofield"],
+      "restsOn": [
+        "f-cfg",
+        "f-nofield"
+      ],
       "falsifiedBy": "a pilot adopter's map staying unchanged over a quarter while its DID changes"
     },
     {
@@ -214,7 +217,9 @@
       "kind": "assumption",
       "claim": "A renamed folder stops matching its glob and its findings become unattributed; a printed count would show it.",
       "status": "checked",
-      "restsOn": ["f-cfg"],
+      "restsOn": [
+        "f-cfg"
+      ],
       "falsifiedBy": "attribution that fails loudly on unmatched globs"
     },
     {
@@ -222,7 +227,10 @@
       "kind": "assumption",
       "claim": "Unbuilt and reversible, so class a.",
       "status": "checked",
-      "restsOn": ["f-nofield", "f-nocfgfile"],
+      "restsOn": [
+        "f-nofield",
+        "f-nocfgfile"
+      ],
       "falsifiedBy": "the config shipping before the decision"
     },
     {
@@ -230,7 +238,9 @@
       "kind": "assumption",
       "claim": "If every soul lived in its own repository, the repository would be the map.",
       "status": "checked",
-      "restsOn": ["f-nomap"],
+      "restsOn": [
+        "f-nomap"
+      ],
       "falsifiedBy": "one repository holding several souls"
     }
   ],

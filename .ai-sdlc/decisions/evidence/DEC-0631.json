@@ -140,7 +140,10 @@
       "kind": "assumption",
       "claim": "The board is the only place executors claim from; a plugin only adds to it by contract, so keeping it means one code path.",
       "status": "checked",
-      "restsOn": ["f3", "f4"],
+      "restsOn": [
+        "f3",
+        "f4"
+      ],
       "falsifiedBy": "a plugin is shown to hand work to executors outside the board"
     },
     {
@@ -148,7 +151,9 @@
       "kind": "assumption",
       "claim": "Offline a machine keeps working on tasks another may also start, and stopping all local work would be worse.",
       "status": "checked",
-      "restsOn": ["f6"],
+      "restsOn": [
+        "f6"
+      ],
       "falsifiedBy": "double runs cost more than lost local work"
     },
     {
@@ -156,7 +161,11 @@
       "kind": "assumption",
       "claim": "The hook is the only place scheduler code touches the default path, and the tests cover the hook only.",
       "status": "checked",
-      "restsOn": ["f4", "f5", "f5b"],
+      "restsOn": [
+        "f4",
+        "f5",
+        "f5b"
+      ],
       "falsifiedBy": "a board diff after a tick differs with and without a plugin installed"
     }
   ],

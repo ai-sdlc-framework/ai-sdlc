@@ -205,7 +205,11 @@
       "kind": "assumption",
       "claim": "Nobody runs agents from two machines against one repository today.",
       "status": "checked",
-      "restsOn": ["f-excl", "f-draft", "f-samefs"],
+      "restsOn": [
+        "f-excl",
+        "f-draft",
+        "f-samefs"
+      ],
       "falsifiedBy": "an adopter report, or two machines claiming the same task id"
     },
     {
@@ -213,7 +217,10 @@
       "kind": "assumption",
       "claim": "The push race becomes real when multi-machine dispatch ships, and RFC-0060 is what ships it.",
       "status": "checked",
-      "restsOn": ["f-title", "f-excl"],
+      "restsOn": [
+        "f-title",
+        "f-excl"
+      ],
       "falsifiedBy": "a multi-machine use pattern shipping outside RFC-0060"
     }
   ],

@@ -262,7 +262,11 @@
       "kind": "assumption",
       "claim": "Deleting the open item breaks nothing at runtime, since voice fields exist and nothing reads the item.",
       "status": "checked",
-      "restsOn": ["f-va", "f-compiled", "f-onlyrfc"],
+      "restsOn": [
+        "f-va",
+        "f-compiled",
+        "f-onlyrfc"
+      ],
       "falsifiedBy": "code or a gate that depends on the C3 item being open"
     },
     {
@@ -270,7 +274,10 @@
       "kind": "assumption",
       "claim": "C3 is the Design Authority's own condition, so only they can withdraw it; the fifth item has no owner document.",
       "status": "checked",
-      "restsOn": ["f-c3", "f-nocontent"],
+      "restsOn": [
+        "f-c3",
+        "f-nocontent"
+      ],
       "falsifiedBy": "another authority being recorded as able to close C3 items"
     },
     {
@@ -278,7 +285,10 @@
       "kind": "assumption",
       "claim": "No adopter needs structured voice now.",
       "status": "checked",
-      "restsOn": ["f-va", "f-onlyrfc"],
+      "restsOn": [
+        "f-va",
+        "f-onlyrfc"
+      ],
       "falsifiedBy": "one adopter whose souls differ mainly in voice and cannot express it with the existing fields"
     },
     {
@@ -286,7 +296,10 @@
       "kind": "assumption",
       "claim": "Requests phrased differently would not be counted.",
       "status": "checked",
-      "restsOn": ["f-onlyrfc", "f-nocaller"],
+      "restsOn": [
+        "f-onlyrfc",
+        "f-nocaller"
+      ],
       "falsifiedBy": "a shipped counter for this request kind"
     },
     {
@@ -294,7 +307,10 @@
       "kind": "assumption",
       "claim": "Bookkeeping that is easy to reverse, so class a.",
       "status": "checked",
-      "restsOn": ["f-rescoped", "f-c3update"],
+      "restsOn": [
+        "f-rescoped",
+        "f-c3update"
+      ],
       "falsifiedBy": "the choice changing a schema or shipped behaviour"
     }
   ],

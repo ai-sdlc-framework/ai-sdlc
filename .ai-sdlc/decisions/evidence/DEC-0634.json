@@ -211,7 +211,10 @@
       "kind": "assumption",
       "claim": "Agents could force facts into the three seed categories; the monthly report would show no new types.",
       "status": "checked",
-      "restsOn": ["f9", "f10"],
+      "restsOn": [
+        "f9",
+        "f10"
+      ],
       "falsifiedBy": "The report shows new categories or types being proposed"
     },
     {
@@ -219,7 +222,10 @@
       "kind": "assumption",
       "claim": "Most businesses can place their first facts under systems, products or process.",
       "status": "checked",
-      "restsOn": ["f1", "f4"],
+      "restsOn": [
+        "f1",
+        "f4"
+      ],
       "falsifiedBy": "A pilot's first 50 captures mostly need a new category"
     }
   ],

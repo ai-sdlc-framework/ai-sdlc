@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "ref": "rfc:RFC-0033#OQ-9.3",
-  "draftSha256": "49007bc82429d46ec8c4b5bea086f2648e7b3c40aa8d44b2ccfe802fbf71ff9f",
+  "draftSha256": "095378f1713022fdcbbda33827432d3dda77067f312f25b5b34e7d7cf6b7a785",
   "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
   "researchedAt": "2026-12-23T17:11:30Z",
   "entries": [
@@ -50,6 +50,17 @@
       }
     },
     {
+      "id": "spendno",
+      "status": "checked",
+      "kind": "fact",
+      "claim": ".ai-sdlc/kpi/spend.jsonl does not exist on the operator machine.",
+      "source": {
+        "command": "test -e .ai-sdlc/kpi/spend.jsonl && echo present || echo absent",
+        "output": "absent",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
       "id": "spendrd",
       "status": "checked",
       "kind": "fact",
@@ -58,6 +69,17 @@
         "file": "pipeline-cli/src/kpi/spend.ts",
         "line": 42,
         "quote": "if (!existsSync(file)) return [];"
+      }
+    },
+    {
+      "id": "cost",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The cost_ledger table has 0 rows.",
+      "source": {
+        "command": "sqlite3 .ai-sdlc/state.db 'select count(*) from cost_ledger'",
+        "output": "0",
+        "ranAt": "2026-12-23T17:11:30Z"
       }
     },
     {
@@ -105,6 +127,39 @@
       }
     },
     {
+      "id": "dor",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The DoR log has about 1,370 records.",
+      "source": {
+        "command": "wc -l < artifacts/_dor/calibration.jsonl",
+        "output": "1370",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "dorlast",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Its latest record is dated 2026-12-23.",
+      "source": {
+        "command": "tail -1 artifacts/_dor/calibration.jsonl | grep -oE '\"ts\":\"[^\"]*\"'",
+        "output": "\"ts\":\"2026-12-23T05:42:15.471Z\"",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
+      "id": "udir",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The usage ledger directory has ledger files.",
+      "source": {
+        "command": "ls ~/.ai-sdlc/usage | grep -c \"^ledger-\"",
+        "output": "9",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
       "id": "nogen",
       "status": "checked",
       "kind": "fact",
@@ -120,7 +175,9 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "In a weekly report an oldest-reading date is about a week old even when all is well, so it cannot reveal a stopped source.",
-      "restsOn": ["pos"],
+      "restsOn": [
+        "pos"
+      ],
       "falsifiedBy": "The field is redefined as the newest reading."
     },
     {
@@ -128,7 +185,10 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Deleting freshness risks confident reports built on empty files.",
-      "restsOn": ["spendrd"],
+      "restsOn": [
+        "spendrd",
+        "cost"
+      ],
       "falsifiedBy": "Readers fail on missing sources."
     },
     {
@@ -136,7 +196,10 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A per-source table costs a short table on every report; refusing would hide healthy sections and any age limit now would be a guess.",
-      "restsOn": ["spendrd", "dbt"],
+      "restsOn": [
+        "spendrd",
+        "dbt"
+      ],
       "falsifiedBy": "Measured source cadences give safe age limits."
     },
     {
@@ -144,7 +207,9 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A source that drops some records would show only as a fall in count.",
-      "restsOn": ["spendrd"],
+      "restsOn": [
+        "dor"
+      ],
       "falsifiedBy": "Sources record their own gaps."
     },
     {
@@ -152,7 +217,9 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): an additive report field.",
-      "restsOn": ["pos"],
+      "restsOn": [
+        "pos"
+      ],
       "falsifiedBy": "The change alters a shipped format."
     },
     {
@@ -160,9 +227,11 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A zero or missing row is enough to make a reader act.",
-      "restsOn": ["spendrd"],
+      "restsOn": [
+        "spendrd"
+      ],
       "falsifiedBy": "A report with a missing source is accepted without comment."
     }
   ],
-  "draft": "RFC-0033 (periodic governance report) OQ-9.3: how does a report show whether its data is complete and up to date?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04). It holds for any report: a reader must be able to tell \"nothing happened\" from \"nothing was recorded\". Deleting it risks confident reports built on empty files.\n2. Problem. What does the report say about its sources, and does it stop when one is missing? The axes are always producing a report against never misleading the reader.\n3. Evidence.\n(1) The RFC's field is one date, \"oldest reading included\" (line 280). In a weekly report that is about a week old even when all is well, so it cannot reveal a source that stopped.\n(2) A missing source is silent today: when the spend file does not exist its reader returns an empty list, pipeline-cli/src/kpi/spend.ts line 42, \"if (!existsSync(file)) return [];\".\n(3) Named sources have changed: RFC-0015, which defines the events file, is \"Superseded by RFC-0051\" (its line 20). No `_deps` folder exists under either artifacts folder.\n(4) dbt, a data tool, checks each source by its newest data: `warn_after` is \"How old the most recent data can be before a freshness check reports a warning.\" (https://docs.getdbt.com/reference/resource-configs/freshness, live documentation, read 2026-12-23).\n4. Options.\na. One row per source: newest record, record count, and a status of present, empty or missing. The report is still produced, and a section with a missing source says \"no data\", never zero.\nb. One oldest-reading date (the RFC's position).\nc. Per-source age limits that refuse the report when exceeded.\nd. Nothing; the reader checks.\nReject all if reports are always built from one live store that records its own gaps.\n5. Recommendation: a. Cost: a short table on every report. Strongest counter-argument: a warning nobody reads is no protection, so refusing is safer. It survives because a refused report also hides the healthy sections, and any age limit now would be a guess. Trace: the DoR log and the usage ledger have writers; the generator and its source table do not. Silent failure: a source keeps writing but drops some records; only a sharp fall in its count would show it.\n6. Domain review. None beyond the author. Class: a, because it is an additive report field.\nWeakest assumption: a zero or missing row is enough to make a reader act. Falsified if a report with a missing source is accepted without comment.\n"
+  "draft": "RFC-0033 (periodic governance report) OQ-9.3: how does a report show whether its data is complete and up to date?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04). It holds for any report: a reader must be able to tell \"nothing happened\" from \"nothing was recorded\". Deleting it risks confident reports built on empty files.\n2. Problem. What does the report say about its sources, and does it stop when one is missing? The axes are always producing a report against never misleading the reader.\n3. Evidence.\n(1) The RFC's field is one date, \"oldest reading included\" (line 280). In a weekly report that is about a week old even when all is well, so it cannot reveal a source that stopped.\n(2) Missing sources are real here. `.ai-sdlc/kpi/spend.jsonl` does not exist on the operator machine, and its reader returns an empty list in that case: pipeline-cli/src/kpi/spend.ts line 42, \"if (!existsSync(file)) return [];\". The older cost table has 0 rows (`select count(*) from cost_ledger`, .ai-sdlc/state.db).\n(3) Named sources have changed: RFC-0015, which defines the events file, is \"Superseded by RFC-0051\" (its line 20). No `_deps` folder exists under either artifacts folder.\n(4) dbt, a data tool, checks each source by its newest data: `warn_after` is \"How old the most recent data can be before a freshness check reports a warning.\" (https://docs.getdbt.com/reference/resource-configs/freshness, live documentation, read 2026-12-23).\n4. Options.\na. One row per source: newest record, record count, and a status of present, empty or missing. The report is still produced, and a section with a missing source says \"no data\", never zero.\nb. One oldest-reading date (the RFC's position).\nc. Per-source age limits that refuse the report when exceeded.\nd. Nothing; the reader checks.\nReject all if reports are always built from one live store that records its own gaps.\n5. Recommendation: a. Cost: a short table on every report. Strongest counter-argument: a warning nobody reads is no protection, so refusing is safer. It survives because a refused report also hides the healthy sections, and any age limit now would be a guess. Trace: the DoR log exists (artifacts/_dor/calibration.jsonl, 1,370 records, latest 2026-12-23) and so does the usage ledger (~/.ai-sdlc/usage); the generator and its source table do not. Silent failure: a source keeps writing but drops some records; only a sharp fall in its count would show it.\n6. Domain review. None beyond the author. Class: a, because it is an additive report field.\nWeakest assumption: a zero or missing row is enough to make a reader act. Falsified if a report with a missing source is accepted without comment.\n"
 }

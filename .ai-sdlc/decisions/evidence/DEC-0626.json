@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "ref": "rfc:RFC-0060#OQ-4",
-  "draftSha256": "bc4ab2c0d444a6c0c4d090485628a9829e7da4b68a54d142dc3261d2ae3fcc91",
+  "draftSha256": "efb130dde84d177f591210ff8ed9e5212d5b9f3639be256b033cf153d4a895dc",
   "researchedBy": "general-purpose research subagent (claude-sonnet-5-6)",
   "researchedAt": "2026-12-23T17:10:53Z",
   "entries": [
@@ -105,6 +105,17 @@
       }
     },
     {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "About 57 hours of quota holds in 40 episodes since the log began on 2026-10-31.",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I -c \"import json,datetime as d\np=lambda s:d.datetime.fromisoformat(s.replace('Z','+00:00'))\nev=[json.loads(l) for l in open('.ai-sdlc/dispatch/hold-events.jsonl')]\ns=None;t=0;n=0\nfor e in ev:\n b=e['event']=='hold' and e['reason'].startswith('budget')\n if b: s=s or p(e['since'])\n elif s and e['event'] in('hold','resume'):\n  t+=(p(e.get('at') or e['since'])-s).total_seconds();n+=1;s=None\nfb=[e['since'] for e in ev if e['event']=='hold' and e['reason'].startswith('budget')][0]\nprint('quota hold hours',round(t/3600,1),'episodes',n,'open',s,'log starts',ev[0].get('since'),'first quota hold',fb,'overrides',sum(e['event']=='budget-override' for e in ev))\"",
+        "output": "quota hold hours 57.0 episodes 40 open None log starts 2026-10-31T19:03:30.647Z first quota hold 2026-11-15T18:32:35.043Z overrides 32",
+        "ranAt": "2026-12-23T17:10:53Z"
+      }
+    },
+    {
       "id": "f11",
       "kind": "fact",
       "claim": "DEC-0487: a feature is enterprise when collaborative across a team or needing paid server-side resources.",
@@ -152,7 +163,10 @@
       "kind": "assumption",
       "claim": "The need for a placement engine is unproven and no eval or target exists.",
       "status": "checked",
-      "restsOn": ["f2", "f4"],
+      "restsOn": [
+        "f2",
+        "f4"
+      ],
       "falsifiedBy": "an eval and target for claim-based dispatch are found"
     },
     {
@@ -160,7 +174,9 @@
       "kind": "assumption",
       "claim": "Fair shares between people are collaborative, so any engine is out of open source scope.",
       "status": "checked",
-      "restsOn": ["f11"],
+      "restsOn": [
+        "f11"
+      ],
       "falsifiedBy": "the operator rules a placement engine open source"
     },
     {
@@ -168,7 +184,10 @@
       "kind": "assumption",
       "claim": "The 90 days run from 2026-11-02.",
       "status": "checked",
-      "restsOn": ["f4", "f5"],
+      "restsOn": [
+        "f4",
+        "f5"
+      ],
       "falsifiedBy": "Product counts from a formal phase 1 start"
     },
     {
@@ -176,9 +195,12 @@
       "kind": "assumption",
       "claim": "Claiming favours whoever polls first; idle machines may stay idle.",
       "status": "checked",
-      "restsOn": ["f6", "f4"],
+      "restsOn": [
+        "f6",
+        "f4"
+      ],
       "falsifiedBy": "claims are shown to be shared evenly"
     }
   ],
-  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-4: which machine gets which task: simple fit, or fair shares between people with preferences?\n\n1. Requirement. The operator's vision lists affinity, fair share and cost-aware routing (RFC-0060, Motivation item 6). Product has since objected, so the need is unproven. If deleted, each machine takes the next eligible task when it has room.\n2. Problem. Decide whether to build a placement engine or let machines claim work. The axes are better use of idle machines against another routing layer that can fail.\n3. Evidence.\n(1) Product sign-off in PR #2982 (RFC-0060:242): \"A policy engine on top is routing, and it should not be built until an eval shows claim-based dispatch failing.\"\n(2) Its condition 1 (RFC-0060:246): phase 2 and later wait until phase 1 \"has run for 90 days\" and the result shows \"that single-host capacity was the binding constraint\".\n(3) Phase 1's core shipped on 2026-11-02 (AISDLC-1083, commit 5a5b929f4): the number of executors is limited by configuration, a ceiling, quota pace and machine load (executor-cap.ts:74). Ninety days from then is 2027-01-31.\n(4) The proof is not being collected. `cli-hierarchy status` prints which limit applies (the `EXECUTOR CAP` line), but no .jsonl or .log file at the top of the dispatch board folder keeps a history of it.\n(5) Fair shares between people are collaborative, so enterprise under DEC-0487. DEC-0389 keeps this repository's packing to one machine.\n4. Options.\na. Build no placement engine. Machines claim work; record which limit applied on each tick, and reopen only on that evidence. Any later engine is enterprise.\nb. Simple fit across machines now.\nc. Fair share with backfill, as in Slurm.\nd. Manual pinning only: a label names the machine.\nReject all if a legal or data rule dictates where work may run.\n5. Recommendation: a. Cost: one small logging task, and idle machines may stay idle meanwhile. Strongest case against: claiming favours whoever polls first, so one person could take a team's whole queue. It survives because no team runs this yet, and Product asked for the evidence first.\nTrace: executor-cap.ts `winner` field (exists); per-tick history of it (does not exist, needs a task); the eval and its target (do not exist); placement engine (does not exist; any would be out of open source scope). Silent failure: 90 days pass, nobody recorded the limit, and the engine is approved on opinion.\n6. Domain review. Product (Alexander Kline), who set the condition; provisional until they confirm. Class: b.\nWeakest assumption: the 90 days run from 2026-11-02. Falsified if Product counts from a formal phase 1 start, which was never recorded.\n"
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-4: which machine gets which task: simple fit, or fair shares between people with preferences?\n\n1. Requirement. The operator's vision lists affinity, fair share and cost-aware routing (RFC-0060, Motivation item 6). Product has since objected, so the need is unproven. If deleted, each machine takes the next eligible task when it has room.\n2. Problem. Decide whether to build a placement engine or let machines claim work. The axes are better use of idle machines against another routing layer that can fail.\n3. Evidence.\n(1) Product sign-off in PR #2982 (RFC-0060:242): \"A policy engine on top is routing, and it should not be built until an eval shows claim-based dispatch failing.\"\n(2) Its condition 1 (RFC-0060:246): phase 2 and later wait until phase 1 \"has run for 90 days\" and the result shows \"that single-host capacity was the binding constraint\".\n(3) Phase 1's core shipped on 2026-11-02 (AISDLC-1083, commit 5a5b929f4): the number of executors is limited by configuration, a ceiling, quota pace and machine load (executor-cap.ts:74). Ninety days from then is 2027-01-31.\n(4) The proof is not being collected. `cli-hierarchy status` prints which limit applies (the `EXECUTOR CAP` line), but no .jsonl or .log file at the top of the dispatch board folder keeps a history of it.\n(5) Quota is a rival cause: hold-events.jsonl shows about 57 hours of quota holds in 40 episodes since 2026-10-31.\n(6) Fair shares between people are collaborative, so enterprise under DEC-0487. DEC-0389 keeps this repository's packing to one machine.\n4. Options.\na. Build no placement engine. Machines claim work; record which limit applied on each tick, and reopen only on that evidence. Any later engine is enterprise.\nb. Simple fit across machines now.\nc. Fair share with backfill, as in Slurm.\nd. Manual pinning only: a label names the machine.\nReject all if a legal or data rule dictates where work may run.\n5. Recommendation: a. Cost: one small logging task, and idle machines may stay idle meanwhile. Strongest case against: claiming favours whoever polls first, so one person could take a team's whole queue. It survives because no team runs this yet, and Product asked for the evidence first.\nTrace: executor-cap.ts `winner` field (exists); per-tick history of it (does not exist, needs a task); the eval and its target (do not exist); placement engine (does not exist; any would be out of open source scope). Silent failure: 90 days pass, nobody recorded the limit, and the engine is approved on opinion.\n6. Domain review. Product (Alexander Kline), who set the condition; provisional until they confirm. Class: b.\nWeakest assumption: the 90 days run from 2026-11-02. Falsified if Product counts from a formal phase 1 start, which was never recorded.\n"
 }
