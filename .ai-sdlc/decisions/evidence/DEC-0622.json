@@ -173,7 +173,10 @@
       "kind": "assumption",
       "claim": "One extra step does not reduce reports to nothing.",
       "status": "checked",
-      "restsOn": ["f-refuse", "f-blank"],
+      "restsOn": [
+        "f-refuse",
+        "f-blank"
+      ],
       "falsifiedBy": "adopters saying they wanted to report but stopped at the setting"
     },
     {
@@ -181,7 +184,10 @@
       "kind": "assumption",
       "claim": "Option b changes what adopters agree to, so it would be class c.",
       "status": "checked",
-      "restsOn": ["f-why", "f-blank"],
+      "restsOn": [
+        "f-why",
+        "f-blank"
+      ],
       "falsifiedBy": "a record classing a preset destination as class a or b"
     }
   ],

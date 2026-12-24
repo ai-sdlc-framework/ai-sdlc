@@ -218,7 +218,10 @@
       "kind": "assumption",
       "claim": "The overlap between the two alerts will be small.",
       "status": "checked",
-      "restsOn": ["f-one", "f-noschema"],
+      "restsOn": [
+        "f-one",
+        "f-noschema"
+      ],
       "falsifiedBy": "a validation pass where most uncoveredPrinciples already have a passing linked check"
     },
     {
@@ -226,7 +229,11 @@
       "kind": "assumption",
       "claim": "The question assumes two alerts for one principle would be noise, and the new check is not built.",
       "status": "checked",
-      "restsOn": ["f-side", "f-noschema", "f-norecord"],
+      "restsOn": [
+        "f-side",
+        "f-noschema",
+        "f-norecord"
+      ],
       "falsifiedBy": "an adopter report of duplicate alerts"
     },
     {
@@ -234,7 +241,10 @@
       "kind": "assumption",
       "claim": "Option c would make the reconciler depend on run results it does not receive today.",
       "status": "checked",
-      "restsOn": ["f-kw", "f-fn"],
+      "restsOn": [
+        "f-kw",
+        "f-fn"
+      ],
       "falsifiedBy": "the reconciler already taking check results as input"
     },
     {
@@ -242,7 +252,9 @@
       "kind": "assumption",
       "claim": "People learning to ignore DesignIntentDrift would show as a principle listed uncovered while its linked check passes.",
       "status": "checked",
-      "restsOn": ["f-kw"],
+      "restsOn": [
+        "f-kw"
+      ],
       "falsifiedBy": "no principle ever being linked"
     },
     {
@@ -250,7 +262,9 @@
       "kind": "assumption",
       "claim": "No change to shipped behaviour, so class a.",
       "status": "checked",
-      "restsOn": ["f-side"],
+      "restsOn": [
+        "f-side"
+      ],
       "falsifiedBy": "option b, c or d being chosen"
     }
   ],

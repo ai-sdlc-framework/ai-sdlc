@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "ref": "rfc:RFC-0033#OQ-9.2",
-  "draftSha256": "75bde72fd4fd3b6ac42b0d77817a9f62af1ba34cffc4f8b3070b821936e5e010",
+  "draftSha256": "57497f447fbdc00df95ad32ca11f41a8ea88851cdd36310b28350267a59c0959",
   "researchedBy": "general-purpose check subagent (claude-sonnet-5-6)",
   "researchedAt": "2026-12-23T17:11:30Z",
   "entries": [
@@ -75,10 +75,10 @@
       "id": "usage",
       "status": "checked",
       "kind": "fact",
-      "claim": "cli-usage report groups by repo and prints totals.",
+      "claim": "cli-usage report groups by repo and printed seven repository rows plus totals.",
       "source": {
-        "command": "node pipeline-cli/bin/cli-usage.mjs report --since 7d --group-by repo --format json | python3 -I -c 'import json,sys;d=json.load(sys.stdin);print(\"has totals:\",any(k.startswith(\"total\") for k in d))'",
-        "output": "has totals: True",
+        "command": "node pipeline-cli/bin/cli-usage.mjs report --since 7d --group-by repo --format json | python3 -I -c 'import json,sys;d=json.load(sys.stdin);print(\"repo rows:\",len(d[\"rows\"]),\"; has totals:\",any(k.startswith(\"total\") for k in d))'",
+        "output": "repo rows: 7 ; has totals: True",
         "ranAt": "2026-12-23T17:11:30Z"
       }
     },
@@ -137,6 +137,17 @@
       }
     },
     {
+      "id": "multi",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "More than one project is registered on this machine.",
+      "source": {
+        "command": "python3 -I -c 'import json,os;d=json.load(open(os.path.expanduser(\"~/.config/ai-sdlc/projects.json\")));print(\"registered projects:\",len(d.get(\"projects\",d)))'",
+        "output": "registered projects: 4",
+        "ranAt": "2026-12-23T17:11:30Z"
+      }
+    },
+    {
       "id": "prom",
       "status": "checked",
       "kind": "fact",
@@ -173,7 +184,11 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "One report per project means several reports, though usage is combined; an average would hide a bad project, so the loop over the registry is not worth it now.",
-      "restsOn": ["one", "usage", "reg"],
+      "restsOn": [
+        "multi",
+        "usage",
+        "reg"
+      ],
       "falsifiedBy": "Operators ask for a combined governance view."
     },
     {
@@ -181,7 +196,9 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Reports of different format versions could be summed; a version stamp would show it.",
-      "restsOn": ["r63"],
+      "restsOn": [
+        "r63"
+      ],
       "falsifiedBy": "Reports are never combined."
     },
     {
@@ -189,7 +206,9 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a): a small reversible scope choice.",
-      "restsOn": ["pos"],
+      "restsOn": [
+        "pos"
+      ],
       "falsifiedBy": "The choice commits money or outside publication."
     },
     {
@@ -197,9 +216,11 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Operators rarely need one combined governance document.",
-      "restsOn": ["one"],
+      "restsOn": [
+        "multi"
+      ],
       "falsifiedBy": "An operator or auditor asks for one across projects."
     }
   ],
-  "draft": "RFC-0033 (periodic governance report) OQ-9.2: should one report cover several projects?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04), whose position is to wait for a second version. The wish has grown since: one machine can now serve several projects. But no single-project report exists yet to combine. Deleting the question costs nothing today.\n2. Problem. Build a combined report, or keep one report per project and let a reader combine them? The axes are convenience against mixing projects that may have different owners.\n3. Evidence.\n(1) No report exists at all: RFC-0063 line 304, \"the RFC-0033 report (Draft, nothing built)\".\n(2) Token usage is already reported across projects: `cli-usage report --since 7d --group-by repo` prints one row per repository and a total. RFC-0050 set the limit on detail, line 480: \"The ledger stores no content.\"\n(3) The desktop service already serves several projects per machine: RFC-0066 line 221, \"One process serves every project registered on the machine.\" The list is ~/.config/ai-sdlc/projects.json (pipeline-cli/src/hierarchy/control-registry.ts line 20).\n(4) Prometheus, a comparable monitoring system, combines downstream too: in hierarchical federation \"the federation topology resembles a tree, with higher-level Prometheus servers collecting\" aggregates from lower ones (https://prometheus.io/docs/prometheus/latest/federation/, live documentation, read 2026-12-23).\n(5) RFC-0033 line 112 already lists as a non-goal: \"Not multi-tenant\".\n4. Options.\na. One project per report, each stamped with its project name and a format version, so reports can be combined later.\nb. Combine every project in the machine's registry now.\nc. Never combine; delete the question.\nd. Leave combining to the enterprise edition, for teams.\nReject all if operators only want the desktop app's project view and never a document.\n5. Recommendation: a. Cost: an operator with several projects opens several reports, though usage is already combined. Strongest counter-argument: the project list exists, so a loop over it is cheap. It survives because quality and decision data differ per project, and an average across them hides the bad one. Trace: usage ledger and project registry exist; the report, its format version and its project field do not. Silent failure: two reports built from different format versions are added together; the version stamp is what would show it.\n6. Domain review. Product (Alexander Kline, author). Class: a, because it is a small, reversible scope choice.\nWeakest assumption: operators rarely need one combined governance document. Falsified by an operator or auditor asking for one across projects.\n"
+  "draft": "RFC-0033 (periodic governance report) OQ-9.2: should one report cover several projects?\n1. Requirement. Set by Alexander Kline in RFC-0033 (Draft, 2026-05-04), whose position is to wait for a second version. The wish has grown since: one machine now runs several projects. But no single-project report exists yet to combine. Deleting the question costs nothing today.\n2. Problem. Build a combined report, or keep one report per project and let a reader combine them? The axes are convenience against mixing projects that may have different owners.\n3. Evidence.\n(1) No report exists at all: RFC-0063 line 304, \"the RFC-0033 report (Draft, nothing built)\".\n(2) Token usage is already reported across projects: `cli-usage report --since 7d --group-by repo` printed seven repositories and a total on 2026-12-23. RFC-0050 set the limit on detail, line 480: \"The ledger stores no content.\"\n(3) The desktop service already serves several projects per machine: RFC-0066 line 221, \"One process serves every project registered on the machine.\" The list is ~/.config/ai-sdlc/projects.json (pipeline-cli/src/hierarchy/control-registry.ts line 20).\n(4) Prometheus, a comparable monitoring system, combines downstream too: in hierarchical federation \"the federation topology resembles a tree, with higher-level Prometheus servers collecting\" aggregates from lower ones (https://prometheus.io/docs/prometheus/latest/federation/, live documentation, read 2026-12-23).\n(5) RFC-0033 line 112 already lists as a non-goal: \"Not multi-tenant\".\n4. Options.\na. One project per report, each stamped with its project name and a format version, so reports can be combined later.\nb. Combine every project in the machine's registry now.\nc. Never combine; delete the question.\nd. Leave combining to the enterprise edition, for teams.\nReject all if operators only want the desktop app's project view and never a document.\n5. Recommendation: a. Cost: an operator with several projects opens several reports, though usage is already combined. Strongest counter-argument: the project list exists, so a loop over it is cheap. It survives because quality and decision data differ per project, and an average across them hides the bad one. Trace: usage ledger and project registry exist; the report, its format version and its project field do not. Silent failure: two reports built from different format versions are added together; the version stamp is what would show it.\n6. Domain review. Product (Alexander Kline, author). Class: a, because it is a small, reversible scope choice.\nWeakest assumption: operators rarely need one combined governance document. Falsified by an operator or auditor asking for one across projects.\n"
 }

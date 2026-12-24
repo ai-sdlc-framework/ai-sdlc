@@ -67,7 +67,7 @@
       "status": "checked",
       "source": {
         "file": "pipeline-cli/src/cli/hierarchy.ts",
-        "line": 2029,
+        "line": 2052,
         "quote": "resources: deps.resources(),"
       }
     },
@@ -240,7 +240,10 @@
       "kind": "assumption",
       "claim": "No open source reader of another machine's load exists, so nothing new is needed here.",
       "status": "checked",
-      "restsOn": ["f10", "f2"],
+      "restsOn": [
+        "f10",
+        "f2"
+      ],
       "falsifiedBy": "an open source component needs another machine's load"
     },
     {
@@ -248,7 +251,10 @@
       "kind": "assumption",
       "claim": "Memory and load predict trouble well enough without disk.",
       "status": "checked",
-      "restsOn": ["f5", "f7b"],
+      "restsOn": [
+        "f5",
+        "f7b"
+      ],
       "falsifiedBy": "a run fails on a full disk while the limit allowed new work"
     },
     {
@@ -256,7 +262,9 @@
       "kind": "assumption",
       "claim": "Figures are only as fresh as the tick.",
       "status": "checked",
-      "restsOn": ["f4"],
+      "restsOn": [
+        "f4"
+      ],
       "falsifiedBy": "the snapshot is refreshed independently of the tick"
     }
   ],

@@ -229,7 +229,11 @@
       "kind": "assumption",
       "claim": "The pages read for this draft do not document the endpoint, so it may change without notice.",
       "status": "checked",
-      "restsOn": ["f5", "f10", "f12"],
+      "restsOn": [
+        "f5",
+        "f10",
+        "f12"
+      ],
       "falsifiedBy": "an Anthropic page documenting the endpoint is found"
     },
     {
@@ -237,7 +241,10 @@
       "kind": "assumption",
       "claim": "Every machine on one account sees the same percentage, and it is the provider's own figure.",
       "status": "checked",
-      "restsOn": ["f5", "f6"],
+      "restsOn": [
+        "f5",
+        "f6"
+      ],
       "falsifiedBy": "two machines on one account read different numbers at the same time"
     },
     {
@@ -245,7 +252,11 @@
       "kind": "assumption",
       "claim": "Without a figure, work runs until the account limit stops it, and Linux machines run unpaced.",
       "status": "checked",
-      "restsOn": ["f8", "f10", "f13"],
+      "restsOn": [
+        "f8",
+        "f10",
+        "f13"
+      ],
       "falsifiedBy": "a Linux machine is shown to hold claims on quota"
     }
   ],
