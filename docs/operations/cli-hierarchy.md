@@ -895,7 +895,7 @@ request (step 4); the module no longer calls `handoff mark` or `verify`.
 1. **The code-run gate.** The session's own hooks module rotates at the turn boundary (also when the
    session is idle, past the 30-minute stale-turn bound or answering a `rotate` request):
    - It submits the handoff prompt as a best-effort enrichment turn (the model may rewrite its
-     `## RESUME HERE` block). The turn is bounded to one turn or 5 minutes, whichever comes first;
+     `## RESUME HERE` block; an executor does so with `handoff write --resume-file -`). The turn is bounded to one turn or 5 minutes, whichever comes first;
      a refused prompt skips it. Its result never blocks the clear.
    - At that turn's end (or the first measure past the 5 minutes) the module runs
      `node <bin>/cli-hierarchy.mjs handoff write --role <r> --name <n> --board-dir <board>` itself
@@ -1372,6 +1372,7 @@ so it cannot go stale by omission.
 
 ```bash
 cli-hierarchy handoff write --role <planner|operator-dispatch|executor> [--name <n>] [--out <path>]
+cli-hierarchy handoff write --role <r> --resume-file <path|->                       # also record the RESUME HERE text
 cli-hierarchy handoff read  --role <planner|operator-dispatch|executor> [--name <n>] [--out <path>]
 cli-hierarchy handoff note  --role <r> --kind filed|commented|opened|closed|sent --url <url> [--summary <text>] --board-dir <dir>
 cli-hierarchy handoff note  --role <r> --kind asked --ref <key> --summary <text>   # pending ask
@@ -1386,6 +1387,14 @@ cli-hierarchy handoff note  --role <r> --kind dropped --ref <key> [--summary <wh
 | `--out <path>` | Use another file location.                                                                 |
 | `--full`       | `read` only: print the whole file instead of the default view.                             |
 | `--no-archive` | `write` only (planner): write the block without rolling older notes into the archive file. |
+
+**Recording the RESUME text (AISDLC-1718).** `handoff write --resume-file <path>` (or `-` for
+standard input) replaces the file's `## RESUME HERE` block with that text, so a session whose
+working directory is a task worktree records it without editing the main checkout's file (the
+`enforce-blocked-actions.js` hook refuses that edit). The command adds the heading, demotes any
+`## ` heading in the text to `### ` and refuses empty text with exit 2, writing nothing. For the
+planner the replaced block goes to the archive file. Without the option `write` keeps the block
+as it is.
 
 Files: dispatch and executors write `.ai-sdlc/dispatch/handoff/<session-name>.md`; the planner
 writes its dated memory file, `.claude/memory/project_planner_handoff_YYYY_MM_DD.md` (an

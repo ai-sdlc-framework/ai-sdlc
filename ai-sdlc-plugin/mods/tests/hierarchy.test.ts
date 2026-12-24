@@ -911,6 +911,12 @@ describe('hierarchy module: rotation', () => {
     );
   });
 
+  it('the executor handoff prompt records RESUME HERE through the command (AISDLC-1718)', () => {
+    expect(EXECUTOR_HANDOFF_PROMPT).toContain("--resume-file - <<'RESUME'");
+    expect(EXECUTOR_HANDOFF_PROMPT).toContain('do not edit the handoff file');
+    expect(EXECUTOR_HANDOFF_PROMPT).not.toContain('rewrite');
+  });
+
   it('a new rotate wake retries a failed handoff write', async () => {
     const s = setup();
     const f = cliFake(s, { writeFails: 2 });
