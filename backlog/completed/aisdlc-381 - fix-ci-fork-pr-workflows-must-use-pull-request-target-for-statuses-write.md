@@ -16,7 +16,6 @@ priority: critical
 references:
   - .github/workflows/ai-sdlc-gate.yml
   - .github/workflows/ai-sdlc-review.yml
-  - .github/workflows/auto-enable-auto-merge.yml
 drift_log:
   - date: '2026-10-13'
     type: ref-deleted
@@ -24,7 +23,13 @@ drift_log:
       Referenced file no longer exists:
       .github/workflows/auto-rearm-on-dequeue.yml
     resolution: flagged
-drift_checked: '2026-10-13'
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Problem

@@ -10,7 +10,6 @@ labels:
   - reliability
 dependencies: []
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
   - pipeline-cli/bin/cli-merge-if-eligible.mjs
   - ai-sdlc-plugin/agents/rebase-resolver.md
   - docs/operations/merge-without-queue.md
@@ -21,7 +20,13 @@ drift_log:
     type: ref-deleted
     detail: 'Referenced file no longer exists: pipeline-cli/src/attestation/patch-id.ts'
     resolution: flagged
-drift_checked: '2026-11-06'
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Context

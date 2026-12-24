@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1719
-title: 'fix(desktop-app): remove the pop-out terminal window; Open in Terminal is the way to get a separate window'
+title: >-
+  fix(desktop-app): remove the pop-out terminal window; Open in Terminal is the
+  way to get a separate window
 status: To Do
 assignee: []
 created_date: '2026-12-24'
@@ -8,7 +10,9 @@ labels:
   - desktop-app
   - rfc-0066
 priority: low
-dependencies: [AISDLC-1652, AISDLC-1706]
+dependencies:
+  - AISDLC-1652
+  - AISDLC-1706
 references:
   - desktop-app/src/views/TerminalPane.tsx
   - desktop-app/src/views/attached-terminal.tsx
@@ -17,6 +21,17 @@ references:
   - desktop-app/src-tauri/src/lib.rs
   - desktop-app/src-tauri/capabilities/terminal.json
   - desktop-app/e2e/typing.e2e.test.ts
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1652 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1706 has been completed
+    resolution: flagged
 ---
 
 ## Description

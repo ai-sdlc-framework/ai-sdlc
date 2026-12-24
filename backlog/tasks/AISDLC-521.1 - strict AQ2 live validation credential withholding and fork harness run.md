@@ -25,7 +25,7 @@ dispatchableReason: >-
   operator ruling 2026-11-08 (decision rubric) so the hermetic scope can land
   without an executor stalling on these.
 drift_status: flagged
-drift_checked: '2026-11-08'
+drift_checked: '2026-12-24'
 drift_log:
   - date: '2026-11-08'
     type: ref-deleted
@@ -34,6 +34,10 @@ drift_log:
       feat-RFC-0043-strict-aq2-in-container-reviewers-enable-agentic.md
     resolution: flagged
   - date: '2026-11-08'
+    type: dep-resolved
+    detail: Dependency AISDLC-521 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
     type: dep-resolved
     detail: Dependency AISDLC-521 has been completed
     resolution: flagged

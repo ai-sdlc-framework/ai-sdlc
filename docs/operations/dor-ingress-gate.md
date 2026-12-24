@@ -176,7 +176,7 @@ the sibling lands the hierarchy reconciler reenters the red PR (reenter path)
 and it re-evaluates without a push. No workflow reruns other filing PRs.
 
 No-draft rule: PRs that carry no task (the `ai-sdlc/decisions-sync` PR, filing
-and chore PRs) open ready and are armed on open by `auto-enable-auto-merge.yml`;
+and chore PRs) open ready and are armed on open by `cli-merge-if-eligible --arm`;
 a draft cannot land. The decisions-sync PR is created without `--draft`
 (`decisions.syncPrDraft: true` is an adopter opt-in only).
 

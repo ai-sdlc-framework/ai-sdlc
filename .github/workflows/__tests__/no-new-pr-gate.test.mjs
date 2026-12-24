@@ -32,7 +32,6 @@ const WORKFLOWS_DIR = resolve(__dirname, '..');
 const PR_TRIGGER_ALLOWLIST = new Map([
   ['ai-sdlc-gate.yml', 'produces the ai-sdlc/pr-ready required rollup check'],
   ['ai-sdlc-review.yml', 'CI-side review of untrusted contributor PRs only (AISDLC-824)'],
-  ['auto-enable-auto-merge.yml', 'arms --auto --squash on same-repo PRs'],
   [
     'untrusted-pr-gate.yml',
     'zero-trust verification gate for untrusted-contributor PRs (posts the ai-sdlc/untrusted-pr-gate status; gated behind the AI_SDLC_UNTRUSTED_PR_GATE feature flag, default off)',
@@ -78,13 +77,8 @@ function triggersOnPr(workflow) {
 }
 
 describe('no new per-PR CI gate without sign-off (issue #780)', () => {
-  it('only the four deliberate workflows start on a PR event (AISDLC-934)', () => {
-    const expected = [
-      'ai-sdlc-gate.yml',
-      'ai-sdlc-review.yml',
-      'auto-enable-auto-merge.yml',
-      'untrusted-pr-gate.yml',
-    ];
+  it('only the three deliberate workflows start on a PR event (AISDLC-934)', () => {
+    const expected = ['ai-sdlc-gate.yml', 'ai-sdlc-review.yml', 'untrusted-pr-gate.yml'];
     assert.deepEqual([...PR_TRIGGER_ALLOWLIST.keys()].sort(), expected);
     const actual = workflowFiles()
       .filter((f) => triggersOnPr(loadYaml(f)))

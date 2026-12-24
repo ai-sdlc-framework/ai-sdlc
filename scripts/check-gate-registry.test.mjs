@@ -112,7 +112,6 @@ const BASELINE_IDS = [
   'gate-job:dor-readiness-gate',
   'gate-job:pr-ready',
   'workflow:ai-sdlc-review.yml',
-  'workflow:auto-enable-auto-merge.yml',
   'workflow:untrusted-pr-gate.yml',
   'pre-push:scripts/check-substrate-contract.mjs',
   'pre-push:scripts/check-skip-ci-marker.sh',

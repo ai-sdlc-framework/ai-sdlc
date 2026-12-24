@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1570
-title: 'delete dashboard/ once the app has its views and the enterprise repository has recorded its plan (RFC-0066 phase 9)'
+title: >-
+  delete dashboard/ once the app has its views and the enterprise repository has
+  recorded its plan (RFC-0066 phase 9)
 status: To Do
 assignee: []
 created_date: '2026-12-13'
@@ -23,12 +25,24 @@ references:
   - docs/architecture.md
 priority: low
 dispatchable: false
-dispatchableReason: 'Operator precondition (RFC-0066 OQ-6): the enterprise repository must first record what it does with @ai-sdlc-enterprise/dashboard; where the enterprise analytics pages live is the operator''s decision. Flip when the operator names that record.'
+dispatchableReason: >-
+  Operator precondition (RFC-0066 OQ-6): the enterprise repository must first
+  record what it does with @ai-sdlc-enterprise/dashboard; where the enterprise
+  analytics pages live is the operator's decision. Flip when the operator names
+  that record.
 blocked:
   reason: >-
-    Waits on two things: the app views (AISDLC-1563, AISDLC-1564, AISDLC-1568) and a record in the
-    enterprise repository of what it does with @ai-sdlc-enterprise/dashboard. The second is the
-    operator's decision (RFC-0066 OQ-6).
+    Waits on two things: the app views (AISDLC-1563, AISDLC-1564, AISDLC-1568)
+    and a record in the enterprise repository of what it does with
+    @ai-sdlc-enterprise/dashboard. The second is the operator's decision
+    (RFC-0066 OQ-6).
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1568 has been completed
+    resolution: flagged
 ---
 
 ## Description

@@ -16,6 +16,27 @@ references:
   - pipeline-cli/src/steps/00-worktree-disposition.ts
   - pipeline-cli/src/steps/00-sweep.ts
   - pipeline-cli/src/cli/hierarchy.ts
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/steps/00-worktree-disposition.ts was
+      modified after task was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/steps/00-sweep.ts was modified after task
+      was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/cli/hierarchy.ts was modified after task
+      was completed
+    resolution: flagged
 ---
 
 ## Problem (process gap)

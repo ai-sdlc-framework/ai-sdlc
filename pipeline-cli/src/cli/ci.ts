@@ -82,7 +82,7 @@ export interface QueueSummary {
 const RUN_FIELDS = 'databaseId,workflowName,event,headBranch,headSha,createdAt,status';
 const RUN_LIMIT = '500';
 
-/** Exact `name:` of the auto-enable workflow (bound to the yaml by a test). */
+/** Exact `name:` of the adopter auto-enable workflow (bound to the init template by a test). */
 export const AUTO_ENABLE_WORKFLOW = 'Auto-enable auto-merge on PR open';
 /** Exact `name:` values of the verify workflows (bound to the yaml by a test). */
 export const VERIFY_WORKFLOWS: readonly string[] = ['consumer-verify-attestation'];

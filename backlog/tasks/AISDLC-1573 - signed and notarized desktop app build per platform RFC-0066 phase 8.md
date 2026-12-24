@@ -1,6 +1,6 @@
 ---
 id: AISDLC-1573
-title: 'signed and notarized desktop app build per platform (RFC-0066 phase 8)'
+title: signed and notarized desktop app build per platform (RFC-0066 phase 8)
 status: To Do
 assignee: []
 created_date: '2026-12-13'
@@ -17,11 +17,22 @@ references:
   - .github/workflows/ci.yml
 priority: low
 dispatchable: false
-dispatchableReason: 'Operator precondition (class c: account, money, credentials): a signing account for the Tauri build, on macOS a paid Apple Developer Program membership, and its credentials in a secret store. Flip when the operator records both.'
+dispatchableReason: >-
+  Operator precondition (class c: account, money, credentials): a signing
+  account for the Tauri build, on macOS a paid Apple Developer Program
+  membership, and its credentials in a secret store. Flip when the operator
+  records both.
 blocked:
   reason: >-
-    Waits on the operator's signing account and its credentials (RFC-0066 OQ-1, class c). Until then
-    the desktop app build stays unsigned.
+    Waits on the operator's signing account and its credentials (RFC-0066 OQ-1,
+    class c). Until then the desktop app build stays unsigned.
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1562 has been completed
+    resolution: flagged
 ---
 
 ## Description

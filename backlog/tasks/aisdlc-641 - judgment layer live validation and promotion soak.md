@@ -1,7 +1,8 @@
 ---
 id: AISDLC-641
 title: >-
-  RFC-0049 live validation: contract test, first evaluations, threshold setting and per-judgment promotion (operator)
+  RFC-0049 live validation: contract test, first evaluations, threshold setting
+  and per-judgment promotion (operator)
 status: To Do
 assignee: []
 created_date: '2026-09-30'
@@ -30,7 +31,64 @@ references:
   - docs/operations/dor-promotion.md
 priority: medium
 dispatchable: false
-dispatchableReason: "Operator-only: needs the live API key (provisioned locally 2026-11-07), operator judgment on thresholds, and a soak window; no code work to dispatch"
+dispatchableReason: >-
+  Operator-only: needs the live API key (provisioned locally 2026-11-07),
+  operator judgment on thresholds, and a soak window; no code work to dispatch
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-630.3 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-630.4 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-632 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-633 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-634 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-635 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-636 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-637 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-638 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-639 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-643 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-644 has been completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-647 has been completed
+    resolution: flagged
 ---
 
 ## Description

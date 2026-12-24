@@ -1,7 +1,8 @@
 ---
 id: AISDLC-635.1
 title: >-
-  Operator decision: whether to add relax-class judgments for reversible promotion, pillar replacement and Stage B scores above 0.5
+  Operator decision: whether to add relax-class judgments for reversible
+  promotion, pillar replacement and Stage B scores above 0.5
 status: To Do
 assignee: []
 created_date: '2026-10-01'
@@ -17,6 +18,13 @@ references:
   - spec/rfcs/RFC-0049-system-one-judgment-layer.md
 priority: low
 dispatchable: false
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-635 has been completed
+    resolution: flagged
 ---
 
 ## Description

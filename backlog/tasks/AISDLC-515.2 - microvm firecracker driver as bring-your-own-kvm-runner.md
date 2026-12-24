@@ -1,6 +1,6 @@
 ---
 id: AISDLC-515.2
-title: 'MicroVM (Firecracker) driver as bring-your-own-KVM-runner (RFC-0043 Phase 7b)'
+title: MicroVM (Firecracker) driver as bring-your-own-KVM-runner (RFC-0043 Phase 7b)
 status: To Do
 assignee: []
 created_date: '2026-11-07'
@@ -21,7 +21,16 @@ references:
   - spec/rfcs/RFC-0022-compliance-posture-audit-surface.md
 priority: medium
 dispatchable: false
-dispatchableReason: 'Parked by operator ruling 2026-11-07: needs a Linux runner with /dev/kvm; dispatch when the operator provisions one.'
+dispatchableReason: >-
+  Parked by operator ruling 2026-11-07: needs a Linux runner with /dev/kvm;
+  dispatch when the operator provisions one.
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-515.1 has been completed
+    resolution: flagged
 ---
 
 ## Description
