@@ -1,6 +1,6 @@
 ---
 id: AISDLC-532.2
-title: 'Switch npm publishing to OIDC trusted publishing and remove NPM_TOKEN'
+title: Switch npm publishing to OIDC trusted publishing and remove NPM_TOKEN
 status: To Do
 assignee: []
 created_date: '2026-11-07'
@@ -8,7 +8,7 @@ labels:
   - chore
   - security
   - release
-  - ci:no-issue-required
+  - 'ci:no-issue-required'
 dependencies:
   - AISDLC-532.1
 references:
@@ -17,7 +17,19 @@ references:
   - package.json
 priority: medium
 dispatchable: false
-dispatchableReason: 'Operator precondition: register a GitHub Actions trusted publisher (org ai-sdlc-framework, repo ai-sdlc, workflow release.yml) for each of @ai-sdlc/orchestrator, @ai-sdlc/reference, @ai-sdlc/pipeline-cli, @ai-sdlc/mcp-advisor, @ai-sdlc/plugin-mcp-server on npmjs.com, then flip dispatchable.'
+dispatchableReason: >-
+  Operator precondition: register a GitHub Actions trusted publisher (org
+  ai-sdlc-framework, repo ai-sdlc, workflow release.yml) for each of
+  @ai-sdlc/orchestrator, @ai-sdlc/reference, @ai-sdlc/pipeline-cli,
+  @ai-sdlc/mcp-advisor, @ai-sdlc/plugin-mcp-server on npmjs.com, then flip
+  dispatchable.
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-532.1 has been completed
+    resolution: flagged
 ---
 
 ## Description

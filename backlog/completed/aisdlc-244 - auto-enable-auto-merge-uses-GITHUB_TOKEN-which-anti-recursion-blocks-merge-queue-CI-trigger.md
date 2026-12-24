@@ -16,8 +16,15 @@ labels:
 dependencies: []
 priority: high
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
   - CLAUDE.md
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

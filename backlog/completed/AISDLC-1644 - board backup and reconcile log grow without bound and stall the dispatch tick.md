@@ -16,6 +16,33 @@ references:
   - pipeline-cli/src/cli/hierarchy.ts
   - pipeline-cli/src/hierarchy/reconcile-scheduler.ts
   - pipeline-cli/src/hierarchy/pr-rows.ts
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/dispatch/board-recovery.ts was modified
+      after task was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/cli/hierarchy.ts was modified after task
+      was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/hierarchy/reconcile-scheduler.ts was
+      modified after task was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file pipeline-cli/src/hierarchy/pr-rows.ts was modified after
+      task was completed
+    resolution: flagged
 ---
 
 ## Problem

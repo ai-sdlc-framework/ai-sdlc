@@ -1,6 +1,6 @@
 ---
 id: AISDLC-1574
-title: 'publish the control contract and control service packages'
+title: publish the control contract and control service packages
 status: To Do
 assignee: []
 created_date: '2026-12-13'
@@ -16,11 +16,22 @@ references:
   - .github/workflows/release.yml
 priority: low
 dispatchable: false
-dispatchableReason: 'Operator precondition (class c: accounts and credentials): npm trusted publishers for @ai-sdlc/control-contract and @ai-sdlc/control-service, and the operator''s word that the first version is published. Flip when the operator records both.'
+dispatchableReason: >-
+  Operator precondition (class c: accounts and credentials): npm trusted
+  publishers for @ai-sdlc/control-contract and @ai-sdlc/control-service, and the
+  operator's word that the first version is published. Flip when the operator
+  records both.
 blocked:
   reason: >-
-    Waits on the operator: npm trusted publishers for the two new packages (as AISDLC-1542, DEC-0476)
-    and the decision to publish the first version.
+    Waits on the operator: npm trusted publishers for the two new packages (as
+    AISDLC-1542, DEC-0476) and the decision to publish the first version.
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1561 has been completed
+    resolution: flagged
 ---
 
 ## Description

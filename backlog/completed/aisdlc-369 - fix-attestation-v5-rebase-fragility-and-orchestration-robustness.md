@@ -15,7 +15,6 @@ dependencies: []
 priority: critical
 references:
   - orchestrator/src/runtime/attestations.ts
-  - .github/workflows/auto-enable-auto-merge.yml
   - scripts/check-orchestrator-state.sh
 drift_log:
   - date: '2026-11-06'
@@ -28,7 +27,13 @@ drift_log:
       Referenced file no longer exists:
       ai-sdlc-plugin/scripts/sign-attestation.mjs
     resolution: flagged
-drift_checked: '2026-11-06'
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Problem

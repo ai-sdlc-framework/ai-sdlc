@@ -1,6 +1,8 @@
 ---
 id: AISDLC-515
-title: 'feat(sandbox): RFC-0043 Phase 7 (deferred) — gVisor + MicroVM drivers for RFC-0022 compliance regimes'
+title: >-
+  feat(sandbox): RFC-0043 Phase 7 (deferred) — gVisor + MicroVM drivers for
+  RFC-0022 compliance regimes
 status: To Do
 assignee: []
 labels:
@@ -16,7 +18,16 @@ references:
   - spec/rfcs/RFC-0022-compliance-posture-audit-surface.md
 priority: low
 dispatchable: false
-dispatchableReason: 'Deferred until after the Docker v1 e2e milestone (AISDLC-514); requires self-hosted KVM runners + operator infra decisions for MicroVM'
+dispatchableReason: >-
+  Deferred until after the Docker v1 e2e milestone (AISDLC-514); requires
+  self-hosted KVM runners + operator infra decisions for MicroVM
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-514 has been completed
+    resolution: flagged
 ---
 
 ## Description

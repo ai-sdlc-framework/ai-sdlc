@@ -1,6 +1,6 @@
 ---
 id: AISDLC-1411
-title: 'Auto-enable workflow arms only PRs from merge authors'
+title: Auto-enable workflow arms only PRs from merge authors
 status: Done
 assignee: []
 created_date: '2026-11-25'
@@ -10,13 +10,20 @@ labels:
   - security
 dependencies: []
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
   - .ai-sdlc/agent-role.yaml
   - .github/workflows/__tests__/fork-pr-safety.test.mjs
   - .github/workflows/__tests__/load-discipline.test.mjs
   - orchestrator/src/cli/commands/init-templates.ts
   - docs/operations/merge-without-queue.md
 priority: high
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

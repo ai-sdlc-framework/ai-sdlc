@@ -12,11 +12,19 @@ dependencies:
 priority: low
 blocked:
   reason: >-
-    Waits on the operator to approve the mockup in this file (DEC-0579). Nothing is built before that.
+    Waits on the operator to approve the mockup in this file (DEC-0579). Nothing
+    is built before that.
 references:
   - pipeline-cli/src/telemetry/timeline.ts
   - desktop-app/src/menu.ts
   - docs/operations/why-a-run-failed.md
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1695 has been completed
+    resolution: flagged
 ---
 
 ## Description

@@ -1,7 +1,6 @@
 ---
 id: AISDLC-736
-title: >-
-  Add mark-ready-after-codeql to the dispatch session's operational authority
+title: Add mark-ready-after-codeql to the dispatch session's operational authority
 status: Done
 assignee: []
 created_date: '2026-10-06'
@@ -17,9 +16,16 @@ references:
   - ai-sdlc-plugin/hooks/lib/governance-resolver.js
   - ai-sdlc-plugin/commands/operator-dispatch.md
   - docs/api-reference/governance.md
-  - .github/workflows/auto-enable-auto-merge.yml
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

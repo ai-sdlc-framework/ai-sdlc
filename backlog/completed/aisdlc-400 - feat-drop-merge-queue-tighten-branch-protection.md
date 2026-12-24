@@ -1,10 +1,16 @@
 ---
 id: AISDLC-400
-title: 'feat(ci): drop GH merge queue, replace with branch-protection rules + repo settings for parallel direct-merge'
+title: >-
+  feat(ci): drop GH merge queue, replace with branch-protection rules + repo
+  settings for parallel direct-merge
 status: Done
-labels: [ci, merge-queue, throughput, operator-merge, architecture]
+labels:
+  - ci
+  - merge-queue
+  - throughput
+  - operator-merge
+  - architecture
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
   - .github/workflows/ai-sdlc-gate.yml
   - .github/workflows/ai-sdlc-review.yml
   - .github/workflows/ai-sdlc-gate.yml
@@ -12,6 +18,14 @@ references:
   - docs/operations/quality-gate.md
 priority: critical
 permittedExternalPaths: []
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

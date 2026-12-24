@@ -10,8 +10,6 @@ labels:
 priority: medium
 dependencies: []
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
-  - .github/workflows/__tests__/auto-enable-author.test.mjs
   - .github/workflows/__tests__/fork-pr-safety.test.mjs
   - .github/workflows/__tests__/load-discipline.test.mjs
   - .github/workflows/__tests__/no-new-pr-gate.test.mjs
@@ -23,6 +21,20 @@ references:
   - pipeline-cli/src/cli/draft-pr-flow.test.ts
   - orchestrator/src/cli/commands/init-templates.ts
   - docs/operations/merge-without-queue.md
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/__tests__/auto-enable-author.test.mjs
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

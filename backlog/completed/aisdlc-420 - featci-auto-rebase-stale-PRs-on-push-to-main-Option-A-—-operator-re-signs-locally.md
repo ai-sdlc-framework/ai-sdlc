@@ -16,7 +16,6 @@ labels:
 dependencies: []
 references:
   - spec/rfcs/RFC-0042-proof-of-execution-attestation.md
-  - .github/workflows/auto-enable-auto-merge.yml
   - docs/operations/merge-without-queue.md
 priority: high
 drift_log:
@@ -28,7 +27,13 @@ drift_log:
     type: ref-deleted
     detail: 'Referenced file no longer exists: scripts/verify-attestation.mjs'
     resolution: flagged
-drift_checked: '2026-11-06'
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

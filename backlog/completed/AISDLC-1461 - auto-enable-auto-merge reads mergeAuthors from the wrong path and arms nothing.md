@@ -9,10 +9,22 @@ labels:
   - fix
 dependencies: []
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
-  - .github/workflows/__tests__/auto-enable-author.test.mjs
   - .ai-sdlc/agent-role.yaml
   - pipeline-cli/src/governance/merge-if-eligible.ts
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/__tests__/auto-enable-author.test.mjs
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

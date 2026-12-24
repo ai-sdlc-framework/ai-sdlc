@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1097
-title: 'merge-without-queue: docs, sync-branch-protection and the reconciler agree on the up-to-date rule, and a PR GitHub disarms is re-armed by the reconciler'
+title: >-
+  merge-without-queue: docs, sync-branch-protection and the reconciler agree on
+  the up-to-date rule, and a PR GitHub disarms is re-armed by the reconciler
 status: Done
 assignee: []
 created_date: '2026-10-28'
@@ -15,7 +17,14 @@ references:
   - scripts/sync-branch-protection.sh
   - pipeline-cli/src/hierarchy/reconcile.ts
   - pipeline-cli/src/hierarchy/land-eligible.ts
-  - .github/workflows/auto-enable-auto-merge.yml
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

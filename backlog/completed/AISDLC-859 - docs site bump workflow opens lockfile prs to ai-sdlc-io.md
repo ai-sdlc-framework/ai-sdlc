@@ -1,14 +1,31 @@
 ---
 id: AISDLC-859
-title: Workflow that opens a docs-source.lock.json bump PR in ai-sdlc-io when docs/ or spec/ change on main and arms it through cli-merge-if-eligible
+title: >-
+  Workflow that opens a docs-source.lock.json bump PR in ai-sdlc-io when docs/
+  or spec/ change on main and arms it through cli-merge-if-eligible
 status: Done
 assignee: []
 created_date: '2026-10-13'
-labels: [docs-platform, ci]
-dependencies: [AISDLC-854]
-references: [.github/workflows/ai-sdlc-gate.yml, .github/workflows/auto-enable-auto-merge.yml, scripts/is-docs-only-changeset.mjs, pipeline-cli/bin/cli-merge-if-eligible.mjs, docs/README.md]
+labels:
+  - docs-platform
+  - ci
+dependencies:
+  - AISDLC-854
+references:
+  - .github/workflows/ai-sdlc-gate.yml
+  - scripts/is-docs-only-changeset.mjs
+  - pipeline-cli/bin/cli-merge-if-eligible.mjs
+  - docs/README.md
 priority: medium
 dispatchable: true
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

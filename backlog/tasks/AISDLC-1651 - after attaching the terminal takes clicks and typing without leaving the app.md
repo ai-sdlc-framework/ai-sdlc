@@ -1,6 +1,8 @@
 ---
 id: AISDLC-1651
-title: 'fix(desktop-app): after attaching, the terminal takes clicks and typing without leaving the app, and the cursor is the normal pointer'
+title: >-
+  fix(desktop-app): after attaching, the terminal takes clicks and typing
+  without leaving the app, and the cursor is the normal pointer
 status: To Do
 assignee: []
 created_date: '2026-12-16'
@@ -8,13 +10,21 @@ labels:
   - desktop-app
   - rfc-0066
 priority: high
-dependencies: [AISDLC-1648]
+dependencies:
+  - AISDLC-1648
 references:
   - desktop-app/src/views/TerminalPane.tsx
   - desktop-app/src/views/TerminalPane.test.tsx
   - desktop-app/src/views/xterm-term.ts
   - desktop-app/src/App.tsx
   - desktop-app/src/keys/bindings.ts
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-1648 has been completed
+    resolution: flagged
 ---
 
 ## Description

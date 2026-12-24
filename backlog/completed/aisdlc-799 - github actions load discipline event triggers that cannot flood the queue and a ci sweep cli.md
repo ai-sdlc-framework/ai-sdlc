@@ -1,7 +1,9 @@
 ---
 id: AISDLC-799
 title: >-
-  GitHub Actions load discipline: auto-enable and untrusted-gate triggers that cannot flood the job queue, a deterministic `cli-ci sweep`, and queue-depth observability
+  GitHub Actions load discipline: auto-enable and untrusted-gate triggers that
+  cannot flood the job queue, a deterministic `cli-ci sweep`, and queue-depth
+  observability
 status: Done
 assignee: []
 created_date: '2026-10-10'
@@ -12,12 +14,19 @@ labels:
   - root-cause
 dependencies: []
 references:
-  - .github/workflows/auto-enable-auto-merge.yml
   - .github/workflows/untrusted-pr-gate.yml
   - .github/workflows/main-health-monitor.yml
   - ai-sdlc-plugin/commands/operator-dispatch.md
 priority: high
 dispatchable: true
+drift_log:
+  - date: '2026-12-24'
+    type: ref-deleted
+    detail: >-
+      Referenced file no longer exists:
+      .github/workflows/auto-enable-auto-merge.yml
+    resolution: flagged
+drift_checked: '2026-12-24'
 ---
 
 ## Description

@@ -1,7 +1,8 @@
 ---
 id: AISDLC-679
 title: >-
-  RFC-0052 operator task: run the head-to-head over 50 trusted PRs, review flagged cases, replay, decide the two switches
+  RFC-0052 operator task: run the head-to-head over 50 trusted PRs, review
+  flagged cases, replay, decide the two switches
 status: To Do
 assignee: []
 created_date: '2026-10-01'
@@ -16,7 +17,16 @@ references:
   - docs/operations/reviewer-dispatch-defaults.md
 priority: high
 dispatchable: false
-dispatchableReason: "Operator-only: needs the live comparison window, judgment on flagged cases, and the two switch decisions"
+dispatchableReason: >-
+  Operator-only: needs the live comparison window, judgment on flagged cases,
+  and the two switch decisions
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: dep-resolved
+    detail: Dependency AISDLC-677 has been completed
+    resolution: flagged
 ---
 
 ## Description

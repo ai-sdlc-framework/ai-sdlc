@@ -15,6 +15,27 @@ references:
   - vscode-hierarchy/src/reconciler.ts
   - vscode-hierarchy/src/extension.ts
   - vscode-hierarchy/package.json
+drift_status: flagged
+drift_checked: '2026-12-24'
+drift_log:
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file vscode-hierarchy/src/reconciler.ts was modified after task
+      was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file vscode-hierarchy/src/extension.ts was modified after task
+      was completed
+    resolution: flagged
+  - date: '2026-12-24'
+    type: post-complete-change
+    detail: >-
+      Referenced file vscode-hierarchy/package.json was modified after task was
+      completed
+    resolution: flagged
 ---
 
 ## Problem
