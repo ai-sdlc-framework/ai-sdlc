@@ -31,8 +31,7 @@ type State =
  * window takes that size while attached (AISDLC-1635). Close ends the attachment and removes the
  * pane (`onClose`; unmounting closes the terminal). The pane stays mounted while another view is
  * shown (`attached-terminal.tsx`). Open in Terminal opens the session in the
- * Terminal app and ends the attachment. The session keeps running either way. Pop out asks the
- * holder to show the terminal in its own window; the attachment stays here (AISDLC-1652).
+ * Terminal app and ends the attachment. The session keeps running either way.
  */
 export function TerminalPane(props: {
   api: ViewApi;
@@ -42,14 +41,6 @@ export function TerminalPane(props: {
   /** False while another view is shown: the terminal stays open and keeps its size. */
   shown: boolean;
   onClose: () => void;
-  /** True while the terminal is in its own window. */
-  popped?: boolean;
-  onPopOut?: () => void;
-  onBringBack?: () => void;
-  /** Why the window could not be opened. */
-  popError?: string | null;
-  /** Hears what the service refused, so the terminal window can say it too. */
-  onRefusal?: (text: string | null) => void;
 }) {
   const { api, project, session, shown, onClose } = props;
   // Set while the pane is off the page, and until it has taken its size again: no other refit.
@@ -202,13 +193,6 @@ export function TerminalPane(props: {
     };
   }, [api, project, session, createTerm, round]);
 
-  const { popped, onBringBack, onRefusal } = props;
-  useEffect(() => onRefusal?.(refusal), [refusal, onRefusal]);
-  // A terminal that ended or failed has its message and buttons here, not in the window.
-  useEffect(() => {
-    if (popped && state.kind !== 'attached' && state.kind !== 'connecting') onBringBack?.();
-  }, [popped, state.kind, onBringBack]);
-
   // Back on the page: the session takes the pane's size again.
   useEffect(() => {
     const back = shown && !wasShown.current;
@@ -275,20 +259,10 @@ export function TerminalPane(props: {
             : ''}
         </span>
         <span className={styles.spacer} />
-        {attached && props.onPopOut && (
-          <Button
-            variant="ghost"
-            aria-label={`Pop out the terminal for ${session}`}
-            onClick={props.onPopOut}
-          >
-            Pop out
-          </Button>
-        )}
         {openButton('ghost')}
         {closeButton('ghost')}
       </div>
       {refusal && <ErrorState>{refusal}</ErrorState>}
-      {props.popError && <ErrorState>The window could not be opened: {props.popError}</ErrorState>}
       {state.kind === 'unavailable' && (
         <div className={styles.message}>
           <ErrorState>

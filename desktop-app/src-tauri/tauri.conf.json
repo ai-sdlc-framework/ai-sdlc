@@ -21,7 +21,7 @@
     ],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost ws://127.0.0.1:47821; style-src 'self' 'unsafe-inline'",
-      "capabilities": ["main", "terminal"]
+      "capabilities": ["main"]
     }
   },
   "bundle": {

@@ -59,6 +59,6 @@ describe('stepInstructions', () => {
   it('names the labels to click in order', () => {
     const steps = stepInstructions('typing-check', 'a-session');
     expect(steps[0]).toMatch(/"typing-check".*"Sessions".*"Attach"/);
-    expect(steps[2]).toContain('"Pop out"');
+    expect(steps).toHaveLength(3);
   });
 });

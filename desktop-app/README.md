@@ -22,7 +22,7 @@ While a terminal pane is mounted (AISDLC-1683), and in the terminal window (AISD
 
 ## Typing checks (AISDLC-1706)
 
-`test:e2e` runs the built page in WebKit against a throwaway control service and a real tmux session on a private socket: a click, then typing, in the pane and in the pop-out page. The Tauri core is stood in for, so it covers nothing native: no window activation, no click on an inactive window, no throttling of a hidden window.
+`test:e2e` runs the built page in WebKit against a throwaway control service and a real tmux session on a private socket: a click, then typing, in the pane. The Tauri core is stood in for, so it covers nothing native: no window activation, no click on an inactive window, no throttling of a hidden window.
 
 ```sh
 pnpm build

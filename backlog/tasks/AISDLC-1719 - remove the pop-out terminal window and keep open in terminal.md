@@ -19,7 +19,6 @@ references:
   - desktop-app/src/views/ControlViews.tsx
   - desktop-app/src/main.tsx
   - desktop-app/src-tauri/src/lib.rs
-  - desktop-app/src-tauri/capabilities/terminal.json
   - desktop-app/e2e/typing.e2e.test.ts
 drift_status: flagged
 drift_checked: '2026-12-24'

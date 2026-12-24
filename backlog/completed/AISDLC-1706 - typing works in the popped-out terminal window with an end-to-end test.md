@@ -10,11 +10,7 @@ labels:
 priority: high
 dependencies: [AISDLC-1652, AISDLC-1683]
 references:
-  - desktop-app/src/views/popout/TerminalWindow.tsx
-  - desktop-app/src/views/popout/open-window.ts
-  - desktop-app/src/views/popout/mirror.ts
   - desktop-app/src/views/pointer-focus-log.ts
-  - desktop-app/src-tauri/capabilities/terminal.json
 ---
 
 ## Description

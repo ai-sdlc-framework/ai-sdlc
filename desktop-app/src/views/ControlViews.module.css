@@ -25,15 +25,6 @@
   display: contents;
 }
 
-.popped {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-top: var(--border-width) solid var(--color-border);
-}
-
 .split {
   display: flex;
   flex-direction: column;
