@@ -1,5 +1,12 @@
 # @ai-sdlc/reference
 
+## [0.56.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.56.0...reference-v0.56.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* a fixes-pr task runs on the target PR branch in the next-step engine (AISDLC-1717) ([#3969](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3969)) ([471fd91](https://github.com/ai-sdlc-framework/ai-sdlc/commit/471fd910a6b426f99475416422b0b20f2bc49c15))
+
 ## [0.56.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.55.0...reference-v0.56.0) (2026-12-23)
 
 

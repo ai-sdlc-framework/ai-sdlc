@@ -1,6 +1,6 @@
 {
   "name": "@ai-sdlc/desktop-app",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "RFC-0066 desktop app: a Tauri shell hosting a React web client of the local control service",
   "license": "Apache-2.0",

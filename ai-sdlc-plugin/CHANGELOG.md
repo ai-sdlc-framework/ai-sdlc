@@ -5,6 +5,16 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.56.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.56.0...ai-sdlc-plugin-v0.56.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* an executor records its RESUME HERE text through handoff write (AISDLC-1718) ([#3968](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3968)) ([034f55b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/034f55b252be8a60d0ee5814a026c95733e7120f))
+* **pipeline-cli:** run the CLI of the restarted session's plugin version (AISDLC-1709) ([#3954](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3954)) ([c668218](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c668218c06025293974170a319422307ba128f1e))
+* **plugin:** command blocks get CLI variables without an earlier shell (AISDLC-1714) ([#3960](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3960)) ([c477ce2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c477ce2595d81644f0369b28bd27e9aedbc3c7a4))
+* the watchdog sends the planner one message per report (AISDLC-1711) ([#3959](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3959)) ([2f730c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2f730c4426dba1373225d003ccae6ca310cb0578))
+
 ## [0.56.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.55.0...ai-sdlc-plugin-v0.56.0) (2026-12-23)
 
 
