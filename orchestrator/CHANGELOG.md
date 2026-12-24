@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.56.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.55.0...orchestrator-v0.56.0) (2026-12-23)
+
+
+### Features
+
+* **pipeline-cli:** per-repository webhook secret with a rotate command (AISDLC-1705) ([#3934](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3934)) ([85561f3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/85561f3bfbad17c049f4dca51e8b227ff4b51646))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.56.0
+    * @ai-sdlc/reference bumped to 0.56.0
+
 ## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.54.0...orchestrator-v0.55.0) (2026-12-23)
 
 

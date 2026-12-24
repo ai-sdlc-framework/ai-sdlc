@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.56.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.55.0...pipeline-cli-v0.56.0) (2026-12-23)
+
+
+### Features
+
+* every open RFC question on main has a decision record (AISDLC-1700) ([#3928](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3928)) ([0577e6d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0577e6d47e884e628212a8a549ecb08320756e07))
+* **pipeline-cli:** per-repository webhook secret with a rotate command (AISDLC-1705) ([#3934](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3934)) ([85561f3](https://github.com/ai-sdlc-framework/ai-sdlc/commit/85561f3bfbad17c049f4dca51e8b227ff4b51646))
+
+
+### Bug Fixes
+
+* the Decisions pane shows every open decision on first load (AISDLC-1703) ([#3932](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3932)) ([a538e88](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a538e888aab0180173420c66a910c0c5e4d0da7f))
+* withdrawn and archived decisions are not listed as open (AISDLC-1701) ([#3921](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3921)) ([57e1d92](https://github.com/ai-sdlc-framework/ai-sdlc/commit/57e1d9250b9ea982594f6c366d1c622505729eb6))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.56.0
+
 ## [0.55.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.54.0...pipeline-cli-v0.55.0) (2026-12-23)
 
 
