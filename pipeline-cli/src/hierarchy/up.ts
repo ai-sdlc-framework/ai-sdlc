@@ -473,6 +473,23 @@ export async function launchSession(
 }
 
 /**
+ * AISDLC-1358: record the directory this command runs from in `<board>/handoff/cli-bin.json`; the hooks
+ * module runs the bins from there. `up` and `restart` both write it (AISDLC-1709). A failure is a warning.
+ */
+export function recordCliBin(deps: HierarchyDeps): void {
+  try {
+    const binDir = path.dirname(deps.binPath ?? process.argv[1] ?? '');
+    mkdirSync(path.join(deps.boardDir, 'handoff'), { recursive: true });
+    writeFileSync(
+      path.join(deps.boardDir, 'handoff', 'cli-bin.json'),
+      JSON.stringify({ binDir, at: deps.now().toISOString() }),
+    );
+  } catch (err) {
+    deps.log(`warning: could not record the cli bin directory: ${(err as Error).message}`);
+  }
+}
+
+/**
  * Start whatever part of the hierarchy is not already running.
  * @throws before starting anything when validation, the settings check or the
  *   resource gate refuses; after a partial start when a window cannot be created.
@@ -691,17 +708,7 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
     deps.log(`already running ${e.role} '${e.tmuxWindow}' (session left alone)`);
   for (const w of warnings) deps.log(`warning: ${w}`);
 
-  // AISDLC-1358: the module runs the three bins from the directory `up` runs from.
-  try {
-    const binDir = path.dirname(deps.binPath ?? process.argv[1] ?? '');
-    mkdirSync(path.join(deps.boardDir, 'handoff'), { recursive: true });
-    writeFileSync(
-      path.join(deps.boardDir, 'handoff', 'cli-bin.json'),
-      JSON.stringify({ binDir, at: deps.now().toISOString() }),
-    );
-  } catch (err) {
-    deps.log(`warning: could not record the cli bin directory: ${(err as Error).message}`);
-  }
+  recordCliBin(deps);
 
   // The consumer of the webhook wake file; runs whether or not a secret is set (AISDLC-932).
   try {

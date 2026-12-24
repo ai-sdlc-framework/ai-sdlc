@@ -2863,6 +2863,45 @@ describe('hierarchy restart and register (AISDLC-713)', () => {
     expect(newWindowCommands()[0]).not.toContain('AI_SDLC_EXECUTOR_TASK');
   });
 
+  describe('records the cli bin directory (AISDLC-1709)', () => {
+    const record = () => path.join(boardDir, 'handoff', 'cli-bin.json');
+    const binDirNow = () =>
+      (JSON.parse(readFileSync(record(), 'utf8')) as { binDir: string }).binDir;
+    let atStart: string[];
+
+    beforeEach(() => {
+      writeFileSync(record(), JSON.stringify({ binDir: '/cache/0.51.0/bin' }));
+      deps.binPath = '/cache/0.56.0/bin/cli-hierarchy.mjs';
+      atStart = [];
+      const inner = fake.run;
+      deps.run = (file, args, options) => {
+        if (args[0] === 'new-session' || args[0] === 'new-window') atStart.push(binDirNow());
+        return inner(file, args, options);
+      };
+    });
+
+    it('restart <name> writes it before the new session starts', async () => {
+      await hierarchyRestart({ session: 'executor-alpha' }, deps);
+      expect(atStart).toEqual(['/cache/0.56.0/bin']);
+      expect(binDirNow()).toBe('/cache/0.56.0/bin');
+    });
+
+    it('restart --all writes it before every new session starts', async () => {
+      await hierarchyRestartAll({}, deps);
+      expect(atStart.length).toBeGreaterThan(0);
+      expect(new Set(atStart)).toEqual(new Set(['/cache/0.56.0/bin']));
+    });
+
+    it('a write failure is a warning and the restart goes on', async () => {
+      rmSync(record());
+      mkdirSync(record());
+      deps.run = fake.run;
+      await hierarchyRestart({ session: 'executor-alpha' }, deps);
+      expect(logs.join('\n')).toContain('could not record the cli bin directory');
+      expect(newWindowCommands()).toHaveLength(1);
+    });
+  });
+
   it('records the new pane, pid and startedAt, and send reaches the restarted session at once (AISDLC-1258)', async () => {
     const old = entryOf(alpha) as RosterEntry;
     fake.startedAtMs = later;

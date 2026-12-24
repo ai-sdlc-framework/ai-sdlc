@@ -25,7 +25,7 @@ export const ROTATE_AT_TOKENS = 120_000;
  * that loaded an older build than the checkout. Bump it with any change under `hooks/hierarchy/`; status
  * reads this line from the checkout's copy of this file.
  */
-export const HOOKS_MODULE_BUILD = 7;
+export const HOOKS_MODULE_BUILD = 8;
 /**
  * Prints `{"v":<n>|null}`: `contextThresholds[argv[2]]` of `<argv[1]>/config.json` when it is a positive integer
  * (same rule as `resolveThresholds` in pipeline-cli; AISDLC-1163).
@@ -477,7 +477,7 @@ const BIN_DIR_SCRIPT =
   "try{const d=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).binDir;if(typeof d==='string')process.stdout.write(d)}catch(e){}";
 
 /**
- * AISDLC-1358: the directory `up` ran the pipeline-cli bins from, recorded in `<board>/handoff/cli-bin.json`.
+ * AISDLC-1358: the directory `up` or `restart` ran from, recorded in `<board>/handoff/cli-bin.json`.
  * Empty when there is no record (this repository: the relative path is right).
  */
 export async function readBinDir(
