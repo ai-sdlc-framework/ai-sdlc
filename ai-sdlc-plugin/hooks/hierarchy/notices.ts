@@ -33,6 +33,8 @@ interface Board {
   boxes: Record<string, NoticeBox>;
   receipts: Record<string, { at?: unknown; from?: unknown }>;
   incarnations: Record<string, string>;
+  /** Message ids an open gap still refers to; null when the watchdog wrote no record. */
+  live?: string[] | null;
 }
 
 export interface NoticePorts {
@@ -59,11 +61,12 @@ export type NoticeOutcome = 'sent' | 'held' | 'refused';
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /**
- * Prints `{boxes, receipts, incarnations}` for the board in argv[1]: the notices file, the receipt of every
- * recipient named in it or in argv[2], and the roster's `pid:startedAt` per session name.
+ * Prints `{boxes, receipts, incarnations, live}` for the board in argv[1]: the notices file, the receipt of
+ * every recipient named in it or in argv[2], the roster's `pid:startedAt` per session name, and the watchdog
+ * message ids an open gap still refers to.
  */
 export const NOTICE_READ_SCRIPT =
-  "const fs=require('fs'),p=require('path');const b=process.argv[1];const j=f=>{try{return JSON.parse(fs.readFileSync(p.join(b,f),'utf8'))}catch(e){}};const boxes=j('handoff/notices.json')||{};const receipts={},incarnations={};for(const n of [...Object.keys(boxes),process.argv[2]]){if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n||''))continue;const r=j('handoff/receipt-'+n+'.json');if(r)receipts[n]=r}for(const s of (j('hierarchy.json')||{}).sessions||[])if(s&&s.name&&(s.status==='running'||!incarnations[s.name]))incarnations[s.name]=s.pid+':'+s.startedAt;process.stdout.write(JSON.stringify({boxes,receipts,incarnations}))";
+  "const fs=require('fs'),p=require('path');const b=process.argv[1];const j=f=>{try{return JSON.parse(fs.readFileSync(p.join(b,f),'utf8'))}catch(e){}};const boxes=j('handoff/notices.json')||{};const receipts={},incarnations={};for(const n of [...Object.keys(boxes),process.argv[2]]){if(!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n||''))continue;const r=j('handoff/receipt-'+n+'.json');if(r)receipts[n]=r}for(const s of (j('hierarchy.json')||{}).sessions||[])if(s&&s.name&&(s.status==='running'||!incarnations[s.name]))incarnations[s.name]=s.pid+':'+s.startedAt;const w=j('watchdog-notices.json');const live=w&&w.notices?Object.values(w.notices).map(n=>n.messageId):null;process.stdout.write(JSON.stringify({boxes,receipts,incarnations,live}))";
 
 async function readBoard(
   p: NoticePorts,
@@ -100,6 +103,16 @@ export function noticeKey(text: string): string {
   const w = WATCHDOG.exec(text);
   if (w) return `watchdog:${w[1]}/${w[2]}`;
   return text.startsWith('blockers changed:') ? 'blockers' : text;
+}
+
+/**
+ * AISDLC-1711: a kept watchdog report no open gap refers to (its gaps closed, or a newer report covers
+ * them) is not sent. Every other line is kept.
+ */
+function isCurrent(item: NoticeItem, live: Board['live']): boolean {
+  if (!live || !item.text.startsWith('[watchdog-report ')) return true;
+  const id = /^\[watchdog-report ([0-9]+-[a-z0-9]+)\]/.exec(item.text)?.[1];
+  return !id || live.includes(id);
 }
 
 /** Keep the newest line of each key, carrying over the request ids of the lines it replaces. */
@@ -176,7 +189,9 @@ async function flushBox(
     const replaced = !!out.incarnation && !!incarnation && out.incarnation !== incarnation;
     if (!replaced && Date.now() - Date.parse(out.at) < NOTICE_RESEND_MS) return 'held';
   }
-  const items = foldNotices([...(out?.items ?? []), ...box.pending]);
+  const items = foldNotices([...(out?.items ?? []), ...box.pending]).filter((i) =>
+    isCurrent(i, board.live),
+  );
   if (items.length === 0) {
     delete board.boxes[to];
     return 'held';

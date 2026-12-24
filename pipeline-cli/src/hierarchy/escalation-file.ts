@@ -211,3 +211,66 @@ export function notifyEscalation(
   writeFileSync(ledger, JSON.stringify(fresh) + '\n', 'utf-8');
   return true;
 }
+
+/** A `CANARY-*` escalation file older than one canary interval is closed even when it is the newest. */
+export const CANARY_STALE_MS = 24 * 60 * 60 * 1000;
+
+export interface CloseEscalationResult {
+  dryRun: boolean;
+  /** Files marked answered (or that would be, in a dry run). */
+  closed: { file: string; reason: string }[];
+}
+
+/**
+ * Mark old `CANARY-*` files and duplicate files of one task answered, with the reason in the `.answered`
+ * marker (AISDLC-1711). The newest unanswered file of a real task stays open. Nothing is deleted; `TICK-*`
+ * files are left to the tick.
+ */
+export function closeEscalationFiles(
+  boardDir: string,
+  now: Date,
+  opts: { dryRun?: boolean } = {},
+): CloseEscalationResult {
+  const dryRun = opts.dryRun === true;
+  const dir = path.join(boardDir, 'escalations');
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return { dryRun, closed: [] };
+  }
+  const present = new Set(names);
+  const byTask = new Map<string, { file: string; at: number }[]>();
+  for (const file of names) {
+    const m = /^(.+)-(\d+)\.json$/.exec(file);
+    if (!m || file.startsWith('.') || file.startsWith('TICK-')) continue;
+    if (present.has(`${file.slice(0, -'.json'.length)}.answered`)) continue;
+    if (readJson(path.join(dir, file))?.answeredAt) continue;
+    const files = byTask.get(m[1]!) ?? [];
+    files.push({ file, at: Number(m[2]) });
+    byTask.set(m[1]!, files);
+  }
+  const closed: CloseEscalationResult['closed'] = [];
+  for (const [taskId, files] of byTask) {
+    files.sort((a, b) => b.at - a.at);
+    const newest = files[0]!;
+    for (const { file, at } of files) {
+      if (taskId.startsWith('CANARY-') && now.getTime() - at >= CANARY_STALE_MS) {
+        closed.push({ file, reason: 'old canary file' });
+      } else if (file !== newest.file) {
+        closed.push({ file, reason: `duplicate of ${newest.file}, the newest file of ${taskId}` });
+      }
+    }
+  }
+  closed.sort((a, b) => a.file.localeCompare(b.file));
+  if (!dryRun) {
+    for (const c of closed) {
+      writeFileSync(
+        path.join(dir, `${c.file.slice(0, -'.json'.length)}.answered`),
+        `${c.reason} (closed ${now.toISOString()})\n`,
+        'utf-8',
+      );
+    }
+  }
+  return { dryRun, closed };
+}

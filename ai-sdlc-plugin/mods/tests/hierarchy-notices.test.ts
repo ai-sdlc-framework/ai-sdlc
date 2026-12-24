@@ -138,6 +138,32 @@ describe('notices are held and folded while one is unreceipted (AISDLC-1682)', (
     ]);
   });
 
+  it('drops a kept watchdog report no open gap refers to, never another line (AISDLC-1711)', async () => {
+    const live = (...ids: string[]) =>
+      writeFileSync(
+        path.join(board, 'watchdog-notices.json'),
+        JSON.stringify({ notices: Object.fromEntries(ids.map((id) => [id, { messageId: id }])) }),
+      );
+    const h = host();
+    await h.tell('one');
+    live('1-a');
+    await h.tell('[watchdog-report 1-a] 1 gap(s) in this report');
+    await h.tell('two');
+    live('2-b');
+    await h.tell('[watchdog-report 2-b] 2 gap(s) in this report');
+    await receipt('planner');
+    await h.flush();
+    expect(textsTo('planner')).toEqual([
+      'one',
+      '[watchdog-report 2-b] 2 gap(s) in this report | two',
+    ]);
+    await receipt('planner');
+    await h.tell('[watchdog-report 3-c] 1 gap(s) in this report');
+    live();
+    await h.flush();
+    expect(textsTo('planner')).toHaveLength(2);
+  });
+
   it('sends again after 60 minutes without a receipt, including the lost message', async () => {
     const h = host();
     await h.tell('one');

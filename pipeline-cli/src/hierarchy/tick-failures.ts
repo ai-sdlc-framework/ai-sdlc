@@ -4,7 +4,8 @@
  * Consecutive failed ticks update `<board>/tick-failures.json`; the third in a row opens one escalation file
  * (`escalations/TICK-<ms>.json`), later failures update it in place (count, first and last failure, last cause).
  * The first successful tick marks it answered (`.answered` marker) with the recovery reason; fewer than three
- * failures before a success leave no file.
+ * failures before a success leave no file. Every successful tick also closes older unanswered `TICK-*` files
+ * (AISDLC-1711).
  */
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -97,13 +98,52 @@ export function recordTickFailure(
 
 const answeredMarker = (file: string): string => `${file.slice(0, -'.json'.length)}.answered`;
 
-/** The first successful tick: close the open record, forget the streak. */
+/**
+ * Mark every unanswered `TICK-<ms>.json` written up to `now` answered. Files are never deleted.
+ * Answered files pile up, so the marker is checked before the file is read.
+ */
+function answerTickFiles(boardDir: string, now: Date): number {
+  const dir = path.join(boardDir, 'escalations');
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return 0;
+  }
+  const present = new Set(names);
+  let closed = 0;
+  for (const n of names) {
+    const m = /^TICK-(\d+)\.json$/.exec(n);
+    if (!m || Number(m[1]) > now.getTime()) continue;
+    if (present.has(`${n.slice(0, -'.json'.length)}.answered`)) continue;
+    let body: { answeredAt?: unknown } = {};
+    try {
+      body = JSON.parse(readFileSync(path.join(dir, n), 'utf-8')) as typeof body;
+    } catch {
+      // an unreadable file is still a tick file
+    }
+    if (body.answeredAt) continue;
+    writeFileSync(
+      answeredMarker(path.join(dir, n)),
+      `ticks recovered: a later tick succeeded (closed ${now.toISOString()})\n`,
+      'utf-8',
+    );
+    closed++;
+  }
+  return closed;
+}
+
+/** A successful tick: close the open record and older tick files, forget the streak. */
 export function recordTickRecovered(
   boardDir: string,
   now: Date,
-): { failures: number; closed?: string } {
+): { failures: number; closed?: string; staleClosed?: number } {
   const s = readState(boardDir);
-  if (!s) return { failures: 0 };
+  const stale = (): { staleClosed?: number } => {
+    const n = answerTickFiles(boardDir, now);
+    return n > 0 ? { staleClosed: n } : {};
+  };
+  if (!s) return { failures: 0, ...stale() };
   let closed: string | undefined;
   if (s.file && existsSync(s.file)) {
     writeFileSync(
@@ -114,11 +154,11 @@ export function recordTickRecovered(
     closed = s.file;
   }
   rmSync(statePath(boardDir), { force: true });
-  return { failures: s.count, ...(closed ? { closed } : {}) };
+  return { failures: s.count, ...(closed ? { closed } : {}), ...stale() };
 }
 
 /**
- * One-off pass: mark every unanswered `TICK-*.json` answered, only when the latest tick succeeded.
+ * Manual pass: mark every unanswered `TICK-*.json` answered, only when the latest tick succeeded.
  * Files are never deleted.
  */
 export function closeStaleTickFiles(
@@ -129,31 +169,5 @@ export function closeStaleTickFiles(
   if (!last || last.event !== 'tick' || last.exitCode !== 0) {
     return { closed: 0, skipped: 'the latest tick did not succeed' };
   }
-  const dir = path.join(boardDir, 'escalations');
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return { closed: 0 };
-  }
-  let closed = 0;
-  for (const n of names) {
-    if (!/^TICK-\d+\.json$/.test(n)) continue;
-    const marker = answeredMarker(path.join(dir, n));
-    if (existsSync(marker)) continue;
-    let body: { answeredAt?: unknown } = {};
-    try {
-      body = JSON.parse(readFileSync(path.join(dir, n), 'utf-8')) as typeof body;
-    } catch {
-      // an unreadable file is still a tick file
-    }
-    if (body.answeredAt) continue;
-    writeFileSync(
-      marker,
-      `ticks recovered: the latest tick succeeded (closed ${now.toISOString()})\n`,
-      'utf-8',
-    );
-    closed++;
-  }
-  return { closed };
+  return { closed: answerTickFiles(boardDir, now) };
 }

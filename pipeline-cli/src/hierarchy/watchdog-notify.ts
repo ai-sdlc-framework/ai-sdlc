@@ -2,24 +2,36 @@
  * The watchdog report reaches the planner by a delivery that confirms receipt (RFC-0064, AISDLC-1525).
  *
  * The watchdog is an operating-system job with no model, so it cannot type into a session and
- * `cli-hierarchy send` delivers nothing by design. It queues one message request per distinct gap whose
- * row pushes to the planner (the dispatch hooks module sends it with `$.session.send`), repeats it every
- * 60 minutes while the gap stays open, and reads the receipt the planner's hooks module writes for the
- * message id when the prompt is submitted (`handoff/watchdog-receipts/<id>.json`). A delivery with no
- * receipt after its row's limit is recorded as `unconfirmed`.
+ * `cli-hierarchy send` delivers nothing by design. It queues at most one message request per run for all
+ * the gaps whose row pushes to the planner (the dispatch hooks module sends it with `$.session.send`),
+ * repeats it every 60 minutes while gaps stay open, and reads the receipt the planner's hooks module writes
+ * for the message id when the prompt is submitted (`handoff/watchdog-receipts/<id>.json`). One receipt
+ * confirms every gap the message covered; a gap with no receipt after its row's limit is `unconfirmed`.
+ * An undelivered report whose gaps have all closed, or are covered by a newer one, is removed (AISDLC-1711).
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-import { writeMessageRequest } from './message-request.js';
+import { MESSAGE_REQUEST_DIR, writeMessageRequest } from './message-request.js';
 import { readRosterChecked } from './roster.js';
 import type { ReportRow, WatchdogReport } from './watchdog.js';
 
 export const NOTICE_FILE = 'watchdog-notices.json';
 /** A gap that stays open is reported again this often (RFC-0064 OQ-4). */
 export const REPORT_REPEAT_SECONDS = 60 * 60;
+/** A report names at most this many gaps; the rest are counted and listed by `status`. */
+export const MAX_NAMED_ITEMS = 10;
+const MAX_DETAIL_CHARS = 160;
 /** The receipt the planner's hooks module writes for a message id. */
 export const RECEIPT_DIR = path.join('handoff', 'watchdog-receipts');
 /** The token the message carries; the hooks module reads the id from it. */
@@ -43,7 +55,7 @@ interface Notice {
   item: string;
   messageId: string;
   sentAt: string;
-  /** Set once a message of this gap went past its limit with no receipt; cleared by a receipt. */
+  /** When the first of the messages of this gap with no receipt was sent; cleared by a receipt. */
   unconfirmedSince?: string;
 }
 
@@ -98,27 +110,90 @@ export function createPlannerSend(boardDir: string, now: Date): PlannerSend {
   };
 }
 
+interface OpenGap {
+  key: string;
+  row: ReportRow;
+  item: ReportRow['pending'][number];
+}
+
+/** One line for all the gaps a message covers: the count per row, a few named gaps and where to list all. */
 function messageText(
+  boardDir: string,
   report: Pick<WatchdogReport, 'cap' | 'load' | 'usage'>,
-  row: ReportRow,
-  item: ReportRow['pending'][number],
+  covered: OpenGap[],
+  openCount: number,
+  isNew: (key: string) => boolean,
 ): string {
+  const perRow = new Map<ReportRow, number>();
+  for (const g of covered) perRow.set(g.row, (perRow.get(g.row) ?? 0) + 1);
+  // Gaps never reported come first, so a current gap is not hidden among old ones.
+  const ordered = [...covered].sort(
+    (a, b) => Number(isNew(b.key)) - Number(isNew(a.key)) || b.item.ageSeconds - a.item.ageSeconds,
+  );
+  const named = ordered.slice(0, MAX_NAMED_ITEMS).map(({ row, item }) => {
+    const detail = item.detail ? `: ${item.detail.slice(0, MAX_DETAIL_CHARS)}` : '';
+    return `${row.id}/${item.id} ${item.ageSeconds}s old${detail}`;
+  });
   const parts = [
-    `[watchdog-report {id}] row ${row.id} (${row.name}): item ${item.id}, ${item.ageSeconds}s old, limit ${row.limitSeconds}s (${row.limitSource})`,
+    `[watchdog-report {id}] ${covered.length} gap(s) in this report, ${openCount} open`,
+    ...[...perRow].map(
+      ([row, n]) =>
+        `row ${row.id} (${row.name}): ${n}, limit ${row.limitSeconds}s (${row.limitSource})`,
+    ),
+    `items: ${named.join(' / ')}`,
   ];
-  if (item.detail) parts.push(item.detail);
-  if (item.id === 'executor-cap') {
+  if (covered.length > named.length) parts.push(`and ${covered.length - named.length} more`);
+  if (covered.some((g) => g.item.id === 'executor-cap')) {
     parts.push(
       `cap ${report.cap.cap} limited by ${report.cap.limitedBy}, load ${report.load.loadAvg1.toFixed(2)} on ${report.load.cpus} cpus, usage ${report.usage}`,
     );
   }
+  parts.push(`list all: cli-hierarchy status --board-dir ${boardDir}`);
   // One line: a newline would run as separate input.
   return parts.join('; ').replace(/[\r\n]+/g, ' ');
 }
 
+/** True while the request of a message waits for the dispatch module. */
+function isUndelivered(boardDir: string, messageId: string): boolean {
+  const base = path.join(boardDir, MESSAGE_REQUEST_DIR, messageId);
+  return (
+    existsSync(`${base}.json`) && !existsSync(`${base}.delivered`) && !existsSync(`${base}.retried`)
+  );
+}
+
 /**
- * Send what is due, settle receipts and return one entry per open pushed gap. A gap that closed loses
- * its notice, so a later gap on the same item reports at once. Nothing is sent when nothing is pushed.
+ * Remove the undelivered watchdog reports no open gap refers to: all their gaps closed, or a newer report
+ * covers them. Only a text that starts with the report token is ever removed.
+ */
+function dropSupersededReports(boardDir: string, live: Set<string>): void {
+  const dir = path.join(boardDir, MESSAGE_REQUEST_DIR);
+  let files: string[];
+  try {
+    files = readdirSync(dir);
+  } catch {
+    return;
+  }
+  const present = new Set(files);
+  for (const f of files.filter((n) => n.endsWith('.json'))) {
+    const id = f.slice(0, -'.json'.length);
+    if (present.has(`${id}.delivered`) || present.has(`${id}.retried`)) continue;
+    let text: unknown;
+    try {
+      text = (JSON.parse(readFileSync(path.join(dir, f), 'utf8')) as { text?: unknown }).text;
+    } catch {
+      continue;
+    }
+    if (typeof text !== 'string' || !text.startsWith('[watchdog-report ')) continue;
+    const token = REPORT_TOKEN.exec(text)?.[1];
+    if (token && !live.has(token)) rmSync(path.join(dir, f), { force: true });
+  }
+}
+
+/**
+ * Send what is due as one message, settle receipts and return one entry per open pushed gap. A repeat (the
+ * oldest send is 60 minutes old) covers every open gap; otherwise a message covers the new gaps and those
+ * whose earlier message is still undelivered. A gap that closed loses its notice, so a later gap on the
+ * same item reports at once. Nothing is sent when nothing is pushed.
  */
 export function deliverReports(
   boardDir: string,
@@ -128,74 +203,94 @@ export function deliverReports(
 ): ReportDelivery[] {
   const previous = readNotices(boardDir);
   const next: Record<string, Notice> = {};
-  const out: ReportDelivery[] = [];
+  const open: OpenGap[] = [];
   for (const row of report.rows) {
+    // An unreadable row says nothing about its gaps, so their notices stay.
+    if (row.unreadable !== undefined) {
+      for (const [key, n] of Object.entries(previous)) if (n.row === row.id) next[key] = n;
+      continue;
+    }
     for (const item of row.pending) {
       if (!item.gap || !isPushed(row, item.id)) continue;
       const key = `${row.id}/${item.id}`;
-      const base = { row: row.id, item: item.id, limitSeconds: row.limitSeconds };
-      let notice = previous[key];
-      if (notice && hasReceipt(boardDir, notice.messageId)) {
-        // Confirmed: no further message until the repeat is due.
-        delete notice.unconfirmedSince;
-        notice = { ...notice };
-        next[key] = notice;
-      }
-      const sentMs = notice ? Date.parse(notice.sentAt) : Number.NaN;
-      const ageS = Number.isFinite(sentMs) ? (now.getTime() - sentMs) / 1000 : Infinity;
-      if (notice && ageS < REPORT_REPEAT_SECONDS) {
-        next[key] = notice;
-        out.push({ ...base, ...stateOf(boardDir, notice, ageS, row.limitSeconds) });
-        continue;
-      }
-      // Due: first report, or the 60-minute repeat of a gap that is still open.
-      const carried =
-        notice && !hasReceipt(boardDir, notice.messageId)
-          ? (notice.unconfirmedSince ?? (ageS >= row.limitSeconds ? notice.sentAt : undefined))
-          : undefined;
-      try {
-        const messageId = send(messageText(report, row, item));
-        const fresh: Notice = {
+      open.push({ key, row, item });
+      const notice = previous[key];
+      if (!notice) continue;
+      next[key] = { ...notice };
+      // Confirmed: no further message until the repeat is due.
+      if (hasReceipt(boardDir, notice.messageId)) delete next[key]!.unconfirmedSince;
+    }
+  }
+
+  const ageOf = (n: Notice): number => {
+    const sentMs = Date.parse(n.sentAt);
+    return Number.isFinite(sentMs) ? (now.getTime() - sentMs) / 1000 : Infinity;
+  };
+  const waiting = new Set(
+    Object.values(next)
+      .map((n) => n.messageId)
+      .filter((id) => !hasReceipt(boardDir, id) && isUndelivered(boardDir, id)),
+  );
+  const isNew = (key: string): boolean => !next[key];
+  const all =
+    waiting.size > 1 ||
+    open.some((g) => next[g.key] && ageOf(next[g.key]!) >= REPORT_REPEAT_SECONDS);
+  const covered = all
+    ? open
+    : open.some((g) => isNew(g.key))
+      ? open.filter((g) => isNew(g.key) || waiting.has(next[g.key]!.messageId))
+      : [];
+
+  let error: string | undefined;
+  const failed = new Set<string>();
+  if (covered.length > 0) {
+    try {
+      const messageId = send(messageText(boardDir, report, covered, open.length, isNew));
+      for (const { key, row, item } of covered) {
+        const notice = next[key];
+        const since =
+          notice && !hasReceipt(boardDir, notice.messageId)
+            ? (notice.unconfirmedSince ?? notice.sentAt)
+            : undefined;
+        next[key] = {
           row: row.id,
           item: item.id,
           messageId,
           sentAt: now.toISOString(),
-          ...(carried ? { unconfirmedSince: carried } : {}),
+          ...(since ? { unconfirmedSince: since } : {}),
         };
-        next[key] = fresh;
-        out.push({ ...base, ...stateOf(boardDir, fresh, 0, row.limitSeconds) });
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        if (!notice) {
-          out.push({ ...base, messageId: null, sentAt: null, state: 'unsent', error });
-          continue;
-        }
-        next[key] = carried ? { ...notice, unconfirmedSince: carried } : notice;
-        out.push({
-          ...base,
-          ...stateOf(boardDir, next[key]!, ageS, row.limitSeconds),
-          error,
-        });
       }
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+      for (const g of covered) failed.add(g.key);
     }
   }
+
+  const out: ReportDelivery[] = open.map(({ key, row, item }) => {
+    const base = { row: row.id, item: item.id, limitSeconds: row.limitSeconds };
+    const notice = next[key];
+    const why = failed.has(key) ? { error } : {};
+    if (!notice) return { ...base, messageId: null, sentAt: null, state: 'unsent', ...why };
+    return { ...base, ...stateOf(boardDir, notice, now, row.limitSeconds), ...why };
+  });
   if (JSON.stringify(previous) !== JSON.stringify(next)) writeNotices(boardDir, next);
+  dropSupersededReports(boardDir, new Set(Object.values(next).map((n) => n.messageId)));
   return out;
 }
 
 function stateOf(
   boardDir: string,
   notice: Notice,
-  ageS: number,
+  now: Date,
   limitSeconds: number,
 ): Pick<ReportDelivery, 'messageId' | 'sentAt' | 'state'> {
-  const confirmed = hasReceipt(boardDir, notice.messageId);
+  const waitedS = (now.getTime() - Date.parse(notice.unconfirmedSince ?? notice.sentAt)) / 1000;
   return {
     messageId: notice.messageId,
     sentAt: notice.sentAt,
-    state: confirmed
+    state: hasReceipt(boardDir, notice.messageId)
       ? 'confirmed'
-      : notice.unconfirmedSince || ageS >= limitSeconds
+      : waitedS >= limitSeconds
         ? 'unconfirmed'
         : 'pending',
   };

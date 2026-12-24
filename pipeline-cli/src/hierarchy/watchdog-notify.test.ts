@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -6,11 +14,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { HandoffRow } from './handoff-table.js';
 import { HANDOFF_ROWS } from './handoff-table.js';
-import { formatWatchdogStatus, readWatchdogReport, runWatchdog } from './watchdog.js';
+import { formatWatchdogStatus, openGapLines, readWatchdogReport, runWatchdog } from './watchdog.js';
 import {
   createPlannerSend,
   hasReceipt,
   isPushed,
+  MAX_NAMED_ITEMS,
   NOTICE_FILE,
   RECEIPT_DIR,
   REPORT_REPEAT_SECONDS,
@@ -72,19 +81,19 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('the planner report (AISDLC-1525)', () => {
-  it('sends one message per open gap and the next only after 60 minutes', () => {
+  it('sends one message for all open gaps and the next only after 60 minutes', () => {
     const rows = [fakeRow('pr-to-merge', 'report', [{ id: 'pr-1' }, { id: 'pr-2' }])];
     runWatchdog(board, { ...deps(), rows });
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(1);
     expect(sent[0]).toMatch(
-      /^\[watchdog-report 1000-abc\] row pr-to-merge \(Row pr-to-merge\): item pr-1, 7200s old, limit 90s/,
+      /^\[watchdog-report 1000-abc\] 2 gap\(s\) in this report, 2 open; row pr-to-merge \(Row pr-to-merge\): 2, limit 90s/,
     );
     advance(REPORT_REPEAT_SECONDS - 1);
     runWatchdog(board, { ...deps(), rows });
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(1);
     advance(1);
     runWatchdog(board, { ...deps(), rows });
-    expect(sent).toHaveLength(4);
+    expect(sent).toHaveLength(2);
   });
 
   it('sends again at once when a closed gap reopens', () => {
@@ -116,7 +125,7 @@ describe('the planner report (AISDLC-1525)', () => {
       'component-liveness/scheduler',
       'pr-held-for-planner/pr-7',
     ]);
-    const cap = sent.find((s) => s.includes('item executor-cap'))!;
+    const cap = sent.find((s) => s.includes('component-liveness/executor-cap'))!;
     expect(cap).toContain('limited by');
     expect(cap).toContain('load 7.50 on 8 cpus');
     expect(cap).toContain('usage unknown');
@@ -185,7 +194,7 @@ describe('the planner report (AISDLC-1525)', () => {
       rows: HANDOFF_ROWS.filter((r) => r.id === 'pr-held-for-planner'),
     });
     expect(report.deliveries!.map((d) => d.item)).toEqual(['pr-2', 'pr-3']);
-    expect(sent.some((s) => s.includes('pr-1,'))).toBe(false);
+    expect(sent.some((s) => s.includes('/pr-1 '))).toBe(false);
   });
 
   it('sends nothing when the report has no item for the planner', () => {
@@ -300,5 +309,166 @@ describe('the planner report (AISDLC-1525)', () => {
       readFileSync(path.join(board, 'message-requests', `${id}.json`), 'utf8'),
     );
     expect(req).toMatchObject({ to: 'planner', text: `[watchdog-report ${id}] hello` });
+  });
+});
+
+describe('one report per run (AISDLC-1711)', () => {
+  const many = (prefix: string, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${prefix}-${i}` }));
+  const requests = (): { id: string; text: string }[] => {
+    const dir = path.join(board, 'message-requests');
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()
+      .map((f) => JSON.parse(readFileSync(path.join(dir, f), 'utf8')));
+  };
+  /** The real sender, so request files exist. */
+  const real = (rows: HandoffRow[]) => ({
+    ...deps(),
+    rows,
+    sendToPlanner: (text: string) => createPlannerSend(board, clock)(text),
+  });
+  const rows = (ids: string[]) => [
+    fakeRow(
+      'pr-to-merge',
+      'report',
+      ids.map((id) => ({ id })),
+    ),
+  ];
+
+  beforeEach(() => {
+    writeFileSync(
+      path.join(board, 'hierarchy.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        sessions: [
+          {
+            role: 'planner',
+            name: 'planner',
+            tmuxSession: 'planner',
+            tmuxWindow: 'planner',
+            model: 'opus',
+            permissionMode: 'default',
+            startedAt: '2026-11-01T00:00:00Z',
+            status: 'running',
+            paneId: '',
+            pid: 1,
+            project: 'p',
+          },
+        ],
+      }),
+    );
+  });
+
+  it('queues one message for 600 gaps with counts per row, a few names and the list command', () => {
+    const table = [
+      fakeRow('pr-to-merge', 'report', many('pr', 500)),
+      fakeRow('merge-to-landed', 'report', many('land', 100)),
+    ];
+    const report = runWatchdog(board, real(table));
+    const queued = requests();
+    expect(queued).toHaveLength(1);
+    const { text } = queued[0]!;
+    expect(text).toContain('600 open');
+    expect(text).toContain('row pr-to-merge (Row pr-to-merge): 500');
+    expect(text).toContain('row merge-to-landed (Row merge-to-landed): 100');
+    expect(text.match(/ \d+s old/g)).toHaveLength(MAX_NAMED_ITEMS);
+    expect(text).toContain(`and ${600 - MAX_NAMED_ITEMS} more`);
+    expect(text).toContain(`cli-hierarchy status --board-dir ${board}`);
+    expect(report.deliveries).toHaveLength(600);
+    expect(openGapLines(report).filter((l) => l.startsWith('watchdog gap'))).toHaveLength(600);
+  });
+
+  it('confirms every covered gap with one receipt, reports a new gap next run and repeats once', () => {
+    runWatchdog(board, { ...deps(), rows: rows(['a', 'b', 'c']) });
+    receipt('1000-abc');
+    advance(30);
+    const confirmed = runWatchdog(board, { ...deps(), rows: rows(['a', 'b', 'c']) });
+    expect(confirmed.deliveries!.map((d) => d.state)).toEqual(Array(3).fill('confirmed'));
+    advance(30);
+    const added = runWatchdog(board, { ...deps(), rows: rows(['a', 'b', 'c', 'd']) });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toContain('1 gap(s) in this report, 4 open');
+    expect(added.deliveries!.map((d) => d.state)).toEqual([
+      'confirmed',
+      'confirmed',
+      'confirmed',
+      'pending',
+    ]);
+    advance(REPORT_REPEAT_SECONDS);
+    runWatchdog(board, { ...deps(), rows: rows(['a', 'b', 'c', 'd']) });
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toContain('4 gap(s) in this report, 4 open');
+  });
+
+  it('keeps an unreceipted gap unconfirmed when new gaps keep replacing its message', () => {
+    runWatchdog(board, real(rows(['a'])));
+    advance(60);
+    runWatchdog(board, real(rows(['a', 'b'])));
+    advance(30);
+    const report = runWatchdog(board, real(rows(['a', 'b', 'c'])));
+    expect(report.deliveries![0]!.state).toBe('unconfirmed');
+    expect(report.deliveries![2]!.state).toBe('pending');
+    expect(requests()).toHaveLength(1);
+  });
+
+  it('replaces an undelivered report a newer one covers, and drops it when all its gaps close', () => {
+    runWatchdog(board, real(rows(['a', 'b'])));
+    const other = createPlannerSend(board, clock)('digest veto');
+    const first = requests().find((r) => r.id !== other)!.id;
+    advance(30);
+    runWatchdog(board, real(rows(['a', 'b', 'c'])));
+    const second = requests().filter((r) => r.id !== other);
+    expect(second).toHaveLength(1);
+    expect(second[0]!.id).not.toBe(first);
+    expect(second[0]!.text).toContain('3 gap(s) in this report');
+    advance(30);
+    runWatchdog(board, real(rows(['c'])));
+    expect(requests()).toHaveLength(2);
+    advance(30);
+    runWatchdog(board, real(rows([])));
+    expect(requests().map((r) => r.id)).toEqual([other]);
+  });
+
+  it('keeps a delivered report, and replaces the per-gap requests of an earlier build', () => {
+    const old = (item: string) =>
+      createPlannerSend(board, clock)(`[watchdog-report {id}] row pr-to-merge: item ${item}`);
+    const ids = [old('a'), old('b')];
+    writeFileSync(
+      path.join(board, NOTICE_FILE),
+      JSON.stringify({
+        notices: Object.fromEntries(
+          ['a', 'b'].map((item, i) => [
+            `pr-to-merge/${item}`,
+            { row: 'pr-to-merge', item, messageId: ids[i], sentAt: clock.toISOString() },
+          ]),
+        ),
+      }),
+    );
+    advance(30);
+    runWatchdog(board, real(rows(['a', 'b'])));
+    const queued = requests();
+    expect(queued).toHaveLength(1);
+    expect(ids).not.toContain(queued[0]!.id);
+    writeFileSync(path.join(board, 'message-requests', `${queued[0]!.id}.delivered`), '');
+    advance(30);
+    runWatchdog(board, real(rows([])));
+    expect(requests()).toHaveLength(1);
+  });
+
+  it('keeps the notices of a row that could not be read', () => {
+    runWatchdog(board, real(rows(['a'])));
+    const broken: HandoffRow = {
+      ...rows([])[0]!,
+      read: () => {
+        throw new Error('unreadable board');
+      },
+    };
+    advance(30);
+    runWatchdog(board, real([broken]));
+    expect(requests()).toHaveLength(1);
+    advance(30);
+    runWatchdog(board, real(rows(['a'])));
+    expect(requests()).toHaveLength(1);
   });
 });
