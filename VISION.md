@@ -73,7 +73,7 @@ Not all complexity can be frontloaded. Some emerges only during execution:
 The Decision Engine should not pretend everything can be frontloaded. The framework therefore needs explicit support for:
 
 - **Emergent issue capture** — when the operator (or the framework) finds something mid-work, capture it without breaking the current flow (see RFC-0024 once drafted)
-- **Exploration workstreams** — when the goal is "discover what we don't know," the standard DoR gate's frontload-everything contract doesn't fit easily. Research runs as ordinary backlog tasks labelled `research`; a separate workstream type (RFC-0026) was retired by DEC-0642
+- **Exploration workstreams** — when the goal is "discover what we don't know," the standard DoR gate's frontload-everything contract doesn't fit (see RFC-0026 once drafted)
 - **Iterative refinement** — sometimes a contract ships, learns from production, and needs revision; the framework should make that loop fast and clean
 
 These are not deviations from the Decision Engine — they ARE the Decision Engine, applied to the harder cases.
@@ -123,7 +123,7 @@ The vision operationalizes through these RFCs (in dependency order):
 - [RFC-0023 — Operator TUI](spec/rfcs/RFC-0023-operator-tui-pipeline-monitoring.md) — the operator's decision-monitoring surface
 - **RFC-0024 — Emergent Issue Capture + Triage Pattern** (reserved; addresses §5 emergent-work gap)
 - **RFC-0025 — Framework Quality Monitoring** (reserved; operationalizes §4 honest failure modes)
-- [RFC-0026 — Exploration Workstream Pattern](spec/rfcs/RFC-0026-exploration-workstream-pattern.md) — retired by DEC-0642 without a successor; research runs as ordinary tasks
+- **RFC-0026 — Exploration Workstream Pattern** (reserved; addresses §5 exploration-mode gap)
 
 For the broader RFC catalog, see [`spec/rfcs/README.md`](spec/rfcs/README.md).
 
