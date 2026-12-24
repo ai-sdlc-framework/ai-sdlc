@@ -115,10 +115,11 @@ export interface RotationPlan {
 export const EXECUTOR_HANDOFF_PROMPT =
   'Handoff routine (context rotation; the module writes the handoff and clears after this turn, or ' +
   'after 5 minutes): run ' +
-  '`node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff write --role executor --board-dir "$BOARD_DIR"`, then ' +
-  'rewrite the ONE `## RESUME HERE` block at the end of that file, outside the markers (replace it, never ' +
-  'add a second). It must name: the task you hold and its pipeline step, what you were doing, and what ' +
-  'you wait on. Reply with the file path only.';
+  '`node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" handoff write --role executor --board-dir "$BOARD_DIR" ' +
+  "--resume-file - <<'RESUME'`, then your RESUME HERE text on the following lines and a last line `RESUME`. " +
+  'The command replaces the `## RESUME HERE` block; do not edit the handoff file yourself. The text must ' +
+  'name: the task you hold and its pipeline step, what you were doing, and what you wait on. Reply with ' +
+  'the file path the command prints, only.';
 
 export const EXECUTOR_PLAN: RotationPlan = {
   role: 'executor',

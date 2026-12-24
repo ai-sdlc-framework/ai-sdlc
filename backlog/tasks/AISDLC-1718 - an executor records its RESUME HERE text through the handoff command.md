@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1718
 title: 'An executor records its RESUME HERE text through the handoff command, not a file edit the path guard refuses'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:

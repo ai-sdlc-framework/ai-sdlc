@@ -12,6 +12,9 @@
  * is kept on every rewrite. `read` recomputes the hash first: a file whose hash
  * no longer matches the live state is regenerated before it is returned, so a stale
  * file is never read as current.
+ *
+ * `write` can also record the session's `## RESUME HERE` text (AISDLC-1718), so a session
+ * whose working directory is a task worktree never edits the main checkout's file itself.
  */
 
 import { createHash } from 'node:crypto';
@@ -114,6 +117,8 @@ export interface HandoffOptions {
   archive?: boolean;
   /** Where the session's transcripts live; absent omits the `## Transcript` section (AISDLC-1132). */
   transcript?: TranscriptSource;
+  /** write: text that replaces the file's `## RESUME HERE` block (AISDLC-1718); absent keeps it. */
+  resume?: string;
 }
 
 /** Result of a write or read. */
@@ -616,6 +621,45 @@ export function rollArchive(text: string): { kept: string; archived: string[] } 
   return { kept, archived };
 }
 
+/**
+ * The one `## RESUME HERE` section holding `text` (AISDLC-1718). A leading heading of its own is
+ * dropped, deeper `## ` headings are demoted so they cannot end the section, and generated-block
+ * markers are removed so the text is never read as a generated block.
+ */
+function resumeSection(text: string): string {
+  const body = stripHandoffMarkers(text)
+    .text.trim()
+    .replace(/^## RESUME HERE\b[^\n]*/, '')
+    .replace(/^## /gm, '### ')
+    .trim();
+  if (!body) throw new Error('the RESUME HERE text is empty');
+  return `## RESUME HERE\n${body}\n`;
+}
+
+/** `text` without its `## RESUME HERE` sections, each up to the next `## ` heading. */
+function withoutResumeSections(text: string): string {
+  let skipping = false;
+  return text
+    .split('\n')
+    .filter((line) => {
+      if (/^## /.test(line)) skipping = RESUME_HEADING_RE.test(line);
+      return !skipping;
+    })
+    .join('\n');
+}
+
+/**
+ * Put `section` at the end of a spliced file. With `keepOld` the earlier RESUME sections stay for
+ * {@link rollArchive} to move to the planner's archive; otherwise they are removed.
+ */
+function replaceResume(content: string, section: string, keepOld: boolean): string {
+  const pair = findHandoffMarkers(content).pairs[0]!;
+  const drop = keepOld ? (t: string): string => t : withoutResumeSections;
+  const head = drop(content.slice(0, pair.start));
+  const tail = drop(content.slice(pair.end)).trimEnd();
+  return `${head}${content.slice(pair.start, pair.end)}${tail}\n\n${section}`;
+}
+
 /** Generate the handoff from live state and write it. */
 export function writeHandoff(opts: HandoffOptions): HandoffResult {
   const now = (opts.now ?? clock)();
@@ -628,9 +672,14 @@ export function writeHandoff(opts: HandoffOptions): HandoffResult {
     opts.transcript ? renderTranscriptSection(opts.transcript) : undefined,
   );
   const block = renderHandoff(opts.role, name, state, now.toISOString());
+  // Refused before anything is written.
+  const section = opts.resume === undefined ? undefined : resumeSection(opts.resume);
   const carried = existsSync(file) ? file : newestPlannerHandoff(file, opts);
   const existing = carried ? readFileSync(carried, 'utf-8') : undefined;
   let content = splice(existing, block);
+  if (section !== undefined) {
+    content = replaceResume(content, section, opts.role === 'planner' && opts.archive !== false);
+  }
   mkdirSync(path.dirname(file), { recursive: true });
   let archivedBlocks: number | undefined;
   let archiveFile: string | undefined;

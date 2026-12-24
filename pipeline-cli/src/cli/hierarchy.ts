@@ -90,7 +90,7 @@ import {
   parseSince,
   readLedgers,
 } from '../hierarchy/gh-usage.js';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { launchUsageIngestDetached } from '../usage/launch.js';
 import os from 'node:os';
@@ -370,6 +370,8 @@ Options for handoff:
   --role <r>               planner, operator-dispatch (or dispatch), or executor
   --name <n>               Session name (default the calling session's roster name, else the role)
   --out <path>             Alternative file location
+  --resume-file <path|->   write: replace the file's ## RESUME HERE block with the text of this
+                           file, or of standard input for -
   --pin <path>             write (planner): the dated handoff path handoff mark recorded for this
                            rotation; midnight UTC cannot move the write to another day's file
   --reply <text>           verify (planner): the session's reply; a handoff path it names other than
@@ -571,6 +573,8 @@ export async function runHierarchyCli(
   extras: {
     sendBrief?: BriefSender;
     sendSocket?: SocketSender;
+    /** Replaces standard input for `handoff write --resume-file -` (tests). */
+    readStdin?: () => string;
     /** Test seams for the name-to-socket lookup of `send` (AISDLC-1392). */
     procStartOf?: (pid: number) => string | undefined;
     socketExists?: (address: string) => boolean;
@@ -2552,7 +2556,23 @@ export async function runHierarchyCli(
             return 2;
           }
         } else if (action === 'write') {
-          const r = writeHandoff(opts);
+          // AISDLC-1718: the RESUME text comes in here, so no session edits the main checkout's file.
+          const source = flags['resume-file'];
+          let r;
+          try {
+            if (source === 'true') throw new Error('--resume-file needs a path, or - for stdin');
+            const resume =
+              source === undefined
+                ? undefined
+                : source === '-'
+                  ? (extras.readStdin ?? (() => readFileSync(0, 'utf-8')))()
+                  : readFileSync(path.resolve(deps.cwd, source), 'utf-8');
+            r = writeHandoff({ ...opts, ...(resume === undefined ? {} : { resume }) });
+          } catch (e) {
+            if (source === undefined) throw e;
+            process.stderr.write(`cli-hierarchy handoff write: ${(e as Error).message}\n`);
+            return 2;
+          }
           // AISDLC-1466: an explicit write supersedes any stale-handoff finding for this session.
           try {
             recordHandoffWritten(deps.boardDir, name ?? role, opts.transcript, deps.now());

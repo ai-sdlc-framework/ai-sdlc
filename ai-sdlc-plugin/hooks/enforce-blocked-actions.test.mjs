@@ -215,6 +215,20 @@ describe('ai-sdlc-plugin enforce-blocked-actions hook (Write/Edit)', () => {
     assert.ok(!isDenied(result), 'should allow edit at project root');
   });
 
+  it('blocks a direct edit of the main checkout handoff from a task worktree (AISDLC-1718)', () => {
+    const worktree = join(tempDir, '.worktrees', 'aisdlc-1718');
+    mkdirSync(worktree, { recursive: true });
+    writeFileSync(join(worktree, '.active-task'), 'AISDLC-1718\n');
+    try {
+      const file = join(tempDir, '.ai-sdlc', 'dispatch', 'handoff', 'e1.md');
+      const result = runHookFile('Edit', file, {}, worktree);
+      assert.ok(isDenied(result), 'should deny the edit of the main checkout');
+      assert.match(result.output, /outside the agent's active worktree/);
+    } finally {
+      rmSync(worktree, { recursive: true, force: true });
+    }
+  });
+
   it('blocks Write outside the project root when no AI_SDLC_ACTIVE_TASK_ID is set', () => {
     const result = runHookFile('Write', join(siblingDir, 'foo.txt'));
     assert.ok(isDenied(result), 'should deny external write without active task');
