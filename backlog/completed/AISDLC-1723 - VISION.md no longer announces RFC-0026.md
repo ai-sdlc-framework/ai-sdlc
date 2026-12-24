@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1723
 title: 'docs: VISION.md no longer announces RFC-0026 as planned'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-24'
 labels:
@@ -29,11 +29,38 @@ The diff of PR #3980 is the intended text and may be used as is. Do not close PR
 
 ## Acceptance Criteria
 
-- [ ] #1 `VISION.md` no longer describes RFC-0026 as reserved or still to be drafted.
-- [ ] #2 Both places name DEC-0642, and the RFC list links to `spec/rfcs/RFC-0026-exploration-workstream-pattern.md`.
-- [ ] #3 No other text in `VISION.md` changes.
-- [ ] #4 `pnpm format:check` passes.
+- [x] #1 `VISION.md` no longer describes RFC-0026 as reserved or still to be drafted.
+- [x] #2 Both places name DEC-0642, and the RFC list links to `spec/rfcs/RFC-0026-exploration-workstream-pattern.md`.
+- [x] #3 No other text in `VISION.md` changes.
+- [x] #4 `pnpm format:check` passes.
 
 ## Context
 
 - **Records.** DEC-0642 (RFC-0026 retired), AISDLC-1721 (monitoring of research tasks). `cli-context query` found no knowledge entry on this subject.
+
+## Final Summary
+
+## Summary
+
+VISION.md now says RFC-0026 was retired by DEC-0642, in both the emergent-work list and the RFC list, which links to the RFC file. It is committed, pushed and open as draft PR #3992.
+
+## Changes
+
+- VISION.md
+
+## Design decisions
+
+PR #3980 is now redundant; I used its VISION.md diff as is and did not close it. The task file /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1723/backlog/tasks/AISDLC-1723 - VISION.md no longer announces RFC-0026.md had an uncommitted status change (To Do to In Progress) when I started. I left it uncommitted for the orchestrator's completion step. The commit uses the Co-Authored-By trailer given in the task and CLAUDE.md.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — skipped
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 1 review approved (harness: correctness-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
