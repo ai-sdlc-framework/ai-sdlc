@@ -35,7 +35,7 @@ upstream artifact.
 ## Usage
 
 ```bash
-node "$PIPELINE_CLI_BIN/cli-import-spec.mjs" --from .specify/specs/<feature>/
+/ai-sdlc import-spec --from .specify/specs/<feature>/
 ```
 
 `$ARGUMENTS` is the path. Accepts either the feature directory

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1714
 title: 'Command prompts work when each shell block runs in a fresh shell: the CLI path is resolved where it is used'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-24'
 labels:
@@ -42,8 +42,35 @@ dispatchable: true
 
 ## Acceptance Criteria
 
-- [ ] AC-1: every shell block and inline command in `ai-sdlc-plugin/commands/*.md` that uses `PIPELINE_CLI_BIN`, `PLUGIN_SCRIPTS_DIR` or `BOARD_DIR` gets a value without relying on an earlier block.
-- [ ] AC-2: a test reads all command files and fails, naming the file and line, when one of these variables is used without being set in the same block or command. It fails on the current `planner.md`.
-- [ ] AC-3: the planner's Step 2 runs in a new shell in a repository without `pipeline-cli/`, and prints the handoff and the orientation.
-- [ ] AC-4: the full resolution script is not copied into every block; the size limits of the command files still hold.
-- [ ] AC-5: the blocks still run on bash 3.2 and zsh.
+- [x] AC-1: every shell block and inline command in `ai-sdlc-plugin/commands/*.md` that uses `PIPELINE_CLI_BIN`, `PLUGIN_SCRIPTS_DIR` or `BOARD_DIR` gets a value without relying on an earlier block.
+- [x] AC-2: a test reads all command files and fails, naming the file and line, when one of these variables is used without being set in the same block or command. It fails on the current `planner.md`.
+- [x] AC-3: the planner's Step 2 runs in a new shell in a repository without `pipeline-cli/`, and prints the handoff and the orientation.
+- [x] AC-4: the full resolution script is not copied into every block; the size limits of the command files still hold.
+- [x] AC-5: the blocks still run on bash 3.2 and zsh.
+
+## Final Summary
+
+## Summary
+
+The two failing tests were the executor start-context budget (AISDLC-1067) and the 'stays under the committed ceiling' test. Both were failing because the executor.md additions pushed the start context to 7856 tokens against a ceiling of 7800. I trimmed prose in ai-sdlc-plugin/commands/executor.md to bring it under the ceiling, and did not raise the ceiling. The new fresh-shell test still passes, so every block and inline command still sets or sources its CLI variables.
+
+## Changes
+
+- ai-sdlc-plugin/commands/executor.md
+
+## Design decisions
+
+I did not rebase, push or open a PR this round, as instructed. The trimming removed the 'Details: Continuation' pointer to docs/operations/cli-hierarchy.md, a note about 120k-token rotation, and a few minor phrases. Phrases executor.test.mjs asserts on were restored. Full pnpm build && test && lint && format:check exited 0.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (> bash scripts/check-knowledge-scope.sh)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
