@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.1...desktop-app-v0.3.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* native typing check shows typed text and reports unattached steps (AISDLC-1708) ([#3950](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3950)) ([6a5f1ea](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6a5f1ea26c4c91a0c8f2e04ed5b788643523b873))
+
 ## [0.3.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.0...desktop-app-v0.3.1) (2026-12-23)
 
 

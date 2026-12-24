@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.56.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.56.0...pipeline-cli-v0.56.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* a fixes-pr task runs on the target PR branch in the next-step engine (AISDLC-1717) ([#3969](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3969)) ([471fd91](https://github.com/ai-sdlc-framework/ai-sdlc/commit/471fd910a6b426f99475416422b0b20f2bc49c15))
+* a reenter note reaches the developer prompt in every round type (AISDLC-1715) ([#3965](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3965)) ([f3464d2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f3464d201bcf1484f0f053b8c793df579c89fb48))
+* an executor records its RESUME HERE text through handoff write (AISDLC-1718) ([#3968](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3968)) ([034f55b](https://github.com/ai-sdlc-framework/ai-sdlc/commit/034f55b252be8a60d0ee5814a026c95733e7120f))
+* ignore a cancelled gate run while the newer run is in progress (AISDLC-1712) ([#3956](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3956)) ([a2a6d37](https://github.com/ai-sdlc-framework/ai-sdlc/commit/a2a6d377c9e90db41eeec754775bcf55924efd56))
+* judge a leftover webhook hook by its own ping delivery (AISDLC-1713) ([#3961](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3961)) ([3915dd2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3915dd252338b98dfa7192cea64f61e425d60db6))
+* parent upkeep reports other untracked files instead of refusing (AISDLC-1710) ([#3955](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3955)) ([aa1322d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/aa1322d61e908465a1071985c18e850f5353297f))
+* **pipeline-cli:** run the CLI of the restarted session's plugin version (AISDLC-1709) ([#3954](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3954)) ([c668218](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c668218c06025293974170a319422307ba128f1e))
+* the ship step leaves a PR draft when someone converted it back to draft (AISDLC-1716) ([#3964](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3964)) ([4f12acc](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4f12accb375bd93d6b5edc4ed29d8469f9fb71ed))
+* the watchdog sends the planner one message per report (AISDLC-1711) ([#3959](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3959)) ([2f730c4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2f730c4426dba1373225d003ccae6ca310cb0578))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.56.1
+
 ## [0.56.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.55.0...pipeline-cli-v0.56.0) (2026-12-23)
 
 
