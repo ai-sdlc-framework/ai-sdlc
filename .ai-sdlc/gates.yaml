@@ -131,12 +131,6 @@ gates:
     owner: security
     property: CI-side reviewers run when no local attestation exists; posts Post Review Results
     baseline: true
-  - id: workflow:auto-enable-auto-merge.yml
-    surface: pr-workflow
-    origin: AISDLC-381, AISDLC-400
-    owner: engineering
-    property: arms auto-merge (squash) on same-repo PRs; not a quality gate
-    baseline: true
   - id: gate-job:issue-link
     surface: pr-ready-job
     origin: AISDLC-443, AISDLC-700, AISDLC-934

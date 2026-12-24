@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1720
 title: 'chore(ci): retire the auto-enable-auto-merge workflow in this repository'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:

@@ -585,9 +585,8 @@ jobs:
  * on every new same-repo PR so the PR merges automatically as soon as required
  * checks pass. Release-please PRs are excluded (operator arms manually).
  *
- * Source of truth: `.github/workflows/auto-enable-auto-merge.yml` in the
- * ai-sdlc framework repo (AISDLC-261). Mirror changes here when the
- * auto-merge strategy or exclude rules evolve.
+ * Source of truth: this template. The ai-sdlc framework repo retired its own
+ * copy of the workflow (AISDLC-1720) and arms PRs through the merge gate CLI.
  *
  * Requires:
  *   - GitHub repo setting "Allow auto-merge" must be enabled.

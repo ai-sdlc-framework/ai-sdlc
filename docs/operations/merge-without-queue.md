@@ -50,9 +50,9 @@ AISDLC-398 changed the content hash to be base-independent (`headBlobSha` only).
 1. Developer pushes branch + opens DRAFT PR
 2. /ai-sdlc execute: reviewers run, attestation signed, draft flipped → ready
    (the gate decides "draft" from the live pull request state read through the API at run start, never from the event payload, so a stale draft event cannot leave `ai-sdlc/pr-ready` skipped on a ready pull request; AISDLC-1301)
-3. auto-enable-auto-merge.yml fires on ready_for_review
+3. cli-merge-if-eligible --arm runs after the draft is flipped ready
    → author in spec.governance.mergeAuthors? (AISDLC-1411; otherwise not armed)
-   → gh pr merge --auto --squash <PR>
+   → the gate arms auto-merge (squash) once it is satisfied
 4. GitHub waits for required checks:
    → ai-sdlc-gate.yml: Backlog Drift passes (backlog references valid)
    → ai-sdlc-gate.yml: ai-sdlc/pr-ready passes (lint + build + test + coverage + integration)
@@ -61,23 +61,21 @@ AISDLC-398 changed the content hash to be base-independent (`headBlobSha` only).
    by its executor or the conflict-resolver agent (AISDLC-727 / DEC-0056).
 ```
 
-### Who the workflow arms (AISDLC-1411)
+### Who gets armed (AISDLC-1411)
 
-`auto-enable-auto-merge.yml` fires on `pull_request_target` with the types `opened`, `reopened`, `ready_for_review` and `synchronize`. On every one of them it arms a PR only when all of these hold:
+The `auto-enable-auto-merge.yml` workflow was retired in this repository (AISDLC-1720): GitHub stopped starting its `pull_request_target` trigger on 2026-12-02, every recent run ended in `startup_failure`, and more than 600 PRs merged without it. `cli-merge-if-eligible --arm` is the one way to arm a PR; it applies the merge gate the workflow never read. A PR is armed only when all of these hold:
 
 - the PR is not a draft;
 - its head branch is in this repository (fork PRs are never armed);
 - its head branch does not start with `release-please--` (the operator arms the release PR);
 - its author is in `governance.mergeAuthors` of `.ai-sdlc/agent-role.yaml`, compared case-insensitively.
 
-The list is read through the API from the PR's base branch. The workflow has no `actions/checkout` step, so a PR cannot add its own author to the list. When the file cannot be read, or `mergeAuthors` is missing, empty or not a list, nothing is armed. Each skip writes one `[auto-enable]` log line naming the PR and, for the author rule, the author.
-
-A PR from anyone else, a collaborator with write access included, is not armed: a person reviews and merges it. `cli-merge-if-eligible` checks the same list, so the workflow, the dispatch landing pass and the reconciler lanes apply one author rule. The rule comes from 2026-11-25, when nine PRs from a collaborator (#2981 to #2988) were armed within seconds of opening and merged with no review.
+A PR from anyone else, a collaborator with write access included, is not armed: a person reviews and merges it. The dispatch landing pass and the reconciler lanes apply the same author rule. The rule comes from 2026-11-25, when nine PRs from a collaborator (#2981 to #2988) were armed within seconds of opening and merged with no review. Adopters may still scaffold the workflow from `ai-sdlc init`; GitHub's block does not apply to private repositories.
 
 Consequences:
 
-- **Dependabot PRs** (author `dependabot[bot]`) are not armed by the workflow; the reconciler's deps lane arms them (see "Envelope and deps follow-up rules" below).
-- **MCP envelope PRs** opened by `release.yml` are authored by the owner of `AI_SDLC_PAT`. The reconciler arms them through the `envelope` lane (see below); the workflow itself arms them only when that account is in `mergeAuthors`.
+- **Dependabot PRs** (author `dependabot[bot]`) are armed by the reconciler's deps lane (see "Envelope and deps follow-up rules" below).
+- **MCP envelope PRs** opened by `release.yml` are authored by the owner of `AI_SDLC_PAT`. The reconciler arms them through the `envelope` lane (see below).
 - **`docs-source-bump.yml` PRs** open in the docs site repository and follow that repository's rules.
 
 ### Envelope and deps follow-up rules (AISDLC-1548, DEC-0475)
@@ -105,7 +103,7 @@ The landing gate appends its audit record to `<main checkout>/artifacts/_governa
 
 CI runs once per pull request (AISDLC-727): `ai-sdlc-gate.yml` is the only workflow that runs the suite on `pull_request` events. `ci.yml` runs on pushes to `main` and the nightly schedule only (the post-merge full run). The jobs that used to exist only in `ci.yml` (`Backlog Drift`, first-run smoke, Python SDK, Go SDK) moved into the gate workflow and feed `ai-sdlc/pr-ready`; `Backlog Drift` is a `needs:` of the rollup, not a separately required context.
 
-Per push, a trusted PR starts two workflows: `ai-sdlc-gate.yml` and `auto-enable-auto-merge.yml` (AISDLC-934, DEC-0250). The issue-link and RFC lifecycle checks are jobs of the gate and feed `ai-sdlc/pr-ready`; CodeQL scans `main` and a weekly schedule, not PRs. The untrusted-contributor workflows start only to skip their jobs for trusted PRs. See the "Consolidated gate" section of `docs/operations/quality-gate.md`.
+Per push, a trusted PR starts one workflow: `ai-sdlc-gate.yml` (AISDLC-934, DEC-0250; `auto-enable-auto-merge.yml` was retired by AISDLC-1720). The issue-link and RFC lifecycle checks are jobs of the gate and feed `ai-sdlc/pr-ready`; CodeQL scans `main` and a weekly schedule, not PRs. The untrusted-contributor workflows start only to skip their jobs for trusted PRs. See the "Consolidated gate" section of `docs/operations/quality-gate.md`.
 
 Total wall-clock time: ~5-10 min (CI time) vs ~15-25 min with the queue (CI + queue probe + update-branch CI re-run).
 
@@ -127,13 +125,13 @@ An RFC can declare `reviewAuthorities` in its frontmatter (see `spec/rfcs/README
 
 A newly added RFC and an RFC with no declaration are not affected, so a repository with no `reviewAuthorities` anywhere sees no change.
 
-Known gap: `auto-enable-auto-merge.yml` arms a `mergeAuthors` PR with `gh pr merge --auto` and does not call the merge gate, so it does not read the declaration. Until that is closed, open an RFC amendment as a draft PR and keep it a draft until the operator merges it (the workflow and the landing pass skip drafts; flipping it ready re-arms it through the workflow).
+The former "Known gap" (the `auto-enable-auto-merge.yml` workflow armed a `mergeAuthors` PR without calling the merge gate, so it ignored the declaration) is closed: the workflow was retired (AISDLC-1720) and every arm goes through the gate.
 
 ---
 
 ## Open PR handling (AISDLC-727 / DEC-0056)
 
-`auto-rebase-open-prs.yml` was deleted. It rebased every other open PR after every merge to `main`; each rebase restarted CI, cancelled runs in flight, disarmed auto-merge and invalidated the attestation envelope's head binding (a 50-PR sample showed ~37 workflow runs per PR, 343 cancelled runs and auto-merge toggled about 350 times). The up-to-date requirement on `main` is on (`strict=true`, as `scripts/sync-branch-protection.sh` applies), so GitHub disarms a BEHIND PR; the rebases are not restored because the arm is: `auto-enable-auto-merge.yml` re-arms on `synchronize` and the reconciler re-arms any green CLEAN ready task PR that is unarmed (AISDLC-1097).
+`auto-rebase-open-prs.yml` was deleted. It rebased every other open PR after every merge to `main`; each rebase restarted CI, cancelled runs in flight, disarmed auto-merge and invalidated the attestation envelope's head binding (a 50-PR sample showed ~37 workflow runs per PR, 343 cancelled runs and auto-merge toggled about 350 times). The up-to-date requirement on `main` is on (`strict=true`, as `scripts/sync-branch-protection.sh` applies), so GitHub disarms a BEHIND PR; the rebases are not restored because the arm is: the reconciler re-arms any green CLEAN ready task PR that is unarmed (AISDLC-1097).
 
 Current rule: a PR is rebased only when it conflicts with or is BEHIND `main`, by its executor, the reconciler (`land-prep`) or the `ci-conflict-resolver` / `/ai-sdlc rebase` path; it then merges once required checks pass. AISDLC-491 / AISDLC-448 kept the v6 attestation valid across a rebase; the v6 envelope is retired (RFC-0061) and a rebase now needs no re-sign: the gate carries an approved verdict record forward when the reviewed diff replays cleanly (see the carry-forward rule below).
 
@@ -189,7 +187,7 @@ These settings ensure that even if auto-merge is manually triggered without `--s
 
 ### Step 4 — Verify
 Open a trivial docs PR (or use an in-flight PR) and confirm:
-- `auto-enable-auto-merge.yml` fires and posts `gh pr merge --auto --squash <PR>`
+- `cli-merge-if-eligible --arm` arms the PR with squash auto-merge
 - `ai-sdlc/pr-ready` appears in required checks and goes green
 - `Backlog Drift` is not a required context but gates `ai-sdlc/pr-ready`
 - PR merges automatically as a squash commit once both checks pass
@@ -211,7 +209,7 @@ After re-enabling the queue via UI, restore the `merge_group` triggers in:
 - `.github/workflows/ai-sdlc-gate.yml (attestation-gate job)` — add back the `merge_group: types: [checks_requested]` block
 - `.github/workflows/ai-sdlc-review.yml` — add back the `merge_group: types: [checks_requested]` block
 - `.github/workflows/ai-sdlc-gate.yml` — add back `merge_group: types: [checks_requested]`
-- `.github/workflows/auto-enable-auto-merge.yml` — remove `--squash` flag (the queue enforces its own strategy)
+- the `--squash` flag in the arm step (the queue enforces its own strategy)
 
 Use `git log --oneline -- .github/workflows/` to find the AISDLC-400 commit and cherry-pick the reverse diff if needed.
 
@@ -248,7 +246,7 @@ arms only when the predicate holds, then runs the normal eligibility checks (for
 base, task, head commit, required checks) and `--arm`. A push that changes the patch-id is
 refused and needs a fresh review and arm. `/ai-sdlc rebase`, `ci-conflict-resolver` and
 `rebase-resolver` all re-arm through this one command; no new direct merge call exists.
-`auto-enable-auto-merge.yml` fires on `opened`/`reopened`/`ready_for_review` (AISDLC-799) and `synchronize` (AISDLC-1097), and arms only merge-author PRs (AISDLC-1411).
+The arm step arms only merge-author PRs (AISDLC-1411); the retired `auto-enable-auto-merge.yml` workflow no longer re-arms on `synchronize` (AISDLC-1720).
 
 **Operator decision: "Dismiss stale pull request approvals" (branch protection).** GitHub
 cannot tell a rebase-only push from a content change, so the setting is not changed from
@@ -286,6 +284,6 @@ Why no queue wiring is needed today: a direct squash merge of a head that is beh
 - AISDLC-491 — patch-scoped verifier / rebase-invariant v6 attestation for disjoint PRs
 - AISDLC-495 / DEC-0010 — strict guard in auto-rebase-open-prs.yml (workflow since deleted)
 - AISDLC-727 / DEC-0056 — one CI run per PR; auto-rebase workflows retired
-- `.github/workflows/auto-enable-auto-merge.yml` — arms auto-merge (squash) on PR open
+- AISDLC-1720 — retired the `auto-enable-auto-merge.yml` workflow in this repository
 - `scripts/sync-branch-protection.sh` — idempotent branch protection sync script
 - `docs/operations/quality-gate.md` — `ai-sdlc/pr-ready` rollup documentation

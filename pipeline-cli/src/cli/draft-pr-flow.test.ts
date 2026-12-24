@@ -154,7 +154,6 @@ describe('AISDLC-218: workflow-changes recommendation file', () => {
     'ai-sdlc-gate.yml',
     'ci.yml',
     'dor-ingress.yml',
-    'auto-enable-auto-merge.yml',
   ] as const;
 
   for (const workflow of AUDITED_WORKFLOWS) {

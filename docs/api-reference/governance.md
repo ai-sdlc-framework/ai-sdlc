@@ -308,9 +308,9 @@ spec:
   merging: under the default `allowMerge: never` it is refused. Neither the head
   re-read nor `--match-head-commit` bounds pushes made AFTER arming: GitHub keeps
   auto-merge enabled when someone with write access pushes again, so an armed PR
-  can merge a later commit once its checks pass. Because
-  `auto-enable-auto-merge.yml` already arms every same-repo PR on open, the
-  `--arm` trust checks matter mainly for fork PRs and for re-arming.
+  can merge a later commit once its checks pass. The repository
+  workflow `auto-enable-auto-merge.yml` was retired (AISDLC-1720), so `--arm` is
+  the one way a PR is armed here and its trust checks apply to every PR.
 - **Raw merge commands and API merges are blocked:** the PreToolUse hook denies
   EVERY raw `gh pr merge` invocation, whatever the flags (`--auto`, `--squash`,
   `--rebase`, `--admin`, `--delete-branch`, `--disable-auto`), and
@@ -322,14 +322,13 @@ spec:
   can be fed to a shell, `source`, `eval`, `xargs` or written to a script, and no
   opener list is complete), so documentation or a commit message that merely
   quotes the command is also denied: write such text with a file tool or describe
-  the command in words. The repository workflow `auto-enable-auto-merge.yml` still arms
-  same-repo PRs on open; it is not an agent action and is unchanged. This is a
+  the command in words. This is a
   text-level matcher: it cannot see `eval`, base64 pipelines, variable-expanded
   URLs, `node -e` / `python -c` with argv arrays, `gh api graphql --input <file>`,
   shell aliases, `gh pr --repo o/r merge`-style reordering or constructed strings.
 - **Known residuals (be explicit about them):**
   - **Governance-path refusal removed (DEC-0072); GitHub-side review is the real control.**
-    `.github/workflows/auto-enable-auto-merge.yml` still arms EVERY same-repo PR,
+    The retired `auto-enable-auto-merge.yml` (AISDLC-1720) used to arm EVERY same-repo PR,
     governance PRs included, and the in-repo arming sites (`reconcile.ts`,
     `resume-from-draft.ts`, `execute-pipeline.ts`) arm through a child-process `gh`
     call outside the hook, so the helper's path rule never protected them. Since DEC-0072

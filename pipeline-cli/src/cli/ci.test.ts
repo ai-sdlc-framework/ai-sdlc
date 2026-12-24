@@ -185,8 +185,14 @@ describe('workflow name matchers bound to the real workflow files', () => {
     const text = readFileSync(url, 'utf8');
     return /^name:\s*(.+?)\s*$/m.exec(text)![1].replace(/^['"]|['"]$/g, '');
   };
-  it('auto-enable name matches its workflow file', () => {
-    expect(nameOf('auto-enable-auto-merge.yml')).toBe(AUTO_ENABLE_WORKFLOW);
+  it('auto-enable name matches the adopter template (the workflow is retired here, AISDLC-1720)', () => {
+    const url = new URL(
+      '../../../orchestrator/src/cli/commands/init-templates.ts',
+      import.meta.url,
+    );
+    const text = readFileSync(url, 'utf8');
+    const m = /AUTO_ENABLE_AUTO_MERGE_WORKFLOW = `name:\s*(.+?)\s*$/m.exec(text);
+    expect(m![1]).toBe(AUTO_ENABLE_WORKFLOW);
   });
   it('verify names match the verify workflow files', () => {
     expect([...VERIFY_WORKFLOWS]).toEqual([nameOf('consumer-verify-attestation.yml')]);

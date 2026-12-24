@@ -32,33 +32,6 @@ function loadYaml(name) {
 
 const triggers = (wf) => wf.on ?? wf.true ?? {};
 
-describe('auto-enable workflow triggers (AISDLC-799)', () => {
-  const wf = loadYaml('auto-enable-auto-merge.yml');
-
-  it('fires only on pull_request_target opened, reopened, ready_for_review, synchronize', () => {
-    const t = triggers(wf);
-    assert.deepEqual(Object.keys(t), ['pull_request_target']);
-    assert.deepEqual([...t.pull_request_target.types].sort(), [
-      'opened',
-      'ready_for_review',
-      'reopened',
-      'synchronize',
-    ]);
-  });
-
-  it('does not re-fire on check_suite or status; synchronize re-arms (AISDLC-1097)', () => {
-    const t = triggers(wf);
-    assert.equal('check_suite' in t, false);
-    assert.equal('status' in t, false);
-    assert.equal(t.pull_request_target.types.includes('synchronize'), true);
-  });
-
-  it('has a per-PR concurrency group that cancels superseded runs', () => {
-    assert.equal(wf.concurrency.group, 'auto-enable-${{ github.event.pull_request.number }}');
-    assert.equal(wf.concurrency['cancel-in-progress'], true);
-  });
-});
-
 describe('untrusted-pr-gate same-repo guard (AISDLC-799)', () => {
   const wf = loadYaml('untrusted-pr-gate.yml');
   const GUARD = 'github.event.pull_request.head.repo.full_name != github.repository';

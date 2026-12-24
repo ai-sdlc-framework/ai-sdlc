@@ -1,8 +1,8 @@
 /**
  * Tests for `.github/workflows/*.yml` — AISDLC-381 fork-PR safety pattern.
  *
- * Migrates 3 workflows (`ai-sdlc-gate.yml`, `ai-sdlc-review.yml`,
- * `auto-enable-auto-merge.yml`) from
+ * Migrates workflows (`ai-sdlc-gate.yml`, `ai-sdlc-review.yml`;
+ * `auto-enable-auto-merge.yml` was retired by AISDLC-1720) from
  * `pull_request` to `pull_request_target` so the required GitHub Actions
  * app posts statuses + comments on fork PRs (witnessed at PR #568:
  * external-contributor PRs blocked at the merge queue because fork
@@ -30,8 +30,7 @@
  *   5. Minimum-needed permissions + no signing keys leaked into fork
  *      data flow paths.
  *
- * The first 3 workflows (verify-attestation, ai-sdlc-review,
- * auto-enable-auto-merge) are validated here.
+ * The remaining workflows (verify-attestation, ai-sdlc-review) are validated here.
  *
  * AC-5 (open a test fork PR end-to-end) and AC-6 (re-trigger PR #568's
  * CI) are OPERATOR ACTIONS — cannot be exercised hermetically. See the
@@ -67,7 +66,7 @@ function getTriggers(wf) {
   return wf.on ?? wf[true] ?? wf['on'] ?? {};
 }
 
-const AFFECTED_WORKFLOWS = ['ai-sdlc-review.yml', 'auto-enable-auto-merge.yml'];
+const AFFECTED_WORKFLOWS = ['ai-sdlc-review.yml'];
 
 // Flatten every `steps:` block of every job in a workflow into a single
 // array so we can grep across the entire workflow's step surface.
@@ -174,21 +173,6 @@ describe('AISDLC-381: AC #3 — workflow permissions blocks are correct', () => 
     assert.equal(job.permissions.statuses, 'write', 'report must post Post Review Results status');
     assert.notEqual(job.permissions.contents, 'write', 'report must NOT have contents:write');
   });
-
-  it('auto-enable-auto-merge.yml: pull-requests:write, no contents:write', () => {
-    const wf = loadYaml('auto-enable-auto-merge.yml');
-    // Workflow-level permissions block.
-    assert.equal(wf.permissions['pull-requests'], 'write', 'must arm auto-merge via API');
-    // AISDLC-381 iter-2 MINOR (security-reviewer): the workflow only invokes
-    // `gh pr merge --auto` + `gh pr view` and never writes to `contents`.
-    // Under pull_request_target, granting `contents: write` would let a
-    // compromised step push to the upstream repo. Drop the surface.
-    assert.notEqual(
-      wf.permissions.contents,
-      'write',
-      'auto-enable-auto-merge.yml must NOT have contents:write (fork-PR safety guard #5; only needs pull-requests:write)',
-    );
-  });
 });
 
 describe('AISDLC-381 iter-2: release-please short-circuits require fork-source guard', () => {
@@ -237,28 +221,6 @@ describe('AISDLC-381 iter-2: release-please short-circuits require fork-source g
   });
 });
 
-describe('AISDLC-381 iter-2: auto-enable-auto-merge.yml still skips fork PRs (transitive defense)', () => {
-  // The other reviewers' rebuttal to AISDLC-381's threat model relies on
-  // the fact that `auto-enable-auto-merge.yml` already EXCLUDES fork PRs
-  // from being armed for auto-merge (so a malicious fork PR cannot
-  // self-merge even if it satisfied every check). This is a load-bearing
-  // assumption that MUST NOT silently regress in a future PR. Assert
-  // the fork-skip is still present in the workflow body.
-
-  it('auto-enable-auto-merge.yml contains an explicit fork-PR skip in its guard step', () => {
-    const raw = readFileSync(resolve(WORKFLOWS_DIR, 'auto-enable-auto-merge.yml'), 'utf-8');
-    // Match either of these forms (both occur in the current source):
-    //   [auto-enable] PR #$PR is from a fork
-    //   "$HEAD_FULL" != "$REPO"   (same-repo check that doubles as fork rejection)
-    const hasForkLogMessage = /is from a fork/.test(raw);
-    const hasSameRepoCheck = /HEAD_FULL.*!=.*REPO/.test(raw);
-    assert.ok(
-      hasForkLogMessage && hasSameRepoCheck,
-      'auto-enable-auto-merge.yml must still skip fork PRs (the documented transitive defense for AISDLC-381 — both the same-repo check and the "is from a fork" log line must be present)',
-    );
-  });
-});
-
 describe('AISDLC-381: AC #4 (safety guard #1) — workflow logic uses target main checkout, NOT fork HEAD', () => {
   // Under pull_request_target, the first/default checkout MUST NOT carry
   // `ref: ${{ github.event.pull_request.head.sha }}` — that would put
@@ -290,12 +252,6 @@ describe('AISDLC-381: AC #4 (safety guard #1) — workflow logic uses target mai
         `job '${jobId}' first checkout MUST default to working tree (not path:)`,
       );
     }
-  });
-
-  it('auto-enable-auto-merge.yml has NO checkout steps (no fork content needed)', () => {
-    const wf = loadYaml('auto-enable-auto-merge.yml');
-    const checkouts = checkoutSteps(wf);
-    assert.equal(checkouts.length, 0, 'auto-enable-auto-merge.yml must not check out any content');
   });
 });
 
@@ -540,15 +496,14 @@ describe('AISDLC-381: AC #4 (safety guard #5) — secrets are not leaked into fo
   // Allowed — these secrets DO appear in some fork-impacted workflows
   // and the documentation below justifies why each is safe:
   //
-  // - `AI_SDLC_PAT` (auto-enable-auto-merge.yml)
+  // - `AI_SDLC_PAT` (formerly auto-enable-auto-merge.yml, retired by AISDLC-1720)
   //   The PAT is only used to call `gh pr merge --auto` and `gh pr view`
   //   against the TARGET repo. Both workflows have NO `actions/checkout`,
   //   NO `pnpm install`, and NO `node`/`bash` invocation against
   //   fork-controlled scripts — there is no execution path where fork
   //   code could read the secret. The workflow guard also skips fork
-  //   PRs entirely from auto-merge arming (transitive defense — see the
-  //   "auto-enable-auto-merge.yml still skips fork PRs" regression
-  //   test above).
+  //   PRs entirely from auto-merge arming. The workflow is retired in
+  //   this repository (AISDLC-1720); only the adopter template remains.
   //
   // - `SLACK_BOT_TOKEN` (ai-sdlc-review.yml report job)
   //   Used only by the `Notify Slack` step in the report job. The

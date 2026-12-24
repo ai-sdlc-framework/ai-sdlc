@@ -40,7 +40,7 @@ A reported semantic conflict is recoverable; a wrong auto-resolve is a silent re
 ... return JSON with prUrl: "https://github.com/org/repo/pull/4321"
 ```
 
-The PR opens at-or-ahead of `main`, `auto-enable-auto-merge.yml` arms auto-merge, CI runs once on the rebased SHA, and the PR merges as soon as required checks pass.
+The PR opens at-or-ahead of `main`, the arm step (`cli-merge-if-eligible --arm`) arms auto-merge, CI runs once on the rebased SHA, and the PR merges as soon as required checks pass.
 
 ### CORRECT with a mechanical conflict
 
