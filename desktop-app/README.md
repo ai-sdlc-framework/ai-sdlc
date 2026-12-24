@@ -4,13 +4,13 @@ The RFC-0066 desktop app: a React and Vite web client inside a Tauri shell (syst
 
 ## The Rust core
 
-The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_token`, which reads the service's token file and returns the token. It runs no commands and opens no other file except its own log. The capability file of the app window (`src-tauri/capabilities/main.json`) grants only `allow-read-token`, the dialog plugin's `dialog:allow-open` (the folder picker of "Add project"), the log plugin's `log:allow-log` and `core:webview:allow-create-webview-window` (the terminal window). The terminal window (`capabilities/terminal.json`) may only set itself always on top and close itself. It has no service connection: output, keys and size pass through the app window over a BroadcastChannel. No shell, no file-system scope, no remote origin. `scripts/tauri-config.test.ts` asserts this against the configuration files.
+The core (`src-tauri/src/lib.rs`) hosts the web view and has one command, `read_token`, which reads the service's token file and returns the token. It runs no commands and opens no other file except its own log. The capability file of the app window (`src-tauri/capabilities/main.json`) grants only `allow-read-token`, the dialog plugin's `dialog:allow-open` (the folder picker of "Add project") and the log plugin's `log:allow-log`. No shell, no file-system scope, no remote origin. `scripts/tauri-config.test.ts` asserts this against the configuration files.
 
 ## The log file
 
 Rust and webview records go to one file, `desktop.log`, in the app's log directory (on macOS `~/Library/Logs/dev.ai-sdlc.desktop/`). Each record has a UTC timestamp, a level and a source: `desktop-rust` or `desktop-web`. The file rotates at 1 MB and four rotated files are kept. A Rust panic is written as `fatal`; the webview's `console.error`, uncaught errors, unhandled rejections and errors caught by the React error boundary are written as `error`. The service token is removed from every record, and objects passed to `console.error` are written by type name only, so that terminal data is not copied.
 
-While a terminal pane is mounted (AISDLC-1683), and in the terminal window (AISDLC-1706, marked `window=terminal`), `info` records starting with `terminal-diag` report pointer and focus events (tag and class names, the focused element, buttons, computed cursor, pointer position against the window edges), changes of the element or cursor under the pointer, and whether the attach came from "Attach" or "Attach again". No typed keys, element text or terminal data is read.
+While a terminal pane is mounted (AISDLC-1683), `info` records starting with `terminal-diag` report pointer and focus events (tag and class names, the focused element, buttons, computed cursor, pointer position against the window edges), changes of the element or cursor under the pointer, and whether the attach came from "Attach" or "Attach again". No typed keys, element text or terminal data is read.
 
 ## What the client does
 
