@@ -30,7 +30,7 @@ pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit   # once
 pnpm --filter @ai-sdlc/desktop-app test:e2e
 ```
 
-`native:focus-check` covers the native windows with a person at the keyboard: it starts the built app against its own service and tmux session, asks for each step and reads the typed marker back. It takes the keyboard focus, so run it only on the operator's go, with the operator's app and service closed (the script's header has the commands).
+`native:focus-check` covers the native windows with a person at the keyboard: it starts the built app against its own service and tmux session, asks for each step and reads the typed marker back. What is typed is visible; only the session's `got:` line counts. A step has no time limit: Return in the Terminal window skips it, and the result says whether a terminal was attached to the session in that step, so a step nobody reached is not read as lost typing. Ctrl-C or closing the Terminal window stops the test app and removes its folder and tmux server. It takes the keyboard focus, so run it only on the operator's go, with the operator's app and service closed (the script's header has the commands).
 
 ## Commands
 

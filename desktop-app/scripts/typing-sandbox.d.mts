@@ -10,5 +10,6 @@ export function startSandbox(options?: { port?: number }): Promise<{
   service: { token: string; address: { port: number } };
   tmux: (...args: string[]) => SpawnSyncReturns<string>;
   close: () => Promise<void>;
+  attached: () => boolean;
   screen: () => string;
 }>;
