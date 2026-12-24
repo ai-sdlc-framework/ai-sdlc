@@ -1,0 +1,45 @@
+---
+id: AISDLC-1719
+title: 'fix(desktop-app): remove the pop-out terminal window; Open in Terminal is the way to get a separate window'
+status: To Do
+assignee: []
+created_date: '2026-12-24'
+labels:
+  - desktop-app
+  - rfc-0066
+priority: low
+dependencies: [AISDLC-1652, AISDLC-1706]
+references:
+  - desktop-app/src/views/TerminalPane.tsx
+  - desktop-app/src/views/attached-terminal.tsx
+  - desktop-app/src/views/ControlViews.tsx
+  - desktop-app/src/main.tsx
+  - desktop-app/src-tauri/src/lib.rs
+  - desktop-app/src-tauri/capabilities/terminal.json
+  - desktop-app/e2e/typing.e2e.test.ts
+---
+
+## Description
+
+**Five-step review (requirements first).** 1. Requirement questioned: a separate native window for the attached terminal (AISDLC-1652) is not what the operator wanted. On 2026-12-24 the operator reported that typing in it still fails and said: "if I wanted a new window of the terminal I would just ask you to open it in the terminal app which handles everything from typing just fine", and "just switch it to open in terminal for now". 2. Deleted: the pop-out window and everything that exists only for it. 3. Simplified: the pane header keeps one way out, the existing "Open in Terminal" button (`hierarchy.openTerminal`). 4. Accelerated: none. 5. Automated: none.
+
+**Change.**
+
+1. Remove the "Pop out" button and its props from `TerminalPane`, the pop-out state and mirror from `attached-terminal.tsx`, the "popped" line in `ControlViews.tsx` with its style, and the terminal-window branch in `main.tsx`.
+2. Delete `desktop-app/src/views/popout/` and its tests, the native window handling in `src-tauri/src/lib.rs`, and the `terminal` capability, with any permission in `main.json` that only the pop-out needs.
+3. Keep the embedded pane as it is. Keep its cases in the end-to-end typing test, its pointer and focus records, and the part of the native check that covers it; remove only the pop-out cases.
+4. Update `desktop-app/README.md` and the comment in `.github/workflows/ai-sdlc-gate.yml` that name the pop-out page.
+
+**Not in scope.** The operator's original wish is a simulated terminal window that hovers over the views inside the application. It is deferred ("It's not a high priority right now"). Do not build it or leave scaffolding for it.
+
+## Acceptance Criteria
+
+- [ ] #1 The pane header has no "Pop out" button, and a test shows that "Open in Terminal" opens the session in the Terminal app and ends the attachment while the session keeps running.
+- [ ] #2 No code, style, Tauri window handling or capability that only the pop-out used remains; a search of `desktop-app/` for `popout`, `pop-out` and `popped` finds nothing outside CHANGELOG.md.
+- [ ] #3 The embedded pane's end-to-end typing cases still run and pass.
+- [ ] #4 `pnpm dark-code:check` passes; `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Context
+
+- **Knowledge store.** `cli-context query "desktop app terminal pop-out window"` returned no entries on 2026-12-24.
+- **Records.** AISDLC-1652 (added the pop-out), AISDLC-1706 (typing problem, not reproduced), DEC-0637 (native focus check, withdrawn because the window is removed). AISDLC-1651 is about the embedded pane and is not changed by this task.
