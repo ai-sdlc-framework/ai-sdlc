@@ -72,7 +72,7 @@ export interface DispatchPorts extends Omit<Ports, 'compact'> {
   runProcess: (a: { command: string; args: string[] }) => Promise<Any>;
   send: (a: { to: string; text: string }) => Promise<Any>;
   uiOpen: (a: { id: string; title: string }) => Promise<Any>;
-  /** AISDLC-1358: directory `up` records in `cli-bin.json`; the bins run from it. Unset: the repository-relative path. */
+  /** AISDLC-1358: directory `up` and `restart` record in `cli-bin.json`; the bins run from it. Unset: the repository-relative path. */
   binDir?: string;
   /**
    * AISDLC-1517: read and clear the one key the module wrote before keys carried a project
@@ -229,8 +229,12 @@ function note(state: DispatchState, line: string): void {
 /**
  * AISDLC-1514: an absolute `--board-dir` resolved from the project directory, so a call never follows the
  * session's working directory (a `cd` into a linked worktree would otherwise select that worktree's board).
+ * AISDLC-1709: every `runCli` call evaluates this first, so ports no tick has filled get `binDir` here.
  */
 async function boardArgs(p: DispatchPorts, state: DispatchState): Promise<string[]> {
+  if (!('binDir' in p)) {
+    p.binDir = await readBinDir(p.runProcess, state.boardDir, state.projectDir);
+  }
   const board = await resolveBoardDir(p.runProcess, state.boardDir, state.projectDir);
   return board ? ['--board-dir', board] : [];
 }

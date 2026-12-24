@@ -309,8 +309,8 @@ tasks" instead of leaving the pane parked on it.
 The `MODULE` column (AISDLC-1061) is the hierarchy hooks module's heartbeat for the session, read from
 `<board-dir>/handoff/module-<name>.json` (`{state, reason, version, at}`): `loaded`, `refused: <reason>`,
 `failing: <reason>` (dispatch host: the last tick returned no result; `loaded` is written only after a tick
-returned one, AISDLC-1358; `up` records the directory it runs the bins from in `<board-dir>/handoff/cli-bin.json`
-and the module runs them from there, keeping the repository-relative path when there is no record),
+returned one, AISDLC-1358; `up` and `restart` both record the directory they run the bins from in
+`<board-dir>/handoff/cli-bin.json` (AISDLC-1709) and the module runs them from there, keeping the repository-relative path when there is no record),
 `absent` (no file: the session has no hierarchy role, or the module never ran in it) or, for the dispatch
 host only, `stale: ...` when its per-tick refresh stopped for two minutes. The module's `session.start`
 gate writes the file through `$.process.run`; the dispatch role refreshes it on every tick. `up` ends by
@@ -820,6 +820,10 @@ re-registers the reconcile scheduler and, when there is a webhook secret, the we
 receiver. A window that is already gone (a crash) is simply started.
 
 Sessions start in the project root of the board (AISDLC-1552): when `--board-dir` names a board under a project and the command runs outside that project (a launchd job runs in `/`), the project root is the working directory the session is launched in. A command run inside the project (a subdirectory or a linked worktree) keeps its own directory. The watchdog's host restart does the same, and its plist carries `WorkingDirectory` with the project root; `cli-hierarchy up` rewrites an installed job that lacks it.
+
+Before the new session starts, `restart` (and `restart --all`) records the directory of the CLI it runs from in
+`<board-dir>/handoff/cli-bin.json`, as `up` does, so after a plugin upgrade the new session's hooks module calls the
+matching bins (AISDLC-1709). A failed write is a warning and does not stop the restart.
 
 After the write, `restart` reads the roster back and compares the entry's `paneId`, `pid` and
 `startedAt` with the new tmux window; any mismatch fails the command loudly (naming each field)

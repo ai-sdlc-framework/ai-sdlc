@@ -50,6 +50,7 @@ import {
   defaultIsAlive,
   hasLaunchEnv,
   launchSession,
+  recordCliBin,
   resolveProfile,
   ROLE_PROMPT,
   withProfile,
@@ -376,6 +377,8 @@ export async function hierarchyRestart(
   const others = roster.sessions.filter((e) => e !== entry);
   const relaunch = restartModel(entry.role, entry.model, deps);
   if (relaunch.line) deps.log(relaunch.line);
+  // AISDLC-1709: the new session's module must find this CLI, not the one an earlier `up` recorded.
+  recordCliBin(deps);
   const launched = await launchSession(
     {
       role: entry.role,
