@@ -355,6 +355,80 @@ describe('cancelled run superseded by a newer finished run (AISDLC-1462)', () =>
   });
 });
 
+describe('cancelled run while the newer run has not reported the rollup (AISDLC-1712)', () => {
+  const GATE = 'AI-SDLC PR Ready Gate';
+  const OLD = 51480080508;
+  const NEW = 51480082418;
+  const row = (
+    name: string,
+    conclusion: PrCheck['conclusion'],
+    runId: number,
+    workflowName = GATE,
+  ): PrCheck => ({ name, conclusion, runId, workflowName });
+  const oldRed = [row('Build & Test', 'cancelled', OLD), row('ai-sdlc/pr-ready', 'failure', OLD)];
+  const stateOf = (checks: PrCheck[], extra: Partial<PrFacts> = {}) =>
+    classifyPr({ ...base, mergeStateStatus: 'BLOCKED', ...extra, checks }).state;
+
+  it('reads the #3950 shape as pending, not real-failure', () => {
+    expect(
+      stateOf([...oldRed, row('Detect Changes', 'success', NEW), row('Lint', 'pending', NEW)]),
+    ).toBe('pending');
+  });
+
+  it('is pending before the old rollup reports, so nothing is rerun', () => {
+    expect(
+      stateOf([row('Build & Test', 'cancelled', OLD), row('Detect Changes', 'pending', NEW)]),
+    ).toBe('pending');
+  });
+
+  it('leaves a cancelled run with no newer run of its workflow as it was', () => {
+    expect(stateOf(oldRed)).toBe('real-failure');
+    expect(stateOf([row('Build & Test', 'cancelled', OLD)])).toBe('cancelled-or-infra');
+    expect(stateOf([...oldRed, row('Other', 'pending', NEW, 'Other')])).toBe('real-failure');
+  });
+
+  it('keeps a failure of the newer run or of a run that was not cancelled', () => {
+    const newer = row('Detect Changes', 'success', NEW);
+    expect(stateOf([...oldRed, newer, row('ai-sdlc/pr-ready', 'failure', NEW)])).toBe(
+      'real-failure',
+    );
+    expect(stateOf([...oldRed, row('Lint', 'failure', NEW)])).toBe('real-failure');
+    expect(stateOf([row('ai-sdlc/pr-ready', 'failure', OLD), newer])).toBe('real-failure');
+  });
+
+  it('never touches a row of another workflow or one without a run id', () => {
+    const other = row('ai-sdlc/pr-ready', 'failure', OLD, 'Other');
+    const status: PrCheck = { name: 'ai-sdlc/status', conclusion: 'failure' };
+    const out = dropSupersededCancelled([
+      row('Build', 'cancelled', OLD, 'Other'),
+      other,
+      status,
+      row('Detect Changes', 'pending', NEW),
+    ]);
+    expect(out).toContainEqual(other);
+    expect(out).toContainEqual(status);
+  });
+
+  it('skips a cancelled middle run when a third run is in progress', () => {
+    expect(
+      stateOf([
+        ...oldRed,
+        row('Build & Test', 'cancelled', OLD + 1),
+        row('ai-sdlc/pr-ready', 'failure', OLD + 1),
+        row('Detect Changes', 'pending', NEW),
+      ]),
+    ).toBe('pending');
+  });
+
+  it.each([
+    ['ready-to-flip', { draft: true, approvedVerdict: true }],
+    ['armed-clean', { mergeStateStatus: 'CLEAN', autoMergeArmed: true }],
+    ['merge-ready', { mergeStateStatus: 'CLEAN' }],
+  ])('is not %s on the newer passing rows alone', (_label, extra) => {
+    expect(stateOf([...oldRed, row('Detect Changes', 'success', NEW)], extra)).toBe('pending');
+  });
+});
+
 describe('stale-base Backlog Drift (AISDLC-1140)', () => {
   const drift = (changedFiles: string[]) =>
     classifyPr({

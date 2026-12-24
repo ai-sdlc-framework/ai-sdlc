@@ -173,15 +173,35 @@ function failed(c: PrCheck): boolean {
  * AISDLC-1382: a finished non-success check whose name also has a pending sibling
  * belongs to a run the newer, still-running one replaces (a concurrency-cancelled
  * duplicate and its red rollup); drop it so the head reads as pending.
+ * AISDLC-1712: a non-success row of a cancelled run whose name the newer run has not reported
+ * yet stands in for that missing check, so it reads as pending (never dropped: the newer run's
+ * passing rows alone must not read as green).
  */
 export function dropSupersededCancelled(checks: readonly PrCheck[]): PrCheck[] {
   const passing = new Set(checks.filter((c) => c.conclusion === 'success').map((c) => c.name));
   const running = new Set(checks.filter((c) => c.conclusion === 'pending').map((c) => c.name));
+  return checks
+    .filter(
+      (c) =>
+        !(c.conclusion === 'cancelled' && passing.has(c.name)) &&
+        !(c.conclusion !== 'success' && c.conclusion !== 'pending' && running.has(c.name)) &&
+        !(c.conclusion !== 'success' && supersededByNewerRun(c, checks)),
+    )
+    .map((c) => (awaitsNewerRun(c, checks) ? { ...c, conclusion: 'pending' } : c));
+}
+
+function runCancelled(runId: number, checks: readonly PrCheck[]): boolean {
+  return checks.some((o) => o.runId === runId && o.conclusion === 'cancelled');
+}
+
+/**
+ * Rows of newer runs of the same workflow on this head, when the run of `c` was cancelled. Empty
+ * for a run that was not cancelled, and for a row without a run id (a commit status).
+ */
+function newerRunRows(c: PrCheck, checks: readonly PrCheck[]): PrCheck[] {
+  if (c.runId === undefined || !runCancelled(c.runId, checks)) return [];
   return checks.filter(
-    (c) =>
-      !(c.conclusion === 'cancelled' && passing.has(c.name)) &&
-      !(c.conclusion !== 'success' && c.conclusion !== 'pending' && running.has(c.name)) &&
-      !(c.conclusion !== 'success' && supersededByNewerRun(c, checks)),
+    (o) => o.workflowName === c.workflowName && o.runId !== undefined && o.runId > c.runId!,
   );
 }
 
@@ -192,16 +212,23 @@ export function dropSupersededCancelled(checks: readonly PrCheck[]): PrCheck[] {
  * workflow, or one without a run id (a commit status), is never dropped.
  */
 function supersededByNewerRun(c: PrCheck, checks: readonly PrCheck[]): boolean {
-  if (c.runId === undefined) return false;
-  const runCancelled = checks.some((o) => o.runId === c.runId && o.conclusion === 'cancelled');
+  return newerRunRows(c, checks).some((o) => o.name === c.name);
+}
+
+/**
+ * AISDLC-1712: the rollup is the last job of the gate, so a newer run has no row for it during
+ * most of its life. Until a newer run that was not cancelled reports a rollup or a failure, the
+ * cancelled run's rows decide nothing.
+ */
+function awaitsNewerRun(c: PrCheck, checks: readonly PrCheck[]): boolean {
+  if (c.conclusion === 'success') return false;
+  const newer = newerRunRows(c, checks);
   return (
-    runCancelled &&
-    checks.some(
+    newer.length > 0 &&
+    !newer.some(
       (o) =>
-        o.name === c.name &&
-        o.workflowName === c.workflowName &&
-        o.runId !== undefined &&
-        o.runId > c.runId!,
+        !runCancelled(o.runId!, checks) &&
+        (failed(o) || (o.name === PR_READY && o.conclusion !== 'pending')),
     )
   );
 }
