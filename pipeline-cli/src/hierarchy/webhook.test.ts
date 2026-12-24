@@ -384,14 +384,23 @@ describe('supervised gh forwarder (AISDLC-1207)', () => {
       if (file === 'gh' && args[0] === 'repo') return { status: 0, stdout: 'o/r\n', stderr: '' };
       if (file === 'gh' && args[0] === 'api' && args[1] === 'repos/o/r/hooks')
         return { status: 0, stdout: JSON.stringify(hooks), stderr: '' };
-      // Reread of one hook after its ping (AISDLC-1660).
-      const one = /^repos\/o\/r\/hooks\/(\d+)$/.exec(args[1] ?? '');
-      if (file === 'gh' && args[0] === 'api' && one)
+      // Deliveries of one hook: the ping adds a delivery with the hook's code (AISDLC-1713).
+      const one = /^repos\/o\/r\/hooks\/(\d+)\/deliveries$/.exec(args[1] ?? '');
+      if (file === 'gh' && args[0] === 'api' && one) {
+        const code = hooks.find((h) => h.id === Number(one[1]))?.last_response?.code;
+        const pinged = calls.some(
+          (c) => c.includes('POST') && c[4] === `repos/o/r/hooks/${one[1]}/pings`,
+        );
         return {
           status: 0,
-          stdout: JSON.stringify(hooks.find((h) => h.id === Number(one[1]))),
+          stdout: JSON.stringify(
+            pinged
+              ? [{ id: 9, event: 'ping', delivered_at: '2026-12-24T00:00:00Z', status_code: code }]
+              : [],
+          ),
           stderr: '',
         };
+      }
       if (file === 'launchctl' && args[0] === 'print')
         return { status: launchAlive ? 0 : 1, stdout: 'state = running\n', stderr: '' };
       return { status: 0, stdout: '', stderr: '' };

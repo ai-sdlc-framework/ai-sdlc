@@ -554,7 +554,7 @@ launchd agent (`com.ai-sdlc.webhook.<project-slug>`, KeepAlive, plist in `~/Libr
 so the feed survives a closed terminal, sleep and a network drop. The hook secret must equal the receiver's, or
 every delivery is a 401; both read it from the source above. Before loading, `webhook up`
 deletes stale hooks named `cli` on the forwarder url (a forwarder that died uncleanly leaves one, and the next start
-fails with `HTTP 422 Hook already exists`). Each such hook is pinged and reread first and is deleted only when the ping
+fails with `HTTP 422 Hook already exists`). Each such hook is pinged first and is deleted only when its own ping delivery
 is not answered with 2xx; no other hook is touched. `webhook status` reads the
 feed from the agent label (`launchctl print`), not a recorded pid, and `webhook down` unloads the agent, deletes
 the plist and removes any leftover `cli` hook. Without launchd (Linux, Windows) `webhook up` prints the forwarder
@@ -582,7 +582,7 @@ of `webhook-forward.log` with the secret redacted (the secret is never written t
 event returns the class to `healthy`, resets the attempt count and answers the open decision. A forwarder that dies on
 a websocket drop (`close 1006`) leaves its hook on GitHub and every launchd restart fails with
 `HTTP 422 Hook already exists`. When the forwarder log shows that loop, the repair pings each `cli` hook on the
-forwarder url, rereads it and deletes it unless the ping was answered with 2xx, before the restart. Without the loop it
+forwarder url and deletes it unless its own ping delivery (the first `ping` in `hooks/<id>/deliveries` that was not listed before the ping, polled for a bounded 3 x 2 s) was answered with 2xx, before the restart. No new delivery in that time, or an unreadable delivery list, keeps the hook (AISDLC-1713); `webhook up` and `webhook down` judge the same way, and a per-board lock keeps two repairs from running at once. Without the loop it
 sends no ping and no delete, so a live forwarder on another machine is not removed for a quiet repository. Each attempt
 records why a hook was kept or the cleanup failed, and the decision says a hook was removed only when one was. A record with feed `none` (or a `gh-forward` record with no `agent`) is repaired too when
 this board's own agent plist exists and the log shows one of those failures; a successful repair records `gh-forward`

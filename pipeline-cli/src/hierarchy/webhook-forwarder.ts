@@ -211,11 +211,61 @@ export interface HookCleanup {
   reasons: string[];
 }
 
+interface HookDelivery {
+  id?: number;
+  event?: string;
+  delivered_at?: string;
+  status_code?: number | null;
+}
+
+/** Polls of the delivery list after a ping, each after a pause: a fixed, bounded wait (AISDLC-1713). */
+export const PING_DELIVERY_POLLS = 3;
+/** A repair lock older than this is a crashed run's and is taken over. */
+const REPAIR_LOCK_STALE_MS = 5 * 60_000;
+
+/** The deliveries of a hook, or the reason they could not be read. */
+function readDeliveries(
+  api: (...args: string[]) => ReturnType<HierarchyDeps['run']>,
+  url: string,
+): { list: HookDelivery[] } | { error: string } {
+  const r = api(`${url}/deliveries`);
+  if (r?.status !== 0) return { error: `delivery list failed: ${describeFailure(r)}` };
+  try {
+    const parsed: unknown = JSON.parse(r.stdout || '[]');
+    if (!Array.isArray(parsed)) throw new Error('not a list');
+    return { list: parsed as HookDelivery[] };
+  } catch {
+    return { error: 'delivery list reply could not be parsed' };
+  }
+}
+
+/** Take the board's hook-repair lock; false when another repair holds it. */
+function takeRepairLock(deps: HierarchyDeps): boolean {
+  const file = path.join(deps.boardDir, 'webhook-hook-repair.lock');
+  mkdirSync(deps.boardDir, { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      writeFileSync(file, String(process.pid), { flag: 'wx' });
+      return true;
+    } catch {
+      try {
+        if (deps.now().getTime() - statSync(file).mtimeMs <= REPAIR_LOCK_STALE_MS) return false;
+        rmSync(file, { force: true });
+      } catch {
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Delete the forwarder's own orphaned hook (`HTTP 422 Hook already exists`): a `cli` hook on
- * the forwarder url that does not answer a ping with 2xx (AISDLC-1516, AISDLC-1660). The stored
- * `last_response` of a quiet repository can be a success from before the forwarder died, so the
- * hook is pinged and reread before it is judged. Any other hook is left alone.
+ * the forwarder url whose own ping is not answered with 2xx (AISDLC-1516, AISDLC-1660). The
+ * stored `last_response` does not say which delivery it describes, so the verdict is the first
+ * `ping` delivery that was not in the list before this ping (AISDLC-1713). No such delivery in
+ * a bounded wait, or a delivery list that cannot be read, keeps the hook. One repair per board
+ * runs at a time. Any other hook is left alone.
  */
 export function deleteStaleCliHooks(deps: HierarchyDeps, repo?: string): HookCleanup {
   const out: HookCleanup = { removed: 0, reasons: [] };
@@ -226,11 +276,24 @@ export function deleteStaleCliHooks(deps: HierarchyDeps, repo?: string): HookCle
     out.reasons.push((e as Error).message);
     return out;
   }
+  if (!takeRepairLock(deps)) {
+    out.reasons.push('another hook repair of this board is running, no hook was checked');
+    return out;
+  }
+  try {
+    cleanHooksLocked(deps, name, out);
+  } finally {
+    rmSync(path.join(deps.boardDir, 'webhook-hook-repair.lock'), { force: true });
+  }
+  return out;
+}
+
+function cleanHooksLocked(deps: HierarchyDeps, name: string, out: HookCleanup): void {
   const api = (...args: string[]) => deps.run('gh', ['api', ...args], { cwd: deps.cwd });
   const list = api(`repos/${name}/hooks`, '--paginate');
   if (list?.status !== 0) {
     out.reasons.push(`hook list failed: ${describeFailure(list)}`);
-    return out;
+    return;
   }
   let hooks: RepoHook[];
   try {
@@ -239,38 +302,54 @@ export function deleteStaleCliHooks(deps: HierarchyDeps, repo?: string): HookCle
     hooks = parsed as RepoHook[];
   } catch {
     out.reasons.push('hook list reply could not be parsed');
-    return out;
+    return;
   }
   for (const h of hooks) {
     if (!isForwarderHook(h) || typeof h.id !== 'number') continue;
     const url = `repos/${name}/hooks/${h.id}`;
+    const beforeRead = readDeliveries(api, url);
+    if ('error' in beforeRead) {
+      out.reasons.push(`hook ${h.id} ${beforeRead.error}, kept`);
+      continue;
+    }
+    const seen = new Set(beforeRead.list.map((d) => d.id));
     const ping = api('-X', 'POST', `${url}/pings`);
     if (ping?.status !== 0) {
       out.reasons.push(`ping of hook ${h.id} failed: ${describeFailure(ping)}`);
       continue;
     }
-    pause(deps);
-    const read = api(url);
-    if (read?.status !== 0) {
-      out.reasons.push(`reread of hook ${h.id} failed: ${describeFailure(read)}`);
+    let fresh: HookDelivery | undefined;
+    let failed: string | undefined;
+    for (let poll = 0; poll < PING_DELIVERY_POLLS && !fresh && !failed; poll++) {
+      pause(deps);
+      const after = readDeliveries(api, url);
+      if ('error' in after) {
+        failed = after.error;
+        break;
+      }
+      fresh = after.list
+        .filter((d) => d.event === 'ping' && !seen.has(d.id))
+        .sort((x, y) => (y.delivered_at ?? '').localeCompare(x.delivered_at ?? ''))[0];
+    }
+    if (failed) {
+      out.reasons.push(`hook ${h.id} ${failed}, kept`);
       continue;
     }
-    let code: number | null | undefined;
-    try {
-      code = (JSON.parse(read.stdout ?? '') as RepoHook).last_response?.code;
-    } catch {
-      out.reasons.push(`reread of hook ${h.id} could not be parsed`);
+    if (!fresh) {
+      out.reasons.push(`hook ${h.id} ping has no recorded result yet, kept`);
       continue;
     }
+    const code = fresh.status_code;
     if (typeof code === 'number' && code >= 200 && code < 300) {
-      out.reasons.push(`hook ${h.id} answered the ping (${code}), kept`);
+      out.reasons.push(
+        `hook ${h.id} answered the ping (${code}, delivered ${fresh.delivered_at ?? 'at an unknown time'}), kept`,
+      );
       continue;
     }
     const d = api('-X', 'DELETE', url);
     if (d?.status === 0) out.removed += 1;
     else out.reasons.push(`delete of hook ${h.id} failed: ${describeFailure(d)}`);
   }
-  return out;
 }
 
 /** How long a forwarder log line counts as current (minutes). */

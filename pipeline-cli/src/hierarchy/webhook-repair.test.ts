@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -317,21 +318,48 @@ describe('webhook self-repair (AISDLC-1299)', () => {
   };
   type Reply = { status: number; stdout: string; stderr: string };
   const ok = (stdout = ''): Reply => ({ status: 0, stdout, stderr: '' });
-  /** A repository with one forwarder hook; `after` is its code once pinged. */
+  /** A repository with one forwarder hook; `before` is its old delivery code, `after` its new ping's. */
   const withHooks = (
     s: ReturnType<typeof setup>,
-    opts: { before?: number; after?: number; list?: Reply; ping?: Reply; del?: Reply } = {},
+    opts: {
+      before?: number;
+      after?: number | null;
+      list?: Reply;
+      ping?: Reply;
+      del?: Reply;
+      deliveries?: Reply;
+    } = {},
   ): void => {
     const hook = (code: number) => ({ ...ORPHAN, last_response: { code } });
     const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
+    let pinged = false;
     (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) => {
       if (f !== 'gh' || a[0] !== 'api') return base(f, a);
       s.calls.push([f, a]);
       if (a.includes('DELETE')) return opts.del ?? ok();
-      if (a.includes('POST')) return opts.ping ?? ok();
+      if (a.includes('POST')) {
+        pinged = true;
+        return opts.ping ?? ok();
+      }
       if (a[1]?.endsWith('/hooks'))
         return opts.list ?? ok(JSON.stringify([hook(opts.before ?? 404)]));
-      return ok(JSON.stringify(hook(opts.after ?? 404)));
+      if (a[1]?.endsWith('/deliveries')) {
+        if (opts.deliveries) return opts.deliveries;
+        const old = {
+          id: 1,
+          event: 'ping',
+          delivered_at: '2026-12-01T00:00:00Z',
+          status_code: 200,
+        };
+        const fresh = {
+          id: 2,
+          event: 'ping',
+          delivered_at: '2026-12-24T01:58:49Z',
+          status_code: opts.after ?? 404,
+        };
+        return ok(JSON.stringify(pinged && opts.after !== null ? [fresh, old] : [old]));
+      }
+      return ok(JSON.stringify(hook(opts.before ?? 404)));
     };
   };
   const writeLog = (text: string): void => {
@@ -365,7 +393,7 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     const r = makeWebhookRepair(s.deps).run();
     expect(pings(s.calls)).toBe(1);
     expect(deletes(s.calls)).toBe(-1);
-    expect(r.detail).toContain('answered the ping (200)');
+    expect(r.detail).toContain('answered the ping (200, delivered 2026-12-24T01:58:49Z)');
   });
 
   it('sends no ping and no delete when the log is not failing, also on reinstall (AISDLC-1660 AC3)', () => {
@@ -399,20 +427,54 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     }
   });
 
-  it('reports a failed or unparsable reread and an unresolved repository (AISDLC-1660 AC4)', () => {
-    for (const [reread, want] of [
-      [{ status: 1, stdout: '', stderr: 'boom' }, 'reread of hook 7 failed: exit 1: boom'],
-      [ok('nope'), 'reread of hook 7 could not be parsed'],
+  it('keeps the hook and says so when no new ping delivery appears (AISDLC-1713 AC3)', () => {
+    const s = setup({ plist: 'current' });
+    withHooks(s, { before: 404, after: null });
+    loop422();
+    const r = makeWebhookRepair(s.deps).run();
+    expect(deletes(s.calls)).toBe(-1);
+    expect(r.detail).toContain('ping has no recorded result');
+  });
+
+  it('keeps the hook when the delivery list fails or is unparsable (AISDLC-1713 AC6)', () => {
+    for (const [deliveries, want] of [
+      [{ status: 1, stdout: '', stderr: 'boom' }, 'delivery list failed: exit 1: boom'],
+      [ok('nope'), 'delivery list reply could not be parsed'],
+      [ok('{}'), 'delivery list reply could not be parsed'],
     ] as const) {
       const s = setup({ plist: 'current' });
-      withHooks(s);
-      const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
-      (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) =>
-        a[1] === 'repos/o/r/hooks/7' ? reread : base(f, a);
+      withHooks(s, { deliveries });
       loop422();
       expect(makeWebhookRepair(s.deps).run().detail).toContain(want);
       expect(deletes(s.calls)).toBe(-1);
+      expect(pings(s.calls)).toBe(0);
     }
+  });
+
+  it('a second concurrent repair sends no ping and no delete (AISDLC-1713 AC4)', () => {
+    const s = setup({ plist: 'current' });
+    withHooks(s);
+    loop422();
+    writeFileSync(path.join(dir, 'webhook-hook-repair.lock'), '1');
+    const r = makeWebhookRepair(s.deps).run();
+    expect(r.detail).toContain('another hook repair');
+    expect(pings(s.calls)).toBe(0);
+    expect(deletes(s.calls)).toBe(-1);
+  });
+
+  it('takes over a stale lock and releases it after the repair', () => {
+    const s = setup({ plist: 'current' });
+    withHooks(s);
+    loop422();
+    const lock = path.join(dir, 'webhook-hook-repair.lock');
+    writeFileSync(lock, '1');
+    const old = new Date(nowMs - 10 * 60_000);
+    utimesSync(lock, old, old);
+    expect(makeWebhookRepair(s.deps).run().removedHooks).toBe(1);
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it('an unresolved repository is reported', () => {
     const s = setup({ plist: 'current' });
     const base = (s.deps as { run: (f: string, a: readonly string[]) => unknown }).run;
     (s.deps as { run: unknown }).run = (f: string, a: readonly string[]) =>
