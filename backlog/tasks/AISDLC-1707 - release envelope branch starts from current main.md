@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1707
 title: 'The release envelope branch starts from current main, so a workflow change merged during the release cannot block its push'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23'
 labels:
