@@ -234,6 +234,75 @@ describe('Step 10 — moveTaskToCompleted', () => {
   });
 });
 
+/** A referencing task in every list style, plus body text that must not change. */
+function referencingTask(dir: 'tasks' | 'completed'): string {
+  const at = `backlog/${dir}`;
+  return [
+    '---',
+    'id: AISDLC-31',
+    'title: refers',
+    'status: To Do',
+    'references:',
+    `  - ${at}/aisdlc-30 - a b.md`,
+    `  - '${at}/aisdlc-30 - a b.md'`,
+    '  - >-',
+    `    ${at}/aisdlc-30 - a`,
+    '    b.md',
+    '  - backlog/tasks/aisdlc-30 - a b.md.bak',
+    'priority: medium',
+    '---',
+    '',
+    'See backlog/tasks/aisdlc-30 - a b.md',
+    '',
+  ].join('\n');
+}
+
+describe('Step 10 — references to a moved task (AISDLC-1727)', () => {
+  const setup = (): string => {
+    // Written by hand: the fixture helper slugifies the spaces out of the name.
+    writeFileSync(
+      join(tmp, 'backlog', 'tasks', 'aisdlc-30 - a b.md'),
+      '---\nid: AISDLC-30\ntitle: a b\nstatus: In Progress\n---\n',
+    );
+    const other = join(tmp, 'backlog', 'tasks', 'aisdlc-31 - refers.md');
+    writeFileSync(other, referencingTask('tasks'));
+    return other;
+  };
+
+  it.each([false, true])(
+    'finalizeTask repoints only the matching entries (atomic: %s)',
+    async (useAtomicCompletion) => {
+      const other = setup();
+      // The moved segment is the only change; the near-miss entry and body stay.
+      const expected = referencingTask('completed');
+      const r = await finalizeTask({
+        taskId: 'AISDLC-30',
+        workDir: tmp,
+        worktreePath: tmp,
+        task,
+        developerReturn: dev,
+        verdict: approved(),
+        iterations: 1,
+        runner: new FakeRunner().toRunner(),
+        skipCommit: true,
+        useAtomicCompletion,
+      });
+      expect(readFileSync(other, 'utf8')).toBe(expected);
+      expect(r.referenceFilesUpdated).toEqual(['backlog/tasks/aisdlc-31 - refers.md']);
+    },
+  );
+
+  it('changes no other file when nothing refers to the task', () => {
+    const path = writeTaskFile(tmp, { id: 'AISDLC-32', title: 'alone', status: 'In Progress' });
+    const other = join(tmp, 'backlog', 'tasks', 'aisdlc-31 - refers.md');
+    writeFileSync(other, referencingTask('tasks'));
+    const updated: string[] = [];
+    moveTaskToCompleted(path, updated);
+    expect(updated).toEqual([]);
+    expect(readFileSync(other, 'utf8')).toBe(referencingTask('tasks'));
+  });
+});
+
 describe('Step 10 — finalizeTask', () => {
   it('skips entirely when verdict is not APPROVED', async () => {
     const r = await finalizeTask({

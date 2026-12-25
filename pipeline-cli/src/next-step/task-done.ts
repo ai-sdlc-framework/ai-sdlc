@@ -108,12 +108,14 @@ export function renderDoneTask(
 
 /**
  * Apply {@link renderDoneTask} to `taskFilePath` and move it to
- * `backlog/completed/`. Returns the new path.
+ * `backlog/completed/`. Returns the new path; `updatedFiles` collects the task
+ * files whose `references` were repointed.
  */
 export function markTaskDone(
   taskFilePath: string,
   opts: { acceptanceCriteriaCheck: readonly number[]; finalSummary: string },
+  updatedFiles: string[] = [],
 ): string {
   writeFileSync(taskFilePath, renderDoneTask(readFileSync(taskFilePath, 'utf8'), opts), 'utf8');
-  return moveTaskToCompleted(taskFilePath);
+  return moveTaskToCompleted(taskFilePath, updatedFiles);
 }

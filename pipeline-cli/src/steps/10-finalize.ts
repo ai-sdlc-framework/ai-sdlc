@@ -22,6 +22,7 @@ import { findTaskFile, isTaskFileCompleted, parseTaskFile } from './01-validate.
 import { ATTESTATION_ARTIFACT_PATHS } from '../attestation-artifacts.js';
 import { patchFrontmatterStatus } from './04-flip-status.js';
 import { checkFollowups, formatFollowupViolations } from '../backlog/followup-rule.js';
+import { rewriteTaskReferences } from '../backlog/rewrite-references.js';
 import { completeTaskAtomically } from '../cli/complete-task.js';
 import { loadVerification } from './verification-config.js';
 import { VERIFICATION_KEYS, type VerificationKey } from './verify-defaults.js';
@@ -149,8 +150,12 @@ export function buildFinalSummary(opts: FinalizeTaskOptions): {
  * Move a task file from `backlog/tasks/` to `backlog/completed/`,
  * matching the plugin's `task_complete` MCP tool semantics. Creates
  * the destination dir if it doesn't exist. Returns the new path.
+ *
+ * AISDLC-1727: `references` entries in the same tree that name the old path are
+ * repointed; the changed files (relative to the tree root) are appended to
+ * `updatedFiles`. Callers stage `backlog/tasks` + `backlog/completed`.
  */
-export function moveTaskToCompleted(taskFilePath: string): string {
+export function moveTaskToCompleted(taskFilePath: string, updatedFiles: string[] = []): string {
   const fileName = basename(taskFilePath);
   const tasksDir = dirname(taskFilePath);
   // tasksDir is `<workDir>/backlog/tasks` — completed lives at sibling.
@@ -158,6 +163,7 @@ export function moveTaskToCompleted(taskFilePath: string): string {
   mkdirSync(completedDir, { recursive: true });
   const destPath = join(completedDir, fileName);
   renameSync(taskFilePath, destPath);
+  updatedFiles.push(...rewriteTaskReferences(dirname(dirname(tasksDir)), fileName));
   return destPath;
 }
 
@@ -193,6 +199,7 @@ export async function finalizeTask(opts: FinalizeStepOptions): Promise<FinalizeT
   // envelope lands at HEAD before push.
   const alreadyCompleted =
     opts.resume === true && isTaskFileCompleted(opts.taskId, opts.worktreePath);
+  const referenceFilesUpdated: string[] = [];
   if (opts.sourceKind !== 'gh-issue' && !alreadyCompleted) {
     // 1. Flip status to Done in the on-disk task file (key-preserving patch).
     // Prefer the worktree-local copy (that's what gets committed in the chore
@@ -221,11 +228,16 @@ export async function finalizeTask(opts: FinalizeStepOptions): Promise<FinalizeT
     if (opts.useAtomicCompletion) {
       const result = completeTaskAtomically(opts.taskId, opts.worktreePath);
       completedPath = result.alreadyDone ? result.location : result.to;
+      if (!result.alreadyDone) {
+        referenceFilesUpdated.push(
+          ...rewriteTaskReferences(opts.worktreePath, basename(completedPath)),
+        );
+      }
     } else {
       const raw = readFileSync(taskFile, 'utf8');
       const patched = patchFrontmatterStatus(raw, 'Done');
       writeFileSync(taskFile, patched, 'utf8');
-      completedPath = moveTaskToCompleted(taskFile);
+      completedPath = moveTaskToCompleted(taskFile, referenceFilesUpdated);
     }
     // Re-parse to make sure the on-disk shape stayed valid (defensive).
     parseTaskFile(completedPath);
@@ -278,6 +290,7 @@ export async function finalizeTask(opts: FinalizeStepOptions): Promise<FinalizeT
     attestationPath: null,
     choreCommitSha,
     skipped: false,
+    ...(referenceFilesUpdated.length > 0 ? { referenceFilesUpdated } : {}),
   };
 }
 
