@@ -93,6 +93,7 @@ import { runSchedulerHook, type SchedulerHookDeps } from './scheduler-hook.js';
 import {
   advanceCanaryRun,
   canaryDue,
+  hasClearStamp,
   isCanaryTask,
   noteCanaryHold,
   runningCanary,
@@ -123,6 +124,8 @@ import { takeRestartRequests } from './restart-lock.js';
 import { clearRotateRequest, readRotateRequests } from './rotate-request.js';
 import { readLastRotations } from './delivery.js';
 import { readRosterChecked } from './roster.js';
+import type { RosterEntry } from './types.js';
+import { isSpawnedExecutorNameOf } from './validate.js';
 import type { ParentUpkeepResult } from '../steps/00-parent-upkeep.js';
 import { formatStall, reapStalledClaims, type StallDeps, type StalledReport } from './stall.js';
 
@@ -780,6 +783,36 @@ async function watchVerdicts(
   return out;
 }
 
+/**
+ * AISDLC-1734: a tick stopped between a teardown and its stamp leaves a removed executor with no
+ * stamp; write it for every recorded verdict of a spawned executor that is gone. A down removes
+ * the roster entry only when it succeeded, so a failed teardown is never stamped.
+ */
+function stampMissedTeardowns(
+  deps: LoopDeps,
+  state: LoopState,
+  seen: readonly DispatchVerdict[],
+): void {
+  const eph = deps.ephemeral;
+  if (!eph) return;
+  try {
+    const { roster, rejected } = readRosterChecked(deps.boardDir);
+    // A rejected entry may name a live executor, so the roster proves no removal.
+    if (rejected.length > 0) return;
+    const live = new Set(roster.sessions.map((e) => e.name));
+    for (const v of seen) {
+      const name = v.workerId;
+      if (live.has(name) || !isSpawnedExecutorNameOf(name, v.taskId)) continue;
+      if (!state.handled.includes(`${stateOf(v)}:${v.taskId}:${v.completedAt}`)) continue;
+      if (hasClearStamp(deps.boardDir, name, Date.parse(v.completedAt))) continue;
+      if (eph.sessionGone?.({ name, tmuxSession: name } as RosterEntry) === false) continue;
+      writeClearStamp(deps.boardDir, name, deps.now());
+    }
+  } catch {
+    /* an unreadable roster or tmux server is retried next tick */
+  }
+}
+
 async function clearOnce(
   deps: LoopDeps,
   state: LoopState,
@@ -1421,6 +1454,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   for (const d of ephemeral.report?.downed ?? []) {
     if (d.ok) writeClearStamp(deps.boardDir, d.name, deps.now());
   }
+  part('missedStamps', () => stampMissedTeardowns(deps, state, seen));
   const canaryRun = part('loopCanary', () => stepLoopCanary(deps, held));
   watch.escalations.push(...canaryRun.escalations);
   const reports = [
