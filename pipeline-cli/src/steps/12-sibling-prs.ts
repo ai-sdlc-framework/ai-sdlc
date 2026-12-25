@@ -16,6 +16,7 @@
  */
 
 import { defaultRunner, type Runner } from '../runtime/exec.js';
+import { buildCommitMessage, loadCommitSettings } from './commit-message.js';
 import type { SiblingPrOptions, SiblingPrResult } from '../types.js';
 
 export interface SiblingPrStepOptions extends SiblingPrOptions {
@@ -92,10 +93,11 @@ export async function siblingPrs(opts: SiblingPrStepOptions): Promise<SiblingPrR
     const addArgs = ['-C', ext.repo, 'add', '--', ...ext.files];
     await runner('git', addArgs, { allowFailure: true });
 
-    const message =
-      `feat: ${opts.task.title} — sibling for ${opts.taskId}\n\n` +
-      `Companion changes for ${opts.mainPrUrl}.\n\n` +
-      `Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>\n`;
+    const message = buildCommitMessage(
+      loadCommitSettings(opts.workDir),
+      `feat: ${opts.task.title} — sibling for ${opts.taskId}`,
+      `Companion changes for ${opts.mainPrUrl}.`,
+    );
     const commit = await runner('git', ['-C', ext.repo, 'commit', '-m', message], {
       allowFailure: true,
     });

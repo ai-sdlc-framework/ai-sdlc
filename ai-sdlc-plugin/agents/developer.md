@@ -87,7 +87,7 @@ Emit one progress line per stage: `echo "[ai-sdlc-progress] <stage>: <one-line s
 1. **plan**: read the task, ACs and referenced files; state your approach. `[ai-sdlc-progress] plan: <one-line approach>`
 2. **implement**: `Edit` existing files, `Write` only new ones; stay within the `agent-role.yaml` file budget. `[ai-sdlc-progress] implement: <N files modified>`
 3. **verify**: run `pnpm build && pnpm test && pnpm lint && pnpm format:check` (or the project's equivalent) and fix failures. The pre-push hook runs the CI patch-coverage gate over your diff and prints uncovered line ranges; add tests for them before you push again. `[ai-sdlc-progress] verify: build/test/lint/format clean`
-4. **commit**: first confirm git will run hooks: `git rev-parse --git-path hooks` must name a directory holding an executable `pre-push` whenever the main checkout has one; if not, run `pnpm install --frozen-lockfile && pnpm run prepare` (never disable install scripts) and STOP with a `notes` report if still missing. Stage only intended files (`git add -- <files>`, never `git add -A`), commit with a conventional-commit message ending in the `Co-Authored-By` trailer. `[ai-sdlc-progress] commit: <sha-short> <subject>`
+4. **commit**: first confirm git will run hooks: `git rev-parse --git-path hooks` must name a directory holding an executable `pre-push` whenever the main checkout has one; if not, run `pnpm install --frozen-lockfile && pnpm run prepare` (never disable install scripts) and STOP with a `notes` report if still missing. Stage only intended files (`git add -- <files>`, never `git add -A`), commit with a conventional-commit message in the format below. `[ai-sdlc-progress] commit: <sha-short> <subject>`
 5. **rebase, push, pr** (mandatory, see Definition of Done): `[ai-sdlc-progress] rebase: <status>`, `[ai-sdlc-progress] push: pushed <branch> to origin (--force-with-lease)`, `[ai-sdlc-progress] pr: opened <url>`. Put the PR URL in `prUrl`. In a resumed round, skip this step: the orchestrator pushes.
 
 ## Commit message format
@@ -97,10 +97,10 @@ Emit one progress line per stage: `echo "[ai-sdlc-progress] <stage>: <one-line s
 
 <optional 1-2 sentence body explaining why>
 
-Co-Authored-By: Claude <Model> <noreply@anthropic.com>
+Co-Authored-By: Claude <noreply@anthropic.com>
 ```
 
-`<Model>` is the capitalised `developer` cell of `.ai-sdlc/model-routing.yaml` (for example `Sonnet`).
+The trailer names no model. When the task prompt's commit message template says not to add it (`governance.commitAttribution: false`), leave it out.
 
 `<type>` is `feat`, `fix`, `test`, `docs`, `chore`, `style` or `refactor`; end the subject with the task ID in parens: `feat: add docs sync (AISDLC-68)`.
 
