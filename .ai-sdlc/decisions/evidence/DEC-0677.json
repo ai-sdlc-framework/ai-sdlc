@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0039#OQ-4",
+  "draftSha256": "fceb652e0fb7a4c3f87e4c82c85c8e8317945ace8627f5cc4e0066d621f3c2d3",
+  "researchedBy": "checking subagent (not the author)",
+  "researchedAt": "2026-12-25T20:34:20Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0039 is a Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0039 is authored by Alexander Kline",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0039 was created 2026-05-19",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC lean is no composition for v1",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 180,
+        "quote": "4. **Gate-against-gate composition**: should adopter gates be able to skip themselves based on other gates' results? Probably no for v1; revisit if it surfaces as adopter pain."
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Read-only state is a non-goal boundary",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 77,
+        "quote": "- Adopter gates writing to pipeline state (read-only access)"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Each adopter gate is single-stage",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 79,
+        "quote": "- Multi-stage gates that run across pipeline steps (each adopter gate is single-stage)"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The commands run one at a time in a loop",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 494,
+        "quote": "for (const command of opts.commands) {"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A non-zero exit returns at once, so later commands do not run",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 520,
+        "quote": "return { ok: false, results, verifications, failing: res, ...base };"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Each command runs as its own sh -c process",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 497,
+        "quote": "const r = await runner('sh', ['-c', command], {"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The env passed is the session env plus worker count, with no earlier result",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 501,
+        "quote": "env: { ...strippedSessionEnv(), ...env },"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Edges carry a when condition",
+      "source": {
+        "file": "spec/schemas/workflow.schema.json",
+        "line": 192,
+        "quote": "\"when\": {"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The engine evaluates it",
+      "source": {
+        "file": "pipeline-cli/src/workflow/engine.ts",
+        "line": 575,
+        "quote": "return e.when === undefined || this.evaluator.evaluate(e.when, this.context());"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "OQ-8 asks whether plugins see each other or write independently",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 184,
+        "quote": "8. **Gate-against-gate composition via `context.store`**: if plugin A writes `auto-merge:<pr>: hold` and plugin B writes `auto-merge:<pr>: permit`, the orchestrator treats the `hold` as blocking. Should the orchestrator also expose the full set of `GatePluginDecision` records to each subsequent plugin (so plugin B can inspect plugin A's decision before writing its own)? Or should each plugin write independently with the orchestrator doing final aggregation?"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "adopterGates, stage hooks and AI_SDLC_PIPELINE_STATE are not built: no source, schema or script names them",
+      "source": {
+        "command": "grep -rln \"adopterGates\\|AI_SDLC_PIPELINE_STATE\\|AI_SDLC_GATE_STAGE\" pipeline-cli/src orchestrator/src spec/schemas scripts ai-sdlc-plugin/hooks ai-sdlc-plugin/scripts || true",
+        "output": "(no output)",
+        "ranAt": "2026-12-25T20:34:20Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No gate result record or needs field exists in pipeline-cli source or schemas",
+      "source": {
+        "command": "grep -rn \"GatePluginDecision\\|adopterGate\\|gateResults\" pipeline-cli/src spec/schemas || true",
+        "output": "(no output)",
+        "ranAt": "2026-12-25T20:34:20Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The command runner exists",
+      "what": "verify command runner",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verify-commands.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The verification config loader exists",
+      "what": "verification.yaml loader",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verification-config.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The workflow graph schema with conditional edges exists",
+      "what": "RFC-0056 workflow graph",
+      "exists": {
+        "path": "spec/schemas/workflow.schema.json"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "One script is enough wherever checks depend on each other",
+      "restsOn": ["f18", "f9"],
+      "falsifiedBy": "an adopter whose dependent checks are owned by different teams and cannot share a script"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A script that skips a check on a wrong condition exits 0 and looks like a pass; printing what it skipped would show it",
+      "restsOn": ["f8", "f9"],
+      "falsifiedBy": "a gate result record that captures skipped checks"
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Alexander Kline is the RFC product owner",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Only a change that loosens a control beyond a recorded decision is a weakening; tightening is class (a)",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Authority comes from the repository, never a relayed message. A planner-authored decision record on `main` authorizes classes (a) decide-and-proceed and (b) timeboxed, only for the action it names; a record not yet on `main` is not authority. Class (c) is operator-only (legal, money, credentials, actions only the operator's identity can perform): `cli-decisions escalate`, park only that task. Only a change that loosens a control beyond a recorded decision is a weakening; tightening is class (a). No session opens `AskUserQuestion` while the operator is away; questions go to the planner. Hooks are never bypassed; when a sanctioned path is missing, file a task. Class table, derivation and flags: [`docs/operations/decision-authority.md`](docs/operations/decision-authority.md)."
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC gives only unnamed adopter examples and names no waiting adopter or gate",
+      "source": {
+        "command": "grep -n -i \"adopter committed\\|adopter in \\|adopter shipping\\|adopter with\\|pilot\\|waiting\" spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "output": "50:- An adopter committed to architect-doc currency needs a gate that verifies every commit touching a `produces:` code path also bumps the corresponding architect doc's `last_verified` date\n51:- An adopter in regulated industries needs a gate that scans dev artifacts for PHI / PII before push\n52:- An adopter shipping a multi-tenant SaaS needs a gate that verifies RLS policies cover every new table\n53:- An adopter with strict API stability needs a gate that enforces \"no breaking changes without ADR + deprecation period\"\n54:- An adopter committed to \"no dead wires\" (substrate shipped → must have non-test consumer) needs a gate that verifies `consumer: <path:line>` in commit messages",
+        "ranAt": "2026-12-25T20:34:20Z"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The OQ-8 draft proposes that each plugin record is written without seeing the others",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0039-OQ-8/draft.md",
+        "line": 12,
+        "quote": "none sees another's"
+      }
+    }
+  ],
+  "draft": "RFC-0039 (letting adopting projects add their own pipeline gates) OQ-4: may one adopter gate skip itself because of what another gate found?\n1. Requirement. Raised by Alexander Kline in RFC-0039 (Draft, 2026-05-19), whose own lean is \"Probably no for v1\". No gate list is built and the RFC names no adopter needing this. Deleting it loses nothing.\n2. Problem. Should gates stay independent, or should the framework carry results between them? The axes are flexibility against order-dependent behaviour that is hard to reason about.\n3. Evidence.\n(1) The RFC's lean (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:180).\n(2) RFC non-goals: state is read-only and each gate is single-stage (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:75-80).\n(3) The commands the pipeline runs for a project today run one at a time and stop at the first failure, so a later command never sees an earlier failure (pipeline-cli/src/steps/verify-commands.ts:494-523).\n(4) Each runs as its own `sh -c` process; no earlier result is passed in (pipeline-cli/src/steps/verify-commands.ts:497-501).\n4. Options.\na. No composition. Gates do not see each other; a project that needs \"run B only if A found X\" writes that inside one script. Cost: none.\nb. Pass earlier gates' pass or fail results in the state file. Cost: the state file itself (not built, OQ-2), an ordering contract and tests.\nc. Declare dependencies in config (`needs:`). Cost: a second graph engine beside RFC-0056's, which already has conditional edges.\nReject all if adopters need gates as separate, visible steps with conditions; then the answer is custom steps in the workflow graph, not a second mechanism.\n5. Recommendation: a. Strongest counter-argument: folding two checks into one script loses separate names and messages. It survives because the script can print which check failed, and results can be exposed later without breaking existing gates. Trace: chaining inside a `.ai-sdlc/verification.yaml` command works today (it runs through `sh -c`); gate results records and a dependency field are undefined and not built. This matches OQ-8, where plugins would also write independently. Silent failure: a script that skips its second check on a wrong condition exits 0 and looks like a pass; printing what was skipped would show it.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class: a; no control is loosened.\nCheck: the weakest assumption is that one script is enough wherever checks depend on each other. Falsified by an adopter whose dependent checks are owned by different teams and cannot share a script.\n"
+}

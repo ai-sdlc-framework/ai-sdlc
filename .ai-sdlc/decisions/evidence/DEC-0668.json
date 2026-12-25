@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-4",
+  "draftSha256": "c7627775cb2f513ec2e5248c9b317805c512aea56d4629b4065d66884f7fa92d",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:33:15Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline (Product owner)",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The question asks about npm-published reviewer packs or per-adopter-local",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 162,
+        "quote": "npm-published reviewer packs"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Goals: registration",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 66,
+        "quote": "Adopters can register additional reviewer agent types via configuration"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Non-goal: prescribing adopter reviewer types",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 74,
+        "quote": "Framework prescribing specific adopter-reviewer types"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No code or schema reads .ai-sdlc/reviewers.yaml or adopterReviewers; reviewer registration does not exist",
+      "source": {
+        "command": "grep -rnE '(^|[^-a-z])reviewers\\.yaml|adopterReviewers' pipeline-cli/src orchestrator/src ai-sdlc-plugin spec/schemas --exclude-dir=node_modules --exclude-dir=dist | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Built-in reviewer agents ship in the plugin",
+      "source": {
+        "command": "ls ai-sdlc-plugin/agents/",
+        "output": "__fixtures__\nagents.test.mjs\nci-conflict-resolver.md\ncode-reviewer-codex.md\ncode-reviewer.md\ncorrectness-reviewer.md\ndeveloper.md\nrebase-resolver.md\nrebase-resolver.test.mjs\nrefinement-reviewer.md\nreview-executor-codex.md\nreview-executor.md\nreview-planner.md\nreview-synthesizer.md\nsecurity-reviewer.md\ntest-reviewer-codex.md\ntest-reviewer.md",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Issue titles containing reviewer: 730 and 2622, neither asks for packs",
+      "source": {
+        "command": "gh issue list --state all --search 'reviewer in:title' --limit 100 --json number,title,state",
+        "output": "[{\"number\":2622,\"state\":\"OPEN\",\"title\":\"Large reviewer prompts are truncated by the Read tool, so /ai-sdlc execute aborts at Step 7b.5 (nonce marker never read)\"},{\"number\":730,\"state\":\"CLOSED\",\"title\":\"RFC-0038 §10 amendment: complementary subprocess-plugin path for policy-heavy reviewers\"}]",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No issue matches a search for reviewer pack",
+      "source": {
+        "command": "gh issue list --state all --search '\"reviewer pack\"' --limit 20 --json number,title",
+        "output": "[]",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Spawned agents are ai-sdlc: only",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 396,
+        "quote": "subagentType: `${PLUGIN_AGENT_PREFIX}${r.agent}`"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Team collaboration or paid server-side resources are enterprise",
+      "source": {
+        "file": "docs/concepts/control-service-and-desktop-app.md",
+        "line": 16,
+        "quote": "team collaboration or a paid server-side resource is enterprise"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Plugin agents directory exists",
+      "what": "built-in reviewer agents",
+      "exists": {
+        "path": "ai-sdlc-plugin/agents"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "No adopter runs the same reviewer in several repositories today",
+      "restsOn": ["f7", "f8", "f5"],
+      "falsifiedBy": "one adopter that runs the same reviewer in several repositories"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Sharing can be added later without changing the local registration file",
+      "restsOn": ["f5", "f9"],
+      "falsifiedBy": "a sharing design that needs the registration format to change"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Copied definitions going stale is acceptable while there are no known copies",
+      "restsOn": ["f5", "f8"],
+      "falsifiedBy": "a known project copying a reviewer definition between repositories"
+    }
+  ],
+  "draft": "RFC-0038 (project-defined reviewers), question 4: should the framework support sharing reviewer definitions between projects, for example as published npm \"reviewer packs\"?\n1. Requirement. Raised by Alexander Kline (May 2026) as an open possibility. Nothing in the RFC's goals needs it, and I found no request for it. Deleting it loses nothing.\n2. Problem. Sharing would save projects rewriting prompts. It would also make third-party text and tools part of the merge decision.\n3. Evidence.\n(1) The RFC's goals list registration, fan-out, aggregation and verdict shape; sharing is not among them (`spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md`, section 3).\n(2) Registration itself does not exist: no code reads `.ai-sdlc/reviewers.yaml`.\n(3) Built-in reviewers ship in the plugin (`ai-sdlc-plugin/agents/`).\n(4) A search of issue titles for \"reviewer\" found issue 730 (deterministic checks), issue 2622 (large review prompts) and no request for packs.\n4. Options.\na. Not in version 1: definitions are files in the project's repository; sharing means copying them. Cost: none.\nb. Resolve an `agentDefinition` from an installed npm package. Cost: resolution, version pinning, integrity checks and a trust policy.\nc. Ship packs as ordinary Claude Code plugins and let the registration name their agents. Cost: less to build, but the pipeline spawns only `ai-sdlc:` agents today (`pipeline-cli/src/next-step/next-step.ts:143`), so it needs that change plus pinning.\nd. A framework-curated library of reviewers. Cost: ongoing maintenance, and against the non-goal of prescribing reviewer types.\nReject all if a paying team needs one reviewer enforced across many repositories from one place.\n5. Recommendation: a. Strongest counter-argument: copies drift, so an organisation's compliance reviewer ends up different in each repository. It survives because local registration has to exist and prove useful first, and sharing can be added without changing the local file. Trace: nothing new is needed. Silent failure: copied definitions go stale with no signal; acceptable while there are no known copies.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a. No control is loosened.\nCheck: the weakest assumption is that no adopter runs the same reviewer in several repositories. One such adopter would falsify it, and by the open-source boundary rule (`docs/concepts/control-service-and-desktop-app.md:16`: team collaboration is enterprise), central team distribution may belong in the paid product.\n"
+}

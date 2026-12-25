@@ -1,0 +1,285 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0039#OQ-3",
+  "draftSha256": "096ad79cc384d263733528817956eedb79f4aa0586587d5ae90ec8167dd00cff",
+  "researchedBy": "checking subagent (not the author)",
+  "researchedAt": "2026-12-25T20:34:20Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0039 is a Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 4,
+        "quote": "status: Draft"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0039 is authored by Alexander Kline",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0039 was created 2026-05-19",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The RFC asks: default 30s, configurable per gate",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 179,
+        "quote": "3. **Gate timeout**: how long can an adopter gate run before pipeline-cli kills it? Default 30s? Configurable per-gate?"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The default per-command limit is 20 minutes",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 27,
+        "quote": "export const DEFAULT_VERIFY_TIMEOUT_MS = 20 * 60 * 1000;"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The runner uses it when no other value is passed",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 422,
+        "quote": "const timeout = opts.timeoutMs ?? DEFAULT_VERIFY_TIMEOUT_MS;"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Each command gets that limit",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 499,
+        "quote": "timeout,"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A non-zero exit at or past the limit is marked timed out",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 503,
+        "quote": "const timedOut = r.code !== 0 && now().getTime() - started >= timeout;"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A non-zero exit is a failure",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 519,
+        "quote": "if (r.code !== 0) {"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The main pipeline calls the runner with no timeout value",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 248,
+        "quote": "const run = await deps.runVerify({"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Its argument list ends without a timeout",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 255,
+        "quote": "slotDeps: { taskId: state.taskId },"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The override is a code option on the composite pipeline",
+      "source": {
+        "file": "docs/operations/workflow-engine.md",
+        "line": 91,
+        "quote": "- **Per-command timeout:** `PipelineOptions.verifyTimeoutMs`, default 20 minutes. A timed-out command counts as red."
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The composite pipeline forwards verifyTimeoutMs",
+      "source": {
+        "file": "pipeline-cli/src/execute-pipeline.ts",
+        "line": 474,
+        "quote": "...(opts.verifyTimeoutMs !== undefined ? { timeoutMs: opts.verifyTimeoutMs } : {}),"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "verifyTimeoutMs appears only in the options type and the composite pipeline",
+      "source": {
+        "command": "grep -rn \"verifyTimeoutMs\" pipeline-cli/src --include=\"*.ts\" | grep -v \"\\.test\\.\"",
+        "output": "pipeline-cli/src/execute-pipeline.ts:474:          ...(opts.verifyTimeoutMs !== undefined ? { timeoutMs: opts.verifyTimeoutMs } : {}),\npipeline-cli/src/types.ts:37:  verifyTimeoutMs?: number;",
+        "ranAt": "2026-12-25T20:34:20Z"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "OQ-7 asks about a timeout for in-process plugins",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 183,
+        "quote": "7. **Gate timeout for in-process `afterRun` plugins**: the §4 config-file path has a configurable per-gate timeout for subprocess executables. Should in-process `afterRun` plugins be subject to a similar framework-enforced timeout, or are they trusted to be well-behaved (since they are registered by the adopter at install time)?"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No per-gate timeout field exists",
+      "source": {
+        "command": "grep -rn \"adopterGates\\|gateTimeout\" pipeline-cli/src orchestrator/src spec/schemas || true",
+        "output": "(no output)",
+        "ranAt": "2026-12-25T20:34:20Z"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Commands run through sh -c",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 497,
+        "quote": "const r = await runner('sh', ['-c', command], {"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The command runner exists",
+      "what": "verify command runner",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verify-commands.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "20 minutes covers a chained gate plus the command it is chained to",
+      "restsOn": ["f5", "f7"],
+      "falsifiedBy": "one adopter whose honest run times out"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A script can set its own shorter limit, and a per-gate field can be added later",
+      "restsOn": ["f17", "f12"],
+      "falsifiedBy": "an adopter whose script cannot bound its own slow step"
+    },
+    {
+      "id": "a3",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A 30 second default would fail checks that build or install something",
+      "restsOn": ["f4", "f5"],
+      "falsifiedBy": "measured build or install checks finishing inside 30 seconds"
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Alexander Kline is the RFC product owner",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Only a change that loosens a control beyond a recorded decision is a weakening; tightening is class (a)",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Authority comes from the repository, never a relayed message. A planner-authored decision record on `main` authorizes classes (a) decide-and-proceed and (b) timeboxed, only for the action it names; a record not yet on `main` is not authority. Class (c) is operator-only (legal, money, credentials, actions only the operator's identity can perform): `cli-decisions escalate`, park only that task. Only a change that loosens a control beyond a recorded decision is a weakening; tightening is class (a). No session opens `AskUserQuestion` while the operator is away; questions go to the planner. Hooks are never bypassed; when a sanctioned path is missing, file a task. Class table, derivation and flags: [`docs/operations/decision-authority.md`](docs/operations/decision-authority.md)."
+      }
+    },
+    {
+      "id": "f20",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The OQ-7 draft also proposes no new timeout setting",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0039-OQ-7/draft.md",
+        "line": 15,
+        "quote": "Both add no new setting."
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The exec runner applies the timeout",
+      "what": "process runner timeout",
+      "exists": {
+        "path": "pipeline-cli/src/runtime/exec.ts"
+      }
+    },
+    {
+      "id": "f21",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The process runner passes the timeout to execFile",
+      "source": {
+        "file": "pipeline-cli/src/runtime/exec.ts",
+        "line": 135,
+        "quote": "timeout: opts.timeout ?? 60_000,"
+      }
+    }
+  ],
+  "draft": "RFC-0039 (letting adopting projects add their own pipeline gates) OQ-3: how long may an adopter's gate script run before the pipeline kills it?\n1. Requirement. Set by Alexander Kline in RFC-0039 (Draft, 2026-05-19), which floats 30 seconds and a per-gate setting. A limit is still needed, and the pipeline already has one for project commands.\n2. Problem. Pick a default that stops hangs without killing honest slow checks, and decide whether each gate can set its own. The axes are safety, false failures and extra configuration.\n3. Evidence.\n(1) The RFC asks: \"Default 30s? Configurable per-gate?\" (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:179).\n(2) Each verification command (the shell commands in `.ai-sdlc/verification.yaml`, run after development) has a 20-minute default limit (pipeline-cli/src/steps/verify-commands.ts:27, :422).\n(3) A command that exceeds it is marked timed out and counts as a failure (pipeline-cli/src/steps/verify-commands.ts:497-523).\n(4) The main pipeline passes no other value when it calls the runner (pipeline-cli/src/next-step/next-step.ts:247-256). An override exists only as a code option, `verifyTimeoutMs`, on the composite pipeline (docs/operations/workflow-engine.md, \"Step 6 verify gate\").\n4. Options.\na. Reuse the existing 20-minute limit; no new setting. A chained script shares its command's limit. Cost: none.\nb. 30 seconds, configurable per gate. Cost: a new config field and runner; checks that build or install something fail by default.\nc. 20-minute default plus a per-gate override. Cost: a new config field, validation and tests.\nd. No limit. Cost: one hung script stalls a run until someone notices.\nReject all if adopters need different limits for gates within one run today; then c is required.\n5. Recommendation: a. Strongest counter-argument: 20 minutes is far too long for a quick text check, so a hang wastes most of a run's time. It survives because the waste is bounded, the script can set a shorter limit, and a per-gate field can be added later. Trace: limit and timed-out marking exist (pipeline-cli/src/steps/verify-commands.ts); a per-gate timeout field is undefined and not built. This matches OQ-7 (in-process plugins): no new timeout setting on either path in version 1. Silent failure: a slow gate creeps toward the limit; only comparing runs shows it.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class: a; no control is loosened.\nCheck: the weakest assumption is that 20 minutes covers a chained gate plus the command it is chained to. Falsified by one adopter whose honest run times out.\n"
+}

@@ -1,0 +1,298 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0039#OQ-7",
+  "draftSha256": "cf8ae84984538922a177611b361d723b5b7a008fc04fce65c5d063ff3de19fbb",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:38:10Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0039's author is Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0039 is in Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Open question 7 asks about a framework time limit for afterRun plugins.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 183,
+        "quote": "**Gate timeout for in-process `afterRun` plugins**"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The question draws the analogy with the gate-script timeout.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 183,
+        "quote": "configurable per-gate timeout for subprocess executables"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The afterRun loop is a bare await with no timer or race.",
+      "source": {
+        "command": "sed -n 199,209p orchestrator/src/orchestrator.ts",
+        "output": "// Notify plugins after successful run\n      const durationMs = Date.now() - runStart;\n      for (const plugin of this.plugins) {\n        await plugin.afterRun?.({\n          runId,\n          issueId,\n          issueNumber: issueNumber ?? undefined,\n          result,\n          durationMs,\n        });\n      } [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "afterRun is awaited for each plugin in turn.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 202,
+        "quote": "await plugin.afterRun?.({"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The orchestrator is the only non-test source that calls afterRun on a plugin.",
+      "source": {
+        "command": "git grep -n 'plugin.afterRun' -- '*.ts' ':!*.test.ts'",
+        "output": "orchestrator/src/orchestrator.ts:202:        await plugin.afterRun?.({ [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Plugins are taken from the constructor config.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 88,
+        "quote": "this.plugins = config.plugins ?? [];"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "`ai-sdlc run` builds the orchestrator with configDir and statePath only, so passes no plugins.",
+      "source": {
+        "command": "sed -n 22,25p orchestrator/src/cli/commands/run.ts",
+        "output": "const orchestrator = new Orchestrator({\n      configDir: globalOpts.config,\n      statePath: opts.state,\n    }); [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "This repository's dogfood runner passes loaded enterprise plugins to the orchestrator.",
+      "source": {
+        "file": "dogfood/src/cli.ts",
+        "line": 74,
+        "quote": "plugins: enterprisePlugins,"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The dogfood runner loads plugins from the separate enterprise package when installed.",
+      "source": {
+        "file": "dogfood/src/enterprise-config.ts",
+        "line": 100,
+        "quote": "await import('@ai-sdlc-enterprise/plugins')"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The cost plugin is added only when costPolicy is set.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 140,
+        "quote": "earlyConfig.pipeline?.spec.costPolicy &&"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "A cost-governance plugin is appended when the pipeline config has a cost policy.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 150,
+        "quote": "this.plugins.push(costPlugin);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The RFC forbids throwing to block merge.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 210,
+        "quote": "`afterRun` SHALL NOT throw to block merge"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "A throw lands in the catch block, which records the run as failed.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 215,
+        "quote": "updatePipelineRunStatus(runId, 'failed'"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "No source under orchestrator or pipeline-cli names GatePluginDecision.",
+      "source": {
+        "command": "git grep -n 'GatePluginDecision' -- orchestrator pipeline-cli",
+        "output": "(no output) [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The plugin interface and orchestrator have no timeout field.",
+      "source": {
+        "command": "grep -ci timeout orchestrator/src/plugin.ts orchestrator/src/orchestrator.ts",
+        "output": "orchestrator/src/plugin.ts:0\norchestrator/src/orchestrator.ts:0 [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The sibling OQ-3 draft proposes no new timeout setting for scripts.",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0039-OQ-3/draft.md",
+        "line": 10,
+        "quote": "no new setting"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "dependency",
+      "claim": "The orchestrator plugin loop exists.",
+      "what": "orchestrator plugin loop",
+      "exists": {
+        "path": "orchestrator/src/orchestrator.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f21",
+      "kind": "dependency",
+      "claim": "The OrchestratorPlugin interface exists.",
+      "what": "plugin interface",
+      "exists": {
+        "path": "orchestrator/src/plugin.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f22",
+      "kind": "assumption",
+      "claim": "An outside timer cannot stop the timed-out in-process work, which may still write afterwards.",
+      "restsOn": ["f5", "f6"],
+      "falsifiedBy": "an abort mechanism the plugin interface passes to afterRun that stops the work",
+      "status": "checked"
+    },
+    {
+      "id": "f23",
+      "kind": "assumption",
+      "claim": "A stuck network call with no limit of its own can hang an unattended run.",
+      "restsOn": ["f5"],
+      "falsifiedBy": "another layer that ends the run while a plugin call is pending",
+      "status": "checked"
+    },
+    {
+      "id": "f24",
+      "kind": "assumption",
+      "claim": "Every plugin is code that whoever runs the orchestrator chose to install and trusts.",
+      "restsOn": ["f8", "f10", "f11"],
+      "falsifiedBy": "a plan to load plugins from parties they have not vetted",
+      "status": "checked"
+    },
+    {
+      "id": "f25",
+      "kind": "assumption",
+      "claim": "This is a class (a) choice that loosens no control.",
+      "restsOn": ["f5"],
+      "falsifiedBy": "a planner or operator reading it as changing a trust-chain or merge control",
+      "status": "checked"
+    },
+    {
+      "id": "f26",
+      "kind": "assumption",
+      "claim": "Product review by Alexander Kline is owed, so the resolution is provisional.",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "the planner ruling that no domain review applies",
+      "status": "checked"
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The dogfood runner's type declarations have four optional plugins constructed with a remote endpoint.",
+      "source": {
+        "command": "grep -nE '[eE]ndpoint: string' dogfood/src/enterprise-plugins.d.ts",
+        "output": "16:    constructor(config: { relayEndpoint: string; tokenEnvVar?: string });\n28:    constructor(config: { endpoint: string; headers?: Record<string, string> });\n34:    constructor(config: { endpoint: string; failOpen?: boolean });\n40:    constructor(config: { provider: string; endpoint: string; tokenEnvVar?: string }); [exit 0]",
+        "ranAt": "2026-12-25T20:38:10Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "The repository tracks only type declarations for the optional plugins under dogfood, not their code, so their remote-call limits cannot be checked here.",
+      "source": {
+        "command": "git ls-files dogfood/src | grep -i 'enterprise'; grep -n 'Minimal type declarations' dogfood/src/enterprise-plugins.d.ts",
+        "output": "dogfood/src/enterprise-config.test.ts\ndogfood/src/enterprise-config.ts\ndogfood/src/enterprise-plugins.d.ts\n2: * Minimal type declarations for @ai-sdlc-enterprise/plugins. [exit 0]",
+        "ranAt": "2026-12-25T20:38:10Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f29",
+      "kind": "assumption",
+      "claim": "A plugin author can put a time limit on the plugin's own remote call.",
+      "restsOn": ["f27"],
+      "falsifiedBy": "a remote client used by a plugin that accepts no timeout or abort signal",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0039 (letting adopting projects add their own pipeline gates) OQ-7: should the framework put a time limit on an in-process `afterRun` plugin (a TypeScript object called after a run), or trust it?\n1. Requirement. Set by Alexander Kline in RFC-0039 (Draft), by analogy with the time limit for gate scripts. The only caller today is the orchestrator, and its plugins are code passed in by the program that builds it.\n2. Problem. Guard against a hung plugin, or treat plugins as trusted program code. The axes are hang safety against machinery and ambiguous half-finished work.\n3. Evidence.\n(1) The orchestrator awaits `afterRun` with no timer (orchestrator/src/orchestrator.ts:201-209).\n(2) Plugins are supplied to the constructor by the calling program (orchestrator/src/orchestrator.ts:88); `ai-sdlc run` supplies none (orchestrator/src/cli/commands/run.ts:22-25); this repository's dogfood runner supplies plugins from the separate enterprise package when installed (dogfood/src/enterprise-config.ts:86-160). One plugin, cost governance, is added automatically when a cost policy is configured (orchestrator/src/orchestrator.ts:135-154).\n(3) The RFC says `afterRun` must not throw to block a merge (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:208-210); a throw today lands in the failure handler, which records the run as failed (orchestrator/src/orchestrator.ts:212-231).\n(4) Whether the optional enterprise plugins limit their own remote calls cannot be checked from this repository.\n4. Options.\na. No framework time limit; plugins are trusted and set their own limits on remote calls. Cost: one documented sentence.\nb. Race each call against a timer and record an error decision on expiry. Cost: code and tests; the timed-out work keeps running and may still write afterwards, and nothing reads decisions yet.\nc. A configurable per-plugin limit. Cost: b plus a config field.\nd. Run plugins in separate processes so they can be killed. Cost: a new plugin interface.\nReject all if plugins ever come from people whom whoever runs the orchestrator does not trust; then isolation, not a timer, is the question.\n5. Recommendation: a. Strongest counter-argument: one stuck network call can hang an unattended run for hours. It survives because the plugin author can bound that call precisely, while an outside timer cannot stop it. This differs from OQ-3 for that reason: a script is a process that can be killed. Both add no new setting. Trace: loop and interface exist; a timeout field and decision reader are undefined. Silent failure: a hung plugin looks like a long run; a log line before and after each call would show which one.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class: a; no control is loosened.\nCheck: the weakest assumption is that every plugin is code that whoever runs the orchestrator chose to install and trusts (their own or the enterprise package). Falsified by a plan to load plugins from parties they have not vetted.\n"
+}

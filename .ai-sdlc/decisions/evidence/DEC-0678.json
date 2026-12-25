@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0039#OQ-5",
+  "draftSha256": "b6caf363324f54b8bcb4c8bc64ca004c8d0412b1537321aa983e2c18c1e2f04d",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:38:10Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0039's author is Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0039 is in Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Open question 5 asks sequential versus concurrent afterRun plugins.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 181,
+        "quote": "**Concurrent vs sequential same-stage plugin execution**"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "RFC section 10 is the second, in-process path.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 195,
+        "quote": "## 10. Complementary in-process plugin path"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "afterRun is awaited for each plugin in turn.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 202,
+        "quote": "await plugin.afterRun?.({"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The afterRun loop walks this.plugins in array order.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 201,
+        "quote": "for (const plugin of this.plugins) {"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "Initialisation is awaited per plugin in a loop.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 108,
+        "quote": "await plugin.initialize?.(ctx);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "beforeRun is awaited per plugin in a loop.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 158,
+        "quote": "await plugin.beforeRun?.({"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Plugins are taken from the constructor config.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 88,
+        "quote": "this.plugins = config.plugins ?? [];"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The cost plugin is added only when costPolicy is set.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 140,
+        "quote": "earlyConfig.pipeline?.spec.costPolicy &&"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "A cost-governance plugin is appended when the pipeline config has a cost policy.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 150,
+        "quote": "this.plugins.push(costPlugin);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "`ai-sdlc run` builds the orchestrator with configDir and statePath only, so passes no plugins.",
+      "source": {
+        "command": "sed -n 22,25p orchestrator/src/cli/commands/run.ts",
+        "output": "const orchestrator = new Orchestrator({\n      configDir: globalOpts.config,\n      statePath: opts.state,\n    }); [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "`ai-sdlc start` watch mode calls executePipeline directly, with no plugin call.",
+      "source": {
+        "file": "orchestrator/src/watch.ts",
+        "line": 100,
+        "quote": "await executePipeline(issueId, {"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "watch.ts never mentions plugins.",
+      "source": {
+        "command": "grep -ci plugin orchestrator/src/watch.ts",
+        "output": "0 [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "This repository's dogfood runner passes loaded enterprise plugins to the orchestrator.",
+      "source": {
+        "file": "dogfood/src/cli.ts",
+        "line": 74,
+        "quote": "plugins: enterprisePlugins,"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "Without .enterprise.yaml no enterprise plugin is loaded.",
+      "source": {
+        "file": "dogfood/src/enterprise-config.ts",
+        "line": 88,
+        "quote": "if (!entConfig) {"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "/ai-sdlc execute is a loop over the pipeline-cli next-step command.",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/execute.md",
+        "line": 3,
+        "quote": "A thin loop over `ai-sdlc-pipeline next-step`"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "Nothing in pipeline-cli or the plugin refers to these plugins' interface or afterRun.",
+      "source": {
+        "command": "git grep -nE 'afterRun|OrchestratorPlugin' -- pipeline-cli ai-sdlc-plugin",
+        "output": "(no output) [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "PipelineResult has exactly prUrl, filesChanged and promotionEligible.",
+      "source": {
+        "command": "sed -n 168,172p orchestrator/src/execute.ts",
+        "output": "export interface PipelineResult {\n  prUrl: string;\n  filesChanged: string[];\n  promotionEligible: boolean;\n} [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "The RFC sample reads labels.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 359,
+        "quote": "event.result.prMeta?.labels"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "The RFC sample reads reviewer verdicts.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 373,
+        "quote": "event.result.reviewerVerdicts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "No source under orchestrator or pipeline-cli names GatePluginDecision.",
+      "source": {
+        "command": "git grep -n 'GatePluginDecision' -- orchestrator pipeline-cli",
+        "output": "(no output) [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "After a throw, onError runs and the error is rethrown.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 242,
+        "quote": "throw err;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "A throw lands in the catch block, which records the run as failed.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 215,
+        "quote": "updatePipelineRunStatus(runId, 'failed'"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f27",
+      "kind": "dependency",
+      "claim": "The orchestrator plugin loop exists.",
+      "what": "orchestrator plugin loop",
+      "exists": {
+        "path": "orchestrator/src/orchestrator.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f28",
+      "kind": "dependency",
+      "claim": "The OrchestratorPlugin interface exists.",
+      "what": "plugin interface",
+      "exists": {
+        "path": "orchestrator/src/plugin.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f29",
+      "kind": "dependency",
+      "claim": "The store the loop's plugins receive exists.",
+      "what": "SQLite state store",
+      "exists": {
+        "path": "orchestrator/src/state/store.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "No merge step that reads decision records exists.",
+      "source": {
+        "command": "git grep -nE 'auto-merge:\\$\\{' -- orchestrator/src pipeline-cli/src",
+        "output": "(no output) [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "The sibling OQ-1 draft also proposes sequential order.",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0039-OQ-1/draft.md",
+        "line": 11,
+        "quote": "a. Sequential, first failure stops"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f32",
+      "kind": "assumption",
+      "claim": "Concurrent calls could interleave store writes and make it harder to tell which plugins finished.",
+      "restsOn": ["f5", "f6"],
+      "falsifiedBy": "a concurrent implementation whose store writes and failure report stay unambiguous",
+      "status": "checked"
+    },
+    {
+      "id": "f33",
+      "kind": "assumption",
+      "claim": "No adopter runs several plugins slow enough to matter against run time.",
+      "restsOn": ["f5", "f36"],
+      "falsifiedBy": "an adopter reporting plugin time that matters against run time",
+      "status": "checked"
+    },
+    {
+      "id": "f34",
+      "kind": "assumption",
+      "claim": "This is a class (a) choice that loosens no control.",
+      "restsOn": ["f5", "f6"],
+      "falsifiedBy": "a planner or operator reading it as changing a trust-chain or merge control",
+      "status": "checked"
+    },
+    {
+      "id": "f35",
+      "kind": "assumption",
+      "claim": "Product review by Alexander Kline is owed, so the resolution is provisional.",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "the planner ruling that no domain review applies",
+      "status": "checked"
+    },
+    {
+      "id": "f36",
+      "kind": "fact",
+      "claim": "The dogfood runner's type declarations have four optional plugins constructed with a remote endpoint.",
+      "source": {
+        "command": "grep -nE '[eE]ndpoint: string' dogfood/src/enterprise-plugins.d.ts",
+        "output": "16:    constructor(config: { relayEndpoint: string; tokenEnvVar?: string });\n28:    constructor(config: { endpoint: string; headers?: Record<string, string> });\n34:    constructor(config: { endpoint: string; failOpen?: boolean });\n40:    constructor(config: { provider: string; endpoint: string; tokenEnvVar?: string }); [exit 0]",
+        "ranAt": "2026-12-25T20:37:41Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f37",
+      "kind": "assumption",
+      "claim": "Nobody has shown a need for concurrent calls.",
+      "restsOn": ["f36", "f24"],
+      "falsifiedBy": "an adopter asking for concurrent plugin calls",
+      "status": "checked"
+    },
+    {
+      "id": "f38",
+      "kind": "fact",
+      "claim": "The dogfood runner loads plugins from the separate enterprise package when installed.",
+      "source": {
+        "file": "dogfood/src/enterprise-config.ts",
+        "line": 100,
+        "quote": "await import('@ai-sdlc-enterprise/plugins')"
+      },
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0039 (letting adopting projects add their own pipeline gates) OQ-5: when several in-process plugins (TypeScript objects the orchestrator calls after a run, the RFC's second path) are registered, are they called one after another or at once?\n1. Requirement. Set by Alexander Kline in RFC-0039 section 10 (Draft). Code already fixes the order; the merge-gate use it describes is not wired up.\n2. Problem. Keep today's order or change to concurrent calls. The axes are predictable behaviour and error attribution against latency.\n3. Evidence.\n(1) The orchestrator awaits each plugin's `afterRun` in turn, in registration order (orchestrator/src/orchestrator.ts:201-209).\n(2) Initialisation and `beforeRun` loop the same way (orchestrator/src/orchestrator.ts:100-110, :157-164).\n(3) Plugins come in through the constructor (orchestrator/src/orchestrator.ts:88), and a cost plugin is added last when a cost policy is configured (orchestrator/src/orchestrator.ts:135-154). `ai-sdlc run` passes none (orchestrator/src/cli/commands/run.ts:22-25), `ai-sdlc start` calls no plugin (orchestrator/src/watch.ts:100), and this repository's dogfood runner passes plugins from the separate enterprise package when that is installed and configured (dogfood/src/cli.ts:66-74).\n(4) `/ai-sdlc execute` is driven by the `next-step` command in pipeline-cli, which does not call these plugins.\n(5) The run result a plugin receives holds only the PR link, changed files and a promotion flag (orchestrator/src/execute.ts:168-172), not the labels and verdicts the RFC's sample reads.\n4. Options.\na. Keep sequential, registration order, and document it. Cost: a sentence.\nb. Call them concurrently. Cost: a code change; store writes can interleave and one failure hides which others finished.\nc. Sequential by default with an opt-in concurrent flag. Cost: a second behaviour and tests for a need nobody has shown.\nd. Do not offer section 10 as a gate path at all. Cost: strike it from the RFC; the existing interface stays for cost tracking.\nReject all if a real plugin makes slow remote calls and several are registered; then measure before choosing.\n5. Recommendation: a. Strongest counter-argument: d is more honest, because nothing reads a gate decision today. It survives because this question is only about order, which works as written; whether to build the merge gate is a larger choice noted under OQ-8. Trace: loop and interface exist (orchestrator/src/orchestrator.ts, orchestrator/src/plugin.ts); decision records and a merge step that reads them are undefined. Same answer as OQ-1. Silent failure: a throwing plugin stops the ones after it and marks a successful run failed (orchestrator/src/orchestrator.ts:212-233).\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class: a; no control is loosened.\nCheck: the weakest assumption is that no adopter runs several slow plugins. The dogfood runner can register several optional ones, four of which are configured with a remote endpoint (dogfood/src/enterprise-plugins.d.ts:14-41); how long their calls take cannot be checked from this repository. Falsified by an adopter reporting plugin time that matters against run time.\n"
+}

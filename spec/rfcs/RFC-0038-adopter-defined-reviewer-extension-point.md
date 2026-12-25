@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-06-09
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0037]
 relatedRFCs: [RFC-0014]
@@ -18,7 +18,7 @@ requiresDocs: []
 **Lifecycle:** Draft
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-06-09
+**Updated:** 2026-12-25
 **Target Spec Version:** v1alpha1
 
 ---
@@ -158,8 +158,35 @@ A heavier proposal — register reviewers via a programmatic API rather than con
 
 1. **Hard cap on reviewer count**: per-PR fan-out at scale (e.g., 10+ adopter-defined reviewers) — should the framework cap this for resource discipline? Or trust the classifier to subset?
 2. **Reviewer registration validation**: should `.ai-sdlc/reviewers.yaml` be schema-validated at dispatch time? Or lazy-loaded only when the agent file is referenced?
+
+   **Resolution (2026-12-25, planner, full rubric): check the whole reviewer file on every run, read from the base branch, and stop on any error (option a).** (DEC-0666)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0666.json`.
+   A skipped or late-found entry would make a required review disappear quietly.
+   **Counter-argument:** one typo then blocks every run in the project. It survives because the file changes only through a reviewed merge, where a validation command can catch the error first. The change that repairs a broken file must not be stopped by it; the implementation has to provide for that.
+   **Depends on:** the base-branch read (exists, `reviewer-set.ts`); the schema, loader, validation command and spawning of custom agents (undefined). Whether entries live in `reviewers.yaml` or `workflow.yaml` is left to the implementation plan; the workflow document cannot hold them today.
+   **Check:** stopping every run is acceptable to projects. Falsified by a project that asks to keep working with a broken entry.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 3. **Veto semantics**: should adopter-defined reviewer findings have the same APPROVED/CHANGES_REQUESTED weight as defaults, or be advisory-only by default?
+
+   **Resolution (2026-12-25, planner, full rubric): an added reviewer has the same blocking weight as a built-in one; a project may mark it advisory with `gating: false` (option a).** (DEC-0667)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0667.json`.
+   Projects add a reviewer to enforce something, and the setting already exists in the workflow document.
+   **Counter-argument:** one badly written prompt can block every pull request. It survives because a reviewed change turns that reviewer advisory.
+   **Depends on:** the severity rule and `gating` (exist); registration, and the merge check reading it (undefined). Without that second part a registered reviewer that never ran is not noticed, so both ship together.
+   **Check:** projects register reviewers to block. Falsified by an adopter who wants comment-only reviewers as the normal case.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 4. **Cross-adopter reviewer sharing**: should the framework optionally support reviewer-definition sharing (e.g., npm-published reviewer packs) or stay strictly per-adopter-local?
+
+   **Resolution (2026-12-25, planner, full rubric): no sharing in version 1; reviewer definitions are files in the project's own repository (option a).** (DEC-0668)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0668.json`.
+   Local registration has to exist and prove useful first, and sharing can be added later without changing the local file.
+   **Counter-argument:** copies drift between repositories. Acceptable while no copies are known.
+   **Depends on:** nothing new.
+   **Check:** no adopter runs the same reviewer in several repositories. Falsified by one that does; central distribution to a team may then belong to the enterprise product.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 5. **Subprocess wrapping encourage/discourage**: should the framework actively encourage the subprocess-plugin path for policy-heavy reviewers, or position it as a last-resort escape hatch? What documentation and validation support should ship alongside the pattern?
 6. **Frontier discovery via cli-deps vs PluginContext extension**: when a subprocess-plugin reviewer needs access to the framework's dependency graph (e.g., to enforce shard/lane label constraints against known task topology), should it receive this via a cli-deps snapshot path injected by the harness, or via an explicit `PluginContext` extension (e.g., `context.frontier`)?
 7. **Operator overrides — per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?

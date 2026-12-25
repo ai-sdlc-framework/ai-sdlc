@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-06-09
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0012]
 relatedRFCs: [RFC-0037, RFC-0038, RFC-0022]
@@ -18,7 +18,7 @@ requiresDocs: []
 **Lifecycle:** Draft
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-06-09
+**Updated:** 2026-12-25
 **Target Spec Version:** v1alpha1
 
 ---
@@ -175,12 +175,75 @@ Heavier proposal — framework curates gate packs adopters can register (e.g., "
 ## 8. Open Questions
 
 1. **Concurrent gate execution**: should gates at the same stage hook run in parallel or sequential? Parallel is faster but harder to debug.
+
+   **Resolution (2026-12-25, planner, full rubric): gates run one after another and stop at the first failure; version 1 builds no new runner, and projects chain scripts in `verification.yaml` (option a).** (DEC-0674)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0674.json`.
+   The existing verification commands already run this way.
+   **Counter-argument:** a chained command has one name, one time limit and no warning level. It survives because no one is shown to need more, and the order can be relaxed later.
+   **Depends on:** the verification loader and runner (exist); `adopterGates`, stage hooks and per-gate severity (undefined, not built). `.ai-sdlc/gates.yaml` is already this repository's gate registry, so a later build needs another file name.
+   **Check:** no adopter needs a separate gate list now. Falsified by a check that neither chaining nor a CI job can express.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 2. **State JSON schema**: what exactly should `AI_SDLC_PIPELINE_STATE` expose? Minimum useful set without over-coupling adopter gates to framework internals.
+
+   **Resolution (2026-12-25, planner, full rubric): no state file in version 1; a gate works from the worktree and git (option a).** (DEC-0675)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0675.json`.
+   Early gates need the changed files, and git gives those.
+   **Counter-argument:** skipping documentation-only changes needs a classification the script must derive itself. It survives because git gives the changed paths in a few lines; fields are added when a real gate asks for them.
+   **Depends on:** the worktree and command runner (exist); `AI_SDLC_PIPELINE_STATE`, its schema and its writer (undefined, not built).
+   **Check:** early gates need only the changed files. Falsified by a requested gate that needs a verdict or the classifier result.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 3. **Gate timeout**: how long can an adopter gate run before pipeline-cli kills it? Default 30s? Configurable per-gate?
+
+   **Resolution (2026-12-25, planner, full rubric): reuse the existing limit of 20 minutes per command; no per-gate setting (option a).** (DEC-0676)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0676.json`.
+   The limit exists and bounds a hang.
+   **Counter-argument:** 20 minutes is long for a quick text check. It survives because the script can set a shorter limit, and a field can be added later. Known limits of the present code, not fixed here: a script that ignores the stop signal is not killed, and the session that starts the command may have a shorter limit of its own.
+   **Depends on:** the limit in `pipeline-cli/src/steps/verify-commands.ts` (exists); a per-gate field (undefined, not built).
+   **Check:** 20 minutes covers a chained gate and its command. Falsified by an honest run that times out.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 4. **Gate-against-gate composition**: should adopter gates be able to skip themselves based on other gates' results? Probably no for v1; revisit if it surfaces as adopter pain.
+
+   **Resolution (2026-12-25, planner, full rubric): gates do not see each other's results; checks that depend on each other go in one script (option a).** (DEC-0677)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0677.json`.
+   This needs nothing new, and results can be exposed later without breaking existing gates.
+   **Counter-argument:** one script loses the separate names and messages. It survives because the script can print which check failed or was skipped.
+   **Depends on:** chaining inside a verification command (works today); gate result records and a dependency field (undefined, not built).
+   **Check:** one script is enough wherever checks depend on each other. Falsified by dependent checks owned by different teams.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 5. **Concurrent vs sequential same-stage plugin execution**: when multiple in-process `afterRun` plugins are registered and fire at the same stage, should the orchestrator invoke them sequentially (predictable order, simpler error attribution) or concurrently (lower latency but harder to debug conflicting decisions)?
+
+   **Resolution (2026-12-25, planner, full rubric): keep today's behaviour: plugins are called one at a time, in the order they were registered (option a).** (DEC-0678)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0678.json`.
+   The loop already works this way, and no need for concurrent calls has been shown.
+   **Counter-argument:** a slow plugin delays the ones after it. It survives because order stays predictable. How slow the optional plugins are is not known here.
+   **Depends on:** the plugin loop in `orchestrator/src/orchestrator.ts` (exists). A plugin that throws stops the later ones and marks the run failed; `ai-sdlc run` and `/ai-sdlc execute` load no plugins from a file.
+   **Check:** no adopter runs several slow plugins. Falsified by a run whose plugin time is a real share of its length.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 6. **`AI_SDLC_PIPELINE_STATE` schema stability contract**: what is the versioning and stability contract for the `AI_SDLC_PIPELINE_STATE` JSON file exposed to subprocess gates AND the `AfterRunEvent` exposed to in-process plugins? Should the framework emit a `pipelineStateVersion` field so plugins can self-protect against schema evolution?
+
+   **Resolution (2026-12-25, planner, full rubric): promise additive-only changes to the published event, with no version field yet; a state file, if ever built, starts with one (option a).** (DEC-0679)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0679.json`.
+   The event type is exported, so readers may exist that we do not see.
+   **Counter-argument:** a plugin cannot check a version at run time. It survives because additions do not break a reader, and a test makes a removal or rename a visible, deliberate change.
+   **Depends on:** the event type and its export (exist); a compile-time test over the fields of the event and its result (undefined). A removal or rename is committed as a breaking change, because release notes leave out ordinary refactor commits.
+   **Check:** no reader needs a version number at run time. Falsified by a reader that must tell two shapes apart.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 7. **Gate timeout for in-process `afterRun` plugins**: the §4 config-file path has a configurable per-gate timeout for subprocess executables. Should in-process `afterRun` plugins be subject to a similar framework-enforced timeout, or are they trusted to be well-behaved (since they are registered by the adopter at install time)?
+
+   **Resolution (2026-12-25, planner, full rubric): no framework time limit for in-process plugins; whoever runs the orchestrator trusts them (option a).** (DEC-0680)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0680.json`.
+   They run in the same process, so a timer could stop waiting for a plugin but not stop it.
+   **Counter-argument:** a hanging plugin hangs the run. It survives because a plugin author can limit its own remote calls; nothing public shows that they all do.
+   **Depends on:** nothing new. This matches OQ-3: no new time limit setting on either path in version 1.
+   **Check:** plugins come from people whom the runner trusts. Falsified by one hung run, or by loading plugins from others.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 8. **Gate-against-gate composition via `context.store`**: if plugin A writes `auto-merge:<pr>: hold` and plugin B writes `auto-merge:<pr>: permit`, the orchestrator treats the `hold` as blocking. Should the orchestrator also expose the full set of `GatePluginDecision` records to each subsequent plugin (so plugin B can inspect plugin A's decision before writing its own)? Or should each plugin write independently with the orchestrator doing final aggregation?
 
 ## 9. References

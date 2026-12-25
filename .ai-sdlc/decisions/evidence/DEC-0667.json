@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-3",
+  "draftSha256": "ff7ac9f8bb14c30feb8af5f190dbeb71e1dcdce934b717d15ae4fd13bd21cd9c",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:33:15Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline (Product owner)",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 4.3 says adopter findings count identically",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 125,
+        "quote": "treats adopter-defined reviewer findings identically"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0061 is the merge gate (review verdict) added later",
+      "source": {
+        "record": "RFC-0061"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Critical or major findings block",
+      "source": {
+        "file": "pipeline-cli/src/steps/08-aggregate-verdicts.ts",
+        "line": 62,
+        "quote": "const blocking = counts.critical > 0 || counts.major > 0;"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "An unapproved verdict also blocks",
+      "source": {
+        "file": "pipeline-cli/src/steps/08-aggregate-verdicts.ts",
+        "line": 64,
+        "quote": "allApproved && !blocking"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "gating: false excludes a workflow agent node from join and aggregate and logs it to a ledger",
+      "source": {
+        "file": "spec/rfcs/RFC-0056-composable-workflow-graph.md",
+        "line": 143,
+        "quote": "`gating: false` excludes the output"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Step 8 drops non-gating verdicts",
+      "source": {
+        "file": "pipeline-cli/src/steps/08-aggregate-verdicts.ts",
+        "line": 42,
+        "quote": "v.gating !== false"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The merge check derives required reviewers from origin, changed paths and securityAlways",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-check.ts",
+        "line": 123,
+        "quote": "const required = requiredReviewersFor("
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The merge check caller passes the base branch securityReview setting",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-cli.ts",
+        "line": 179,
+        "quote": "securityAlways: await securityReviewAlwaysAt("
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "An unsatisfied coverage recorded by the writer is refused",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-check.ts",
+        "line": 136,
+        "quote": "!parsed.coverage.satisfied ||"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The coverage predicate demands an unfamiliar required name by name",
+      "source": {
+        "file": "pipeline-cli/src/attestation/review-coverage.ts",
+        "line": 151,
+        "quote": "if (!KNOWN_ROLES.has(role(r)) && !have.has(role(r))) missing.push(r);"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The required list is built only from the diff-derived set",
+      "source": {
+        "file": "pipeline-cli/src/attestation/review-coverage.ts",
+        "line": 48,
+        "quote": "const c = reviewerSetForDiff({"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A clean-room (fork) review uses the three-reviewer set whatever the paths",
+      "source": {
+        "file": "pipeline-cli/src/attestation/review-coverage.ts",
+        "line": 74,
+        "quote": "changedPaths: origin === 'clean-room' ? null : changedPaths,"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A spawned reviewer that never reports is turned into a critical finding",
+      "source": {
+        "file": "pipeline-cli/src/next-step/review-finalize.ts",
+        "line": 441,
+        "quote": "returned no verdict to the coordinator"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No code or schema reads .ai-sdlc/reviewers.yaml or adopterReviewers; reviewer registration does not exist",
+      "source": {
+        "command": "grep -rnE '(^|[^-a-z])reviewers\\.yaml|adopterReviewers' pipeline-cli/src orchestrator/src ai-sdlc-plugin spec/schemas --exclude-dir=node_modules --exclude-dir=dist | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Severity rule exists",
+      "what": "severity rule",
+      "exists": {
+        "path": "pipeline-cli/src/steps/08-aggregate-verdicts.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Coverage rule exists",
+      "what": "coverage rule",
+      "exists": {
+        "path": "pipeline-cli/src/attestation/review-coverage.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Merge verdict check exists",
+      "what": "verdict check",
+      "exists": {
+        "path": "pipeline-cli/src/attestation/verdict-check.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Projects register reviewers to block, not only to comment",
+      "restsOn": ["f2", "f4"],
+      "falsifiedBy": "an adopter asking for comment-only reviewers as the normal case"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "A project can turn a noisy reviewer advisory through a reviewed change, once registration is built with that setting",
+      "restsOn": ["f6", "f15"],
+      "falsifiedBy": "registration shipping without a gating setting, or the change not being possible while the reviewer blocks it"
+    }
+  ],
+  "draft": "RFC-0038 (project-defined reviewers), question 3: should an added reviewer's findings block a merge like a built-in reviewer's, or only advise?\n1. Requirement. Alexander Kline raised it (May 2026); section 4.3 of the RFC already says they count identically. The choice still matters and now touches the merge gate added later (RFC-0061).\n2. Problem. A project registers a reviewer to enforce something, yet a new prompt may raise false alarms. The axes are enforcement against noise.\n3. Evidence.\n(1) Any critical or major finding blocks, as does any reviewer that does not approve (`pipeline-cli/src/steps/08-aggregate-verdicts.ts:61-64`).\n(2) Advisory already exists: a workflow agent node with `gating: false` is excluded from the verdict and logged to a comparison ledger (`spec/rfcs/RFC-0056-composable-workflow-graph.md:143`).\n(3) The merge check recomputes the required reviewers from the changed paths and one base-branch setting, `securityReview` (`pipeline-cli/src/attestation/verdict-check.ts:123`). It would not notice a missing project reviewer unless the record itself lists it as required.\n(4) The coverage check can already demand an unfamiliar name (`pipeline-cli/src/attestation/review-coverage.ts:151`), but the rule that builds the required list never produces one.\n(5) Sandboxed fork reviews always run the three built-in security, code and test reviewers (`review-coverage.ts`, `requiredReviewersFor`), so a fork change would not require a project reviewer.\n4. Options.\na. Same weight by default; a project may mark a reviewer advisory with `gating: false`, the setting the workflow document already uses. Cost: required ones must be added to the coverage rule, at both writer and checker.\nb. Advisory by default, opt in to blocking. Cost: people believe a rule is enforced when it is not.\nc. Always advisory. Cost: no enforcement; contradicts section 4.3.\nd. Do not build; rules go in `.ai-sdlc/review-policy.md`, so the built-in reviewers block on them.\nReject all if projects need per-finding severity limits instead of per-reviewer weight.\n5. Recommendation: a. Strongest counter-argument: one badly written prompt can block every pull request. It survives because the same setting turns it advisory through a reviewed change. Trace: severity rule, `gating` and name coverage exist; registration and the checker's reading of it are undefined. Silent failure: the pipeline never starts the reviewer (one it starts that returns nothing already fails the round, `pipeline-cli/src/next-step/review-finalize.ts`) and the merge check never requires it, so the change still merges.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a. It adds blocking and loosens nothing; marking a registered reviewer advisory later would be a loosening to record.\nCheck: the weakest assumption is that projects register reviewers to block. An adopter asking for comment-only reviewers as the normal case would falsify it.\n"
+}

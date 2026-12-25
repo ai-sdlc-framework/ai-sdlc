@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-05-19
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires: [RFC-0005, RFC-0008]
 relatedRFCs: [RFC-0037, RFC-0038, RFC-0039]
@@ -18,7 +18,7 @@ requiresDocs: []
 **Lifecycle:** Draft
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-05-19
+**Updated:** 2026-12-25
 **Target Spec Version:** v1alpha1
 
 ---
@@ -179,9 +179,44 @@ Seed Cκ with synthetic outcomes derived from project archaeology (historical is
 ## 8. Open Questions
 
 1. **Canonical label form**: should the default HC.explicit mapping use `p0`/`p1`/`p2`/`p3` (Backlog.md convention) or `priority/p0`-style (GitHub convention) or both? Adapter-specific defaults vs. universal default-set.
+
+   **Resolution (2026-12-25, planner, full rubric): one shared rule for both trackers, ignoring case: `p0` to `p3`, `priority:pN`, `priority/pN`, the task priority field and today's words, with no configuration (option a).** (DEC-0682)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0682.json`.
+   Today only the exact labels `high`, `P0`, `critical`, `low` and `backlog` count, so `p0` and `priority:p0` score zero. The input runs from -1 to 1 with 0 neutral: p0 = 1, p1 = 0.5, p2 = 0, p3 = -0.5. The values in section 4.3 would rank a p3 above an unlabelled item.
+   **Counter-argument:** `p2` may mean something else in some project, and scores change without anyone asking. It survives because these spellings are priority markers and the scorer is run by hand.
+   **Depends on:** the scorer in `orchestrator/src/admission-hc.ts` and the reader in `orchestrator/src/backlog-adapter.ts` (exist); the shared rule (undefined). The values for `high`, `medium` and `low` in the priority field are still to be set by the implementation task.
+   **Check:** nothing automated admits work on this score. Falsified by a workflow or dispatcher that calls the scorer.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 2. **Diagnostic verbosity**: should `--diagnose` be on by default in `/ai-sdlc triage` (operator-friendly) or opt-in (clean JSON for tooling)? Probably default-on for human callers, opt-out via `--no-diagnose` for tooling.
+
+   **Resolution (2026-12-25, planner, full rubric): always include a short `diagnostics` block in the JSON and show it in triage; no flags (option a).** (DEC-0683)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0683.json`.
+   A score built from defaults looks the same as a real one today.
+   **Counter-argument:** an outside tool could compare the whole output exactly. It survives because the block is added by the command, not by the exported scorer.
+   **Depends on:** the command and `triage.md` (exist); the block (undefined). Its reasons must come from the code: section 4.1 blames a missing adapter for a value that is hard-coded.
+   **Check:** no program depends on the exact JSON. Falsified by a consumer that fails on an added field.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 3. **Batch report scope**: should `--report-batch` accept arbitrary task-id lists, or only well-defined batches like "all open P0/P1" or "current sprint"? Probably accept any list; let the operator define the batch.
+
+   **Resolution (2026-12-25, planner, full rubric): `--report-batch` accepts any list of task ids; no named batches (option a).** (DEC-0684)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0684.json`.
+   Equal values across tasks show only when tasks are compared.
+   **Counter-argument:** one adopter report, caused mainly by the fault OQ-1 removes, hardly justifies a report. It survives narrowly; not building it is the next best answer.
+   **Depends on:** the scoring command (exists); the option and the report format (undefined). The report lists skipped ids and fails when none load.
+   **Check:** people can produce the id list easily. Falsified by an adopter asking for a selection such as all open P0 items.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 4. **HC label-mapping discoverability**: should the adopter onboarding flow include a "verify your priority labels map to HC" check, surfaced via `/ai-sdlc init-signing-key`-style one-time skill? Or via a separate `/ai-sdlc bootstrap-check` skill?
+
+   **Resolution (2026-12-25, planner, full rubric): no setup check in version 1; the OQ-2 diagnostic says when no priority label or field was recognised (option a).** (DEC-0685)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0685.json`.
+   OQ-1 makes the common spellings work, and the warning appears where the score is read.
+   **Counter-argument:** someone who trusts only the ranking may never read it. If adopters report that, a setup check follows.
+   **Depends on:** the OQ-2 block (undefined). `init-signing-key`, named in the question, no longer exists.
+   **Check:** people read the triage output. Falsified by scoring that runs unattended.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 ## 9. References
 

@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0040#OQ-1",
+  "draftSha256": "fb4e35ad1cd52e28c14d4a3c2f374a310483d5ebfb7868d60986eed516c111a3",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:31:58Z",
+  "entries": [
+    {
+      "id": "author",
+      "kind": "fact",
+      "claim": "RFC-0040 was written by Alexander Kline",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "created",
+      "kind": "fact",
+      "claim": "RFC-0040 is dated 2026-05-19",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner for RFC-0040",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 29,
+        "quote": "Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "need",
+      "kind": "fact",
+      "claim": "RFC-0040 reports HC = 0 on all 13 labelled tickets",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 47,
+        "quote": "Observed: **HC = 0 across all 13 tickets.**"
+      }
+    },
+    {
+      "id": "hc-up",
+      "kind": "fact",
+      "claim": "HC explicit goes up only on exact labels high, P0, critical",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-hc.ts",
+        "line": 78,
+        "quote": "labels.includes('high') || labels.includes('P0') || labels.includes('critical')"
+      }
+    },
+    {
+      "id": "hc-down",
+      "kind": "fact",
+      "claim": "HC explicit goes down only on exact labels low, backlog",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-hc.ts",
+        "line": 81,
+        "quote": "labels.includes('low') || labels.includes('backlog')"
+      }
+    },
+    {
+      "id": "hc-run",
+      "kind": "fact",
+      "claim": "Run on the built scorer: priority:p0 and lowercase p0 give 0; P0 and high give 1",
+      "status": "checked",
+      "source": {
+        "command": "node --input-type=module -e \"import('./orchestrator/dist/admission-hc.js').then(m=>{for(const l of ['priority:p0','p0','P0','high'])console.log(l,m.deriveHcExplicit({labels:[l]}))})\"",
+        "output": "priority:p0 0\np0 0\nP0 1\nhigh 1\n[exit 0]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "range",
+      "kind": "fact",
+      "claim": "The explicit HC input is signed, -1 to 1",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-hc.ts",
+        "line": 41,
+        "quote": "Signed explicit-priority signal in [-1, 1]."
+      }
+    },
+    {
+      "id": "weight",
+      "kind": "fact",
+      "claim": "It enters HC with weight 0.2",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-hc.ts",
+        "line": 30,
+        "quote": "explicit: 0.2,"
+      }
+    },
+    {
+      "id": "bl-labels",
+      "kind": "fact",
+      "claim": "The Backlog reader parses priority:p0..p3",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/backlog-adapter.ts",
+        "line": 439,
+        "quote": "labelSet.has('priority:p0')) explicitPriority = 1.0"
+      }
+    },
+    {
+      "id": "bl-field",
+      "kind": "fact",
+      "claim": "The Backlog reader parses the task priority field",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/backlog-adapter.ts",
+        "line": 443,
+        "quote": "snap.priority?.toLowerCase() === 'high'"
+      }
+    },
+    {
+      "id": "bl-pass",
+      "kind": "fact",
+      "claim": "The Backlog reader passes labels through unchanged to the scorer input",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/backlog-adapter.ts",
+        "line": 224,
+        "quote": "    labels,"
+      }
+    },
+    {
+      "id": "hc-call",
+      "kind": "fact",
+      "claim": "The admission score computes HC with computeAdmissionHumanCurve only",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 343,
+        "quote": "const humanCurve = computeAdmissionHumanCurve(input);"
+      }
+    },
+    {
+      "id": "hc-use",
+      "kind": "fact",
+      "claim": "The composite multiplies by 1 + HC",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 351,
+        "quote": "(1 + humanCurve.hcComposite);"
+      }
+    },
+    {
+      "id": "conf-only",
+      "kind": "fact",
+      "claim": "The parsed explicitPriority is listed for confidence coverage",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 450,
+        "quote": "  'explicitPriority',"
+      }
+    },
+    {
+      "id": "schema",
+      "kind": "fact",
+      "claim": "The schema's HC setting is weights only",
+      "status": "checked",
+      "source": {
+        "file": "spec/schemas/pipeline.schema.json",
+        "line": 807,
+        "quote": "\"humanCurveWeights\": {"
+      }
+    },
+    {
+      "id": "no-map",
+      "kind": "fact",
+      "claim": "No explicitLabelMapping setting exists in code or schema",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn explicitLabelMapping orchestrator/src spec/schemas reference/src",
+        "output": "(no output)\n[exit 1]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "rfc-map",
+      "kind": "fact",
+      "claim": "The RFC proposes p0 1.0, p1 0.7, p2 0.4, p3 0.1, unlabeled 0.0",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 142,
+        "quote": "Default mapping: `p0 → 1.0`, `p1 → 0.7`, `p2 → 0.4`, `p3 → 0.1`, unlabeled `→ 0.0`"
+      }
+    },
+    {
+      "id": "dep-hc",
+      "kind": "dependency",
+      "claim": "The HC function exists",
+      "status": "checked",
+      "what": "deriveHcExplicit",
+      "exists": {
+        "path": "orchestrator/src/admission-hc.ts"
+      }
+    },
+    {
+      "id": "dep-bl",
+      "kind": "dependency",
+      "claim": "The Backlog mapping function exists",
+      "status": "checked",
+      "what": "mapBacklogTaskToAdmissionInput",
+      "exists": {
+        "path": "orchestrator/src/backlog-adapter.ts"
+      }
+    },
+    {
+      "id": "no-caller",
+      "kind": "fact",
+      "claim": "Outside tests, the only caller of the admission scorer is cli-admit, and no workflow calls it",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'scoreIssueForAdmission\\(|computeAdmissionComposite\\(|cli-admit|dogfood.*admit' orchestrator/src dogfood/src dogfood/scripts pipeline-cli/src ai-sdlc-plugin/mcp-server/src .github --include='*.ts' --include='*.yml' --exclude='*.test.ts'",
+        "output": "orchestrator/src/admission-score.ts:401:export function scoreIssueForAdmission(\norchestrator/src/admission-score.ts:407:  const composite = computeAdmissionComposite(input, priorityConfig, options);\norchestrator/src/backlog-adapter.ts:17: * is left intact; the dispatch sits in `cli-admit`.\norchestrator/src/backlog-adapter.ts:416: * `PriorityInput` overrides cli-admit feeds into the composite.\norchestrator/src/backlog-adapter.ts:598:  // Backlog stores '2026-03-08 22:27' — coerce to ISO for `cli-admit`.\norchestrator/src/admission-composite.ts:200:export function computeAdmissionComposite(\ndogfood/src/cli-admit.ts:404:  // detectable when running cli-admit from one repo against another's\ndogfood/src/cli-admit.ts:425:  const result = scoreIssueForAdmission(enrichedInput, thresholds, undefined, {\n[exit 0]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "by-hand",
+      "kind": "assumption",
+      "claim": "Nothing automated admits work on this score; the scorer is run by hand",
+      "status": "checked",
+      "restsOn": ["no-caller"],
+      "falsifiedBy": "Any workflow, dispatcher or outside program calling the admission scorer"
+    },
+    {
+      "id": "markers",
+      "kind": "assumption",
+      "claim": "The listed spellings are priority markers; unlisted ones keep scoring zero until a diagnostic names them",
+      "status": "checked",
+      "restsOn": ["hc-up", "bl-labels"],
+      "falsifiedBy": "A project using p2 or P1 to mean something else, or mostly its own words"
+    }
+  ],
+  "draft": "RFC-0040 (triage diagnostics and priority signals) OQ-1: which priority-label spellings should count as a person's explicit priority?\n1. Requirement. Set by Alexander Kline in RFC-0040 (2026-05-19). \"Human Curve\" (HC) is the part of the triage score that carries human judgement. The need still holds: the reported fault, HC at zero for labelled tickets, can still happen. Deleting the question leaves it in place.\n2. Problem. The Backlog reader understands `priority:p0`, but HC is computed by separate code that does not. Which spellings should HC accept, weighing wider matching against accidental matches?\n3. Evidence.\n(1) HC reads only the exact labels `high`, `P0`, `critical` (up) and `low`, `backlog` (down): orchestrator/src/admission-hc.ts lines 76-81.\n(2) The Backlog reader parses `priority:p0` to `priority:p3` and the task's `priority:` field: orchestrator/src/backlog-adapter.ts lines 437-445.\n(3) The score's HC comes from the first function only: orchestrator/src/admission-composite.ts lines 343 and 351. So `priority:p0`, lowercase `p0` and `priority: high` add nothing to HC.\n(4) No label-mapping setting exists; the schema has only HC weights (spec/schemas/pipeline.schema.json line 800 onward).\n4. Options.\na. One shared rule for both trackers, ignoring case: `p0`-`p3`, `priority:pN`, `priority/pN`, the task priority field, and today's words. No config. Cost: one function and tests.\nb. A separate default set per tracker. Cost: two lists that drift.\nc. Feed HC only what the Backlog reader already parses. Cost: smallest, but GitHub `p0` and `priority/p0` stay ignored.\nd. Change nothing. Cost: the reported fault remains.\nReject all if adopters mostly use their own words; then a mapping setting is needed first.\n5. Recommendation: a. HC's explicit-priority input runs from -1 to 1 with 0 neutral, so use p0 = 1, p1 = 0.5, p2 = 0, p3 = -0.5. The RFC's 1.0/0.7/0.4/0.1 would rank a p3 above an unlabelled item. Strongest counter-argument: `p2` or `P1` may mean something else in some project, and scores change without anyone asking. It survives because these spellings are priority markers and the scorer is run by hand. Trace: both functions exist (paths above); the shared rule and `explicitLabelMapping` setting are undefined; the setting is not in version 1. Silent failure: an unrecognised spelling still scores zero; OQ-2's diagnostic must say so.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class a; no control is loosened.\nCheck: weakest assumption: nothing automated admits work on this score. Falsified by any workflow or dispatcher calling the admission scorer.\n"
+}

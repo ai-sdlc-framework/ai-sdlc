@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0040#OQ-3",
+  "draftSha256": "a040287b9ecd14a01c2dac270941e7b78fde12ef7ce0de6298c03419eb776d1d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:31:58Z",
+  "entries": [
+    {
+      "id": "author",
+      "kind": "fact",
+      "claim": "RFC-0040 was written by Alexander Kline",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "created",
+      "kind": "fact",
+      "claim": "RFC-0040 is dated 2026-05-19",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner for RFC-0040",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 29,
+        "quote": "Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "need",
+      "kind": "fact",
+      "claim": "The adopter ran 13 open P0/P1 tickets",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 45,
+        "quote": "ran `cli-admit --tracker backlog` across 13 open P0/P1 tickets"
+      }
+    },
+    {
+      "id": "zero",
+      "kind": "fact",
+      "claim": "HC was 0 on all 13",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 47,
+        "quote": "Observed: **HC = 0 across all 13 tickets.**"
+      }
+    },
+    {
+      "id": "uniform",
+      "kind": "fact",
+      "claim": "Soul alignment was 0.60 on all and demand 0.38-0.40",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 47,
+        "quote": "Soul Alignment was uniform at 0.60. Demand Pressure was narrow (0.38–0.40)."
+      }
+    },
+    {
+      "id": "one-id",
+      "kind": "fact",
+      "claim": "cli-admit reads one --task-id",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 97,
+        "quote": "const taskId = getArg(argv, '--task-id');"
+      }
+    },
+    {
+      "id": "one-file",
+      "kind": "fact",
+      "claim": "cli-admit reads one --task-file",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 98,
+        "quote": "const taskFile = getArg(argv, '--task-file');"
+      }
+    },
+    {
+      "id": "no-batch",
+      "kind": "fact",
+      "claim": "report-batch appears in no source or command file (only the RFC and decision records)",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn -e report-batch -e reportBatch orchestrator/src dogfood/src pipeline-cli/src ai-sdlc-plugin/commands",
+        "output": "(no output)\n[exit 1]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "no-sprint",
+      "kind": "fact",
+      "claim": "The Backlog reader has no notion of a sprint",
+      "status": "checked",
+      "source": {
+        "command": "grep -in sprint orchestrator/src/backlog-adapter.ts",
+        "output": "(no output)\n[exit 1]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "goal",
+      "kind": "fact",
+      "claim": "The RFC goal takes N candidate work items",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 76,
+        "quote": "A `--report-batch` mode that takes N candidate work items"
+      }
+    },
+    {
+      "id": "lean",
+      "kind": "fact",
+      "claim": "The RFC leans to accept any list",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 183,
+        "quote": "Probably accept any list; let the operator define the batch."
+      }
+    },
+    {
+      "id": "dep-cli",
+      "kind": "dependency",
+      "claim": "The scoring command exists",
+      "status": "checked",
+      "what": "cli-admit",
+      "exists": {
+        "path": "dogfood/src/cli-admit.ts"
+      }
+    },
+    {
+      "id": "ids",
+      "kind": "assumption",
+      "claim": "People can produce the id list easily, and a summary is still worth building after OQ-1",
+      "status": "checked",
+      "restsOn": ["one-id", "uniform"],
+      "falsifiedBy": "An adopter asking to select 'all open P0', or nobody wanting a summary once labels work"
+    }
+  ],
+  "draft": "RFC-0040 (triage diagnostics and priority signals) OQ-3: should the batch report, a summary of missing inputs across several tasks, take any list of task ids or only named batches?\n1. Requirement. Set by Alexander Kline in RFC-0040 (2026-05-19), after an adopter scored 13 urgent tickets and saw HC (the human-judgement part of the score) at zero on all. The need is weaker once OQ-1 fixes that cause, but equal values across items still show up only when items are compared. Deleting batch mode leaves per-task diagnostics (OQ-2).\n2. Problem. A free list asks the caller to choose the tasks; named batches need the tool to define what \"current sprint\" means. The axis is convenience against definitions to maintain.\n3. Evidence.\n(1) `cli-admit`, the scoring command, takes one task per run (`--task-id` or `--task-file`): dogfood/src/cli-admit.ts lines 97-98.\n(2) No batch report exists: a search for `report-batch` finds it only in the RFC.\n(3) The Backlog reader has no notion of a sprint: no match for \"sprint\" in orchestrator/src/backlog-adapter.ts.\n(4) The RFC's own goal is \"takes N candidate work items\" (section 3), and its lean is \"accept any list\".\n4. Options.\na. Accept any list of ids, from a file or comma-separated. No named batches. Cost: a loop over the existing scoring plus counts.\nb. Named batches only (\"open P0/P1\", \"current sprint\"). Cost: selection rules per tracker, and a sprint concept that does not exist.\nc. Both. Cost: b plus a.\nd. Do not build batch mode in version 1; run the command once per task and compare. Cost: the person must spot the pattern.\nReject all if nobody wants a summary once the labels work; that is option d.\n5. Recommendation: a. It is the least that shows a pattern. Strongest counter-argument: one adopter report, caused mainly by a fault OQ-1 removes, does not justify a report; per-task output is enough. It survives narrowly: equal values across tasks (the report saw soul alignment 0.60 on all, demand 0.38-0.40) show only when tasks are compared. Else d. Trace: the command exists; `--report-batch` and the report format are undefined. Silent failure: an unknown id is skipped and the counts look complete, so the report must list skipped ids and fail if none load.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class a; no control is loosened.\nCheck: weakest assumption: people can produce the id list easily. Falsified by an adopter asking for \"all open P0\" selection.\n"
+}
