@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  readLastSend,
+  readReceipt,
+  receiptStateOf,
+} from '../../../pipeline-cli/src/hierarchy/delivery.ts';
+import {
   deliverMessageRequests,
+  deliverRotateRequests,
   newDispatchState,
   tellPlanner,
   tick,
@@ -294,5 +300,46 @@ describe('notices are held and folded while one is unreceipted (AISDLC-1682)', (
       ]),
     ).toEqual([{ text: 'a', requestIds: ['1', '2'] }]);
     expect(foldedLine([{ text: 'a\r\n  b' }])).toBe('a; b');
+  });
+});
+
+describe('a receipt written before the send returns (AISDLC-1728)', () => {
+  const TO = 'planner';
+  const state = () => receiptStateOf(readLastSend(board, TO), readReceipt(board, TO), Date.now());
+
+  const paths: Array<[string, (h: ReturnType<typeof host>) => Promise<unknown>]> = [
+    ['a notice', (h) => h.tell('landed #1')],
+    [
+      'a command line',
+      (h) =>
+        deliverMessageRequests(h.p, h.state, [
+          { id: `${Date.now()}-abc`, to: TO, text: 'enqueue AISDLC-1' },
+        ]),
+    ],
+    [
+      'a rotate request',
+      (h) => deliverRotateRequests(h.p, h.state, { [TO]: new Date().toISOString() }),
+    ],
+  ];
+
+  it.each(paths)('counts the receipt of %s, and not for the next send', async (_name, send) => {
+    const h = host();
+    const deliver = h.p.send;
+    let receives = true;
+    h.p.send = async (a: { to: string; text: string }) => {
+      const result = await deliver(a);
+      if (receives) await receipt(TO, a.text);
+      later(82);
+      return result;
+    };
+
+    await send(h);
+    expect(state()).toBe('received');
+
+    // The same text again, unanswered: the earlier receipt does not count for it.
+    receives = false;
+    later(NOTICE_RESEND_MS);
+    await send(h);
+    expect(state()).toBe('pending');
   });
 });
