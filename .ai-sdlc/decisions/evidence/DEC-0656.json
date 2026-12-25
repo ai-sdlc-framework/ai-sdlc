@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 1,
+  "ref": "retrieval-p95-test-under-load",
+  "draftSha256": "5aebac82ab9fc0ebefd272bfdcec170f3c369b8a77efd304d1539b8362f03280",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T11:05:26Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The benchmark test is named \"p95 query latency is under 200 ms at 10K entries\".",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 478,
+        "quote": "it('p95 query latency is under 200 ms at 10K entries'"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "It runs 60 queries.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 490,
+        "quote": "for (let i = 0; i < 60; i++) {"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "It times each query with wall-clock performance.now().",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 493,
+        "quote": "times.push(performance.now() - t);"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "It fails when the 95th percentile reaches 200 ms.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 496,
+        "quote": "expect(times[Math.floor(times.length * 0.95)]).toBeLessThan(200);"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "The limit is an acceptance criterion of AISDLC-775.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/aisdlc-775 - sqlite-retrievalindex-adapter-with-cli-context-index-and-query.md",
+        "line": 39,
+        "quote": "A benchmark test shows p95 query latency under 200 ms at 10K entries."
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "AISDLC-775 exists on main.",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-775"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "AISDLC-1736: the pre-push hook refused the push (attempted twice) at p95 244 ms after both reviewers approved, host load about 48 on 12 cores.",
+      "status": "checked",
+      "source": {
+        "command": "grep -oE 'Both reviewers approved round 2.{0,190}' .ai-sdlc/dispatch/escalations/AISDLC-1736-1798193636902.json | head -1",
+        "output": "Both reviewers approved round 2 (db1d69146; 5 minor, 2 suggestions open in limits.ts and tests), but the pre-push hook failed twice-attempted push on untouched retrieval.test.ts:496 (p95 244ms > 200ms, host load ~48 on 12",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "AISDLC-1736: the 269.48 ms failure was in a local full pnpm test run, not in the pre-push hook; the branch was not pushed.",
+      "status": "checked",
+      "source": {
+        "command": "grep -oE 'Not pushed: retrieval.test.ts:496.{0,110}' .ai-sdlc/dispatch/failed/AISDLC-1736.verdict.json",
+        "output": "Not pushed: retrieval.test.ts:496 failed again in the local full pnpm test (p95 269.48 ms, limit 200; 1 failed, 14410 passed); one-minute load",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "In November (2026-11-04) the pre-push hook refused the AISDLC-1175 push twice at p95 297.36 ms.",
+      "status": "checked",
+      "source": {
+        "command": "grep -oE '(Push refused twice.{0,180}|\"completedAt\": *\"[^\"]+\")' '.ai-sdlc/dispatch/landing/2331/history/AISDLC-1175.verdict.json.2026-11-05T04-14-19-407Z'",
+        "output": "\"completedAt\": \"2026-11-04T22:16:47.789Z\"\nPush refused twice by pre-push hook: src/knowledge/retrieval/retrieval.test.ts:412 AssertionError: expected 297.36233300000004 to be less than 200 (perf-timing flake, unrelated to this change). Opti",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "AISDLC-1727 records the retrieval p95 benchmark failing in a full run, its file passing alone.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1727 - completing a task keeps references to it valid.md",
+        "line": 57,
+        "quote": "retrieval p95 latency benchmark). None is in code this change touches, and those three files passed when run alone"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "AISDLC-1733 records the test failing (237.6 ms) in a full run.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1733 - answering a decision no longer requires a reason.md",
+        "line": 59,
+        "quote": "'p95 query latency is under 200 ms at 10K entries' (measured 237.6 ms). Run alone, that file passed 33/33."
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Saved benchmark output: at one-minute load about 41-42, wall-clock p95 7.5-8.0 ms and processor p95 8.0-8.5 ms plain; with Node V8 coverage, wall 26.2-27.1 ms and processor 26.2-32.3 ms.",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/artifacts/_evidence/retrieval-p95-test-under-load/p95-output.txt",
+        "output": "== plain 2026-12-25T11:03:53Z\nround 0 load 42.0 wall p50 7.0 p95 8.0 | cpu p50 7.0 p95 8.5\nround 1 load 42.0 wall p50 6.7 p95 7.5 | cpu p50 6.8 p95 8.2\nround 2 load 42.0 wall p50 6.9 p95 7.8 | cpu p50 6.9 p95 8.0\nround 3 load 42.0 wall p50 6.8 p95 7.8 | cpu p50 6.8 p95 8.5\nround 4 load 41.7 wall p50 6.8 p95 7.7 | cpu p50 6.8 p95 8.0\n== coverage 2026-12-25T11:03:55Z\nround 0 load 41.7 wall p50 24.8 p95 26.5 | cpu p50 24.9 p95 26.4\nround 1 load 41.7 wall p50 24.5 p95 26.2 | cpu p50 24.6 p95 26.2\nround 2 load 40.7 wall p50 24.7 p95 27.1 | cpu p50 24.6 p95 32.3\nround 3 load 40.7 wall p50 24.6 p95 26.2 | cpu p50 24.7 p95 26.3\nround 4 load 40.7 wall p50 24.9 p95 26.8 | cpu p50 24.8 p95 26.2",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "Re-run of both modes agrees: p95 under 15 ms plain and under 60 ms with Node V8 coverage (NODE_V8_COVERAGE, not vitest coverage). The copy runs built dist under plain node and did not reproduce the 237-297 ms failures.",
+      "status": "checked",
+      "source": {
+        "command": "node .ai-sdlc/artifacts/_evidence/retrieval-p95-test-under-load/p95.mjs; NODE_V8_COVERAGE=<scratch dir> node .ai-sdlc/artifacts/_evidence/retrieval-p95-test-under-load/p95.mjs",
+        "output": "2026-12-25T11:04:20Z-11:04:30Z one run per mode, load 42-44 on 12 cores\nplain: wall p95 7.4-7.8, cpu p95 7.8-12.3\nNODE_V8_COVERAGE: wall p95 25.6-26.3, cpu p95 25.7-30.1",
+        "ranAt": "2026-12-25T11:04:20Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The machine has 12 cores.",
+      "status": "checked",
+      "source": {
+        "command": "sysctl -n hw.ncpu",
+        "output": "12",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The default vitest run excludes *.flaky.test.ts files.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/vitest.config.ts",
+        "line": 17,
+        "quote": "exclude: ['node_modules/**', 'dist/**', '**/*.flaky.test.ts'],"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The nightly workflow flaky-tests.yml is written to run *.flaky.test.ts files by passing a glob as a positional filter.",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/flaky-tests.yml",
+        "line": 79,
+        "quote": "'**/*.flaky.test.ts' 2>&1; then"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The nightly workflow does NOT run the flaky tests: vitest reports \"No test files found\" because the config exclude still applies (run 51572392568, 2026-12-24), and the run still shows success.",
+      "status": "checked",
+      "source": {
+        "command": "gh run view 51572392568 --log | grep -A3 'No test files found' | cut -f3 | head -4; gh run list --workflow=flaky-tests.yml --limit 1 --json conclusion,databaseId",
+        "output": "2026-12-24T11:11:17.8771005Z \u001b[31mNo test files found, exiting with code 1\n2026-12-24T11:11:17.8771617Z \u001b[39m\n2026-12-24T11:11:17.8772803Z \u001b[2mfilter: \u001b[22m\u001b[33m**/*.flaky.test.ts\u001b[39m\n2026-12-24T11:11:17.8773373Z \u001b[2minclude: \u001b[22m\u001b[33msrc/**/*.test.ts\u001b[39m\n[{\"conclusion\":\"success\",\"databaseId\":51572392568}]",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The nightly job is continue-on-error, so it blocks nothing.",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/flaky-tests.yml",
+        "line": 5,
+        "quote": "continue-on-error: true"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The documented rule for renaming to *.flaky.test.ts is about CI failures with no code change.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/flaky-tests.md",
+        "line": 39,
+        "quote": "Move a test to `*.flaky.test.ts` when it fails CI **2 or more times** with no"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The benchmark uses an in-memory database.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 487,
+        "quote": "new SqliteRetrievalIndex(':memory:', new HashedEmbedder())"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The embedder is local: deterministic and offline.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/embedder.ts",
+        "line": 19,
+        "quote": "offline, and replaceable by any RFC-0019 adapter."
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "process.cpuUsage() reports the CPU time of the whole process, not of one query, and can exceed elapsed time when several cores work for the process.",
+      "status": "checked",
+      "source": {
+        "command": "sed -n '1796,1800p' node_modules/.pnpm/@types+node@26.6.11/node_modules/@types/node/process.d.ts",
+        "output": "* The `process.cpuUsage()` method returns the user and system CPU time usage of\n                 * the current process, in an object with properties `user` and `system`, whose\n                 * values are microsecond values (millionth of a second). These values measure time\n                 * spent in user and system code respectively, and may end up being greater than\n                 * actual elapsed time if multiple CPU cores are performing work for this process.",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "Vitest runs test files in child processes (forks), so process CPU time covers one test file worker.",
+      "status": "checked",
+      "source": {
+        "file": "vitest.shared.mjs",
+        "line": 21,
+        "quote": "pool: 'forks',"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The test file to change exists.",
+      "status": "checked",
+      "what": "benchmark test",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The SQLite retrieval index under test exists.",
+      "status": "checked",
+      "what": "query implementation",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/retrieval/sqlite-index.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The local embedder exists.",
+      "status": "checked",
+      "what": "HashedEmbedder",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/retrieval/embedder.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "The vitest config that excludes flaky files exists.",
+      "status": "checked",
+      "what": "default-run exclude",
+      "exists": {
+        "path": "pipeline-cli/vitest.config.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "The nightly workflow file exists (but collects no tests, see f16).",
+      "status": "checked",
+      "what": "nightly option",
+      "exists": {
+        "path": ".github/workflows/flaky-tests.yml"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The only CODEOWNERS rule makes @deefactorial the owner of everything.",
+      "status": "checked",
+      "source": {
+        "file": ".github/CODEOWNERS",
+        "line": 11,
+        "quote": "*       @deefactorial"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The GitHub account authenticated on this machine is deefactorial.",
+      "status": "checked",
+      "source": {
+        "command": "gh api user -q .login",
+        "output": "deefactorial",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "The operator can reverse a recorded decision with cli-decisions answer --by operator.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 260,
+        "quote": "answer DEC-NNNN <other-option> --by operator"
+      }
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "PR 4060 (AISDLC-1736) is still an open draft at 53108fe7a, so the approved change is not pushed.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4060 --json state,isDraft,headRefOid",
+        "output": "{\"headRefOid\":\"53108fe7adcc09a25d07cee44227c339d79aa7bc\",\"isDraft\":true,\"state\":\"OPEN\"}",
+        "ranAt": "2026-12-25T11:05:26Z"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "A command to re-enter AISDLC-1736 exists.",
+      "status": "checked",
+      "what": "cli-dispatch reenter",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/reenter.ts"
+      }
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "claim": "The repository CODEOWNERS file exists.",
+      "status": "checked",
+      "what": "domain review",
+      "exists": {
+        "path": ".github/CODEOWNERS"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "Wall-clock failures come from waiting for a processor on a busy machine while the query code is unchanged.",
+      "status": "checked",
+      "restsOn": ["f3", "f8", "f10", "f11", "f23"],
+      "falsifiedBy": "The changed (processor time) test also exceeds 200 ms under load, or a failure is traced to another cause."
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Processor time per query stays under 200 ms in a full parallel test run on a loaded machine. Not tested; the standalone copy did not reproduce the failure and so does not show the margin in a full run.",
+      "status": "checked",
+      "restsOn": ["f12", "f21", "f22", "f23"],
+      "falsifiedBy": "A full run in which processor time reaches 200 ms; the task measures this first."
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A later change that makes the query wait on a file or a service would not be caught by a processor-time test.",
+      "status": "checked",
+      "restsOn": ["f3", "f21"],
+      "falsifiedBy": "A processor-time version of the test failing on an added wait."
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "Running the test alone after the parallel suite would add a step to every run.",
+      "status": "checked",
+      "restsOn": ["f14", "f22"],
+      "falsifiedBy": "A configuration that runs it alone without any added sequential phase or time."
+    }
+  ],
+  "draft": "What should happen to the knowledge query speed test that stops unrelated, approved work when the machine is busy?\n\nThe test is \"p95 query latency is under 200 ms at 10K entries\" in pipeline-cli/src/knowledge/retrieval/retrieval.test.ts. It runs 60 queries and fails when the 95th percentile of wall-clock time reaches 200 ms.\n\n1. Requirement. The limit comes from an acceptance criterion of AISDLC-775 (\"A benchmark test shows p95 query latency under 200 ms at 10K entries\"). The purpose still holds: a change that makes knowledge queries much slower should be caught. The criterion does not ask the test to measure how busy the machine is.\n\n2. Problem. Wall-clock time includes the time the process waits for a processor, so a busy machine can fail the test although the query code is unchanged. The trade-off is catching a real slowdown against stopping work that did not cause one.\n\n3. Evidence. On 2026-12-25 the pre-push hook refused AISDLC-1736 at 244 ms, after both reviewers had approved the change, and a later full local test run failed at 269 ms, so the work was not pushed. In November the pre-push hook refused AISDLC-1175 at 297 ms. The completed task files of AISDLC-1727 and AISDLC-1733 also record this test failing in a full run and passing alone. A copy of the benchmark (p95.mjs beside this draft, output in p95-output.txt) run alone on the busy machine measured a p95 under 15 ms, and under 60 ms with Node's V8 coverage recording on (not vitest's coverage run), in wall-clock time and in processor time alike. It did not reproduce the failure, so why a full run is so much slower is not yet shown.\n\n4. Options.\n- cpu-time: file a task that first records both clocks for the same queries inside one full run on a loaded machine. If processor time stays under the limit there, the test asserts on process.cpuUsage() around each query and keeps the 60 queries, the 95th percentile and the 200 ms limit. If it does not, the task stops and reports the figures. Until it lands, AISDLC-1736 is re-entered to verify and push its approved change on the present test.\n- nightly: rename the test to a *.flaky.test.ts file. The default run excludes such files, and the workflow flaky-tests.yml, which is meant to run them, currently finds no test files, so today this equals deleting the test.\n- delete: remove the test.\n- keep: change nothing and only retry AISDLC-1736.\nA different kind of answer, running the test alone after the parallel suite, was left out because it adds a step to every run.\n\n5. Recommendation: cpu-time. The strongest case against it is that a person waits in wall-clock time, so a query that became slow by waiting would pass. It survives because the benchmark uses an in-memory database and a local embedder and has nothing to wait on, and the limit, the percentile and the entry count stay as they are. process.cpuUsage() counts every thread of the process, so garbage collection is included in the figure. Compared with the present test, the changed test no longer counts any waiting. Silent failure: a later change that makes the query wait on a file or a service would not be seen by this test; the test comment has to say so.\nAssumption: processor time stays under 200 ms in a full parallel test run on a loaded machine. This is not tested yet. It rests on the standalone measurements above, which did not reproduce the failure and so do not show the margin in a full run. It is falsified by a full run in which processor time reaches 200 ms, which is the first thing the task measures.\n\n6. Domain review. The only code owner of the repository is the operator, who can override this record.\n"
+}
