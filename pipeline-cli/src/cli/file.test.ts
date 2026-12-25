@@ -115,6 +115,23 @@ describe('cli-file', () => {
     return p;
   };
 
+  it('AISDLC-1732: the filing commit trailer names no model and can be turned off', () => {
+    fileTask(repo, writeTask(), { pr: true, brief: false }, deps);
+    const message = (ref: string) => sh(remote, 'log', '-1', '--format=%B', ref);
+    const branches = () =>
+      sh(remote, 'for-each-ref', '--format=%(refname)', 'refs/heads/ai-sdlc').split('\n');
+    const first = branches()[0];
+    expect(message(first)).toContain('Co-Authored-By: Claude <noreply@anthropic.com>');
+
+    commitMain('.ai-sdlc/agent-role.yaml', 'spec:\n  governance:\n    commitAttribution: false\n');
+    mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+    const p = join('backlog/tasks', 'aisdlc-901 - other.md');
+    writeFileSync(join(repo, p), '---\nid: AISDLC-901\n---\nbody\n');
+    fileTask(repo, p, { pr: true, brief: false }, deps);
+    const second = branches().find((b) => b !== first) as string;
+    expect(message(second)).not.toContain('Co-Authored-By');
+  });
+
   it('AISDLC-860: refuses an id already on origin/main in any case, tasks or completed', () => {
     commitMain('backlog/completed/AISDLC-900 - old.md', '---\nid: AISDLC-900\n---\n');
     const p = writeTask();

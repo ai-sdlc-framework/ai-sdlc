@@ -232,6 +232,20 @@ agent_role_schema: dict[str, Any] = {'$defs': {'BlockedTool': {'additionalProper
                                                                            '(`git reset --hard`, `git checkout -- .`, '
                                                                            '`git restore .`). Default false.',
                                                             'type': 'boolean'},
+                                         'commitAttribution': {'default': True,
+                                                               'description': 'Whether commits the pipeline writes or '
+                                                                              'asks the developer agent to write carry '
+                                                                              'a `Co-Authored-By: Claude` trailer. '
+                                                                              '`false` leaves it out. Never affects '
+                                                                              'human authorship. Read from the main '
+                                                                              'checkout.',
+                                                               'type': 'boolean'},
+                                         'completionCommitSubject': {'default': 'chore: mark {taskId} complete',
+                                                                     'description': 'Subject of the task completion '
+                                                                                    'commit. Must contain `{taskId}`. '
+                                                                                    'Read from the main checkout.',
+                                                                     'pattern': '\\{taskId\\}',
+                                                                     'type': 'string'},
                                          'mergeAuthors': {'description': 'GitHub logins whose pull requests the '
                                                                          'deterministic merge gate '
                                                                          '(`cli-merge-if-eligible`) may merge when '

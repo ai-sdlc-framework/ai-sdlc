@@ -21,6 +21,7 @@ import {
   routingRecordable,
 } from '../routing/artifacts-dir.js';
 import { taskClassFromBaseRef } from '../routing/task-class.js';
+import { COAUTHOR_TRAILER, loadCommitSettings } from './commit-message.js';
 import { loadVerification } from './verification-config.js';
 import { verificationCommandList } from './verify-defaults.js';
 import type { DeveloperPromptResult, TaskSpec } from '../types.js';
@@ -85,9 +86,11 @@ export async function buildDeveloperPrompt(
       ? opts.task.permittedExternalPaths.join('\n')
       : 'none';
 
-  const verifyCmds = verificationCommandList(
-    loadVerification(opts.projectRoot ?? resolveProjectRoot(opts.worktreePath)),
-  );
+  const projectRoot = opts.projectRoot ?? resolveProjectRoot(opts.worktreePath);
+  const verifyCmds = verificationCommandList(loadVerification(projectRoot));
+  const trailer = loadCommitSettings(projectRoot).attribution
+    ? COAUTHOR_TRAILER
+    : 'Do not add a `Co-Authored-By` trailer: this project turns it off.';
   const verifyList =
     verifyCmds.length > 0 ? verifyCmds.map((c) => `- ${c}`).join('\n') : '- (none configured)';
   const iteration = opts.iteration ?? 1;
@@ -148,7 +151,7 @@ export async function buildDeveloperPrompt(
     `## Commit message template\n` +
     `<conventional-commit type>: <subject> (${opts.taskId})\n\n` +
     `<body>\n\n` +
-    `Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>\n\n` +
+    `${trailer}\n\n` +
     `## Branch\nYou are on branch \`${opts.branch}\` checked out at \`${opts.worktreePath}\`.\n` +
     fixesBlock +
     resumeBlock +

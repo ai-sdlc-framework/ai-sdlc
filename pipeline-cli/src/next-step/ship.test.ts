@@ -587,6 +587,34 @@ describe('shipTask: approved path', () => {
     );
   });
 
+  const configure = (governance: string): void => {
+    execFileSync('git', ['init', '-q'], { cwd: h.ctx.workDir });
+    mkdirSync(join(h.ctx.workDir, '.ai-sdlc'), { recursive: true });
+    writeFileSync(
+      join(h.ctx.workDir, '.ai-sdlc', 'agent-role.yaml'),
+      `spec:\n  governance:\n${governance}`,
+    );
+  };
+
+  it('follows the project commit settings (AISDLC-1732)', async () => {
+    configure(
+      "    commitAttribution: false\n    completionCommitSubject: 'chore: mark task complete ({taskId})'\n",
+    );
+    scriptShip();
+    await shipTask(h.ctx, state);
+    const commit = h.runner.calls.find((c) => c.command === 'git' && c.args[0] === 'commit');
+    expect(commit?.args[2]).toMatch(/^chore: mark task complete \(AISDLC-900\)\n/);
+    expect(commit?.args[2]).not.toContain('Co-Authored-By');
+  });
+
+  it('stops on a subject template without {taskId} (AISDLC-1732)', async () => {
+    configure("    completionCommitSubject: 'chore: done'\n");
+    scriptShip();
+    const res = await shipTask(h.ctx, state);
+    expect(res.action === 'stop' && res.reason).toMatch(/must contain \{taskId\}/);
+    expect(indexOfCall(/^git (commit|push)/)).toBe(-1);
+  });
+
   it('marks Done, writes verdicts, commits, pushes, opens a DRAFT PR, flips ready - in order', async () => {
     scriptShip();
     const res = await shipTask(h.ctx, state);

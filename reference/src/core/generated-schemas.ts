@@ -605,6 +605,19 @@ export const agentRoleSchema = {
           description:
             'When true, task PRs are opened ready instead of draft (AISDLC-896). When false (default), they are opened draft only if a workflow runs CodeQL on pull requests; otherwise they are opened ready (AISDLC-1149), since no `Analyze` check would ever flip a draft.',
         },
+        commitAttribution: {
+          type: 'boolean',
+          default: true,
+          description:
+            'Whether commits the pipeline writes or asks the developer agent to write carry a `Co-Authored-By: Claude` trailer. `false` leaves it out. Never affects human authorship. Read from the main checkout.',
+        },
+        completionCommitSubject: {
+          type: 'string',
+          pattern: '\\{taskId\\}',
+          default: 'chore: mark {taskId} complete',
+          description:
+            'Subject of the task completion commit. Must contain `{taskId}`. Read from the main checkout.',
+        },
         allowResetHard: {
           type: 'boolean',
           description:

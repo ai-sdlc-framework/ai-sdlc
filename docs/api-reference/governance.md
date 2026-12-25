@@ -89,6 +89,8 @@ spec:
     allowReleaseMerge: false   # narrow grant: lets agents land the release PR only
     openTaskPrsReady: false    # true = open task PRs ready, never draft (default false: draft only where CodeQL runs on pull requests, AISDLC-1149)
     mergeAuthors: []           # GitHub logins the merge gate may merge for; empty = nobody
+    commitAttribution: true    # false = no Co-Authored-By trailer on generated commits or in the developer prompt
+    completionCommitSubject: 'chore: mark {taskId} complete'  # must contain {taskId}
 ```
 
 - **`preset: operator-trusted`** is sugar for `{ allowMerge: onGreenClean }`

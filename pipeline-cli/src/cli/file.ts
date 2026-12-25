@@ -66,6 +66,7 @@ import { knowledgeCitationWarning } from '../knowledge/filing-citation.js';
 import { writeAdoptDraft } from './file-adopt.js';
 import { formatWritten, realExec, type ExecResult } from './decisions-ledger.js';
 import { filingOverlapWarnings, openTaskFacts } from '../dispatch/file-overlap.js';
+import { buildCommitMessage, loadCommitSettings } from '../steps/commit-message.js';
 
 export const EVENT_LOG_REL = '.ai-sdlc/_decisions/events.jsonl';
 export const EVENTS_DIR_REL = '.ai-sdlc/_decisions/events';
@@ -325,13 +326,7 @@ function publish(
   try {
     const paths = p.materialise(wt);
     git(deps, wt, 'add', '--', ...paths);
-    git(
-      deps,
-      wt,
-      'commit',
-      '-m',
-      `${p.subject}\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`,
-    );
+    git(deps, wt, 'commit', '-m', buildCommitMessage(loadCommitSettings(p.repo), p.subject));
     if (p.inPlace) {
       git(
         deps,
