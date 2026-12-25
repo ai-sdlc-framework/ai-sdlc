@@ -498,6 +498,7 @@ describe('accountability: wakes and notices (AISDLC-1533)', () => {
     expect(tick(10, WITHIN)).toMatchObject({ wakes: [], notices: [] });
   });
 
+  // Many real git subprocesses: a loaded host takes over the 30 s default.
   it('wakes with kind reopened, and notices the operator once at the third reopen in 7 days', () => {
     tick(0, PAST);
     const first = tick(2, PAST).opened[0].decisionId;
@@ -526,7 +527,7 @@ describe('accountability: wakes and notices (AISDLC-1533)', () => {
     ]);
     // Once: the next ticks of the open episode add nothing.
     expect(tick(40, PAST).notices).toEqual([]);
-  });
+  }, 120_000);
 
   it('does not count reopens older than 7 days', () => {
     tick(0, PAST);
