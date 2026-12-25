@@ -199,8 +199,15 @@ describe('runSandboxAndReview — upstreamMainRef is baseSha (MAJOR fix #7)', ()
 describe('runSandboxAndReview — strict AQ2 in-container reviewers', () => {
   it('routes Stage 3 through the container runner when enabled and the proxy is up', async () => {
     vi.mocked(sandboxRunnerMod.runSandbox).mockResolvedValue({
-      outcome: 'error' as const,
-      error: 'mock',
+      outcome: 'success' as const,
+      differentialTest: {
+        upstreamSuitePassed: true,
+        upstreamSuiteOutput: '',
+        newTestsPassed: true,
+        newTestsOutput: '',
+        newCodeCoveragePct: 90,
+      },
+      durationMs: 1,
     });
     vi.mocked(sandboxRunnerMod.loadSandboxConfig).mockReturnValue({
       sandboxDriver: 'docker',

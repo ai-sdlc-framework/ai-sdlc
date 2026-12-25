@@ -28,6 +28,7 @@ import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/
 import { foldDecisionEvents } from '../decisions/projection.js';
 import { buildOperatorDigest } from '../decisions/operator-digest.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   PASSING_LEDGER,
@@ -193,7 +194,7 @@ const ADD = [
   'opt-b:B',
 ];
 
-describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
+describe.skipIf(!CAN_EXEC_TMP)('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
   it(
     'AC-3: add without --file is refused and the message names --file',
     async () => {

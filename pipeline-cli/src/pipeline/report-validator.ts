@@ -131,6 +131,14 @@ export const UntrustedPrReportSchema = z
         blockingFindings: z.number().int().min(0),
       })
       .strict(),
+    /** Set when Stage 2 stopped without a test result; such a report is never approved. */
+    sandboxStop: z
+      .object({
+        outcome: z.enum(['resource-breach', 'error']),
+        message: z.string().min(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

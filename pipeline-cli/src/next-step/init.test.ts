@@ -225,8 +225,12 @@ describe('initTask', () => {
 
   it('refuses a task that is already Done', async () => {
     writeTaskFile(h.root, { id: 'AISDLC-901', title: 'Shipped', status: 'Done' });
+    // Committed: an untracked task file would be filed by parent upkeep, which calls real `gh`.
+    git(h.root, 'add', '-A');
+    git(h.root, 'commit', '-q', '-m', 'shipped');
+    git(h.root, 'push', '-q', 'origin', 'main');
     const res = await initTask(h.ctx, 'AISDLC-901');
-    expect(res.ok).toBe(false);
+    expect(res).toMatchObject({ ok: false, reason: expect.stringMatching(/already shipped/) });
   });
 
   it('resumes an existing worktree and branch with commits (AISDLC-762.1)', async () => {

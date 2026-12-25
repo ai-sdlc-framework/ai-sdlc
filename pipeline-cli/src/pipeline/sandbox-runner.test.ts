@@ -1228,6 +1228,48 @@ describe('buildDockerRunArgs — hardened isolation flags (AISDLC-508 AC-1)', ()
     return join(dir, 'container.cid');
   }
 
+  it('keeps the isolation, CPU and memory arguments of the run container (AISDLC-1760)', () => {
+    const args = buildDockerRunArgs({
+      resourceLimits: loadSandboxConfig(join(import.meta.dirname, '../../..')).differentialTest
+        .resourceLimits,
+      seccompProfileJson: '/s.json',
+      cidFilePath: '/c.cid',
+      image: 'img',
+      command: ['cmd'],
+    });
+    expect(args).toEqual([
+      'run',
+      '--rm',
+      '--cidfile',
+      '/c.cid',
+      '--network=none',
+      '--cap-drop=ALL',
+      '--read-only',
+      '--tmpfs',
+      '/tmp:rw,noexec,nosuid,size=256m',
+      '--tmpfs',
+      '/sandbox/workspace:rw,noexec,nosuid',
+      '--pids-limit',
+      '512',
+      '--memory',
+      '4096m',
+      '--cpus',
+      '2',
+      '--user',
+      '65534:65534',
+      '--security-opt',
+      'seccomp=/s.json',
+      '--security-opt',
+      'no-new-privileges',
+      '-e',
+      'SANDBOX_PR_DIFF_B64',
+      '-e',
+      'SANDBOX_FIXTURE_B64',
+      'img',
+      'cmd',
+    ]);
+  });
+
   it('includes --cidfile with the provided cidFilePath', () => {
     const cidFilePath = makeCidFilePath();
     const args = buildDockerRunArgs({
@@ -4045,5 +4087,14 @@ describe('tailLines and output tail (AISDLC-1312)', () => {
     expect(r.upstreamSuiteOutput).toHaveLength(SANDBOX_OUTPUT_TAIL_BYTES);
     expect(r.upstreamSuiteOutput.endsWith('FAILURE-AT-END')).toBe(true);
     expect(r.newTestsOutput.endsWith('FAILURE-AT-END')).toBe(true);
+  });
+});
+
+describe('buildDifferentialTestScript — the base tree is a git repository (AISDLC-1760)', () => {
+  it('commits the staged base tree before the base suite runs', () => {
+    const script = buildDifferentialTestScript('a'.repeat(40));
+    const commit = script.indexOf('commit -q --no-verify --allow-empty -m base');
+    expect(commit).toBeGreaterThan(script.indexOf('git init -q -b main .'));
+    expect(commit).toBeLessThan(script.indexOf('UPSTREAM_OUTPUT=$('));
   });
 });

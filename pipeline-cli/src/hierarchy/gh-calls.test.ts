@@ -27,6 +27,7 @@ import {
   ledgerQuota,
   type GhCall,
 } from './gh-calls.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const tmp = () => mkdtempSync(path.join(tmpdir(), 'gh-calls-'));
 /** Ledger lines without the hourly `gh api rate_limit` snapshots. */
@@ -37,181 +38,201 @@ const RATE_LIMIT_JSON =
 describe('gh call log (AISDLC-963)', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it('a runner gh call writes one line with session, argv and exit', async () => {
-    const dir = tmp();
-    const bin = path.join(dir, 'bin');
-    mkdirSync(bin);
-    writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nprintf "x-ratelimit-remaining: 42\\n"\n');
-    chmodSync(path.join(bin, 'gh'), 0o755);
-    const log = ghCallsPath(dir);
-    vi.stubEnv('AI_SDLC_GH_CALL_LOG', log);
-    vi.stubEnv('AI_SDLC_HIERARCHY_SESSION', 's1');
-    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
-    await defaultRunner('gh', ['api', '-i', 'x']);
-    const calls = metered(log);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({
-      session: 's1',
-      argv: ['api', '-i', 'x'],
-      exit: 0,
-      remaining: 42,
-    });
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'a runner gh call writes one line with session, argv and exit',
+    async () => {
+      const dir = tmp();
+      const bin = path.join(dir, 'bin');
+      mkdirSync(bin);
+      writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nprintf "x-ratelimit-remaining: 42\\n"\n');
+      chmodSync(path.join(bin, 'gh'), 0o755);
+      const log = ghCallsPath(dir);
+      vi.stubEnv('AI_SDLC_GH_CALL_LOG', log);
+      vi.stubEnv('AI_SDLC_HIERARCHY_SESSION', 's1');
+      vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+      await defaultRunner('gh', ['api', '-i', 'x']);
+      const calls = metered(log);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({
+        session: 's1',
+        argv: ['api', '-i', 'x'],
+        exit: 0,
+        remaining: 42,
+      });
+    },
+  );
 
-  it('logs a failing gh call with its exit status and ignores non-gh commands', async () => {
-    const dir = tmp();
-    const bin = path.join(dir, 'bin');
-    mkdirSync(bin);
-    writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho boom >&2\nexit 4\n');
-    chmodSync(path.join(bin, 'gh'), 0o755);
-    const log = ghCallsPath(dir);
-    vi.stubEnv('AI_SDLC_GH_CALL_LOG', log);
-    vi.stubEnv('AI_SDLC_HIERARCHY_SESSION', 's2');
-    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
-    await defaultRunner('git', ['--version']);
-    expect(readGhCalls(log)).toHaveLength(0);
-    await expect(defaultRunner('gh', ['pr', 'view'])).rejects.toThrow(/boom/);
-    const r = await defaultRunner('gh', ['issue', 'list'], { allowFailure: true });
-    expect(r.code).toBe(4);
-    const calls = metered(log);
-    expect(calls).toHaveLength(2);
-    expect(calls[0]).toMatchObject({
-      session: 's2',
-      argv: ['pr', 'view'],
-      exit: 4,
-      error: 'boom',
-      rateLimited: false,
-    });
-    expect(calls[1]).toMatchObject({ argv: ['issue', 'list'], exit: 4 });
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'logs a failing gh call with its exit status and ignores non-gh commands',
+    async () => {
+      const dir = tmp();
+      const bin = path.join(dir, 'bin');
+      mkdirSync(bin);
+      writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho boom >&2\nexit 4\n');
+      chmodSync(path.join(bin, 'gh'), 0o755);
+      const log = ghCallsPath(dir);
+      vi.stubEnv('AI_SDLC_GH_CALL_LOG', log);
+      vi.stubEnv('AI_SDLC_HIERARCHY_SESSION', 's2');
+      vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+      await defaultRunner('git', ['--version']);
+      expect(readGhCalls(log)).toHaveLength(0);
+      await expect(defaultRunner('gh', ['pr', 'view'])).rejects.toThrow(/boom/);
+      const r = await defaultRunner('gh', ['issue', 'list'], { allowFailure: true });
+      expect(r.code).toBe(4);
+      const calls = metered(log);
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toMatchObject({
+        session: 's2',
+        argv: ['pr', 'view'],
+        exit: 4,
+        error: 'boom',
+        rateLimited: false,
+      });
+      expect(calls[1]).toMatchObject({ argv: ['issue', 'list'], exit: 4 });
+    },
+  );
 
-  it('the shim logs a direct call once and passes output and exit through', () => {
-    const dir = tmp();
-    const real = path.join(dir, 'real');
-    mkdirSync(real);
-    writeFileSync(
-      path.join(real, 'gh'),
-      '#!/bin/sh\nprintf "x-ratelimit-remaining: 7\\nhi\\n"\nexit 3\n',
-    );
-    chmodSync(path.join(real, 'gh'), 0o755);
-    const shim = installGhShim(dir);
-    const log = ghCallsPath(dir);
-    const env = {
-      ...process.env,
-      PATH: `${shim}:${real}:${process.env.PATH}`,
-      AI_SDLC_GH_CALL_LOG: log,
-      AI_SDLC_HIERARCHY_SESSION: 'ex1',
-    };
-    let status = 0;
-    let out: string;
-    try {
-      out = execFileSync('gh', ['api', '-i', 'z'], { env, encoding: 'utf-8' });
-    } catch (e) {
-      status = (e as { status: number }).status;
-      out = (e as { stdout: string }).stdout;
-    }
-    expect(status).toBe(3);
-    expect(out).toContain('hi');
-    expect(metered(log)).toEqual([
-      expect.objectContaining({ session: 'ex1', argv: ['api', '-i', 'z'], exit: 3, remaining: 7 }),
-    ]);
-    // A call already logged by the runner is not logged again.
-    try {
-      execFileSync('gh', ['x'], { env: { ...env, AI_SDLC_GH_CALL_LOGGED: '1' }, stdio: 'pipe' });
-    } catch {
-      /* exit 3 */
-    }
-    expect(metered(log)).toHaveLength(1);
-    // auth subcommands are logged too.
-    try {
-      execFileSync('gh', ['auth', 'status'], { env, stdio: 'pipe' });
-    } catch {
-      /* exit 3 */
-    }
-    expect(metered(log)[1]).toMatchObject({ argv: ['auth', 'status'], exit: 3 });
-  });
-
-  it('a canned rate-limit stderr sets rateLimited and keeps the first line (AISDLC-1439)', async () => {
-    const dir = tmp();
-    const bin = path.join(dir, 'bin');
-    mkdirSync(bin);
-    writeFileSync(
-      path.join(bin, 'gh'),
-      `#!/bin/sh\nif [ "$2" = rate_limit ]; then echo '${RATE_LIMIT_JSON}'; exit 0; fi\n` +
-        'printf "\\ngh: API rate limit exceeded for user ID 1.\\nmore\\n" >&2\nexit 1\n',
-    );
-    chmodSync(path.join(bin, 'gh'), 0o755);
-    const log = ghCallsPath(dir);
-    vi.stubEnv('AI_SDLC_GH_CALL_LOG', log);
-    vi.stubEnv('AI_SDLC_HIERARCHY_SESSION', 'rl');
-    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
-    await defaultRunner('gh', ['pr', 'list'], { allowFailure: true });
-    await defaultRunner('gh', ['pr', 'list'], { allowFailure: true });
-    const calls = readGhCalls(log);
-    expect(calls[0]).toMatchObject({
-      argv: ['pr', 'list'],
-      exit: 1,
-      error: 'gh: API rate limit exceeded for user ID 1.',
-      rateLimited: true,
-    });
-    // One hourly snapshot after the first call, none after the second.
-    expect(calls.map((c) => c.argv.join(' '))).toEqual(['pr list', 'api rate_limit', 'pr list']);
-    expect(calls[1]!.quota).toEqual({
-      core: { remaining: 4321, limit: 5000, reset: 1790000000 },
-      graphql: { remaining: 77, limit: 5000, reset: 1790000001 },
-    });
-    // An explicit rate_limit read is recorded with its quota and renews the stamp.
-    await defaultRunner('gh', ['api', 'rate_limit']);
-    expect(readGhCalls(log)[3]).toMatchObject({
-      argv: ['api', 'rate_limit'],
-      quota: { core: { remaining: 4321 } },
-    });
-  });
-
-  it('the shim records error, rateLimited and one hourly snapshot (AISDLC-1439)', () => {
-    const dir = tmp();
-    const real = path.join(dir, 'real');
-    mkdirSync(real);
-    writeFileSync(
-      path.join(real, 'gh'),
-      `#!/bin/sh\nif [ "$2" = rate_limit ]; then echo '${RATE_LIMIT_JSON}'; exit 0; fi\n` +
-        'echo "API rate limit exceeded for installation" >&2\nexit 1\n',
-    );
-    chmodSync(path.join(real, 'gh'), 0o755);
-    const shim = installGhShim(dir);
-    const log = ghCallsPath(dir);
-    const env = {
-      ...process.env,
-      PATH: `${shim}:${real}:${process.env.PATH}`,
-      AI_SDLC_GH_CALL_LOG: log,
-      AI_SDLC_HIERARCHY_SESSION: 'ex/2',
-    };
-    let stderr = '';
-    for (let i = 0; i < 2; i++) {
+  it.skipIf(!CAN_EXEC_TMP)(
+    'the shim logs a direct call once and passes output and exit through',
+    () => {
+      const dir = tmp();
+      const real = path.join(dir, 'real');
+      mkdirSync(real);
+      writeFileSync(
+        path.join(real, 'gh'),
+        '#!/bin/sh\nprintf "x-ratelimit-remaining: 7\\nhi\\n"\nexit 3\n',
+      );
+      chmodSync(path.join(real, 'gh'), 0o755);
+      const shim = installGhShim(dir);
+      const log = ghCallsPath(dir);
+      const env = {
+        ...process.env,
+        PATH: `${shim}:${real}:${process.env.PATH}`,
+        AI_SDLC_GH_CALL_LOG: log,
+        AI_SDLC_HIERARCHY_SESSION: 'ex1',
+      };
+      let status = 0;
+      let out: string;
       try {
-        execFileSync('gh', ['issue', 'list'], { env, stdio: 'pipe' });
+        out = execFileSync('gh', ['api', '-i', 'z'], { env, encoding: 'utf-8' });
       } catch (e) {
-        stderr = String((e as { stderr: Buffer }).stderr);
+        status = (e as { status: number }).status;
+        out = (e as { stdout: string }).stdout;
       }
-    }
-    expect(stderr).toContain('API rate limit exceeded');
-    const calls = readGhCalls(log);
-    expect(calls.map((c) => c.argv.join(' '))).toEqual([
-      'issue list',
-      'api rate_limit',
-      'issue list',
-    ]);
-    expect(calls[0]).toMatchObject({
-      exit: 1,
-      error: 'API rate limit exceeded for installation',
-      rateLimited: true,
-    });
-    expect(calls[1]!.quota?.graphql).toEqual({ remaining: 77, limit: 5000, reset: 1790000001 });
-    expect(readFileSync(quotaStampPath(log, 'ex/2'), 'utf-8')).toMatch(/^\d{4}-/);
-    // A direct rate_limit read through the shim carries its quota.
-    execFileSync('gh', ['api', 'rate_limit'], { env, stdio: 'pipe' });
-    expect(readGhCalls(log)[3]?.quota?.core?.remaining).toBe(4321);
-  });
+      expect(status).toBe(3);
+      expect(out).toContain('hi');
+      expect(metered(log)).toEqual([
+        expect.objectContaining({
+          session: 'ex1',
+          argv: ['api', '-i', 'z'],
+          exit: 3,
+          remaining: 7,
+        }),
+      ]);
+      // A call already logged by the runner is not logged again.
+      try {
+        execFileSync('gh', ['x'], { env: { ...env, AI_SDLC_GH_CALL_LOGGED: '1' }, stdio: 'pipe' });
+      } catch {
+        /* exit 3 */
+      }
+      expect(metered(log)).toHaveLength(1);
+      // auth subcommands are logged too.
+      try {
+        execFileSync('gh', ['auth', 'status'], { env, stdio: 'pipe' });
+      } catch {
+        /* exit 3 */
+      }
+      expect(metered(log)[1]).toMatchObject({ argv: ['auth', 'status'], exit: 3 });
+    },
+  );
+
+  it.skipIf(!CAN_EXEC_TMP)(
+    'a canned rate-limit stderr sets rateLimited and keeps the first line (AISDLC-1439)',
+    async () => {
+      const dir = tmp();
+      const bin = path.join(dir, 'bin');
+      mkdirSync(bin);
+      writeFileSync(
+        path.join(bin, 'gh'),
+        `#!/bin/sh\nif [ "$2" = rate_limit ]; then echo '${RATE_LIMIT_JSON}'; exit 0; fi\n` +
+          'printf "\\ngh: API rate limit exceeded for user ID 1.\\nmore\\n" >&2\nexit 1\n',
+      );
+      chmodSync(path.join(bin, 'gh'), 0o755);
+      const log = ghCallsPath(dir);
+      vi.stubEnv('AI_SDLC_GH_CALL_LOG', log);
+      vi.stubEnv('AI_SDLC_HIERARCHY_SESSION', 'rl');
+      vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+      await defaultRunner('gh', ['pr', 'list'], { allowFailure: true });
+      await defaultRunner('gh', ['pr', 'list'], { allowFailure: true });
+      const calls = readGhCalls(log);
+      expect(calls[0]).toMatchObject({
+        argv: ['pr', 'list'],
+        exit: 1,
+        error: 'gh: API rate limit exceeded for user ID 1.',
+        rateLimited: true,
+      });
+      // One hourly snapshot after the first call, none after the second.
+      expect(calls.map((c) => c.argv.join(' '))).toEqual(['pr list', 'api rate_limit', 'pr list']);
+      expect(calls[1]!.quota).toEqual({
+        core: { remaining: 4321, limit: 5000, reset: 1790000000 },
+        graphql: { remaining: 77, limit: 5000, reset: 1790000001 },
+      });
+      // An explicit rate_limit read is recorded with its quota and renews the stamp.
+      await defaultRunner('gh', ['api', 'rate_limit']);
+      expect(readGhCalls(log)[3]).toMatchObject({
+        argv: ['api', 'rate_limit'],
+        quota: { core: { remaining: 4321 } },
+      });
+    },
+  );
+
+  it.skipIf(!CAN_EXEC_TMP)(
+    'the shim records error, rateLimited and one hourly snapshot (AISDLC-1439)',
+    () => {
+      const dir = tmp();
+      const real = path.join(dir, 'real');
+      mkdirSync(real);
+      writeFileSync(
+        path.join(real, 'gh'),
+        `#!/bin/sh\nif [ "$2" = rate_limit ]; then echo '${RATE_LIMIT_JSON}'; exit 0; fi\n` +
+          'echo "API rate limit exceeded for installation" >&2\nexit 1\n',
+      );
+      chmodSync(path.join(real, 'gh'), 0o755);
+      const shim = installGhShim(dir);
+      const log = ghCallsPath(dir);
+      const env = {
+        ...process.env,
+        PATH: `${shim}:${real}:${process.env.PATH}`,
+        AI_SDLC_GH_CALL_LOG: log,
+        AI_SDLC_HIERARCHY_SESSION: 'ex/2',
+      };
+      let stderr = '';
+      for (let i = 0; i < 2; i++) {
+        try {
+          execFileSync('gh', ['issue', 'list'], { env, stdio: 'pipe' });
+        } catch (e) {
+          stderr = String((e as { stderr: Buffer }).stderr);
+        }
+      }
+      expect(stderr).toContain('API rate limit exceeded');
+      const calls = readGhCalls(log);
+      expect(calls.map((c) => c.argv.join(' '))).toEqual([
+        'issue list',
+        'api rate_limit',
+        'issue list',
+      ]);
+      expect(calls[0]).toMatchObject({
+        exit: 1,
+        error: 'API rate limit exceeded for installation',
+        rateLimited: true,
+      });
+      expect(calls[1]!.quota?.graphql).toEqual({ remaining: 77, limit: 5000, reset: 1790000001 });
+      expect(readFileSync(quotaStampPath(log, 'ex/2'), 'utf-8')).toMatch(/^\d{4}-/);
+      // A direct rate_limit read through the shim carries its quota.
+      execFileSync('gh', ['api', 'rate_limit'], { env, stdio: 'pipe' });
+      expect(readGhCalls(log)[3]?.quota?.core?.remaining).toBe(4321);
+    },
+  );
 
   it('failure fields, rate-limit text, resource header and snapshot parsing', () => {
     expect(failureFields(0, 'whatever')).toEqual({});
