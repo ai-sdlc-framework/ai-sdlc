@@ -182,8 +182,7 @@ describe('detail text width', () => {
     const body = el.querySelector('[aria-label="Body of DEC-1"]')!;
     expect(body.classList).toContain('full');
     expect(body.classList).not.toContain('document');
-    await act(async () => el.querySelector<HTMLElement>('[data-option="opt-a"] button')!.click());
-    const field = el.querySelector('form input')!;
+    const field = el.querySelector('input[aria-label="Add a note (optional)"]')!;
     expect(field.classList).toContain('rationale');
   });
 });
