@@ -16,7 +16,6 @@
  *   cli-file adopt-pr <number> --id <ID> [--pr] [--no-brief] [--out <dir>]   (AISDLC-1486)
  */
 
-import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -65,16 +64,13 @@ import {
 import type { DecisionEvent } from '../decisions/decision-record.js';
 import { knowledgeCitationWarning } from '../knowledge/filing-citation.js';
 import { writeAdoptDraft } from './file-adopt.js';
+import { formatWritten, realExec, type ExecResult } from './decisions-ledger.js';
 import { filingOverlapWarnings, openTaskFacts } from '../dispatch/file-overlap.js';
 
 export const EVENT_LOG_REL = '.ai-sdlc/_decisions/events.jsonl';
 export const EVENTS_DIR_REL = '.ai-sdlc/_decisions/events';
 
-export interface ExecResult {
-  status: number;
-  stdout: string;
-  stderr: string;
-}
+export { formatWritten, type ExecResult };
 
 export interface FileDeps {
   exec(cmd: string, args: string[], cwd: string): ExecResult;
@@ -97,11 +93,6 @@ function requirePr(deps: FileDeps, pr: boolean): void {
 }
 
 export class FileRefusal extends Error {}
-
-function realExec(cmd: string, args: string[], cwd: string): ExecResult {
-  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
-  return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
-}
 
 /**
  * AISDLC-1148: refuse only on `severity == "error"` issues, like the CI gate.
@@ -148,27 +139,6 @@ function git(deps: FileDeps, cwd: string, ...args: string[]): string {
   const r = deps.exec('git', args, cwd);
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${r.stderr.trim()}`);
   return r.stdout;
-}
-
-/**
- * AISDLC-1474: run the repository's own prettier (`<repo>/node_modules/.bin/prettier`) with
- * `--write` on the files a filing command wrote, from the filing worktree so the repository's
- * config and `.prettierignore` apply. No prettier in the repository: skip silently. A prettier
- * error keeps the file as written and prints a warning naming it; filing goes on.
- * Never pass event files here: their names hash their exact text (AISDLC-719).
- */
-export function formatWritten(deps: FileDeps, repo: string, wt: string, rels: string[]): void {
-  const bin = join(repo, 'node_modules', '.bin', 'prettier');
-  if (!existsSync(bin)) return;
-  for (const rel of rels) {
-    if (!existsSync(join(wt, rel))) continue;
-    const r = deps.exec(bin, ['--write', '--ignore-unknown', rel], wt);
-    if (r.status !== 0) {
-      console.error(
-        `warning: prettier could not format ${rel}; committing it as written: ${(r.stderr || r.stdout).trim()}`,
-      );
-    }
-  }
 }
 
 // -- Validation ---------------------------------------------------------------

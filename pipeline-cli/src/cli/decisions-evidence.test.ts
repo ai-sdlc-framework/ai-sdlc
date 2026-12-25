@@ -107,6 +107,18 @@ function writeLedger(quote: string): string {
   return p;
 }
 
+/** Give the fixture repository a prettier, as `<repo>/node_modules/.bin/prettier`. */
+function linkPrettier(): string {
+  const prettier = join(
+    dirname(createRequire(import.meta.url).resolve('prettier/package.json')),
+    'bin',
+    'prettier.cjs',
+  );
+  mkdirSync(join(tmp, 'node_modules', '.bin'), { recursive: true });
+  symlinkSync(prettier, join(tmp, 'node_modules', '.bin', 'prettier'));
+  return prettier;
+}
+
 describe('cli-decisions evidence', () => {
   it('hash prints the draftSha256', async () => {
     await run('evidence', 'hash', join(tmp, 'draft.md'));
@@ -154,6 +166,19 @@ describe('decision gate (AISDLC-1452)', () => {
     join(tmp, '.ai-sdlc', 'decisions', 'evidence', `${id}.json`);
   const answer = (...extra: string[]): Promise<void> =>
     run('answer', 'DEC-0001', 'a', '--by', 'op@test', '--rationale', 'r', ...extra);
+
+  it('add stores a ledger that passes prettier --check (AISDLC-1748)', async () => {
+    const prettier = linkPrettier();
+    await run(...ADD, '--evidence', writeLedger('A = 1'));
+    expect(spawnSync(prettier, ['--check', stored('DEC-0001')]).status).toBe(0);
+  });
+
+  it('answer stores a ledger that passes prettier --check (AISDLC-1748)', async () => {
+    await run(...ADD, '--source', 'subagent-escalation');
+    const prettier = linkPrettier();
+    await answer('--evidence', writeLedger('A = 1'));
+    expect(spawnSync(prettier, ['--check', stored('DEC-0001')]).status).toBe(0);
+  });
 
   it('add refuses with no --evidence and names the re-check command', async () => {
     await expect(run(...ADD)).rejects.toThrow(/exit\(1\)/);
@@ -284,13 +309,7 @@ describe('evidence attach (AISDLC-1661)', () => {
   });
 
   it('writes a prettier-conformant local copy of an unformatted ledger', async () => {
-    const prettier = join(
-      dirname(createRequire(import.meta.url).resolve('prettier/package.json')),
-      'bin',
-      'prettier.cjs',
-    );
-    mkdirSync(join(tmp, 'node_modules', '.bin'), { recursive: true });
-    symlinkSync(prettier, join(tmp, 'node_modules', '.bin', 'prettier'));
+    const prettier = linkPrettier();
     await run(...ADD);
     await attach(writeLedger('A = 1'));
     expect(spawnSync(prettier, ['--check', stored()], { encoding: 'utf8' }).status).toBe(0);

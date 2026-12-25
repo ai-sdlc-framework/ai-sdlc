@@ -6,7 +6,8 @@
  */
 
 import type { DecisionEvent } from '../decisions/decision-record.js';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join as joinPath } from 'node:path';
 import { appendDecisionEvent } from '../decisions/event-log.js';
 import {
@@ -82,11 +83,58 @@ export function ledgerWithDraft(
   return `${JSON.stringify({ ...ledger, draft }, null, 2)}\n`;
 }
 
-/** Store a ledger as the decision's local copy (not --file: the next answer reads it there). */
-export function storeLedgerLocally(workDir: string, decisionId: string, text: string): void {
-  const dest = joinPath(workDir, decisionLedgerRel(decisionId));
+export interface ExecResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
+
+export function realExec(cmd: string, args: string[], cwd: string): ExecResult {
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8' });
+  return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+}
+
+/**
+ * AISDLC-1474: run the repository's own prettier (`<repo>/node_modules/.bin/prettier`) with
+ * `--write` on the files a command wrote, from the worktree they are in so the repository's
+ * config and `.prettierignore` apply. No prettier in the repository: skip silently. A prettier
+ * error keeps the file as written and prints a warning naming it; the command goes on.
+ * Never pass event files here: their names hash their exact text (AISDLC-719).
+ */
+export function formatWritten(
+  deps: { exec: typeof realExec },
+  repo: string,
+  wt: string,
+  rels: string[],
+): void {
+  const bin = joinPath(repo, 'node_modules', '.bin', 'prettier');
+  if (!existsSync(bin)) return;
+  for (const rel of rels) {
+    if (!existsSync(joinPath(wt, rel))) continue;
+    const r = deps.exec(bin, ['--write', '--ignore-unknown', rel], wt);
+    if (r.status !== 0) {
+      console.error(
+        `warning: prettier could not format ${rel}; keeping it as written: ${(r.stderr || r.stdout).trim()}`,
+      );
+    }
+  }
+}
+
+/**
+ * Store a ledger as the decision's local copy (not --file: the next answer reads it there),
+ * formatted by `repoRoot`'s prettier so it passes format:check (AISDLC-1748).
+ */
+export function storeLedgerLocally(
+  workDir: string,
+  decisionId: string,
+  text: string,
+  repoRoot: string,
+): void {
+  const rel = decisionLedgerRel(decisionId);
+  const dest = joinPath(workDir, rel);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, text);
+  formatWritten({ exec: realExec }, repoRoot, workDir, [rel]);
 }
 
 /** The one place a decision event reaches the local store; returns the last path written. */
