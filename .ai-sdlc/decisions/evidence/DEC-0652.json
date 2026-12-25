@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0652",
+  "draftSha256": "7afbb9d84df1b62e61162198c56d958b021c54fa8c416f3ab0dac92c4046e632",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T05:54:00Z",
+  "entries": [
+    {
+      "id": "alarm",
+      "kind": "fact",
+      "claim": "DEC-0652: PR #4016 (task AISDLC-1733) is past the 4.07 h time-to-land target; owner operator-dispatch; options mitigate and dismiss",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0652",
+        "output": "PR #4016 (ai-sdlc/aisdlc-1733-...) opened 2026-12-25T00:03:02Z; age 4.25h, time-to-land target 4.07h. owner operator-dispatch; options: mitigate, dismiss; lifecycle: open",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "target",
+      "kind": "fact",
+      "claim": "time-to-land target is 4.07 h, owner operator-dispatch",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 9,
+        "quote": "target: 4.07"
+      }
+    },
+    {
+      "id": "rule",
+      "kind": "fact",
+      "claim": "late-pr is raised for an open task PR older than the time-to-land target (docs/operations/kpi.md)",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 127,
+        "quote": "| `late-pr` | an open task PR is older than the `time-to-land` target"
+      }
+    },
+    {
+      "id": "options",
+      "kind": "fact",
+      "claim": "The record's options are mitigate (cause and mitigation) and dismiss (expected or resolved)",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 469,
+        "quote": "{ id: 'mitigate', description: 'The owner records a cause and a mitigation' },"
+      }
+    },
+    {
+      "id": "opened",
+      "kind": "fact",
+      "claim": "Four task PRs #4016-#4019 were opened between 00:03Z and 00:15Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4016..4019 --json createdAt",
+        "output": "4016 00:03:02Z; 4017 00:08:18Z; 4018 00:10:42Z; 4019 00:14:30Z (2026-12-25)",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "allraised",
+      "kind": "fact",
+      "claim": "All four raised a late-pr alarm",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/kpi-alarms.json",
+        "output": "late-pr/4018, /4017, /4016 at 04:18:04Z; late-pr/4019 at 04:19:03Z",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "redmain",
+      "kind": "fact",
+      "claim": "main failed pnpm format:check until PR #4021 merged at 00:31Z",
+      "status": "checked",
+      "source": {
+        "command": "gh run list/view --workflow \"Main Health Monitor\"; gh pr view 4021",
+        "output": "runs 22:57:49Z (51682299842), 23:40:28Z, 00:31:02Z: main-health FAIL format=failure; run 00:31:10Z success; #4021 mergedAt 2026-12-25T00:31:07Z",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "boot",
+      "kind": "fact",
+      "claim": "The machine was restarted at about 02:52Z (19:52 MST)",
+      "status": "checked",
+      "source": {
+        "command": "sysctl kern.boottime; uptime",
+        "output": "kern.boottime sec = 1798167160 Thu Dec 24 19:52:40 2026 (02:52:40Z); up 2:57 at 22:49 MST",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "panic",
+      "kind": "fact",
+      "claim": "The restart followed a kernel panic",
+      "status": "checked",
+      "source": {
+        "command": "head /Library/Logs/DiagnosticReports/panic-full-2026-12-24-201802.0002.panic",
+        "output": "timestamp 2026-12-24 20:18:02 -0700 (written after boot); \"panic(cpu 3 ...): kernelmanager_helper[25050] exited\"",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "cap0",
+      "kind": "fact",
+      "claim": "After the restart dispatch reported an executor limit of 0 because of load, from about 03:30Z and again from 05:21Z (still 0 at 05:53Z)",
+      "status": "checked",
+      "source": {
+        "command": "read .ai-sdlc/dispatch/handoff/notices.json (watchdog reports)",
+        "output": "05:19:25Z: executor-cap 6567s old (since about 03:30Z), cap 0 with 7 claimable of 19 queued, limited by load headroom, load 14.33 on 12 cpus; 05:22:58Z: cap 0, load 22.14; watchdog-report.json 05:52:33Z: cap 0 again since 05:21:08Z",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "tasks",
+      "kind": "fact",
+      "claim": "AISDLC-1735 to 1739 (resource monitoring, fewer processes, warnings) are filed against the load",
+      "status": "checked",
+      "source": {
+        "command": "ls backlog/tasks; grep incident in AISDLC-1735..1739",
+        "output": "1735 sample/log resources; 1736 read resources and limits; 1737 Resources view; 1738 \"starts far fewer processes\"; 1739 warn before limits; 1735 cites the 2026-12-24 incident (panic; new processes refused from 18:02:06 MST)",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "d-pralarms",
+      "kind": "dependency",
+      "claim": "pr-alarms.ts exists",
+      "status": "checked",
+      "what": "late-pr emitter",
+      "exists": {
+        "path": "pipeline-cli/src/kpi/pr-alarms.ts"
+      }
+    },
+    {
+      "id": "d-kpi",
+      "kind": "dependency",
+      "claim": "kpi.md exists",
+      "status": "checked",
+      "what": "KPI doc",
+      "exists": {
+        "path": "docs/operations/kpi.md"
+      }
+    },
+    {
+      "id": "d-rec",
+      "kind": "fact",
+      "claim": "The alarm record DEC-0652 exists in this checkout",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0652",
+        "output": "DEC-0652 lifecycle: open, scope kpi-alarm:late-pr",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "d-pr",
+      "kind": "fact",
+      "claim": "PR #4016 exists",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4016 --json createdAt,mergedAt,state,isDraft,mergeStateStatus",
+        "output": "4016 OPEN, isDraft true, mergedAt null",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "zero",
+      "kind": "fact",
+      "claim": "The alarm record shows DIRTY 0h, BEHIND 0h, CI 0h, REVIEW 0h",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0652",
+        "output": "Time in each blocked state: DIRTY 0h, BEHIND 0h, CI 0h, REVIEW 0h",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "refused",
+      "kind": "fact",
+      "claim": "From about 01:02Z every newly started process was refused the directory service, so launchd jobs failed (AISDLC-1735)",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1735 - control service samples and logs ai-sdlc resource use.md",
+        "line": 52,
+        "quote": "every newly started process was refused the directory service"
+      }
+    },
+    {
+      "id": "causes",
+      "kind": "assumption",
+      "claim": "The shared events explain the whole delay of this PR; how long each held it was not measured",
+      "status": "checked",
+      "restsOn": ["redmain", "boot", "cap0"],
+      "falsifiedBy": "a PR still open four hours after executors run again, or a PR-specific delay (review rounds, test timeouts, process-launch failures from 01:02Z)"
+    },
+    {
+      "id": "class",
+      "kind": "assumption",
+      "claim": "This is a class a decision",
+      "status": "checked",
+      "restsOn": ["alarm"],
+      "falsifiedBy": "the record turning out irreversible or loosening a control"
+    },
+    {
+      "id": "p-648",
+      "kind": "fact",
+      "claim": "The executor stopped on failures outside its change (DEC-0648)",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0648",
+        "output": "control-service/src/idle.test.ts and claim-wait.test.ts timeouts, neither package in the branch diff; 34 evidence files fail prettier",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    },
+    {
+      "id": "p-queue",
+      "kind": "fact",
+      "claim": "PR is still a draft and the task is back in the queue for another developer round",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/queue/AISDLC-1733.dispatch.json; gh pr view 4016",
+        "output": "isDraft true; resumedAt 03:21:00Z, developerRound true",
+        "ranAt": "2026-12-25T05:54:00Z"
+      }
+    }
+  ],
+  "draft": "DEC-0652: PR #4016 (task AISDLC-1733) has been open longer than the time-to-land target of 4.07 hours. What do we record for this alarm?\n\n1. Requirement. The dispatch loop raises a `late-pr` alarm when an open task PR is older than the time-to-land target (docs/operations/kpi.md), and its owner records either a cause and a mitigation, or that the condition is expected or resolved. The alarm stands: it is how a stuck PR gets noticed. Deleting it is not proposed.\n2. Problem. PR #4016 was opened on 2026-12-25 at 00:03Z. It is still a draft: its executor stopped on failures outside its change, among them test timeouts (DEC-0648), and the task is back in the queue for another developer round. The choice is what goes on record: a cause with its mitigation, a dismissal, or nothing yet.\n3. Evidence. Four task PRs (#4016, #4017, #4018, #4019) were opened between 00:03Z and 00:15Z and all four raised this alarm. Known events in that time: main failed `pnpm format:check` until PR #4021 merged at 00:31Z; from about 01:02Z every newly started process was refused the directory service, so launchd jobs failed (task AISDLC-1735 records it), and the machine was restarted at about 02:52Z after a kernel panic; after the restart dispatch reported an executor limit of 0 because of machine load, between about 03:30Z and 05:22Z and again from 05:21Z. The alarm record shows 0 hours in each of the states DIRTY, BEHIND, CI and REVIEW. Tasks AISDLC-1735 to 1739 (resource monitoring, fewer processes, warnings) are filed against the load.\n4. Options.\na. mitigate: record the cause (red main, the directory service refusals and the restart, the executor limit of 0) and the mitigation (PR #4021, the restart, AISDLC-1735 to 1739).\nb. dismiss: record that the condition is expected or already resolved.\nc. Leave the alarm open until the PR merges, then decide.\nReject all if the target of 4.07 hours is itself wrong for a night with a machine restart; then the target, not this PR, is the question.\n5. Recommendation: a. Strongest case against: DEC-0648 already records why this task stopped. It survives because the alarm is a separate record and should point to the same cause. Trace: the alarm record DEC-0652 (exists), PR #4016 (exists), `pipeline-cli/src/kpi/pr-alarms.ts` (exists). Silent failure: a cause recorded once for several PRs hides a second, PR-specific cause; the PR staying open after executors run again would show it.\n6. Domain review. The owner named on the record is the dispatch session. Class a.\nWeakest assumption: the shared events explain the whole delay of this PR; how long each one held it was not measured. Falsified if the PR is still open four hours after executors are running again.\n"
+}
