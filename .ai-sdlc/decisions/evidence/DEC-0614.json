@@ -229,11 +229,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "A fingerprint inside a file proves nothing alone since an editor can recompute it; the committed copy on protected main is the reference. An agent that can edit a report could also sign it.",
-      "restsOn": [
-        "prot",
-        "key",
-        "hash"
-      ],
+      "restsOn": ["prot", "key", "hash"],
       "falsifiedBy": "The committed copy can be rewritten without review."
     },
     {
@@ -241,9 +237,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "About five committed files a year: four quarterly and one annual.",
-      "restsOn": [
-        "pos"
-      ],
+      "restsOn": ["pos"],
       "falsifiedBy": "More cadences are committed."
     },
     {
@@ -251,9 +245,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Nobody may ever compare a report with its committed copy.",
-      "restsOn": [
-        "nogen"
-      ],
+      "restsOn": ["nogen"],
       "falsifiedBy": "A check command is run routinely."
     },
     {
@@ -261,9 +253,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Class (a) because it uses no key; choosing signing (b or c) is class (c), credentials.",
-      "restsOn": [
-        "key"
-      ],
+      "restsOn": ["key"],
       "falsifiedBy": "Workflow identity signing is classed as needing no operator credential."
     },
     {
@@ -271,10 +261,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Auditors accept git history as proof.",
-      "restsOn": [
-        "prot",
-        "nist"
-      ],
+      "restsOn": ["prot", "nist"],
       "falsifiedBy": "One auditor rejects it."
     }
   ],

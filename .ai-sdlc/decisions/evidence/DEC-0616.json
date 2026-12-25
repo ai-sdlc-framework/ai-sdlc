@@ -173,9 +173,7 @@
       "kind": "assumption",
       "claim": "OQ-1 is answered \"no gate\".",
       "status": "checked",
-      "restsOn": [
-        "f-onlyrfc"
-      ],
+      "restsOn": ["f-onlyrfc"],
       "falsifiedBy": "the gate is approved; then option d applies"
     },
     {
@@ -183,10 +181,7 @@
       "kind": "assumption",
       "claim": "A per-run flag would let an agent calling these programs lift its own limit more easily than a setting change would.",
       "status": "checked",
-      "restsOn": [
-        "f-proposed",
-        "f-min"
-      ],
+      "restsOn": ["f-proposed", "f-min"],
       "falsifiedBy": "evidence that agents change the limit setting as readily as they would pass a flag"
     }
   ],

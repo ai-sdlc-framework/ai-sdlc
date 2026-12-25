@@ -272,11 +272,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "With no model a person still writes the story; quoted records read badly but the dated record is the evidence, and a model can draft from the list later. Deleting the section leaves claimants writing by hand.",
-      "restsOn": [
-        "cra1",
-        "cra2",
-        "decs"
-      ],
+      "restsOn": ["cra1", "cra2", "decs"],
       "falsifiedBy": "Claimants cannot produce a claim from the dated list."
     },
     {
@@ -284,9 +280,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "The RFC cites no adopter request for the section.",
-      "restsOn": [
-        "credit"
-      ],
+      "restsOn": ["credit"],
       "falsifiedBy": "A cited adopter request is found in RFC-0033."
     },
     {
@@ -294,9 +288,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Ordinary product choices could be listed as research; sampling would show it.",
-      "restsOn": [
-        "count"
-      ],
+      "restsOn": ["count"],
       "falsifiedBy": "Entries are pre-filtered reliably."
     },
     {
@@ -304,9 +296,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Report format is class (a); filing a tax claim is the operator (c).",
-      "restsOn": [
-        "credit"
-      ],
+      "restsOn": ["credit"],
       "falsifiedBy": "The planner classes the format as touching legal matters."
     },
     {
@@ -314,9 +304,7 @@
       "status": "checked",
       "kind": "assumption",
       "claim": "Decision records capture real technical uncertainty.",
-      "restsOn": [
-        "decs"
-      ],
+      "restsOn": ["decs"],
       "falsifiedBy": "A tax adviser finds few usable entries in one quarter."
     }
   ],

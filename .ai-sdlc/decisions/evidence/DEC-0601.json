@@ -240,10 +240,7 @@
       "kind": "assumption",
       "claim": "Medium on every miss floods the decision list, and too few alerts hide a check that never runs.",
       "status": "checked",
-      "restsOn": [
-        "f-med",
-        "f-runs"
-      ],
+      "restsOn": ["f-med", "f-runs"],
       "falsifiedBy": "deduplication that makes repeated medium findings one record"
     },
     {
@@ -251,9 +248,7 @@
       "kind": "assumption",
       "claim": "With nightly full runs the delay to a medium alert is about a day.",
       "status": "checked",
-      "restsOn": [
-        "f-runs"
-      ],
+      "restsOn": ["f-runs"],
       "falsifiedBy": "an adopter scheduling full runs less often"
     },
     {
@@ -261,10 +256,7 @@
       "kind": "assumption",
       "claim": "Blocking on not-run would block every adopter who turns the check on without a browser in CI.",
       "status": "checked",
-      "restsOn": [
-        "f-norun",
-        "f-block"
-      ],
+      "restsOn": ["f-norun", "f-block"],
       "falsifiedBy": "all adopters having a browser in CI"
     },
     {
@@ -272,9 +264,7 @@
       "kind": "assumption",
       "claim": "If the full run is never scheduled nothing reaches medium; a warning on a run older than seven days (proposed) would show it.",
       "status": "checked",
-      "restsOn": [
-        "f-runs"
-      ],
+      "restsOn": ["f-runs"],
       "falsifiedBy": "the framework scheduling the full run itself"
     },
     {
@@ -282,10 +272,7 @@
       "kind": "assumption",
       "claim": "Adopters will schedule a full run on a runner with a browser.",
       "status": "checked",
-      "restsOn": [
-        "f-runs",
-        "f-norun"
-      ],
+      "restsOn": ["f-runs", "f-norun"],
       "falsifiedBy": "a reference implementation with no such run"
     },
     {
@@ -293,9 +280,7 @@
       "kind": "assumption",
       "claim": "Unbuilt and reversible, so class a.",
       "status": "checked",
-      "restsOn": [
-        "f-noimpl"
-      ],
+      "restsOn": ["f-noimpl"],
       "falsifiedBy": "the rule shipping before the decision"
     }
   ],

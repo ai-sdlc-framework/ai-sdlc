@@ -173,10 +173,7 @@
       "kind": "assumption",
       "claim": "Executors die, and without requeue a dead worker would keep its task.",
       "status": "checked",
-      "restsOn": [
-        "f2",
-        "f3"
-      ],
+      "restsOn": ["f2", "f3"],
       "falsifiedBy": "claims are shown to expire by another route"
     },
     {
@@ -184,10 +181,7 @@
       "kind": "assumption",
       "claim": "Open source shares no claim between machines, so it cannot recover or double-run across them.",
       "status": "checked",
-      "restsOn": [
-        "f8",
-        "f12"
-      ],
+      "restsOn": ["f8", "f12"],
       "falsifiedBy": "a claim is shared between two machines by open source code"
     },
     {
@@ -195,9 +189,7 @@
       "kind": "assumption",
       "claim": "Two machines given the same task by hand would both finish it.",
       "status": "checked",
-      "restsOn": [
-        "f8"
-      ],
+      "restsOn": ["f8"],
       "falsifiedBy": "a check refuses the second run"
     },
     {
@@ -205,10 +197,7 @@
       "kind": "assumption",
       "claim": "No open source user needs one task recovered across two machines.",
       "status": "checked",
-      "restsOn": [
-        "f9",
-        "f10"
-      ],
+      "restsOn": ["f9", "f10"],
       "falsifiedBy": "an adopter asks for it"
     }
   ],
