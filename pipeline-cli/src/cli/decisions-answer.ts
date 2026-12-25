@@ -276,7 +276,7 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     } else {
       const path = appendLocally([event], workDir);
       persistDecisionLog({ workDir });
-      if (storeLedger) storeLedgerLocally(workDir, id, ledgerText);
+      if (storeLedger) storeLedgerLocally(workDir, id, ledgerText, input.projectRoot);
       recorded = { path, filed: false };
     }
   } catch (e) {

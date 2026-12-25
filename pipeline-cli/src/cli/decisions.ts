@@ -1464,7 +1464,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             ? [{ rel: decisionLedgerRel(decisionId), content: ledgerText }]
             : [];
         const filed = recordEvents(argv, workDir, decisionId, [event], true, ledgerFiles);
-        if (ledgerText !== null && !argv.file) storeLedgerLocally(workDir, decisionId, ledgerText);
+        if (ledgerText !== null && !argv.file) {
+          storeLedgerLocally(workDir, decisionId, ledgerText, String(argv['work-dir']));
+        }
         const path = filed.path;
         const decision = filed.filed ? null : projectDecision(decisionId, { workDir });
 
@@ -2656,7 +2658,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           record: (events, files) => {
             const r = recordEvents(argv, workDir, id, events, true, files);
             const [ledger] = files;
-            if (ledger && !argv.file) storeLedgerLocally(workDir, id, ledger.content);
+            if (ledger && !argv.file) {
+              storeLedgerLocally(workDir, id, ledger.content, String(argv['work-dir']));
+            }
             return r;
           },
         });
@@ -4083,7 +4087,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   return fail(`cannot read draft ${argv.draft}: ${(e as Error).message}`);
                 }
               }
-              const { defaultDeps, findRemoteLedger, formatWritten } = await import('./file.js');
+              const { findRemoteLedger } = await import('./file.js');
               const { now: clockNow } = await import('../clock.js');
               const { recordEvents } = await import('./decisions-record.js');
               const ledgerPath = String(argv.ledger);
@@ -4130,9 +4134,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 );
               } else {
                 if (events.length > 0) recordEvents(argv, workDir, id, events, true);
-                storeLedgerLocally(workDir, id, text);
-                // An unformatted local copy would fail format:check (DEC-0526).
-                formatWritten(defaultDeps, repoRoot, workDir, [rel]);
+                storeLedgerLocally(workDir, id, text, repoRoot);
                 // AISDLC-1662: the ledger answers the research request. A ledger written to a task
                 // worktree is not yet where the app reads, so the record stays until it arrives.
                 if (workDir === repoRoot) {
