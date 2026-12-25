@@ -19,6 +19,7 @@ While a terminal pane is mounted (AISDLC-1683), `info` records starting with `te
 - Says so, and names `cli-hierarchy service install`, when the service is not installed or not answering.
 - Lists every registered project with its count of decisions waiting for a person, sessions running and failures, kept current from events.
 - Shows the RFC's per-project menu (Decisions, Plans, Tasks, Knowledge, Memories, Sessions, Worktrees, Settings) with empty views; the views are AISDLC-1563 and AISDLC-1564.
+- Has a `Resources` entry that shows the whole machine (AISDLC-1737): the newest sample against its limits and the sentence that says why work is held, use by project, session and task, charts over one hour, 24 hours and 14 days, and the configured limits. It reads every 10 seconds while the window is visible and changes nothing.
 
 ## Typing checks (AISDLC-1706)
 

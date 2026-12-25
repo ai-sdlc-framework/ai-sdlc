@@ -166,7 +166,7 @@ describe('projects rail', () => {
 });
 
 describe('menu names', () => {
-  it('reads in order and keys 1-8 open them in that order', async () => {
+  it('reads in order and keys 1-9 open them in that order', async () => {
     expect(MENU_ENTRIES).toEqual([
       'Decisions',
       'Plans',
@@ -176,6 +176,7 @@ describe('menu names', () => {
       'Sessions',
       'Worktrees',
       'Settings',
+      'Resources',
     ]);
     const el = await mount([project('alpha')]);
     const menu = el.querySelector('[aria-label="Menu of alpha"]')!;

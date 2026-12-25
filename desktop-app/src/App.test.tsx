@@ -68,7 +68,7 @@ describe('App', () => {
     );
   });
 
-  it('shows the eight menu entries of a selected project', async () => {
+  it('shows the nine menu entries of a selected project', async () => {
     const fake = new FakeService();
     fake.projects = [
       { id: 'alpha', decisions: [], sessions: [], failed: 0 },
@@ -97,7 +97,7 @@ describe('App', () => {
       (b) => b.firstElementChild?.textContent,
     );
     expect(entries).toEqual([...MENU_ENTRIES]);
-    expect(entries).toHaveLength(8);
+    expect(entries).toHaveLength(9);
     await act(async () => {
       (el.querySelectorAll('nav li button')[5] as HTMLButtonElement).click();
     });

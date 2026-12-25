@@ -392,7 +392,7 @@ function budgetRows(boardDir: string, budget: BudgetStatus | undefined): LimitRo
       whenReached: 'new claims are held until the burn is back under the line',
       ...(pace
         ? {
-            detail: `used ${pace.utilization.toFixed(1)}%, line ${pace.line.toFixed(1)}%${budget?.overridden ? ', override active' : ''}`,
+            detail: `used ${pace.utilization.toFixed(1)}%, line ${pace.line.toFixed(1)}%${pace.overridden ? ', override active' : ''}`,
           }
         : {}),
     };

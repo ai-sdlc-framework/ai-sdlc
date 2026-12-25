@@ -147,6 +147,19 @@ describe('the limits of a project that uses the defaults', () => {
   });
 });
 
+describe('a budget override', () => {
+  it('marks only the windows it exempts', () => {
+    const sample = usage(90);
+    const p = project({
+      'usage.json': sample,
+      'budget-override.json': { sevenDay: sample.sample.sevenDay.resetsAt },
+    });
+    const { row } = read(p);
+    expect(row('budget pacer 7d').detail).toContain('override active');
+    expect(row('budget pacer 5h').detail).not.toContain('override active');
+  });
+});
+
 describe('the limits of a project that overrides them', () => {
   const p = project({
     'config.json': {
