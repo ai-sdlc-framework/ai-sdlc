@@ -2159,7 +2159,7 @@ spec:
       rule:
         type: interactiveElementSize
         minimumSize:
-          width: 44                        # 44px minimum (WCAG 2.5.8)
+          width: 44                        # 44px house default (WCAG SC 2.5.5, AAA; the AA minimum, SC 2.5.8, is 24px)
           height: 44
         applyTo: ["button", "a", "input", "select", "textarea", "[role='button']"]
 

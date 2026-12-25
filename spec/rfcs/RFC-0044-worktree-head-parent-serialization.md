@@ -1,11 +1,11 @@
 ---
 id: RFC-0044
 title: Worktree-HEAD Parent-Repo Serialization
-status: Draft
-lifecycle: Draft
+status: Withdrawn
+lifecycle: Superseded
 author: Alexander Kline
 created: 2026-06-09
-updated: 2026-06-09
+updated: 2026-12-24
 targetSpecVersion: v1alpha1
 assumes: [RFC-0010, RFC-0038, RFC-0039, RFC-0040, RFC-0037, RFC-0041]
 requiresDocs: []
@@ -13,11 +13,19 @@ requiresDocs: []
 
 # RFC-0044: Worktree-HEAD Parent-Repo Serialization
 
-**Status:** Draft
-**Lifecycle:** Draft
+> **Superseded by shipped protections (DEC-0615, 2026-12-24).** No gate is built. The worktree step, the executor cap, the parent-checkout hook and the push check already cover the reported cause. No newer RFC replaces this one; the race between several machines pushing to one repository belongs to [RFC-0060](RFC-0060-distributed-llm-worker-scheduler.md) (DEC-0618). The text below is kept as history.
+>
+> **Do not build Option B (§4.2) from this text.** Detaching the parent HEAD does not make a commit fail, as §4.2 claims: git accepts commits on a detached HEAD, and they can be lost because no branch points to them.
+>
+> **Provisional:** until Alexander Kline, author and Product owner, agrees.
+>
+> **When to revisit:** at one wrong-branch commit on a current version.
+
+**Status:** Withdrawn (superseded by shipped protections, DEC-0615). Previously: Draft
+**Lifecycle:** Superseded
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-06-09
-**Updated:** 2026-06-09
+**Updated:** 2026-12-24
 **Target Spec Version:** v1alpha1
 
 ---
@@ -251,11 +259,43 @@ Options A and B (future) will require harness changes and may involve behavioral
 
 1. **Default cap value**: the empirically observed contamination-onset threshold is N >= 4, motivating a default cap of 3. Is 3 the right default, or should the framework default to a more conservative cap (e.g., 2) or a more permissive one (e.g., 4)? What is the right source of evidence for calibrating this?
 
+   **Resolution (2026-12-24, full rubric): no gate and no default. The RFC is superseded by the shipped protections.** (DEC-0615)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0615.json`.
+   Requirement: the reported fault was a shared parent HEAD; each run now has its own worktree.
+   **Counter-argument:** the executor cap counts only executors the hierarchy spawns, so several hand-started runs have no limit. They still use separate worktrees, and a count would only make a mix-up rarer.
+   **Depends on:** the worktree step, executor cap, parent hook and push check (exist); `worktree.concurrencyCap` (undefined, not built).
+   **Check:** the shipped protections remove the cause the adopter saw. Falsified by one wrong-branch commit on a current version.
+   **Provisional:** until Alexander Kline (Product Authority) confirms.
+
 2. **Gate-bypass escape hatch design**: `AI_SDLC_SKIP_WORKTREE_CONCURRENCY_GATE=1` is the proposed escape hatch. Should the bypass also be available as a per-dispatch flag on the `executePipeline` API (for programmatic callers)? Should bypass events be surfaced in `events.jsonl` with `OrchestratorWorktreeConcurrencyGateBypassed` event type?
+
+   **Resolution (2026-12-24, full rubric): no bypass, because no gate is built. If a gate is ever built, raise the configured limit instead.** (DEC-0616)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0616.json`.
+   Requirement: the question exists only if OQ-1 builds a gate.
+   **Counter-argument:** a raised limit is easy to forget, while a one-run bypass ends by itself. Agents call these programs, so a per-run flag would let the thing being limited lift its own limit.
+   **Depends on:** nothing. The bypass variable, flag and event (undefined, not built).
+   **Check:** OQ-1 stays "no gate". Falsified if a gate is approved.
+   **Provisional:** until Alexander Kline (Product Authority) confirms.
 
 3. **Future evolution to Options A + B**: should this RFC define a forward-compatibility contract that makes it easy to replace Option C with Options A or B later (e.g., a `worktree.concurrencyStrategy: 'gate' | 'head-lock' | 'detach'` enum in pipeline.yaml)? Or is it premature to define the enum before Options A/B have concrete specs?
 
+   **Resolution (2026-12-24, full rubric): no setting is added for choosing a protection method. A note warns that detaching can lose commits.** (DEC-0617)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0617.json`.
+   Requirement: no setting would have two values that work.
+   **Counter-argument:** adding a setting later could mean a migration. No such setting ships today, so there is nothing to migrate.
+   **Depends on:** the warning at the top of this file (added).
+   **Check:** no adopter needs two methods side by side. Falsified by a request that names such a case.
+   **Provisional:** until Alexander Kline (Product Authority) confirms.
+
 4. **Multi-host extension (out of scope, flagged)**: the contamination problem described in this RFC is single-machine, single-repo-root. In multi-host dispatch contexts (multiple operator machines sharing a remote origin), a different class of race exists at the remote-push layer. This RFC explicitly excludes cross-machine contamination. The OQ is flagged so it is not forgotten — a future RFC should address the multi-host case if autonomous multi-machine dispatch becomes a supported pattern.
+
+   **Resolution (2026-12-24, full rubric): RFC-0060 owns several machines pushing to one repository.** (DEC-0618)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0618.json`.
+   Requirement: the risk becomes real only when multi-machine work ships, and RFC-0060 is what ships it.
+   **Counter-argument:** RFC-0060 has no date, so the risk could sit there unowned. The sentence naming the race is added to it in the same change.
+   **Depends on:** RFC-0060 OQ-7 (exists, names the push race).
+   **Check:** nobody runs agents from two machines on one repository today. If someone does, it is a current fault and needs a task.
+   **Provisional:** until Alexander Kline (Product Authority) confirms.
 
 ## 12. References
 

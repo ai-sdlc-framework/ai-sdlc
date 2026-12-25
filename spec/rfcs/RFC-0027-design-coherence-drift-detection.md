@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Morgan Hirtle
 created: 2026-05-04
-updated: 2026-11-23
+updated: 2026-12-24
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0006
@@ -22,10 +22,10 @@ requiresDocs: []
 # RFC-0027: Design Coherence Drift Detection
 
 **Document type:** Normative
-**Status:** Draft v0.2. Responds to Design Authority sign-off condition C3 on RFC-0009 (design vertex underspecification). Meets four of C3's five items; the fifth (voice register structure) is re-scoped by the Design Authority's RFC-0017 OQ-5 ruling and stays open (§5.1.6). Two parts in one RFC: (A) structured enrichment of the design vertex, and (B) a design coherence drift rule that measures implemented design against that vertex. Part B needs Part A to measure against, which is why they are proposed together. Part A is written so it can be signed off on its own if Part B's open questions take longer (§9).
+**Status:** Draft v0.3. All ten Open Questions answered 2026-12-24 (DEC-0595 to DEC-0604), each provisional until the domain owner named in it confirms (§10). Responds to Design Authority sign-off condition C3 on RFC-0009 (design vertex underspecification). Meets four of C3's five items; the fifth (voice register structure) is re-scoped by the Design Authority's RFC-0017 OQ-5 ruling and stays open (§5.1.6). Two parts in one RFC: (A) structured enrichment of the design vertex, and (B) a design coherence drift rule that measures implemented design against that vertex. Part B needs Part A to measure against, which is why they are proposed together. Part A is written so it can be signed off on its own if Part B's open questions take longer (§9).
 **Lifecycle:** Draft
 **Created:** 2026-05-04 (reserved)
-**Updated:** 2026-10-22
+**Updated:** 2026-12-24
 **Authors:** Morgan Hirtle (Design Authority)
 **Requires:** RFC-0006 (Design System Governance), RFC-0008 (PPA Triad Integration: `SoulDriftDetected`, `DesignIntentDrift`, identity-field reconciliation), RFC-0009 (Tessellated Design Intent Documents), RFC-0018 (In-Soul Journey Pattern: drift rule registry). RFC-0018 is at Ready for Review; Part B cannot ship until it is Implemented.
 **Assumes:** RFC-0017 (In-Soul Variant Pattern), RFC-0028 (drift composition, OQ-7.2), RFC-0035 (Decision Catalog routing)
@@ -283,17 +283,17 @@ Drift detection needs one answer to "which source is right?".
 
 `static` and `rendered` findings must be attributed to a soul (and, where possible, a journey) before they can be scored or block anything. The framework has no surface-to-soul mapping today; RFC-0009 §8.3 `ProvenanceRecord` records which souls a piece of work targeted, which is related but not sufficient. RFC-0006 §10.1 events carry no payload, so attribution has to come from the underlying tool output, not from those events.
 
-Adopters who enable `static` or `rendered` classes declare attribution in config (`surfaceAttribution`, §10.1): path, route or artifact globs mapped to soul IDs, with optional journey IDs and a default fidelity. Findings on surfaces that match no entry are reported as `unattributed`, count toward no soul's score, and never block. OQ-2 asks whether attribution should move into the DID itself.
+Adopters who enable `static` or `rendered` classes declare attribution in config (`surfaceAttribution`, §10.1): path, route or artifact globs mapped to soul IDs, with optional journey IDs and a default fidelity. Findings on surfaces that match no entry are reported as `unattributed`, count toward no soul's score, and never block. Attribution stays in config for v1 (OQ-2, DEC-0596): the file has a code-owner entry, and every run prints the count of `unattributed` findings, so an edit that drops a screen out of scope is visible.
 
 #### 5.3.2 Evidence files
 
-The framework does not run browsers or scanners itself. Adopters produce `static` and `rendered` evidence with their own tools and write it as files conforming to a versioned `design-coherence-evidence` schema. Each record carries: check ID, check status (§5.8), surface ID, fidelity, evidence class, finding details, and the name and version of the tool that produced it. The rule reads these files through `RuleScanTarget` (§6.3).
+The framework does not run browsers or scanners itself. Adopters produce `static` and `rendered` evidence with their own tools and write it as files conforming to a versioned `design-coherence-evidence` schema. Each record carries: check ID, check status (§5.8), surface ID, fidelity, evidence class, finding details, the name and exact version of the tool that produced it, and the commit ID it was produced for (§5.8 item 6). The rule reads these files through `RuleScanTarget` (§6.3).
 
 On a pull request, evidence covers changed surfaces. A full run over all attributed surfaces runs on the default branch on a schedule the adopter sets (nightly recommended).
 
 ### 5.4 Fidelity modes
 
-Artifacts at different stages need different strictness. Fidelity is recorded on each evidence record, defaulting from `surfaceAttribution`.
+Artifacts at different stages need different strictness. Fidelity is set per path in `surfaceAttribution` (default `full`) and may also be recorded on each evidence record. The stricter of the two applies: a record may raise strictness above its path's level and never lower it (OQ-9, DEC-0603). The full run lists every path configured below `full`.
 
 | Fidelity | Evaluated | Not evaluated |
 |---|---|---|
@@ -305,14 +305,14 @@ On production substrate, fidelity below `full` is ignored unless a Decision answ
 
 ### 5.5 Baseline ratchet
 
-The first `full` run for a soul records every current `static` and `rendered` finding in a baseline file with a stable fingerprint (rule, surface ID, normalised location, normalised evidence; no line numbers). The baseline file stores one fingerprint per line, sorted, so changes diff cleanly.
+The first `full` run for a soul records every current `static` and `rendered` finding in a baseline file with a stable fingerprint (rule, surface ID, normalised location, normalised evidence; no line numbers). The baseline is a committed file under `.ai-sdlc/`, one per soul, in the repository that holds the screens (OQ-6, DEC-0600). The baseline file stores one fingerprint per line, sorted, so changes diff cleanly.
 
 Registry rules are stateless, so the rule never writes the baseline. Baseline contents are passed in through `RuleScanTarget`, and the rule reports against them:
 
 - A finding in the baseline is reported as `baselined` and does not block.
 - A finding not in the baseline is `new`.
 - A baselined finding that no longer reproduces produces a `baseline-prune` proposal. A CLI command applies accepted proposals and commits the shrunken baseline in the same pull request.
-- Adding to the baseline requires a Decision (`design-coherence-baseline-expansion`) answered by the Design Authority. A CI check rejects baseline growth that cites no Decision ID.
+- Adding to the baseline requires a Decision (`design-coherence-baseline-expansion`) answered by the Design Authority. A CI check rejects baseline growth that cites no Decision ID, or cites a Decision of any other kind.
 
 **Cold start.** This adapts RFC-0028 OQ-7.2 rule 4, under which structural detection stays live during calibration. Here, the blocking accessibility check (§5.6) is live from the first pull request after the baseline is written. Only the scored signal (§6.5) reports `calibrating` for its first 30 days.
 
@@ -327,7 +327,7 @@ The rule registers at severity `high` and downgrades per finding, as the registr
 | `new` off-token value or uncatalogued component under `catalog-only` | `medium` | No | `design-coherence-structural-drift` |
 | `version-skew` (§5.1.3) | `medium` | No | `design-coherence-version-skew` |
 | Expired `componentPolicy` exception | `medium` | No | `design-coherence-exception-expired` |
-| A check that applies did not run (§5.8) | see OQ-7 | No | `design-coherence-check-not-run` |
+| A check that applies did not run (§5.8) | `warning` on a pull request, `medium` on the full default-branch run (OQ-7, DEC-0601) | No | `design-coherence-check-not-run` |
 | Uncatalogued component under `catalog-preferred` | `warning` | No | none (report only) |
 | `baselined` or `unattributed` finding | none | No | none |
 
@@ -352,9 +352,10 @@ InternalAdopter's practice showed that drift checks fail quietly more often than
 3. **Every check has a control.** The conformance suite (§9) pairs each check with a fixture that must fail. A check that cannot be shown to fail is not a check.
 4. **Grade tool output.** Where an agent runs checks, conformance is judged from each check's structured output. The agent's summary of that output is never the evidence.
 5. **Framework failures are flagged.** When an applicable check is `not-run` for an environment or tooling cause, the snapshot (§6.4) sets `frameworkFailure: true`. Calibration log entries scored against that snapshot set `frameworkFailureExcluded: true` (RFC-0025, as referenced in RFC-0029), and the Eτ_expression term is treated as 0.
-6. **Tool provenance (SHOULD).** Each evidence record SHOULD carry the name and exact version of every tool that produced it. Whether exact pinning with a committed lockfile is required is for the Engineering Authority to decide (OQ-10).
+6. **Tool provenance (MUST).** Each evidence record MUST carry the name and exact version of every tool that produced it, and the commit ID it was produced for. Evidence without them, with a floating version such as `latest`, or for another commit counts as `not-run` (OQ-10, DEC-0604). Exact pinning with a committed lockfile is a SHOULD.
+7. **The pull request says so.** When the accessibility check did not run, the pull request status line states that it did not run (OQ-7, DEC-0601).
 
-**Implementation notes (non-normative).** These are lessons from InternalAdopter's practice. They are tooling decisions, so the Engineering Authority decides whether any of them become normative (OQ-10).
+**Implementation notes (non-normative).** These are lessons from InternalAdopter's practice. They stay advice, because the framework cannot verify them from an evidence file (OQ-10, DEC-0604).
 
 - **Scope before scan.** Exclude review-only scaffolding from scan scope, instead of filtering its results afterwards. Some detectors deduplicate findings, so scaffolding scanned first can mask drift in the surface.
 - **Write evidence last.** Write evidence files only after a successful run, and delete any stale copy at the start, so freshness can be trusted when evidence is reused.
@@ -505,7 +506,7 @@ interface DesignCoherenceSnapshot {
 }
 ```
 
-`coherence` is the share of scored checks that pass, with baselined findings excluded from both sides. It is `null` until at least `minChecksForScore` scored checks have run (§10.1), so a soul with almost no evidence cannot score as coherent. How the snapshot reaches ET and whether it travels on `SoulDriftDetected` is OQ-8.
+`coherence` is the share of scored checks that pass, with baselined findings excluded from both sides. It is `null` until at least `minChecksForScore` scored checks have run (§10.1), so a soul with almost no evidence cannot score as coherent. The snapshot is stored and read by the Eτ formula, and `coherence` feeds the existing per-soul statistical drift evaluation; it does not travel on `SoulDriftDetected` (OQ-8, DEC-0602). A missing snapshot is logged with its age and is never read as "no penalty" in silence.
 
 ### 6.5 Scoring composition: one home per finding
 
@@ -535,7 +536,7 @@ Eτ_expression = (1 − coherence) × k
 - Work items that close open `DesignCoherenceDrift` findings are exempt.
 - A `null` coherence contributes 0, mirroring RFC-0008 §7.4 (missing data means no adjustment).
 - A snapshot with `frameworkFailure: true` contributes 0.
-- `k` is a constant fixed in this spec, not configurable per team. Its value is set at the operator walkthrough (OQ-5).
+- `k` is a constant fixed in this spec, not configurable per team. It lies between 0 and 1. No value is set yet: `k` runs as 0, the would-be effect of several values is logged, and a separate decision sets it after 90 days of shadow data (OQ-5, DEC-0599).
 
 #### 6.5.2 Pillar attribution
 
@@ -550,7 +551,7 @@ RFC-0008 §A.6 attributes Eτ to the Product pillar. Eτ_expression measures Des
 
 ### 6.7 Relationship to `DesignIntentDrift`
 
-The shipped `DesignIntentDrift` reconciler (RFC-0008) remains. It answers "does the DSB have any rule for this design principle?". `DesignCoherenceDrift` answers "does the implementation meet this soul's structured design intent?". They run side by side in v1. Whether `DesignIntentDrift` should later stop firing for principles linked through `designPrincipleRef` is OQ-4.
+The shipped `DesignIntentDrift` reconciler (RFC-0008) remains. It answers "does the DSB have any rule for this design principle?". `DesignCoherenceDrift` answers "does the implementation meet this soul's structured design intent?". They run side by side in v1. `DesignIntentDrift` keeps firing unchanged for principles linked through `designPrincipleRef` (OQ-4, DEC-0598).
 
 ### 6.8 Migration path
 
@@ -601,9 +602,9 @@ Sizes are relative estimates.
 
 **Part B:**
 
-- [ ] Phase 2 (M): `DesignCoherenceDriftRule` with `declared` class only; parse the DSB `accessibilityAudit` standard; registry registration; `RuleScanTarget.designCoherence`; Decision routing; wire the registry dispatcher into a required PR check
+- [ ] Phase 2 (M): `DesignCoherenceDriftRule` with `declared` class only; parse the DSB `accessibilityAudit` standard; registry registration; `RuleScanTarget.designCoherence`; Decision routing; wire the registry dispatcher into a required PR check; compute `coherence` from the `declared` class and write the shadow log of would-be Eτ_expression values, so the 90 days of OQ-5 start here and not at Phase 4
 - [ ] Phase 3 (L): `design-coherence-evidence` schema; `surfaceAttribution` config; `static` and `rendered` evidence ingestion; principle checks; fidelity handling
-- [ ] Phase 4 (M): baseline fingerprints, `baseline-prune` proposals and the CLI that applies them; baseline-growth CI check; `DesignCoherenceSnapshot`; §6.5 composition (Eρ₄ cap, Eτ_expression, HC_design signal, pillar attribution)
+- [ ] Phase 4 (M): baseline fingerprints, `baseline-prune` proposals and the CLI that applies them; baseline-growth CI check; persisted `DesignCoherenceSnapshot`, after specifying how a default-branch CI result reaches the scorer (OQ-8); §6.5 composition (Eρ₄ cap, Eτ_expression, HC_design signal, pillar attribution)
 - [ ] Phase 5 (M): InternalAdopter reference implementation (§11); conformance suite with a failing control per check (§5.8 item 3); glossary entries (`accessibilityFloor`, `componentPolicy`, `authoredAgainst`, `voiceRef`, `principles`, `fidelity`, `DesignCoherenceDrift`, `DesignCoherenceSnapshot`, `Eτ_expression`)
 - [ ] On sign-off, update the RFC-0009 C3 record item by item to match §5.1.6 (four met, voice register re-scoped and open)
 - [ ] Update the RFC-0027 row in `spec/rfcs/README.md` (status, lifecycle, OQ count, file, notes; drop "Fourth")
@@ -615,23 +616,103 @@ The recurring cost is dominated by rendered checks (estimate). Phase task IDs to
 
 **OQ-1: `minTargetSizePx` and RFC-0006 Addendum A.** Addendum A §A.3.1 sets 44px and labels it SC 2.5.8, which specifies 24px at AA (44px is SC 2.5.5, AAA). Should this RFC's stricter-of rule apply Addendum A's 44px as written, or should Addendum A's label be corrected first so adopters know they are opting into AAA? Author's lean: correct the label as an erratum and keep 44px as the RFC-0006 default.
 
+**Resolution (2026-12-24, full rubric): correct RFC-0006's label to SC 2.5.5 (AAA) as an erratum and keep 44px as its default; the floor here stays as §5.1.1 writes it.** (DEC-0595)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0595.json`.
+Requirement: a soul needs one unambiguous minimum target size; the RFC-0006 comment named the AA criterion beside the AAA number.
+**Counter-argument:** two numbers remain, so RFC-0006's check fails a 30px button that this floor accepts. One is a house default and the other a conformance claim, and the corrected label says which is which.
+**Depends on:** RFC-0006 Addendum A `touch-targets` comment (exists, corrected in the same change); `checkTouchTargets` (exists, needs the WCAG exceptions before the floor can use it); `minTargetSizePx` (undefined, Phase 1). A soul on WCAG 2.1 AA that sets no `minTargetSizePx` has no target-size criterion, so the check reports `not-applicable`, not a pass.
+**Check:** adopters chose 44px for comfort, not because they believed AA required it. Falsified if the RFC-0006 authors say AA was the only reason.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
+
 **OQ-2: Where attribution lives.** §5.3.1 puts surface attribution in config. Should it instead be a DID field (for example `spec.surfaces[]`), so it is reviewed with the soul? Author's lean: config for v1; promote to the DID at two or more adopter requests.
+
+**Resolution (2026-12-24, full rubric): a config file maps paths and routes to souls in v1, built in Phase 3 and not before; the DID is reconsidered later.** (DEC-0596)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0596.json`.
+Requirement: a `static` or `rendered` finding must be tied to a soul before it can score or block, and no such map exists.
+**Counter-argument:** a config edit can quietly drop a screen out of the blocking check. The check therefore prints the `unattributed` count on every run and the file has a code owner. Paths change with refactors, so they do not belong in a statement of intent (`spec.surfaces[]` rejected for v1).
+**Depends on:** `.ai-sdlc/design-coherence-config.yaml`, its loader and schema (undefined, Phase 3); the evidence schema (undefined, Phase 3).
+**Check:** paths change more often than product intent. Falsified if a pilot's map stays unchanged for a quarter while its DID changes.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
 
 **OQ-3: Closing the voice register item.** C3's "voice register structure" item is re-scoped and open (§5.1.6). What closes it? Author's lean: the content-layer RFC that RFC-0017 anticipates, triggered by a `Decision: content-layer-voice-activation-request` at two or more adopter requests (the RFC-0017 OQ-8 pattern). Until then, `voiceRef` is the only voice field on the design vertex.
 
+**Resolution (2026-12-24, full rubric): the voice register item stays open and is closed by a later content-layer RFC, started at two adopter requests; no counter is built.** (DEC-0597)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0597.json`.
+Requirement: the item is the Design Authority's own C3 condition, so only they can withdraw it.
+**Counter-argument:** closing it now would be more honest about its age, since an item with no date is easily abandoned. Withdrawing it is offered to the Design Authority. Adding a voice structure here would contradict their RFC-0017 OQ-5 ruling.
+**Depends on:** the RFC-0009 C3 record (exists, updated at sign-off, §9); `voiceRef` (undefined, Phase 1); the content-layer RFC (undefined).
+**Check:** no adopter needs structured voice now. Falsified by one adopter whose souls differ mainly in voice.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
+
 **OQ-4: `DesignIntentDrift` for linked principles.** Once `principles[].designPrincipleRef` is populated, the keyword match is redundant for linked principles. Options: leave shipped behaviour unchanged; annotate linked principles only; or stop `DesignIntentDrift` firing for a linked principle once its `ruleRef` resolves and its check has run. This changes shipped behaviour. Defer to Engineering Authority.
+
+**Resolution (2026-12-24, full rubric): the shipped keyword check stays unchanged.** (DEC-0598)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0598.json`.
+Requirement: the two checks answer different questions (§6.7), and nothing exists yet to suppress.
+**Counter-argument:** a keyword match is weak evidence, and leaving it beside a stronger check is how noise builds up. Suppressing it would make the reconciler depend on run results it does not receive. If noise is reported, mark linked principles first and delete the keyword check last.
+**Depends on:** `DesignIntentDrift` (exists). `designPrincipleRef`, `ruleRef` and check-run status (undefined, Phases 1 to 3) are not needed.
+**Check:** the overlap stays small. Falsified if most `uncoveredPrinciples` entries in the validation pass already have a passing linked check.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
 
 **OQ-5: `k` and weighting.** `coherence` is an unweighted pass ratio with a minimum-evidence floor, and `k` is fixed in the spec. What value should `k` take? Should coherence later be weighted by journey criticality (RFC-0018)? Weighting by surface traffic would duplicate Dπ, and weighting by severity would double-count the blocking case. Author's lean: unweighted in v1; journey criticality is the only weighting to revisit.
 
+**Resolution (2026-12-24, full rubric): no value is set now. `k` runs as 0, the effect of several values between 0 and 1 is logged, and a separate decision sets it after 90 days; `coherence` is unweighted.** (DEC-0599)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0599.json`.
+Requirement: Product's conditions 1 and 2 require 90 days of shadow data before `k` is set.
+**Counter-argument:** dropping the penalty is simpler. Product asked for the signal, and if no value improves ranking the penalty is dropped then.
+**Depends on:** the shadow log (undefined, added to Phase 2, because a snapshot first computed in Phase 4 would start the 90 days late); a journey criticality field (undefined, not needed while unweighted).
+**Check:** 90 days yields enough scored work to choose `k`. Falsified if fewer than a few dozen items touch attributed screens in that time.
+**Provisional:** until Alexander Kline (Product Authority) and Morgan Hirtle (Design Authority) confirm.
+
 **OQ-6: Where the baseline lives.** In the substrate repository (reviewed like code) or in framework state (`.ai-sdlc/`)? Author's lean: substrate repository, so baseline changes appear in the same pull request as the code that caused them, with a code-owner entry for the Design Authority.
+
+**Resolution (2026-12-24, full rubric): a committed file under `.ai-sdlc/`, one per soul, in the repository that holds the screens. `baseline.location` leaves the config.** (DEC-0600)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0600.json`.
+Requirement: baseline changes must be reviewed in the pull request that causes them.
+**Counter-argument:** reviewers skim files under `.ai-sdlc/`, so a path beside the code might be read more carefully. The growth check is the control, not a reader: growth without a decision of kind `design-coherence-baseline-expansion` fails.
+**Depends on:** the baseline file, fingerprint format, prune CLI and growth check (undefined, Phase 4; the dark-code baseline is a working model); a code-owner entry (added by each adopter).
+**Check:** each soul's screens live in one repository. Falsified by an adopter whose soul spans two.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
 
 **OQ-7: Severity of `not-run`.** Some runners cannot start a browser or bind a port. Options: `medium` on every `not-run`; or `warning` per run, escalating to `medium` after three consecutive `not-run` results for the same check, so runners without browsers do not flood the catalog while a check that never runs still surfaces. Defer to Engineering Authority.
 
+**Resolution (2026-12-24, full rubric): `warning` on a pull request, `medium` on the full default-branch run. The pull request status says the accessibility check did not run.** (DEC-0601)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0601.json`.
+Requirement: a check that never runs must surface, without flooding adopters whose pull request runners have no browser.
+**Counter-argument:** a pull request that breaks both the runner and the floor can merge, so blocking would be safer. Blocking would stop every adopter without a browser in CI, so it is at most an opt-in.
+**Depends on:** `DriftSeverity` (exists); check status and a run-kind field in the evidence file (undefined, Phase 3); `design-coherence-check-not-run` (undefined) reuses an open record and does not file one per night.
+**Check:** adopters schedule a full run on a runner with a browser. Falsified if the reference implementation has none.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
+
 **OQ-8: How the snapshot reaches ET.** `SoulDriftDetected` is emitted per SA dimension after sustained violation windows and has no `soulId`, so a per-soul snapshot has no natural place on it. Options: (a) add `driftSource.expressionDrift` and carry the latest snapshot on SA-2 events, as RFC-0029 asks; (b) feed `coherence` as samples into the existing statistical drift evaluation, which already provides calibration and reconciliation options, and persist the snapshot in the state store for Eτ to read at runtime; (c) a standing snapshot plus a threshold-crossing event with hysteresis. Needs Engineering and Product Authority input.
+
+**Resolution (2026-12-24, full rubric): `coherence` feeds the existing per-soul evaluator, the snapshot is stored for the formula to read, and alerts start only after the shadow period (option b).** (DEC-0602)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0602.json`.
+Requirement: the entropy tax needs a per-soul signal, and `SoulDriftDetected` has no `soulId`.
+**Counter-argument:** Product asked for `driftSource.expressionDrift` on the existing event. That event cannot say which soul drifted and arrives only after a sustained violation window.
+**Depends on:** `evaluateStatisticalDrift` (exists, unused); the snapshot store and the path from a default-branch CI run to the scorer (undefined, specified first in Phase 4). The evaluator can also flag a large improvement as drift, which is tested before alerts are enabled.
+**Check:** Product needs the signal and not the field name. Falsified if a consumer already reads `expressionDrift`.
+**Provisional:** until Alexander Kline (Product Authority) and Morgan Hirtle (Design Authority) confirm.
 
 **OQ-9: Fidelity on evidence.** §5.4 records fidelity per evidence record with a per-glob default in `surfaceAttribution`, since RFC-0006 §7.1 `produces` entries describe artifact types and fidelity belongs to each artifact. Engineering Authority to confirm.
 
+**Resolution (2026-12-24, full rubric): per record and per path, and the stricter one wins.** (DEC-0603)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0603.json`.
+Requirement: fidelity belongs to each artifact, as §5.4 says; the added rule stops a record from lowering its path's level.
+**Counter-argument:** dropping the levels is simpler, since `unattributed` never blocks. `structure` still checks catalog membership on unfinished work, which would be lost. Cost: marking one screen as a sketch means editing the reviewed config.
+**Depends on:** `fidelity` in the evidence schema and in `surfaceAttribution` (undefined, Phase 3). "Production substrate" in §5.4 means any path whose configured level is `full`, the default.
+**Check:** teams keep unfinished work in separate paths. Falsified if sketches and finished screens share folders in the reference implementation.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
+
 **OQ-10: Tooling requirements in §5.8.** Should scope-before-scan, evidence-written-last, and exact tool pinning with a committed lockfile be normative? They are listed as implementation notes and a SHOULD because they are tooling decisions. Defer to Engineering Authority.
+
+**Resolution (2026-12-24, full rubric): only what the evidence file can prove is mandatory: tool name, exact version and commit ID. Evidence without them counts as `not-run`. The working methods stay advice.** (DEC-0604)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0604.json`.
+Requirement: the rule must be able to trust evidence it did not produce.
+**Counter-argument:** scanning scaffolding can hide real findings, and that stays advice. A rule nobody can verify gives false comfort; a failing control fixture that includes scaffolding is the better test (§5.8 item 3).
+**Depends on:** the evidence schema with `tool.version` and `commit`, and the comparison with the commit under test (undefined, Phase 3). `integrity.requirePinnedTooling` leaves the config.
+**Check:** tools can report an exact version. Falsified by a reference tool that cannot.
+**Provisional:** until Morgan Hirtle (Design Authority) confirms.
 
 ### 10.1 Configuration schema (draft)
 
@@ -651,13 +732,11 @@ designCoherence:
   blocking:
     accessibilityRegression: true      # false only via Decision answered by Design and Product, §5.6
   baseline:
-    location: substrate                # OQ-6
     expansionDecision: design-coherence-baseline-expansion
   canonExceptions: []                  # [{ rule, token, decisionRef, reason }], §5.7
   integrity:
     requireCheckStatus: true           # §5.8
     ignoreInlineWaivers: true          # §5.7
-    requirePinnedTooling: true
 ```
 
 ## 11. Practitioner Validation Plan
@@ -700,3 +779,4 @@ Design Authority's sign-off on this RFC will be conditional on this pass, as wit
 | v0.2 | 2026-10-22 | Morgan Hirtle | Revised after review against each authority's scope. Engineering scope: frontmatter moves RFC-0008 and RFC-0018 to `requires`; DSB accessibility standard resolved from the RFC-0006 audit gate; `identityClass` `$ref` corrected; stateless baseline with prune proposals; silent identity seeding on upgrade; evidence file schema; registry dispatcher wired as a required check; severity registration and typed event details. Product scope: Cκ boost replaced with an HC_design repair signal; one scoring home per finding (§6.5) to remove double counting; Eτ_expression term with fixed `k`; Eτ_expression attributed to the Design pillar; framework failures excluded from calibration; blocking toggle requires a Design and Product Decision. Design scope: `principles[]` named as the C3 interaction-principles home with an interaction example; floor relationship to `designOverrides`; judgment findings recorded by the Design Authority or a named delegate; fidelity cannot be lowered on production substrate without a Decision; `judgmentPrinciplesUnreviewed` in the snapshot. OQ-4 and OQ-7 deferred to Engineering Authority; OQ-8 restated with options. Design Authority decisions: C3 recorded item by item (§5.1.6), with voice register re-scoped by the RFC-0017 OQ-5 ruling and left open; component-definition conflicts between the catalog and a ratified design specification go to both Design and Engineering Authority (§5.2); §5.8 tooling items moved to implementation notes and a SHOULD, with OQ-10 deferring them to Engineering Authority. 10 open questions. |
 | v0.2.1 | 2026-11-23 | Morgan Hirtle | Aligned §5.1.1 with RFC-0018 v0.4: `conformanceTarget` fixed at 100 (conformance is pass/fail), `3.0` removed from the `wcagVersion` enum, advisory renamed `wcag-version-not-latest`. |
 | v0.2.2 | 2026-11-24 | Alexander Kline | Product Authority sign-off recorded: approved in direction with one push-back (healthy-drift disposition) and three conditions (90-day shadow, `k` from shadow data, PPA `ET_tessellation_drift` framing). No normative text changed. |
+| v0.3 | 2026-12-24 | Planner session (DEC-0468) | All ten Open Questions answered, each provisional until the owner named in it confirms: OQ-1 DEC-0595, OQ-2 DEC-0596, OQ-3 DEC-0597, OQ-4 DEC-0598, OQ-5 DEC-0599, OQ-6 DEC-0600, OQ-7 DEC-0601, OQ-8 DEC-0602, OQ-9 DEC-0603, OQ-10 DEC-0604. §5.3 to §5.8, §6.4, §6.5.1, §6.7, §9 and §10.1 aligned; `baseline.location` and `integrity.requirePinnedTooling` removed from the draft config. The blocking rule and floor inheritance are unchanged. |

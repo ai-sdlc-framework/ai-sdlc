@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: 'Dominique Legault'
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-24
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0053, RFC-0066]
@@ -18,11 +18,11 @@ deferredDocs: false
 
 # RFC-0070: One home per fact; the knowledge store is the business ontology and every other context layer is read where it lives
 
-**Status:** Draft (2026-12-15). Amends RFC-0053. Open Questions OQ-1 to OQ-3 and OQ-5 are for the planner (classes a and b); OQ-4, personal data, is the operator's (class c).
+**Status:** Draft (2026-12-15). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, is open and is the operator's (class c, DEC-0582).
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-12-15
-**Updated:** 2026-12-15
+**Updated:** 2026-12-24
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-15, given in the planner session:
@@ -135,8 +135,9 @@ The store holds facts about the business's own processes, products and systems t
 other home. Agents capture them at `inferred` authority as RFC-0053 OQ-3 says. The vocabulary is
 the business's: the shipped root ontology is a minimal neutral seed (OQ-3) and grows through the
 proposal path of AISDLC-1539 under DEC-0474. The `decisions` trunk and the `decision` type leave
-the default ontology; so do `people`, `customers` and `person` unless OQ-4 keeps them under a
-policy.
+the default ontology. `people`, `customers` and `person` stay until the operator answers OQ-4
+(DEC-0582). A business decision is stored as a fact about what it changed, with a pointer to the
+record of the decision (OQ-1, DEC-0632).
 
 ### 3. Read where it lives
 
@@ -146,28 +147,32 @@ frontmatter and Open Questions, backlog task files, the memory folder, rule file
 records with a stable id in that layer's namespace (`DEC-0423`, `RFC-0053#OQ-5`, `AISDLC-1539`,
 `memory:<file>`, `rule:<file>#<anchor>`), a short excerpt and a citation. The retrieval index
 stays gitignored and rebuilds from the store and the adapters (RFC-0053 OQ-2 already makes it
-disposable). The context-surface hooks and the load-once ledger are unchanged in shape; a ledger
+disposable). `query` uses the index; `get`, `related` and `graph` read each layer directly (OQ-2,
+DEC-0633). The index refreshes itself when a source changed, and `query` fails when the index is
+empty and the store is not, instead of returning nothing. The context-surface hooks and the load-once ledger are unchanged in shape; a ledger
 row's id names the layer it came from. The desktop graph joins nodes across layers by the
 references each layer already carries (a task's `references`, an RFC's `assumes`, a decision's
 `scope`).
 
 ### 4. No copies, checked
 
-A CI check (`knowledge:check`, extended) fails when:
+A CI check (`knowledge:check`, extended) looks for two things (OQ-5, DEC-0635):
 
 - a tracked knowledge entry's `source` names another layer in the homes table (the shape of all
-  496 entries today), or
-- a tracked file in one layer restates a sentence-level rule whose home is another layer (the
-  detection rule is OQ-5).
+  496 entries today). This blocks; or
+- a tracked file in one layer repeats, word for word after normalising, a rule sentence whose home
+  is another layer. This only reports, until its roughly 30 current findings are sorted.
 
-The check reports and does not block for its first two weeks, then blocks, like the dark-code
-baseline (a baseline file that only shrinks).
+Copies that exist when the source check lands sit in a baseline file that only shrinks, like the
+dark-code baseline.
 
 ## Design Details
 
 ### Schema Changes
 
-- `ontology.yaml`: the default seed per OQ-3; `ontology.ts` `DEFAULT_ONTOLOGY` matches it (the
+- `ontology.yaml`: the default seed per OQ-3 (trunks `systems`, `products`, `process`; types `fact`,
+  `constraint`, `procedure`; the four relations; plus `people`, `customers` and `person` until OQ-4 is
+  answered); `ontology.ts` `DEFAULT_ONTOLOGY` matches it (the
   `memory` disagreement goes away with the `memory` trunk, see Migration).
 - A `homes` table in `pipeline-cli/src/knowledge/` (kind, home path or CLI, adapter id, id
   namespace).
@@ -187,9 +192,12 @@ baseline (a baseline file that only shrinks).
 2. In the same change, the 486 `decisions/dec-*.md` entries and the 10 `rule-*.md` entries are
    deleted, so the graph never goes empty.
 3. The ingest sources of Behavioral Changes are retired one per change, each with its adapter.
-4. The `memory` trunk is dropped; memory is read in place (amends RFC-0053 OQ-5).
+4. The `memory` trunk is dropped once the data-room entries filed under it have a new home; memory
+   is read in place (amends RFC-0053 OQ-5).
 5. Adopter stores: `cli-context check` lists entries whose `source` names another layer and
-   prints the command that removes them; nothing is deleted without the adopter running it.
+   prints the command that removes them; nothing is deleted without the adopter running it. The
+   upgrade first lists entries whose trunk or type leaves the default ontology and would fail
+   validation; a store that uses the `decision` type declares it itself first (OQ-1, OQ-3).
 
 ## Backward Compatibility
 
@@ -197,7 +205,8 @@ Queries keep their command line and JSON shape; hits gain a `layer` field. Adopt
 imported decision or memory entries see them flagged, not removed. The arcana store (enterprise
 `remote` backend) holds 1,923 entries seeded from its wiki Markdown, which `move-to-store`
 moved rather than copied, so it is the intended shape; its `decisions` trunk (3 entries from a
-wiki page) is reviewed under OQ-1.
+wiki page) is declared in that store before the upgrade, or its entries become facts with a pointer
+(OQ-1).
 
 ## Alternatives Considered
 
@@ -230,7 +239,9 @@ same files.
 - [ ] RFC, task and memory read adapters; retire the matching ingest sources; drop `memory` trunk
 - [ ] Default ontology seed per OQ-3; `ontology.yaml` and `DEFAULT_ONTOLOGY` agree
 - [ ] Personal-data policy per OQ-4
-- [ ] Duplication check per OQ-5, report-only then blocking
+- [ ] Duplication check per OQ-5: source check blocking, word-for-word match report-only
+- [ ] Index self-refresh and the empty-index failure per OQ-2
+- [ ] Upgrade listing of entries that would fail the new seed; new home for data-room entries (OQ-3)
 - [ ] RFC-0053 amendment notes on OQ-2, OQ-4 and OQ-5; `docs/operations/knowledge-store.md`
 - [ ] Concept doc and operator runbook (`requiresDocs`)
 
@@ -264,15 +275,37 @@ is recorded, and the store has no `decision` type; (b) the store keeps a `decisi
 business decisions that have no catalog, and the framework catalog is read by adapter; (c) every
 business decision goes into a decision catalog of the adopter's, never the store.
 
+**Resolution (2026-12-24, full rubric): a business decision is stored as a fact about what it changed, with a pointer to the record of the decision. No `decision` type ships by default (option a).** (DEC-0632)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0632.json`.
+Requirement: one home per fact; the 486 copies and their two writers go.
+**Counter-argument:** agents will write "we decided X" as a plain fact and lose who decided and why. The pointer carries that, and a shipped type would invite the copies back.
+**Depends on:** the decision catalog, `projectAll` and `cli-context vocab add-type` (exist); the catalog read adapter (undefined, implementation plan). The pointer uses `proof` (`decision-id:`) for a catalog record, or `source` for a record outside every layer in the homes table. Nothing checks that a pointer target exists.
+**Check:** most business decisions are already recorded somewhere a pointer can name. Falsified if a pilot has many whose only record would be the store.
+
 **OQ-2. Read at call time or through the index?** Options: (a) `query` uses the gitignored index
 built from the store and every adapter, `get`, `related` and `graph` read the layer at call
 time; (b) everything goes through the index, rebuilt on change; (c) everything reads at call
 time, no index for non-store layers.
 
+**Resolution (2026-12-24, full rubric): search uses the index; `get`, `related` and `graph` read each layer directly (option a). The index refreshes itself when a source changed, and an empty index beside a non-empty store fails.** (DEC-0633)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0633.json`.
+Requirement: an agent must not read a stale or empty index as "no results".
+**Counter-argument:** reading everything directly is simpler and affordable. Ranking across layers needs word statistics that a plain read does not have.
+**Depends on:** the index and `rebuildIndex` (exist); per-layer adapters, a source fingerprint and partial refresh (undefined, implementation plan).
+**Check:** a refresh fits inside the 4-second hook limit. Rebuild time over all layers was not measured; falsified if it takes longer.
+
 **OQ-3. What does the shipped root ontology contain?** Options: (a) the neutral seed `process`,
 `product`, `system` trunks with `fact`, `procedure`, `constraint` types and the four relations,
 grown under DEC-0474; (b) nothing but the relations, every trunk and type proposed by the
 business; (c) the seed of (a) plus optional packs an adopter enables at init.
+
+**Resolution (2026-12-24, full rubric): a small neutral seed: trunks `systems`, `products`, `process`; types `fact`, `constraint`, `procedure`; and the four relations (option a). `people`, `customers` and `person` stay until DEC-0582 is answered.** (DEC-0634)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0634.json`.
+Requirement: the first capture needs something to match, and today's spellings avoid renaming entries.
+**Counter-argument:** even three trunks are our guess, which the operator objected to. Shipping only relations is refused by the current code and leaves the first capture with nothing to match.
+**Depends on:** `DEFAULT_ONTOLOGY`, `ontology.yaml` and the vocabulary routes (exist); the upgrade listing and a new home for data-room entries (undefined, implementation plan, both before `memory` is dropped).
+**Check:** most businesses can place their first facts under the three trunks. Falsified if a pilot's first 50 captures mostly need a new one.
+**Provisional:** until Alexander Kline (Product Authority) confirms.
 
 **OQ-4. May a knowledge store hold facts about natural persons, and under what policy? (class c,
 operator)** Clients' people, staff, contacts. Options: (a) no: the store holds roles and
@@ -288,6 +321,13 @@ framework entirely, which (a) already is.
 `source` is another layer, and a rule sentence found verbatim (normalised) in two layers;
 (b) (a) plus similarity above a threshold, reported not blocking; (c) a list of control ids
 (`prompt-rules.js` style) that every layer must reference by id rather than restate.
+
+**Resolution (2026-12-24, full rubric): the source check blocks; the word-for-word match only reports until its roughly 30 findings are sorted.** (DEC-0635)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0635.json`.
+Requirement: copies must not return after they are deleted. The source check alone catches all 496 known copies.
+**Counter-argument:** reworded copies are the ones that contradict each other, and rule ids would stop them. Ids mean rewriting every layer, and today's text patterns are not accurate enough to block on.
+**Depends on:** `pnpm knowledge:check` (exists, checks only protected scope today); the homes table, source check and report (undefined, implementation plan). An entry may cite a decision as `proof`; only `source` counts.
+**Check:** tools, not people, create most copies. Falsified if a sample of new entries finds reworded rules with an unrelated `source`.
 
 ## References
 
