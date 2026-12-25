@@ -570,6 +570,23 @@ describe('shipTask: approved path', () => {
     writeFileSync(join(state.worktreePath, '.active-task'), 'AISDLC-900\n');
   });
 
+  it('repoints references to the moved task and names the changed files (AISDLC-1727)', async () => {
+    scriptShip();
+    const other = join(state.worktreePath, 'backlog', 'tasks', 'aisdlc-901 - refers.md');
+    const content = (dir: string): string =>
+      `---\nid: AISDLC-901\nreferences:\n  - backlog/${dir}/aisdlc-900 - demo-task.md\n---\n`;
+    writeFileSync(other, content('tasks'));
+    const res = await shipTask(h.ctx, state);
+    expect(readFileSync(other, 'utf8')).toBe(content('completed'));
+    expect(res.action === 'done' && res.notes).toContain(
+      'updated task references in: backlog/tasks/aisdlc-901 - refers.md',
+    );
+    // The same `git add backlog/tasks backlog/completed` stages it into the chore commit.
+    expect(indexOfCall(/^git add backlog\/tasks backlog\/completed$/)).toBeLessThan(
+      indexOfCall(/^git commit -m chore: mark AISDLC-900 complete/),
+    );
+  });
+
   it('marks Done, writes verdicts, commits, pushes, opens a DRAFT PR, flips ready - in order', async () => {
     scriptShip();
     const res = await shipTask(h.ctx, state);

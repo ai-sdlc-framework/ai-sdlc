@@ -649,6 +649,8 @@ export interface FinalizeTaskResult {
   attestationPath: string | null;
   /** SHA of the chore commit, if one was created. */
   choreCommitSha: string | null;
+  /** Task files whose `references` were repointed to the moved task (AISDLC-1727). */
+  referenceFilesUpdated?: string[];
   /** Set when finalization was skipped because the PR is `[needs-human-attention]`. */
   skipped: boolean;
 }

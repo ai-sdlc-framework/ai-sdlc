@@ -489,6 +489,7 @@ async function shipInner(
     : fixesPr !== undefined
       ? { prNumber: fixesPr }
       : await detectDraftPrForBranch(runner, wt, state.branch);
+  const referenceFilesUpdated: string[] = [];
   if (!needsHuman) {
     const { finalSummary, acceptanceCriteriaCheck } = buildFinalSummary({
       prOpenedByPipeline: !priorPr,
@@ -502,7 +503,7 @@ async function shipInner(
     });
     const taskFile = findTaskFile(state.taskId, wt);
     if (taskFile) {
-      markTaskDone(taskFile, { acceptanceCriteriaCheck, finalSummary });
+      markTaskDone(taskFile, { acceptanceCriteriaCheck, finalSummary }, referenceFilesUpdated);
     } else if (!ctx.exists(join(wt, 'backlog', 'completed'))) {
       return stop(
         state,
@@ -669,6 +670,9 @@ async function shipInner(
   let prUrl: string | null = existing?.prUrl || null;
   let prNumber: number | null = existing?.prNumber ?? null;
   const notes: string[] = [...new Set(verdictNotes)];
+  if (referenceFilesUpdated.length > 0) {
+    notes.push(`updated task references in: ${referenceFilesUpdated.join(', ')}`);
+  }
   if (fixesPr !== undefined) {
     // AISDLC-1717: the push landed on the target PR; no PR is created.
     const fixed = await noteFixedBy(
