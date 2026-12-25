@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0648",
+  "draftSha256": "8b27dd7962c89ec5065bf8953dd131e82db9ccee4266e2661d7e5215435f6ed5",
+  "researchedBy": "research subagent (claude-sonnet-5-6), not the author",
+  "researchedAt": "2026-12-25T05:53:10Z",
+  "entries": [
+    {
+      "id": "rule",
+      "claim": "CLAUDE.md says local verify and pre-push run affected tests only; CI runs all",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 24,
+        "quote": "Local verify and pre-push run affected tests only; CI runs all"
+      }
+    },
+    {
+      "id": "command",
+      "claim": "The executor ran the non-desktop-app recursive test command in its repair rounds",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read .ai-sdlc/artifacts/verify-runs/AISDLC-1733.json; cli-decisions show DEC-0648",
+        "output": "\"pnpm -r --no-bail --filter '!./desktop-app' test\" exit 1; record: stopped after 2 verify fix rounds on it",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "task-title",
+      "claim": "AISDLC-1733: the app no longer requires a reason for an answer",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "grep title: backlog/tasks/AISDLC-1733*.md",
+        "output": "title: 'fix(desktop-app): answering a decision no longer requires a reason'",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "dec",
+      "claim": "DEC-0648 is open and offers fix-main-then-reenter and file-flaky-test-task (hold AISDLC-1733 behind it)",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0648",
+        "output": "lifecycle: open; options fix-main-then-reenter and file-flaky-test-task: \"File a task to fix the file-watch test timeouts first and hold AISDLC-1733 behind it\"",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "diff",
+      "claim": "Neither control-service nor pipeline-cli is in the change",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git -C .worktrees/aisdlc-1733 diff --stat origin/main...HEAD",
+        "output": "4 files: 3 under desktop-app/src/views, docs/operations/cli-hierarchy.md",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "devrep",
+      "claim": "Developer reported timeouts in idle.test.ts and claim-wait.test.ts",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read transcripts agent-af4ceaca2df818532.jsonl and agent-a01918681f217fc27.jsonl",
+        "output": "idle.test.ts: \"Test timed out in 30000ms\"; claim-wait.test.ts \"wakes within 5 s of an enqueue while blocked\": \"Error: timed out waiting for a condition\"",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "pr4021",
+      "claim": "PR #4021 merged 2026-12-25 00:31Z, formatting the 34 evidence files",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4021 --json state,mergedAt,title,files",
+        "output": "MERGED 2026-12-25T00:31:07Z, \"chore(decisions): format 34 decision evidence files\", 34 files",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "resumed",
+      "claim": "Dispatch sent AISDLC-1733 back for a developer round; manifest is in the queue",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/dispatch/queue/AISDLC-1733.dispatch.json",
+        "line": 30,
+        "quote": "\"developerRound\": true"
+      }
+    },
+    {
+      "id": "note",
+      "claim": "The note says rebase and rerun; if the two tests still time out, report the load and stop",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/dispatch/note-1733-verify.md",
+        "line": 3,
+        "quote": "If those two tests still time out, report the machine load at the time and stop."
+      }
+    },
+    {
+      "id": "pr4016",
+      "claim": "PR #4016 is still a draft",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4016 --json isDraft,state",
+        "output": "isDraft true, OPEN",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "nov",
+      "claim": "Escalations of AISDLC-1175, 1187 and 1190 in November reported claim-wait failures",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read .ai-sdlc/dispatch/escalations/AISDLC-11{75,87,90}-*.json",
+        "output": "createdAt 2026-11; name src/dispatch/claim-wait.test.ts \"wakes within 5 s\" timing out; 1187 \"also failing alone and on main\"; 1190 \"node fs.watch delivers no events on this host\"",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "t1624",
+      "claim": "AISDLC-1624 (done) repaired load-sensitive watcher tests of the control service",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read backlog/completed/AISDLC-1624*.md",
+        "output": "status: Done; \"On a loaded machine ... the file system reports writes late\"; files events.test.ts, projects.test.ts, board-evidence.test.ts",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "nofiled",
+      "claim": "No open task covers idle.test.ts or claim-wait.test.ts",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "git fetch; git grep -nE \"claim-wait|idle\\.test\" origin/main -- backlog/tasks",
+        "output": "no match",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "t1738",
+      "claim": "AISDLC-1738 (fewer processes) is queued, not started",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "ls .ai-sdlc/dispatch/queue inflight; grep status backlog/tasks/AISDLC-1738*",
+        "output": "queue/AISDLC-1738.dispatch.json; not in inflight; status To Do",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "dep1739",
+      "claim": "AISDLC-1739 depends on 1733, 1735",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read dependencies: of backlog/tasks/AISDLC-1739*.md",
+        "output": "dependencies: AISDLC-1733, AISDLC-1735",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "dep1740",
+      "claim": "AISDLC-1740 depends on 1730, 1733, 1735",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read dependencies: of backlog/tasks/AISDLC-1740*.md",
+        "output": "dependencies: AISDLC-1730, AISDLC-1733, AISDLC-1735",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "dep1745",
+      "claim": "AISDLC-1745 depends on 1744, 1733, 1736",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read dependencies: of backlog/tasks/AISDLC-1745*.md",
+        "output": "dependencies: AISDLC-1744, AISDLC-1733, AISDLC-1736",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "dep1742",
+      "claim": "AISDLC-1742 depends on 1737, 1740",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read dependencies: of backlog/tasks/AISDLC-1742*.md",
+        "output": "dependencies: AISDLC-1737, AISDLC-1740",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "dep1746",
+      "claim": "AISDLC-1746 depends on 1745",
+      "kind": "fact",
+      "status": "checked",
+      "source": {
+        "command": "read dependencies: of backlog/tasks/AISDLC-1746*.md",
+        "output": "dependencies: AISDLC-1745",
+        "ranAt": "2026-12-25T05:52:35Z"
+      }
+    },
+    {
+      "id": "tr1",
+      "claim": "Trace: queue manifest of AISDLC-1733 exists",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "dispatch manifest",
+      "exists": {
+        "path": ".ai-sdlc/dispatch/queue/AISDLC-1733.dispatch.json"
+      }
+    },
+    {
+      "id": "tr2",
+      "claim": "Trace: PR #4016 exists; its worktree holds the head commit",
+      "kind": "dependency",
+      "status": "checked",
+      "what": "PR 4016 worktree",
+      "exists": {
+        "path": ".worktrees/aisdlc-1733"
+      }
+    },
+    {
+      "id": "a-pass",
+      "claim": "The re-entered round passes without the test task landing first (weakest assumption)",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["devrep", "note"],
+      "falsifiedBy": "The developer round of AISDLC-1733 stops again on either test"
+    },
+    {
+      "id": "a-a",
+      "claim": "Option a costs one task and nothing waits",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["nofiled", "resumed"],
+      "falsifiedBy": "The new task holds or delays another task"
+    },
+    {
+      "id": "a-b",
+      "claim": "Option b costs nothing now; the next task running these tests under load can stop the same way",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["devrep", "nov"],
+      "falsifiedBy": "Later tasks pass these tests under load with no repair"
+    },
+    {
+      "id": "a-c",
+      "claim": "Option c delays the app fix and the five tasks waiting on it",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["dep1739", "dep1740", "dep1745", "dep1742", "dep1746"],
+      "falsifiedBy": "The test task lands before AISDLC-1733 would have"
+    },
+    {
+      "id": "a-reject",
+      "claim": "Reject all if the timeouts are a defect of the change; the tests are in untouched packages",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["diff"],
+      "falsifiedBy": "A failing test exercises a changed file"
+    },
+    {
+      "id": "a-rec",
+      "claim": "Recommend a: a test that stops unrelated work costs more than one task",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["nov", "devrep", "t1624"],
+      "falsifiedBy": "The tests never stop another task again without repair"
+    },
+    {
+      "id": "a-silent",
+      "claim": "A repeat stop would report only load, with the same two test names in notes",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["note", "devrep"],
+      "falsifiedBy": "The verdict notes omit the test names"
+    },
+    {
+      "id": "a-future",
+      "claim": "The new test task is filed after the answer",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["nofiled"],
+      "falsifiedBy": "The answer is recorded and no task is filed"
+    },
+    {
+      "id": "a-class",
+      "claim": "No domain owner for this area; class (a)",
+      "kind": "assumption",
+      "status": "checked",
+      "restsOn": ["diff", "pr4016"],
+      "falsifiedBy": "A named authority owns local verification, or an option loosens a control"
+    },
+    {
+      "id": "a-symptom",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "If the tests fail only when the machine is overloaded, a test task treats a symptom; whether that is so is not proven either way",
+      "restsOn": ["devrep", "nov"],
+      "falsifiedBy": "Either test run on an idle, working host: a failure shows load is not the only cause"
+    }
+  ],
+  "draft": "DEC-0648: task AISDLC-1733 (the app no longer requires a reason for an answer) could not pass local verification. How does it go on?\n\n1. Requirement. CLAUDE.md (\"Testing and CI\") says: \"Local verify and pre-push run affected tests only; CI runs all\". The executor ran `pnpm -r --no-bail --filter '!./desktop-app' test` in its repair rounds. The rule stands. Deleting it is not proposed.\n2. Problem. The executor stopped after two repair rounds on failures outside its own change: 34 unformatted evidence files on main, and timeouts reported by the developer in `control-service/src/idle.test.ts` and `pipeline-cli/src/dispatch/claim-wait.test.ts`. Neither package is in the task's change. The record offers `fix-main-then-reenter` and `file-flaky-test-task` (file a task for the timeouts first and hold AISDLC-1733 behind it).\n3. Evidence. The formatting half is done: PR #4021 merged on 2026-12-25 at 00:31Z. Dispatch has already sent AISDLC-1733 back for a developer round; its manifest is in the queue. Its note tells the developer to rebase and rerun, and if a file-watch test times out again, to report the machine load at the time and stop. PR #4016 is still a draft. The timeouts are not new: escalations of AISDLC-1175, AISDLC-1187 and AISDLC-1190 in November reported `claim-wait` failures, and AISDLC-1624 (done) earlier repaired load-sensitive watcher tests of the control service. No open task covers `idle.test.ts` or `claim-wait.test.ts`. AISDLC-1738 (fewer processes) is queued, not started.\n4. Options.\na. `fix-main-then-reenter`, and file one task to make `claim-wait.test.ts` and `idle.test.ts` hold under load, running beside AISDLC-1733 with no hold. Costs one task; nothing waits.\nb. `fix-main-then-reenter` only. Costs nothing now; the next task that runs these tests under load can stop the same way.\nc. `file-flaky-test-task`: hold AISDLC-1733 behind the test task. Delays the app fix and the five tasks that wait on it (AISDLC-1739, 1740, 1745, and through them 1742 and 1746).\nReject all if the timeouts are a defect of the change itself; both tests are in packages the change does not touch.\n5. Recommendation: a. Strongest case against: if the tests fail only when the machine is overloaded, a test task treats a symptom; whether that is so is not proven either way. It survives because `claim-wait` has stopped tasks before, in November, and a test that stops unrelated work costs more than one task. Trace: queue manifest of AISDLC-1733 (exists), PR #4016 (exists), the new test task (filed after the answer). Silent failure: the re-entered round stops again and reports only load; the same two test names in its notes would show it.\n6. Domain review. None owns this area. Class a.\nWeakest assumption: the re-entered round passes without the test task landing first. Falsified if the developer round of AISDLC-1733 stops again on either test.\n"
+}
