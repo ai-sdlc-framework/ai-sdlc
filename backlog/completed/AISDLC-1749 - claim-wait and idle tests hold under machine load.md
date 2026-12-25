@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1749
 title: 'fix(test): claim-wait and control-service idle tests hold under machine load'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -26,12 +26,43 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 Each of the two test files passes 20 runs in a row while the other test suites run beside it; the PR body gives the command and the result.
-- [ ] #2 No test in the two files depends on a real `fs.watch` event arriving within a time limit.
-- [ ] #3 No timeout was raised and no assertion removed; the PR body lists what each changed test waited on before.
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 Each of the two test files passes 20 runs in a row while the other test suites run beside it; the PR body gives the command and the result.
+- [x] #2 No test in the two files depends on a real `fs.watch` event arriving within a time limit.
+- [x] #3 No timeout was raised and no assertion removed; the PR body lists what each changed test waited on before.
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
 - **Decision.** DEC-0648, answered `fix-main-then-reenter` on 2026-12-25 with this task filed beside the re-entry; AISDLC-1733 does not wait for it.
 - **Knowledge store.** `cli-context query "decision automation late-pr alarm planner notice evidence draft"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+The claim-wait and control-service idle tests now deliver watcher notifications and advance timers themselves, through a watcher that can be injected. Both files passed 20 runs in a row while `pnpm test` ran beside them, at load averages of 48 to 82, and the draft PR is open.
+
+## Changes
+
+- pipeline-cli/src/dispatch/claim-wait.ts
+- pipeline-cli/src/dispatch/claim-wait.test.ts
+- control-service/src/watcher.ts
+- control-service/src/server.ts
+- control-service/src/idle.test.ts
+
+## Design decisions
+
+The commit scope is `pipeline-cli` because commitlint rejects `test`. I found no event in `claim-wait.ts` that the poll fails to cover, so its behaviour is unchanged. The idle tests also no longer build the git repository and knowledge index they never read. `pnpm dark-code:check` passed. The build, lint, format, dark-code and 20-run checks ran before the rebase onto origin/main; the pre-push patch-coverage gate ran after it (9/9 lines). The task file under `backlog/tasks/` has an uncommitted status change (To Do to In Progress) that I did not make, so I left it out of the commit.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (cli-hierarchy orient: use 'orient --role planner')
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
