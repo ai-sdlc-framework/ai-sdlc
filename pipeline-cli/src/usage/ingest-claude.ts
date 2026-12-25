@@ -43,6 +43,13 @@ const DEADLINE_CHECK_EVERY = 256;
 
 export const DEFAULT_MAX_SECONDS = 30;
 
+/** The limit in force: a missing or unusable value means the default. */
+export function resolveMaxSeconds(value: number | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : DEFAULT_MAX_SECONDS;
+}
+
 export type IngestDisabledReason = 'remote-sandbox' | 'switched-off' | 'already-running';
 
 export interface IngestOptions {
@@ -259,11 +266,7 @@ export async function ingestClaudeTranscripts(opts: IngestOptions = {}): Promise
     await import('@ai-sdlc/reference');
 
   const now = opts.now ?? Date.now;
-  const seconds =
-    typeof opts.maxSeconds === 'number' && Number.isFinite(opts.maxSeconds) && opts.maxSeconds > 0
-      ? opts.maxSeconds
-      : DEFAULT_MAX_SECONDS;
-  const deadline = now() + seconds * 1000;
+  const deadline = now() + resolveMaxSeconds(opts.maxSeconds) * 1000;
   const expired = (): boolean => now() >= deadline;
   const home = opts.homeDir ?? homedir();
   const storeOpts: UsageStoreOptions = opts.usageDir ? { dir: opts.usageDir } : {};

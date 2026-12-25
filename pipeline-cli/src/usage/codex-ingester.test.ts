@@ -424,3 +424,24 @@ describe('attributeCodexSession', () => {
     expect(attributeCodexSession(repo, 'main', cache)).toBe(a);
   });
 });
+
+describe('ingestCodexSessions time limit', () => {
+  it('stops between files and the next run continues without loss or double counting', async () => {
+    const one = usageObj(10, 0, 5, 0);
+    for (const id of ['a', 'b']) {
+      writeFileSync(
+        join(sessions, `rollout-${id}.jsonl`),
+        meta(`sess-${id}`, root) + tc('2026-09-01T10:01:00.000Z', one, one),
+      );
+    }
+    // Every clock read advances one second, so the limit passes after the first file.
+    let t = 0;
+    const first = ingestCodexSessions({ ...opts(), maxSeconds: 2, now: () => (t += 1000) });
+    expect(first).toMatchObject({ filesScanned: 1, written: 1, errors: 0, timedOut: true });
+    expect(formatCodexIngestSummary(first)).toContain('timed out');
+
+    const next = ingestCodexSessions(opts());
+    expect(next).toMatchObject({ filesScanned: 2, written: 1, skipped: 0, timedOut: false });
+    expect((await readAll()).map((r) => r.sessionId).sort()).toEqual(['sess-a', 'sess-b']);
+  });
+});

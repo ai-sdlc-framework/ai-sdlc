@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1729
 title: 'fix(pipeline-cli): Codex usage ingest keeps the --max-seconds limit'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
