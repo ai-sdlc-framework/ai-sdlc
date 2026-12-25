@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1728
 title: 'fix(plugin): a receipt that arrives before the send is recorded counts'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
