@@ -7,11 +7,13 @@
 import { readHold } from './hold.js';
 import {
   advanceCanaryRun,
+  executorSlots,
   listCanaryRuns,
   CANARY_DEFAULT_DEADLINES_MS,
   runningCanary,
   startCanaryRun,
   type CanaryStage,
+  type ReadExecutorCap,
   type StartDeps,
 } from './loop-canary.js';
 
@@ -26,6 +28,8 @@ export interface RunDeps extends StartDeps {
   notifyPlanner?: (text: string) => void;
   pollMs?: number;
   deadlinesMs?: Record<CanaryStage, number>;
+  /** The spawn cap; absent with standing executors only. */
+  executorCap?: ReadExecutorCap;
 }
 
 /** Run the canary to its pass or failure record. */
@@ -39,14 +43,19 @@ export async function runLoopCanaryCommand(deps: RunDeps): Promise<number> {
     deps.log(JSON.stringify({ ok: false, refused: 'a canary run is already in flight' }));
     return 1;
   }
+  const slots = deps.executorCap && executorSlots(deps.boardDir, deps.executorCap);
+  if (slots?.limited) {
+    deps.log(JSON.stringify({ ok: false, refused: `no executor may start: ${slots.line}` }));
+    return 1;
+  }
   const deadlines = deps.deadlinesMs ?? CANARY_DEFAULT_DEADLINES_MS;
   let run = startCanaryRun(deps);
   for (;;) {
     await deps.sleep(deps.pollMs ?? CANARY_POLL_MS);
-    // The dispatch tick advances the same run; take its record when it ended it first.
+    // The dispatch tick advances the same run: continue from its record, pauses included.
     const stored = listCanaryRuns(deps.boardDir).find((x) => x.runId === run.runId);
-    if (stored && stored.status !== 'running') run = stored;
-    const r = advanceCanaryRun(deps.boardDir, run, deps.now(), deadlines);
+    if (stored) run = stored;
+    const r = advanceCanaryRun(deps.boardDir, run, deps.now(), deadlines, deps.executorCap);
     run = r.run;
     if (run.status !== 'running') {
       const message =

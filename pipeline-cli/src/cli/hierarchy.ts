@@ -74,7 +74,7 @@ import {
   timingsReport,
 } from '../telemetry/timings.js';
 
-import { executorCap, resolveExecutorsMax } from '../hierarchy/executor-cap.js';
+import { executorCap, resolveExecutorsMax, type ExecutorCap } from '../hierarchy/executor-cap.js';
 
 import { clearScaleCeiling, writeScaleCeiling } from '../hierarchy/scale.js';
 import {
@@ -454,6 +454,22 @@ export function selfClearAvailability(env: NodeJS.ProcessEnv): {
 
 /** `--role` as a hierarchy role; `dispatch` is an alias of `operator-dispatch`. */
 /** `resolveBaseSha` without git's stderr: the canary step reports a missing base itself. */
+/** The ephemeral spawn cap: min(executors.max, ceiling, pacer allowance, load headroom) (AISDLC-1076). */
+function spawnCap(deps: HierarchyDeps): (live: number) => ExecutorCap {
+  return (live) =>
+    executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {
+      resources: deps.resources(),
+      live,
+    });
+}
+
+/** The cap the loop canary waits on; none when ephemeral executors are off (AISDLC-1743). */
+function canaryCap(deps: HierarchyDeps): {
+  executorCap?: (live: number) => ExecutorCap;
+} {
+  return deps.env.AI_SDLC_EPHEMERAL_EXECUTORS === '0' ? {} : { executorCap: spawnCap(deps) };
+}
+
 function quietBaseSha(workDir: string): string {
   for (const ref of ['origin/main', 'HEAD']) {
     const r = spawnSync('git', ['rev-parse', ref], { cwd: workDir, encoding: 'utf-8' });
@@ -1796,6 +1812,7 @@ export async function runHierarchyCli(
           baseSha: resolveBaseSha(repoRoot),
           dispatchedBy: 'canary',
           now: deps.now,
+          ...canaryCap(deps),
           sleep: deps.sleep,
           log: deps.log,
           notifyPlanner: (text) => {
@@ -1970,7 +1987,11 @@ export async function runHierarchyCli(
                 extras.sendSocket,
               ),
             },
-            loopCanary: { workDir: repoRoot, baseSha: () => quietBaseSha(repoRoot) },
+            loopCanary: {
+              workDir: repoRoot,
+              baseSha: () => quietBaseSha(repoRoot),
+              ...canaryCap(deps),
+            },
             schedulerHook: { workDir: repoRoot },
             enqueue:
               extras.enqueue ??
@@ -2073,11 +2094,7 @@ export async function runHierarchyCli(
                     // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.
                     sessionGone: (entry) => executorSessionGone(deps, entry),
                     // AISDLC-1076: min(executors.max, budget pacer allowance), read every tick.
-                    cap: (live) =>
-                      executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {
-                        resources: deps.resources(),
-                        live: live ?? 0,
-                      }).cap,
+                    cap: (live) => spawnCap(deps)(live ?? 0).cap,
                   },
                 }),
             // AISDLC-1243: a failed verdict whose task landed anyway is retired.
