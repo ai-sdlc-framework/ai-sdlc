@@ -17,6 +17,14 @@ import type { ClaimResult, WorkerKind } from './types.js';
 /** Longest the poll floor may be: an enqueue is noticed at least this often. */
 export const DEFAULT_CLAIM_POLL_MS = 2000;
 
+/** Opens a watcher on `dir` that calls `onChange` for each notification. */
+export type WatchQueue = (
+  dir: string,
+  onChange: () => void,
+) => { on(event: 'error', listener: () => void): unknown; close(): void };
+
+const watchDir: WatchQueue = (dir, onChange) => watch(dir, { persistent: true }, onChange);
+
 /** Inputs of {@link claimWithWait}. */
 export interface ClaimWaitOptions {
   /** Seconds to wait for an eligible manifest; 0 claims once and returns. */
@@ -27,6 +35,8 @@ export interface ClaimWaitOptions {
   claim?: (boardDir: string, kind: WorkerKind, workerId?: string) => ClaimResult;
   /** Clock in milliseconds (tests). */
   nowMs?: () => number;
+  /** Replaces the queue watcher (tests). */
+  watch?: WatchQueue;
 }
 
 /**
@@ -34,19 +44,22 @@ export interface ClaimWaitOptions {
  * whole wait: a change that lands after a claim attempt (or while no wait is pending)
  * is remembered and wakes the next wait at once.
  */
-function openQueueWatch(queueDir: string): {
+function openQueueWatch(
+  queueDir: string,
+  open: WatchQueue,
+): {
   wait: (ms: number) => Promise<void>;
   close: () => void;
 } {
   let changed = false;
   let wake: (() => void) | undefined;
-  let watcher: ReturnType<typeof watch> | undefined;
+  let watcher: ReturnType<WatchQueue> | undefined;
   const signal = (): void => {
     changed = true;
     wake?.();
   };
   try {
-    watcher = watch(queueDir, { persistent: true }, signal);
+    watcher = open(queueDir, signal);
     watcher.on('error', signal);
   } catch {
     /* no watch support here: the poll floor still wakes us */
@@ -92,7 +105,7 @@ export async function claimWithWait(
   const queueDir = path.join(boardDir, 'queue');
   if (!existsSync(queueDir)) ensureBoardDirs(boardDir);
   // Watch first, then claim: an enqueue between a failed claim and the wait is not missed.
-  const queueWatch = openQueueWatch(queueDir);
+  const queueWatch = openQueueWatch(queueDir, opts.watch ?? watchDir);
   try {
     for (;;) {
       const result = claim(boardDir, workerKind, opts.workerId);

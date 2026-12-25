@@ -12,6 +12,15 @@ export interface WatchTarget {
   silent?: boolean;
 }
 
+/** Opens a recursive watcher on `dir`; `listener` gets the changed path relative to it. */
+export type WatchDirectory = (
+  dir: string,
+  listener: (event: string, name: string | Buffer | null) => void,
+) => Pick<FSWatcher, 'on' | 'close'>;
+
+const watchDirectory: WatchDirectory = (dir, listener) =>
+  watch(dir, { recursive: true, persistent: false }, listener);
+
 export interface WatcherOptions {
   targets: WatchTarget[];
   /** Called once per burst of changes under a source. */
@@ -22,6 +31,8 @@ export interface WatcherOptions {
   debounceMs?: number;
   /** How often a missing directory is looked for. */
   retryMs?: number;
+  /** Replaces the file system watcher (tests). */
+  watch?: WatchDirectory;
 }
 
 export interface Watcher {
@@ -63,7 +74,8 @@ function signature(file: string): string {
  */
 export function startWatcher(opts: WatcherOptions): Watcher {
   const retryMs = opts.retryMs ?? 1000;
-  const watchers = new Map<string, FSWatcher>();
+  const open = opts.watch ?? watchDirectory;
+  const watchers = new Map<string, ReturnType<WatchDirectory>>();
   const timers = new Map<EventSource, { timer: NodeJS.Timeout; deadline: number }>();
   const retries = new Map<string, NodeJS.Timeout>();
   const seen = new Map<string, string>();
@@ -114,7 +126,7 @@ export function startWatcher(opts: WatcherOptions): Watcher {
     };
     if (!existsSync(key)) return later(true);
     try {
-      const w = watch(key, { recursive: true, persistent: false }, (_event, name) =>
+      const w = open(key, (_event, name) =>
         changed(target, key, name === null ? null : String(name)),
       );
       w.on('error', () => {

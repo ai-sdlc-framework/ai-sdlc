@@ -39,7 +39,7 @@ import { handlers, type HandlerContext, type ProjectCallName } from './handlers.
 import { addProject, operatorIdentity } from './writes.js';
 import { createResearchNotifier, type ResearchNotifierOptions } from './research-notify.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
-import { startWatcher, type Watcher } from './watcher.js';
+import { startWatcher, type WatchDirectory, type Watcher } from './watcher.js';
 import { isViewFile } from './view-files.js';
 import { createReadCache, type ReadCache } from './read-cache.js';
 import { createTerminals, type TerminalOptions } from './terminal.js';
@@ -61,6 +61,8 @@ export interface ControlServiceOptions {
   tokenFile?: string;
   /** Quiet time that closes a burst of file changes. Default 100 ms. */
   debounceMs?: number;
+  /** Replaces the file system watcher (tests). */
+  watch?: WatchDirectory;
   /** A client whose socket holds more unsent bytes than this misses events and sees a gap. */
   maxBufferedBytes?: number;
   /** Replaces the process runner of the hierarchy reads (tests). */
@@ -245,6 +247,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   function watchProject(p: Served): Watcher {
     return startWatcher({
       debounceMs: opts.debounceMs,
+      watch: opts.watch,
       onChange: (source: EventSource) => emit(p, source),
       onDirty: (source: EventSource) => p.cache.clear(source),
       targets: [
