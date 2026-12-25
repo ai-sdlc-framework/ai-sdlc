@@ -187,4 +187,4 @@ function evaluateTmuxCommand(command, env) {
   return { decision: allowed ? 'allow' : 'none' };
 }
 
-module.exports = { evaluateTmuxCommand, splitSimpleCommands };
+module.exports = { evaluateTmuxCommand, splitSimpleCommands, commandWordIndex };

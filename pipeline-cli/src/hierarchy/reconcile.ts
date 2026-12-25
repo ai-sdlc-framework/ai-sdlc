@@ -994,7 +994,7 @@ function writeRoutes(boardDir: string, r: PlannerRoutes): void {
  * AISDLC-1190: with a notifier the key counts as seen only once the planner was told, so a failed
  * send is retried next pass and keys recorded before the notifier existed are reported once.
  */
-function firstRoute(
+export function firstRoute(
   boardDir: string,
   pr: number,
   headSha: string | undefined,
@@ -2095,6 +2095,8 @@ export function gatherFacts(
   run: CommandRunner,
   cwd: string,
   boardDir: string,
+  /** AISDLC-1758: receives the open fork PRs, which no action here ever touches. */
+  forks?: { number: number; headSha?: string; isDraft?: boolean }[],
 ): ReconcilePr[] | undefined {
   const listed = run(
     'gh',
@@ -2133,8 +2135,17 @@ export function gatherFacts(
   const target = resolveTargetBranch(cwd);
   const facts: ReconcilePr[] = [];
   for (const p of prs) {
-    // A fork PR can name any task id; never act on one.
-    if (p.isCrossRepository !== false) continue;
+    // A fork PR can name any task id; never act on one. The fork pass (land-forks) takes it.
+    if (p.isCrossRepository !== false) {
+      if (p.isCrossRepository === true) {
+        forks?.push({
+          number: p.number,
+          ...(p.headRefOid === undefined ? {} : { headSha: p.headRefOid }),
+          isDraft: p.isDraft === true,
+        });
+      }
+      continue;
+    }
     const taskId = taskIdFrom(p.headRefName, p.title);
     const kind = detectKind({
       ...(p.title === undefined ? {} : { title: p.title }),

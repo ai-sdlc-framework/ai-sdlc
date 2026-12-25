@@ -6,6 +6,7 @@
  *   emit-leaf                     — record one reviewer run in the reviews ledger
  *   verify                        — refuses a v6 envelope with a named error (RFC-0061)
  *   verdict-write / verdict-check — the review verdict gate
+ *   gate-rerun                    — re-run the failed PR gate jobs once a verdict arrived
  *   reset-stack                   — drop earlier attestation chore commits (AISDLC-999)
  *
  * Output is plain text by default; transcripts list accepts `--json`.
@@ -30,6 +31,7 @@ import {
   verdictRefName,
   writeVerdictCommit,
 } from '../attestation/verdict-record.js';
+import { rerunGateForHead } from '../attestation/gate-rerun.js';
 import { validateVerdictArtifact } from '../attestation/verdict-untrusted.js';
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
@@ -892,6 +894,24 @@ export function buildAttestationCli(argv: string[]): ReturnType<typeof yargs> {
             return;
           }
           process.stdout.write(`wrote ${ref}\n`);
+        },
+      )
+      // ── gate-rerun (AISDLC-1758) ─────────────────────────────────────────────
+      .command(
+        'gate-rerun',
+        'Re-run the failed ai-sdlc-gate jobs of a head after its verdict was written; waits for a gate that is still running. Needs actions: write.',
+        (y: Argv) =>
+          y
+            .option('head', { type: 'string', demandOption: true })
+            .option('repository', { type: 'string', demandOption: true }),
+        async (args) => {
+          const result = await rerunGateForHead({
+            runner: defaultRunner,
+            repository: args['repository'] as string,
+            headSha: args['head'] as string,
+          });
+          process.stdout.write(`${result.action}: ${result.detail}\n`);
+          if (!result.ok) process.exitCode = 1;
         },
       )
       // ── verdict-check (RFC-0061 Phase 2: the required check) ─────────────────

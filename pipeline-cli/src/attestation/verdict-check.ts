@@ -103,13 +103,33 @@ export async function checkVerdict(opts: VerdictCheckOpts): Promise<VerdictCheck
   if (!Number.isInteger(parsed.subject.pullRequest) || parsed.subject.pullRequest <= 0) {
     return noRecord('record carries no usable pull request number');
   }
+  return judgeVerdictRecord(parsed, leaves.stdout, opts);
+}
+
+/** The checks on a parsed record that need no IO (AISDLC-1758: also read by the fork merge). */
+export function judgeVerdictRecord(
+  parsed: VerdictRecord,
+  leavesJsonl: string,
+  opts: Pick<
+    VerdictCheckOpts,
+    | 'headSha'
+    | 'pullRequest'
+    | 'changedPaths'
+    | 'securityAlways'
+    | 'requiredTier'
+    | 'requireCleanRoom'
+  >,
+): VerdictCheckResult {
+  if (parsed.subject.headSha !== opts.headSha) {
+    return fail('subject-mismatch', `record is for ${parsed.subject.headSha}`);
+  }
   if (parsed.subject.pullRequest !== opts.pullRequest) {
     return fail(
       'pr-mismatch',
       `record is for PR #${parsed.subject.pullRequest}, not #${opts.pullRequest}`,
     );
   }
-  if (!recordMatchesLeaves(parsed, leaves.stdout)) {
+  if (!recordMatchesLeaves(parsed, leavesJsonl)) {
     return fail('replay-dirty', 'leaves digest does not match the record');
   }
 

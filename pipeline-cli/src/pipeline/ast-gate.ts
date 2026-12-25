@@ -194,8 +194,12 @@ export function loadAstGateConfig(workDir: string = process.cwd()): AstGateConfi
       cause: err,
     });
   }
-  const parsed = parseUntrustedPrGateYaml(raw, configPath);
-  return mergeWithDefaults(parsed);
+  return parseAstGateConfig(raw, configPath);
+}
+
+/** As {@link loadAstGateConfig}, for text read elsewhere (AISDLC-1758: from main via GitHub). */
+export function parseAstGateConfig(yaml: string, sourcePath: string): AstGateConfig {
+  return mergeWithDefaults(parseUntrustedPrGateYaml(yaml, sourcePath));
 }
 
 /**

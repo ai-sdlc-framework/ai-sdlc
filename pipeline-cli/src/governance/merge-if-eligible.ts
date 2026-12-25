@@ -344,7 +344,7 @@ export const FIRST_PR_RULE =
   'cli-merge-if-eligible.';
 
 export type SourceKind =
-  'backlog' | 'gh-issue' | 'release' | 'decisions-sync' | 'docs' | 'deps' | 'envelope';
+  'backlog' | 'gh-issue' | 'release' | 'decisions-sync' | 'docs' | 'deps' | 'envelope' | 'fork';
 
 /**
  * AISDLC-1548 (DEC-0475): the MCP envelope lane. `release.yml` opens
@@ -547,6 +547,10 @@ export interface PrSnapshot {
   labels: string[];
   /** AISDLC-1386: GitHub shows an autoMergeRequest on the PR. */
   autoMergeArmed: boolean;
+  /** AISDLC-1758: `OPEN`, `CLOSED` or `MERGED`; absent when GitHub did not report it. */
+  state?: string;
+  /** AISDLC-1758: absent when GitHub did not report it. */
+  isDraft?: boolean;
 }
 
 /** AISDLC-1386: a PR carrying this label is never armed or merged by the machine. */
@@ -556,7 +560,7 @@ export const PR_HOLD_LABEL = 'ai-sdlc/hold';
 export const PR_HOLD_REASON = `PR is held (label ${PR_HOLD_LABEL})`;
 
 const PR_VIEW_FIELDS =
-  'headRefOid,headRefName,baseRefName,isCrossRepository,author,title,mergeStateStatus,files,labels,autoMergeRequest';
+  'headRefOid,headRefName,baseRefName,isCrossRepository,author,title,mergeStateStatus,files,labels,autoMergeRequest,state,isDraft';
 
 /**
  * Read the PR in ONE `gh pr view --json` call (head commit, merge state,
@@ -610,6 +614,8 @@ export async function fetchPrSnapshot(
         })),
       labels: labels.flatMap((l) => (typeof l?.['name'] === 'string' ? [l['name']] : [])),
       autoMergeArmed: p['autoMergeRequest'] != null,
+      ...(typeof p['state'] === 'string' ? { state: p['state'] } : {}),
+      ...(typeof p['isDraft'] === 'boolean' ? { isDraft: p['isDraft'] } : {}),
     };
   } catch {
     return null;
@@ -1093,6 +1099,11 @@ export interface MergeEligibilityContext {
    */
   releaseVerified?: boolean;
   /**
+   * AISDLC-1758: set ONLY by `fork-merge.ts` after it has verified the approval, the clean-room
+   * verdict and the changed paths. `sourceKind: 'fork'` on its own is refused.
+   */
+  forkVerified?: boolean;
+  /**
    * AISDLC-702 / DEC-0050(b): `governance.allowReleaseMerge`. Honoured ONLY for
    * a verified `release` source kind; it never satisfies the policy gate for
    * `backlog` or any other kind, which still need `allowMerge: onGreenClean`.
@@ -1143,7 +1154,8 @@ export function evaluateMergeEligibility(ctx: MergeEligibilityContext): MergeEli
     };
   }
 
-  if (!releaseTrusted && !isTrustedSourceKind(ctx.sourceKind)) {
+  const forkTrusted = ctx.sourceKind === 'fork' && ctx.forkVerified === true;
+  if (!releaseTrusted && !forkTrusted && !isTrustedSourceKind(ctx.sourceKind)) {
     return {
       eligible: false,
       reason:
@@ -1725,6 +1737,8 @@ export interface RunMergeIfEligibleResult {
   /** Merge commit sha when the CLI landed the PR itself. */
   mergeSha?: string;
   dryRun: boolean;
+  /** AISDLC-1758: the only thing a fork PR lacks is an approval of its current head. */
+  awaitingApproval?: boolean;
   /** DEC-0072: governance-sensitive paths a trusted PR changed (audited, not refused). */
   governanceSensitivePaths?: string[];
 }

@@ -176,6 +176,37 @@ spec:
   `mergeAuthors: [octocat]`. Absent, empty or malformed means nobody, so every
   merge is refused until the operator sets it. It is read only from the policy
   file on `main` as GitHub serves it.
+- **`--source-kind fork` (AISDLC-1758)** merges a fork PR that a maintainer
+  approved. The contributor's own PR lands, squashed, with the contributor as
+  commit author. It is the only source kind that accepts a fork PR. Every fact is
+  read from GitHub and all must hold:
+  - the PR is from a fork, open, not a draft, not held, its base is `main`, and
+    `mergeStateStatus` is `CLEAN`;
+  - the latest review of an account on `mergeAuthors` (never the PR author) is
+    `APPROVED` and names the current head. A later request for changes or a
+    dismissal by a listed account refuses, and a new push needs a new approval;
+  - `ai-sdlc/pr-ready` and every required check are green on that head;
+  - an approving clean-room verdict record exists for the head. The record itself
+    is read, because the gate skips its verdict check on a docs-only PR;
+  - no changed path matches the `protectedPaths` of
+    `.ai-sdlc/untrusted-pr-gate.yaml` on `main`, and no changed RFC declares
+    review authorities.
+
+  The `--arm` option is refused with this kind: a later request for changes does
+  not disarm a PR. The merge names the approved head (`--match-head-commit`). The
+  dispatch reconciler evaluates open fork PRs on each pass, merges the eligible
+  ones, and reports one that waits for approval to the planner once per head.
+  `allowMerge` applies unchanged. The verdict writer re-runs the failed jobs of
+  the PR gate after it writes a record (`actions: write` in that workflow only).
+
+  **The approval is a person's act.** Agent sessions use the operator's GitHub
+  login, so the plugin's PreToolUse hook refuses, from an agent session, an
+  approving PR review (`gh pr review` with the approve flag, the REST and GraphQL
+  forms, an MCP review tool) and the approval of a pending deployment. A comment
+  or a request for changes stays allowed. **The hook covers sessions with the
+  plugin loaded and nothing else**: any other process holding the login can
+  approve. It also reads command text, so a request built inside another program
+  (`python -c`, `node -e`, a shell alias) is not seen.
 - **`--source-kind release` (AISDLC-702)** is the sanctioned path for the rolling
   release-please PR (`chore: release main`), for example
   `node pipeline-cli/bin/cli-merge-if-eligible.mjs <pr> --source-kind release --arm`

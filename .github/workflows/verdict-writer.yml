@@ -6,6 +6,7 @@
 # succeeded, tree match from the API), then writes the verdict ref for the head. It is the
 # second sanctioned writer named by the OQ-8 fence. Only this job holds contents: write; never
 # give contents: write to a job that runs AI reviewers over PR content.
+# AISDLC-1758: after the write it re-runs the failed PR gate jobs of that head (actions: write).
 name: Verdict writer
 
 on:
@@ -53,9 +54,11 @@ jobs:
     needs: check-artifact
     if: needs.check-artifact.outputs.has_artifact == 'true'
     runs-on: ubuntu-latest
+    # Covers the wait for a PR gate that is still running.
+    timeout-minutes: 90
     permissions:
       contents: write
-      actions: read
+      actions: write
     steps:
       # Default branch only: scripts and the validator come from trusted code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +87,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
-      - name: Validate and write the verdict record
+      - name: Validate and write the verdict record, then re-run the gate
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -119,3 +122,6 @@ jobs:
             --repository "$REPO" \
             --jobs-file "$JOBS_FILE" \
             --tree "$TREE"
+          # AISDLC-1758: the gate that failed for the missing record is not evaluated again by
+          # anything else. Waits for a gate that is still running.
+          node pipeline-cli/bin/cli-attestation.mjs gate-rerun --head "$PR_HEAD_SHA" --repository "$REPO"
