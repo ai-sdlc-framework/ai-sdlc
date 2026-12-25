@@ -121,6 +121,8 @@ export class FakeService {
         return result(p?.fileDiff);
       case 'config.files':
         return result(p?.config);
+      case 'resources.warnings':
+        return result({ warnings: [] });
       case 'meta':
         return result({
           serviceVersion: '0.1.0',

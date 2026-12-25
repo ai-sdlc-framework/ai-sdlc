@@ -101,6 +101,8 @@ export interface SamplerOptions {
   system?: SamplerSystem;
   now?: () => Date;
   selfPid?: number;
+  /** Told of every sample as it is recorded. */
+  onSample?: (sample: ResourceSample) => void;
 }
 
 export interface Sampler {
@@ -206,7 +208,7 @@ export const projectLabel = (id: string): string =>
     .slice(0, 31) || 'project';
 
 /** A volume that does not answer must not stop the sampling. */
-function within<T>(ms: number, value: Promise<T>): Promise<T | null> {
+export function within<T>(ms: number, value: Promise<T>): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ms);
@@ -236,6 +238,7 @@ export function startSampler(
     if (kept.length > SAMPLES_KEPT) kept.shift();
     const failed = sample.error !== undefined || sample.ps?.slow === true;
     log[failed ? 'warn' : 'info']('resource sample', { attrs: { sample } });
+    opts.onSample?.(sample);
   }
 
   function launches(counter: number | undefined, range: number): ResourceSample['launch'] {

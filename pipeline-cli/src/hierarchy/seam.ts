@@ -7,4 +7,14 @@ export * from './write.js';
 export { writeMessageRequest } from './message-request.js';
 export { readRosterChecked } from './roster.js';
 export { readLimits, type LimitRow, type LimitsOptions, type LimitsRead } from './limits.js';
-export { parseMemInfo, parseVmStat } from './preflight.js';
+export { MIN_AVAILABLE_BYTES, parseMemInfo, parseVmStat } from './preflight.js';
+export {
+  HOST_WARNINGS_FILE,
+  HOST_WARNING_THRESHOLDS,
+  hostWarningText,
+  readHostWarningsFile,
+  watchdogLastRun,
+  writeHostWarningsFile,
+  type HostWarning,
+  type HostWarningKind,
+} from './host-warnings.js';

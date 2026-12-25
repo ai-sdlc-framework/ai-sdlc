@@ -74,6 +74,11 @@ const NAMES = [
   'budget pacer 7d',
   'budget pacer 5h',
   'github quota floor',
+  'warning.diskFree',
+  'warning.memoryWithSwap',
+  'warning.load',
+  'warning.processLaunches',
+  'warning.launchdJobSilent',
 ];
 
 const usage = (utilization: number) => {

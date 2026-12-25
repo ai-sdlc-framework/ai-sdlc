@@ -395,7 +395,8 @@ export function App({
         break;
       }
       case 'next-waiting': {
-        const items = waiting.items;
+        // A warning opens nothing, so the key passes over it.
+        const items = waiting.items.filter((i) => i.kind !== 'warning');
         if (items.length === 0) {
           setLive('Nothing is waiting.');
           break;
@@ -434,7 +435,7 @@ export function App({
   const runRef = useRef(run);
   runRef.current = run;
   const waitingNav = {
-    ids: waiting.items.map((i) => i.id),
+    ids: waiting.items.filter((i) => i.kind !== 'warning').map((i) => i.id),
     next: () => runRef.current({ kind: 'next-waiting' }),
   };
 

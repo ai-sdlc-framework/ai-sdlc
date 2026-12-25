@@ -9,7 +9,7 @@
  * @module hierarchy/limits
  */
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statfsSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { load as yamlLoad } from 'js-yaml';
@@ -30,6 +30,7 @@ import {
 } from './budget.js';
 import { DISK_LIMITS, DISK_UNITS, readDiskReport } from './disk-report.js';
 import { dynamicExecutors } from './ephemeral-tick.js';
+import { HOST_WARNING_THRESHOLDS } from './host-warnings.js';
 import { DEFAULT_EXECUTORS_MAX, executorCap, resolveExecutorsMaxSource } from './executor-cap.js';
 import {
   DEFAULT_QUOTA_FLOOR,
@@ -415,6 +416,33 @@ function quotaRow(boardDir: string, vars: Record<string, string | undefined>, no
   };
 }
 
+/** AISDLC-1739: where the control service raises a warning about the host. None holds work. */
+function warningRows(root: string, resources: ResourceSnapshot | undefined): LimitRow[] {
+  const t = HOST_WARNING_THRESHOLDS;
+  const disk = attempt(() => statfsSync(root));
+  const row = (name: string, value: number, unit: string, current?: number | null): LimitRow => ({
+    name: `warning.${name}`,
+    value,
+    unit,
+    ...use(current),
+    default: value,
+    ...code('hierarchy/host-warnings'),
+    whenReached: 'a warning in the desktop app and a watchdog gap; nothing is stopped',
+  });
+  return [
+    row(
+      'diskFree',
+      t.diskFreePercent,
+      '% free, under',
+      disk && disk.blocks > 0 ? Math.round((disk.bavail / disk.blocks) * 100) : undefined,
+    ),
+    row('memoryWithSwap', MIN_AVAILABLE_BYTES, 'bytes available, under', resources?.availableBytes),
+    row('load', t.loadPerCore * (resources?.cpus ?? os.cpus().length), 'load', resources?.loadAvg1),
+    row('processLaunches', t.launches, 'launches since the host started'),
+    row('launchdJobSilent', t.jobSilentMs, 'ms'),
+  ];
+}
+
 /** Every limit of one project. Reads only. */
 export function readLimits(target: ReadTarget, opts: LimitsOptions = {}): LimitsRead {
   const deps = readDeps(target, opts.run);
@@ -433,6 +461,7 @@ export function readLimits(target: ReadTarget, opts: LimitsOptions = {}): Limits
       ...testRows(boardDir, vars),
       ...budgetRows(boardDir, budget),
       quotaRow(boardDir, vars, now),
+      ...warningRows(root, resources),
     ],
   };
 }

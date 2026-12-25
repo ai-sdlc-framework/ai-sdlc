@@ -41,6 +41,7 @@ Thirteen rows. The outcome says what the watchdog does with a gap in the row.
 | `worktree-to-removal` | repair (none attached) | 6 h | `hierarchy.worktrees.noPrGraceMs` in `.ai-sdlc/pr-lifecycle.yaml`, else code default |
 | `component-liveness` | repair (`rebuild-forwarder`) | 90 s | three host ticks |
 | `disk-growth` | report | 0 s | a crossed size in `disk-report.json` is the gap |
+| `host-warning` | report, once | 0 s | an open warning of the control service ([warnings and thresholds](cli-hierarchy.md#host-warnings-aisdlc-1739)) |
 
 A row with a limit keeps it where it is read today. The six rows with no limit before the watchdog (`brief-to-queue`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `control-line`, `escalation-to-answer`) can be overridden in seconds in `.ai-sdlc/pr-lifecycle.yaml`:
 

@@ -315,6 +315,7 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     };
     return page(board[p.state as string] ?? []);
   },
+  'resources.warnings': () => ({ warnings: [] }),
   'hierarchy.heldPrs': () =>
     page([
       {

@@ -118,6 +118,8 @@ Limits to know when reading it: CPU of a process that starts and ends between tw
 
 `resources.limits` returns one row per limit of a project: value, current use, default, where the value was set (`env`, `file` or `code`) and what happens when it is reached. `measured: false` means the use is not measured; it is not 0. The row `executor cap` names in `limitedBy` the row that set it. No call changes a limit.
 
+`resources.warnings` (contract 1.13.0) returns the open warnings about the host; the conditions and thresholds are in [`cli-hierarchy.md`](cli-hierarchy.md#host-warnings-aisdlc-1739).
+
 Environment values are those of the service process. A session started with another environment (for example another `AI_SDLC_EXECUTORS_MAX`) runs under another value than the row shows.
 
 Disk use is what the last disk report measured (`disk-report.json` on the board, refreshed by the dispatch tick).

@@ -395,6 +395,14 @@ export const calls = {
     response: z.object({ measuredAt: z.string(), rows: z.array(limitRow) }),
   },
 
+  // The warnings about the host the service holds open (contract 1.13.0). Needs no project.
+  'resources.warnings': {
+    request: z.object({}),
+    response: z.object({
+      warnings: z.array(z.object({ id: z.string(), since: z.string(), text: z.string() })).max(5),
+    }),
+  },
+
   // ./hierarchy
   'hierarchy.roster': {
     request: z.object(cursorRequest),

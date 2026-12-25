@@ -119,7 +119,7 @@ function stubSeam(): { seam: WriteSeam; calls: Array<[string, unknown[]]> } {
 }
 
 describe('the write calls are exactly the closed set (AC6)', () => {
-  it('lists the calls of AISDLC-1565 and 1568 plus the terminal calls and the contract is 1.12.0', () => {
+  it('lists the calls of AISDLC-1565 and 1568 plus the terminal calls and the contract is 1.13.0', () => {
     expect([...writeCallNames].sort()).toEqual(
       [
         'decisions.answer',
@@ -141,7 +141,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
         'worktrees.openInEditor',
       ].sort(),
     );
-    expect(CONTRACT_VERSION).toBe('1.12.0');
+    expect(CONTRACT_VERSION).toBe('1.13.0');
   });
 
   it('serves a handler for each of them and none for anything a client may invent', async () => {

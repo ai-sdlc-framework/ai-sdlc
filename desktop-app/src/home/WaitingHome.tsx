@@ -12,6 +12,7 @@ import { ageOf } from '../age.js';
 import type { WaitingItem, WaitingKind } from './waiting.js';
 
 const STATUS = {
+  warning: 'failed',
   decision: 'waiting',
   escalation: 'waiting',
   failed: 'failed',
@@ -19,6 +20,7 @@ const STATUS = {
   held: 'held',
 } as const;
 const WORD: Record<WaitingKind, string> = {
+  warning: 'warning',
   decision: 'decision',
   escalation: 'escalation',
   failed: 'failed',
@@ -58,9 +60,12 @@ export function WaitingHome(props: {
             <span>{i.title}</span>
             <RowMeta>{i.project}</RowMeta>
             {age && <RowMeta>{age}</RowMeta>}
-            <Button variant="ghost" data-nav onClick={() => props.onOpen(i)}>
-              Open {i.id}
-            </Button>
+            {/* A warning is about the computer: there is no item to open. */}
+            {i.kind !== 'warning' && (
+              <Button variant="ghost" data-nav onClick={() => props.onOpen(i)}>
+                Open {i.id}
+              </Button>
+            )}
           </ListRow>
         );
       })}
