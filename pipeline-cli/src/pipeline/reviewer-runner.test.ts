@@ -42,7 +42,6 @@ import {
   clampGateMaxTokens,
   assertDiffWithinCap,
   DiffTooLargeError,
-  formatUsageSummary,
 } from './reviewer-runner.js';
 import type { ReviewerRole, ModelRequest } from './reviewer-runner.js';
 import type { ReviewerVerdict } from './report-validator.js';
@@ -991,7 +990,7 @@ describe('spend controls (AISDLC-1266)', () => {
     ]);
   });
 
-  it('runReviewerMatrix collects usage and the summary lists tokens per reviewer', async () => {
+  it('runReviewerMatrix collects usage per reviewer', async () => {
     const client = {
       complete: async () => ({
         content: JSON.stringify({ approved: true, findings: [], promptInjectionDetected: false }),
@@ -1006,9 +1005,6 @@ describe('spend controls (AISDLC-1266)', () => {
       modelClient: client,
     });
     expect(result.usage?.security).toEqual({ inputTokens: 10, outputTokens: 2 });
-    const md = formatUsageSummary(result.usage);
-    expect(md).toContain('| code | 10 | 2 |');
-    expect(formatUsageSummary(undefined)).toContain('| test | n/a | n/a |');
   });
 });
 

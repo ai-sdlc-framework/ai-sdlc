@@ -969,13 +969,8 @@ describe('Permissions — minimum needed; no contents:write (fork-PR safety guar
 
 describe('AISDLC-1292 — label/comment calls require pull-requests: write', () => {
   it('every job calling issues.addLabels / issues.createComment holds pull-requests: write', () => {
-    // Known gap out of scope for AISDLC-1292 (AC3 forbids touching other jobs'
-    // permissions): sandbox-and-review calls addLabels with pull-requests: read.
-    // Remove this entry when that job is fixed.
-    const KNOWN_GAPS = new Set(['sandbox-and-review']);
     let checked = 0;
     for (const [jobId, job] of Object.entries(wf.jobs ?? {})) {
-      if (KNOWN_GAPS.has(jobId)) continue;
       const uses = (job.steps ?? []).some((s) =>
         /github\.rest\.issues\.(addLabels|createComment)/.test(s.with?.script ?? ''),
       );

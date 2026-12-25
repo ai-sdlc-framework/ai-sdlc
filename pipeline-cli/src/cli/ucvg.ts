@@ -5,6 +5,7 @@
  *
  *   classify        — Stage 0 trust classification (wraps trust-classifier.ts)
  *   ast-gate        — Stage 1 deterministic diff/AST gate (wraps ast-gate.ts)
+ *   budget-check    — Stage 2 spend limits, before any step holds the model key
  *   sandbox-run     — Stage 2/3 OpenShell sandbox + reviewer matrix
  *   review-degraded — Stage 3 degraded static-diff review (no sandbox)
  *   clean-room-sign — Stage 4 clean-room attestation (wraps clean-room-signer.ts)
@@ -66,7 +67,6 @@ import {
   InferenceProxyClient,
   assertDiffWithinCap,
   DiffTooLargeError,
-  formatUsageSummary,
   type ModelClient,
 } from '../pipeline/reviewer-runner.js';
 import {
@@ -75,6 +75,7 @@ import {
   buildProxyHostArg,
   type InferenceProxy,
 } from '../pipeline/inference-proxy.js';
+import { checkReviewBudget, formatCostSummary, githubGet } from '../pipeline/review-budget.js';
 import type { ReviewerVerdict } from '../pipeline/report-validator.js';
 
 // ── Feature flag ──────────────────────────────────────────────────────────────
@@ -245,6 +246,40 @@ async function runAstGateCli(args: {
     });
     process.exit(1);
   }
+}
+
+// ── Subcommand: budget-check ──────────────────────────────────────────────────
+
+/**
+ * Decide whether this review may start within the spend limits of the
+ * checked-out main branch. Writes `allowed` and `description` to
+ * GITHUB_OUTPUT and exits 1 on refusal, so no later step of the job runs.
+ *
+ * Usage: cli-ucvg budget-check --work-dir .
+ */
+async function runBudgetCheck(args: { workDir: string }): Promise<void> {
+  const env = process.env;
+  const decision = await checkReviewBudget({
+    workDir: args.workDir,
+    get: githubGet(env['GH_TOKEN'] ?? '', env['GITHUB_API_URL']),
+    repo: env['GITHUB_REPOSITORY'] ?? '',
+    runId: Number(env['GITHUB_RUN_ID']),
+    runAttempt: Number(env['GITHUB_RUN_ATTEMPT']),
+  });
+  const output = env['GITHUB_OUTPUT'];
+  if (output) {
+    appendFileSync(
+      output,
+      `allowed=${String(decision.allowed)}\ndescription=${decision.description}\n`,
+    );
+  }
+  appendJobSummary(
+    decision.allowed
+      ? `### UCVG review budget\n\nReview may start. Reserved: ${decision.reservationUsd.toFixed(4)} USD.\n`
+      : `### UCVG review not started\n\n${decision.reasons.join('\n')}\n\n${decision.description}\n`,
+  );
+  if (!decision.allowed) fail(decision.reasons.join(' '));
+  emit({ ok: true, reservationUsd: decision.reservationUsd });
 }
 
 // ── Subcommand: sandbox-run ───────────────────────────────────────────────────
@@ -477,7 +512,9 @@ async function runSandboxAndReview(args: {
     }
     writeFileSync(reportPath, JSON.stringify(report, null, 2));
     process.stderr.write(`[stage-2/3] unsigned report written: ${reportPath}\n`);
-    appendJobSummary(formatUsageSummary(reviewerResult.usage));
+    appendJobSummary(
+      formatCostSummary(reviewerResult.usage, sandboxConfig.maxDiffBytes ?? DEFAULT_MAX_DIFF_BYTES),
+    );
     emit({ ok: true, reportPath });
   } finally {
     if (baseTreeDir) rmSync(baseTreeDir, { recursive: true, force: true });
@@ -973,6 +1010,11 @@ export async function runUcvgCli(argv: string[] = process.argv.slice(2)): Promis
       break;
     }
 
+    case 'budget-check': {
+      await runBudgetCheck({ workDir });
+      break;
+    }
+
     case 'sandbox-run': {
       const prNumber = parseInt(flags['pr-number'] ?? '0', 10);
       const headSha = flags['head-sha'];
@@ -1042,7 +1084,7 @@ export async function runUcvgCli(argv: string[] = process.argv.slice(2)): Promis
     default:
       fail(
         `Unknown subcommand: ${subcommand ?? '(none)'}. ` +
-          'Available: classify, ast-gate, sandbox-run, review-degraded, clean-room-sign, local-review',
+          'Available: classify, ast-gate, budget-check, sandbox-run, review-degraded, clean-room-sign, local-review',
       );
   }
 }

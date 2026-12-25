@@ -342,9 +342,11 @@ jobs:
     # AISDLC-1266: the only job that reads ANTHROPIC_API_KEY. The `ucvg-review`
     # environment requires a maintainer approval for every run (and its head).
     environment: ucvg-review
+    # No write permission: this job holds the model key. Statuses and labels are
+    # posted by the review-status job. actions: read is for the budget count.
     permissions:
-      statuses: write
-      pull-requests: read
+      contents: read
+      actions: read
     # AISDLC-720.1: this job takes outside input, so mark it untrusted
     # explicitly (defense in depth; fail-closed already applies under
     # GITHUB_ACTIONS). AI_SDLC_INTERNAL_RUN must never be set here.
@@ -354,6 +356,8 @@ jobs:
       report_artifact: ${{ steps.sandbox.outputs.report_artifact }}
       sandbox_available: ${{ steps.check-sandbox.outputs.available }}
       degraded: ${{ steps.check-sandbox.outputs.degraded }}
+      budget_allowed: ${{ steps.budget.outputs.allowed }}
+      budget_description: ${{ steps.budget.outputs.description }}
 
     steps:
       - name: 'Checkout target main (workflow logic from main — fork-PR safety guard #1)'
@@ -407,6 +411,16 @@ jobs:
 
       - name: Build pipeline-cli
         run: pnpm --filter @ai-sdlc/pipeline-cli build
+
+      # Decided here, in the job itself, so a re-run decides again. Main's code
+      # and main's limits only; no model key is in any step's environment yet.
+      # A refusal (or an unreadable count) exits non-zero and every later step is
+      # skipped.
+      - name: 'Stage 2 — Check the review budget'
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node pipeline-cli/bin/cli-ucvg.mjs budget-check --work-dir .
 
       - name: Detect deployment mode and Docker sandbox availability
         id: check-sandbox
@@ -468,6 +482,7 @@ jobs:
       - name: Stage 2 — Run Docker sandbox (CI deployment mode, full isolation)
         id: sandbox
         if: >
+          steps.budget.outputs.allowed == 'true' &&
           steps.check-sandbox.outputs.available == 'true' &&
           needs.classify-and-gate.outputs.deployment_mode != 'local'
         env:
@@ -553,25 +568,66 @@ jobs:
           echo "[stage-2] Stage 2 unavailable; falling back to static-review-only + hard AST gate"
 
       # CRITICAL fix #3 (fail-closed degradation): when Docker is unavailable,
-      # we must NOT proceed to signing/success. Post a failure status + label and exit 1
-      # so this job fails and clean-room-sign cannot run.
+      # we must NOT proceed to signing/success. Fail this job so clean-room-sign
+      # cannot run; review-status posts the failure status and the label.
       - name: Stage 2/3 degraded — BLOCK (fail-closed when Docker sandbox unavailable)
         if: steps.check-sandbox.outputs.degraded == 'true'
+        run: |
+          echo "::error::FAIL-CLOSED: Docker sandbox unavailable. A maintainer must review this PR manually."
+          exit 1
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Statuses of the review job: a refused start (budget) and an unavailable
+  # sandbox. This job holds the write permissions and checks nothing out, so it
+  # never touches fork content.
+  # ────────────────────────────────────────────────────────────────────────────
+  review-status:
+    name: 'Stage 2/3: review status'
+    needs: sandbox-and-review
+    if: >
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      !cancelled() &&
+      (
+        needs.sandbox-and-review.outputs.budget_allowed == 'false' ||
+        needs.sandbox-and-review.outputs.degraded == 'true'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      statuses: write
+      pull-requests: write
+
+    steps:
+      - name: Post the review refusal (budget)
+        if: needs.sandbox-and-review.outputs.budget_allowed == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DESCRIPTION: ${{ needs.sandbox-and-review.outputs.budget_description }}
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            // Not a verdict: no review ran. The text is rendered by cli-ucvg.
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: context.payload.pull_request.head.sha,
+              state: 'pending',
+              context: 'ai-sdlc/untrusted-pr-gate',
+              description: process.env.DESCRIPTION,
+            });
+
+      - name: Post sandbox not available (fail-closed)
+        if: needs.sandbox-and-review.outputs.degraded == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ github.token }}
           script: |
-            // Fail-closed degradation: Docker unavailable → gate MUST block.
             // Never auto-pass an untrusted PR when the sandbox cannot run.
-            // Per RFC-0043 §Degradation path: degradation blocks, not degrades to green.
-            const prNumber = context.payload.pull_request.number;
-            const headSha = context.payload.pull_request.head.sha;
-
             try {
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
-                issue_number: prNumber,
+                issue_number: context.payload.pull_request.number,
                 labels: ['needs-maintainer-review'],
               });
             } catch (e) {
@@ -581,19 +637,11 @@ jobs:
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              sha: headSha,
+              sha: context.payload.pull_request.head.sha,
               state: 'failure',
               context: 'ai-sdlc/untrusted-pr-gate',
               description: 'Blocked: Docker sandbox unavailable — maintainer review required',
             });
-
-            // Throw so the job fails and clean-room-sign cannot run (needs: result == 'success').
-            throw new Error(
-              '[stage-2] FAIL-CLOSED: Docker sandbox unavailable. ' +
-              'Untrusted PR cannot be auto-approved during degradation. ' +
-              'A maintainer must review this PR manually. ' +
-              'Label needs-maintainer-review has been applied.'
-            );
 
   # ────────────────────────────────────────────────────────────────────────────
   # Stage 4: Clean-Room Attestation
@@ -754,8 +802,8 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   gate-failure-watchdog:
     name: 'UCVG: pipeline failure watchdog (always runs)'
-    needs: [classify-and-gate, sandbox-and-review, clean-room-sign]
-    # The classify-and-gate crash branch is INTENTIONALLY ungated by flag_on:
+    needs: [classify-and-gate, sandbox-and-review, clean-room-sign, review-status]
+    # A refused review start is not a failure; review-status posts it. The classify-and-gate crash branch is INTENTIONALLY ungated by flag_on:
     # flag_on is only set by the flag-check step, which runs AFTER checkout/
     # install/build. A crash during install/build leaves flag_on empty, so a
     # flag_on=='true' guard would skip the watchdog in exactly the early-crash
@@ -774,10 +822,16 @@ jobs:
           needs.classify-and-gate.outputs.flag_on == 'true' &&
           needs.classify-and-gate.outputs.trust != 'trusted' &&
           (
-            needs.sandbox-and-review.result == 'failure' ||
+            (
+              needs.sandbox-and-review.outputs.budget_allowed != 'false' &&
+              (
+                needs.sandbox-and-review.result == 'failure' ||
+                needs.sandbox-and-review.result == 'cancelled'
+              )
+            ) ||
             needs.clean-room-sign.result == 'failure' ||
-            needs.sandbox-and-review.result == 'cancelled' ||
-            needs.clean-room-sign.result == 'cancelled'
+            needs.clean-room-sign.result == 'cancelled' ||
+            needs.review-status.result == 'failure'
           )
         )
       )

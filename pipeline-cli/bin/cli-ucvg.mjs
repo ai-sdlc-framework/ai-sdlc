@@ -2,7 +2,7 @@
 /**
  * Bin shim for `cli-ucvg` — RFC-0043 Phase 5 UCVG CLI.
  *
- * Subcommands: classify, ast-gate, sandbox-run, review-degraded, clean-room-sign, local-review
+ * Subcommands: classify, ast-gate, budget-check, sandbox-run, review-degraded, clean-room-sign, local-review
  * See pipeline-cli/src/cli/ucvg.ts for the full implementation.
  */
 // AISDLC-1414: time this command (first import, so it runs before the CLI loads).

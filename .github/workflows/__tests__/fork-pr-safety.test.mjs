@@ -614,3 +614,59 @@ describe('AISDLC-704: every $VAR in a run: block of the changed workflows is dec
     });
   }
 });
+
+describe('the review budget of the untrusted-PR gate: a fork cannot change the limits, the count or the decision', () => {
+  const wf = loadYaml('untrusted-pr-gate.yml');
+  const job = wf.jobs['sandbox-and-review'];
+  const index = job.steps.findIndex((s) => s.id === 'budget');
+  const step = job.steps[index];
+  const moduleSource = readFileSync(
+    resolve(WORKFLOWS_DIR, '../../pipeline-cli/src/pipeline/review-budget.ts'),
+    'utf-8',
+  );
+
+  it("decides in the job itself, from main's checkout, before any step holds the key", () => {
+    assert.ok(index > 0, 'budget step missing');
+    assert.equal(step.run, 'node pipeline-cli/bin/cli-ucvg.mjs budget-check --work-dir .');
+    assert.equal(step.if, undefined, 'the decision must run on every attempt');
+    assert.equal(step['continue-on-error'], undefined, 'a refusal must stop the job');
+    const keyed = job.steps.findIndex((s) => JSON.stringify(s).includes('secrets.'));
+    assert.ok(keyed > index, 'no step up to the decision may hold a secret');
+    assert.ok(!JSON.stringify(job.env ?? {}).includes('secrets.'));
+  });
+
+  it('reads the count with the run token only and takes no event data', () => {
+    assert.deepEqual(step.env, { GH_TOKEN: '${{ github.token }}' });
+  });
+
+  it('the job that holds the key has no write permission', () => {
+    assert.deepEqual(job.permissions, { contents: 'read', actions: 'read' });
+  });
+
+  it('the reviewer step runs only on an explicit yes', () => {
+    const reviewer = job.steps.find((s) => s.id === 'sandbox');
+    assert.match(reviewer.if, /steps\.budget\.outputs\.allowed == 'true' &&/);
+  });
+
+  it('the history is matched on the names the workflow uses', () => {
+    const constant = (name) => moduleSource.match(new RegExp(`${name} =\\s*'([^']+)'`))[1];
+    assert.equal(constant('REVIEW_JOB_NAME'), job.name);
+    assert.equal(constant('BUDGET_STEP_NAME'), step.name);
+    assert.equal(constant('REVIEWER_STEP_NAME'), job.steps.find((s) => s.id === 'sandbox').name);
+    assert.equal(constant('REVIEW_WORKFLOW_FILE'), 'untrusted-pr-gate.yml');
+  });
+
+  it('review-status posts the refusal without touching fork content', () => {
+    const status = wf.jobs['review-status'];
+    assert.deepEqual(status.permissions, { statuses: 'write', 'pull-requests': 'write' });
+    assert.ok(status.steps.every((s) => s.uses?.startsWith('actions/github-script@')));
+    assert.match(status.if, /budget_allowed == 'false'/);
+  });
+
+  it('a refusal skips signing and is not reported as a failure by the watchdog', () => {
+    assert.match(wf.jobs['clean-room-sign'].if, /needs\.sandbox-and-review\.result == 'success'/);
+    const watchdog = wf.jobs['gate-failure-watchdog'];
+    assert.ok(watchdog.needs.includes('review-status'));
+    assert.match(watchdog.if, /budget_allowed != 'false' &&/);
+  });
+});
