@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0647",
+  "draftSha256": "f1e2363797700e0256cc2c644fe96b8bf5c9b047f70395104dc8345bff1674de",
+  "researchedBy": "general-purpose research subagent (claude-sonnet-5-6), not the draft author",
+  "researchedAt": "2026-12-25T05:52:14Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "CLAUDE.md (Testing and CI) says to run pnpm format:check before pushing.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 23,
+        "quote": "Run `pnpm build && pnpm test && pnpm lint && pnpm format:check` before pushing."
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "34 evidence files on main failed prettier.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4021 --json body,files",
+        "output": "34 files; \"pnpm format:check fails on main on 34 files under .ai-sdlc/decisions/evidence/\"",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The AISDLC-1726 executor did not edit them because its task did not name them.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0647",
+        "output": "AISDLC-1726 does not name these files, so the executor did not edit them.",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "DEC-0647 offers fix-main and widen-task.",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0647",
+        "output": "Options: fix-main (planner or a dedicated task runs prettier --write), widen-task (AISDLC-1726 formats them in PR 4019)",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "PR #4021 merged on 2026-12-25 at 00:31Z.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4021 --json title,mergedAt",
+        "output": "chore(decisions): format 34 decision evidence files; 2026-12-25T00:31:07Z",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "PR #4019 of AISDLC-1726 merged at 05:31Z, so widen-task is no longer possible.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4019 --json title,mergedAt",
+        "output": "(AISDLC-1726); 2026-12-25T05:31:34Z",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "PR #3923 formatted 54 ledgers for the same failure.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3923 --json body,mergedAt",
+        "output": "pnpm format:check fails on main for the 54 evidence ledgers that #3915 added; merged 2026-12-23T18:33:22Z",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "PR #3222 (DEC-0457.json), #3751 (13 ledgers) and #3923 (54 ledgers) each formatted evidence files for the same failure, so #4021 is at least the fourth repair.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3222, 3751, 3923 --json title,body,mergedAt",
+        "output": "#3222 format DEC-0457 evidence (2026-11-30); #3751 prettier-format the 13 evidence ledgers from #3745 (2026-12-18); #3923 format the 54 evidence ledgers (2026-12-23)",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "decisions-ledger.ts writes a ledger with JSON.stringify(..., null, 2) (ledgerWithDraft).",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions-ledger.ts",
+        "line": 82,
+        "quote": "return `${JSON.stringify({ ...ledger, draft }, null, 2)}\\n`;"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "AISDLC-1474 (done) formats a ledger filed with --file.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/AISDLC-1474 - cli-file and cli-decisions format the files they write with the repo prettier.md",
+        "line": 39,
+        "quote": "cli-file task (file, update, close) and every cli-decisions --file path now run the repository"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "evidence attach without --file formats the ledger (AISDLC-1661); add and answer without --file do not.",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/decisions.ts",
+        "line": 4135,
+        "quote": "formatWritten(defaultDeps, repoRoot, workDir, [rel]);"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Open task AISDLC-1744 has the criterion \"Ledger files written by this code pass pnpm format:check\".",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1744 - decision research records links and option effects as fields.md",
+        "line": 51,
+        "quote": "Ledger files written by this code pass `pnpm format:check`."
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "AISDLC-1744 is a To Do feature task.",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1744 - decision research records links and option effects as fields.md",
+        "line": 3,
+        "quote": "title: 'feat(pipeline-cli): decision research records links"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Each time main was red for running tasks.",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3923, 4021 --json body",
+        "output": "blocks AISDLC-1701 (#3921); blocks verification (AISDLC-1724 and AISDLC-1726)",
+        "ranAt": "2026-12-25T05:52:14Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The ledger writer exists.",
+      "status": "checked",
+      "what": "ledger writer",
+      "exists": {
+        "path": "pipeline-cli/src/cli/decisions-ledger.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The evidence folder exists.",
+      "status": "checked",
+      "what": "evidence ledgers",
+      "exists": {
+        "path": ".ai-sdlc/decisions/evidence"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": ".prettierignore exists.",
+      "status": "checked",
+      "what": "format ignore list",
+      "exists": {
+        "path": ".prettierignore"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The 34 files were stored by add or answer without --file.",
+      "status": "checked",
+      "restsOn": ["f2", "f10", "f11"],
+      "falsifiedBy": "the commit of PR #4001 shows they went through a path that formats"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "AISDLC-1744 waits its turn and its criterion covers only the code it changes.",
+      "status": "checked",
+      "restsOn": ["f12", "f13"],
+      "falsifiedBy": "AISDLC-1744 is dispatched at once or widened to all ledger writes"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "A new task costs little and can be ordered before AISDLC-1744.",
+      "status": "checked",
+      "restsOn": ["f9", "f13"],
+      "falsifiedBy": "the fix conflicts with AISDLC-1744 or proves large"
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "A red format check is loud.",
+      "status": "checked",
+      "restsOn": ["f1", "f14"],
+      "falsifiedBy": "an unformatted file sits on main unnoticed"
+    },
+    {
+      "id": "a5",
+      "kind": "assumption",
+      "claim": "No domain owns this; class a, easy to undo.",
+      "status": "checked",
+      "restsOn": ["f4"],
+      "falsifiedBy": "an owner claims the area or the change proves hard to revert"
+    }
+  ],
+  "draft": "DEC-0647: `pnpm format:check` was red on main because 34 decision evidence files were not formatted. How do we settle it, and do we stop it from coming back?\n\n1. Requirement. CLAUDE.md (\"Testing and CI\") says to run `pnpm format:check` before pushing. The rule stands. Deleting it is not proposed.\n2. Problem. The executor of task AISDLC-1726 could not pass verification, because 34 files under `.ai-sdlc/decisions/evidence/` on main failed prettier and its task did not name them. The record DEC-0647 offers two options: `fix-main` (the planner or a dedicated task formats the files) and `widen-task` (AISDLC-1726 formats them in its own PR). The second choice here is whether the cause is fixed too.\n3. Evidence. PR #4021 (\"format 34 decision evidence files\") merged on 2026-12-25 at 00:31Z. PR #4019, the PR of AISDLC-1726, merged at 05:31Z. It has happened before: PR #3222 (`DEC-0457.json`), PR #3751 (13 ledgers) and PR #3923 (54 ledgers) each formatted evidence files for the same failure, so #4021 is at least the fourth repair. `pipeline-cli/src/cli/decisions-ledger.ts` writes a ledger with `JSON.stringify(..., null, 2)`; AISDLC-1474 (done) formats a ledger that is filed with `--file`, and `evidence attach` formats one without `--file` (AISDLC-1661); `add` and `answer` without `--file` do not. The open task AISDLC-1744 has an acceptance criterion \"Ledger files written by this code pass `pnpm format:check`\".\n4. Options.\na. `fix-main` (done by #4021), and file one task so a ledger stored by `add` or `answer` without `--file` is formatted too. Costs one small task.\nb. `fix-main` only, and rely on AISDLC-1744 for the writer. Costs nothing now; AISDLC-1744 is a feature task that waits its turn, and its criterion covers only the code it changes.\nc. `widen-task`. No longer possible in practice: the PR of AISDLC-1726 has merged.\nReject all if evidence files should not be format-checked at all; then they belong in `.prettierignore`.\n5. Recommendation: a. Strongest case against: AISDLC-1744 already touches the writer, so a second task overlaps it. It survives because this is at least the fourth repair of the same failure; a small fix should not wait behind a feature. Trace: `pipeline-cli/src/cli/decisions-ledger.ts` (exists), `.ai-sdlc/decisions/evidence/` (exists), the new task (filed after the answer, ordered before AISDLC-1744). Silent failure: none; a red format check is loud.\n6. Domain review. None owns this area. Class a: easy to undo.\nWeakest assumption: the 34 files were stored by `add` or `answer` without `--file`. Falsified if the commit of PR #4001 shows they went through a path that formats, which would mean the cause is elsewhere.\n"
+}
