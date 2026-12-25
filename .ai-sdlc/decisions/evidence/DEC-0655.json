@@ -1,0 +1,296 @@
+{
+  "schemaVersion": 1,
+  "ref": "macos-canary-release-pr-only",
+  "draftSha256": "93336bf39597c1a2c19f9915616648fee7cc93b86ad96e6f2da22a3ea056b984",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T05:41:33Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The workflow runs on every push to main",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 22,
+        "quote": "branches: [main]"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The workflow also runs on a daily schedule",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 27,
+        "quote": "- cron: '0 6 * * *'"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The job Pipeline Canary (macOS) runs on macos-latest",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 270,
+        "quote": "name: Pipeline Canary (macOS)"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The job runs scripts/pipeline-canary.mjs",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 295,
+        "quote": "node scripts/pipeline-canary.mjs 2>&1"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "canary.ts, on a red event, writes a board hold and files a hotfix task",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/canary.ts",
+        "line": 144,
+        "quote": "writeHold(deps.boardDir, { reason, since: at, by: 'pipeline-canary' });"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "Commit c0ee0f2ae, dated 2026-10-22, added the job under AISDLC-1023 and is on main",
+      "status": "checked",
+      "source": {
+        "command": "git show -s c0ee0f2ae; git branch --contains c0ee0f2ae",
+        "output": "2026-10-22T20:07:29Z feat(ci): post-merge pipeline canary on macOS holds the drain and files a hotfix (AISDLC-1023) (#1895); contained in main",
+        "ranAt": "2026-12-25T05:41:33Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The reason given: executors run on case-insensitive macOS and Linux hid the 2026-10-21 Step 10.5 outage",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 264,
+        "quote": "executors run on (macOS is case-insensitive; Linux hid the 2026-10-21 Step"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "DEC-0654 records 12 runs since 2026-12-24T05:00Z failed with the macOS job not acquired, the run ending as failure (status open)",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0654",
+        "output": "lifecycle: open; 12 runs since 2026-12-24T05:00Z failed with the macOS job not acquired",
+        "ranAt": "2026-12-25T05:41:33Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "DEC-0472 was answered release-only by the operator and covers pipeline-cli tests (macOS); it put the post-merge canary out of scope",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0472",
+        "output": "answer: release-only by operator at 2026-12-07T19:16:33Z; \"The post-merge Pipeline Canary (macOS) on push to main is out of scope.\"",
+        "ranAt": "2026-12-25T05:41:33Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "DEC-0518 was answered release-only by the operator (recorded by ai-sdlc-planner) and covers the desktop app macOS build",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0518",
+        "output": "answer: release-only by operator, recorded by ai-sdlc-planner at 2026-12-22T19:52:42Z",
+        "ranAt": "2026-12-25T05:41:33Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "pipeline-cli-macos runs only for the release-please head branch (also: non-draft pull_request, same repository)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 419,
+        "quote": "github.event.pull_request.head.ref == 'release-please--branches--main' &&"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "A workflow test asserts the canary is a job of main-health-monitor.yml on every push",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/__tests__/main-health-monitor.test.mjs",
+        "line": 41,
+        "quote": "runs the pipeline canary as a non-optional macOS job on every push to main"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The runbook documents the canary on every push",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/main-health-monitor.md",
+        "line": 156,
+        "quote": "runs on `macos-latest` on every push to main"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The hotfix lane reads the known-good sha written by a green canary",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/backlog-and-execution-reference.md",
+        "line": 125,
+        "quote": "the canary green handler writes"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "pr-snapshot.ts only keeps canary event records out of pruning",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/pr-snapshot.ts",
+        "line": 136,
+        "quote": "Canary records are kept; the"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The monitor workflow exists",
+      "status": "checked",
+      "what": "main-health-monitor.yml",
+      "exists": {
+        "path": ".github/workflows/main-health-monitor.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The gate workflow exists",
+      "status": "checked",
+      "what": "ai-sdlc-gate.yml",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The canary script exists",
+      "status": "checked",
+      "what": "pipeline-canary.mjs",
+      "exists": {
+        "path": "scripts/pipeline-canary.mjs"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "The canary handler exists",
+      "status": "checked",
+      "what": "canary.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/canary.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "The workflow test to change exists",
+      "status": "checked",
+      "what": "main-health-monitor test",
+      "exists": {
+        "path": ".github/workflows/__tests__/main-health-monitor.test.mjs"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "On the planner's report (not checkable here), the operator typed in the planner session on 2026-12-25: \"We should only need to run the mac os run on release prs\"",
+      "status": "checked",
+      "restsOn": ["f10", "f11"],
+      "falsifiedBy": "the planner session log has no such message, or the operator says they did not mean the canary"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Breaks that show only on macOS are rare enough to wait for a release PR",
+      "status": "checked",
+      "restsOn": ["f9"],
+      "falsifiedBy": "a macOS-only break reaches executors between two release PRs"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The repository has no AI_SDLC_WEBHOOK_URL/SECRET, run 51724711529 skipped the notify, so the hold-and-hotfix branch of canary.ts is never reached",
+      "status": "checked",
+      "source": {
+        "command": "gh secret list -R ai-sdlc-framework/ai-sdlc; gh run view 51724711529 --log",
+        "output": "no AI_SDLC_WEBHOOK_* secret | [pipeline-canary] no webhook configured; skipping notify",
+        "ranAt": "2026-12-25T05:41:33Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "A red canary makes the run fail, and the reconciler reports a failed head run as main: RED",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 1068,
+        "quote": "if (latest.conclusion === 'failure')"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "pr-ready aggregates its needs list through alls-green",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1634,
+        "quote": "jobs: ${{ toJSON(needs) }}"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "pr-ready has an allowed-skips list",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1635,
+        "quote": "allowed-skips: >-"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The new job must be in pr-ready needs (or it does not block a release) and in allowed-skips (or its skip fails every other PR)",
+      "status": "checked",
+      "source": {
+        "command": "sed -n 1614,1620p .github/workflows/ai-sdlc-gate.yml",
+        "output": "jobs in allowed-skips -> success OR skipped -> pass; jobs NOT in allowed-skips -> MUST be success (skipped = FAIL)",
+        "ranAt": "2026-12-25T05:41:33Z"
+      }
+    }
+  ],
+  "draft": "Where should the macOS pipeline canary run: after every push to main, or only on the release PR?\n\n**Today.** `.github/workflows/main-health-monitor.yml` runs the job `Pipeline Canary (macOS)` (`runs-on: macos-latest`) on every push to main and on a daily schedule. The job runs `scripts/pipeline-canary.mjs`. Its notify step would post `pipeline-canary-red` or `pipeline-canary-green` to the dispatch webhook, and `pipeline-cli/src/hierarchy/canary.ts` has code that holds the board and files a hotfix task on red; but the repository has no `AI_SDLC_WEBHOOK_URL` or `AI_SDLC_WEBHOOK_SECRET` secret (run 51724711529 logged `no webhook configured; skipping notify`), so that code never runs. Today a red canary only makes the run fail, which the reconciler reports as `main: RED`. The job was added by AISDLC-1023 (commit c0ee0f2ae, 2026-10-22) because executors run on macOS, whose filesystem is case-insensitive, and Linux hid the 2026-10-21 Step 10.5 outage.\n\n**Problem.** GitHub often assigns no macOS runner. DEC-0654 records it: 12 runs of the workflow since 2026-12-24T05:00Z failed with the macOS job not acquired, and the run then ends as `failure`.\n\n**Precedent.** The operator answered the same limit twice with `release-only`: DEC-0472 (pipeline-cli tests on macOS) and DEC-0518 (desktop app build on macOS). In `.github/workflows/ai-sdlc-gate.yml` the job `pipeline-cli-macos` runs only when the pull request's head branch is `release-please--branches--main` in the same repository.\n\n**Operator, 2026-12-25, typed in the planner session:** \"We should only need to run the mac os run on release prs\".\n\n## Options\n\n- release-pr-only: Remove the canary job from `main-health-monitor.yml` and run the same script as a job of `ai-sdlc-gate.yml` only on the same-repo release-please PR, as `pipeline-cli-macos` does. A runner shortage then blocks a release (re-run it), never main. Cost: a break that shows only on macOS is found at the next release PR, not after the merge that caused it; the daily scheduled canary goes too. The new job must be in the `pr-ready` rollup's `needs` (or it does not block a release) and `allowed-skips` (or its skip fails every other PR). `.github/workflows/__tests__/main-health-monitor.test.mjs` and `docs/operations/main-health-monitor.md` must change. If the webhook is configured later, the notify step has to move with the job.\n- keep-on-push: Leave the job as it is and settle DEC-0654 on its own options.\n\nRecommendation: release-pr-only, as the operator said. Class c (dependency limit): the operator decides. Reject both if executors stop running on macOS; then the canary belongs on Linux only.\n\nWeakest assumption: breaks that show only on macOS are rare enough to wait for a release PR. Falsified if a macOS-only break reaches executors between two release PRs.\n"
+}
