@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0040#OQ-2",
+  "draftSha256": "297475e9569ac0012f7e6981a33bc9f666f3fb2d5862a9a4217c03271165d1ab",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:31:58Z",
+  "entries": [
+    {
+      "id": "author",
+      "kind": "fact",
+      "claim": "RFC-0040 was written by Alexander Kline",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "created",
+      "kind": "fact",
+      "claim": "RFC-0040 is dated 2026-05-19",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner for RFC-0040",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 29,
+        "quote": "Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "need",
+      "kind": "fact",
+      "claim": "The RFC reports no indication of which inputs were defaults",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 49,
+        "quote": "there was no diagnostic indicating which dimensions were at default values"
+      }
+    },
+    {
+      "id": "lean",
+      "kind": "fact",
+      "claim": "The RFC leans default-on for people, --no-diagnose opt-out",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 182,
+        "quote": "Probably default-on for human callers, opt-out via `--no-diagnose` for tooling."
+      }
+    },
+    {
+      "id": "json",
+      "kind": "fact",
+      "claim": "cli-admit prints the result as one JSON line",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 435,
+        "quote": "console.log(JSON.stringify(result));"
+      }
+    },
+    {
+      "id": "stderr",
+      "kind": "fact",
+      "claim": "Separately, stderr carries only a provenance line",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/src/cli-admit.ts",
+        "line": 403,
+        "quote": "// Provenance line on stderr"
+      }
+    },
+    {
+      "id": "triage-runs",
+      "kind": "fact",
+      "claim": "/ai-sdlc triage runs cli-admit through the dogfood workspace filter",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/triage.md",
+        "line": 52,
+        "quote": "pnpm --filter @ai-sdlc/dogfood admit \\"
+      }
+    },
+    {
+      "id": "triage-render",
+      "kind": "fact",
+      "claim": "triage renders the JSON verdict",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/triage.md",
+        "line": 105,
+        "quote": "Parse `/tmp/admit.json` (the verdict)"
+      }
+    },
+    {
+      "id": "no-caller",
+      "kind": "fact",
+      "claim": "Outside tests, the only caller of the admission scorer is cli-admit, and no workflow calls it",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'scoreIssueForAdmission\\(|computeAdmissionComposite\\(|cli-admit|dogfood.*admit' orchestrator/src dogfood/src dogfood/scripts pipeline-cli/src ai-sdlc-plugin/mcp-server/src .github --include='*.ts' --include='*.yml' --exclude='*.test.ts'",
+        "output": "orchestrator/src/admission-score.ts:401:export function scoreIssueForAdmission(\norchestrator/src/admission-score.ts:407:  const composite = computeAdmissionComposite(input, priorityConfig, options);\norchestrator/src/backlog-adapter.ts:17: * is left intact; the dispatch sits in `cli-admit`.\norchestrator/src/backlog-adapter.ts:416: * `PriorityInput` overrides cli-admit feeds into the composite.\norchestrator/src/backlog-adapter.ts:598:  // Backlog stores '2026-03-08 22:27' — coerce to ISO for `cli-admit`.\norchestrator/src/admission-composite.ts:200:export function computeAdmissionComposite(\ndogfood/src/cli-admit.ts:404:  // detectable when running cli-admit from one repo against another's\ndogfood/src/cli-admit.ts:425:  const result = scoreIssueForAdmission(enrichedInput, thresholds, undefined, {\n[exit 0]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "private",
+      "kind": "fact",
+      "claim": "cli-admit is in a private workspace package",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/package.json",
+        "line": 4,
+        "quote": "\"private\": true"
+      }
+    },
+    {
+      "id": "unpublished",
+      "kind": "fact",
+      "claim": "@ai-sdlc/dogfood is not on npm",
+      "status": "checked",
+      "source": {
+        "command": "npm view @ai-sdlc/dogfood name 2>&1 | grep -m1 E404",
+        "output": "npm error code E404\n[exit 0]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "mf",
+      "kind": "fact",
+      "claim": "Market force is a fixed 1 at scoring time",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 359,
+        "quote": "marketForce: 1,"
+      }
+    },
+    {
+      "id": "et",
+      "kind": "fact",
+      "claim": "Entropy tax is a fixed 0 in the scored path",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/admission-composite.ts",
+        "line": 361,
+        "quote": "// E-tau deferred to runtime"
+      }
+    },
+    {
+      "id": "rfc-reason",
+      "kind": "fact",
+      "claim": "The RFC sample blames a missing market-signal adapter",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 102,
+        "quote": "no market-signal adapter configured"
+      }
+    },
+    {
+      "id": "export",
+      "kind": "fact",
+      "claim": "The orchestrator package exports the scorer",
+      "status": "checked",
+      "source": {
+        "file": "orchestrator/src/index.ts",
+        "line": 210,
+        "quote": "scoreIssueForAdmission,"
+      }
+    },
+    {
+      "id": "no-diag",
+      "kind": "fact",
+      "claim": "No diagnose flag or block exists in the command or scorer",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE -e '--diagnose|diagnostics:' dogfood/src/cli-admit.ts orchestrator/src/admission-score.ts ai-sdlc-plugin/commands/triage.md",
+        "output": "(no output)\n[exit 1]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "dep-cli",
+      "kind": "dependency",
+      "claim": "The scoring command exists",
+      "status": "checked",
+      "what": "cli-admit",
+      "exists": {
+        "path": "dogfood/src/cli-admit.ts"
+      }
+    },
+    {
+      "id": "dep-triage",
+      "kind": "dependency",
+      "claim": "The triage command exists",
+      "status": "checked",
+      "what": "/ai-sdlc triage",
+      "exists": {
+        "path": "ai-sdlc-plugin/commands/triage.md"
+      }
+    },
+    {
+      "id": "json-tolerant",
+      "kind": "assumption",
+      "claim": "No program depends on the exact JSON, so an added field breaks nobody",
+      "status": "checked",
+      "restsOn": ["no-caller", "export"],
+      "falsifiedBy": "One consumer that fails on an extra field"
+    }
+  ],
+  "draft": "RFC-0040 (triage diagnostics and priority signals) OQ-2: should the diagnostic, a note saying which score inputs are only defaults, be on by default?\n1. Requirement. Set by Alexander Kline in RFC-0040 (2026-05-19). The need holds: the score still comes with no statement of which inputs were missing. Nothing today says which inputs were defaults.\n2. Problem. People need the warning without asking, while programs may want stable JSON. Is a switch worth having?\n3. Evidence.\n(1) The scoring command, `cli-admit`, prints one JSON result with no note of which inputs were defaults: dogfood/src/cli-admit.ts (`console.log(JSON.stringify(result))`, near the end of `main`).\n(2) `/ai-sdlc triage`, the command a person types, runs it and renders the JSON: ai-sdlc-plugin/commands/triage.md lines 52 and 87.\n(3) A search outside tests found no other caller of the scorer than `cli-admit`.\n(4) `cli-admit` lives in a private workspace package (dogfood/package.json line 4), so adopters without this repository's workspace cannot run triage as written.\n(5) At scoring time market force and entropy are fixed values, not adapter inputs: orchestrator/src/admission-composite.ts lines 358-363.\n4. Options.\na. Always include a short `diagnostics` block in the JSON; triage shows it. No flags. Cost: one added field.\nb. The RFC's lean: on in triage, `--diagnose` on the command, `--no-diagnose` in triage. Cost: two switches and their tests.\nc. Opt-in only. Cost: the person who does not know to ask never sees it.\nd. Do not build it. Cost: a default-driven score keeps looking like a real one.\nReject all if some program rejects unknown JSON fields.\n5. Recommendation: a. An added field does not break a reader that looks up fields by name, and there is no second caller to protect. Strongest counter-argument: the orchestrator package exports the scorer, so an outside tool could compare the whole output exactly. It survives because the block is added by the command, not the library. Trace: the command and triage.md exist; the `diagnostics` block is undefined. The reasons must come from the code: the RFC's sample blames \"no market-signal adapter\" for a value that is hard-coded. Silent failure: the block says \"not default\" for a constant; a test per dimension would catch it.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class a; no control is loosened.\nCheck: weakest assumption: no program depends on the exact JSON. Falsified by one consumer that fails on an extra field.\n"
+}

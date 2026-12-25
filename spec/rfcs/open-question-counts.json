@@ -3,7 +3,6 @@
   "RFC-0012-two-tier-pipeline-architecture.md": 4,
   "RFC-0036-spec-kit-bridge-adopter-authoring.md": 2,
   "RFC-0037-adopter-project-context-inheritance.md": 4,
-  "RFC-0038-adopter-defined-reviewer-extension-point.md": 9,
-  "RFC-0039-adopter-defined-pipeline-gate-extension.md": 8,
-  "RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md": 4
+  "RFC-0038-adopter-defined-reviewer-extension-point.md": 6,
+  "RFC-0039-adopter-defined-pipeline-gate-extension.md": 1
 }

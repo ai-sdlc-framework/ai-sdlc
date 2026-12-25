@@ -1,0 +1,295 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0039#OQ-6",
+  "draftSha256": "b4979b986ddf0fee0e789c6c7d2d61f441c814a9983985af687f3bacfd93ee56",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:38:10Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0039's author is Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0039 is in Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The RFC asks whether to emit pipelineStateVersion.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 182,
+        "quote": "emit a `pipelineStateVersion` field"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The event has runId, issueId, deprecated issueNumber, result and durationMs, and no version field.",
+      "source": {
+        "command": "sed -n 31,38p orchestrator/src/plugin.ts",
+        "output": "export interface AfterRunEvent {\n  runId: string;\n  issueId: string;\n  /** @deprecated Use `issueId` instead. */\n  issueNumber?: number;\n  result: PipelineResult;\n  durationMs: number;\n} [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "AfterRunEvent is exported from the package entry point.",
+      "source": {
+        "file": "orchestrator/src/index.ts",
+        "line": 921,
+        "quote": "AfterRunEvent,"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The package is published on npm, at a 0.x version.",
+      "source": {
+        "command": "npm view @ai-sdlc/orchestrator version",
+        "output": "0.56.1 [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "PipelineResult has exactly prUrl, filesChanged and promotionEligible.",
+      "source": {
+        "command": "sed -n 168,172p orchestrator/src/execute.ts",
+        "output": "export interface PipelineResult {\n  prUrl: string;\n  filesChanged: string[];\n  promotionEligible: boolean;\n} [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The RFC sample reads a PR number.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 328,
+        "quote": "event.result.prMeta?.number"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The RFC sample reads labels.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 359,
+        "quote": "event.result.prMeta?.labels"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The RFC sample reads reviewer verdicts.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 373,
+        "quote": "event.result.reviewerVerdicts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The state file variable and version field appear in no tracked source, spec or doc outside this RFC and .ai-sdlc/.",
+      "source": {
+        "command": "git grep -lE 'AI_SDLC_PIPELINE_STATE|pipelineStateVersion' main -- . ':!spec/rfcs/RFC-0039*' ':!.ai-sdlc'",
+        "output": "(no output) [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The dogfood runner loads plugins from the separate enterprise package when installed.",
+      "source": {
+        "file": "dogfood/src/enterprise-config.ts",
+        "line": 100,
+        "quote": "await import('@ai-sdlc-enterprise/plugins')"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "This repository's dogfood runner passes loaded enterprise plugins to the orchestrator.",
+      "source": {
+        "file": "dogfood/src/cli.ts",
+        "line": 74,
+        "quote": "plugins: enterprisePlugins,"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f16",
+      "kind": "dependency",
+      "claim": "The exported event type exists.",
+      "what": "AfterRunEvent type",
+      "exists": {
+        "path": "orchestrator/src/plugin.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "dependency",
+      "claim": "The package export exists.",
+      "what": "orchestrator public exports",
+      "exists": {
+        "path": "orchestrator/src/index.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The sibling OQ-2 draft proposes no state file in version 1.",
+      "source": {
+        "file": ".ai-sdlc/artifacts/_evidence/rfc-RFC-0039-OQ-2/draft.md",
+        "line": 10,
+        "quote": "a. No state file in version 1."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "assumption",
+      "claim": "No reader of the event needs a version number at run time.",
+      "restsOn": ["f24", "f25", "f14"],
+      "falsifiedBy": "a receiver of the forwarded event that must tell two shapes apart",
+      "status": "checked"
+    },
+    {
+      "id": "f22",
+      "kind": "assumption",
+      "claim": "This is a class (a) choice that loosens no control.",
+      "restsOn": ["f7"],
+      "falsifiedBy": "a planner or operator reading it as changing a trust-chain or merge control",
+      "status": "checked"
+    },
+    {
+      "id": "f23",
+      "kind": "assumption",
+      "claim": "Product review by Alexander Kline is owed, so the resolution is provisional.",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "the planner ruling that no domain review applies",
+      "status": "checked"
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The only plugin implemented in the orchestrator and dogfood source (tests and declarations aside) is the cost governance one.",
+      "source": {
+        "command": "git grep -nE '^export class [A-Za-z]+ implements OrchestratorPlugin' -- orchestrator/src dogfood/src ':!*.d.ts' ':!*.test.ts'",
+        "output": "orchestrator/src/cost-governance.ts:36:export class CostGovernancePlugin implements OrchestratorPlugin { [exit 0]",
+        "ranAt": "2026-12-25T20:38:10Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The cost governance plugin ignores the after-run event.",
+      "source": {
+        "file": "orchestrator/src/cost-governance.ts",
+        "line": 102,
+        "quote": "async afterRun(_event: AfterRunEvent)"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "orchestrator's tsconfig includes all of src with no exclude, so test files are type-checked by its tsc build.",
+      "source": {
+        "command": "cat orchestrator/tsconfig.json; grep -n '\"build\"' orchestrator/package.json",
+        "output": "{\n  \"extends\": \"../tsconfig.base.json\",\n  \"compilerOptions\": {\n    \"outDir\": \"dist\",\n    \"rootDir\": \"src\"\n  },\n  \"include\": [\"src\"]\n}\n50:    \"build\": \"tsc\", [exit 0]",
+        "ranAt": "2026-12-25T20:38:10Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "Release notes are built from conventional-commit messages.",
+      "source": {
+        "file": "orchestrator/CHANGELOG.md",
+        "line": 5,
+        "quote": "conventional-commit messages and prepends a dated section"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "refactor and chore commits are hidden from the release notes by configuration.",
+      "source": {
+        "command": "python3 -I -c 'import json;print([s for s in json.load(open(\"release-please-config.json\"))[\"changelog-sections\"] if s.get(\"hidden\") and s[\"type\"] in (\"chore\",\"refactor\")])'",
+        "output": "[{'type': 'chore', 'section': 'Miscellaneous', 'hidden': True}, {'type': 'refactor', 'section': 'Code Refactoring', 'hidden': True}] [exit 0]",
+        "ranAt": "2026-12-25T20:38:10Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f29",
+      "kind": "assumption",
+      "claim": "A rename committed as refactor without a breaking-change marker is left out of the release notes.",
+      "restsOn": ["f27", "f28"],
+      "falsifiedBy": "a release-please run that lists such a commit",
+      "status": "checked"
+    },
+    {
+      "id": "f30",
+      "kind": "assumption",
+      "claim": "A compile-time key list over the event and its result fails the build on an added, removed or renamed field.",
+      "restsOn": ["f26", "f4", "f7"],
+      "falsifiedBy": "a field change that still type-checks against the key list",
+      "status": "checked"
+    },
+    {
+      "id": "f31",
+      "kind": "assumption",
+      "claim": "Adding a field does not break a reader of the event.",
+      "restsOn": ["f4", "f7"],
+      "falsifiedBy": "a reader that rejects unknown fields",
+      "status": "checked"
+    },
+    {
+      "id": "f32",
+      "kind": "assumption",
+      "claim": "The field test makes a removal or rename a visible, deliberate change.",
+      "restsOn": ["f26", "f27"],
+      "falsifiedBy": "a field removed with the test updated and nothing in review or release notes naming it",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0039 (letting adopting projects add their own pipeline gates) OQ-6: what stability promise covers the data handed to gate scripts (the state file) and to in-process plugins (the after-run event), and should it carry a version field?\n1. Requirement. Set by Alexander Kline in RFC-0039 (Draft). A promise matters once outside code depends on the shape. The state file does not exist; the event type is published.\n2. Problem. Decide what we commit to before adopters write code against it. The axes are safety for adopters against freedom to change internals.\n3. Evidence.\n(1) The RFC asks whether to emit `pipelineStateVersion` (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:182).\n(2) The event carries run id, issue id (plus a deprecated issue number), result and duration, with no version field (orchestrator/src/plugin.ts).\n(3) It is exported from the orchestrator package (orchestrator/src/index.ts:916-922).\n(4) Its result holds three fields: PR link, changed files, promotion flag (orchestrator/src/execute.ts:168-172). The RFC's sample reads a PR number, labels and reviewer verdicts that are not there.\n(5) The state variable appears only in the RFC.\n(6) The one plugin implemented in this repository ignores the event (orchestrator/src/cost-governance.ts:102). The dogfood runner can also load plugins from an optional enterprise package whose code is not here (dogfood/src/enterprise-config.ts:99-100), so what depends on the event cannot be checked from this repository.\n4. Options.\na. Promise additive-only changes, with no version field yet: fields of the published event are only added, never renamed or removed, except in a release whose notes name the change. If a state file is ever built, it starts with an integer version field under the same rule. Cost: a paragraph and one test that lists the event's fields.\nb. Add `pipelineStateVersion` to the event today. Cost: a small change that versions a three-field result that no plugin in this repository reads.\nc. Publish a full JSON schema for both now. Cost: two schemas and compatibility tests for an unbuilt file.\nd. No promise; document both as internal. Cost: nothing, but it withdraws an exported type's implied stability.\nReject all if an adopter already reads undocumented run state; then describe what they read first.\n5. Recommendation: a. Strongest counter-argument: a plugin cannot check a version at run time, so a removed field can break it quietly after an upgrade. It survives because additions do not break a reader, and the field test makes a removal or rename a visible, deliberate change. Trace: event type and export exist; the field test, state file, schema and version field are undefined. The test has to check the type's keys, including the result's, at compile time; test files are type-checked (orchestrator/tsconfig.json). Release notes come from commit messages, and a `refactor` commit with no breaking-change marker is left out of them (release-please-config.json), so the author has to mark such a change. Consistent with OQ-2 (no state file proposed for version 1). Silent failure: a field keeps its name and changes meaning; the test does not show that.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class: a; no control is loosened.\nCheck: the weakest assumption is that no reader of the event needs a version number at run time. Falsified by a reader that must tell two shapes apart.\n"
+}

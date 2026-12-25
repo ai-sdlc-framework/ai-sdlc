@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-2",
+  "draftSha256": "e2567e21c000b3b1987f83285e491e90805472390dd78ed9e1d093ec9a91c8a4",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:33:15Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline (Product owner)",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The question is schema-validate at dispatch or lazy-load",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 160,
+        "quote": "**Reviewer registration validation**"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No code or schema reads .ai-sdlc/reviewers.yaml or adopterReviewers; reviewer registration does not exist",
+      "source": {
+        "command": "grep -rnE '(^|[^-a-z])reviewers\\.yaml|adopterReviewers' pipeline-cli/src orchestrator/src ai-sdlc-plugin spec/schemas --exclude-dir=node_modules --exclude-dir=dist | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Verification config: a read or parse error silently returns the defaults",
+      "source": {
+        "file": "pipeline-cli/src/steps/verification-config.ts",
+        "line": 28,
+        "quote": "} catch {"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A missing or unreadable verification file keeps the pnpm defaults",
+      "source": {
+        "file": "pipeline-cli/src/steps/verification-config.ts",
+        "line": 3,
+        "quote": "a missing or unreadable file keeps the pnpm defaults"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Reviewer set config is read from the base branch, not the PR worktree",
+      "source": {
+        "file": "pipeline-cli/src/steps/reviewer-set.ts",
+        "line": 43,
+        "quote": "## Trust boundary"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Spawned agents are prefixed with the plugin name",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 143,
+        "quote": "export const PLUGIN_AGENT_PREFIX = 'ai-sdlc:';"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Every reviewer is spawned as ai-sdlc:<name>",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 396,
+        "quote": "subagentType: `${PLUGIN_AGENT_PREFIX}${r.agent}`"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The workflow schema agent node refuses unknown fields; it has no agent file or classifier key field",
+      "source": {
+        "file": "spec/schemas/workflow.schema.json",
+        "line": 102,
+        "quote": "\"required\": [\"kind\", \"role\"],"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The engine host refuses a gating agent node other than developer",
+      "source": {
+        "file": "pipeline-cli/src/workflow/execute-host.ts",
+        "line": 480,
+        "quote": "role '${node.role}' has no host"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Workflow documents have a validator",
+      "source": {
+        "command": "ls pipeline-cli/src/workflow/validate.ts",
+        "output": "pipeline-cli/src/workflow/validate.ts",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "There is no .ai-sdlc/workflow.yaml in this repository",
+      "source": {
+        "command": "ls .ai-sdlc/workflow.yaml 2>&1 || true",
+        "output": "ls: .ai-sdlc/workflow.yaml: No such file or directory",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Base-branch read pattern exists",
+      "what": "base-branch config read",
+      "exists": {
+        "path": "pipeline-cli/src/steps/reviewer-set.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Workflow schema exists",
+      "what": "workflow schema",
+      "exists": {
+        "path": "spec/schemas/workflow.schema.json"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Stopping every run on a broken entry is acceptable to projects",
+      "restsOn": ["f4", "f6"],
+      "falsifiedBy": "a project asking to keep working with a broken entry"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "The registration file changes only through a reviewed merge, and a new validation command in that PR would catch errors first",
+      "restsOn": ["f3", "f6"],
+      "falsifiedBy": "a broken registration file reaching the base branch"
+    }
+  ],
+  "draft": "RFC-0038 (project-defined reviewers), question 2: should the reviewer registration file be checked against a schema up front, or only when a reviewer it names is used?\n1. Requirement. Raised by Alexander Kline (RFC-0038, May 2026). It applies only if registration is built; no code reads `.ai-sdlc/reviewers.yaml` today.\n2. Problem. A broken entry can be reported at the start of every run or only when its reviewer is picked. The axes are early failure against blocking unrelated changes.\n3. Evidence.\n(1) Searching `pipeline-cli/src`, `orchestrator/src`, `ai-sdlc-plugin` and `spec/schemas` finds no `reviewers.yaml` and no `adopterReviewers`.\n(2) The verification config does the lazy, forgiving thing: unreadable YAML silently becomes the pnpm defaults (`pipeline-cli/src/steps/verification-config.ts:25-30`). For a reviewer list that would drop a reviewer unnoticed.\n(3) Reviewer depth is read from the base branch, not the pull request (`pipeline-cli/src/steps/reviewer-set.ts`, header \"Trust boundary\").\n(4) The pipeline spawns agents as `ai-sdlc:<name>` (`pipeline-cli/src/next-step/next-step.ts:143`), so a project's own agent file cannot be spawned today.\n4. Options.\na. Validate the whole file on every run, from the base branch: schema, unique ids, agent file present. Any error stops the run. Cost: one schema and a loader.\nb. Lazy: check an entry only when picked. Cost: an error can sit for months.\nc. Validate up front but skip bad entries with a warning. Cost: a required review disappears quietly.\nd. No separate file: add reviewers as nodes in `.ai-sdlc/workflow.yaml`, which already has a schema and validation. Cost: its agent node has no field for an agent file or classifier key, and the engine hosts only non-gating extra agents, so both must change.\nReject all if registration is not built.\n5. Recommendation: a, and prefer putting the entries in the workflow document if its schema fits (d is the same rule in another file). Strongest counter-argument: one typo then blocks every run in the project, including unrelated changes. It survives because the file only changes through a reviewed merge, and a new validation command run in that pull request would catch it first. Trace: base-branch read pattern exists (reviewer-set.ts); schema, loader, validation command and custom-agent spawning are undefined. Silent failure: the CI verdict check not reading the same file; a test must show both see one list.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a.\nCheck: the weakest assumption is that stopping every run is acceptable to projects. A project asking to keep working with a broken entry would falsify it.\n"
+}

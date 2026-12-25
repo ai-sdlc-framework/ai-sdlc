@@ -798,3 +798,8 @@ all answered 2026-12-24. No lifecycle was promoted and no sign-off was added. Th
 2026-12-23 (DEC-0605 to DEC-0609), which drop the burst-spend mechanism; provisional until Alexander Kline reviews.
 RFC-0026: its 12 questions are marked withdrawn with the RFC (DEC-0642, DEC-0583 to DEC-0594), not answered. No lifecycle
 was promoted and no sign-off was added. The unresolved-OQ total falls by 17.
+
+**2026-12-25 — 14 Open Questions answered by the planner in RFC-0038 (3), RFC-0039 (7) and RFC-0040 (4) (DEC-0468).** Each
+has a passing evidence ledger and is provisional until Alexander Kline (Product owner, RFC author) reviews. Still open:
+RFC-0037 (4), RFC-0038 OQ-1 and OQ-5 to OQ-9, and RFC-0039 OQ-8; they wait for facts about an adopter's present setup or
+for a decision on the whole RFC. No lifecycle was promoted and no sign-off was added. The unresolved-OQ total falls by 14.

@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0040#OQ-4",
+  "draftSha256": "a4b658f57a843b0244a9d8e03915052d8c0c8f0962c9c5028b9c428847cad2c8",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:31:58Z",
+  "entries": [
+    {
+      "id": "author",
+      "kind": "fact",
+      "claim": "RFC-0040 was written by Alexander Kline",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      }
+    },
+    {
+      "id": "created",
+      "kind": "fact",
+      "claim": "RFC-0040 is dated 2026-05-19",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner for RFC-0040",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 29,
+        "quote": "Product owner — Alexander Kline"
+      }
+    },
+    {
+      "id": "need",
+      "kind": "fact",
+      "claim": "The RFC asks whether onboarding should verify label mapping",
+      "status": "checked",
+      "source": {
+        "file": "spec/rfcs/RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md",
+        "line": 184,
+        "quote": "should the adopter onboarding flow include a \"verify your priority labels map to HC\" check"
+      }
+    },
+    {
+      "id": "removed",
+      "kind": "fact",
+      "claim": "init-signing-key was removed",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/README.md",
+        "line": 222,
+        "quote": "is refused with `attestation-schema-v6-refused`. The `init-signing-key` command and the"
+      }
+    },
+    {
+      "id": "removed2",
+      "kind": "fact",
+      "claim": "Removed in RFC-0061 phase 3",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/README.md",
+        "line": 223,
+        "quote": "keyring prerequisite were removed in RFC-0061 phase 3."
+      }
+    },
+    {
+      "id": "cmds",
+      "kind": "fact",
+      "claim": "init, setup, doctor command files exist; init-signing-key and bootstrap-check do not",
+      "status": "checked",
+      "source": {
+        "command": "ls ai-sdlc-plugin/commands | grep -E '^(init|setup|doctor|init-signing-key|bootstrap-check)\\.md$'",
+        "output": "doctor.md\ninit.md\nsetup.md\n[exit 0]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "doctor",
+      "kind": "fact",
+      "claim": "doctor is a configuration health audit",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/doctor.md",
+        "line": 3,
+        "quote": "description: Audit this project's ai-sdlc configuration health"
+      }
+    },
+    {
+      "id": "dep-doctor",
+      "kind": "dependency",
+      "claim": "The doctor implementation exists",
+      "status": "checked",
+      "what": "ai-sdlc doctor",
+      "exists": {
+        "path": "orchestrator/src/cli/commands/doctor.ts"
+      }
+    },
+    {
+      "id": "dep-init",
+      "kind": "dependency",
+      "claim": "The init command exists",
+      "status": "checked",
+      "what": "/ai-sdlc init",
+      "exists": {
+        "path": "ai-sdlc-plugin/commands/init.md"
+      }
+    },
+    {
+      "id": "dep-setup",
+      "kind": "dependency",
+      "claim": "The setup command exists",
+      "status": "checked",
+      "what": "/ai-sdlc setup",
+      "exists": {
+        "path": "ai-sdlc-plugin/commands/setup.md"
+      }
+    },
+    {
+      "id": "dep-triage",
+      "kind": "dependency",
+      "claim": "The triage command exists",
+      "status": "checked",
+      "what": "/ai-sdlc triage",
+      "exists": {
+        "path": "ai-sdlc-plugin/commands/triage.md"
+      }
+    },
+    {
+      "id": "private",
+      "kind": "fact",
+      "claim": "cli-admit is in a private workspace package",
+      "status": "checked",
+      "source": {
+        "file": "dogfood/package.json",
+        "line": 4,
+        "quote": "\"private\": true"
+      }
+    },
+    {
+      "id": "triage-runs",
+      "kind": "fact",
+      "claim": "/ai-sdlc triage runs cli-admit through the dogfood workspace filter",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/triage.md",
+        "line": 52,
+        "quote": "pnpm --filter @ai-sdlc/dogfood admit \\"
+      }
+    },
+    {
+      "id": "no-caller",
+      "kind": "fact",
+      "claim": "Outside tests, the only caller of the admission scorer is cli-admit, and no workflow calls it",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE 'scoreIssueForAdmission\\(|computeAdmissionComposite\\(|cli-admit|dogfood.*admit' orchestrator/src dogfood/src dogfood/scripts pipeline-cli/src ai-sdlc-plugin/mcp-server/src .github --include='*.ts' --include='*.yml' --exclude='*.test.ts'",
+        "output": "orchestrator/src/admission-score.ts:401:export function scoreIssueForAdmission(\norchestrator/src/admission-score.ts:407:  const composite = computeAdmissionComposite(input, priorityConfig, options);\norchestrator/src/backlog-adapter.ts:17: * is left intact; the dispatch sits in `cli-admit`.\norchestrator/src/backlog-adapter.ts:416: * `PriorityInput` overrides cli-admit feeds into the composite.\norchestrator/src/backlog-adapter.ts:598:  // Backlog stores '2026-03-08 22:27' — coerce to ISO for `cli-admit`.\norchestrator/src/admission-composite.ts:200:export function computeAdmissionComposite(\ndogfood/src/cli-admit.ts:404:  // detectable when running cli-admit from one repo against another's\ndogfood/src/cli-admit.ts:425:  const result = scoreIssueForAdmission(enrichedInput, thresholds, undefined, {\n[exit 0]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "labels-only",
+      "kind": "fact",
+      "claim": "No script, workflow, hook or pipeline-cli source reads priority labels",
+      "status": "checked",
+      "source": {
+        "command": "grep -rnE \"priority[:/]p[0-3]|labels.*['\\\"](p0|P0|critical)['\\\"]\" scripts .github ai-sdlc-plugin/hooks ai-sdlc-plugin/scripts pipeline-cli/src --exclude='*.test.*' --exclude-dir=node_modules --exclude-dir=__tests__",
+        "output": "(no output)\n[exit 1]",
+        "ranAt": "2026-12-25T20:31:58Z"
+      }
+    },
+    {
+      "id": "stale",
+      "kind": "fact",
+      "claim": "init.md still tells adopters to run init-signing-key",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/init.md",
+        "line": 142,
+        "quote": "/ai-sdlc init-signing-key"
+      }
+    },
+    {
+      "id": "read",
+      "kind": "assumption",
+      "claim": "People read the triage output, so a warning at scoring time reaches them (needs OQ-2 option a)",
+      "status": "checked",
+      "restsOn": ["triage-runs", "no-caller"],
+      "falsifiedBy": "Scoring being run unattended, or OQ-2 being rejected"
+    }
+  ],
+  "draft": "RFC-0040 (triage diagnostics and priority signals) OQ-4: should setup include a check that your priority labels are recognised, and as which command?\n1. Requirement. Set by Alexander Kline in RFC-0040 (2026-05-19): adopters should learn early that their labels do not reach the score. The need holds, but the model the question names is gone.\n2. Problem. A setup-time check warns early; a warning at scoring time needs no new command. The axis is early notice against one more thing to maintain.\n3. Evidence.\n(1) `init-signing-key` was removed with attestation signing: ai-sdlc-plugin/README.md lines 222-223, and there is no such file in ai-sdlc-plugin/commands/.\n(2) `/ai-sdlc init`, `/ai-sdlc setup` and `doctor` (a configuration health audit) exist: ai-sdlc-plugin/commands/, orchestrator/src/cli/commands/doctor.ts.\n(3) No `bootstrap-check` command exists in ai-sdlc-plugin/commands/.\n(4) Priority labels matter only to scoring, run through `cli-admit` in a private workspace package (dogfood/package.json line 4).\n(5) docs/operations/init.md line 142 still tells adopters to run `init-signing-key`.\n4. Options.\na. No setup check. The OQ-2 diagnostic says \"no recognised priority label or field\" when you score. Cost: nothing extra.\nb. Add a check to `doctor` that reads open tasks and reports unrecognised priority spellings. Cost: one check and tests, and a shared label rule it can call.\nc. New `/ai-sdlc bootstrap-check` command. Cost: a command, prompt, model pin and docs.\nd. A step inside `setup`. Cost: a new adopter often has no labelled tasks yet.\nReject all if scoring runs unattended, so nobody reads its output; then b is needed.\n5. Recommendation: a for version 1. OQ-1 makes the common spellings work, and the warning appears where the score is read. Strongest counter-argument: someone who only trusts the ranking may never read diagnostics, and learns nothing until a p0 lands mid-list. It survives because, under OQ-2 option a, triage would show the block beside every score. If adopters report this, add b, not a new command. Trace: triage.md exists; the diagnostic is undefined (depends on OQ-2). Silent failure: with OQ-2 rejected, this answer leaves no warning at all.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class a; no control is loosened. The stale init.md lines are a separate documentation fix.\nCheck: weakest assumption: people read the triage output. Falsified by scoring being run unattended.\n"
+}
