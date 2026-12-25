@@ -16,6 +16,9 @@
  * A stage that misses its deadline writes a failure record naming it and a planner message.
  * Records live under `<board>/canary-runs/` and the synthetic ids are excluded from the
  * board's done and failed counts (`peekQueue`).
+ *
+ * While no executor may start (cap 0, or every slot busy) no run starts and the `claimed` and
+ * `reclaimed` clocks stop (AISDLC-1743): an unclaimed probe then proves nothing.
  */
 
 import {
@@ -31,6 +34,8 @@ import path from 'node:path';
 
 import { boardStateOf, isOnBoard, readInflightManifest, retireQueued } from '../dispatch/board.js';
 import { enqueueTasks } from '../dispatch/enqueue.js';
+import { dynamicExecutors } from './ephemeral-tick.js';
+import { formatExecutorCap, type ExecutorCap } from './executor-cap.js';
 
 /** Task id prefix of every synthetic task; the board counts skip it. */
 export const CANARY_TASK_PREFIX = 'CANARY-';
@@ -56,8 +61,12 @@ export const CANARY_DEFAULT_DEADLINES_MS: Record<CanaryStage, number> = {
 /** The canary runs this often once it has run. */
 export const CANARY_INTERVAL_MS = 24 * 60 * MIN;
 
+/** How long a limit may keep every run from finishing before one line says so. */
+export const CANARY_LIMIT_NOTICE_MS = 24 * 60 * MIN;
+
 const DIR = 'canary-runs';
 const DUE_FILE = '.due';
+const LIMIT_FILE = '.limit.json';
 
 /** True for a synthetic canary task id. */
 export function isCanaryTask(taskId: string): boolean {
@@ -79,6 +88,10 @@ export interface CanaryRun {
   heldSince?: string;
   /** Total ms the board was held during the run; added to every stage deadline. */
   heldMs?: number;
+  /** The stage whose clock is stopped by the executor cap now, and since when. */
+  limitedNow?: { stage: CanaryStage; since: string };
+  /** Per stage: total ms its clock was stopped, and the limits (cap winners) that stopped it. */
+  limits?: Partial<Record<CanaryStage, { ms: number; by: ExecutorCap['winner'][] }>>;
   finishedAt?: string;
   failedStage?: CanaryStage;
   reason?: string;
@@ -263,6 +276,93 @@ export function noteCanaryHold(boardDir: string, run: CanaryRun, now: Date, held
   }
 }
 
+/** Reads the executor cap for `live` running dynamic executors. */
+export type ReadExecutorCap = (live: number) => ExecutorCap;
+
+/** Whether an executor may start, and why. */
+export interface ExecutorSlots {
+  limited: boolean;
+  by: ExecutorCap['winner'];
+  /** The `EXECUTOR CAP` line plus the running count. */
+  line: string;
+}
+
+/**
+ * `limited` when the running executors (real work included) fill the cap. An executor already
+ * started for `probeTaskId` has its slot, so its claim deadline keeps running.
+ */
+export function executorSlots(
+  boardDir: string,
+  readCap: ReadExecutorCap,
+  probeTaskId?: string,
+): ExecutorSlots {
+  const live = dynamicExecutors(boardDir);
+  const cap = readCap(live.length);
+  const started = live.some((e) => e.taskId?.toUpperCase() === probeTaskId);
+  return {
+    limited: !started && live.length >= cap.cap,
+    by: cap.winner,
+    line: `${formatExecutorCap(cap)}; ${live.length} running`,
+  };
+}
+
+/**
+ * Note that a limit keeps the canary from finishing and return the line to send, if any: one
+ * when a run is first not started, and one after {@link CANARY_LIMIT_NOTICE_MS}. The record is
+ * dropped when a run finishes.
+ */
+export function noteCanaryLimited(
+  boardDir: string,
+  now: Date,
+  by: ExecutorCap['winner'],
+  notStarted: boolean,
+): string | undefined {
+  const file = path.join(dirOf(boardDir), LIMIT_FILE);
+  const prior = readJson(file) as
+    { since: string; saidNotStarted?: boolean; saidOverdue?: boolean } | undefined;
+  const state = prior ?? { since: now.toISOString() };
+  let line: string | undefined;
+  if (!state.saidOverdue && now.getTime() - Date.parse(state.since) >= CANARY_LIMIT_NOTICE_MS) {
+    state.saidOverdue = true;
+    line = `hierarchy loop canary: no run has finished for 24 h because of a limit (limited by ${by}); this is not a failure`;
+  } else if (notStarted && !state.saidNotStarted) {
+    state.saidNotStarted = true;
+    line = `hierarchy loop canary not started: no executor may start (limited by ${by})`;
+  } else if (prior) {
+    return undefined;
+  }
+  mkdirSync(dirOf(boardDir), { recursive: true });
+  writeFileSync(file, JSON.stringify(state) + '\n', 'utf-8');
+  return line;
+}
+
+/** Add the stopped span to its stage; false when no clock was stopped. */
+function closeLimit(run: CanaryRun, now: Date): boolean {
+  const open = run.limitedNow;
+  const total = open && run.limits?.[open.stage];
+  if (!open || !total) return false;
+  const span = now.getTime() - Date.parse(open.since);
+  total.ms += Number.isFinite(span) && span > 0 ? span : 0;
+  delete run.limitedNow;
+  return true;
+}
+
+/** Restart a stopped stage clock (a hold takes over, so the span is not counted twice). */
+export function endCanaryLimit(boardDir: string, run: CanaryRun, now: Date): void {
+  if (run.status === 'running' && closeLimit(run, now)) writeRun(boardDir, run);
+}
+
+/** Stop or restart the clock of `stage` according to `slots`. */
+function noteStageLimit(run: CanaryRun, stage: CanaryStage, now: Date, slots: ExecutorSlots): void {
+  if (!slots.limited) {
+    closeLimit(run, now);
+    return;
+  }
+  const total = ((run.limits ??= {})[stage] ??= { ms: 0, by: [] });
+  if (!total.by.includes(slots.by)) total.by.push(slots.by);
+  run.limitedNow ??= { stage, since: now.toISOString() };
+}
+
 /** Result of one {@link advanceCanaryRun}. */
 export interface AdvanceResult {
   run: CanaryRun;
@@ -270,18 +370,22 @@ export interface AdvanceResult {
   finished?: 'pass' | 'fail';
   /** Planner message for a failure. */
   message?: string;
+  /** Set while the executor cap stops the current stage's clock. */
+  limitedBy?: ExecutorCap['winner'];
 }
 
 /**
  * Observe the board and move the run forward: record every stage now reached, then end the run
  * as `pass` (all five seen) or `fail` (the first unseen stage is past its deadline, or the probe
  * failed). Held boards are the caller's business: this never starts or fails a run for them.
+ * With `readCap`, the `claimed` and `reclaimed` deadlines do not run while no executor may start.
  */
 export function advanceCanaryRun(
   boardDir: string,
   run: CanaryRun,
   now: Date,
   deadlines: Record<CanaryStage, number> = CANARY_DEFAULT_DEADLINES_MS,
+  readCap?: ReadExecutorCap,
 ): AdvanceResult {
   if (run.status !== 'running') return { run };
   const stamp = now.toISOString();
@@ -308,18 +412,25 @@ export function advanceCanaryRun(
     if (run.stages[stage] === undefined && seen[stage]()) run.stages[stage] = stamp;
     const reached = run.stages[stage];
     if (reached !== undefined) {
+      if (run.limitedNow?.stage === stage) closeLimit(run, now);
       previous = reached;
       continue;
     }
+    const probe =
+      stage === 'claimed' ? run.taskId : stage === 'reclaimed' ? run.followTaskId : undefined;
+    const slots = probe && readCap ? executorSlots(boardDir, readCap, probe) : undefined;
+    if (slots) noteStageLimit(run, stage, now, slots);
+    const allowed = deadlines[stage] + (run.heldMs ?? 0) + (run.limits?.[stage]?.ms ?? 0);
     let reason: string | undefined;
     if (stage === 'developed' && failedVerdict) {
       reason = `the probe ${run.taskId} reported a failed verdict`;
-    } else if (now.getTime() - Date.parse(previous) > deadlines[stage] + (run.heldMs ?? 0)) {
+    } else if (!slots?.limited && now.getTime() - Date.parse(previous) > allowed) {
       reason = `stage ${stage} missed its ${Math.round(deadlines[stage] / MIN)} min deadline`;
+      if (slots) reason += `; ${slots.line}`;
     }
     if (reason === undefined) {
       writeRun(boardDir, run);
-      return { run };
+      return { run, ...(slots?.limited ? { limitedBy: slots.by } : {}) };
     }
     run.status = 'fail';
     run.failedStage = stage;
@@ -327,6 +438,7 @@ export function advanceCanaryRun(
     run.finishedAt = stamp;
     cleanupQueued(boardDir, run);
     writeRun(boardDir, run);
+    rmSync(path.join(dirOf(boardDir), LIMIT_FILE), { force: true });
     return {
       run,
       finished: 'fail',
@@ -336,6 +448,7 @@ export function advanceCanaryRun(
   run.status = 'pass';
   run.finishedAt = stamp;
   writeRun(boardDir, run);
+  rmSync(path.join(dirOf(boardDir), LIMIT_FILE), { force: true });
   return { run, finished: 'pass' };
 }
 

@@ -1728,6 +1728,37 @@ describe('hierarchy loop canary in the tick (AISDLC-1102)', () => {
     expect(failed.escalations.some((e) => e.message.includes('FAILED at claimed'))).toBe(true);
   });
 
+  it('starts nothing at cap 0, says so once, and waits out a cap that falls (AISDLC-1743)', async () => {
+    let cap = 0;
+    const executorCap = () => ({
+      max: 3,
+      allowance: 3,
+      headroom: cap,
+      cap,
+      winner: 'load headroom' as const,
+    });
+    const tickTexts = async () =>
+      (await runDispatchTick(deps({ loopCanary: { ...canaryCfg(), executorCap } }))).reports
+        .map((r) => r.text)
+        .filter((t) => t.includes('canary'));
+    expect(await tickTexts()).toEqual([
+      'hierarchy loop canary not started: no executor may start (limited by load headroom)',
+    ]);
+    expect(await tickTexts()).toEqual([]);
+    cap = 1;
+    expect((await tickTexts())[0]).toContain('canary started');
+    cap = 0;
+    clock += 60 * 60_000;
+    expect(await tickTexts()).toEqual([]);
+    writeHold(board, { reason: 'x', since: 's', by: 'b' });
+    await tickTexts();
+    clearHold(board, 'b', 'now');
+    clock += 23 * 60 * 60_000;
+    const late = await tickTexts();
+    expect(late).toHaveLength(1);
+    expect(late[0]).toContain('no run has finished for 24 h');
+  });
+
   it('stamps the clear and skips the playbook for a failed canary verdict', async () => {
     verdict('CANARY-100', { outcome: 'failed' });
     const r = await runDispatchTick(deps());

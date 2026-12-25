@@ -1688,6 +1688,15 @@ refuses under a hold.
 cli-hierarchy canary run --no-pr
 ```
 
+**While no executor may start** (AISDLC-1743): the executor cap is 0 (load headroom, pacer
+allowance) or the running executors, real work included, fill it (`executors.max`, board ceiling).
+No run starts, and `canary run` refuses; one progress line names the limit. A limit that appears
+during `claimed` or `reclaimed` stops that stage's clock, and the record's `limits` field says how
+long and by which limit. The other stages keep their deadlines, and so does a probe whose executor
+is already started. A failure at `claimed` or `reclaimed` carries the `EXECUTOR CAP` line. When a
+limit has kept every run from finishing for 24 hours, one more progress line says so; it is not a
+failure. None of this applies with `AI_SDLC_EPHEMERAL_EXECUTORS=0`.
+
 Records are `<board>/canary-runs/run-<n>.json` (`status` pass or fail, the stages seen, and on
 failure `failedStage` and `reason`). A failure also sends the planner a message naming the stage.
 The dispatch tick runs the canary without operator action: on the first tick after `up` and then

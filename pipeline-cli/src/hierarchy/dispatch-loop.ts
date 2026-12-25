@@ -93,13 +93,17 @@ import { runSchedulerHook, type SchedulerHookDeps } from './scheduler-hook.js';
 import {
   advanceCanaryRun,
   canaryDue,
+  endCanaryLimit,
+  executorSlots,
   hasClearStamp,
   isCanaryTask,
   noteCanaryHold,
+  noteCanaryLimited,
   runningCanary,
   startCanaryRun,
   writeClearStamp,
   type CanaryStage,
+  type ReadExecutorCap,
 } from './loop-canary.js';
 import {
   classifyHumanAttention,
@@ -584,6 +588,8 @@ export interface LoopDeps {
     baseSha: () => string;
     deadlinesMs?: Record<CanaryStage, number>;
     intervalMs?: number;
+    /** The spawn cap (AISDLC-1743); absent with standing executors only. */
+    executorCap?: ReadExecutorCap;
   };
   /** Webhook health (AISDLC-1157); absent means no check runs. `boardDir` and `now` default to this tick's own. */
   webhookHealth?: Omit<WebhookHealthTickDeps, 'boardDir' | 'now'>;
@@ -1021,7 +1027,10 @@ async function runEphemeralSteps(
   return { stalled, report };
 }
 
-/** One loop-canary step: advance the run in flight, or start one when due. Never under a hold. */
+/**
+ * One loop-canary step: advance the run in flight, or start one when due. Never under a hold, and
+ * never a start while no executor may start (AISDLC-1743).
+ */
 function stepLoopCanary(
   deps: LoopDeps,
   held: Hold | null,
@@ -1035,9 +1044,23 @@ function stepLoopCanary(
   try {
     const running = runningCanary(deps.boardDir);
     if (running) noteCanaryHold(deps.boardDir, running, deps.now(), held !== null);
-    if (held) return out;
+    if (held) {
+      if (running) endCanaryLimit(deps.boardDir, running, deps.now());
+      return out;
+    }
+    const sayLimited = (by: Parameters<typeof noteCanaryLimited>[2], notStarted: boolean) => {
+      const text = noteCanaryLimited(deps.boardDir, deps.now(), by, notStarted);
+      if (text) out.reports.push({ kind: 'progress', text });
+    };
     if (running) {
-      const r = advanceCanaryRun(deps.boardDir, running, deps.now(), cfg.deadlinesMs);
+      const r = advanceCanaryRun(
+        deps.boardDir,
+        running,
+        deps.now(),
+        cfg.deadlinesMs,
+        cfg.executorCap,
+      );
+      if (r.limitedBy) sayLimited(r.limitedBy, false);
       if (r.finished === 'fail' && r.message) {
         out.escalations.push({ taskId: running.taskId, message: r.message });
       } else if (r.finished === 'pass') {
@@ -1047,6 +1070,11 @@ function stepLoopCanary(
         });
       }
     } else if (canaryDue(deps.boardDir, deps.now(), cfg.intervalMs)) {
+      const slots = cfg.executorCap && executorSlots(deps.boardDir, cfg.executorCap);
+      if (slots?.limited) {
+        sayLimited(slots.by, true);
+        return out;
+      }
       const run = startCanaryRun({
         boardDir: deps.boardDir,
         workDir: cfg.workDir,

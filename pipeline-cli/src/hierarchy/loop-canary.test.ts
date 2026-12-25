@@ -3,7 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { peekQueue } from '../dispatch/board.js';
+import { computeCap, formatExecutorCap, type ExecutorCap } from './executor-cap.js';
 import { writeHold } from './hold.js';
+import { writeRoster } from './roster.js';
+import type { RosterEntry } from './types.js';
+import { spawnedExecutorName } from './validate.js';
 import {
   advanceCanaryRun,
   canaryDue,
@@ -11,9 +15,11 @@ import {
   listCanaryRuns,
   markCanaryDue,
   noteCanaryHold,
+  noteCanaryLimited,
   runningCanary,
   startCanaryRun,
   writeClearStamp,
+  type CanaryRun,
 } from './loop-canary.js';
 import { runLoopCanaryCommand } from './loop-canary-run.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -200,5 +206,160 @@ describe('loop canary', () => {
     writeHold(board, { reason: 'x', since: '', by: 'p' });
     expect(await runLoopCanaryCommand(deps(true))).toBe(1);
     expect(logs.at(-1)).toContain('held');
+  });
+});
+
+describe('loop canary while no executor may start (AISDLC-1743)', () => {
+  /** A cap read from the real inputs; `set` changes them between calls. */
+  let max: number;
+  let allowance: number;
+  let ceiling: number | undefined;
+  let headroom: number;
+  const readCap = (): ExecutorCap => {
+    const cap = computeCap(max, allowance, ceiling, headroom);
+    const winner =
+      headroom <= 0
+        ? 'load headroom'
+        : allowance <= 0
+          ? 'pacer allowance'
+          : ceiling !== undefined && ceiling <= cap
+            ? 'board ceiling'
+            : 'executors.max';
+    return { max, ceiling, allowance, headroom, cap, winner };
+  };
+  beforeEach(() => {
+    max = 2;
+    allowance = Number.POSITIVE_INFINITY;
+    ceiling = undefined;
+    headroom = Number.POSITIVE_INFINITY;
+  });
+
+  /** Fill the roster with spawned executors for `taskIds`. */
+  const running = (...taskIds: string[]): void => {
+    writeRoster(board, {
+      schemaVersion: 'v1',
+      sessions: taskIds.map((taskId) => {
+        const name = spawnedExecutorName(taskId);
+        return {
+          role: 'executor',
+          name,
+          taskId,
+          tmuxSession: name,
+          tmuxWindow: name,
+          paneId: '%1',
+          pid: 1,
+          model: 'sonnet',
+          permissionMode: 'bypassPermissions',
+          startedAt: now().toISOString(),
+          status: 'running',
+        } as RosterEntry;
+      }),
+    });
+  };
+  const advance = (run: CanaryRun) => advanceCanaryRun(board, run, now(), undefined, readCap);
+
+  const limits: [string, () => void, ExecutorCap['winner']][] = [
+    ['load headroom', () => (headroom = 0), 'load headroom'],
+    ['the pacer', () => (allowance = 0), 'pacer allowance'],
+    [
+      'the board ceiling',
+      () => {
+        ceiling = 1;
+        running('AISDLC-1');
+      },
+      'board ceiling',
+    ],
+    ['full slots', () => running('AISDLC-1', 'AISDLC-2'), 'executors.max'],
+  ];
+  const lift = (): void => {
+    allowance = headroom = Number.POSITIVE_INFINITY;
+    ceiling = undefined;
+    running();
+  };
+
+  it.each(limits)('stops the claimed and reclaimed clocks for %s', (_name, apply, by) => {
+    const run = start();
+    apply();
+    expect(advance(run).limitedBy).toBe(by);
+    clock += 60 * MIN;
+    expect(advance(run).finished).toBeUndefined();
+    lift();
+    clock += MIN;
+    expect(advance(run).finished).toBeUndefined();
+    expect(run.limits?.claimed).toEqual({ ms: 61 * MIN, by: [by] });
+
+    play(run.taskId, { stamp: true });
+    apply();
+    advance(run);
+    clock += 60 * MIN;
+    expect(advance(run).finished).toBeUndefined();
+    lift();
+    clock += MIN;
+    advance(run);
+    expect(run.limits?.reclaimed).toEqual({ ms: 61 * MIN, by: [by] });
+    play(run.followTaskId, { stamp: false, verdict: false });
+    expect(advance(run).finished).toBe('pass');
+    expect(run.limitedNow).toBeUndefined();
+  });
+
+  it('fails with the cap line when a slot is free and the probe stays unclaimed', () => {
+    const run = start();
+    running('AISDLC-1');
+    clock += 16 * MIN;
+    const r = advance(run);
+    expect(r.run.reason).toBe(
+      `stage claimed missed its 15 min deadline; ${formatExecutorCap(readCap())}; 1 running`,
+    );
+    expect(r.message).toContain('EXECUTOR CAP 2');
+  });
+
+  it('keeps the deadline running for a probe whose executor was started', () => {
+    const run = start();
+    running('AISDLC-1', run.taskId);
+    clock += 16 * MIN;
+    expect(advance(run).run.failedStage).toBe('claimed');
+  });
+
+  it('closes the stopped span when the probe is claimed while limited', () => {
+    const run = start();
+    headroom = 0;
+    advance(run);
+    clock += 5 * MIN;
+    play(run.taskId, { stamp: false, verdict: false });
+    advance(run);
+    expect(run.limitedNow).toBeUndefined();
+    expect(run.limits?.claimed?.ms).toBe(5 * MIN);
+  });
+
+  it('says once that nothing started and once that nothing finished for 24 h', () => {
+    const say = (notStarted: boolean) =>
+      noteCanaryLimited(board, now(), 'load headroom', notStarted);
+    expect(say(true)).toContain('not started');
+    expect(say(true)).toBeUndefined();
+    clock += 23 * 60 * MIN;
+    expect(say(false)).toBeUndefined();
+    clock += 60 * MIN;
+    expect(say(true)).toContain('no run has finished for 24 h');
+    clock += 48 * 60 * MIN;
+    expect(say(true)).toBeUndefined();
+  });
+
+  it('canary run: refuses to start when no executor may start', async () => {
+    const logs: string[] = [];
+    max = 1;
+    running('AISDLC-1');
+    const code = await runLoopCanaryCommand({
+      boardDir: board,
+      workDir: root,
+      baseSha: 'a'.repeat(40),
+      dispatchedBy: 'canary',
+      now,
+      sleep: async () => {},
+      log: (l) => logs.push(l),
+      executorCap: readCap,
+    });
+    expect(code).toBe(1);
+    expect(logs[0]).toContain('limited by executors.max');
+    expect(listCanaryRuns(board)).toEqual([]);
   });
 });
