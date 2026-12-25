@@ -282,10 +282,11 @@ Options for terminals:
 Options for brief:
   --tasks <id,...>         Task ids to include
   --rfc <RFC-NNNN>         Include every open task that references the RFC
-  --out <path>             Output file (default <board-dir>/briefs/<slug>.md)
+  --out <path>             Output file (default <board-dir>/briefs-draft/<slug>.md, a draft
+                           that dispatch does not read; <board-dir>/briefs/<slug>.md with --notify)
   --force                  Replace an existing brief
-  --notify                 Message the dispatch session that the brief is ready; an existing
-                           brief is kept as edited (use --force to regenerate it)
+  --notify                 Confirm the brief: move the draft into <board-dir>/briefs/ and message
+                           the dispatch session; an edited brief is kept (--force regenerates)
 
 Options for down:
   --role <name-or-role>    Stop one session by name (executor-beta) or a role (executor)
@@ -1118,11 +1119,14 @@ export async function runHierarchyCli(
             rfc: flags.rfc === 'true' ? '' : flags.rfc,
             out: flags.out === 'true' ? undefined : flags.out,
             force: flags.force === 'true',
-            keepExisting: flags.notify === 'true',
+            publish: flags.notify === 'true',
           },
           deps,
         );
         deps.log(result.reused ? `kept existing ${result.file}` : `wrote ${result.file}`);
+        if (flags.notify !== 'true' && flags.out === undefined) {
+          deps.log('draft: dispatch does not read it; confirm with the same command and --notify');
+        }
         if (flags.notify === 'true') {
           const send = extras.sendBrief ?? createTmuxBriefSender(deps.run);
           notifyDispatch(result.dispatch, result.file, deps.cwd, send);

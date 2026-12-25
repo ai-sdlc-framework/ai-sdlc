@@ -6,6 +6,9 @@
  * tasks that must not be dispatched, and the trust-sensitive ones. The output is
  * Markdown with prose the planner edits plus a YAML block the board ingests
  * (see brief-format.ts).
+ *
+ * A brief is written as a draft under `<boardDir>/briefs-draft/`, which the
+ * dispatch loop never reads. Confirming it moves it into `<boardDir>/briefs/`.
  */
 
 import { createHash } from 'node:crypto';
@@ -17,6 +20,7 @@ import {
   openSync,
   readFileSync,
   realpathSync,
+  renameSync,
   writeSync,
   type Stats,
 } from 'node:fs';
@@ -24,7 +28,7 @@ import path from 'node:path';
 
 import { buildDependencyGraph, type DependencyNode } from '../deps/dependency-graph.js';
 import { parseSimpleYaml } from '../steps/01-validate.js';
-import { GROUP_PATTERN, renderBriefBlock, type BriefEntry } from './brief-format.js';
+import { GROUP_PATTERN, parseBrief, renderBriefBlock, type BriefEntry } from './brief-format.js';
 import { readRosterChecked } from './roster.js';
 import type { HierarchyDeps, RosterEntry } from './types.js';
 import { isValidTaskId } from './validate.js';
@@ -572,17 +576,41 @@ function realParentInside(dir: string, file: string): boolean {
   }
 }
 
+/**
+ * Move a confirmed draft into the folder dispatch reads, by atomic rename.
+ * @throws when the draft is not a regular file or does not parse; it stays where it is.
+ */
+function publishDraft(draft: string, published: string, log: (line: string) => void): void {
+  if (!lstatSync(draft).isFile()) {
+    throw new Error(`${draft} is not a regular file; refusing to publish it`);
+  }
+  try {
+    parseBrief(readFileSync(draft, 'utf8'));
+  } catch (err) {
+    throw new Error(`${draft} is not a valid brief: ${(err as Error).message}`, { cause: err });
+  }
+  if (lstatOrNull(published)) {
+    log(`note: replacing ${published}; dispatch does not queue a brief name it already queued`);
+  }
+  mkdirSync(path.dirname(published), { recursive: true });
+  renameSync(draft, published);
+}
+
 /** Options for {@link generateBrief}. */
 export interface BriefOptions extends BriefSelection {
-  /** Output file. Defaults to `<boardDir>/briefs/<slug>.md`. */
+  /**
+   * Output file, written as it is. Without it the brief is a draft at
+   * `<boardDir>/briefs-draft/<slug>.md`, or `<boardDir>/briefs/<slug>.md` with `publish`.
+   */
   out?: string;
   /** Replace an existing file. */
   force?: boolean;
   /**
-   * The caller will notify dispatch. An existing file is then kept as it is
-   * (the planner has edited it) instead of being an error.
+   * The planner confirms the brief and dispatch will be told. An existing draft is
+   * validated and published; an already published file is kept as it is (the planner
+   * has edited it) instead of being an error.
    */
-  keepExisting?: boolean;
+  publish?: boolean;
 }
 
 /** Result of {@link generateBrief}. */
@@ -590,13 +618,14 @@ export interface BriefResult {
   file: string;
   plan: BriefPlan;
   dispatch?: RosterEntry;
-  /** True when an existing file was left untouched. */
+  /** True when the content of an existing file was left untouched. */
   reused: boolean;
 }
 
 /**
  * Generate and write a brief.
- * @throws when the selection is invalid or the output file already exists without `force`.
+ * @throws when the selection is invalid, the output file already exists without `force`,
+ * or the draft to publish does not parse.
  */
 export function generateBrief(options: BriefOptions, deps: HierarchyDeps): BriefResult {
   const selected = selectTasks(deps.cwd, options);
@@ -609,35 +638,61 @@ export function generateBrief(options: BriefOptions, deps: HierarchyDeps): Brief
   const dispatch = roster.sessions.find((e) => e.role === 'operator-dispatch');
 
   const briefsDir = path.join(deps.boardDir, 'briefs');
-  const file = options.out
-    ? path.resolve(deps.cwd, options.out)
-    : path.join(briefsDir, `${selected.slug}.md`);
-  if (!options.out && !isInside(briefsDir, file)) {
-    throw new Error(`${file} is outside ${briefsDir}`);
-  }
-  if (options.out && !isInside(deps.cwd, file)) {
+  const draftsDir = path.join(deps.boardDir, 'briefs-draft');
+  const out = options.out ? path.resolve(deps.cwd, options.out) : undefined;
+  const published = out ?? path.join(briefsDir, `${selected.slug}.md`);
+  const draft = out ? undefined : path.join(draftsDir, `${selected.slug}.md`);
+  if (out && !isInside(deps.cwd, out)) {
     throw new Error(
-      `${file} is outside the repository ${deps.cwd}; refusing to write a brief there`,
+      `${out} is outside the repository ${deps.cwd}; refusing to write a brief there`,
     );
   }
-  if (!options.out && lstatOrNull(briefsDir)?.isSymbolicLink()) {
-    throw new Error(`${briefsDir} is a symbolic link; refusing to write a brief through it`);
-  }
-  const existing = lstatOrNull(file);
-  if (existing?.isSymbolicLink()) {
-    throw new Error(`${file} is a symbolic link; refusing to use it`);
-  }
-  if (existing && !options.force) {
-    if (!options.keepExisting)
-      throw new Error(`${file} already exists; pass --force to replace it`);
-    if (!existing.isFile() || !isInside(briefsDir, file) || !realParentInside(briefsDir, file)) {
-      throw new Error(`${file} is not a regular file inside ${briefsDir}; refusing to announce it`);
+  if (!out) {
+    for (const [dir, target] of [
+      [briefsDir, published],
+      [draftsDir, draft!],
+    ] as const) {
+      if (!isInside(dir, target)) throw new Error(`${target} is outside ${dir}`);
+      if (lstatOrNull(dir)?.isSymbolicLink()) {
+        throw new Error(`${dir} is a symbolic link; refusing to write a brief through it`);
+      }
     }
-    return { file, plan, dispatch, reused: true };
   }
+  const inspect = (target: string): Stats | null => {
+    const stats = lstatOrNull(target);
+    if (stats?.isSymbolicLink()) {
+      throw new Error(`${target} is a symbolic link; refusing to use it`);
+    }
+    return stats;
+  };
+  const publishedStats = inspect(published);
+  const draftStats = draft ? inspect(draft) : null;
+
+  if (!options.force && options.publish) {
+    if (draft && draftStats) {
+      publishDraft(draft, published, deps.log);
+      return { file: published, plan, dispatch, reused: true };
+    }
+    if (publishedStats) {
+      if (
+        !publishedStats.isFile() ||
+        !isInside(briefsDir, published) ||
+        !realParentInside(briefsDir, published)
+      ) {
+        throw new Error(
+          `${published} is not a regular file inside ${briefsDir}; refusing to announce it`,
+        );
+      }
+      return { file: published, plan, dispatch, reused: true };
+    }
+  } else if (!options.force && publishedStats) {
+    throw new Error(`${published} already exists; pass --force to replace it`);
+  }
+  // A new brief is written as a draft first, so dispatch never reads a half-written file.
+  const file = draft ?? published;
   mkdirSync(path.dirname(file), { recursive: true });
   const realDir = realpathSync(path.dirname(file));
-  const realRoot = realpathSync(options.out ? deps.cwd : briefsDir);
+  const realRoot = realpathSync(out ? deps.cwd : draftsDir);
   if (realDir !== realRoot && !isInside(realRoot, realDir)) {
     throw new Error(`${file} resolves outside ${realRoot}; refusing to write a brief there`);
   }
@@ -676,6 +731,10 @@ export function generateBrief(options: BriefOptions, deps: HierarchyDeps): Brief
     }
   } finally {
     closeSync(fd);
+  }
+  if (options.publish && draft) {
+    publishDraft(draft, published, deps.log);
+    return { file: published, plan, dispatch, reused: false };
   }
   return { file, plan, dispatch, reused: false };
 }

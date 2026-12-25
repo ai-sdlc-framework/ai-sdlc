@@ -84,7 +84,7 @@ unhealthy parts, PRs needing action, open design decisions, digest status, brief
 ## Step 3 — Hand-off flow
 
 1. Draft: `. .ai-sdlc/dispatch/cli-env.sh && node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --tasks <id,...>` or `brief --rfc RFC-NNNN`
-   (writes `.ai-sdlc/dispatch/briefs/<slug>.md`; `--force` to overwrite).
+   (draft `briefs-draft/<slug>.md`; `--force` overwrites).
 2. Edit the brief with the operator; the `dispatchBrief` YAML block is what dispatch reads.
 3. When confirmed: `. .ai-sdlc/dispatch/cli-env.sh && node "$PIPELINE_CLI_BIN/cli-hierarchy.mjs" brief --rfc RFC-NNNN --notify`.
 
