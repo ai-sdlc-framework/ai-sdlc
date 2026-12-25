@@ -26,7 +26,7 @@ import { rewriteTaskReferences } from '../backlog/rewrite-references.js';
 import { completeTaskAtomically } from '../cli/complete-task.js';
 import { buildCommitMessage, completionSubject, loadCommitSettings } from './commit-message.js';
 import { loadVerification } from './verification-config.js';
-import { VERIFICATION_KEYS, type VerificationKey } from './verify-defaults.js';
+import { VERIFICATION_KEYS } from './verify-defaults.js';
 import type { DeveloperReturn, FinalizeTaskOptions, FinalizeTaskResult } from '../types.js';
 
 export interface FinalizeStepOptions extends FinalizeTaskOptions {
@@ -72,15 +72,11 @@ export const SUMMARY_BEFORE_PUSH_MARKER =
   '> Note: this summary was written before the pipeline pushed this branch; any statement in it about a refused push or a missing PR is out of date.';
 
 /** One bullet per verification key; an unconfigured key prints `skipped (not configured)`. */
-export function verificationLines(
-  projectRoot: string,
-  developerReturn: DeveloperReturn,
-  summaryOf: (k: VerificationKey) => string,
-): string {
+export function verificationLines(projectRoot: string, developerReturn: DeveloperReturn): string {
   const cmds = loadVerification(projectRoot);
   return VERIFICATION_KEYS.map((k) =>
     cmds[k]
-      ? `- \`${cmds[k]}\` — ${developerReturn.verifications[k]}${summaryOf(k)}`
+      ? `- \`${cmds[k]}\` — ${developerReturn.verificationSummaries?.[k] ?? developerReturn.verifications[k]}`
       : `- \`${k}\` — skipped (not configured)`,
   ).join('\n');
 }
@@ -130,9 +126,6 @@ export function buildFinalSummary(opts: FinalizeTaskOptions): {
       ? opts.developerReturn.filesChanged.map((f) => `- ${f}`).join('\n')
       : '- (none)';
 
-  const summaries = opts.developerReturn.verificationSummaries;
-  const summaryOf = (k: VerificationKey): string => (summaries?.[k] ? ` (${summaries[k]})` : '');
-
   const reviewLine = reviewsLine(opts.verdict);
 
   const finalSummary =
@@ -140,7 +133,7 @@ export function buildFinalSummary(opts: FinalizeTaskOptions): {
     `## Changes\n\n${filesBlock}\n\n` +
     `## Design decisions\n\n${notesText(opts.developerReturn.notes)}\n\n` +
     `## Verification\n\n` +
-    `${verificationLines(opts.workDir, opts.developerReturn, summaryOf)}\n\n` +
+    `${verificationLines(opts.workDir, opts.developerReturn)}\n\n` +
     `${reviewLine}\n\n` +
     `## Follow-up\n\n${followupsText(opts.developerReturn.followups)}\n`;
 

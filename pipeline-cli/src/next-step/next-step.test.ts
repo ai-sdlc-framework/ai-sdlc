@@ -191,7 +191,8 @@ function deps(script: Script = {}): Partial<NextStepDeps> {
         exitCode: exit,
         timedOut: false,
         tail: exit === 0 ? 'Tests 4 passed (4)' : 'FAIL x.test.ts\n1 test failed',
-        summary: exit === 0 ? 'Tests 4 passed (4)' : '1 test failed',
+        summary: exit === 0 ? 'passed' : 'failed',
+        ...(exit === 0 && command === 'pnpm test' ? { testCounts: { passed: 4, failed: 0 } } : {}),
         failures: exit === 0 ? [] : ['x.test.ts'],
       }));
       const status = exit === 0 ? ('passed' as const) : ('failed' as const);
@@ -597,9 +598,9 @@ describe('machine verification (AISDLC-1086)', () => {
     expect(counters.narrowFrom[1]).toMatch(/verify-runs[\\/].+\.json$/);
   });
 
-  it('writes the machine result over the claim and its summary lines into the state', async () => {
+  it('writes the machine result over the claim and its summaries into the state', async () => {
     await drive(deps({ verifyExits: [0] }));
-    expect(shipped[0]!.developer?.verificationSummaries?.test).toBe('Tests 4 passed (4)');
+    expect(shipped[0]!.developer?.verificationSummaries?.test).toBe('passed (4 passed)');
     expect(shipped[0]!.developer?.verifications.test).toBe('passed');
   });
 

@@ -552,7 +552,7 @@ describe('Step 10 — finalizeTask', () => {
 });
 
 describe('Step 10 - machine verification summaries (AISDLC-1086)', () => {
-  it('writes the four bullets with the machine summary lines', () => {
+  it('writes the four bullets with the machine summaries', () => {
     const { finalSummary } = buildFinalSummary({
       taskId: 'AISDLC-9',
       workDir: tmp,
@@ -560,13 +560,13 @@ describe('Step 10 - machine verification summaries (AISDLC-1086)', () => {
       task,
       developerReturn: {
         ...dev,
-        verificationSummaries: { test: 'Tests 12 passed (12)', build: 'done' },
+        verificationSummaries: { test: 'passed (12 passed)', build: 'failed' },
       },
       verdict: approved(),
       iterations: 1,
     });
-    expect(finalSummary).toContain('- `pnpm test` — passed (Tests 12 passed (12))');
-    expect(finalSummary).toContain('- `pnpm build` — passed (done)');
+    expect(finalSummary).toContain('- `pnpm test` — passed (12 passed)\n');
+    expect(finalSummary).toContain('- `pnpm build` — failed\n');
     expect(finalSummary).toContain('- `pnpm lint` — passed\n');
     expect(finalSummary).toContain('- `pnpm format:check` — passed\n');
   });
