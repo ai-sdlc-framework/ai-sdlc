@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"superseded","ts":"2026-12-25T06:01:33.311Z","decisionId":"DEC-0654","supersededBy":"DEC-0655","reason":"The operator answered the runner limit with an option DEC-0654 did not list: run the macOS canary only on the release PR (DEC-0655).","by":"ai-sdlc-planner"}
