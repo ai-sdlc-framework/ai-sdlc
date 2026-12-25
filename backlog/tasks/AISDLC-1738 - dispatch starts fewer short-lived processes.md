@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1738
 title: 'perf(pipeline-cli): dispatch and its background jobs start far fewer processes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
