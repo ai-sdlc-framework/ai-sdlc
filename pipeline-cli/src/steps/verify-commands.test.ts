@@ -15,8 +15,10 @@ import {
   formatVerifyFeedback,
   recordDeveloperHonestyEvent,
   runVerifyCommands,
+  parseTestCounts,
   parseTestFailures,
   verifyKeyFor,
+  verifySummaries,
   writeVerifyRunState,
 } from './verify-commands.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -135,6 +137,50 @@ const NODE_OUT = [
   'not ok 2 - hook blocks push',
   'not ok 3 - other thing # SKIP',
 ].join('\n');
+
+describe('verification summaries (AISDLC-1731)', () => {
+  const warning = ' WARN  Unsupported engine: wanted node >=20';
+  const exec = (commands: string[], runner: FakeRunner) =>
+    runVerifyCommands({ commands, cwd: '/x', runner: runner.toRunner() });
+
+  it('sums up a passing check by its outcome, not the warning that follows it', async () => {
+    const fr = new FakeRunner().on(/./, {
+      ...ok('      Tests  12 passed (12)\n   Duration  1s'),
+      stderr: warning,
+    });
+    const run = await exec(['pnpm build', 'pnpm test'], fr);
+    expect(run.results.map((r) => r.summary)).toEqual(['passed', 'passed (12 passed)']);
+    expect(verifySummaries(run)).toEqual({
+      build: 'passed',
+      test: 'passed (12 passed)',
+      lint: 'skipped',
+      format: 'skipped',
+    });
+  });
+
+  it('sums up a failed and a skipped command as such', async () => {
+    const fr = new FakeRunner().on(/pnpm build/, fail(warning, 1));
+    const run = await exec(['pnpm build', 'pnpm test'], fr);
+    expect(run.results[0]!.summary).toBe('failed');
+    expect(verifySummaries(run)).toMatchObject({ build: 'failed', test: 'skipped' });
+  });
+
+  it('adds the counts of every test command together', async () => {
+    const fr = new FakeRunner()
+      .on(/pnpm test$/, ok('a test:  Tests  2 passed (2)\nb test:  Tests  3 passed (3)'))
+      .on(/pnpm test:gates/, fail('# pass 4\n# fail 1', 1));
+    const run = await exec(['pnpm test', 'pnpm test:gates'], fr);
+    expect(verifySummaries(run).test).toBe('failed (9 passed, 1 failed)');
+  });
+
+  it('reads Vitest and node --test result lines only', () => {
+    expect(
+      parseTestCounts('\x1b[2m      Tests \x1b[0m 1 failed | 11 passed | 2 skipped (14)'),
+    ).toEqual({ passed: 11, failed: 1 });
+    expect(parseTestCounts('ℹ tests 5\nℹ pass 5\nℹ fail 0')).toEqual({ passed: 5, failed: 0 });
+    expect(parseTestCounts(' Test Files  1 passed (1)\n12 tests passed\n')).toBeUndefined();
+  });
+});
 
 describe('parseTestFailures (AISDLC-1155)', () => {
   it('lists unique failing files from vitest output', () => {

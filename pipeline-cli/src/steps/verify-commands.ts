@@ -36,10 +36,17 @@ export interface VerifyCommandResult {
   timedOut: boolean;
   /** Last 60 lines of combined output. */
   tail: string;
-  /** Last non-empty output line: the command's own summary (for example the test totals). */
+  /** Outcome from the exit code, with the test count when the output holds a result line. */
   summary: string;
+  /** Totals of the Vitest / `node --test` result lines of a test command; absent when none. */
+  testCounts?: TestCounts;
   /** Failing test file paths or names parsed from a failing `pnpm test` / `node --test` run. */
   failures: string[];
+}
+
+export interface TestCounts {
+  passed: number;
+  failed: number;
 }
 
 export interface VerifyRunResult {
@@ -111,20 +118,53 @@ function isTestCommand(command: string): boolean {
   return /\btest\b|--test\b/.test(command);
 }
 
-function summaryLineOf(tail: string): string {
-  const lines = tail.split('\n').filter((l) => l.trim() !== '');
-  const line = (lines[lines.length - 1] ?? '').trim();
-  return line.length > 160 ? `${line.slice(0, 157)}...` : line;
+/** Optional `pnpm -r` prefix (`<pkg> <script>: `) ahead of a result line. */
+const LINE_PREFIX = String.raw`^(?:.*?: )?\s*`;
+const VITEST_TOTALS = new RegExp(
+  `${LINE_PREFIX}Tests\\s+(\\d+ (?:failed|passed|skipped|todo)\\b.*?)\\(\\d+\\)$`,
+);
+const NODE_TEST_TOTAL = new RegExp(`${LINE_PREFIX}(?:ℹ|#) (pass|fail) (\\d+)$`);
+
+/** Sum of the Vitest and `node --test` result lines; `undefined` when the output holds none. */
+export function parseTestCounts(output: string): TestCounts | undefined {
+  const total: TestCounts = { passed: 0, failed: 0 };
+  let found = false;
+  for (const raw of output.split('\n')) {
+    const line = raw.replace(ANSI, '').trimEnd();
+    const vitest = VITEST_TOTALS.exec(line)?.[1];
+    if (vitest) {
+      found = true;
+      total.passed += Number(/(\d+) passed/.exec(vitest)?.[1] ?? 0);
+      total.failed += Number(/(\d+) failed/.exec(vitest)?.[1] ?? 0);
+      continue;
+    }
+    const node = NODE_TEST_TOTAL.exec(line);
+    if (node) {
+      found = true;
+      total[node[1] === 'pass' ? 'passed' : 'failed'] += Number(node[2]);
+    }
+  }
+  return found ? total : undefined;
 }
 
-/** Per-key one-line summaries of the commands that ran (machine-written). */
-export function verifySummaries(
-  run: VerifyRunResult,
-): Partial<Record<'build' | 'test' | 'lint' | 'format', string>> {
-  const out: Partial<Record<VerifyKey, string>> = {};
-  for (const r of run.results) {
-    const key = verifyKeyFor(r.command);
-    if (key && r.summary) out[key] = r.summary;
+function summaryOf(outcome: VerificationStatus, counts?: TestCounts): string {
+  if (!counts) return outcome;
+  const failed = counts.failed > 0 ? `, ${counts.failed} failed` : '';
+  return `${outcome} (${counts.passed} passed${failed})`;
+}
+
+/** Per-key summaries: the recorded outcome, plus the test count summed over the key's commands. */
+export function verifySummaries(run: VerifyRunResult): Record<VerifyKey, string> {
+  const out = {} as Record<VerifyKey, string>;
+  for (const key of KEYS) {
+    const counted = run.results
+      .filter((r) => verifyKeyFor(r.command) === key)
+      .flatMap((r) => (r.testCounts ? [r.testCounts] : []));
+    const total =
+      counted.length > 0
+        ? counted.reduce((a, b) => ({ passed: a.passed + b.passed, failed: a.failed + b.failed }))
+        : undefined;
+    out[key] = summaryOf(run.verifications[key], total);
   }
   return out;
 }
@@ -461,17 +501,17 @@ async function runAll(
       env: { ...strippedSessionEnv(), ...env },
     });
     const timedOut = r.code !== 0 && now().getTime() - started >= timeout;
-    const tail = tailOf(`${r.stdout}${r.stderr ? '\n' + r.stderr : ''}`, VERIFY_TAIL_LINES);
+    const output = `${r.stdout}${r.stderr ? '\n' + r.stderr : ''}`;
+    const tail = tailOf(output, VERIFY_TAIL_LINES);
+    const testCounts = isTestCommand(command) ? parseTestCounts(output) : undefined;
     const res: VerifyCommandResult = {
       command,
       exitCode: r.code,
       timedOut,
       tail,
-      summary: summaryLineOf(tail),
-      failures:
-        r.code !== 0 && isTestCommand(command)
-          ? parseTestFailures(`${r.stdout}${r.stderr ? '\n' + r.stderr : ''}`)
-          : [],
+      summary: summaryOf(r.code === 0 ? 'passed' : 'failed', testCounts),
+      ...(testCounts ? { testCounts } : {}),
+      failures: r.code !== 0 && isTestCommand(command) ? parseTestFailures(output) : [],
     };
     results.push(res);
     const key = verifyKeyFor(command);

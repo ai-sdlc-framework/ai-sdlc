@@ -407,12 +407,12 @@ export interface DeveloperReturn {
     format: VerificationStatus;
   };
   acceptanceCriteriaMet: number[];
-  /**
-   * Machine-written one-line summary per verification key (AISDLC-1086): the last output line of
-   * the command `next-step` ran itself. Never taken from the developer.
-   */
   /** Scope of the last machine verify run: `full` or `affected packages: ...` (AISDLC-1188). */
   verificationScope?: string;
+  /**
+   * Machine-written summary per verification key (AISDLC-1086): the outcome of the commands
+   * `next-step` ran itself, plus the test count when recognized. Never taken from the developer.
+   */
   verificationSummaries?: Partial<Record<'build' | 'test' | 'lint' | 'format', string>>;
   /** Free-text notes; an object return is kept as-is and rendered as JSON. */
   notes?: string | Record<string, unknown>;

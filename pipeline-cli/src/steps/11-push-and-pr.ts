@@ -202,9 +202,7 @@ export function composeBody(opts: PushAndPrOptions): string {
   const verificationBlock = summaries
     ? `\n## Verification\n\n${VERIFICATION_KEYS.map((key) =>
         verification[key]
-          ? `- \`${verification[key]}\` - ${opts.developerReturn.verifications[key]}${
-              summaries[key] ? ` (${summaries[key]})` : ''
-            }`
+          ? `- \`${verification[key]}\` - ${summaries[key] ?? opts.developerReturn.verifications[key]}`
           : `- \`${key}\` - skipped (not configured)`,
       ).join('\n')}${
         opts.developerReturn.verificationScope

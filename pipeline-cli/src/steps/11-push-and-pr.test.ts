@@ -317,12 +317,13 @@ describe('Step 11 — composeBody', () => {
       task,
       developerReturn: {
         ...dev,
-        verificationSummaries: { test: 'Tests 3 passed (3)' },
+        verificationSummaries: { test: 'passed (3 passed)', lint: 'skipped' },
       },
       verdict: approved,
     });
     expect(body).toContain('## Verification');
-    expect(body).toContain('- `pnpm test` - passed (Tests 3 passed (3))');
+    expect(body).toContain('- `pnpm test` - passed (3 passed)\n');
+    expect(body).toContain('- `pnpm lint` - skipped\n');
     expect(body).toContain('- `pnpm build` - passed');
   });
 
