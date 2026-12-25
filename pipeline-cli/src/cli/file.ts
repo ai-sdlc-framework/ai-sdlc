@@ -34,6 +34,7 @@ import {
   eventContentHash,
   eventFileName,
   readDecisionEvents,
+  skippedFilesNote,
   resolveEventsDir,
 } from '../decisions/event-log.js';
 import { answerReplacementRefusal, supersedeRefusal } from '../decisions/answer-authority.js';
@@ -1252,7 +1253,13 @@ export function fileDecision(
       mainEvents.push(...parseLogStrict(shown.stdout, `origin/main ${f}`).events);
     }
   }
-  const notFound = `no decision-opened event for ${decisionId} in ${EVENT_LOG_REL}`;
+  // AISDLC-1726: name the store that was read, and any skipped file carrying this id.
+  const readLog = hasLegacy || mainShow.status === 0;
+  const readDir = mainFiles.length > 0 || existsSync(resolveEventsDir(repo)) || !readLog;
+  const stores = [readDir ? `${EVENTS_DIR_REL}/` : '', readLog ? EVENT_LOG_REL : '']
+    .filter(Boolean)
+    .join(' or ');
+  const notFound = `no decision-opened event for ${decisionId} in ${stores}${skippedFilesNote(decisionId, { workDir: repo })}`;
   const isOpened = (e: Record<string, unknown>) =>
     e.decisionId === decisionId && e.type === 'decision-opened';
   // AISDLC-1388: a decision filed by `add --file --pr` whose PR is still open lives only on

@@ -251,6 +251,35 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
   );
 
   it(
+    'AISDLC-1726: answer --file names the events/ folder and the file that carries the id',
+    async () => {
+      const bad = '2026-05-01T00-00-00.000Z__DEC-0042__decision-opened__0123456789ab.json';
+      mkdirSync(join(parent, EVENTS), { recursive: true });
+      writeFileSync(
+        join(parent, EVENTS, bad),
+        JSON.stringify(
+          makeDecisionOpenedEvent({
+            by: 'test-author',
+            decisionId: 'DEC-0007',
+            source: 'ad-hoc',
+            scope: 'workspace',
+            summary: 's',
+            options: [{ id: 'opt-a', description: 'A' }],
+          }),
+        ) + '\n',
+      );
+      await expect(
+        run('answer', 'DEC-0042', 'opt-a', '--by', 'op@test', '--rationale', 'r', '--file', '--pr'),
+      ).rejects.toThrow('process.exit(1)');
+      const err = errs.join('');
+      expect(err).toContain(`no decision-opened event for DEC-0042 in ${EVENTS}/`);
+      expect(err).not.toContain('events.jsonl');
+      expect(err).toContain(`${bad} (file name says DEC-0042, body says DEC-0007)`);
+    },
+    T,
+  );
+
+  it(
     'AISDLC-1388 AC-2: answer --file while the add PR is open appends to the add branch',
     async () => {
       await run(...ADD, '--file', '--pr');

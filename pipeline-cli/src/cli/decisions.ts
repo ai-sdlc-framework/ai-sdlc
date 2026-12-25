@@ -126,6 +126,8 @@ import {
 import {
   migrateLegacyEventLog,
   readDecisionEvents,
+  formatSkippedFile,
+  skippedFilesNaming,
   resolveEventsDir,
 } from '../decisions/event-log.js';
 import {
@@ -980,7 +982,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           }
           return;
         }
-        const { decisions: rawDecisions, skipped } = listDecisions({ workDir });
+        const { decisions: rawDecisions, skipped, skippedFiles } = listDecisions({ workDir });
         // Apply --expired filter BEFORE sort so the urgency ordering only
         // reflects the visible subset.
         const expiredFiltered = argv.expired ? filterExpiredDecisions(rawDecisions) : rawDecisions;
@@ -1020,13 +1022,21 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           const marked = decisions.map((d) =>
             notResearched.has(d.metadata.id) ? { ...d, researched: false } : d,
           );
-          emit({ ok: true, enabled: true, decisions: marked, skipped, hiddenSettled: hidden });
+          emit({
+            ok: true,
+            enabled: true,
+            decisions: marked,
+            skipped,
+            ...(skippedFiles.length > 0 ? { skippedFiles } : {}),
+            hiddenSettled: hidden,
+          });
         } else {
           process.stdout.write(renderListTable(decisions, notResearched));
           if (hidden > 0) {
             emitText(`(${hidden} settled decision(s) hidden; pass --all to show them)`);
           }
           if (skipped > 0) emitText(`(${skipped} malformed event line(s) skipped)`);
+          for (const f of skippedFiles) emitText(`  skipped ${formatSkippedFile(f)}`);
         }
       },
     )
@@ -1073,10 +1083,18 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         }
         const decision = projectDecision(id, { workDir });
         if (decision === null) {
+          const skippedFiles = skippedFilesNaming(id, { workDir });
           if (String(argv.format) === 'json') {
-            emit({ ok: false, enabled: true, decision: null, reason: 'not-found' });
+            emit({
+              ok: false,
+              enabled: true,
+              decision: null,
+              reason: 'not-found',
+              ...(skippedFiles.length > 0 ? { skippedFiles } : {}),
+            });
           } else {
             emitText(`(no decision found for ${id})`);
+            for (const f of skippedFiles) emitText(`  skipped ${formatSkippedFile(f)}`);
           }
           process.exit(1);
         }

@@ -24,6 +24,7 @@ import {
   isDecisionCatalogEnabled,
   makeOperatorAnsweredEvent,
   projectDecision,
+  skippedFilesNote,
 } from '../decisions/index.js';
 import {
   formatEvidenceRefusal,
@@ -156,7 +157,9 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     );
   }
   const decision = projectDecision(id, { workDir });
-  if (decision === null && !input.allowMissingDecision) return refuse(`decision not found: ${id}`);
+  if (decision === null && !input.allowMissingDecision) {
+    return refuse(`decision not found: ${id}${skippedFilesNote(id, { workDir })}`);
+  }
   if (decision?.status.lifecycle === 'withdrawn') {
     return refuse(`${id} is already withdrawn — refusing to answer.`);
   }

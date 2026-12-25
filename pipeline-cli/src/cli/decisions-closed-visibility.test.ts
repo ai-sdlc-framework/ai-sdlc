@@ -20,6 +20,7 @@ vi.mock('../decisions/projection.js', async (importOriginal) => {
     ...real,
     listDecisions: () => ({
       skipped: 0,
+      skippedFiles: [],
       decisions: LIFECYCLES.map((lifecycle, i) => {
         const id = `DEC-000${i + 1}`;
         const d = real

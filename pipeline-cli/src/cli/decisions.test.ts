@@ -12,7 +12,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { buildDecisionsCli } from './decisions.js';
-import { readEventLogText, resolveEventLogPath } from '../decisions/event-log.js';
+import {
+  makeDecisionOpenedEvent,
+  readEventLogText,
+  resolveEventLogPath,
+} from '../decisions/event-log.js';
 import type { Decision } from '../decisions/decision-record.js';
 import type { ChainDeps } from '../decisions/escalation-chain.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -3124,5 +3128,91 @@ describe('withdraw subcommand (AISDLC-1501)', () => {
   it('refuses while the catalog flag is off', async () => {
     process.env.AI_SDLC_DECISION_CATALOG = 'off';
     await refused(WITHDRAW, /refusing to mutate/);
+  });
+});
+
+// ── AISDLC-1726 — skipped event files are named ───────────────────────────────
+
+describe('AISDLC-1726 — event files whose name and body ids differ', () => {
+  const eventsDir = () => join(tmp, '.ai-sdlc', '_decisions', 'events');
+  // Name says DEC-0042, body says DEC-0007.
+  const BAD = '2026-05-01T00-00-00.000Z__DEC-0042__decision-opened__0123456789ab.json';
+  const REASON = 'file name says DEC-0042, body says DEC-0007';
+
+  function writeBadFile(name = BAD, text?: string): void {
+    mkdirSync(eventsDir(), { recursive: true });
+    const event = makeDecisionOpenedEvent({
+      by: 'test-author',
+      decisionId: 'DEC-0007',
+      source: 'ad-hoc',
+      scope: 'workspace',
+      summary: 's',
+      options: [{ id: 'opt-a', description: 'A' }],
+    });
+    writeFileSync(join(eventsDir(), name), text ?? JSON.stringify(event) + '\n');
+  }
+
+  async function run(...args: string[]): Promise<void> {
+    setArgv(...args);
+    await buildDecisionsCli().parseAsync();
+  }
+
+  it('list names the file and the reason in text and JSON', async () => {
+    writeBadFile();
+    await run('list');
+    expect(stdoutText()).toContain(`skipped .ai-sdlc/_decisions/events/${BAD} (${REASON})`);
+
+    stdoutChunks.length = 0;
+    await run('list', '--format', 'json');
+    expect(stdoutJson<{ skippedFiles: unknown }>().skippedFiles).toEqual([
+      { file: BAD, reason: REASON },
+    ]);
+  });
+
+  it('list gives a reason for unreadable, invalid and renamed files', async () => {
+    writeBadFile('a.json', '{not json');
+    writeBadFile('b.json', '{}');
+    writeBadFile('c.json');
+    mkdirSync(join(eventsDir(), 'd.json'));
+    await run('list', '--format', 'json');
+    const { skippedFiles } = stdoutJson<{ skippedFiles: Array<{ reason: string }> }>();
+    expect(skippedFiles.map((f) => f.reason)).toEqual([
+      'not valid JSON',
+      expect.stringMatching(/^invalid event: /),
+      'file name does not match its content',
+      'unreadable file',
+    ]);
+  });
+
+  it('show names the file that carries the id', async () => {
+    writeBadFile();
+    await expect(run('show', 'DEC-0042')).rejects.toThrow('process.exit(1)');
+    expect(stdoutText()).toContain(`${BAD} (${REASON})`);
+
+    stdoutChunks.length = 0;
+    await expect(run('show', 'DEC-0042', '--format', 'json')).rejects.toThrow('process.exit(1)');
+    expect(stdoutJson<{ skippedFiles: unknown }>().skippedFiles).toEqual([
+      { file: BAD, reason: REASON },
+    ]);
+  });
+
+  it('answer names the file that carries the id', async () => {
+    writeBadFile();
+    await expect(
+      run('answer', 'DEC-0042', 'opt-a', '--by', 'op@test', '--rationale', 'r'),
+    ).rejects.toThrow('process.exit(1)');
+    expect(stderrText()).toContain(`decision not found: DEC-0042; skipped:`);
+    expect(stderrText()).toContain(BAD);
+  });
+
+  it('a store with no fault prints nothing new', async () => {
+    await run('list');
+    expect(stdoutText()).not.toContain('skipped');
+    stdoutChunks.length = 0;
+    await run('list', '--format', 'json');
+    expect(stdoutJson<object>()).not.toHaveProperty('skippedFiles');
+    stdoutChunks.length = 0;
+    await expect(run('show', 'DEC-0042', '--format', 'json')).rejects.toThrow('process.exit(1)');
+    expect(stdoutJson<object>()).not.toHaveProperty('skippedFiles');
   });
 });
