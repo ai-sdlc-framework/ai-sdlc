@@ -73,7 +73,7 @@ describe('escalation files with an answered marker (AISDLC-1697)', () => {
   });
 });
 
-describe('failure escalations superseded by a successful retry (AISDLC-3646)', () => {
+describe('failure escalations superseded by a successful retry (#3646)', () => {
   let root: string;
   let board: string;
   let dir: string;
@@ -102,7 +102,8 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     const escalation = {
       taskId: 'DEMO-42',
       createdAt: AT,
-      message: 'DEMO-42: failure escalated',
+      message:
+        'DEMO-42 failed (missing-manifest) and the dispatch session cannot unblock it: stuck',
       failureRecord: {
         taskId: 'DEMO-42',
         outcome: 'failed',
@@ -149,9 +150,12 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
       cause: 'missing-manifest',
       completedAt,
     });
+    const message = (taskId: string) =>
+      `${taskId} failed (missing-manifest) and the dispatch session cannot unblock it: stuck`;
     put('escalations/OTHER-1-1.json', {
       taskId: 'OTHER-1',
       createdAt: AT,
+      message: message('OTHER-1'),
       failureRecord: failed('OTHER-1', AT),
     });
     put('done/OTHER-1.verdict.json', {
@@ -162,6 +166,7 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     put('escalations/SAME-1-1.json', {
       taskId: 'SAME-1',
       createdAt: AT,
+      message: message('SAME-1'),
       failureRecord: failed('SAME-1', '2026-01-01T01:00:00.000Z'),
     });
     put('done/SAME-1.verdict.json', {
@@ -178,6 +183,7 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     put('escalations/NOTFAILED-1-1.json', {
       taskId: 'NOTFAILED-1',
       createdAt: AT,
+      message: message('NOTFAILED-1'),
       failureRecord: { taskId: 'NOTFAILED-1', outcome: 'success', completedAt: AT },
     });
     put('done/NOTFAILED-1.verdict.json', {
@@ -188,6 +194,7 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     put('escalations/LATER-1-1.json', {
       taskId: 'LATER-1',
       createdAt: AT,
+      message: message('LATER-1'),
       failureRecord: failed('LATER-1', '2026-01-01T02:00:00.000Z'),
     });
     put('done/LATER-1.verdict.json', {
@@ -198,11 +205,13 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     put('escalations/BETWEEN-1-1.json', {
       taskId: 'BETWEEN-1',
       createdAt: AT,
+      message: message('BETWEEN-1'),
       failureRecord: failed('BETWEEN-1', AT),
     });
     put('escalations/BETWEEN-1-2.json', {
       taskId: 'BETWEEN-1',
       createdAt: '2026-01-01T00:30:00.000Z',
+      message: message('BETWEEN-1'),
       failureRecord: failed('BETWEEN-1', '2026-01-01T00:30:00.000Z'),
     });
     put('done/BETWEEN-1.verdict.json', {
@@ -213,6 +222,7 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     put('escalations/DISK-1-1.json', {
       taskId: 'DISK-1',
       createdAt: AT,
+      message: message('DISK-1'),
       failureRecord: failed('DISK-1', AT),
     });
     put('failed/DISK-1.verdict.json', failed('DISK-1', '2026-01-01T00:30:00.000Z'));
@@ -242,5 +252,88 @@ describe('failure escalations superseded by a successful retry (AISDLC-3646)', (
     // A later read still keeps the earlier failure: the answered later escalation remains a link.
     expect(read().map((i) => i.id)).toContain('BETWEEN-1-1.json');
     expect(existsSync(path.join(dir, 'BETWEEN-1-1.answered'))).toBe(false);
+  });
+
+  it('keeps a question open even when it carries an earlier failure record and a retry succeeds', () => {
+    put('escalations/QUESTION-1-1.json', {
+      taskId: 'QUESTION-1',
+      createdAt: AT,
+      message:
+        'QUESTION-1: dependency preflight refused; returned to the queue. waiting on OTHER-1',
+      failureRecord: {
+        taskId: 'QUESTION-1',
+        outcome: 'failed',
+        cause: 'missing-manifest',
+        completedAt: AT,
+      },
+    });
+    put('done/QUESTION-1.verdict.json', {
+      taskId: 'QUESTION-1',
+      outcome: 'success',
+      completedAt: '2026-01-01T01:00:00.000Z',
+    });
+
+    expect(read().map((i) => i.id)).toEqual(['QUESTION-1-1.json']);
+    expect(existsSync(path.join(dir, 'QUESTION-1-1.answered'))).toBe(false);
+  });
+
+  it('compares the success with lastSeenAt, the latest time the escalation was seen', () => {
+    const failure = (taskId: string) => ({
+      taskId,
+      outcome: 'failed',
+      cause: 'missing-manifest',
+      completedAt: AT,
+    });
+    put('escalations/REOPEN-1-1.json', {
+      taskId: 'REOPEN-1',
+      createdAt: AT,
+      lastSeenAt: '2026-01-01T02:00:00.000Z',
+      message:
+        'REOPEN-1 failed (missing-manifest) and the dispatch session cannot unblock it: stuck',
+      failureRecord: failure('REOPEN-1'),
+    });
+    put('done/REOPEN-1.verdict.json', {
+      taskId: 'REOPEN-1',
+      outcome: 'success',
+      completedAt: '2026-01-01T01:00:00.000Z',
+    });
+    put('escalations/SEEN-1-1.json', {
+      taskId: 'SEEN-1',
+      createdAt: AT,
+      lastSeenAt: '2026-01-01T00:30:00.000Z',
+      message: 'SEEN-1 failed (missing-manifest) and the dispatch session cannot unblock it: stuck',
+      failureRecord: failure('SEEN-1'),
+    });
+    put('done/SEEN-1.verdict.json', {
+      taskId: 'SEEN-1',
+      outcome: 'success',
+      completedAt: '2026-01-01T01:00:00.000Z',
+    });
+
+    expect(read().map((i) => i.id)).toEqual(['REOPEN-1-1.json']);
+    expect(existsSync(path.join(dir, 'REOPEN-1-1.answered'))).toBe(false);
+    expect(existsSync(path.join(dir, 'SEEN-1-1.answered'))).toBe(true);
+  });
+
+  it('leaves an escalation whose recorded outcome is blocked open after a later success', () => {
+    put('escalations/BLOCKED-1-1.json', {
+      taskId: 'BLOCKED-1',
+      createdAt: AT,
+      message: 'BLOCKED-1 failed (blocked) and the dispatch session cannot unblock it: waiting',
+      failureRecord: {
+        taskId: 'BLOCKED-1',
+        outcome: 'blocked',
+        cause: 'missing-manifest',
+        completedAt: AT,
+      },
+    });
+    put('done/BLOCKED-1.verdict.json', {
+      taskId: 'BLOCKED-1',
+      outcome: 'success',
+      completedAt: '2026-01-01T01:00:00.000Z',
+    });
+
+    expect(read().map((i) => i.id)).toEqual(['BLOCKED-1-1.json']);
+    expect(existsSync(path.join(dir, 'BLOCKED-1-1.answered'))).toBe(false);
   });
 });

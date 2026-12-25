@@ -169,7 +169,9 @@ function verdictFiles(boardDir: string): BoardVerdict[] {
 
 interface EscalationFile {
   taskId?: string;
+  message?: string;
   createdAt?: string;
+  lastSeenAt?: string;
   answeredAt?: string;
   failureRecord?: Record<string, unknown> | null;
 }
@@ -188,11 +190,15 @@ function timeOf(value: unknown): number | undefined {
 }
 
 /**
- * AISDLC-3646: the time of the failed attempt an escalation records, or undefined when the file
- * is not a failure escalation (no failure record, or a successful record). The recorded failure
- * time is preferred; the file's creation time is the fallback for older records.
+ * #3646: the time of the failed attempt an escalation reports, or undefined when the file is not a
+ * failure report. Only escalations whose message names the task's failure count: a question that
+ * carries an earlier failure record as background must stay open. A successful, delivered, done,
+ * iterate-needed or blocked recorded outcome is not a failed attempt. The recorded failure time is
+ * preferred; the file's creation time is the fallback for older records.
  */
 function failedAttemptAt(body: EscalationFile, taskId: string): number | undefined {
+  const message = body.message;
+  if (typeof message !== 'string' || !message.startsWith(`${taskId} failed (`)) return undefined;
   const record = body.failureRecord;
   if (!record || typeof record !== 'object' || Array.isArray(record)) return undefined;
   if (typeof record.taskId === 'string' && record.taskId !== taskId) return undefined;
@@ -201,7 +207,8 @@ function failedAttemptAt(body: EscalationFile, taskId: string): number | undefin
     outcome === 'success' ||
     outcome === 'delivered' ||
     outcome === 'done' ||
-    outcome === 'iterate-needed'
+    outcome === 'iterate-needed' ||
+    outcome === 'blocked'
   ) {
     return undefined;
   }
@@ -260,9 +267,11 @@ function interveningFailure(
 }
 
 /**
- * AISDLC-3646: a failed attempt is superseded only by a later successful retry for that task
- * with no other failed attempt in between. The retry need not be merged or completed on main;
- * the task id and timestamps are checked together with the specific failure record.
+ * #3646: a failed attempt is superseded only by a later successful retry for that task with no
+ * other failed attempt in between. The success must be strictly after the latest time the
+ * escalation was seen (`lastSeenAt` when a repeat was folded into it, else `createdAt`). The retry
+ * need not be merged or completed on main; the task id and timestamps are checked together with
+ * the specific failure record.
  */
 function retryResolution(
   boardDir: string,
@@ -271,8 +280,10 @@ function retryResolution(
 ): { completedAt: string; file: string } | undefined {
   const failureAt = failedAttemptAt(entry.body, entry.taskId);
   if (failureAt === undefined) return undefined;
-  const created = timeOf(entry.body.createdAt);
-  const afterMs = created !== undefined && created > failureAt ? created : failureAt;
+  const created = timeOf(entry.body.createdAt) ?? Number.NEGATIVE_INFINITY;
+  const lastSeen = timeOf(entry.body.lastSeenAt) ?? Number.NEGATIVE_INFINITY;
+  const seen = Math.max(created, lastSeen);
+  const afterMs = seen > failureAt ? seen : failureAt;
   const retry = successfulRetry(boardDir, entry.taskId, afterMs);
   if (!retry) return undefined;
   if (interveningFailure(boardDir, entries, entry, failureAt, retry.at)) return undefined;
@@ -320,7 +331,7 @@ function openEscalations(
   for (const entry of entries) {
     const retry = retryResolution(boardDir, entries, entry);
     if (retry) {
-      // AISDLC-3646: preserve the escalation file; record why it is superseded beside it.
+      // #3646: preserve the escalation file; record why it is superseded beside it.
       answer(
         entry.name,
         `task ${entry.taskId} failed attempt resolved by successful retry at ${retry.completedAt} (${retry.file})\n`,

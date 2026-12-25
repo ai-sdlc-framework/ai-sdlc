@@ -413,10 +413,12 @@ describe('a run', () => {
     });
   });
 
-  it('does not report a failed attempt escalation after a successful retry while the PR is still a draft (AISDLC-3646)', () => {
+  it('does not report a failed attempt escalation after a successful retry while the PR is still a draft (#3646)', () => {
     write('escalations/DEMO-42-1.json', {
       taskId: 'DEMO-42',
       createdAt: OLD,
+      message:
+        'DEMO-42 failed (missing-manifest) and the dispatch session cannot unblock it: stuck',
       failureRecord: {
         taskId: 'DEMO-42',
         outcome: 'failed',
