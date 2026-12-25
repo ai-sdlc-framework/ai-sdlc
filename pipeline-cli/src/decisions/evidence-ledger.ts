@@ -11,6 +11,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 
 import {
   checkEvidenceLedger as checkCore,
@@ -18,7 +19,9 @@ import {
   parseEvidenceLedger,
   type EvidenceCheckOptions,
   type EvidenceCheckResult,
+  type RecordOptions,
 } from '../../attestation-core/evidence-ledger-core.mjs';
+import type { Decision } from './decision-record.js';
 import { listDecisions } from './projection.js';
 
 export {
@@ -33,6 +36,7 @@ export {
   type EvidenceCheckOptions,
   type EvidenceCheckResult,
   type EvidenceFailure,
+  type RecordOptions,
 } from '../../attestation-core/evidence-ledger-core.mjs';
 
 /** Repo-relative path of a decision's filed evidence ledger (AISDLC-1452). */
@@ -40,21 +44,52 @@ export function decisionLedgerRel(decisionId: string): string {
   return `${DECISION_EVIDENCE_DIR}/${decisionId}.json`;
 }
 
+export interface LedgerCheckOptions extends EvidenceCheckOptions {
+  /** The decision the ledger is filed on; default: a `ref` that is a decision id. */
+  recordId?: string;
+}
+
+/** The options of a record; those an answer added were never researched (AISDLC-1744). */
+export function recordOptionsOf(decision: Decision): RecordOptions {
+  const added = decision.decisionLog.flatMap((e) =>
+    e.type === 'operator-answered' && 'addedOption' in e && e.addedOption
+      ? [(e.addedOption as { id: string }).id]
+      : [],
+  );
+  return {
+    ids: decision.spec.options.map((o) => o.id).filter((id) => !added.includes(id)),
+    added,
+  };
+}
+
+/** The decision id a filed ledger is named for (`DEC-NNNN.json`). */
+export function recordIdFromLedgerPath(path: string): string | undefined {
+  return /^(DEC-\d{4,})\.json$/.exec(basename(path))?.[1];
+}
+
 /** Check one ledger. Never throws; every problem is one failure naming its entry. */
 export function checkEvidenceLedger(
   ledger: unknown,
-  opts: EvidenceCheckOptions,
+  opts: LedgerCheckOptions,
 ): EvidenceCheckResult {
-  let decIds: Set<string> | null = null;
-  const decisionExists =
-    opts.decisionExists ??
-    ((id: string): boolean => {
-      decIds ??= new Set(
-        listDecisions({ workDir: opts.repoRoot }).decisions.map((d) => d.metadata.id),
-      );
-      return decIds.has(id);
-    });
-  return checkCore(ledger, { ...opts, decisionExists });
+  let catalog: Map<string, Decision> | null = null;
+  const decisions = (): Map<string, Decision> =>
+    (catalog ??= new Map(
+      listDecisions({ workDir: opts.repoRoot }).decisions.map((d) => [d.metadata.id, d]),
+    ));
+  const decisionExists = opts.decisionExists ?? ((id: string): boolean => decisions().has(id));
+  const block = ledger as { structure?: unknown; ref?: unknown } | null;
+  let recordOptions = opts.recordOptions;
+  if (!recordOptions && block?.structure !== undefined) {
+    const id = opts.recordId ?? String(block.ref);
+    const record = decisions().get(id);
+    if (record) recordOptions = recordOptionsOf(record);
+  }
+  return checkCore(ledger, {
+    ...opts,
+    decisionExists,
+    ...(recordOptions ? { recordOptions } : {}),
+  });
 }
 
 export interface LoadedLedger extends EvidenceCheckResult {
@@ -63,7 +98,7 @@ export interface LoadedLedger extends EvidenceCheckResult {
 }
 
 /** Read and check the ledger at `path`; a missing or unparsable file is one failure. */
-export function loadAndCheckLedger(path: string, opts: EvidenceCheckOptions): LoadedLedger {
+export function loadAndCheckLedger(path: string, opts: LedgerCheckOptions): LoadedLedger {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
@@ -74,11 +109,12 @@ export function loadAndCheckLedger(path: string, opts: EvidenceCheckOptions): Lo
       failures: [{ entry: 'ledger', reason: `cannot read: ${(e as Error).message}` }],
     };
   }
-  return checkLedgerText(text, opts);
+  const recordId = opts.recordId ?? recordIdFromLedgerPath(path);
+  return checkLedgerText(text, { ...opts, ...(recordId ? { recordId } : {}) });
 }
 
 /** Check ledger text read from anywhere (a file or a git ref). */
-export function checkLedgerText(text: string, opts: EvidenceCheckOptions): LoadedLedger {
+export function checkLedgerText(text: string, opts: LedgerCheckOptions): LoadedLedger {
   const parsed = parseEvidenceLedger(text);
   if (parsed.failures) return { ok: false, text, failures: parsed.failures };
   return { ...checkEvidenceLedger(parsed.ledger, opts), text };

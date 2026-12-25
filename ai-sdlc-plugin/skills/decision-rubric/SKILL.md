@@ -109,6 +109,35 @@ Rules for the research:
 - "Industry research" from memory is not evidence. Comparable systems are fetched and quoted, or left out.
 - Don't fabricate. A claim that cannot be sourced is a gap, never an entry.
 
+**The `structure` block (required for a new ledger).** The research step also writes `.ai-sdlc/artifacts/_evidence/<ref>/structure.json`, beside `draft.md`, so the links between decisions and the cost of each option are checked fields and not only prose. First write the draft so that it states, for every option, what gets built and what it costs to undo: each field quotes a sentence of the draft. Add to the research prompt: "Also write `structure.json` in the shape below; every `quote` is copied word for word from the draft."
+
+```json
+{
+  "situation": "You start five agents by hand and two of them push to the same branch.",
+  "links": [
+    { "to": "DEC-0616", "type": "settles", "basis": "quoted", "quote": "there is nothing to bypass" }
+  ],
+  "options": [
+    {
+      "id": "a",
+      "builds": { "text": "Nothing.", "quote": "It costs no code." },
+      "undo": { "level": "easy", "text": "It can be reopened.", "quote": "it can be reopened" },
+      "effects": [
+        { "kind": "moot", "target": "DEC-0616", "text": "Inferred: with no limit there is nothing to get past.",
+          "basis": "inferred", "quote": "there is nothing to bypass" }
+      ]
+    }
+  ]
+}
+```
+
+- `situation`: one short paragraph in plain words, a concrete case in which the question comes up.
+- `links`: a list (may be empty) of `{ to, type, basis, quote, note? }`. `to` is a decision id (`DEC-NNNN`). `type` is `settles` (an answer here can make that question fall away), `shapes` (an answer here changes that question), `relates`, or `rests-on` (this question applies that settled decision). `basis` is `quoted` or `inferred`.
+- `options`: one entry for each option id of the record: `{ id, builds: { text, quote }, undo: { level, text, quote }, effects: [ { kind, target?, text, basis, quote } ] }`. `undo.level` is `easy`, `hard` or `person` (only the operator may choose it). `kind` is `moot`, `changes` or `opens`; `moot` and `changes` need a decision id in `target`. `effects` may be empty.
+- **The rule for `inferred`:** `basis: "quoted"` means the quote itself says it. `basis: "inferred"` means you drew it from the quote: the link then needs a `note`, and the effect's `text` must say what was inferred.
+
+Pass it with `--structure <structure.json>` next to `--draft` on `cli-decisions add`, `answer` or `evidence attach`; without `--draft` it is refused. The checker fails on a quote not in the draft, an unknown decision id, an option without `builds` or `undo`, and an entry for an option the record lacks.
+
 A passing ledger is reused when the decision is filed: it is stored as `.ai-sdlc/decisions/evidence/DEC-NNNN.json` (see `docs/operations/decision-authority.md`).
 
 **The draft is stored and shown.** Pass `--draft <draft.md>` whenever the ledger is filed or attached: the text is stored in the ledger, and the operator reads it as "What this is about" on the Decisions screen. Write it for the operator to read, not as notes to yourself: say what a thing is before using its id, and start each step on its own line with its name (`1. Requirement.`, `2. Problem.`, ...) so the screen shows it as a labelled row.

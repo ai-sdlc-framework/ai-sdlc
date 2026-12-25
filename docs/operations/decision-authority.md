@@ -64,6 +64,16 @@ Unchecked facts and unverified dependencies were the two largest causes of rever
 4. `cli-decisions evidence check <ledger> [--draft <file>]` validates it and exits non-zero, listing each failing entry, on: a missing source, any status other than `checked` (`unchecked` and `unverifiable` included), a file quote not found within 5 lines of its `line`, a record, task or path that does not exist on the main checkout, an assumption with no passing `restsOn`, an empty ledger, or a `draftSha256` that does not match the draft. It re-verifies quotes, ids and paths itself, so a check cannot simply be claimed; command output and URL quotes are recorded, not re-run.
 5. Only then is the question asked (or, in autonomous mode, the decision recorded).
 
+**The `structure` block (AISDLC-1744).** A ledger may carry one optional `structure` object, so links between decisions and the effect of each option are checked fields. A ledger without it is checked as before.
+
+| Field       | Content |
+| ----------- | ------- |
+| `situation` | One short paragraph in plain words: a concrete case in which the question comes up. |
+| `links`     | `{ to, type, basis, quote, note? }`. `to` is a `DEC-NNNN`; `type` is `settles` (an answer here can make that question fall away), `shapes` (it changes that question), `relates` or `rests-on` (this question applies that settled decision); `basis` is `quoted` or `inferred` (an inferred link needs a `note`). |
+| `options`   | One per option id of the record: `{ id, builds: { text, quote }, undo: { level, text, quote }, effects: [ { kind, target?, text, basis, quote } ] }`. `level` is `easy`, `hard` or `person` (only the operator may choose it); `kind` is `moot`, `changes` or `opens`; `moot` and `changes` need a `target` decision. |
+
+`evidence check` then fails, naming the item, on: a `quote` not found word for word (white space normalised) in the draft; a `to` or `target` that names no decision in the catalog; a record option with no entry, or an entry without `builds` or `undo`; an entry for an option the record does not have. Option coverage is checked when the record is known: on `add`, `answer` and `attach`, and for a filed `DEC-NNNN.json`. An option added by a free-text answer needs no entry. `--structure <file>` next to `--draft` on `add`, `answer` and `evidence attach` stores the block (refused without `--draft`), and `showDecisionEvidence` returns it unchanged.
+
 `cli-decisions evidence hash <draft-file>` prints the `draftSha256`. Its normalization (CRLF to LF, `Evidence: <path>` lines dropped, trailing whitespace and outer blank lines trimmed) is the one `normalizeDraftText` in `pipeline-cli/attestation-core/evidence-ledger-core.mjs` (re-exported by `pipeline-cli/src/decisions/evidence-ledger.ts`), which the AskUserQuestion gate uses too; any other edit to the draft invalidates the ledger.
 
 While a question is being prepared the draft and ledger live under `.ai-sdlc/artifacts/_evidence/<ref>/` (git-ignored). **When the decision is filed, the passing ledger is stored as `.ai-sdlc/decisions/evidence/DEC-NNNN.json`** in the same PR, and an RFC resolution cites it with an `Evidence:` line. The rubric skill's step 3 has the subagent prompt and an example ledger.

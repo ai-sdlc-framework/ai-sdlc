@@ -16,6 +16,7 @@ import {
   formatEvidenceFailures,
   formatEvidenceRefusal,
   loadAndCheckLedger,
+  type LedgerCheckOptions,
 } from '../decisions/evidence-ledger.js';
 
 /** Why an answer was refused; thrown by the ledger checks and caught by {@link answerDecision}. */
@@ -39,13 +40,43 @@ export function attributionRefusal(by: unknown, rationale: unknown): string | nu
 
 export { decisionLedgerRel };
 
+/** Which record a ledger is checked for, for its `structure` block (AISDLC-1744). */
+export type RecordScope = Pick<LedgerCheckOptions, 'recordId' | 'recordOptions'>;
+
+/**
+ * AISDLC-1744: the `structure` block in the file at `path`. Refused without a draft, because
+ * the block's quotes are checked against it.
+ */
+export function readStructure(what: string, path: string, draft: string | undefined): unknown {
+  if (draft === undefined) {
+    throw new AnswerRefused(
+      `${what}: --structure needs --draft <draft.md>: its quotes are checked against the draft`,
+    );
+  }
+  let structure: unknown;
+  try {
+    structure = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (e) {
+    throw new AnswerRefused(`${what}: cannot read structure ${path}: ${(e as Error).message}`);
+  }
+  if (typeof structure !== 'object' || structure === null || Array.isArray(structure)) {
+    throw new AnswerRefused(`${what}: structure ${path} is not a JSON object`);
+  }
+  return structure;
+}
+
 /**
  * AISDLC-1452 decision gate: the ledger at `ledgerPath` must pass the
  * AISDLC-1451 checker, or the check throws {@link AnswerRefused}, naming the failing
  * entries and the re-check command. Returns the ledger text to store with the decision.
  */
-export function checkPassingLedger(what: string, ledgerPath: string, repoRoot: string): string {
-  const r = loadAndCheckLedger(ledgerPath, { repoRoot });
+export function checkPassingLedger(
+  what: string,
+  ledgerPath: string,
+  repoRoot: string,
+  record: RecordScope = {},
+): string {
+  const r = loadAndCheckLedger(ledgerPath, { ...record, repoRoot });
   if (!r.ok || r.text === null) {
     throw new AnswerRefused(
       `${what}: refused, no passing evidence ledger. ${formatEvidenceRefusal(ledgerPath, r.failures)}`,
@@ -64,7 +95,7 @@ export function readDraft(what: string, path: string): string {
 }
 
 /**
- * AISDLC-1664: the ledger text with its draft stored in it, so the operator can read what the
+ * AISDLC-1664: the ledger text with its draft (and `structure` block, AISDLC-1744) stored in it, so the operator can read what the
  * research covered. Refused unless the draft hashes to the ledger's draftSha256.
  */
 export function ledgerWithDraft(
@@ -72,15 +103,27 @@ export function ledgerWithDraft(
   ledgerText: string,
   draft: string,
   repoRoot: string,
+  record: RecordScope = {},
+  structure?: unknown,
 ): string {
-  const r = checkLedgerText(ledgerText, { repoRoot, draftText: draft });
+  let merged: Record<string, unknown>;
+  try {
+    merged = {
+      ...(JSON.parse(ledgerText) as Record<string, unknown>),
+      draft,
+      ...(structure !== undefined ? { structure } : {}),
+    };
+  } catch (e) {
+    throw new AnswerRefused(`${what}: the ledger is not valid JSON: ${(e as Error).message}`);
+  }
+  const text = `${JSON.stringify(merged, null, 2)}\n`;
+  const r = checkLedgerText(text, { ...record, repoRoot, draftText: draft });
   if (!r.ok) {
     throw new AnswerRefused(
       `${what}: refused, the draft does not pass with the ledger:\n${formatEvidenceFailures(r.failures)}`,
     );
   }
-  const ledger = JSON.parse(ledgerText) as Record<string, unknown>;
-  return `${JSON.stringify({ ...ledger, draft }, null, 2)}\n`;
+  return text;
 }
 
 export interface ExecResult {
