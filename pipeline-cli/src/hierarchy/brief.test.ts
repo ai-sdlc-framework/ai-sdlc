@@ -38,6 +38,8 @@ import {
   type HierarchyDeps,
   type RosterEntry,
 } from './index.js';
+import { writeAutoBrief } from './auto-brief.js';
+import { runDispatchTick } from './dispatch-loop.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const NOW = new Date('2026-09-30T12:00:00.000Z');
@@ -266,7 +268,7 @@ describe('brief file and contract with the ingester', () => {
       ],
     });
     const { file, plan } = brief({ rfc: 'RFC-0099' });
-    expect(file).toBe(path.join(deps.boardDir, 'briefs', 'rfc-0099.md'));
+    expect(file).toBe(path.join(deps.boardDir, 'briefs-draft', 'rfc-0099.md'));
     const md = readFileSync(file, 'utf-8');
     expect(md).toContain('Planner session: `planner`');
     expect(md).toContain('Dispatch session: `operator-dispatch`');
@@ -285,11 +287,11 @@ describe('brief file and contract with the ingester', () => {
   it('keeps the slug of the full --tasks list when a listed task is done', () => {
     const r = brief({ tasks: 'DEMO-0,DEMO-1,DEMO-2' });
     expect(path.basename(r.file)).toBe('tasks-demo-0-plus-2.md');
-    writeFileSync(r.file, 'edited by the planner\n');
-    const again = generateBrief({ tasks: 'DEMO-0,DEMO-1,DEMO-2', keepExisting: true }, deps);
-    expect(again.file).toBe(r.file);
+    const again = generateBrief({ tasks: 'DEMO-0,DEMO-1,DEMO-2', publish: true }, deps);
+    expect(again.file).toBe(path.join(deps.boardDir, 'briefs', 'tasks-demo-0-plus-2.md'));
     expect(again.reused).toBe(true);
-    expect(readdirSync(path.dirname(r.file))).toEqual(['tasks-demo-0-plus-2.md']);
+    expect(readdirSync(path.dirname(again.file))).toEqual(['tasks-demo-0-plus-2.md']);
+    expect(readdirSync(path.dirname(r.file))).toEqual([]);
   });
 
   it('keeps every open dependency in a regenerated after list', () => {
@@ -301,10 +303,14 @@ describe('brief file and contract with the ingester', () => {
 
   it('keeps an edited brief when asked to notify', () => {
     const first = brief({ tasks: 'DEMO-1' });
-    writeFileSync(first.file, 'edited by the planner\n');
-    const again = generateBrief({ tasks: 'DEMO-1', keepExisting: true }, deps);
+    const edited = `${readFileSync(first.file, 'utf-8')}edited by the planner\n`;
+    writeFileSync(first.file, edited);
+    const published = generateBrief({ tasks: 'DEMO-1', publish: true }, deps);
+    expect(published.reused).toBe(true);
+    expect(readFileSync(published.file, 'utf-8')).toBe(edited);
+    const again = generateBrief({ tasks: 'DEMO-1', publish: true }, deps);
     expect(again.reused).toBe(true);
-    expect(readFileSync(first.file, 'utf-8')).toBe('edited by the planner\n');
+    expect(readFileSync(again.file, 'utf-8')).toBe(edited);
   });
 
   it('uses a single-task slug and warns when the roster has no sessions', () => {
@@ -475,6 +481,101 @@ describe('notify', () => {
   });
 });
 
+describe('draft and confirm (AISDLC-1724)', () => {
+  let queued: string[][];
+
+  const tick = () =>
+    runDispatchTick({
+      boardDir: deps.boardDir,
+      workerId: 'operator-dispatch',
+      now: () => NOW,
+      enqueue: (entries) => {
+        queued.push(entries.map((e) => e.taskId));
+        return entries.map((e) => e.taskId);
+      },
+      clear: async () => ({ ok: true }),
+      playbook: (v) => ({ taskId: v.taskId, action: 'requeue', result: 'done', reason: 'ok' }),
+      operational: new Set<string>(),
+    });
+  const published = () => path.join(deps.boardDir, 'briefs', 'tasks-demo-1-plus-1.md');
+  const select = { tasks: 'DEMO-1,DEMO-2' };
+
+  beforeEach(() => {
+    queued = [];
+    mkdirSync(deps.boardDir, { recursive: true });
+  });
+
+  it('queues nothing from a tick between drafting and confirming', async () => {
+    generateBrief(select, deps);
+    const result = await tick();
+    expect(result.ingested).toEqual([]);
+    expect(queued).toEqual([]);
+  });
+
+  it('keeps the edits on confirm and queues the work once', async () => {
+    const { file, plan } = generateBrief(select, deps);
+    const entries = [
+      { task: 'DEMO-1', after: [], wave: 1, fixesPr: 12, prHeadRef: 'feat/x' },
+      { task: 'DEMO-2', after: ['DEMO-1'], wave: 2 },
+    ];
+    const edited = readFileSync(file, 'utf8').replace(
+      renderBriefBlock(plan.entries),
+      renderBriefBlock(entries),
+    );
+    writeFileSync(file, edited);
+
+    const confirmed = generateBrief({ ...select, publish: true }, deps);
+    expect(confirmed.file).toBe(published());
+    expect(existsSync(file)).toBe(false);
+    expect(parseBrief(readFileSync(published(), 'utf8')).entries).toEqual(entries);
+
+    await tick();
+    generateBrief({ ...select, publish: true }, deps);
+    await tick();
+    expect(queued).toEqual([['DEMO-1', 'DEMO-2']]);
+  });
+
+  it('refuses an invalid draft with the parse error and leaves it a draft', async () => {
+    const { file } = generateBrief(select, deps);
+    writeFileSync(file, '```yaml\ndispatchBrief:\n  - task: DEMO-1\n    wave: zero\n```\n');
+    expect(() => generateBrief({ ...select, publish: true }, deps)).toThrow(
+      /briefs-draft.*wave must be a whole number/,
+    );
+    expect(existsSync(file)).toBe(true);
+    expect(existsSync(published())).toBe(false);
+    await tick();
+    expect(queued).toEqual([]);
+  });
+
+  it('publishes in one step without a draft, and --force discards the draft edits', () => {
+    expect(generateBrief({ ...select, publish: true }, deps).reused).toBe(false);
+    expect(existsSync(published())).toBe(true);
+
+    const { file } = generateBrief({ ...select, force: true }, deps);
+    writeFileSync(file, 'broken\n');
+    generateBrief({ ...select, publish: true, force: true }, deps);
+    expect(existsSync(file)).toBe(false);
+    expect(parseBrief(readFileSync(published(), 'utf8')).entries).toHaveLength(2);
+    expect(logs.join('\n')).toContain('replacing');
+  });
+
+  it('refuses a second draft, a draft of a published brief and a draft that is not a file', () => {
+    const { file } = generateBrief(select, deps);
+    expect(() => generateBrief(select, deps)).toThrow(/briefs-draft.*--force/);
+    generateBrief({ ...select, publish: true }, deps);
+    expect(() => generateBrief(select, deps)).toThrow(/already exists/);
+    mkdirSync(file);
+    expect(() => generateBrief({ ...select, publish: true }, deps)).toThrow(/not a regular file/);
+  });
+
+  it('takes a brief written by cli-file without confirmation', async () => {
+    const taskFile = path.join(tmp, 'backlog', 'tasks', 'demo-3 - t.md');
+    expect(writeAutoBrief(tmp, taskFile, deps.boardDir)).toBeDefined();
+    await tick();
+    expect(queued).toEqual([['DEMO-3']]);
+  });
+});
+
 async function runHierarchyCliQuiet(argv: string[], sender: BriefSender): Promise<number> {
   const cwd = process.cwd();
   process.chdir(tmp);
@@ -617,7 +718,8 @@ describe('cli brief', () => {
       throw new Error('should not be called without --notify');
     };
     expect(await runHierarchyCliQuiet(['brief', '--tasks', 'DEMO-1'], sender)).toBe(0);
-    expect(existsSync(path.join(deps.boardDir, 'briefs', 'tasks-demo-1.md'))).toBe(true);
+    expect(existsSync(path.join(deps.boardDir, 'briefs-draft', 'tasks-demo-1.md'))).toBe(true);
+    expect(existsSync(path.join(deps.boardDir, 'briefs'))).toBe(false);
     expect(logs.some((l) => l.startsWith('wrote '))).toBe(true);
     expect(await runHierarchyCliQuiet(['brief'], sender)).toBe(1);
     expect(await runHierarchyCliQuiet(['brief', '--tasks', '--force'], sender)).toBe(1);
@@ -827,17 +929,15 @@ describe('writing the brief file safely', () => {
     writeFileSync(real, 'x');
     mkdirSync(path.join(deps.boardDir, 'briefs'), { recursive: true });
     symlinkSync(real, path.join(deps.boardDir, 'briefs', 'tasks-demo-1.md'));
-    expect(() => generateBrief({ tasks: 'DEMO-1', keepExisting: true }, deps)).toThrow(
-      /symbolic link/,
+    expect(() => generateBrief({ tasks: 'DEMO-1', publish: true }, deps)).toThrow(/symbolic link/);
+    expect(() => generateBrief({ tasks: 'DEMO-1', publish: true, out: 'real.md' }, deps)).toThrow(
+      /regular file inside/,
     );
-    expect(() =>
-      generateBrief({ tasks: 'DEMO-1', keepExisting: true, out: 'real.md' }, deps),
-    ).toThrow(/regular file inside/);
   });
 
   it('does not announce an existing directory in place of a brief', () => {
     mkdirSync(path.join(deps.boardDir, 'briefs', 'tasks-demo-1.md'), { recursive: true });
-    expect(() => generateBrief({ tasks: 'DEMO-1', keepExisting: true }, deps)).toThrow(
+    expect(() => generateBrief({ tasks: 'DEMO-1', publish: true }, deps)).toThrow(
       /regular file inside/,
     );
   });

@@ -86,7 +86,7 @@ All state lives under the dispatch board directory, `.ai-sdlc/dispatch/` by defa
 | `.ai-sdlc/dispatch/failed/`        | Diagnostics and verdicts for every other outcome.                                                  |
 | `.ai-sdlc/dispatch/blocked/`       | Manifests parked while they wait on a decision.                                                    |
 | `.ai-sdlc/dispatch/retired/`       | Queued manifests retired by `dequeue`, with `retiredReason` and `retiredAt`.                       |
-| `.ai-sdlc/dispatch/briefs/`        | Dispatch briefs written by `brief`.                                                                |
+| `.ai-sdlc/dispatch/briefs/`        | Confirmed dispatch briefs, read by the loop (drafts: `briefs-draft/`).                             |
 
 ### Roster shape
 
@@ -725,20 +725,30 @@ the dispatch session about it.
 cli-hierarchy brief --tasks <id,...> | --rfc <RFC-NNNN> [--out <path>] [--force] [--notify]
 ```
 
-| Option             | Meaning                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------ |
-| `--tasks <id,...>` | Task ids to include.                                                                       |
-| `--rfc <RFC-NNNN>` | Include every open task that references the RFC.                                           |
-| `--out <path>`     | Output file (default `.ai-sdlc/dispatch/briefs/<slug>.md`).                                |
-| `--force`          | Replace an existing brief.                                                                 |
-| `--notify`         | Message the dispatch session that the brief is ready; an existing brief is kept as edited. |
+| Option             | Meaning                                                                        |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `--tasks <id,...>` | Task ids to include.                                                           |
+| `--rfc <RFC-NNNN>` | Include every open task that references the RFC.                               |
+| `--out <path>`     | Write to this file as it is, with no draft step.                               |
+| `--force`          | Replace an existing brief.                                                     |
+| `--notify`         | Confirm the brief: publish it, then message the dispatch session it is ready. |
+
+**Draft, then confirm (AISDLC-1724).** Without `--notify` the brief is a draft at
+`.ai-sdlc/dispatch/briefs-draft/<slug>.md`. The dispatch loop never reads that folder, so edit the
+draft for as long as needed. Run the same selection with `--notify` to confirm it: the edited file is
+validated, moved into `.ai-sdlc/dispatch/briefs/` with an atomic rename, and dispatch is messaged. An
+invalid draft is refused with the parse error and stays in `briefs-draft/`. The move stands when the
+message fails; running `--notify` again only sends the message, and the loop queues a brief once.
+With no draft, `--notify` generates and publishes in one step. `--force --notify` regenerates,
+discarding the draft's edits. Briefs written by `cli-file` go straight to `briefs/`.
 
 Prints `wrote <file>` or `kept existing <file>`, then `notified '<dispatch name>'` with
-`--notify`. Exit `0`, `1` on a refusal (unknown task, brief exists without `--force`, no
-running dispatch session for `--notify`).
+`--notify`. Exit `0`, `1` on a refusal (unknown task, brief exists without `--force`, invalid draft,
+no running dispatch session for `--notify`).
 
 ```bash
-cli-hierarchy brief --rfc RFC-0051 --notify
+cli-hierarchy brief --rfc RFC-0051            # draft
+cli-hierarchy brief --rfc RFC-0051 --notify   # confirm
 ```
 
 **Auto-enqueue of a landed filing (AISDLC-1242).** When a `cli-file` filing PR (`ai-sdlc/file-<id>`) merges, the next reconcile tick enqueues the task from its one-task brief `tasks-<id>.md` (wave and priority from the brief) and types one line into the planner session: `auto-enqueued <id> from tasks-<id>.md (filing #<pr> landed)`. A `dispatchable: false` or blocked task, an `--update` filing and a task already on the board are left alone with no line; `brief --notify` remains for multi-task briefs.
