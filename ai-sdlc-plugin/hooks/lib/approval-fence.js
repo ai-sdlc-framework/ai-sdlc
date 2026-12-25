@@ -16,10 +16,13 @@
 
 const { splitSimpleCommands, commandWordIndex } = require('./tmux-server-guard');
 
-const SHELL_KEYWORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', 'eval']);
+const SHELL_KEYWORDS = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!']);
 const WRAPPERS = new Set(['xargs', 'timeout', 'nohup', 'time', 'nice', 'sudo', 'exec']);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
 const HTTP_CLIENTS = new Set(['curl', 'wget', 'http', 'https', 'xh']);
+
+const WRAPPED = new Set(['gh', 'eval', ...HTTP_CLIENTS, ...SHELLS]);
+const MAX_DEPTH = 6;
 
 const REVIEWS_ENDPOINT = /\/pulls\/[^/\s]+\/reviews(?:\/[^/\s]+\/events)?(?![\w/])/;
 const DEPLOYMENT_ENDPOINT =
@@ -32,6 +35,28 @@ const REJECTED_STATE = /\brejected\b/i;
 
 const WHAT_REVIEW = 'an agent session may not submit an approving pull request review';
 const WHAT_DEPLOYMENT = 'an agent session may not approve a pending deployment';
+
+/** `key: value`, `key=value` or `key:=value`, quoted or not. */
+const field = (key, value) =>
+  new RegExp(`\\b${key}["'\\\\]*\\s*(?::=|[:=])\\s*["'\\\\]*(?:${value})\\b`, 'i');
+const APPROVE_FIELD = field('event', 'APPROVE');
+const OTHER_EVENT_FIELD = field('event', 'COMMENT|REQUEST_CHANGES');
+const APPROVED_FIELD = field('state', 'approved');
+const REJECTED_FIELD = field('state', 'rejected');
+
+/**
+ * Does the shell write part of this GraphQL document? A declared GraphQL variable is not an
+ * expansion, one inside a string literal cannot change what the request does, and a read
+ * operation cannot approve anything.
+ */
+function hiddenQuery(query) {
+  if (/^\s*(?:query\b|\{)/.test(query)) return false;
+  const code = query.replace(/"(?:\\.|[^"\\])*"/g, '""');
+  if (/`|\$(?![A-Za-z_])/.test(code)) return true;
+  return [...code.matchAll(/\$([A-Za-z_]\w*)/g)].some(
+    ([, name]) => !new RegExp(`\\$${name}\\s*:`).test(code),
+  );
+}
 
 const basename = (w) => w.slice(w.lastIndexOf('/') + 1);
 
@@ -92,6 +117,17 @@ function evaluateGhApi(args, raw, readFile) {
   const all = `${raw}${body}`;
 
   if (graphql) {
+    const shellQuery = fields.some(
+      ({ text }) =>
+        text.startsWith('query=') && !text.startsWith('query=@') && hiddenQuery(text.slice(6)),
+    );
+    // A body taken from stdin is visible only when the command itself carries it.
+    const hiddenInput = inputs.some((file) =>
+      file === '-' ? !raw.includes('<<') : (readFile?.(file) ?? null) === null,
+    );
+    if (shellQuery || hiddenInput) {
+      return `${WHAT_REVIEW} (the query cannot be read, so it cannot be checked)`;
+    }
     const request = `${joined}${body}`;
     if (/\bapproveDeployments\b/.test(request)) return WHAT_DEPLOYMENT;
     if (unreadable && /\bapproveDeployments\b/.test(raw)) return WHAT_DEPLOYMENT;
@@ -133,19 +169,141 @@ function evaluateGhApi(args, raw, readFile) {
   return null;
 }
 
+const CURL_DATA = new Set([
+  '--data',
+  '--data-ascii',
+  '--data-binary',
+  '--data-urlencode',
+  '--data-raw',
+  '--json',
+  '--form',
+  '--form-string',
+  '--post-data',
+  '--body-data',
+]);
+const CURL_FILE = new Set(['--upload-file', '--post-file', '--body-file', '--config']);
+const CURL_METHOD = new Set(['--request', '--method']);
+const CURL_LITERAL = new Set(['--data-raw', '--form-string', '--post-data', '--body-data']);
+const SHORT_FLAGS = { d: '--data', F: '--form', T: '--upload-file', K: '--config', X: '--request' };
+/** curl short options that take a value we do not read. */
+const SHORT_WITH_VALUE = 'HouAebcxmrwCEDyYzPQth';
+
+/** The request body of a curl or wget argv: the parts, and whether it writes at all. */
+function curlRequest(args) {
+  const parts = [];
+  let method = null;
+  let asGet = false;
+  const take = (flag, value) => {
+    if (CURL_METHOD.has(flag)) method = value.toUpperCase();
+    else if (CURL_FILE.has(flag)) parts.push({ file: value });
+    else {
+      const at = CURL_LITERAL.has(flag) ? null : /^(?:[^=@{["']*=?)@(.+)$/s.exec(value);
+      parts.push(at ? { file: at[1] } : { text: value });
+    }
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--get' || a === '-G') asGet = true;
+    else if (a.startsWith('--')) {
+      const [, flag, value] = /^([^=]+)(?:=(.*))?$/s.exec(a);
+      if (CURL_DATA.has(flag) || CURL_FILE.has(flag) || CURL_METHOD.has(flag)) {
+        take(flag, value ?? args[++i] ?? '');
+      }
+    } else if (/^-[^-]/.test(a)) {
+      for (let k = 1; k < a.length; k++) {
+        const flag = SHORT_FLAGS[a[k]];
+        const last = k === a.length - 1;
+        if (flag) {
+          take(flag, last ? (args[++i] ?? '') : a.slice(k + 1));
+          break;
+        }
+        if (SHORT_WITH_VALUE.includes(a[k])) {
+          if (last) i++;
+          break;
+        }
+      }
+    }
+  }
+  return { parts, writes: method ? method !== 'GET' : parts.length > 0 && !asGet };
+}
+
+/** The same for HTTPie and xh, whose body is made of bare `key=value` and `@file` words. */
+function httpieRequest(args) {
+  const parts = [];
+  let writes = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const item = /^[\w-]+:?=(?!=)(.*)$/s.exec(a);
+    if (/^(?:POST|PUT|PATCH)$/i.test(a)) writes = true;
+    else if (a === '<') parts.push({ file: args[++i] ?? '-' });
+    else if (a.startsWith('<') || a.startsWith('@')) parts.push({ file: a.slice(1) });
+    else if (item) parts.push(item[1].startsWith('@') ? { file: item[1].slice(1) } : { text: a });
+  }
+  return { parts, writes: writes || parts.length > 0 };
+}
+
+/** A write through a plain HTTP client passes only when its body is visibly harmless. */
+function evaluateHttp(cmd, args, raw, readFile) {
+  const joined = args.join(' ');
+  const reviews = REVIEWS_ENDPOINT.test(joined);
+  const deployment = DEPLOYMENT_ENDPOINT.test(joined);
+  if (!reviews && !deployment && !/\/graphql\b/.test(joined)) return null;
+  const { parts, writes } =
+    cmd === 'curl' || cmd === 'wget' ? curlRequest(args) : httpieRequest(args);
+  if (!writes) return null;
+
+  let unreadable = false;
+  const texts = parts.map((part) => {
+    if (part.file === undefined) return part.text;
+    const stdin = part.file === '-' || part.file === '.';
+    let text = null;
+    if (!stdin) text = readFile?.(part.file) ?? null;
+    else if (raw.includes('<<')) text = raw;
+    if (text === null) unreadable = true;
+    return text ?? '';
+  });
+  const body = texts.join('\n');
+  const all = `${raw}\n${body}`;
+
+  if (reviews) {
+    return OTHER_EVENT_FIELD.test(body) && !APPROVE_FIELD.test(all) ? null : WHAT_REVIEW;
+  }
+  if (deployment) {
+    return REJECTED_FIELD.test(body) && !APPROVED_FIELD.test(all) ? null : WHAT_DEPLOYMENT;
+  }
+  if (/\bapproveDeployments\b/.test(all)) return WHAT_DEPLOYMENT;
+  if (REVIEW_MUTATION.test(all)) {
+    if (/\bAPPROVE\b/.test(all)) return WHAT_REVIEW;
+    if (/\bevent\s*:\s*\$/.test(all) && !OTHER_EVENT.test(body)) return WHAT_REVIEW;
+  }
+  const hidden = texts.some((text) => {
+    try {
+      const { query } = JSON.parse(text);
+      if (typeof query === 'string') return hiddenQuery(query);
+    } catch {
+      /* not a JSON body */
+    }
+    return /[$`]/.test(text);
+  });
+  return unreadable || hidden || parts.length === 0
+    ? `${WHAT_REVIEW} (the query cannot be read, so it cannot be checked)`
+    : null;
+}
+
 function evaluateWords(words, raw, readFile, depth) {
   let i = commandWordIndex(words);
   while (SHELL_KEYWORDS.has(words[i])) i++;
   let cmd = words[i] ? basename(words[i]) : '';
   if (WRAPPERS.has(cmd)) {
-    const j = words.findIndex((w, k) => k > i && ['gh', 'curl', 'wget'].includes(basename(w)));
+    const j = words.findIndex((w, k) => k > i && WRAPPED.has(basename(w)));
     if (j === -1) return null;
     i = j;
     cmd = basename(words[i]);
   }
   const args = words.slice(i + 1);
 
-  if (SHELLS.has(cmd) && depth < 3) {
+  if (cmd === 'eval') return evaluateText(args.join(' '), readFile, depth + 1);
+  if (SHELLS.has(cmd)) {
     const c = args.findIndex((a) => /^-[a-z]*c$/.test(a));
     return c === -1 || !args[c + 1] ? null : evaluateText(args[c + 1], readFile, depth + 1);
   }
@@ -158,26 +316,23 @@ function evaluateWords(words, raw, readFile, depth) {
     }
     return api === -1 ? null : evaluateGhApi(args.slice(api + 1), raw, readFile);
   }
-  if (HTTP_CLIENTS.has(cmd)) {
-    const joined = args.join(' ');
-    if (REVIEWS_ENDPOINT.test(joined) && /\bAPPROVE\b/.test(raw)) return WHAT_REVIEW;
-    if (DEPLOYMENT_ENDPOINT.test(joined) && APPROVED_STATE.test(raw)) return WHAT_DEPLOYMENT;
-    if (/\/graphql\b/.test(joined)) {
-      if (/\bapproveDeployments\b/.test(raw)) return WHAT_DEPLOYMENT;
-      if (REVIEW_MUTATION.test(raw) && /\bAPPROVE\b/.test(raw)) return WHAT_REVIEW;
-    }
-  }
-  return null;
+  return HTTP_CLIENTS.has(cmd) ? evaluateHttp(cmd, args, raw, readFile) : null;
 }
 
 function evaluateText(command, readFile, depth) {
-  const commands = splitSimpleCommands(command);
+  if (depth > MAX_DEPTH) return null;
+  const substitutions = [];
+  const commands = splitSimpleCommands(command, substitutions);
   // Unbalanced quotes cannot be split: refuse the plain form, allow the rest.
   if (!commands) {
     return /\bgh\s+pr\s+review\b[^\n]*\s(?:--approve|-a)\b/.test(command) ? WHAT_REVIEW : null;
   }
   for (const words of commands) {
     const what = evaluateWords(words, command, readFile, depth);
+    if (what) return what;
+  }
+  for (const inner of substitutions) {
+    const what = evaluateText(inner, readFile, depth + 1);
     if (what) return what;
   }
   return null;

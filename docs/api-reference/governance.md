@@ -205,7 +205,9 @@ spec:
   forms, an MCP review tool) and the approval of a pending deployment. A comment
   or a request for changes stays allowed. **The hook covers sessions with the
   plugin loaded and nothing else**: any other process holding the login can
-  approve. It also reads command text, so a request built inside another program
+  approve. A write to those endpoints whose body it cannot
+  read, or a GraphQL mutation that the shell writes, is refused. It reads
+  command text, so a request built inside another program
   (`python -c`, `node -e`, a shell alias) is not seen.
 - **`--source-kind release` (AISDLC-702)** is the sanctioned path for the rolling
   release-please PR (`chore: release main`), for example

@@ -1,9 +1,13 @@
 /** `--source-kind fork` (AISDLC-1758). Hermetic: every GitHub read is a fake. */
 
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import { finalizeVerdictRecord } from '../attestation/verdict-record.js';
 import { buildMergeIfEligibleCli } from '../cli/merge-if-eligible.js';
 import type { ExecResult, Runner } from '../runtime/exec.js';
+import { createForkLander } from '../hierarchy/land-forks.js';
 import { evaluateApproval, runForkMerge, type PrReview } from './fork-merge.js';
 import { runMergeIfEligible, type SourceKind } from './merge-if-eligible.js';
 
@@ -28,6 +32,8 @@ interface World {
   recordPr: number;
   recordRepo: string;
   noRef?: boolean;
+  /** Base copy of any changed RFC file. */
+  rfc?: string;
   gate: string | null;
   fail?: string;
   mergeCode: number;
@@ -102,6 +108,7 @@ function fake(w: World) {
     const key = args.join(' ');
     if (w.fail && key.includes(w.fail)) return { stdout: '', stderr: 'boom', code: 1 };
     if (key.startsWith('repo view')) return 'o/r\n';
+    if (w.rfc && key.includes('contents/spec/rfcs/')) return w.rfc;
     if (key.includes('git/ref/heads/main')) return JSON.stringify({ type: 'commit', sha: MAIN });
     if (key.includes('contents/.ai-sdlc/agent-role.yaml')) return POLICY;
     if (key.includes('contents/.ai-sdlc/untrusted-pr-gate.yaml')) {
@@ -189,6 +196,14 @@ describe('runForkMerge', () => {
     ['verdict of another repo', { recordRepo: 'x/y' }, 'for repository'],
     ['unreadable record', { fail: 'contents/record.json' }, 'could not be read'],
     ['protected path', { files: ['docs/a.md', 'pkg/package.json'] }, 'protected path'],
+    [
+      'RFC with review authorities',
+      {
+        files: ['spec/rfcs/RFC-0001-x.md'],
+        rfc: '---\nreviewAuthorities:\n  - role: security\n---\n',
+      },
+      'declares review authorities',
+    ],
     ['unreadable gate config', { gate: null }, "gate's protectedPaths"],
     ['pr-ready red', { prReady: 'failure' }, 'ai-sdlc/pr-ready=FAILURE'],
     ['unreadable PR', { fail: 'pr view' }, 'could not read the PR'],
@@ -210,6 +225,42 @@ describe('runForkMerge', () => {
     expect(r.eligibility.eligible).toBe(false);
     expect(r.eligibility.reason).toContain(reason);
     expect(merges().length).toBe(reason === 'refused by GitHub' ? 1 : 0);
+  });
+
+  it.each<[string, Array<Record<string, unknown>>, true | undefined]>([
+    ['no approval', [], true],
+    ['an older head', [review('maintainer', 'APPROVED', HEAD_2)], true],
+    ['an unlisted approver', [review('stranger', 'APPROVED')], true],
+    ['a self approval', [review('contributor', 'APPROVED')], true],
+    ['a changes request', [review('maintainer', 'CHANGES_REQUESTED')], undefined],
+    ['a dismissal', [review('maintainer', 'DISMISSED')], undefined],
+  ])('says whether %s waits for approval', async (_name, reviews, awaiting) => {
+    const { r } = await run(world({ reviews }));
+    expect(r.awaitingApproval).toBe(awaiting);
+  });
+
+  it('the production lander passes on that a fork PR waits for approval', async () => {
+    const f = fake(world({ reviews: [] }));
+    const r = await createForkLander({ repoRoot: '/x', runner: f.runner })(7);
+    expect(r).toMatchObject({ merged: false, awaitingApproval: true });
+  });
+
+  it('the production lander audits a governance-sensitive merge', async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'fork-audit-'));
+    vi.stubEnv('ARTIFACTS_DIR', dir);
+    try {
+      const f = fake(world({ files: ['ai-sdlc-plugin/hooks/x.js'] }));
+      const r = await createForkLander({ repoRoot: '/x', runner: f.runner })(7);
+      expect(r.merged).toBe(true);
+      const governance = path.join(dir, '_governance');
+      const log = readdirSync(governance)
+        .map((n) => readFileSync(path.join(governance, n), 'utf-8'))
+        .join('');
+      expect(log).toContain('"event":"governance-path-merge"');
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it.each<[string, Partial<World>, string]>([

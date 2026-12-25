@@ -20,8 +20,104 @@
 
 const SEPARATORS = new Set([';', '&', '|', '\n', '(', ')', '`', '{', '}']);
 
-/** @returns {string[][] | null} simple commands as word lists, or null when unparseable */
-function splitSimpleCommands(command) {
+/** Delimiter of the heredoc whose `<<` starts at `i`, and the index after it. */
+function readHeredocOpener(command, i) {
+  let j = i + 2;
+  let strip = false;
+  if (command[j] === '-') {
+    strip = true;
+    j++;
+  }
+  while (command[j] === ' ' || command[j] === '\t') j++;
+  let delim = '';
+  let quoted = false;
+  for (; j < command.length && !/[\s;&|()<>]/.test(command[j]); j++) {
+    if (command[j] === "'" || command[j] === '"' || command[j] === '\\') quoted = true;
+    else delim += command[j];
+  }
+  return { delim, strip, quoted, end: j };
+}
+
+/** Skip the pending heredoc bodies starting at `i`; unquoted bodies go to `onExpanded`. */
+function skipHeredocs(command, i, pending, onExpanded) {
+  const n = command.length;
+  while (pending.length) {
+    const { delim, strip, quoted } = pending.shift();
+    const start = i;
+    let bodyEnd = n;
+    while (i < n) {
+      let e = command.indexOf('\n', i);
+      if (e === -1) e = n;
+      const line = command.slice(i, e);
+      const lineStart = i;
+      i = Math.min(e + 1, n);
+      if ((strip ? line.replace(/^\t+/, '') : line) === delim) {
+        bodyEnd = lineStart;
+        break;
+      }
+    }
+    if (!quoted && onExpanded) onExpanded(command.slice(start, bodyEnd));
+  }
+  return i;
+}
+
+/** End (exclusive) of the `$(...)` or backtick substitution starting at `i`; -1 if unclosed. */
+function substitutionEnd(command, i) {
+  const n = command.length;
+  if (command[i] === '`') {
+    for (let j = i + 1; j < n; j++) {
+      if (command[j] === '\\') j++;
+      else if (command[j] === '`') return j + 1;
+    }
+    return -1;
+  }
+  let depth = 0;
+  let quote = null;
+  const pending = [];
+  for (let j = i + 1; j < n; j++) {
+    const c = command[j];
+    if (quote === "'") {
+      if (c === "'") quote = null;
+    } else if (c === '\\') j++;
+    else if (c === '$' && command[j + 1] === '(') {
+      const end = substitutionEnd(command, j);
+      if (end === -1) return -1;
+      j = end - 1;
+    } else if (quote === '"') {
+      if (c === '"') quote = null;
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === '<' && command[j + 1] === '<' && command[j + 2] !== '<') {
+      const heredoc = readHeredocOpener(command, j);
+      pending.push(heredoc);
+      j = heredoc.end - 1;
+    } else if (c === '\n' && pending.length) j = skipHeredocs(command, j + 1, pending) - 1;
+    else if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) return j + 1;
+  }
+  return -1;
+}
+
+/** The command text inside every substitution that the shell expands within `text`. */
+function collectSubstitutions(text, into) {
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '\\') i++;
+    else if (text[i] === '`' || (text[i] === '$' && text[i + 1] === '(')) {
+      const end = substitutionEnd(text, i);
+      if (end === -1) continue;
+      into.push(text.slice(i + (text[i] === '`' ? 1 : 2), end - 1));
+      i = end - 1;
+    }
+  }
+}
+
+/**
+ * @param {string} command
+ * @param {string[]} [substitutions] when given, receives the command substitutions found inside
+ *   double quotes and unquoted heredoc bodies (the words alone would hide them)
+ * @returns {string[][] | null} simple commands as word lists, or null when unparseable
+ */
+function splitSimpleCommands(command, substitutions) {
+  const collect = substitutions && ((text) => collectSubstitutions(text, substitutions));
   const commands = [];
   let words = [];
   let word = null;
@@ -51,6 +147,15 @@ function splitSimpleCommands(command) {
       let j = i + 1;
       let s = '';
       for (; j < n && command[j] !== '"'; j++) {
+        if (substitutions && (command[j] === '`' || command.startsWith('$(', j))) {
+          // A substitution has its own quoting: take it whole.
+          const end = substitutionEnd(command, j);
+          if (end === -1) return null;
+          collect(command.slice(j, end));
+          s += command.slice(j, end);
+          j = end - 1;
+          continue;
+        }
         if (command[j] === '\\' && j + 1 < n) j++;
         s += command[j];
       }
@@ -60,21 +165,11 @@ function splitSimpleCommands(command) {
     } else if (c === '#' && word === null) {
       while (i < n && command[i] !== '\n') i++;
     } else if (c === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
-      let j = i + 2;
-      let strip = false;
-      if (command[j] === '-') {
-        strip = true;
-        j++;
-      }
-      while (command[j] === ' ' || command[j] === '\t') j++;
-      let delim = '';
-      for (; j < n && !/[\s;&|()<>]/.test(command[j]); j++) {
-        if (command[j] !== "'" && command[j] !== '"' && command[j] !== '\\') delim += command[j];
-      }
-      if (!delim) return null;
-      pendingHeredocs.push({ delim, strip });
+      const heredoc = readHeredocOpener(command, i);
+      if (!heredoc.delim) return null;
+      pendingHeredocs.push(heredoc);
       endWord();
-      i = j;
+      i = heredoc.end;
     } else if (c === ' ' || c === '\t' || c === '\r') {
       endWord();
       i++;
@@ -83,17 +178,7 @@ function splitSimpleCommands(command) {
       i++;
       if (c === '\n') {
         // Skip each pending heredoc body up to its delimiter line.
-        while (pendingHeredocs.length) {
-          const { delim, strip } = pendingHeredocs.shift();
-          for (;;) {
-            if (i >= n) break;
-            let e = command.indexOf('\n', i);
-            if (e === -1) e = n;
-            const line = command.slice(i, e);
-            i = Math.min(e + 1, n);
-            if ((strip ? line.replace(/^\t+/, '') : line) === delim) break;
-          }
-        }
+        i = skipHeredocs(command, i, pendingHeredocs, collect);
       }
     } else {
       word = (word ?? '') + c;

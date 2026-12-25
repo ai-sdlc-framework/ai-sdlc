@@ -4,7 +4,7 @@
  * green. One that waits for that approval is reported to the planner once per head.
  */
 
-import { resolveTargetRepo } from '../governance/merge-if-eligible.js';
+import { defaultBacklogAuditWriter, resolveTargetRepo } from '../governance/merge-if-eligible.js';
 import { runForkMerge } from '../governance/fork-merge.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { firstRoute } from './reconcile.js';
@@ -61,6 +61,7 @@ export function createForkLander(opts: { repoRoot: string; runner?: Runner }): F
       runner,
       cwd: opts.repoRoot,
       mergeMethod: 'squash',
+      auditWriter: defaultBacklogAuditWriter(),
     });
     return {
       merged: r.merged,
