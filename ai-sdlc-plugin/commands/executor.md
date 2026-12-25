@@ -12,7 +12,6 @@ allowed-tools:
   - Bash
   - SendMessage
   - Skill
-model: sonnet
 rung: 4
 ---
 

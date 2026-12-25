@@ -9,7 +9,6 @@ argument-hint: '[last-reply: <text>]'
 allowed-tools:
   - Read
   - Bash
-model: opus
 rung: 4
 ---
 

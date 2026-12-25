@@ -5,6 +5,11 @@
  * rate the invoking session uses, so a relay run from an Opus session pays the
  * Opus rate. Every file must pin a model, and the role pins are asserted here.
  *
+ * The only exception is the three hierarchy role commands (AISDLC-1741):
+ * `cli-hierarchy` starts their session with an explicit `--model`, so the launch
+ * pins the model. A command `model:` would override it for one turn and write the
+ * whole context to the cache again on the next. They must carry no `model:`.
+ *
  * Run with: node --test ai-sdlc-plugin/commands/model-pins.test.mjs
  */
 
@@ -36,6 +41,21 @@ export function checkModelPin(content) {
   if (model === null) return 'has no `model:` in its frontmatter';
   if (model === 'inherit') return 'carries `model: inherit`';
   return null;
+}
+
+/** The hierarchy role commands: the launch pins their model (AISDLC-1741). */
+export const LAUNCH_PINNED = new Set([
+  'commands/executor',
+  'commands/operator-dispatch',
+  'commands/planner',
+]);
+
+/** The pin rule for one file, named `<dir>/<name>`. */
+export function checkFilePin(file, content) {
+  if (!LAUNCH_PINNED.has(file)) return checkModelPin(content);
+  return readModel(content) === null
+    ? null
+    : 'carries `model:`, which overrides the model the session was launched with';
 }
 
 /** Returns the value of a top-level frontmatter key, or null. */
@@ -104,6 +124,31 @@ describe('checkModelPin (self-test)', () => {
   });
 });
 
+describe('checkFilePin (self-test)', () => {
+  const unpinned = '---\nname: x\n---\n';
+  const pinned = '---\nname: x\nmodel: sonnet\n---\n';
+
+  it('accepts a role command without model: and rejects one with it', () => {
+    for (const file of LAUNCH_PINNED) {
+      assert.equal(checkFilePin(file, unpinned), null, file);
+      assert.match(checkFilePin(file, pinned), /overrides/, file);
+    }
+  });
+  it('still rejects any other command or agent without model:', () => {
+    for (const file of ['commands/execute', 'agents/developer', 'agents/executor']) {
+      assert.match(checkFilePin(file, unpinned), /no `model:`/, file);
+      assert.equal(checkFilePin(file, pinned), null, file);
+    }
+  });
+  it('names exactly the three role commands', () => {
+    assert.deepEqual([...LAUNCH_PINNED].sort(), [
+      'commands/executor',
+      'commands/operator-dispatch',
+      'commands/planner',
+    ]);
+  });
+});
+
 describe('checkRung (self-test)', () => {
   it('rejects a file with no rung', () => {
     assert.match(checkRung('---\nname: x\n---\n'), /no `rung:`/);
@@ -129,13 +174,13 @@ describe('every command and agent declares a rung', () => {
   }
 });
 
-describe('every command and agent pins a model', () => {
+describe('every command and agent pins a model, except the role commands', () => {
   it('finds commands and agents to check', () => {
     assert.ok(files.length > 20);
   });
   for (const f of files) {
-    it(`${f.dir}/${f.name}.md pins a non-inherit model`, () => {
-      const problem = checkModelPin(readFileSync(f.path, 'utf-8'));
+    it(`${f.dir}/${f.name}.md follows the pin rule`, () => {
+      const problem = checkFilePin(`${f.dir}/${f.name}`, readFileSync(f.path, 'utf-8'));
       assert.equal(problem, null, `${f.dir}/${f.name}.md ${problem}`);
     });
   }
@@ -149,7 +194,7 @@ describe('role pins equal .ai-sdlc/model-routing.yaml (AISDLC-982)', () => {
     assert.ok(Object.keys(cells).length > 20);
   });
 
-  for (const f of files) {
+  for (const f of files.filter((f) => !LAUNCH_PINNED.has(`${f.dir}/${f.name}`))) {
     it(`${f.dir}/${f.name}.md pins the model of its cell`, () => {
       const cell = cells[f.name];
       assert.ok(cell, `${f.dir}/${f.name}.md has no cell in .ai-sdlc/model-routing.yaml`);
@@ -164,8 +209,7 @@ describe('role pins equal .ai-sdlc/model-routing.yaml (AISDLC-982)', () => {
     assert.deepEqual(stray, [], 'remove cells with no agent or command file');
   });
 
-  it('the planner command runs opus and the planner session runs fable', () => {
-    assert.equal(cells.planner, 'opus');
+  it('the planner session runs fable', () => {
     assert.equal(cells['planner-session'], 'fable');
   });
 

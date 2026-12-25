@@ -21,7 +21,7 @@ import { markerActive, type ModelMarker } from './model-unavailable.js';
 /** Fallbacks for roles outside the spawner map, used when the table has no cell. */
 const EXTRA_ROLE_MODELS: Readonly<Record<string, string>> = {
   'review-executor': 'haiku',
-  // The planner command runs one turn; the long-lived planner session is its own cell.
+  // The planner session is its own cell; the `planner` command carries no pin (AISDLC-1741).
   planner: 'opus',
   'planner-session': 'fable',
   'code-reviewer-codex': 'sonnet',

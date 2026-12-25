@@ -32,7 +32,8 @@ describe('operator-dispatch command (code runs the loop, the model owns a breach
 
   it('describes the host: timer tick, consumed events, board pane, wake, escalation file', () => {
     assert.doesNotMatch(raw, /model-less/);
-    assert.match(match[1], /^model: sonnet$/m);
+    // The launch pins the model (AISDLC-1741); see model-pins.test.mjs.
+    assert.doesNotMatch(match[1], /^model:/m);
     assert.match(body, /\$\.clock\.every/);
     assert.match(body, /cli-hierarchy tick/);
     assert.match(body, /session\.receive/);

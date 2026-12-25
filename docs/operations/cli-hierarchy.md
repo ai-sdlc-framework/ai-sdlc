@@ -141,6 +141,11 @@ cli-hierarchy up [--executors <n>] [--planner-model <m>] [--dispatch-model <m>]
 | `--node <version>`              | Node version every session runs under (default: the version in `.nvmrc`).                                                         |
 | `--rebuild`                     | Rebuild a stale or missing `pipeline-cli` build, then launch (see below).                                                         |
 
+**The launch pins the model (AISDLC-1741).** The role commands `/ai-sdlc planner`,
+`/ai-sdlc operator-dispatch` and `/ai-sdlc executor` carry no `model:`, so a session keeps
+the model it was started with from the first turn. When you run one by hand in a session
+that `cli-hierarchy` did not start, it runs on that session's model.
+
 **Launch directory (AISDLC-664.6).** Run `up` from the repository root or one of its
 worktrees; from anywhere else it refuses and names the directory. Every window starts with its
 working directory at the root and `CLAUDE_PROJECT_DIR` set to it, because the governance hook
@@ -3759,7 +3764,7 @@ Manual recovery when a tick still hangs: find the blocked child (`ps -o pid,ppid
 
 ### `model-unavailable` (AISDLC-1364)
 
-The planner session is routed by the `planner-session` cell of `.ai-sdlc/model-routing.yaml`; the `/ai-sdlc planner` command is a separate cell (`planner`) and pins `opus`, because a command `model:` applies to one turn only and a usage limit on its model stops that turn.
+The planner session is routed by the `planner-session` cell of `.ai-sdlc/model-routing.yaml`. The `/ai-sdlc planner` command carries no `model:`, so its turn runs on the session's model, including a stepped-down one (AISDLC-1741).
 
 When a model hits its limit, record it with its reset time:
 
