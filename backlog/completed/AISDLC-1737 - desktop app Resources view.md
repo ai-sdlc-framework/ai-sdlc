@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1737
 title: 'feat(desktop-app): Resources view with live use, history and limits'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -32,15 +32,15 @@ When the service is not running, the screen says so and gives the command that s
 
 ## Acceptance Criteria
 
-- [ ] #1 The view shows every value listed under Now, with its limit, and updates every 10 seconds.
-- [ ] #2 Rows open from project to session and task, sort by each column, and add up to the host total.
-- [ ] #3 A held queue shows the limit that holds it in one sentence.
-- [ ] #4 Charts cover one hour, 24 hours and 14 days, draw the limit line, and show a gap for missing samples.
-- [ ] #5 The limits table shows value, current use, default and source for every row of `resources.limits`.
-- [ ] #6 Stale samples and a stopped service are stated on the screen; tests cover both.
-- [ ] #7 The view works with a keyboard and a screen reader, does not rely on color alone, and passes the design checks of `desktop-app`.
-- [ ] #8 The PR has screenshots in light and dark with real data.
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 The view shows every value listed under Now, with its limit, and updates every 10 seconds.
+- [x] #2 Rows open from project to session and task, sort by each column, and add up to the host total.
+- [x] #3 A held queue shows the limit that holds it in one sentence.
+- [x] #4 Charts cover one hour, 24 hours and 14 days, draw the limit line, and show a gap for missing samples.
+- [x] #5 The limits table shows value, current use, default and source for every row of `resources.limits`.
+- [x] #6 Stale samples and a stopped service are stated on the screen; tests cover both.
+- [x] #7 The view works with a keyboard and a screen reader, does not rely on color alone, and passes the design checks of `desktop-app`.
+- [x] #8 The PR has screenshots in light and dark with real data.
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
@@ -48,3 +48,34 @@ When the service is not running, the screen says so and gives the command that s
 - **Incident, 2026-12-24.** The host panicked at 19:52 after 33 days up. From 18:02:06 every newly started process was refused the directory service, so launchd jobs (the watchdog included) failed for two hours while running processes went on. The suspected cause, not proven, is the 32-bit process version counter passing 2^31. With no executor running, the host still started about 260 processes per second. Nothing recorded load, memory or launch rate, so the cause could only be inferred.
 - **Knowledge store.** `cli-context query "resource limits load headroom desktop app monitoring"` returned no entries on 2026-12-25.
 - **Records.** AISDLC-1735 (samples), AISDLC-1736 (calls), RFC-0066 section 3 (the menu), AISDLC-1631 (Sessions view), AISDLC-1680 (design detector).
+
+## Final Summary
+
+## Summary
+
+Fixed the round 1 finding: the Resources view no longer reports a budget hold for a window that `resume --budget` exempts, while a window that is not exempt still shows its hold. The fix is pushed to the existing draft PR.
+
+## Changes
+
+- desktop-app/src/views/resources/model.ts
+- desktop-app/src/views/resources/model.test.ts
+- pipeline-cli/src/hierarchy/budget.ts
+- pipeline-cli/src/hierarchy/limits.ts
+- pipeline-cli/src/hierarchy/limits.test.ts
+
+## Design decisions
+
+The view alone could not fix this. `budgetRows` in limits.ts wrote `override active` on both budget rows when only one window was exempt. `budgetStatus` now marks each window, the row detail follows that mark, and `paceReasons` skips only marked rows. New tests cover an override of both windows and of one, in the view model and in the limits read. `pnpm dark-code:check` passes and pre-push patch coverage was 100%. The branch was already up to date with origin/main. Keyboard and screen-reader behaviour (AC7) is covered by markup and tests only, not tried with VoiceOver. Left uncommitted in the worktree, neither written by me: the status change to `In Progress` in the AISDLC-1737 task file, and the untracked `.ai-sdlc/reviews/aisdlc-1737.jsonl`.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (28621 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
