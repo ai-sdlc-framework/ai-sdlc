@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1755
 title: 'fix(test): knowledge query latency test measures the query, not the machine load'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
