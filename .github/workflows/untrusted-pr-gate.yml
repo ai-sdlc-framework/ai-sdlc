@@ -374,7 +374,9 @@ jobs:
       needs.classify-and-gate.outputs.trust != 'trusted' &&
       needs.classify-and-gate.outputs.gate_outcome == 'pass'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # At least 10 minutes above wallClockSeconds (.ai-sdlc/untrusted-pr-gate.yaml),
+    # so a sandbox breach is reported instead of the job being cancelled (AISDLC-1760).
+    timeout-minutes: 45
     # AISDLC-1266: the only job that reads ANTHROPIC_API_KEY. The `ucvg-review`
     # environment requires a maintainer approval for every run (and its head).
     environment: ucvg-review
@@ -700,6 +702,9 @@ jobs:
     permissions:
       statuses: write
 
+    outputs:
+      sandbox_stop: ${{ steps.failure-status.outputs.sandbox_stop }}
+
     steps:
       - name: 'Checkout target main (signing scripts from main — fork-PR safety guard #1)'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -817,18 +822,31 @@ jobs:
             });
 
       - name: Post gate failure status
+        id: failure-status
         if: failure()
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ github.token }}
           script: |
+            // AISDLC-1760: a stopped sandbox names its reason (limit and elapsed time).
+            let sandboxStop = '';
+            try {
+              const reportPath = `.ai-sdlc/ucvg/reports/${process.env.PR_NUMBER}.unsigned.json`;
+              const report = JSON.parse(require('fs').readFileSync(reportPath, 'utf8'));
+              sandboxStop = String(report.sandboxStop?.message ?? '');
+            } catch (e) {
+              console.log(`No readable report: ${e.message}`);
+            }
+            core.setOutput('sandbox_stop', sandboxStop);
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
               sha: context.payload.pull_request.head.sha,
               state: 'failure',
               context: 'ai-sdlc/untrusted-pr-gate',
-              description: 'Failed: clean-room attestation could not complete',
+              description: (sandboxStop || 'Failed: clean-room attestation could not complete').slice(0, 140),
             });
 
   # ────────────────────────────────────────────────────────────────────────────
@@ -887,6 +905,7 @@ jobs:
           CLASSIFY_RESULT: ${{ needs.classify-and-gate.result }}
           SANDBOX_RESULT: ${{ needs.sandbox-and-review.result }}
           SIGN_RESULT: ${{ needs.clean-room-sign.result }}
+          SANDBOX_STOP: ${{ needs.clean-room-sign.outputs.sandbox_stop }}
         with:
           github-token: ${{ github.token }}
           script: |
@@ -922,7 +941,12 @@ jobs:
             const headSha = context.payload.pull_request.head.sha;
             const prNumber = context.payload.pull_request.number;
 
-            const description = isInfraCrash
+            // This status replaces the one Stage 4 posted, so it keeps the sandbox reason.
+            const sandboxStop = process.env.SANDBOX_STOP || '';
+
+            const description = sandboxStop
+              ? sandboxStop.slice(0, 140)
+              : isInfraCrash
               ? 'Failed: UCVG infrastructure error (not a gate rejection) — maintainer review required'
               : 'Failed: UCVG verification stage did not complete — maintainer review required';
 

@@ -17,6 +17,7 @@ import {
   VerdictRecordSchema,
 } from './verdict-record.js';
 import type { AggregatedVerdict } from '../types.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const H = 'a'.repeat(40);
 const sketch = () => ({
@@ -174,7 +175,7 @@ describe('atomic verdict ref push (AC-3, AC-4)', () => {
     expect((await buildVerdictRefspec(defaultRunner, wt, draft, 'origin/main')).refspec).toBeNull();
   });
 
-  it('if one ref is rejected, neither updates', () => {
+  it.skipIf(!CAN_EXEC_TMP)('if one ref is rejected, neither updates', () => {
     const { bare, wt } = fixture();
     const head = git(wt, 'rev-parse', 'HEAD');
     // Pre-receive hook refusing the verdict namespace.

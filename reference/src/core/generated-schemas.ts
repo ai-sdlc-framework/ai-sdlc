@@ -10731,6 +10731,26 @@ export const untrustedPrReportV1Schema = {
         },
       },
     },
+    sandboxStop: {
+      type: 'object',
+      required: ['outcome', 'message'],
+      additionalProperties: false,
+      description:
+        'Present when Stage 2 stopped without a test result. Such a report is never approved.',
+      properties: {
+        outcome: {
+          type: 'string',
+          enum: ['resource-breach', 'error'],
+          description: 'How the sandbox run ended.',
+        },
+        message: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Why the run stopped; for a resource limit, names the limit and the elapsed time.',
+        },
+      },
+    },
     consensus: {
       type: 'object',
       required: ['approved', 'blockingFindings'],

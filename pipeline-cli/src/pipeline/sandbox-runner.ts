@@ -710,6 +710,26 @@ export function buildResourceBreachEvent(
 }
 
 /**
+ * One line saying why a sandbox run stopped without a test result (AISDLC-1760).
+ * It goes to the log, the report and the commit status (at most 140 characters
+ * there), so it names the limit and the elapsed time and makes no claim about
+ * the tests themselves. An `error` keeps its detail in the Stage 2 log only.
+ */
+export function describeSandboxStop(
+  result: Exclude<SandboxResult, { outcome: 'success' }>,
+): string {
+  if (result.outcome === 'error') {
+    return 'Sandbox error: the test run produced no result; no review ran. See the Stage 2 log.';
+  }
+  const { breachType, limit, limitUnit, observedValue } = result.breach;
+  const after = observedValue === undefined ? '' : ` after ${String(observedValue)}s`;
+  return (
+    `Sandbox stopped${after}: ${breachType} limit of ${String(limit)} ${limitUnit} reached. ` +
+    'The test run did not finish; no review ran.'
+  );
+}
+
+/**
  * Build the GitHub comment body for a resource breach.
  * Posts to the PR naming the breached limit (AC-6).
  *
@@ -1881,6 +1901,14 @@ elif [ -d "${SANDBOX_BASE_DIR}" ]; then
     done
   done
   cd repo
+  # AISDLC-1760: the export has no .git, and suites that ask git about their own
+  # repository need one. One local commit of the base tree; nothing is fetched.
+  export HOME=/tmp/home
+  mkdir -p "$HOME"
+  git init -q -b main .
+  git add -A
+  git -c user.name=sandbox -c user.email=sandbox@localhost commit -q --no-verify --allow-empty -m base
+  git update-ref refs/remotes/origin/main HEAD
 elif echo "$UPSTREAM_REF" | grep -qE '^(https?|git|ssh)://|^git@'; then
   # URL path: clone then check out the pinned base SHA (baseSha) if supplied.
   # Without baseSha, the clone lands at default-branch HEAD which may differ
@@ -2698,6 +2726,7 @@ export async function runSandbox(input: RunSandboxInput): Promise<SandboxResult>
   const effectiveWallClock = wallClockSeconds > 0 ? wallClockSeconds : null;
 
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const startedAt = Date.now();
 
   const wallClockTimeoutPromise: Promise<SandboxResult> | null = effectiveWallClock
     ? new Promise<SandboxResult>((resolve) => {
@@ -2710,6 +2739,7 @@ export async function runSandbox(input: RunSandboxInput): Promise<SandboxResult>
               'wall-clock',
               wallClockSeconds,
               'seconds',
+              Math.round((Date.now() - startedAt) / 1000),
             ),
           });
         }, effectiveWallClock * 1000);

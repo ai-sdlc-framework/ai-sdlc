@@ -54,8 +54,9 @@ import {
   DEFAULT_MAX_DIFF_BYTES,
   loadSandboxConfig,
   runSandbox,
+  describeSandboxStop,
 } from '../pipeline/sandbox-runner.js';
-import type { DifferentialTestResult } from '../pipeline/sandbox-runner.js';
+import type { DifferentialTestResult, SandboxResult } from '../pipeline/sandbox-runner.js';
 import { runCleanRoomSigner, unsignedReportPath } from '../pipeline/clean-room-signer.js';
 import {
   runReviewerMatrix,
@@ -504,6 +505,23 @@ async function runSandboxAndReview(args: {
     // falling back to r['differentialTestResult'] for legacy mock shapes.
     const differentialTest = extractDifferentialTestResult(sandboxResult);
 
+    // AISDLC-1760: a breach or error has no test result and consensus can never
+    // approve it, so no model is called. The approved:false report says why.
+    if (differentialTest.sandboxError) {
+      const stop = describeStop(sandboxResult);
+      const sr = sandboxResult as { error?: string };
+      process.stderr.write(
+        `[stage-2] ${stop.message}${sr.error ? ` error=${sr.error.slice(0, 8000)}` : ''}\n`,
+      );
+      const reportPath = writeReport(args.workDir, args.prNumber, {
+        ...buildUnsignedReport(args.prNumber, args.headSha, args.baseSha, differentialTest),
+        sandboxStop: stop,
+      });
+      appendJobSummary(`### UCVG sandbox stopped\n\n${stop.message}\n`);
+      emit({ ok: true, reportPath });
+      return;
+    }
+
     // Diagnostic: surface the raw sandbox outcome + any error so a failed
     // differential test (which fail-closes to {false,false,0}) is debuggable
     // from the CI log instead of silently producing a 0%-coverage report.
@@ -555,13 +573,7 @@ async function runSandboxAndReview(args: {
       reviewerResult.consensus,
     );
 
-    const reportPath = unsignedReportPath(args.workDir, args.prNumber);
-    const reportDir = join(args.workDir, '.ai-sdlc', 'ucvg', 'reports');
-    if (!existsSync(reportDir)) {
-      mkdirSync(reportDir, { recursive: true });
-    }
-    writeFileSync(reportPath, JSON.stringify(report, null, 2));
-    process.stderr.write(`[stage-2/3] unsigned report written: ${reportPath}\n`);
+    const reportPath = writeReport(args.workDir, args.prNumber, report);
     appendJobSummary(
       formatCostSummary(reviewerResult.usage, sandboxConfig.maxDiffBytes ?? DEFAULT_MAX_DIFF_BYTES),
     );
@@ -578,6 +590,29 @@ async function runSandboxAndReview(args: {
     delete process.env['INFERENCE_PROXY_PORT'];
     delete process.env['INFERENCE_PROXY_SESSION'];
   }
+}
+
+function writeReport(workDir: string, prNumber: number, report: unknown): string {
+  const reportPath = unsignedReportPath(workDir, prNumber);
+  const reportDir = join(workDir, '.ai-sdlc', 'ucvg', 'reports');
+  if (!existsSync(reportDir)) {
+    mkdirSync(reportDir, { recursive: true });
+  }
+  writeFileSync(reportPath, JSON.stringify(report, null, 2));
+  process.stderr.write(`[stage-2/3] unsigned report written: ${reportPath}\n`);
+  return reportPath;
+}
+
+/** The report's `sandboxStop` for a result that carries no test outcome. */
+function describeStop(sandboxResult: SandboxResult): {
+  outcome: 'resource-breach' | 'error';
+  message: string;
+} {
+  const result =
+    sandboxResult.outcome === 'success'
+      ? ({ outcome: 'error', error: 'success outcome without a test result' } as const)
+      : sandboxResult;
+  return { outcome: result.outcome, message: describeSandboxStop(result) };
 }
 
 // ── Subcommand: review-degraded ───────────────────────────────────────────────
@@ -841,7 +876,7 @@ function buildUnsignedReport(
     approved: boolean;
     blockingFindings: number;
   },
-): unknown {
+): Record<string, unknown> {
   // Use real reviewer verdicts when provided; fall back to fail-closed defaults
   // only when reviewers were not run (e.g. sandbox error before Stage 3).
   const reviewerVerdicts = reviewers ?? {

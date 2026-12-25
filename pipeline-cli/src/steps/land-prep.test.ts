@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ExecResult, Runner } from '../runtime/exec.js';
 import { runLandPrep } from '../cli/pr.js';
 import { flipReady, hookSkipVars, landPrep } from './land-prep.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -59,43 +60,46 @@ describe('landPrep (real git)', () => {
     dirs.length = 0;
   });
 
-  it('rebases a mechanical conflict, lease pushes with the hook running and no skip vars', async () => {
-    const { root, origin, wt, other } = setup();
-    dirs.push(root);
-    // branch: add a CHANGELOG bullet and push
-    writeFileSync(join(wt, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n\n- base\n- mine\n');
-    git(wt, 'commit', '-q', '-am', 'mine');
-    git(wt, 'push', '-q', '-u', 'origin', 'feat/x');
-    // main moves with a conflicting CHANGELOG bullet
-    writeFileSync(
-      join(other, 'CHANGELOG.md'),
-      '# Changelog\n\n## Unreleased\n\n- base\n- theirs\n',
-    );
-    git(other, 'commit', '-q', '-am', 'theirs');
-    git(other, 'push', '-q', 'origin', 'HEAD:main');
-    // pre-push hook records the env and acts as the signer: first push adds a chore commit and fails
-    const hook = join(wt, '.git', 'hooks', 'pre-push');
-    mkdirSync(join(wt, '.git', 'hooks'), { recursive: true });
-    const log = join(root, 'hook.log');
-    writeFileSync(
-      hook,
-      `#!/bin/sh\nenv | grep '^AI_SDLC_SKIP_\\|^AI_SDLC_BYPASS' >> ${log}\necho ran >> ${log}\n` +
-        `if [ ! -f .signed ]; then touch .signed; git add .signed; git commit -q -m 'chore: sign'; exit 1; fi\nexit 0\n`,
-    );
-    chmodSync(hook, 0o755);
-    const res = await landPrep({ worktreePath: wt, branch: 'feat/x', env: {} });
-    expect(res.ok).toBe(true);
-    expect(res.pushed).toBe(true);
-    expect(res.rebased).toBe(true);
-    expect(res.resolvedFiles).toContain('CHANGELOG.md');
-    const hookLog = readFileSync(log, 'utf8');
-    expect(hookLog).not.toMatch(/AI_SDLC_SKIP|AI_SDLC_BYPASS/);
-    expect(hookLog.match(/ran/g)).toHaveLength(2);
-    expect(git(origin, 'rev-parse', 'feat/x')).toBe(git(wt, 'rev-parse', 'HEAD'));
-    const merged = git(origin, 'show', 'feat/x:CHANGELOG.md');
-    expect(merged).toContain('- theirs');
-    expect(merged).toContain('- mine');
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'rebases a mechanical conflict, lease pushes with the hook running and no skip vars',
+    async () => {
+      const { root, origin, wt, other } = setup();
+      dirs.push(root);
+      // branch: add a CHANGELOG bullet and push
+      writeFileSync(join(wt, 'CHANGELOG.md'), '# Changelog\n\n## Unreleased\n\n- base\n- mine\n');
+      git(wt, 'commit', '-q', '-am', 'mine');
+      git(wt, 'push', '-q', '-u', 'origin', 'feat/x');
+      // main moves with a conflicting CHANGELOG bullet
+      writeFileSync(
+        join(other, 'CHANGELOG.md'),
+        '# Changelog\n\n## Unreleased\n\n- base\n- theirs\n',
+      );
+      git(other, 'commit', '-q', '-am', 'theirs');
+      git(other, 'push', '-q', 'origin', 'HEAD:main');
+      // pre-push hook records the env and acts as the signer: first push adds a chore commit and fails
+      const hook = join(wt, '.git', 'hooks', 'pre-push');
+      mkdirSync(join(wt, '.git', 'hooks'), { recursive: true });
+      const log = join(root, 'hook.log');
+      writeFileSync(
+        hook,
+        `#!/bin/sh\nenv | grep '^AI_SDLC_SKIP_\\|^AI_SDLC_BYPASS' >> ${log}\necho ran >> ${log}\n` +
+          `if [ ! -f .signed ]; then touch .signed; git add .signed; git commit -q -m 'chore: sign'; exit 1; fi\nexit 0\n`,
+      );
+      chmodSync(hook, 0o755);
+      const res = await landPrep({ worktreePath: wt, branch: 'feat/x', env: {} });
+      expect(res.ok).toBe(true);
+      expect(res.pushed).toBe(true);
+      expect(res.rebased).toBe(true);
+      expect(res.resolvedFiles).toContain('CHANGELOG.md');
+      const hookLog = readFileSync(log, 'utf8');
+      expect(hookLog).not.toMatch(/AI_SDLC_SKIP|AI_SDLC_BYPASS/);
+      expect(hookLog.match(/ran/g)).toHaveLength(2);
+      expect(git(origin, 'rev-parse', 'feat/x')).toBe(git(wt, 'rev-parse', 'HEAD'));
+      const merged = git(origin, 'show', 'feat/x:CHANGELOG.md');
+      expect(merged).toContain('- theirs');
+      expect(merged).toContain('- mine');
+    },
+  );
 
   it('leaves a branch-added envelope alone: there is no stale-envelope step (RFC-0061)', async () => {
     const { root, wt, other } = setup();
@@ -150,22 +154,25 @@ describe('landPrep (real git)', () => {
     expect(res.reason).toMatch(/lease has no expected value/);
   });
 
-  it('reports a push that the hook rejects without changing anything', async () => {
-    const { root, wt } = setup();
-    dirs.push(root);
-    writeFileSync(join(wt, 'b.txt'), 'mine\n');
-    git(wt, 'add', 'b.txt');
-    git(wt, 'commit', '-q', '-m', 'mine');
-    git(wt, 'push', '-q', '-u', 'origin', 'feat/x');
-    const hook = join(wt, '.git', 'hooks', 'pre-push');
-    mkdirSync(join(wt, '.git', 'hooks'), { recursive: true });
-    writeFileSync(hook, '#!/bin/sh\necho nope >&2\nexit 1\n');
-    chmodSync(hook, 0o755);
-    const res = await landPrep({ worktreePath: wt, branch: 'feat/x', env: {} });
-    expect(res.ok).toBe(false);
-    expect(res.pushed).toBe(false);
-    expect(res.reason).toMatch(/git push failed/);
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'reports a push that the hook rejects without changing anything',
+    async () => {
+      const { root, wt } = setup();
+      dirs.push(root);
+      writeFileSync(join(wt, 'b.txt'), 'mine\n');
+      git(wt, 'add', 'b.txt');
+      git(wt, 'commit', '-q', '-m', 'mine');
+      git(wt, 'push', '-q', '-u', 'origin', 'feat/x');
+      const hook = join(wt, '.git', 'hooks', 'pre-push');
+      mkdirSync(join(wt, '.git', 'hooks'), { recursive: true });
+      writeFileSync(hook, '#!/bin/sh\necho nope >&2\nexit 1\n');
+      chmodSync(hook, 0o755);
+      const res = await landPrep({ worktreePath: wt, branch: 'feat/x', env: {} });
+      expect(res.ok).toBe(false);
+      expect(res.pushed).toBe(false);
+      expect(res.reason).toMatch(/git push failed/);
+    },
+  );
 
   it('exits non-zero on a semantic conflict, naming paths, branch unchanged', async () => {
     const { root, wt, other } = setup();
