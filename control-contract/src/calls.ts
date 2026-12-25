@@ -12,6 +12,12 @@ import { z } from 'zod';
 const count = z.number().int().nonnegative();
 const nonEmpty = z.string().min(1).max(4096);
 
+/** The spans `resources.read` serves a series for. */
+export const RESOURCE_SPANS = ['1h', '24h', '14d'] as const;
+export type ResourceSpan = (typeof RESOURCE_SPANS)[number];
+/** The most points of a resource series. */
+export const MAX_RESOURCE_POINTS = 500;
+
 /** The most characters one `terminal.input` call carries (below the request frame limit). */
 export const MAX_TERMINAL_INPUT = 16 * 1024;
 const terminalCols = z.number().int().min(1).max(500);
@@ -256,6 +262,52 @@ const memoryNote = z.object({
   bytes: count,
 });
 
+// ── Resources (contract 1.12.0) ──────────────────────────────────────────────
+
+/** The newest sample as the sampler records it; fields it names may grow. */
+const resourceSample = z.object({ ts: z.string(), sample: z.looseObject({}) });
+
+/**
+ * One point of a series. Each value is the highest of the samples the point covers, except
+ * `diskFreeGb`, which is the lowest. A field is absent when no sample of the point measured it.
+ */
+const resourcePoint = z.object({
+  ts: z.string(),
+  /** Host CPU, percent. */
+  cpu: z.number().optional(),
+  /** One-minute load average. */
+  load: z.number().optional(),
+  usedMb: z.number().optional(),
+  swapMb: z.number().optional(),
+  procs: z.number().optional(),
+  launchPerSec: z.number().optional(),
+  /** The ai-sdlc groups together (every group except `other`). */
+  sdlcCpu: z.number().optional(),
+  sdlcRssMb: z.number().optional(),
+  sdlcProcs: z.number().optional(),
+  /** The least free space of a project's volume. */
+  diskFreeGb: z.number().optional(),
+});
+
+const limitValue = z.union([z.number(), z.boolean()]).nullable();
+
+const limitRow = z.object({
+  name: z.string(),
+  /** Null when no limit is set or it cannot be computed. */
+  value: limitValue,
+  unit: z.string(),
+  /** Current use; null when `measured` is false. */
+  current: z.number().nullable(),
+  measured: z.boolean(),
+  default: limitValue,
+  source: z.enum(['env', 'file', 'code']),
+  sourceName: z.string(),
+  whenReached: z.string(),
+  detail: z.string().optional(),
+  /** On the effective executor cap: the name of the row that set it. */
+  limitedBy: z.string().optional(),
+});
+
 // ── Drill-down reads (phase 7) ───────────────────────────────────────────────
 
 /** The longest text a drill-down read returns, in bytes. */
@@ -327,6 +379,20 @@ export const calls = {
         }),
       ),
     }),
+  },
+
+  // Resources. `resources.read` is of the machine and needs no project.
+  'resources.read': {
+    request: z.object({ span: z.enum(RESOURCE_SPANS).optional() }),
+    response: z.object({
+      newest: resourceSample.nullable(),
+      span: z.enum(RESOURCE_SPANS),
+      points: z.array(resourcePoint).max(MAX_RESOURCE_POINTS),
+    }),
+  },
+  'resources.limits': {
+    request: z.object({}),
+    response: z.object({ measuredAt: z.string(), rows: z.array(limitRow) }),
   },
 
   // ./hierarchy

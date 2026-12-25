@@ -411,6 +411,14 @@ const cases: { [N in ReadCallName]: Case<N> } = {
       expect(r.tasks.length).toBeLessThanOrEqual(200);
     },
   },
+  'resources.read': {
+    request: { span: '14d' },
+    within: (r) => expect(r.points.length).toBeLessThanOrEqual(500),
+  },
+  'resources.limits': {
+    request: {},
+    within: (r) => expect(r.rows.length).toBeLessThan(50),
+  },
   'memory.list': {
     request: { limit: HUGE },
     within: (r) => {

@@ -48,6 +48,19 @@ export const DISK_LIMITS = {
 
 export type DiskUnit = 'bytes' | 'count' | 'days';
 
+export const DISK_UNITS: Readonly<Record<keyof typeof DISK_LIMITS, DiskUnit>> = {
+  worktreeCount: 'count',
+  worktreeBytes: 'bytes',
+  worktreeAgeDays: 'days',
+  logBytes: 'bytes',
+  sharedLogBytes: 'bytes',
+  boardBackupBytes: 'bytes',
+  pipelineBuildBytes: 'bytes',
+  usageBytes: 'bytes',
+  pluginVersions: 'count',
+  oldProcesses: 'count',
+};
+
 export interface DiskMetric {
   key: keyof typeof DISK_LIMITS;
   scope: 'board' | 'machine';
@@ -258,7 +271,6 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     label: string,
     path: string,
     value: number,
-    unit: DiskUnit,
     detail?: string,
   ): void => {
     metrics.push({
@@ -268,7 +280,7 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
       path,
       value,
       limit: DISK_LIMITS[key],
-      unit,
+      unit: DISK_UNITS[key],
       ...(detail ? { detail } : {}),
     });
   };
@@ -285,17 +297,16 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     'logs',
     opts.boardDir,
     logs.reduce((n, f) => n + measured(join(opts.boardDir, f)), 0),
-    'bytes',
   );
   const backups = join(opts.home, '.ai-sdlc', 'board-backups');
-  add('boardBackupBytes', 'board', 'board backups', backups, measured(backups), 'bytes');
+  add('boardBackupBytes', 'board', 'board backups', backups, measured(backups));
   const builds = join(opts.repoRoot, '.ai-sdlc', 'pipeline-builds');
-  add('pipelineBuildBytes', 'board', 'pipeline builds', builds, measured(builds), 'bytes');
+  add('pipelineBuildBytes', 'board', 'pipeline builds', builds, measured(builds));
   const usage = join(opts.home, '.ai-sdlc', 'usage');
-  add('usageBytes', 'machine', 'usage ledger', usage, measured(usage), 'bytes');
+  add('usageBytes', 'machine', 'usage ledger', usage, measured(usage));
 
   const sharedLogs = resolveLogDir(process.env, opts.home) ?? join(opts.home, '.ai-sdlc', 'logs');
-  add('sharedLogBytes', 'machine', 'shared log folder', sharedLogs, measured(sharedLogs), 'bytes');
+  add('sharedLogBytes', 'machine', 'shared log folder', sharedLogs, measured(sharedLogs));
 
   const installed = installedVersions(opts.home);
   const newest = [...installed].sort(compareVersions).pop();
@@ -315,7 +326,6 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     'plugin cache versions',
     cacheRoot,
     versions.length,
-    'count',
     versions.map((v) => v.version).join(', '),
   );
   const oldProcesses: OldProcess[] = newest
@@ -335,7 +345,6 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     'processes on an older plugin version',
     cacheRoot,
     oldProcesses.length,
-    'count',
   );
 
   const worktrees = join(opts.repoRoot, '.worktrees');
@@ -356,24 +365,16 @@ export function collectDiskReport(opts: DiskReportOptions): DiskReport {
     bytes += s.bytes;
     deps += s.nodeModulesBytes;
   }
-  add('worktreeCount', 'board', 'worktrees', worktrees, entries.length, 'count');
+  add('worktreeCount', 'board', 'worktrees', worktrees, entries.length);
   add(
     'worktreeBytes',
     'board',
     'worktree size without node_modules',
     worktrees,
     bytes,
-    'bytes',
     `node_modules: up to ${formatValue(deps, 'bytes')}, shared with the pnpm store where cloned`,
   );
-  add(
-    'worktreeAgeDays',
-    'board',
-    'oldest worktree age',
-    worktrees,
-    Math.floor(oldest / DAY_MS),
-    'days',
-  );
+  add('worktreeAgeDays', 'board', 'oldest worktree age', worktrees, Math.floor(oldest / DAY_MS));
 
   return {
     measuredAt: now.toISOString(),

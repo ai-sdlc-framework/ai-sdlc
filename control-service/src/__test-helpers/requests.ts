@@ -6,6 +6,8 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
   return {
     meta: {},
     'projects.list': {},
+    'resources.read': { span: '14d' },
+    'resources.limits': {},
     'hierarchy.roster': {},
     'hierarchy.status': {},
     'hierarchy.boardCounts': {},

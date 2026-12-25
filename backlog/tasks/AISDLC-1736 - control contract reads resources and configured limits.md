@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1736
 title: 'feat(control-contract): read resource samples and every configured limit'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:

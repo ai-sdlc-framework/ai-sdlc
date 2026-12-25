@@ -17,26 +17,33 @@ import type { ResourceSnapshot } from './types.js';
 
 export const DEFAULT_EXECUTORS_MAX = 3;
 
-/** The configured ceiling: env, then config file, then the default. */
-export function resolveExecutorsMax(
+/** The configured ceiling and where it was set: env, then config file, then the default. */
+export function resolveExecutorsMaxSource(
   boardDir: string,
   env: Record<string, string | undefined> = {},
-): number {
+): { max: number; source: 'env' | 'file' | 'code' } {
   const fromEnv = Number(env.AI_SDLC_EXECUTORS_MAX);
   if (env.AI_SDLC_EXECUTORS_MAX !== undefined && Number.isInteger(fromEnv) && fromEnv > 0)
-    return fromEnv;
+    return { max: fromEnv, source: 'env' };
   try {
     if (existsSync(configPath(boardDir))) {
       const doc = JSON.parse(readFileSync(configPath(boardDir), 'utf-8')) as {
         executors?: { max?: unknown };
       };
       const m = doc.executors?.max;
-      if (typeof m === 'number' && Number.isInteger(m) && m > 0) return m;
+      if (typeof m === 'number' && Number.isInteger(m) && m > 0) return { max: m, source: 'file' };
     }
   } catch {
     /* malformed config: default */
   }
-  return DEFAULT_EXECUTORS_MAX;
+  return { max: DEFAULT_EXECUTORS_MAX, source: 'code' };
+}
+
+export function resolveExecutorsMax(
+  boardDir: string,
+  env: Record<string, string | undefined> = {},
+): number {
+  return resolveExecutorsMaxSource(boardDir, env).max;
 }
 
 /** Executors the pacer allows: 0 over the line, 1 inside the band, Infinity when clearly behind. */

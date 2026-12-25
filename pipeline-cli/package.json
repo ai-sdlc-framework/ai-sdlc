@@ -13,6 +13,7 @@
     "bin",
     "templates",
     "attestation-core",
+    "shared",
     "!dist/**/*.test.*",
     "!dist/**/*.map",
     "!attestation-core/*.test.mjs"

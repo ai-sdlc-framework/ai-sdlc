@@ -49,6 +49,7 @@
  * @see ./shell-claude-p-spawner.ts (the subscription-billed alternative)
  */
 
+import { DEFAULT_AGENT_TIMEOUT_MS } from '../harness-defaults.js';
 import type { SpawnOpts, SubagentResult, SubagentSpawner, SubagentType } from '../types.js';
 
 /**
@@ -101,8 +102,6 @@ export interface ClaudeCodeSDKSpawnerOptions {
   invoker?: SDKInvoker;
 }
 
-const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
-
 export class ClaudeCodeSDKSpawner implements SubagentSpawner {
   private readonly apiKey: string | undefined;
   private readonly model: string | undefined;
@@ -112,7 +111,7 @@ export class ClaudeCodeSDKSpawner implements SubagentSpawner {
   constructor(options: ClaudeCodeSDKSpawnerOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.ANTHROPIC_API_KEY;
     this.model = options.model;
-    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
     this.invoker = options.invoker ?? defaultSDKInvoker;
   }
 

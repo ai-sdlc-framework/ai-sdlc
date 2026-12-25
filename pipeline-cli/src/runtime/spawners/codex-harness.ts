@@ -34,11 +34,11 @@
  * @module runtime/spawners/codex-harness
  */
 
+import { DEFAULT_AGENT_TIMEOUT_MS } from '../../harness-defaults.js';
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
 import type { SpawnOpts, SubagentResult, SubagentSpawner, SubagentType } from '../../types.js';
 
 /** Default per-spawn timeout. Mirrors `ShellClaudePSpawner` (30 minutes). */
-const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000;
 
 /**
  * Request payload passed to the injected `spawnAgent` callback. The host
@@ -185,7 +185,7 @@ export class CodexHarnessAdapter implements SubagentSpawner {
 
   constructor(options: CodexHarnessAdapterOptions) {
     this.spawnAgent = options.spawnAgent;
-    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
     this.systemPrompts = { ...DEFAULT_SYSTEM_PROMPTS, ...(options.systemPrompts ?? {}) };
   }
 
@@ -386,7 +386,7 @@ export function subprocessCodexSpawnAgent(
     throw new Error(CODEX_BRIDGE_MISSING_MESSAGE);
   }
   const spawnImpl = options.spawn ?? (nodeSpawn as CodexProcessSpawner);
-  const fallbackTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const fallbackTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
 
   return async (request: CodexSpawnAgentRequest): Promise<CodexSpawnAgentResponse> => {
     return new Promise<CodexSpawnAgentResponse>((resolve, reject) => {

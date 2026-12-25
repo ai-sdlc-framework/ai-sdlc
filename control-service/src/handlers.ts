@@ -3,17 +3,19 @@ import type { CallName, TerminalCallName, calls } from '@ai-sdlc/control-contrac
 import { writeHandlers, type WriteContext } from './writes.js';
 
 /**
- * The calls that read or write one project; `projects.list` and `projects.add` are answered by the
- * service itself and the terminal calls by the connection's terminals (`terminal.ts`).
+ * The calls that read or write one project; `projects.list`, `projects.add` and `resources.read`
+ * are answered by the service itself and the terminal calls by the connection's terminals
+ * (`terminal.ts`).
  */
 export type ProjectCallName = Exclude<
   CallName,
-  'projects.list' | 'projects.add' | TerminalCallName
+  'projects.list' | 'projects.add' | 'resources.read' | TerminalCallName
 >;
 import {
   readBoardCounts,
   readBoardItems,
   readHeldPrs,
+  readLimits,
   readPaneTail,
   readTaskEscalation,
   readTaskLogTail,
@@ -92,6 +94,8 @@ const readHandlers: Handlers = {
     project: ctx.projectId,
     operator: ctx.operator,
   }),
+
+  'resources.limits': (_p, ctx) => readLimits(target(ctx), { home: ctx.home, run: ctx.run }),
 
   'hierarchy.roster': (p, ctx) => readRoster(target(ctx), p),
   'hierarchy.status': (p, ctx) => readSessionStatus(target(ctx), p, ctx.run),

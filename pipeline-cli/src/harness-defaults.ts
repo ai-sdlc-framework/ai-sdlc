@@ -12,3 +12,6 @@ export const DEFAULT_HARNESS = 'claude-code' as const;
 
 /** Default executable name for the default harness CLI. */
 export const DEFAULT_HARNESS_BINARY = 'claude' as const;
+
+/** How long one spawned agent run may take before its spawner ends it. */
+export const DEFAULT_AGENT_TIMEOUT_MS = 30 * 60 * 1000;

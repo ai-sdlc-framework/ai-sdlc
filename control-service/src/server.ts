@@ -30,6 +30,7 @@ import {
   ERROR_REASONS,
   type ErrorReason,
   type EventSource,
+  type ResourceSpan,
 } from '@ai-sdlc/control-contract';
 import { StoreReadUnsupportedError } from '@ai-sdlc/pipeline-cli/knowledge';
 import { createFileLog, type FileLog } from '@ai-sdlc/reference/log';
@@ -43,6 +44,7 @@ import { startWatcher, type WatchDirectory, type Watcher } from './watcher.js';
 import { isViewFile } from './view-files.js';
 import { createReadCache, type ReadCache } from './read-cache.js';
 import { createTerminals, type TerminalOptions } from './terminal.js';
+import { readResources } from './resource-history.js';
 import { startSampler, type SamplerOptions, type TimedSample } from './sampler.js';
 
 export interface ControlServiceOptions {
@@ -385,6 +387,12 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       try {
         if (call === 'projects.list') {
           result = { projects: listed() };
+        } else if (call === 'resources.read') {
+          // Of the machine, not of a project: answered from the sampler and its log.
+          result = readResources(
+            (parsed.data as { span?: ResourceSpan }).span ?? '1h',
+            sampler.samples(),
+          );
         } else if (call === 'projects.add') {
           const before = new Set(served.keys());
           result = addProject(parsed.data as { root: string }, {
@@ -439,7 +447,11 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
               // A directory that is not watched reports no change: nothing is kept then.
               const watched =
                 target.watcher?.watching('board') && target.watcher.watching('decisions');
-              result = watched ? target.cache.read(call, parsed.data, load) : load();
+              // A limit also changes with no file change (load, quota), so it is never kept.
+              result =
+                watched && call !== 'resources.limits'
+                  ? target.cache.read(call, parsed.data, load)
+                  : load();
             }
           }
         }

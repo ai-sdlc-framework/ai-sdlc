@@ -42,6 +42,8 @@ export default tseslint.config(
       // without a build step. Mirrors the prior '**/scripts/' ignore that
       // covered this file at its old ai-sdlc-plugin/scripts/ location.
       'pipeline-cli/attestation-core/',
+      // AISDLC-1736: plain-ESM Vitest limits, loaded by vitest.shared.mjs before any build.
+      'pipeline-cli/shared/',
       // Zero-dep fixture for RFC-0043 UCVG live demo (plain JS, not TypeScript)
       'ucvg-demo/',
     ],
