@@ -1858,6 +1858,13 @@ open-PR snapshot, so branches with an open PR cost no `gh` call. A refusal is a 
 is sent once while its text stays the same, and again when it changes or returns after a clean
 upkeep; the last one is kept in the board's loop state (AISDLC-1710).
 
+**Skipping the unchanged check (AISDLC-1738).** The tick runs `check-orchestrator-state.sh` only
+when one of its inputs differs from those of its last clean run (exit 0, no `WARN` or `ERROR`
+line), and at least every 10 minutes. The inputs are `HEAD` (branch and commit), `origin/main`
+(fetched every tick), the index, the output of `git status` (staged, changed and untracked paths),
+the repository config and the script file. The record is `.git/ai-sdlc-upkeep-clean.json`; delete
+it to force the check on the next tick. `/ai-sdlc execute` always runs the check.
+
 Untracked files never refuse the upkeep. The framework's runtime paths (`.claude/memory/`,
 `artifacts/_orchestrator/`, `artifacts/_governance/`, `.ai-sdlc/usage/`, `.ai-sdlc/context/`,
 `.ai-sdlc/_decisions/events/`) are ignored; any other untracked file that is not a task file is

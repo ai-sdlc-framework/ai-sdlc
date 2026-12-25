@@ -741,6 +741,7 @@ export async function runHierarchyCli(
       knownOpenBranches: open,
       worktreeConfig: wtConfig,
       skipSweep,
+      skipUnchanged: true,
       // AISDLC-1645: a sweep that kept worktrees may dispatch one triage run.
       onSwept: (kept) => {
         // AISDLC-1646: hourly disk figures for the watchdog's disk-growth row.
