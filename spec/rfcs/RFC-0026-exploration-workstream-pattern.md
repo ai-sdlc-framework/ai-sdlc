@@ -5,7 +5,7 @@ status: Withdrawn
 lifecycle: Superseded
 author: Dominique Legault
 created: 2026-05-03
-updated: 2026-12-24
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires: [RFC-0011, RFC-0015, RFC-0024]
 requiresDocs: []
@@ -318,27 +318,51 @@ Moot since the RFC was retired (DEC-0642); none of them was answered. Kept as hi
 
 **OQ-1 — Default budget:** What's the right default for `budget.durationDays` when not specified? Recommendation: 1 day — small enough to force explicit re-approval for substantial investments, large enough to do meaningful work.
 
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0583)
+
 **OQ-2 — Crystallization required to close:** Can an exploration close as `Done` WITHOUT producing crystallized issues (i.e., the answer was "this isn't worth pursuing")? Recommendation: yes, but the brief's `successCriteria` must include a "negative result" criterion at the start so the operator can't retroactively claim "we discovered we shouldn't" without having framed it.
+
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0584)
 
 **OQ-3 — Iteration vs Exploration boundary:** When does refining a shipped feature count as iteration (RFC stays in execution-with-parent) vs exploration (genuine unknowns)? Recommendation: iteration when ≥80% of the new ACs are answerable now; exploration when <80%. Soft heuristic; operator decides on edge cases.
 
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0585)
+
 **OQ-4 — Multi-operator exploration:** Can two operators jointly own an exploration? Recommendation: v1 = single owner; multi-owner is a follow-up RFC if demand emerges.
+
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0586)
 
 **OQ-5 — Exploration of explorations:** Can an exploration spawn child explorations (e.g., "this exploration surfaced a sub-question worth exploring")? Recommendation: yes, with `parentExploration: AISDLC-X` field; parent's budget does NOT auto-extend to children.
 
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0587)
+
 **OQ-6 — Prototype-to-production promotion:** Strict §10 says prototypes never go to production directly. But sometimes a "prototype" is actually production-ready. How does the operator promote? Recommendation: explicit `cli-explore promote-prototype <task-id> <subdir>` which (a) requires operator confirmation, (b) creates a NEW execution issue for the production-ization, (c) DOES NOT auto-publish the prototype dir — it's a starting point for the new execution issue.
+
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0588)
 
 **OQ-7 — Captures during exploration: when to triage:** §12 says triage is batched at crystallization. But what if a capture surfaces a `framework-bug` (RFC-0025)? Should that be batched too? Recommendation: framework-bug captures route immediately (don't batch) since they're the framework's problem, not the operator's exploration problem.
 
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0589)
+
 **OQ-8 — Budget unit for AI tokens:** Is `maxAgentTokens` the right unit, or should it be USD-cost (more comparable across providers)? Recommendation: both — track both axes; primary display is whichever the operator's `costGovernance` config prioritizes.
+
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0590)
 
 **OQ-9 — Timestamp granularity for budget consumption:** Wall-clock from `explorationStartedAt` could be unfair if the operator pauses overnight. Should weekends / paused intervals count? Recommendation: only count wall-clock when the exploration is in `Exploring` status (paused intervals don't count); operator self-pauses via `cli-explore pause`.
 
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0591)
+
 **OQ-10 — Findings markdown vs structured:** §10 has `findings.md` as free-form markdown. Should it be structured (sections required: Background, Options Considered, Recommendation, Trade-offs)? Recommendation: provide a template via `cli-explore init` but don't enforce structure — operators ARE the readers, let them shape.
+
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0592)
 
 **OQ-11 — Exploration outputs in version control:** `explorations/` is committed to the repo by default. Some operators may want it gitignored (sensitive research). Recommendation: default to committed (transparency); operator can override per-repo via `.ai-sdlc/exploration-config.yaml`.
 
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0593)
+
 **OQ-12 — Crystallization auto-suggestion threshold:** Should the framework analyze `findings.md` content (e.g., embedding similarity to known DoR-passing issues) to suggest crystallized issues, or rely fully on operator? Recommendation: v1 = operator-driven; auto-suggestion is a follow-up enhancement once we have corpus data.
+
+**Resolution (2026-12-24, operator): withdrawn with this RFC, not answered.** (DEC-0642, DEC-0594)
 
 ## 17. Sign-off
 

@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-04
-updated: 2026-05-04
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires:
   - RFC-0004
@@ -18,6 +18,8 @@ requiresDocs: []
 ---
 
 # RFC-0032: Cost-Governance Seam — Continuous ER Cost Pressure + Burst Spend Mechanism
+
+> **The burst-spend mechanism is dropped (DEC-0605, operator, 2026-12-23).** The sections that describe `BurstSpendRequest`, dual approval and the executive tiebreak (2.3, 2.4, 6 and the parts that refer to them) are kept as history and are not to be built. `ER_cost_effort` is not affected. Provisional until Alexander Kline (Product, RFC author) reviews.
 
 **Document type:** Normative (draft)
 **Status:** Draft v1 — Initial proposal. Resolves the placement-divergence between RFC-0009 §7.4 OQ-12 (HC_cost as HC channel) and the PPA-side position (cost-pressure as Execution-axis property). Adds continuous `ER_cost_effort` modifier alongside the categorical ER6 gate; specifies a burst-spend mechanism with dual-approval and executive-tiebreak escalation.
@@ -254,21 +256,46 @@ The TUI surfaces requests; this RFC defines the underlying event.
 
 Per RFC-0029 Principle 6, the executive layer is "above the triad as context and constraint, not as a fourth pillar within it." But the burst mechanism needs a concrete contact point. **Position**: configurable per deployment (`.ai-sdlc/executive-escalation.yaml` with email + Slack channel + TTL). v1 ships with the configuration surface; identity is operator-specified.
 
+**Resolution (2026-12-23, operator): drop the burst mechanism and its executive contact; the operator is the final word (option a).** (DEC-0605)
+The budget belongs to the person whose subscription runs the work. A product owner who wants more run acts as an operator on their own subscription, so there is no two-party dispute to settle. The pacer override stays the way past a budget hold. The operator did not name an option; the planner mapped the typed reply to option a.
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0605.json`.
+**Provisional:** until Alexander Kline (Product, RFC author) reviews.
+
 ### 10.2 Multi-shard burst contention
 
 If two shards file simultaneous burst requests against a shared platform budget, who wins? **Position**: defer to v2; v1 first-come-first-served at the executive escalation point. Cross-shard arbitration is fundamentally an executive judgment call; the framework records evidence, executive decides.
+
+**Resolution (2026-12-23, operator): closed as moot; no rule until shard budgets exist (option a).** (DEC-0606)
+No extra-budget requests exist, so no rule is needed for competing ones. Holds while agents run on a person's own subscription, whose owner controls its budget (DEC-0605). Revisit if agents run on organization-paid API credits.
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0606.json`.
+**Provisional:** until Alexander Kline (Product, RFC author) reviews.
 
 ### 10.3 Auto-approve thresholds
 
 Should very-high-composite-score requests (e.g., ≥ 0.95) auto-approve without human gate? **Position**: NO. Cost decisions require human judgment regardless of composite score; auto-approve removes the dual-approval governance the mechanism exists to provide.
 
+**Resolution (2026-12-23, operator): never; no score, however high, authorizes spending over budget (option a).** (DEC-0607)
+Holds while agents run on a person's own subscription, whose owner controls its budget (DEC-0605). Revisit if agents run on organization-paid API credits.
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0607.json`.
+**Provisional:** until Alexander Kline (Product, RFC author) reviews.
+
 ### 10.4 Burst-rejection learnings
 
 When the executive layer denies a burst, what feedback flows into PPA? **Position**: rejection rationale flows into CK calibration as evidence that the composite over-weighted the work item; future similar work scores lower. Implementation deferred but the calibration hook is required.
 
+**Resolution (2026-12-23, operator): not built; a cost refusal never changes a value score (option a).** (DEC-0608)
+With no request process there is no refusal to record. Holds while agents run on a person's own subscription, whose owner controls its budget (DEC-0605). Revisit if agents run on organization-paid API credits.
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0608.json`.
+**Provisional:** until Alexander Kline (Product, RFC author) reviews.
+
 ### 10.5 Per-pillar cost-veto
 
 Should any single pillar lead be able to veto a burst on cost grounds (vs the dual-approval requiring affirmative consent)? **Position**: NO; veto without dual-approval reintroduces the unilateral path the dual-approval is designed to prevent.
+
+**Resolution (2026-12-23, operator): closed as moot with the burst mechanism; the operator alone can refuse to go over budget (option a).** (DEC-0609)
+Requests to go over budget do not exist, so there is no veto process. Holds while agents run on a person's own subscription, whose owner controls its budget (DEC-0605). Revisit if agents run on organization-paid API credits.
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0609.json`.
+**Provisional:** until Alexander Kline (Product, RFC author) reviews.
 
 ## 11. Non-goals (re-stated)
 
