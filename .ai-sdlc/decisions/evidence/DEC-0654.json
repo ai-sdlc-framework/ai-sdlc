@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "ref": "dependency-limit-github-actions-macos-runner",
+  "draftSha256": "d36b53ee9d968a35fdb516f0f35d820932ac095d3de7f960b6fb1e99fc2af251",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T05:26:41Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The Pipeline Canary (macOS) job has runs-on: macos-latest",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 271,
+        "quote": "runs-on: macos-latest"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "A run whose macOS job is cancelled for want of a runner ends as failure",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/<id>/attempts/1/jobs",
+        "output": "51728357060 attempt 1: canary cancelled, 0 steps; attempt conclusion failure",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "Of the two quoted job annotations, the first (job not acquired) is a failure and the second (capacity constraints) a notice",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/check-runs/<canary job id>/annotations (the 12 runs of f5)",
+        "output": "failure: The job was not acquired by Runner of type hosted even after multiple attempts\nnotice: Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "All 12 unacquired jobs carry the two quoted message texts",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/check-runs/<canary job id>/annotations (the 12 runs of f5)",
+        "output": "12 of 12 runs: failure \"The job was not acquired...\" and notice \"Due to capacity constraints...\"",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "12 runs since 2026-12-24T05:00Z failed with the macOS job not acquired: 05:27, 06:03, 13:20, 18:06, 19:20, 20:17, 20:38, 21:05, 23:04, 03:42, 04:10, 04:59",
+      "status": "checked",
+      "source": {
+        "command": "gh run list --workflow \"Main Health Monitor\" --limit 300 --json databaseId,conclusion,createdAt,event,status,attempt; gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/<id>/attempts/1/jobs",
+        "output": "51517759986, 51522988184, 51593506318, 51640537776, 51651780585, 51660105493, 51663109354, 51666898422, 51683140478, 51718876391, 51722349683, 51728357060",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Since 05:00Z there were 66 push runs and 1 scheduled run",
+      "status": "checked",
+      "source": {
+        "command": "gh run list --workflow \"Main Health Monitor\" --limit 300 --json databaseId,conclusion,createdAt,event,status,attempt",
+        "output": "67 runs: push 66, schedule 1",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "20:17Z to 04:59Z: 38 runs, 21 cancelled, 6 passed, 11 failed (04:59 counted by attempt 1)",
+      "status": "checked",
+      "source": {
+        "command": "gh run list --workflow \"Main Health Monitor\" --limit 300 --json databaseId,conclusion,createdAt,event,status,attempt",
+        "output": "38 = 21 cancelled + 6 success + 11 failure",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "7 of those 11 are macOS no-runner failures and 4 (22:57, 23:34, 23:40, 00:31) are format failures with the canary successful",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/<id>/attempts/1/jobs; gh run view <id> --log-failed",
+        "output": "51682299842, 51687146585, 51687946093, 51694432810: full-test=success ... format=failure; canary success",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The 23:04 run had both a format failure and the macOS job not acquired",
+      "status": "checked",
+      "source": {
+        "command": "gh run view 51683140478 --log-failed and its jobs",
+        "output": "format=failure; canary cancelled, 0 steps",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "The reconciler routed main: RED at 882a87ff for run 51728357060 to the planner",
+      "status": "checked",
+      "source": {
+        "command": "read .ai-sdlc/dispatch/handoff/notices.json",
+        "output": "ai-sdlc-planner.inflight.items[22].text: reconciler routed a PR to you: main: RED at 882a87ff https://github.com/ai-sdlc-framework/ai-sdlc/actions/runs/51728357060",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "In attempt 1 of run 51728357060 the macOS job was the only job that did not succeed",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/<id>/attempts/1/jobs",
+        "output": "only Pipeline Canary (macOS): cancelled, 0 steps",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "Attempt 2 was requested 2026-12-25 at 05:21Z",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/51728357060",
+        "output": "run_attempt 2, run_started_at 2026-12-25T05:21:09Z",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The prompt rule dependency-limit bans a cap, spacing or degraded mode without an operator decision record",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+        "line": 124,
+        "quote": "never ship a throttle, sleep, spacing, cap or degraded mode against it without an operator decision record"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The cli-context query returns no entries",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs query \"macOS runner capacity main health canary\"",
+        "output": "{\"results\": []}",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The reconciler currently reads only the run conclusion and url",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 1058,
+        "quote": "'conclusion,url',"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The canary result is posted by a step inside the macOS job, so a job with no runner sends none",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 297,
+        "quote": "- name: Notify dispatch webhook"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The repository is public",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc -q .visibility",
+        "output": "public",
+        "ranAt": "2026-12-25T05:26:41Z"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "The canary currently runs on every push to main",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/main-health-monitor.yml",
+        "line": 22,
+        "quote": "branches: [main]"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The monitor workflow exists",
+      "status": "checked",
+      "what": "main-health-monitor.yml",
+      "exists": {
+        "path": ".github/workflows/main-health-monitor.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The reconciler the recommendation changes exists",
+      "status": "checked",
+      "what": "gatherMainHealth/reportMainHealth",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/reconcile.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The canary event handler exists",
+      "status": "checked",
+      "what": "pipeline canary handler",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/canary.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The unacquired jobs come from GitHub-side macOS capacity, not repository configuration",
+      "status": "checked",
+      "restsOn": ["f1", "f4", "f5"],
+      "falsifiedBy": "canary jobs stay unacquired while GitHub reports no macOS constraint and other macos-latest jobs get runners"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Not turning main red for an unacquired job loses little signal because a later run that gets a runner covers the same code",
+      "status": "checked",
+      "restsOn": ["f5", "f7"],
+      "falsifiedBy": "a long stretch with no canary getting a runner during which a macOS-only break lands"
+    }
+  ],
+  "draft": "The `Main Health Monitor` workflow ends as `failure` when its `Pipeline Canary (macOS)` job (`runs-on: macos-latest`) is cancelled because GitHub assigns no runner.\n\n**Messages (job annotations: the first a failure, the second a notice):** \"The job was not acquired by Runner of type hosted even after multiple attempts\" and \"Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.\"\n\n**When and how often:** 12 runs since 2026-12-24T05:00Z failed with the macOS job not acquired, among them 05:27, 06:03, 13:20, 18:06, 19:20, 20:17, 20:38, 21:05, 23:04, 03:42, 04:10 and 04:59. In the same time the workflow had 66 runs started by a push and 1 by its daily schedule. From 20:17Z to 04:59Z there were 38 runs: 21 cancelled, 6 passed, 11 failed; 7 of the 11 are macOS no-runner failures and 4 (22:57, 23:34, 23:40, 00:31) are format failures. The 23:04 run had both a format failure and the macOS job not acquired.\n\n**Effect:** the reconciler reported `main: RED` to the planner for run 51728357060 at 882a87ff0, in which the macOS job was the only job that did not succeed. Attempt 2 of that run was requested on 2026-12-25 at 05:21Z.\n\n**Not decided here:** any change that skips, spaces, caps or softens the macOS job is a degraded mode against a dependency limit and needs the operator (prompt rule dependency-limit).\n\n## Context\n\n`cli-context query \"macOS runner capacity main health canary\"` returned no entries on 2026-12-25.\n\n## Options\n\n- rerun-by-hand: Keep the job as it is; the planner or dispatch reruns a run whose macOS job got no runner.\n- not-red-without-runner: The reconciler reads the jobs of a failed run and does not report main red when the only job that did not succeed is a macOS job that never got a runner; any job that ran and failed still does. GitHub still shows the run as failed, and such a run sends no canary result.\n- run-on-schedule: Run the macOS canary on a schedule (for example hourly) instead of on every push to main.\n- own-runner: Register a self-hosted macOS runner for the canary. It costs a machine and its upkeep, and the repository is public, which makes a self-hosted runner a security risk.\n\nRecommendation: not-red-without-runner. Class c (dependency limit): the operator decides.\n"
+}
