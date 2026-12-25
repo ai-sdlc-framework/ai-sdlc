@@ -26,6 +26,7 @@ import { installWatchdogJob } from './watchdog-job.js';
 import { logNoFeed, webhookUp } from './webhook.js';
 import { resolveWebhookSecret } from './webhook-secret.js';
 import { attachEntry } from './attach.js';
+import { loadoutArgs, loadoutDeps, resolveLoadout, type ResolvedLoadout } from './loadout.js';
 import { findStartedSession, readSessionRegistry, reconcileStartingEntries } from './registry.js';
 import { checkCrossSessionInbound, evaluateResourceGate, readSettingsView } from './preflight.js';
 import { isLegacyLayoutEntry, readRosterChecked, writeRoster } from './roster.js';
@@ -238,20 +239,6 @@ export function hasLaunchEnv(command: string, name: string, role: string): boole
   return has('AI_SDLC_HIERARCHY_SESSION', name) && has('AI_SDLC_HIERARCHY_ROLE', role);
 }
 
-/**
- * AISDLC-1067: an executor loads only the MCP servers named by `--mcp-config`, not the operator's
- * personal connectors (their tool schemas would ride in every call). Set
- * `AI_SDLC_EXECUTOR_MCP_CONFIG=<path to an MCP config json>` to name the servers it keeps (the
- * plugin's own server); unset leaves MCP loading unchanged; `AI_SDLC_EXECUTOR_MCP=all` forces that.
- */
-export function executorMcpArgs(role: string, env: NodeJS.ProcessEnv = process.env): string[] {
-  if (role !== 'executor' || env.AI_SDLC_EXECUTOR_MCP === 'all') return [];
-  const cfg = env.AI_SDLC_EXECUTOR_MCP_CONFIG;
-  // Without a config, --strict-mcp-config would load no server at all (not even the plugin's
-  // task_edit/task_complete), so the flag is only passed together with --mcp-config.
-  return cfg ? ['--strict-mcp-config', '--mcp-config', shellQuote(cfg)] : [];
-}
-
 /** Build the `claude` command line for one session. */
 export function buildClaudeCommand(
   bin: string,
@@ -260,6 +247,8 @@ export function buildClaudeCommand(
   nodeVersion?: string,
   ghLog?: { shimDir: string; logPath: string },
   projectDir?: string,
+  /** Flags of the role's loadout (AISDLC-1740), from `loadoutArgs`. */
+  loadout: readonly string[] = [],
 ): string {
   // Exported ahead of the command so the plugin hook sees them at launch (the agent's
   // own Bash commands cannot change them); the lease-push guard binds an executor by them.
@@ -287,7 +276,7 @@ export function buildClaudeCommand(
     '--permission-mode',
     shellQuote(s.permissionMode),
     ...launchProfileArgs(s.launchProfile),
-    ...executorMcpArgs(s.role),
+    ...loadout,
     shellQuote(s.prompt),
   ].join(' ');
 }
@@ -413,7 +402,18 @@ export async function launchSession(
   } catch (err) {
     warnings.push(`could not install the gh call-log shim: ${(err as Error).message}`);
   }
-  const command = buildClaudeCommand(deps.claudeBin, s, nodeVersion, ghLog, deps.cwd);
+  let loadout: ResolvedLoadout | undefined;
+  let flags: string[];
+  try {
+    loadout = resolveLoadout(loadoutDeps(deps), s.role);
+    flags = loadoutArgs(deps, s.name, loadout);
+  } catch (err) {
+    return {
+      failure: `could not start '${s.name}': ${(err as Error).message}`,
+      countable: false,
+    };
+  }
+  const command = buildClaudeCommand(deps.claudeBin, s, nodeVersion, ghLog, deps.cwd, flags);
   // Impossible by construction; asserted because a bare launch only fails at push time.
   if (!hasLaunchEnv(command, s.name, s.role)) {
     return {
@@ -467,6 +467,7 @@ export async function launchSession(
       model: s.model,
       permissionMode: s.permissionMode,
       ...(s.launchProfile ? { launchProfile: s.launchProfile.name } : {}),
+      ...(loadout ? { loadout: loadout.recorded } : {}),
       startedAt: spawnedAt.toISOString(),
       ...(nodeVersion && /^\d+\.\d+\.\d+$/.test(nodeVersion) ? { nodeVersion } : {}),
       status: registered ? 'running' : 'starting',
@@ -625,6 +626,9 @@ export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): P
 
   const plannerToStart = toStart.find((s) => s.role === 'planner');
   if (plannerToStart) assertPermissionMode(plannerToStart.permissionMode);
+
+  // AISDLC-1740: a bad loadout of any role stops `up` before the first session.
+  for (const role of new Set(toStart.map((s) => s.role))) resolveLoadout(loadoutDeps(deps), role);
 
   if (toStart.length > 0) {
     const foreign = findForeignSessions(

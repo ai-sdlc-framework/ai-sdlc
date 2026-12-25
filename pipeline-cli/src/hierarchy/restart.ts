@@ -33,6 +33,7 @@ import {
 } from './transcript-recall.js';
 import { stopSessionWindow } from './down.js';
 import { listInflight } from './inflight.js';
+import { loadoutDeps, readSessionsSection, resolveLoadout, sameLoadout } from './loadout.js';
 import { schedulerDown, schedulerUp } from './reconcile-scheduler.js';
 import { readSessionRegistry } from './registry.js';
 import { recordHandoffWritten } from './stale-handoff.js';
@@ -45,7 +46,7 @@ import {
 import { readNvmrc } from './node-pin.js';
 import { acquireRestartLock } from './restart-lock.js';
 import { ownershipRefusal, paneInfo, paneStartCommand, windowLive } from './tmux.js';
-import type { HierarchyDeps, Roster, RosterEntry } from './types.js';
+import type { HierarchyDeps, HierarchyRole, Roster, RosterEntry } from './types.js';
 import {
   defaultIsAlive,
   hasLaunchEnv,
@@ -254,6 +255,8 @@ export async function hierarchyRestart(
   const entry = selectExecutor(roster, opts.session, 'restart', true);
   assertModel(entry.model, 'the roster model');
   assertPermissionMode(entry.permissionMode);
+  // AISDLC-1740: a bad loadout is found before anything is stopped.
+  resolveLoadout(loadoutDeps(deps), entry.role);
   if (opts.callerName && opts.callerName === entry.name) {
     throw new Error(
       `refusing to restart '${entry.name}': it is the calling session, and stopping it would kill this command before the new window starts. Ask another session (the planner for dispatch, dispatch for the planner) to run cli-hierarchy restart ${entry.name}`,
@@ -607,6 +610,65 @@ export async function hierarchyRestartAll(
         continue;
       }
       out.failed.push({ name: entry.name, error: message });
+    }
+  }
+  return out;
+}
+
+/** Sessions of `role` started with a loadout other than the configured one. */
+export function staleLoadoutSessions(deps: HierarchyDeps, role: HierarchyRole): RosterEntry[] {
+  const wanted = readSessionsSection(deps.boardDir)[role];
+  return readRosterChecked(deps.boardDir).roster.sessions.filter(
+    (e) => e.role === role && !sameLoadout(e.loadout, wanted),
+  );
+}
+
+/**
+ * `loadout set --apply` (AISDLC-1740): restart every session of `role` that runs an old loadout,
+ * idle ones first. A busy one (a turn running, or a claimed task) is waited for, up to `waitSec`;
+ * it is never interrupted and never forced. The restart rules of `restart` apply to each.
+ */
+export async function hierarchyApplyLoadout(
+  role: HierarchyRole,
+  opts: { waitSec?: number; callerName?: string },
+  deps: HierarchyDeps,
+): Promise<RestartAllResult> {
+  const out: RestartAllResult = { restarted: [], deferred: [], failed: [], skipped: [] };
+  const busy = (e: RosterEntry): boolean =>
+    isBusy(deps, e) || holdsInflight(deps.boardDir, e.name) !== undefined;
+  const stale = staleLoadoutSessions(deps, role).filter((e) => {
+    if (opts.callerName !== e.name) return true;
+    out.skipped.push(`${e.name}: it is the calling session; restart it from another session`);
+    return false;
+  });
+  const idle = stale.filter((e) => !busy(e));
+  const waitSec = opts.waitSec ?? DEFAULT_AFTER_TASK_WAIT_SEC;
+  for (const entry of [...idle, ...stale.filter((e) => !idle.includes(e))]) {
+    try {
+      const deferred = busy(entry);
+      if (deferred) {
+        deps.log(`'${entry.name}' is busy; restarting it at its task boundary`);
+        for (let i = 0; busy(entry); i++) {
+          if (i >= Math.ceil((waitSec * 1000) / AFTER_TASK_POLL_MS)) {
+            throw new Error(
+              `'${entry.name}' was still busy after ${waitSec} s; nothing was stopped. Run again with --apply and a larger --wait`,
+            );
+          }
+          await deps.sleep(AFTER_TASK_POLL_MS);
+        }
+      }
+      if (!readRosterChecked(deps.boardDir).roster.sessions.some((e) => e.name === entry.name)) {
+        out.skipped.push(`${entry.name}: it ended while waiting`);
+        continue;
+      }
+      out.restarted.push(
+        await hierarchyRestart({ session: entry.name, afterTask: true, waitSec }, deps),
+      );
+      if (deferred) out.deferred.push(entry.name);
+    } catch (err) {
+      const message = (err as Error).message;
+      if (message.startsWith('refusing to restart')) out.skipped.push(`${entry.name}: ${message}`);
+      else out.failed.push({ name: entry.name, error: message });
     }
   }
   return out;

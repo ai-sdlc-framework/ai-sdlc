@@ -13,6 +13,13 @@ export type HierarchyRole = 'planner' | 'operator-dispatch' | 'executor';
 /** Lifecycle of a roster entry. */
 export type RosterStatus = 'starting' | 'running';
 
+/** Names one role's sessions load (AISDLC-1740). An absent setting keeps the harness default. */
+export interface RoleLoadout {
+  mcpServers?: string[];
+  plugins?: Record<string, boolean>;
+  connectors?: boolean;
+}
+
 /** One started session. Matches the roster schema's `session` definition. */
 export interface RosterEntry {
   role: HierarchyRole;
@@ -33,6 +40,8 @@ export interface RosterEntry {
   permissionMode: string;
   /** Name of the launch profile the session started with (AISDLC-1151); absent when none. */
   launchProfile?: string;
+  /** The loadout the session started with (AISDLC-1740); absent when it was the default. */
+  loadout?: RoleLoadout;
   startedAt: string;
   /** Full Node version `up` activated for the session (AISDLC-906); absent when not pinned. */
   nodeVersion?: string;

@@ -193,6 +193,7 @@ Commands:
   down       Stop sessions and return their inflight manifests to the queue
   clear      Empty an executor's context between tasks and restart its loop
   model-unavailable  Mark a model unusable until a time so the planner steps down (model-unavailable <model> --until <ISO> [--reason <t>] | <model> --clear)
+  loadout    Show or change the MCP servers, plugins and connectors each role loads: loadout [set <role>]
   restart    Stop and start one session or all of them, updating the roster (restart <name>|--all)
   scheduled-restart  The OS job that runs restart --all on a schedule: scheduled-restart install|remove|show
   register   Re-record an executor whose process was restarted by hand (register <executor>)
@@ -334,6 +335,13 @@ Options for pr-hold:
   --reason <text>          Why the PR is held (required unless --clear)
   --until <date>           ISO date or date-time the hold is expected to end; stored in the landing record, read by the watchdog; never lifts the label
   --clear                  Remove the label (and the date) so the pipeline may arm and merge the PR again
+
+Options for loadout:
+  set <role>               Change planner, dispatch or executor; refused from an executor session
+  --mcp <name>=on|off      Load an MCP server or not (repeatable); naming servers drops account connectors
+  --plugin <name>=on|off   Load a plugin or not (repeatable); ai-sdlc cannot be switched off
+  --connectors on|off      Load claude.ai account connectors or not
+  --apply                  Restart the role's sessions on the old set: idle now, busy at their task boundary
 
 Options for scale:
   --max <n>                Ceiling on spawned executors; refused above executors.max (env AI_SDLC_EXECUTORS_MAX or <board>/config.json)
@@ -1489,6 +1497,16 @@ export async function runHierarchyCli(
         });
         deps.log(JSON.stringify(result));
         return 0;
+      }
+      case 'loadout': {
+        const { createSystemIdentity, resolveCaller } =
+          await import('../hierarchy/caller-identity.js');
+        const { runLoadoutCommand } = await import('./hierarchy-loadout.js');
+
+        const who = resolveCaller(
+          extras.identity ?? createSystemIdentity(deps.boardDir, extras.processLookup),
+        );
+        return await runLoadoutCommand(argv.slice(1), deps, who);
       }
       case 'hold':
       case 'resume': {
