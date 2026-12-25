@@ -15,7 +15,7 @@
  * @module decisions/projection
  */
 
-import { readDecisionEvents, type ReadEventsOpts } from './event-log.js';
+import { readDecisionEvents, type ReadEventsOpts, type SkippedEventFile } from './event-log.js';
 import { supersedeRefusal } from './answer-authority.js';
 import { msRemainingUntil } from './timebox.js';
 import {
@@ -380,9 +380,10 @@ export function isUnattributedFallbackAnswer(decision: Decision): boolean {
 export function projectAll(opts: ReadEventsOpts = {}): {
   decisions: Map<string, Decision>;
   skipped: number;
+  skippedFiles: SkippedEventFile[];
 } {
-  const { events, skipped } = readDecisionEvents(opts);
-  return { decisions: foldDecisionEvents(events), skipped };
+  const { events, skipped, skippedFiles } = readDecisionEvents(opts);
+  return { decisions: foldDecisionEvents(events), skipped, skippedFiles };
 }
 
 /** Fold events, from any source, into a map of `decisionId → Decision`. */
@@ -421,11 +422,12 @@ export function projectDecision(decisionId: string, opts: ReadEventsOpts = {}): 
 export function listDecisions(opts: ReadEventsOpts = {}): {
   decisions: Decision[];
   skipped: number;
+  skippedFiles: SkippedEventFile[];
 } {
-  const { decisions, skipped } = projectAll(opts);
+  const { decisions, skipped, skippedFiles } = projectAll(opts);
   const list = Array.from(decisions.values());
   list.sort((a, b) => a.metadata.created.localeCompare(b.metadata.created));
-  return { decisions: list, skipped };
+  return { decisions: list, skipped, skippedFiles };
 }
 
 // ── Timebox-aware sort + filter (RFC-0035 AISDLC-447) ────────────────────────

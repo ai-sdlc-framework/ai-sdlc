@@ -326,17 +326,57 @@ export interface ReadEventsResult {
   events: DecisionEvent[];
   /** Count of lines skipped because they were malformed or invalid. */
   skipped: number;
+  /** The per-event files among them (AISDLC-1726); bad legacy log lines are only counted. */
+  skippedFiles: SkippedEventFile[];
+}
+
+export interface SkippedEventFile {
+  /** File name inside the `events/` folder. */
+  file: string;
+  reason: string;
+}
+
+/** `events/<name> (reason)`, for operator-facing output. */
+export function formatSkippedFile({ file, reason }: SkippedEventFile): string {
+  return `.ai-sdlc/_decisions/events/${file} (${reason})`;
+}
+
+/** The skipped event files whose file name carries `decisionId`. */
+export function skippedFilesNaming(
+  decisionId: string,
+  opts: ReadEventsOpts = {},
+): SkippedEventFile[] {
+  return readDecisionEvents(opts).skippedFiles.filter((f) => f.file.includes(`__${decisionId}__`));
+}
+
+/** Error-message suffix naming the skipped files of `decisionId`; empty when there are none. */
+export function skippedFilesNote(decisionId: string, opts: ReadEventsOpts = {}): string {
+  const found = skippedFilesNaming(decisionId, opts);
+  return found.length ? `; skipped: ${found.map(formatSkippedFile).join(', ')}` : '';
+}
+
+/** Why a per-event file that parsed as a valid event has an untrusted name. */
+function fileNameProblem(name: string, event: DecisionEvent): string {
+  const named = name.match(/__(DEC-\d+)__/)?.[1];
+  return named !== undefined && named !== event.decisionId
+    ? `file name says ${named}, body says ${event.decisionId}`
+    : 'file name does not match its content';
 }
 
 /**
  * Read every event from the log in append order. Malformed lines are
  * silently skipped (counted in `skipped`). A missing file returns
- * `{ events: [], skipped: 0 }`.
+ * `{ events: [], skipped: 0, skippedFiles: [] }`.
  */
 export function readDecisionEvents(opts: ReadEventsOpts = {}): ReadEventsResult {
   const events: DecisionEvent[] = [];
   const seen = new Set<string>();
   let skipped = 0;
+  const skippedFiles: SkippedEventFile[] = [];
+  const skipFile = (file: string, reason: string): void => {
+    skipped += 1;
+    skippedFiles.push({ file, reason });
+  };
 
   const ingest = (line: string): void => {
     if (!line.trim()) return;
@@ -386,20 +426,22 @@ export function readDecisionEvents(opts: ReadEventsOpts = {}): ReadEventsResult 
         // A file not named exactly for its content was renamed or forged: its name drives
         // ordering, so it is not trusted.
         const parsed = JSON.parse(text) as unknown;
-        if (
-          validateDecisionEvent(parsed) !== null ||
-          !isCanonicalEventFileName(name, parsed as DecisionEvent, text)
-        ) {
-          skipped += 1;
+        const invalid = validateDecisionEvent(parsed);
+        if (invalid !== null) {
+          skipFile(name, `invalid event: ${invalid}`);
+          continue;
+        }
+        if (!isCanonicalEventFileName(name, parsed as DecisionEvent, text)) {
+          skipFile(name, fileNameProblem(name, parsed as DecisionEvent));
           continue;
         }
         ingest(text);
-      } catch {
-        skipped += 1;
+      } catch (e) {
+        skipFile(name, e instanceof SyntaxError ? 'not valid JSON' : 'unreadable file');
       }
     }
   }
-  return { events, skipped };
+  return { events, skipped, skippedFiles };
 }
 
 /**
