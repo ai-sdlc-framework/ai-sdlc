@@ -1,0 +1,306 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0658",
+  "draftSha256": "2ecfabf0421ba9fb4a08c52e46a49f6a438dc4ab6a53a4f69e4b143a1b1e76e2",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T15:02:06Z",
+  "entries": [
+    {
+      "id": "record",
+      "kind": "fact",
+      "claim": "DEC-0658 is an open late-pr alarm for PR #4062: age 4.3h, target 4.07h; options mitigate and dismiss",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0658",
+        "output": "lifecycle: open; scope: kpi-alarm:late-pr; PR #4062 opened 2026-12-25T10:38:46Z; age 4.3h, time-to-land target 4.07h; options mitigate, dismiss",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "The owner named on the record is operator-dispatch",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0658",
+        "output": "owner operator-dispatch;",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "blocked0",
+      "kind": "fact",
+      "claim": "The alarm record shows 0h in DIRTY, BEHIND, CI and REVIEW",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0658",
+        "output": "Time in each blocked state: DIRTY 0h, BEHIND 0h, CI 0h, REVIEW 0h.",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "target",
+      "kind": "fact",
+      "claim": "The time-to-land target is 4.07 h",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 9,
+        "quote": "target: 4.07"
+      }
+    },
+    {
+      "id": "rule",
+      "kind": "fact",
+      "claim": "late-pr is raised for an open task PR older than the time-to-land target",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 127,
+        "quote": "| `late-pr` | an open task PR is older than"
+      }
+    },
+    {
+      "id": "mitigate",
+      "kind": "fact",
+      "claim": "mitigate means the owner records a cause and a mitigation",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 469,
+        "quote": "{ id: 'mitigate', description: 'The owner records a cause and a mitigation' },"
+      }
+    },
+    {
+      "id": "dismiss",
+      "kind": "fact",
+      "claim": "dismiss means the condition is expected or already resolved",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 470,
+        "quote": "{ id: 'dismiss', description: 'The condition is expected or already resolved' },"
+      }
+    },
+    {
+      "id": "once",
+      "kind": "fact",
+      "claim": "Each alarm key fires once, so it does not fire again for this PR",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 123,
+        "quote": "Each fires once (keys in"
+      }
+    },
+    {
+      "id": "pr",
+      "kind": "fact",
+      "claim": "PR #4062 (AISDLC-1740) was created 10:38Z on 2026-12-25 and is an open draft at head 04e7f3c58",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4062 --json createdAt,state,isDraft,headRefOid,mergeStateStatus",
+        "output": "createdAt 2026-12-25T10:38:46Z; state OPEN; isDraft true; head 04e7f3c5810e; mergeStateStatus CLEAN",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "failure",
+      "kind": "fact",
+      "claim": "The AISDLC-1740 failure record (completed 11:20:10Z) says all reviews approved and the final push failed twice in the pre-push gate on the retrieval.test.ts latency assertion (288ms > 200ms), also failing alone at load 77, with no knowledge/ files changed; it names no other reason",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/landing/4062/history/AISDLC-1740.verdict.json.2026-12-25T13-12-53-210Z",
+        "output": "completedAt 2026-12-25T11:20:10.517Z; cause push-failed; \"Reviews all approved (minor findings only), but the final push failed twice in the pre-push gate: retrieval.test.ts latency assertion (288ms > 200ms), also failing alone at load average 77; no knowledge/ files changed, tracked by AISDLC-1755.\"",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "prfiles",
+      "kind": "fact",
+      "claim": "PR #4062 changes no file under pipeline-cli/src/knowledge/",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4062 --json files",
+        "output": "14 files: docs/operations/cli-hierarchy.md, pipeline-cli/src/cli/*, pipeline-cli/src/hierarchy/*, reference/src/core/generated-schemas.ts, spec/schemas/hierarchy-roster.v1.schema.json; none under knowledge/",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "dec0657",
+      "kind": "fact",
+      "claim": "DEC-0657 recorded the same wall-clock latency test as the cause for PR #4060",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/_decisions/events/2026-12-25T14-02-16.796Z__DEC-0657__operator-answered__5611ce4c9527.json",
+        "output": "chosenOptionId mitigate; \"Cause: the wall-clock query latency test failed on a loaded machine in code the task does not touch, then the wait for its fix and for a lower load.\"",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "dec0656",
+      "kind": "fact",
+      "claim": "DEC-0656 chose to move the test to processor time",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0656",
+        "output": "answer: cpu-time; \"If processor time stays under the limit there, the test asserts on process.cpuUsage() around each query and keeps the 60 queries, the 95th percentile and the 200 ms limit.\"",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "merged",
+      "kind": "fact",
+      "claim": "PR #4068 (AISDLC-1755), which changes retrieval.test.ts, merged at 13:12Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4068 --json state,mergedAt,mergeCommit,files",
+        "output": "MERGED 2026-12-25T13:12:19Z, 798e39c747eced882937cff71403a1c2134fbf7b; files include pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "t1755",
+      "kind": "fact",
+      "claim": "AISDLC-1755 is completed on main",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1755"
+      }
+    },
+    {
+      "id": "testnow",
+      "kind": "fact",
+      "claim": "On main the test times processor use with process.cpuUsage and keeps the 200 ms p95 limit",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 494,
+        "quote": "const start = process.cpuUsage();"
+      }
+    },
+    {
+      "id": "nowait",
+      "kind": "fact",
+      "claim": "The test on main no longer counts waiting for a processor",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 489,
+        "quote": "// Processor time, not wall-clock time: on a loaded machine the wall clock also counts"
+      }
+    },
+    {
+      "id": "testpath",
+      "kind": "dependency",
+      "claim": "The failing test file is tracked",
+      "status": "checked",
+      "what": "the latency test named by the failure record",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts"
+      }
+    },
+    {
+      "id": "reentered",
+      "kind": "fact",
+      "claim": "AISDLC-1740 was re-entered at 13:12:53Z, after the merge",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/landing/4062/reentered.json; cat .ai-sdlc/dispatch/inflight/AISDLC-1740.dispatch.json",
+        "output": "action executor, at 2026-12-25T13:12:53.204Z; resumedAt 2026-12-25T13:12:53.207Z, priorOutcome failed",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "claimed",
+      "kind": "fact",
+      "claim": "An executor claimed AISDLC-1740 at 14:32Z",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/inflight/AISDLC-1740.state.json",
+        "output": "workerId ai-sdlc-executor-aisdlc-1740; startedAt 2026-12-25T14:32:04.673Z",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "waits",
+      "kind": "fact",
+      "claim": "Between the re-entry and the claim AISDLC-1740 was held for file overlap with inflight AISDLC-1738 and then waited for machine load to drop",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I .ai-sdlc/artifacts/_evidence/DEC-0658/scan.py (planner and dispatch session transcripts)",
+        "output": "13:29:49Z board: \"AISDLC-1740 (overlaps inflight AISDLC-1738 on docs/operations/cli-hierarchy.md\"; 14:22:39Z \"AISDLC-1738 ... has finished ... That releases the files ... including AISDLC-1740's\"; 14:29:50Z \"AISDLC-1740: queued, and can start when the load drops.\"",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "escalated",
+      "kind": "fact",
+      "claim": "When this push failed the dispatch playbook escalated it and the PR was routed to the planner",
+      "status": "checked",
+      "source": {
+        "command": "grep OperatorPlaybookAction.*AISDLC-1740 artifacts/_orchestrator/events-2026-12-25.jsonl; cat .ai-sdlc/dispatch/landing/4062.json",
+        "output": "11:21:10.257Z OperatorPlaybookAction escalate, \"unrecognised failure shape 'push-failed'\"; landing history 11:21:08Z action route-to-planner, back to none 13:13:22Z",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "escrule",
+      "kind": "fact",
+      "claim": "A failure the dispatch session cannot unblock is escalated by the playbook",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/playbook.ts",
+        "line": 292,
+        "quote": "`${taskId} failed (${label}) and the dispatch session cannot unblock it: ${reason}`"
+      }
+    },
+    {
+      "id": "conflict",
+      "kind": "fact",
+      "claim": "PR #4070 (AISDLC-1738), merged 14:38:45Z, changed two of the files PR #4062 changes: docs/operations/cli-hierarchy.md and pipeline-cli/src/cli/hierarchy.ts",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4070 --json state,mergedAt,files; gh pr view 4062 --json files,mergeStateStatus",
+        "output": "4070 MERGED 2026-12-25T14:38:45Z; files common to both: docs/operations/cli-hierarchy.md, pipeline-cli/src/cli/hierarchy.ts (two); 4062 mergeStateStatus CLEAN",
+        "ranAt": "2026-12-25T15:02:06Z"
+      }
+    },
+    {
+      "id": "heldrule",
+      "kind": "fact",
+      "claim": "The held-PR list holds only PRs whose landing record is route-to-planner, held, or has an authority hold",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 455,
+        "quote": "(r.action === 'route-to-planner' || r.action === 'held' || r.authorityHold),"
+      }
+    },
+    {
+      "id": "alarmstays",
+      "kind": "assumption",
+      "claim": "The alarm is how a stuck PR gets noticed, and deleting it is not proposed",
+      "status": "checked",
+      "restsOn": ["rule", "once"],
+      "falsifiedBy": "a stuck PR that is reliably surfaced earlier by another signal"
+    },
+    {
+      "id": "pushable",
+      "kind": "assumption",
+      "claim": "AISDLC-1740 can be pushed once it is rebased onto main with the changed test",
+      "status": "checked",
+      "restsOn": ["merged", "testnow"],
+      "falsifiedBy": "another failed push of AISDLC-1740 on the latency test in retrieval.test.ts"
+    },
+    {
+      "id": "nodomain",
+      "kind": "assumption",
+      "claim": "No outside authority owns this area (the only CODEOWNERS entry is the operator)",
+      "status": "checked",
+      "restsOn": ["owner"],
+      "falsifiedBy": "a CODEOWNERS or policy entry naming another owner for KPI alarms"
+    }
+  ],
+  "draft": "DEC-0658: PR #4062 (task AISDLC-1740) has been open longer than the time-to-land target of 4.07 hours. What do we record for this alarm?\n\n1. Requirement. The dispatch loop raises a `late-pr` alarm when an open task PR is older than the time-to-land target (docs/operations/kpi.md). Its owner records a cause and a mitigation, or that the condition is expected or resolved. The alarm stands: it is how a stuck PR gets noticed. Deleting it is not proposed.\n\n2. Problem. PR #4062 was opened on 2026-12-25 at 10:38Z and is still an open draft. The choice is what goes on record: a cause with its mitigation, or a dismissal.\n\n3. Evidence. The failure record of AISDLC-1740, completed at 11:20Z, says all reviews approved and the final push failed twice in the pre-push gate, on the query latency test in pipeline-cli/src/knowledge/retrieval/retrieval.test.ts (288 ms, limit 200 ms), with no files under knowledge/ changed. This is the cause recorded for PR #4060 in DEC-0657. PR #4068 (AISDLC-1755), which made the change chosen in DEC-0656, moved that test to processor time and merged at 13:12Z. AISDLC-1740 was re-entered after that merge and an executor claimed it at 14:32Z. The alarm record shows 0 hours in each of the states DIRTY, BEHIND, CI and REVIEW, so it does not show this cause.\n\n4. Options.\n- mitigate: record the cause (the wall-clock latency test, then the wait for its fix, then a file-overlap hold behind AISDLC-1738 and a wait for the machine load to drop) and the mitigation (DEC-0656, PR #4068, the re-entry of AISDLC-1740).\n- dismiss: record that the condition is expected or already resolved.\nBoth would be wrong if the PR were late for a reason of its own; its failure record names none.\n\n5. Recommendation: mitigate. The strongest case against it is that the PR has not landed, so the mitigation is not proven for it. It survives because the test on main no longer counts time spent waiting for a processor, and because a new failure that the dispatch session cannot unblock is escalated to the planner. Silent failure: the PR stays open and nobody looks because the alarm is answered. It does not fire again for this PR, and the held-PR list shows it only while it is routed to the planner, held, or under an authority hold.\nAssumption: AISDLC-1740 can be pushed once it is rebased onto main with the changed test. It rests on the merge of PR #4068 and is falsified by another failed push on that test. A conflict with PR #4070, which changed two of the same files, would be a separate cause.\n\n6. Domain review. The owner named on the record is the dispatch session. No outside authority owns this area.\n"
+}
