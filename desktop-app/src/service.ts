@@ -14,6 +14,8 @@ import { readProjectNotices } from './home/notices.js';
 import { openTransport, type SocketFactory } from './ws-transport.js';
 
 export const INSTALL_HINT = 'cli-hierarchy service install';
+/** What a call fails with while there is no connection. */
+export const NOT_CONNECTED = 'Not connected to the service.';
 
 export interface Counts {
   /** Decisions waiting for a person. */
@@ -282,7 +284,7 @@ export function createServiceStore(deps: ServiceDeps) {
         params: CallRequest<N>,
         project: string,
       ): Promise<CallResponse<N>> {
-        if (client === null) return Promise.reject(new Error('Not connected to the service.'));
+        if (client === null) return Promise.reject(new Error(NOT_CONNECTED));
         const ms = (writeCallNames as readonly string[]).includes(name)
           ? WRITE_CALL_TIMEOUT_MS
           : CALL_TIMEOUT_MS;
@@ -303,7 +305,7 @@ export function createServiceStore(deps: ServiceDeps) {
      */
     async addProject(root: string): Promise<CallResponse<'projects.add'>> {
       const c = client;
-      if (c === null) throw new Error('Not connected to the service.');
+      if (c === null) throw new Error(NOT_CONNECTED);
       const r = await withTimeout(
         c.call('projects.add', { root }),
         WRITE_CALL_TIMEOUT_MS,

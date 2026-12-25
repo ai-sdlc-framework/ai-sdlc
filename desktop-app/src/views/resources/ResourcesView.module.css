@@ -1,0 +1,91 @@
+.view {
+  min-width: 0;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.over,
+.hold {
+  color: var(--status-held-fg);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* A row name is a header cell that reads as text, not as a column caption. */
+table th.name,
+table th.child {
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+
+table th.child {
+  padding-inline-start: var(--space-7);
+}
+
+table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-pane-min)), 1fr));
+  gap: var(--space-4);
+}
+
+.chart {
+  min-width: 0;
+}
+
+.plot {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-7) * 2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.line {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: var(--focus-ring-width);
+  vector-effect: non-scaling-stroke;
+}
+
+.limit {
+  stroke: var(--color-danger);
+  stroke-width: var(--focus-ring-width);
+  stroke-dasharray: var(--space-2) var(--space-1);
+  vector-effect: non-scaling-stroke;
+}
+
+.gap {
+  fill: var(--color-surface-hover);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  margin-block: var(--space-1) 0;
+}

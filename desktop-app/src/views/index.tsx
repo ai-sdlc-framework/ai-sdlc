@@ -4,6 +4,7 @@ import { SessionsView, SettingsView, WorktreesView } from './ControlViews.js';
 import { IssuesView } from './IssuesView.js';
 import { KnowledgeView } from './KnowledgeView.js';
 import { MemoriesView } from './MemoriesView.js';
+import { ResourcesView } from './resources/ResourcesView.js';
 import { RfcsView } from './RfcsView.js';
 import type { ViewProps } from './use-view.js';
 
@@ -26,6 +27,8 @@ export function ProjectView({ entry, ...props }: ViewProps & { entry: MenuEntry 
       return <WorktreesView {...props} />;
     case 'Settings':
       return <SettingsView {...props} />;
+    case 'Resources':
+      return <ResourcesView {...props} />;
     default:
       return <p>This view is not built yet.</p>;
   }

@@ -87,6 +87,10 @@ describe('every view uses the design system (no browser-default look)', () => {
       expect(el.querySelectorAll('[data-kind="add"]').length).toBeGreaterThan(0);
     },
     Settings: async () => undefined,
+    Resources: async (el) => {
+      await click(el.querySelector('tbody [aria-expanded="false"]'));
+      expect(el.textContent).toContain('Task AISDLC-1737');
+    },
   };
   const loaded: Record<MenuEntry, string> = {
     Decisions: 'Who decides a dependency limit',
@@ -97,6 +101,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     Sessions: 'ai-sdlc-executor-1',
     Worktrees: 'aisdlc-1600',
     Settings: 'allowMerge',
+    Resources: 'executor cap',
   };
 
   for (const entry of MENU_ENTRIES) {

@@ -67,7 +67,89 @@ export const sampleTaskDetail = {
   ],
 };
 
+/** A short history with a stop of the sampler in the middle. */
+const resourcePoints = () => {
+  const to = now().getTime();
+  return [1800, 1790, 1780, 1770, 30, 20, 10].map((secondsAgo, i) => ({
+    ts: new Date(to - secondsAgo * 1000).toISOString(),
+    cpu: 20 + i * 5,
+    load: 4 + i,
+    usedMb: 30_000 + i * 500,
+    swapMb: 1024,
+    procs: 700 + i,
+    launchPerSec: 12,
+    diskFreeGb: 210,
+  }));
+};
+
+const limit = (
+  name: string,
+  value: number,
+  unit: string,
+  current: number | null,
+  more: Record<string, unknown> = {},
+) => ({
+  name,
+  value,
+  unit,
+  current,
+  measured: current !== null,
+  default: value,
+  source: 'code',
+  sourceName: 'hierarchy/executor-cap',
+  whenReached: 'no new executor is started',
+  ...more,
+});
+
 const handlers: Record<string, (params: Record<string, unknown>, project: string) => unknown> = {
+  'projects.list': () => ({
+    projects: [{ id: 'ai-sdlc', root: '/work/ai-sdlc', available: true }],
+  }),
+  'resources.read': (params) => ({
+    newest: {
+      ts: now().toISOString(),
+      sample: {
+        host: {
+          load: [13.2, 9.8, 7.1],
+          cores: 12,
+          cpu: 64.5,
+          memMb: 65_536,
+          availMb: 22_000,
+          swapMb: 1024,
+          procs: 706,
+          upSec: 86_400,
+        },
+        launch: { perSec: 12.4 },
+        total: [64.5, 38_000, 706],
+        projects: [
+          [
+            'ai-sdlc',
+            210.4,
+            [
+              ['planner', 3.1, 1200, 12],
+              ['executor:AISDLC-1737', 41.2, 6400, 58],
+              ['watchdog', 0.2, 80, 1],
+            ],
+          ],
+        ],
+        shared: [
+          ['service', 0.8, 220, 2],
+          ['other', 19.2, 30_100, 633],
+        ],
+      },
+    },
+    span: params.span ?? '1h',
+    points: resourcePoints(),
+  }),
+  'hierarchy.boardCounts': () => ({ queued: 3, inflight: 2, done: 0, failed: 0 }),
+  'resources.limits': () => ({
+    measuredAt: now().toISOString(),
+    rows: [
+      limit('executor cap', 0, 'executors', 2, { limitedBy: 'load headroom' }),
+      limit('load against cores', 12, 'load', 13.2),
+      limit('available memory floor', 4 * 1024 ** 3, 'bytes', 22_000 * 1024 ** 2),
+    ],
+  }),
   meta: () => ({
     serviceVersion: '0.1.0',
     contractVersion: '1.2.0',

@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import {
+  fmtAge,
+  fmtCurrent,
+  fmtValue,
+  groupName,
+  holdSentences,
+  parseSample,
+  series,
+  sortRows,
+  usageRows,
+  type LimitRow,
+} from './model.js';
+
+const row = (name: string, value: number, current: number | null, more = {}): LimitRow => ({
+  name,
+  value,
+  unit: '',
+  current,
+  measured: current !== null,
+  default: null,
+  source: 'code',
+  sourceName: 'x',
+  whenReached: 'x',
+  ...more,
+});
+const cap = (value: number, current: number, limitedBy: string) =>
+  row('executor cap', value, current, { limitedBy });
+
+describe('holdSentences', () => {
+  const one = (rows: LimitRow[], queued: number) =>
+    holdSentences([{ project: 'alpha', root: '', rows, queued }]);
+
+  it('names the load and its limit', () => {
+    const rows = [cap(0, 0, 'load headroom'), row('load against cores', 12, 45)];
+    expect(one(rows, 2)).toEqual(['New tasks are waiting: load is 45 and the limit is 12']);
+    expect(one(rows, 0)).toEqual(['A new task would wait: load is 45 and the limit is 12']);
+  });
+
+  it('says why a load just under the limit holds', () => {
+    const rows = [cap(0, 0, 'load headroom'), row('load against cores', 12, 11.3)];
+    expect(one(rows, 1)).toEqual([
+      'New tasks are waiting: load is 11.3 and the limit is 12, which leaves no whole core free',
+    ]);
+  });
+
+  it('names low memory before load', () => {
+    const rows = [
+      cap(0, 0, 'load headroom'),
+      row('available memory floor', 4 * 1024 ** 3, 2 * 1024 ** 3),
+      row('load against cores', 12, 3),
+    ];
+    expect(one(rows, 1)).toEqual([
+      'New tasks are waiting: available memory is 2 GB and the floor is 4 GB',
+    ]);
+    expect(one([cap(0, 0, 'load headroom')], 1)).toEqual([
+      'New tasks are waiting: the load leaves no core free',
+    ]);
+  });
+
+  it.each([
+    ['executors.max', 3, '3 executors run and the limit is 3'],
+    ['board ceiling', 1, '1 executor runs and the board ceiling is 1'],
+    ['pacer allowance', 1, '1 executor runs and the budget pacer allows 1'],
+  ])('names %s when every executor it allows runs', (limitedBy, n, words) => {
+    expect(one([cap(n, n, limitedBy)], 1)).toEqual([`New tasks are waiting: ${words}`]);
+    // A free place is left: nothing holds.
+    expect(one([cap(n + 1, n, limitedBy)], 1)).toEqual([]);
+    // Every place is taken but nothing waits.
+    expect(one([cap(n, n, limitedBy)], 0)).toEqual([]);
+  });
+
+  it('names each budget window over its line, and the GitHub floor', () => {
+    const rows = [
+      cap(0, 0, 'pacer allowance'),
+      row('budget pacer 7d', 5, 8.14),
+      row('budget pacer 5h', 10, 12),
+      row('github quota floor', 500, 120),
+    ];
+    expect(one(rows, 1)).toEqual([
+      'New tasks are waiting: the 7 day usage is 8.1 points above the budget line and the limit is 5',
+      'New tasks are waiting: the 5 hour usage is 12 points above the budget line and the limit is 10',
+      'GitHub reads are paused: 120 requests remain and the floor is 500',
+    ]);
+  });
+
+  it('shares a sentence between projects, names the ones it applies to and says what it cannot know', () => {
+    const rows = [cap(3, 3, 'executors.max')];
+    expect(
+      holdSentences([
+        { project: 'alpha', root: '', rows, queued: 1 },
+        { project: 'beta', root: '', rows, queued: 1 },
+      ]),
+    ).toEqual(['New tasks are waiting: 3 executors run and the limit is 3']);
+    expect(
+      holdSentences([
+        { project: 'alpha', root: '', rows, queued: 1 },
+        { project: 'beta', root: '', rows: null, queued: 1 },
+      ]),
+    ).toEqual([
+      'New tasks are waiting: 3 executors run and the limit is 3 (alpha)',
+      'It is not known whether work is held in beta: no limits were read.',
+    ]);
+  });
+});
+
+const sample = parseSample({
+  total: [30.3, 1000, 20],
+  projects: [
+    [
+      'alpha',
+      12,
+      [
+        ['planner', 1.1, 100, 2],
+        ['executor:AISDLC-9', 9.2, 300, 5],
+      ],
+    ],
+    ['beta', null, [['executor:2', 0, 0, 0]]],
+  ],
+  shared: [
+    ['service', 1, 50, 1],
+    ['other', 19, 550, 12],
+  ],
+});
+
+describe('usageRows', () => {
+  const rows = usageRows(sample, 'Everything else on this computer');
+
+  it('adds the rows up to every process listed', () => {
+    expect(rows.map((r) => r.name)).toEqual([
+      'alpha',
+      'beta',
+      'Control service',
+      'Everything else on this computer',
+    ]);
+    expect(rows.reduce((n, r) => n + r.cpu, 0)).toBeCloseTo(30.3);
+    expect(rows.reduce((n, r) => n + r.rssMb, 0)).toBe(1000);
+    expect(rows.reduce((n, r) => n + r.procs, 0)).toBe(20);
+  });
+
+  it('always has the row for everything else', () => {
+    expect(usageRows(parseSample({}), 'Rest').map((r) => [r.name, r.procs])).toEqual([['Rest', 0]]);
+  });
+
+  it('sorts rows and their children by any column', () => {
+    const by = (column: 'name' | 'cpu', ascending: boolean) =>
+      sortRows(rows, { column, ascending }).map((r) => r.name);
+    expect(by('cpu', false)[0]).toBe('Everything else on this computer');
+    expect(by('name', true)[0]).toBe('alpha');
+    expect(
+      sortRows(rows, { column: 'cpu', ascending: false })
+        .find((r) => r.name === 'alpha')!
+        .children.map((c) => c.name),
+    ).toEqual(['Task AISDLC-9', 'Planner session']);
+  });
+
+  it('names a group', () => {
+    expect(groupName('executor:2')).toBe('Executor session 2');
+    expect(groupName('watchdog')).toBe('Watchdog (background job)');
+    expect(groupName('new-kind')).toBe('new-kind');
+  });
+});
+
+describe('series', () => {
+  const to = Date.parse('2026-12-25T12:00:00Z');
+  const at = (secondsAgo: number, load?: number) => ({
+    ts: new Date(to - secondsAgo * 1000).toISOString(),
+    ...(load === undefined ? {} : { load }),
+  });
+
+  it('breaks where samples are missing, at both ends and between', () => {
+    const s = series([at(1000, 1), at(990, 2), at(500, 3), at(490), at(5, 4)], 'load', '1h', to);
+    expect(s.segments.map((seg) => seg.map((p) => p[1]))).toEqual([[1, 2], [3], [4]]);
+    // Before the first sample, and between the three runs.
+    expect(s.gaps).toHaveLength(3);
+    expect(series([at(3590, 1)], 'load', '1h', to).gaps).toHaveLength(1);
+  });
+
+  it('takes a longer step for a longer span, and drops points before it', () => {
+    const s = series([at(90_000, 9), at(4000, 1), at(1000, 2), at(10, 3)], 'load', '14d', to);
+    expect(s.values).toEqual([9, 1, 2, 3]);
+    expect(series([at(90_000, 9)], 'load', '24h', to).values).toEqual([]);
+  });
+});
+
+describe('formats', () => {
+  it('writes values in their unit', () => {
+    expect(fmtValue(null, 'executors')).toBe('none');
+    expect(fmtValue(true, 'on/off')).toBe('on');
+    expect(fmtValue(false, 'on/off')).toBe('off');
+    expect(fmtValue(2 * 1024 ** 3, 'bytes')).toBe('2 GB');
+    expect(fmtValue(3 * 1024 ** 2, 'bytes')).toBe('3 MB');
+    expect(fmtValue(1_200_000, 'ms')).toBe('20 min');
+    expect(fmtValue(30_000, 'ms')).toBe('30 s');
+    expect(fmtValue(3, 'executors')).toBe('3 executors');
+    expect(fmtValue(1, 'executors')).toBe('1 executor');
+    expect(fmtValue(40, 'count')).toBe('40');
+    expect(fmtCurrent(row('x', 1, null))).toBe('not measured');
+  });
+
+  it('writes an age', () => {
+    expect([45_000, 600_000, 3 * 3_600_000, 72 * 3_600_000].map(fmtAge)).toEqual([
+      '45 seconds',
+      '10 minutes',
+      '3 hours',
+      '3 days',
+    ]);
+  });
+});
