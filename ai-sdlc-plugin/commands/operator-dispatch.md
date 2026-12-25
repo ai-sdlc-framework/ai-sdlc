@@ -8,7 +8,6 @@ argument-hint: ''
 allowed-tools:
   - Read
   - Bash
-model: sonnet
 rung: 4
 ---
 
