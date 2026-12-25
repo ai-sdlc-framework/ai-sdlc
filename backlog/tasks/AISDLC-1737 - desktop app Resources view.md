@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1737
 title: 'feat(desktop-app): Resources view with live use, history and limits'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
