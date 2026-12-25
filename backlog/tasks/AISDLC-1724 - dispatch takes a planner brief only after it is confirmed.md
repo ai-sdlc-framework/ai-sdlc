@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1724
 title: 'fix(pipeline-cli): dispatch takes a planner brief only after it is confirmed'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
