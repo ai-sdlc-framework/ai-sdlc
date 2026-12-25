@@ -5,7 +5,6 @@ import { WaitingContext } from '../nav.js';
 import { ariaKeys, bindingById, keyLabel } from '../keys/bindings.js';
 import { useLoaded, type Loaded, type ViewProps } from './use-view.js';
 import { SomethingElse, type ProposalStatus } from './SomethingElse.js';
-import { submitOnCmdEnter } from './submit-keys.js';
 import { callWrite } from './write.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import styles from './AnswerForm.module.css';
@@ -19,6 +18,8 @@ export interface AnswerOption {
 }
 
 const AFTER_PASS = 'You can answer once the research ledger passes.';
+const NOTE_LABEL = 'Add a note (optional)';
+const NO_REASON = 'No reason given.';
 
 /**
  * Why no option may be chosen yet, or null when the evidence ledger passed and no research is
@@ -39,8 +40,8 @@ export function evidenceBlock(ev: Evidence, research?: Research): string | null 
 /**
  * The answer form of one decision. Each option is a card with its own button: "Accept" on the
  * recommended one, which is first, marked and carries the reason of the recommendation, and
- * "Choose" on the others. Another pick asks for one line first. The last card takes an answer in
- * the operator's own words. When the evidence ledger did not pass, no option is promoted and every
+ * "Choose" on the others. One click sends the answer; a note typed beforehand is recorded as the
+ * rationale (AISDLC-1733). The last card takes an answer in the operator's own words. When the evidence ledger did not pass, no option is promoted and every
  * button that answers is disabled.
  */
 export function AnswerForm(
@@ -63,8 +64,7 @@ export function AnswerForm(
   const { api, project, id, options, evidence } = props;
   const meta = useLoaded(() => api.call('meta', {}, project), [api, project]);
   const operator = meta.kind === 'ready' ? (meta.value.operator ?? null) : null;
-  const [asking, setAsking] = useState<string | null>(null);
-  const [line, setLine] = useState('');
+  const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [done, setDone] = useState<{ optionId: string; at: string } | null>(null);
@@ -123,8 +123,6 @@ export function AnswerForm(
     );
     setPending(false);
     if (r.ok) {
-      setAsking(null);
-      setLine('');
       answeredWith(optionId);
     } else {
       setRefusal(r.reason);
@@ -132,74 +130,16 @@ export function AnswerForm(
   }
 
   const answeredWith = (optionId: string) => setDone({ optionId, at: now().toISOString() });
-  const submitKey = bindingById('submit');
 
-  /** Accept: the recommended option with the recommendation's reason, when the record has one. */
-  function accept() {
-    if (!recommendedId) return;
-    if (reason) void send(recommendedId, `Accepted the recommendation: ${reason}`);
-    else {
-      setRefusal(null);
-      setAsking(recommendedId);
-    }
-  }
-
+  /**
+   * The note, when one was typed. Without it, accepting the recommendation records the
+   * recommendation's reason when the record has one, and any other pick says no reason was given.
+   */
   function choose(optionId: string) {
-    if (optionId === recommendedId) return accept();
-    setRefusal(null);
-    setAsking(optionId);
+    const fallback =
+      optionId === recommendedId && reason ? `Accepted the recommendation: ${reason}` : NO_REASON;
+    void send(optionId, note.trim() || fallback);
   }
-
-  const question = (optionId: string) =>
-    optionId === recommendedId
-      ? `Why accept ${optionId}?`
-      : recommendedId
-        ? `${optionId} goes against the recommendation. Why?`
-        : `Why ${optionId}?`;
-
-  const askForm = (optionId: string) => (
-    <form
-      className={styles.body}
-      onKeyDown={submitOnCmdEnter}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!disabled && line.trim() !== '') void send(optionId, line.trim());
-      }}
-    >
-      <label className={styles.field}>
-        <span>{question(optionId)}</span>
-        <TextField
-          className={styles.rationale}
-          aria-label={question(optionId)}
-          placeholder="One line. Recorded with your answer."
-          autoComplete="off"
-          value={line}
-          maxLength={4000}
-          onChange={(e) => setLine(e.target.value)}
-          autoFocus
-        />
-      </label>
-      <div className={styles.actions}>
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setAsking(null);
-            setLine('');
-          }}
-        >
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          type="submit"
-          aria-keyshortcuts={ariaKeys(submitKey)}
-          disabled={disabled || line.trim() === ''}
-        >
-          Answer {optionId} <kbd>{keyLabel(submitKey)}</kbd>
-        </Button>
-      </div>
-    </form>
-  );
 
   return (
     <section className={styles.form} aria-label={`Answer ${id}`}>
@@ -237,11 +177,21 @@ export function AnswerForm(
                     {recommended ? 'Accept' : 'Choose'}
                   </Button>
                 </div>
-                {asking === o.id && askForm(o.id)}
               </li>
             );
           })}
         </ul>
+        <label className={styles.field}>
+          <span>{NOTE_LABEL}</span>
+          <TextField
+            className={styles.rationale}
+            aria-label={NOTE_LABEL}
+            autoComplete="off"
+            value={note}
+            maxLength={4000}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
         <SomethingElse
           api={api}
           project={project}
