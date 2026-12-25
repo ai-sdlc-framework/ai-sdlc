@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1735
 title: 'feat(control-service): sample and log the resources ai-sdlc uses'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -37,14 +37,14 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 With no app connected, a running service writes one sample every 10 seconds with every field listed above.
-- [ ] #2 A test with a fixed process list places processes in the right project, session and task, and the groups plus `other` equal the total.
-- [ ] #3 Launch rate is right across a wrap of the process id counter, and resets when the host restarts.
-- [ ] #4 A failed or slow `ps` produces a record that says so, and samples never overlap.
-- [ ] #5 No record holds a command line or an environment value.
-- [ ] #6 The idle service stays under 2% of one core over 5 minutes with sampling on (the AISDLC-1638 limit); both `ps -o time` readings are in the PR.
-- [ ] #7 The runbook describes the sampler, the record and where the log is.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 With no app connected, a running service writes one sample every 10 seconds with every field listed above.
+- [x] #2 A test with a fixed process list places processes in the right project, session and task, and the groups plus `other` equal the total.
+- [x] #3 Launch rate is right across a wrap of the process id counter, and resets when the host restarts.
+- [x] #4 A failed or slow `ps` produces a record that says so, and samples never overlap.
+- [x] #5 No record holds a command line or an environment value.
+- [x] #6 The idle service stays under 2% of one core over 5 minutes with sampling on (the AISDLC-1638 limit); both `ps -o time` readings are in the PR.
+- [x] #7 The runbook describes the sampler, the record and where the log is.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
@@ -53,3 +53,48 @@ references:
 - **Measured, 2026-12-25.** One `ps -Ao` listing of about 880 processes took 0.05 s of wall time and 0.04 s of CPU.
 - **Knowledge store.** `cli-context query "resource limits load headroom desktop app monitoring"` returned no entries on 2026-12-25.
 - **Records.** RFC-0066 (control service), RFC-0071 with DEC-0574 (log folder and retention) and DEC-0575 (JSONL is the record), AISDLC-1638 (idle CPU limit), AISDLC-1691 (log module), AISDLC-1646 (disk report).
+
+## Final Summary
+
+## Summary
+
+The control service now samples the machine every 10 seconds with no client connected, logs one record per sample and keeps the last hour in memory. Processes are grouped by project, session and task, and the runbook describes the record.
+
+## Changes
+
+- control-service/src/sampler.ts
+- control-service/src/sample-groups.ts
+- control-service/src/sampler.test.ts
+- control-service/src/server.ts
+- control-service/src/index.ts
+- reference/src/log/redact.ts
+- reference/src/log/file-log.test.ts
+- pipeline-cli/src/hierarchy/seam.ts
+- docs/operations/control-service-runbook.md
+
+## Design decisions
+
+AC6 was measured on macOS with the built service serving the four registered projects (about 990 processes, no client): `ps -o time` read 0:01.10 and then 0:02.26 300 s later, 0.39% of one core. Child processes are not in that figure. Records averaged about 1.3 KB in that run.
+
+Build, test, lint and format ran before the final rebase onto origin/main. The pre-push hook passed after it, with 99.22% patch coverage.
+
+For reviewers:
+- The shared log drops unknown attributes, so reference/src/log/redact.ts gained one nested, still-sanitized `sample` value.
+- On macOS the process id counter is read from the pid of the `ps` child. `vm_stat` and `sysctl` still run each sample for available memory and swap.
+- `launch.sinceBootEst` on macOS is a lower bound.
+- Samples are readable through `ControlService.samples()` only; no contract call was added.
+
+The backlog task file in the worktree (/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1735/backlog/tasks/) still has the uncommitted `In Progress` status change that was there before I started. I did not stage it, and the task file has not been moved to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed (dashboard build: Done)
+- `pnpm test` — passed (================================================================================)
+- `pnpm lint` — passed (clock-discipline: OK (223 baselined files).)
+- `pnpm format:check` — passed (All matched files use Prettier code style!)
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
