@@ -43,6 +43,7 @@ import { startWatcher, type Watcher } from './watcher.js';
 import { isViewFile } from './view-files.js';
 import { createReadCache, type ReadCache } from './read-cache.js';
 import { createTerminals, type TerminalOptions } from './terminal.js';
+import { startSampler, type SamplerOptions, type TimedSample } from './sampler.js';
 
 export interface ControlServiceOptions {
   /** A project the service serves, by its root, besides the registered ones. */
@@ -84,6 +85,8 @@ export interface ControlServiceOptions {
   researchNotify?: ResearchNotifierOptions;
   /** Replaces the shared log file (tests). */
   log?: FileLog;
+  /** Replaces the interval, the readings or the clock of the resource sampler (tests). */
+  sampler?: SamplerOptions;
 }
 
 export interface ServedProject {
@@ -110,6 +113,8 @@ export interface ControlService {
   lastSeq(project?: string): number;
   /** The projects served now, available or not. */
   projects(): ServedProject[];
+  /** The resource samples of the last hour, oldest first. */
+  samples(): TimedSample[];
   close(): Promise<void>;
 }
 
@@ -498,6 +503,15 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     attrs: { port: address.port },
     projectRoot: opts.projectRoot,
   });
+  // It runs with no client connected: what used the machine is known afterwards.
+  const sampler = startSampler(
+    log,
+    () => {
+      sync();
+      return listed();
+    },
+    opts.sampler,
+  );
 
   return {
     address: { address: address.address, port: address.port },
@@ -514,9 +528,11 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       sync();
       return listed();
     },
+    samples: () => sampler.samples(),
     close: async () => {
       closing = true;
       clearInterval(heartbeat);
+      sampler.stop();
       log.info('service stopping', { projectRoot: opts.projectRoot });
       removeServiceState(stateFile);
       researchNotifier.flush();

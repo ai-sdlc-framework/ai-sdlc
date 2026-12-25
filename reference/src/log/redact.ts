@@ -39,7 +39,10 @@ const MAX_STAGES = 50;
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** Allowlisted keys with numbers, booleans and safe labels; `stages` maps a label to a number. */
+/**
+ * Allowlisted keys with numbers, booleans and safe labels; `stages` maps a label to a number,
+ * `sample` is the one nested value.
+ */
 export function sanitizeAttrs(input: Record<string, unknown> = {}): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of ATTR_KEYS) {
@@ -49,6 +52,9 @@ export function sanitizeAttrs(input: Record<string, unknown> = {}): Record<strin
       const label = safeLabel(v);
       if (label !== undefined) out[key] = label;
     }
+  }
+  if (typeof input.sample === 'object' && input.sample !== null) {
+    out.sample = sanitizeSample(input.sample, 0);
   }
   if (typeof input.stages === 'object' && input.stages !== null) {
     out.stages = Object.fromEntries(
@@ -61,6 +67,29 @@ export function sanitizeAttrs(input: Record<string, unknown> = {}): Record<strin
 }
 
 const REDACTED = '[redacted]';
+
+const SAMPLE_KEY = /^[A-Za-z]{1,24}$/;
+const MAX_SAMPLE_DEPTH = 6;
+const MAX_SAMPLE_ITEMS = 500;
+
+/**
+ * The one nested value a record may carry (`attrs.sample`, the resource sample): numbers,
+ * booleans, null and safe labels in arrays and plain objects, bounded in depth and length. A
+ * string that is not a safe label is replaced, so the shape of the sample stays readable.
+ */
+function sanitizeSample(v: unknown, depth: number): unknown {
+  if (isNumber(v) || typeof v === 'boolean') return v;
+  if (typeof v === 'string') return safeLabel(v) ?? REDACTED;
+  if (typeof v !== 'object' || v === null || depth >= MAX_SAMPLE_DEPTH) return null;
+  if (Array.isArray(v)) {
+    return v.slice(0, MAX_SAMPLE_ITEMS).map((x) => sanitizeSample(x, depth + 1));
+  }
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([k, x]) => SAMPLE_KEY.test(k) && x !== undefined)
+      .map(([k, x]) => [k, sanitizeSample(x, depth + 1)]),
+  );
+}
 const MAX_SCAN = 4000;
 const MAX_TEXT = 500;
 const MAX_FRAMES = 20;

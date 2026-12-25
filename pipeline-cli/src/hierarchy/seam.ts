@@ -6,3 +6,4 @@ export * from './read.js';
 export * from './write.js';
 export { writeMessageRequest } from './message-request.js';
 export { readRosterChecked } from './roster.js';
+export { parseMemInfo, parseVmStat } from './preflight.js';
