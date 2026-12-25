@@ -216,11 +216,7 @@
       "kind": "assumption",
       "claim": "A view across machines and people is out of open source scope; joining machines needs something reachable by both.",
       "status": "checked",
-      "restsOn": [
-        "f9",
-        "f10",
-        "f13"
-      ],
+      "restsOn": ["f9", "f10", "f13"],
       "falsifiedBy": "the operator rules a cross-machine view open source"
     },
     {
@@ -228,10 +224,7 @@
       "kind": "assumption",
       "claim": "One person with several machines does not need a combined view, and nobody has asked.",
       "status": "checked",
-      "restsOn": [
-        "f8",
-        "f14"
-      ],
+      "restsOn": ["f8", "f14"],
       "falsifiedBy": "an open source user running two machines asks for one"
     }
   ],

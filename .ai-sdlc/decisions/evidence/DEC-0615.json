@@ -237,12 +237,7 @@
       "kind": "assumption",
       "claim": "The shipped protections remove the cause the adopter saw.",
       "status": "checked",
-      "restsOn": [
-        "f-wt",
-        "f-hook",
-        "f-push",
-        "f-cc"
-      ],
+      "restsOn": ["f-wt", "f-hook", "f-push", "f-cc"],
       "falsifiedBy": "one wrong-branch commit on a current version, or reproducing it with four parallel agents"
     },
     {
@@ -250,9 +245,7 @@
       "kind": "assumption",
       "claim": "A count limit would only make a branch mix-up rarer, not remove it.",
       "status": "checked",
-      "restsOn": [
-        "f-noelim"
-      ],
+      "restsOn": ["f-noelim"],
       "falsifiedBy": "a demonstration that the race cannot occur below the limit"
     }
   ],

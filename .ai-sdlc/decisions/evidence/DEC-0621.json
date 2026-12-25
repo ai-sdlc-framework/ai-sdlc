@@ -228,10 +228,7 @@
       "kind": "assumption",
       "claim": "A fixed list costs detail: maintainers see that a check failed, not why.",
       "status": "checked",
-      "restsOn": [
-        "f-results",
-        "f-install"
-      ],
+      "restsOn": ["f-results", "f-install"],
       "falsifiedBy": "maintainers acting on findings from the fixed fields alone"
     },
     {
@@ -239,10 +236,7 @@
       "kind": "assumption",
       "claim": "The listed settings cannot identify an adopter in combination.",
       "status": "checked",
-      "restsOn": [
-        "f-goal3",
-        "f-noid"
-      ],
+      "restsOn": ["f-goal3", "f-noid"],
       "falsifiedBy": "a sample report revealing something its author did not expect"
     }
   ],
