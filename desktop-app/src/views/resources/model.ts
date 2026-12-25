@@ -124,7 +124,10 @@ const numberOf = (row: LimitRow | undefined): number | null =>
 
 const runs = (n: number): string => (n === 1 ? '1 executor runs' : `${n} executors run`);
 
-/** Why the budget pacer holds new claims, one clause per window that is over its line. */
+/**
+ * Why the budget pacer holds new claims, one clause per window that is over its line. A window
+ * under `resume --budget` holds nothing; the service says so in the row's detail.
+ */
 function paceReasons(rows: LimitRow[]): string[] {
   return (
     [
@@ -135,6 +138,7 @@ function paceReasons(rows: LimitRow[]): string[] {
     const row = find(rows, name);
     const limit = numberOf(row);
     if (limit === null || row?.current == null || row.current <= limit) return [];
+    if (row.detail?.includes('override active')) return [];
     return [
       `the ${window} usage is ${fmt(row.current)} points above the budget line and the limit is ${fmt(limit)}`,
     ];

@@ -217,6 +217,8 @@ export interface WindowPace {
   resetsAt: string;
   /** Time the current burn rate reaches 100 percent; undefined when the burn is flat or unknown. */
   exhaustsAt?: string;
+  /** `resume --budget` exempts this window until its reset. */
+  overridden?: boolean;
 }
 
 /** Pace of one window at `nowMs`. `lineFloor` applies to the seven-day window only. */
@@ -346,10 +348,10 @@ export function budgetStatus(boardDir: string, nowMs: number): BudgetStatus | un
   const lineFloor = resolveLineFloor(boardDir);
   const sevenDay = paceOf('sevenDay', file, margins.sevenDay, nowMs, lineFloor);
   const fiveHour = paceOf('fiveHour', file, margins.fiveHour, nowMs);
-  const overridden = Boolean(
-    (sevenDay && sameWindow(ov.sevenDay, sevenDay.resetsAt)) ||
-    (fiveHour && sameWindow(ov.fiveHour, fiveHour.resetsAt)),
-  );
+  for (const p of [sevenDay, fiveHour]) {
+    if (p && sameWindow(ov[p.name], p.resetsAt)) p.overridden = true;
+  }
+  const overridden = Boolean(sevenDay?.overridden || fiveHour?.overridden);
   const floor = resolvePriorityFloor(boardDir);
   return {
     at: file.sample.at,

@@ -84,6 +84,29 @@ describe('holdSentences', () => {
     ]);
   });
 
+  it('names no budget window that `resume --budget` exempts', () => {
+    const over = (name: string, overridden: boolean) =>
+      row(name, 5, 8, {
+        detail: `used 58.0%, line 50.0%${overridden ? ', override active' : ''}`,
+      });
+    const both = [
+      cap(3, 0, 'executors.max'),
+      over('budget pacer 7d', true),
+      over('budget pacer 5h', true),
+    ];
+    expect(one(both, 2)).toEqual([]);
+    expect(one(both, 0)).toEqual([]);
+    // A window that started after the override still holds.
+    const one5h = [
+      cap(3, 0, 'executors.max'),
+      over('budget pacer 7d', true),
+      over('budget pacer 5h', false),
+    ];
+    expect(one(one5h, 1)).toEqual([
+      'New tasks are waiting: the 5 hour usage is 8 points above the budget line and the limit is 5',
+    ]);
+  });
+
   it('shares a sentence between projects, names the ones it applies to and says what it cannot know', () => {
     const rows = [cap(3, 3, 'executors.max')];
     expect(
