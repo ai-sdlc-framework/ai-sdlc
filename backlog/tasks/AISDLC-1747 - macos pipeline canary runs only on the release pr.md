@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1747
 title: 'fix(ci): the macOS pipeline canary runs only on the release PR'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:

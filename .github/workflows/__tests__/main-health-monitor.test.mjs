@@ -37,22 +37,9 @@ describe('main-health-monitor workflow', () => {
     assert.match(text, /push:\s*\n\s*branches: \[main\]/);
   });
 
-  // AISDLC-1023
-  it('runs the pipeline canary as a non-optional macOS job on every push to main', () => {
-    const job = /^  pipeline-canary:\n([\s\S]*?)(?=^  [a-z][\w-]*:\n|(?![\s\S]))/m.exec(text)?.[0];
-    assert.ok(job, 'pipeline-canary job exists');
-    assert.match(job, /runs-on: macos-latest/);
-    assert.match(job, /node scripts\/pipeline-canary\.mjs/);
-    assert.doesNotMatch(job.split('\n').slice(0, 14).join('\n'), /continue-on-error/);
-    assert.match(job, /Fail on canary failure[\s\S]*exit 1/);
-    assert.doesNotMatch(job, /^\s+if: github\.event_name/m);
-    assert.match(text, /push:\s*\n\s*branches: \[main\]/);
-  });
-
-  it('the canary posts pipeline-canary-red and -green with the sha to the webhook', () => {
-    assert.match(text, /pipeline-canary-green/);
-    assert.match(text, /pipeline-canary-red/);
-    assert.match(text, /sha: \$sha/);
-    assert.match(text, /x-hub-signature-256/);
+  // AISDLC-1747 (DEC-0655)
+  it('has no job on a macOS runner and does not run the pipeline canary', () => {
+    assert.doesNotMatch(text, /runs-on:.*macos/i);
+    assert.doesNotMatch(text, /pipeline[- ]canary/i);
   });
 });

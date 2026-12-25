@@ -98,6 +98,7 @@ function loadYaml(path) {
 const ALLOWED_SKIPS = new Set([
   'build-test',
   'pipeline-cli-macos',
+  'pipeline-canary',
   'desktop-app',
   'integration',
   'verdict-check',
@@ -176,6 +177,8 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
       'build-test',
       // AISDLC-1021: macOS run of the pipeline-cli suite on pipeline-cli/** changes.
       'pipeline-cli-macos',
+      // AISDLC-1747: pipeline canary, release PR only (DEC-0655).
+      'pipeline-canary',
       // AISDLC-1562: unsigned Tauri build, release PR only (DEC-0518).
       'desktop-app',
       'integration',
@@ -504,6 +507,48 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
     assert.match(skips, /pipeline-cli-macos/);
     const runs = job.steps.map((s) => String(s.run ?? ''));
     assert.ok(runs.some((r) => r.includes('@ai-sdlc/pipeline-cli') && r.includes('test')));
+  });
+
+  it('AISDLC-1747: the pipeline canary runs on the release-please PR only (DEC-0655), feeding pr-ready', () => {
+    const job = workflow.jobs['pipeline-canary'];
+    assert.equal(job['runs-on'], 'macos-latest');
+    assert.equal(job.needs, 'detect');
+    assert.equal(
+      job.if,
+      "needs.detect.outputs.draft != 'true' && github.event_name == 'pull_request' && " +
+        "github.event.pull_request.head.ref == 'release-please--branches--main' && " +
+        'github.event.pull_request.head.repo.full_name == github.repository',
+    );
+    assert.ok(job['timeout-minutes'] > 0 && job['timeout-minutes'] <= 60);
+    assert.equal(job['continue-on-error'], undefined);
+    assert.ok(workflow.jobs['pr-ready'].needs.includes('pipeline-canary'));
+    const skips = String(workflow.jobs['pr-ready'].steps[0].with['allowed-skips']).split(/[,\s]+/);
+    assert.ok(skips.includes('pipeline-canary'));
+
+    const canary = job.steps.find((s) => s.id === 'canary');
+    assert.match(canary.run, /node scripts\/pipeline-canary\.mjs/);
+    const fail = job.steps.find((s) => s.name === 'Fail on canary failure');
+    assert.equal(fail.if, "steps.canary.outcome != 'success'");
+    assert.match(fail.run, /exit 1/);
+
+    const notify = job.steps.find((s) => s.name === 'Notify dispatch webhook');
+    assert.equal(notify.env.HEAD_SHA, '${{ github.event.pull_request.head.sha }}');
+    assert.match(notify.run, /--arg sha "\$HEAD_SHA"/);
+    assert.doesNotMatch(notify.run, /GITHUB_SHA/);
+    assert.match(notify.run, /pipeline-canary-green/);
+    assert.match(notify.run, /pipeline-canary-red/);
+    assert.match(notify.run, /x-hub-signature-256/);
+    // Without the secrets the step is a no-op that exits 0.
+    const out = execFileSync('bash', ['-e', '-c', notify.run], {
+      env: { PATH: process.env.PATH, WEBHOOK_URL: '', WEBHOOK_SECRET: '' },
+      encoding: 'utf-8',
+    });
+    assert.match(out, /no webhook configured; skipping notify/);
+  });
+
+  it('AISDLC-1747: a skipped canary passes the rollup, a failed one fails it', () => {
+    assert.equal(allsGreenDecision({ 'pipeline-canary': { result: 'skipped' } }).passed, true);
+    assert.equal(allsGreenDecision({ 'pipeline-canary': { result: 'failure' } }).passed, false);
   });
 
   it('AC #3 (docs-only): only Detect Changes + Lint & Format are required when docs_only=true', () => {
