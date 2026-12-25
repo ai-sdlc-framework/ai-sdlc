@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-8",
+  "draftSha256": "f585b9be55e11fa3a307a8cbe80094e767cc4a449ac08b4ebfe61f027e32ccf8",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:33:30Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline as a Product owner contribution.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      },
+      "id": "f1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner sign-off on RFC-0038.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      },
+      "id": "f2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OQ 8 asks about a failureKind discriminant.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 193,
+        "quote": "8. **Distinguishing exit-code-1 vs exit-code-2 in audit trail**: how should the framework surface exit-code-1 (gate-fail, structured policy violation) vs exit-code-2 (plugin-internal error) distinctly in the verdict JSON and operator audit trail? Should the verdict `approved: false` carry a `failureKind: 'policy-gate' | 'plugin-error'` discriminant?"
+      },
+      "id": "f3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.3 defines exit 1 as gate fail.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 245,
+        "quote": "| `1` | Gate fail (structured policy violation) | `beforeRun` throws with structured findings extracted from subprocess stderr/stdout |"
+      },
+      "id": "f4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.3 defines exit 2 as plugin-internal error.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 246,
+        "quote": "| `2` | Plugin-internal error (non-policy) | `beforeRun` throws fail-closed; verdict captures error context |"
+      },
+      "id": "f5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.3 says both failing exit codes block.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 248,
+        "quote": "Exit code `1` signals a **deterministic policy violation** — the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** — the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
+      },
+      "id": "f6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "ai-sdlc run builds the Orchestrator with configDir and statePath only, no plugins.",
+      "source": {
+        "file": "orchestrator/src/cli/commands/run.ts",
+        "line": 22,
+        "quote": "const orchestrator = new Orchestrator({"
+      },
+      "id": "f7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The result records the exit code.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 35,
+        "quote": "exitCode: number;"
+      },
+      "id": "f8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The result records a timed-out flag.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 36,
+        "quote": "timedOut: boolean;"
+      },
+      "id": "f9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The result records the last 60 lines of output.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 37,
+        "quote": "/** Last 60 lines of combined output. */"
+      },
+      "id": "f10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The run record is written to one local file per task under verify-runs.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 571,
+        "quote": "const file = join(artifactsDir, 'verify-runs', `${taskId}.json`);"
+      },
+      "id": "f11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Reviewer entries in the merge verdict record start with name.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-record.ts",
+        "line": 40,
+        "quote": "name: z.string().min(1),"
+      },
+      "id": "f12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Reviewer entries end with independence tier and verdict; no failure kind.",
+      "source": {
+        "file": "pipeline-cli/src/attestation/verdict-record.ts",
+        "line": 43,
+        "quote": "independenceTier: z.enum(INDEPENDENCE_TIERS),"
+      },
+      "id": "f13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No failureKind field exists in the code.",
+      "source": {
+        "command": "git grep -n failureKind -- pipeline-cli/src/attestation orchestrator/src; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "beforeRun is called from Orchestrator.run.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 158,
+        "quote": "await plugin.beforeRun?.({"
+      },
+      "id": "f15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The try block opens after the beforeRun loop, so a throw there is outside it: run() rejects before executePipeline, with no verdict, onError or failed status.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 168,
+        "quote": "try {"
+      },
+      "id": "f16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.2 says a throw is emitted as a verdict.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 226,
+        "quote": "> If `beforeRun` throws, the orchestrator MUST treat the exception as a hard gate. No developer-fleet agent spawn occurs. The exception message (or a structured `ReviewerGateError`) is emitted as a verdict:"
+      },
+      "id": "f17",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "A red verification goes back to the developer as feedback.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 6,
+        "quote": "* result is fed back to step 5 as developer feedback before any reviewer is built."
+      },
+      "id": "f18",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The developer feedback shows the exit code or timeout.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 555,
+        "quote": "f.timedOut ? 'timed out' : `exited ${f.exitCode}`"
+      },
+      "id": "f19",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "The verify-commands step records exit code, timeout and output tail.",
+      "what": "verification result record",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verify-commands.ts"
+      },
+      "id": "d1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "Recorded output is enough to tell a rule violation from a crashed check.",
+      "restsOn": ["f10"],
+      "falsifiedBy": "A misrouted crash in a real run.",
+      "id": "a1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A developer agent handed a crashed check may try to change code or the script; reviewers see script edits.",
+      "restsOn": ["f19"],
+      "falsifiedBy": "Observed runs where such edits pass review unnoticed.",
+      "id": "a2",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A script that crashes but exits 0 looks like a pass.",
+      "restsOn": ["f8"],
+      "falsifiedBy": "A verification step that inspects more than the exit code.",
+      "id": "a3",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0038, question 8: how should a scripted check's \"you broke a rule\" (exit code 1) be told apart from \"the check itself crashed\" (exit code 2) in results and audit records?\n1. Requirement. Raised by Alexander Kline (June 2026). The distinction still helps whoever must fix it. The subprocess-plugin route it assumes cannot be set up from the command line today (question 5).\n2. Problem. Both must block, but one is fixed in the pull request and the other in the check. The question is whether that needs a new verdict field.\n3. Evidence.\n(1) The verification step already records each command's exit code, a timed-out flag and the last 60 lines of output (`pipeline-cli/src/steps/verify-commands.ts:33-40`), in a local run file, not in the merge record.\n(2) The merge verdict record has no failure-kind field; each reviewer entry holds name, harness, model, independence tier and verdict (`pipeline-cli/src/attestation/verdict-record.ts:38-45`).\n(3) A throw from `beforeRun` produces no verdict JSON today (`orchestrator/src/orchestrator.ts:156-168`), against section 10.2.\n(4) Failed verification goes back to the developer as feedback (header of `verify-commands.ts`).\n4. Options.\na. Add no field. Checks run as commands; exit code and output are already recorded and shown. Document \"1 means rule, 2 means the check broke\". Cost: docs.\nb. Add `failureKind: 'policy-gate' | 'plugin-error'` to verdicts. Cost: verdict shape, record schema, writers and readers.\nc. Route exit 2 to the operator instead of back to the developer. Cost: small code change in the verification step.\nd. Treat every non-zero exit alike with no convention. Cost: slower diagnosis.\nReject all if audit tooling must count rule violations separately from crashes.\n5. Recommendation: a. Strongest counter-argument: a developer agent handed a crashed check may try to \"fix\" code, or alter the script, for a fault that is not theirs. It survives because the output names the crash and reviewers see script edits; c is the next step if this is observed. Trace: exit code, `timedOut` and output tail exist; no new field. Silent failure: a script that crashes but exits 0 looks like a pass; the authoring docs must require a non-zero exit on any error.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a. Both codes keep blocking.\nCheck: the weakest assumption is that recorded output is enough to tell the two apart. A misrouted crash in a real run would falsify it.\n"
+}

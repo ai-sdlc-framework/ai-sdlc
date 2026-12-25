@@ -1,0 +1,209 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-6",
+  "draftSha256": "74a90fdb04a621b1a04c6ab3c895861b70abaad6c2a5287c4012a0e0fc041c05",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:33:30Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline as a Product owner contribution.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      },
+      "id": "f1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner sign-off on RFC-0038.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      },
+      "id": "f2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OQ 6 asks about cli-deps snapshot path versus a PluginContext extension.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 191,
+        "quote": "6. **Frontier discovery via cli-deps vs PluginContext extension**: when a subprocess-plugin reviewer needs access to the framework's dependency graph (e.g., to enforce shard/lane label constraints against known task topology), should it receive this via a cli-deps snapshot path injected by the harness, or via an explicit `PluginContext` extension (e.g., `context.frontier`)?"
+      },
+      "id": "f3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 asked for this question with the subprocess section.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "frontier discovery (cli-deps vs PluginContext extension)"
+      },
+      "id": "f4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "PluginContext starts with store.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 16,
+        "quote": "store?: StateStore;"
+      },
+      "id": "f5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "PluginContext ends with notificationRouter and log; no graph field.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 19,
+        "quote": "notificationRouter?: NotificationRouter;"
+      },
+      "id": "f6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "cli-deps ships as a bin.",
+      "source": {
+        "command": "ls pipeline-cli/bin/cli-deps.mjs; grep -n '\"cli-deps\":' pipeline-cli/package.json",
+        "output": "pipeline-cli/bin/cli-deps.mjs\n29:    \"cli-deps\": \"bin/cli-deps.mjs\",",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "cli-deps has a frontier subcommand.",
+      "source": {
+        "file": "pipeline-cli/src/cli/deps.ts",
+        "line": 168,
+        "quote": "'frontier',"
+      },
+      "id": "f8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "cli-deps has a snapshot subcommand.",
+      "source": {
+        "file": "pipeline-cli/src/cli/deps.ts",
+        "line": 425,
+        "quote": "'snapshot',"
+      },
+      "id": "f9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Verify commands run in the task worktree.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 251,
+        "quote": "cwd: state.worktreePath,"
+      },
+      "id": "f10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "pipeline-cli and the Claude Code plugin have no OrchestratorPlugin loading, so /ai-sdlc execute runs none.",
+      "source": {
+        "command": "git grep -nE 'OrchestratorPlugin|beforeRun' -- pipeline-cli ai-sdlc-plugin; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The dependency graph code carries no task labels, shard or lane, so cli-deps prints none.",
+      "source": {
+        "command": "grep -nwE 'labels|shard|lane' pipeline-cli/src/deps/dependency-graph.ts pipeline-cli/src/deps/snapshot.ts pipeline-cli/src/cli/deps.ts; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Task files carry labels in frontmatter.",
+      "source": {
+        "command": "grep -A3 -m1 '^labels:' backlog/tasks/*1758*",
+        "output": "labels:\n  - contributors\n  - governance\n  - pipeline-cli",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 reports an adopter project running a Python label policy as a beforeRun gate (reported, not verified).",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "has a 375-line Python policy module enforcing S196 ontology label invariants"
+      },
+      "id": "f14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 says that policy runs as a beforeRun gate.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "runs as a `beforeRun` gate to block dispatch on unlabeled tickets"
+      },
+      "id": "f15",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "cli-deps exists.",
+      "what": "dependency CLI",
+      "exists": {
+        "path": "pipeline-cli/bin/cli-deps.mjs"
+      },
+      "id": "d1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "cli-deps output plus the task files is enough for a shard or lane label rule.",
+      "restsOn": ["f12", "f13"],
+      "falsifiedBy": "A rule needing data found in neither.",
+      "id": "a1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A harness-written snapshot file would carry the same format-stability promise as command output.",
+      "restsOn": ["f7"],
+      "falsifiedBy": "A versioned snapshot schema that exists today.",
+      "id": "a2",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A worktree whose backlog is older than main can make a script pass on stale data, and a script can read a graph slightly different from the dispatcher's.",
+      "restsOn": ["f10"],
+      "falsifiedBy": "A dispatcher that hands each worktree the graph it used.",
+      "id": "a3",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0038, question 6: when a project's scripted reviewer needs the task dependency graph (which tasks block which), should the harness hand it a snapshot file, or should the plugin interface gain a field for it?\n1. Requirement. Raised by Alexander Kline with the subprocess-plugin section (June 2026). It exists only to serve that section, and question 5 recommends not building it.\n2. Problem. A script may need graph data. The choice is between the framework pushing it in, or the script asking for it.\n3. Evidence.\n(1) The plugin context carries no graph today: `orchestrator/src/plugin.ts`, `PluginContext` lists store, cost tracker, autonomy tracker, notification router and log.\n(2) A dependency command line tool already ships: `pipeline-cli/bin/cli-deps.mjs`, with `frontier` and `snapshot` subcommands (`pipeline-cli/src/cli/deps.ts:168` and `:425`).\n(3) Project verification commands run in the task's worktree (`pipeline-cli/src/next-step/next-step.ts:248-251`), so a script there can call that tool.\n(4) `/ai-sdlc execute` has no plugin loading, so a new context field would reach only the orchestrator path.\n4. Options.\na. Build neither: a script that needs the graph runs `cli-deps` itself. Cost: a paragraph of docs.\nb. The harness writes a snapshot and passes its path in an environment variable. Cost: small, plus a promise to keep the format stable.\nc. Add `context.frontier` to `PluginContext`. Cost: an interface change for a path users cannot configure.\nd. Not in version 1, with no documented route. Cost: authors guess.\nReject all if a check must see the exact graph the dispatcher used at that moment.\n5. Recommendation: a. Strongest counter-argument: each script then depends on command output that may change, and may read a graph slightly different from the dispatcher's. It survives because a snapshot file has the same format-stability problem. Issue 730 reports an adopter's label rule; `cli-deps` prints no labels, so such a script reads them from the task files. Trace: `cli-deps` exists; no new field, variable or schema. Silent failure: the script runs in a worktree whose backlog is older than main and passes on stale data; the docs should say to fetch first.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a. No control is loosened.\nCheck: the weakest assumption is that `cli-deps` output plus the task files is enough for such a rule, including shard and lane labels. A rule needing data found in neither would falsify it.\n"
+}

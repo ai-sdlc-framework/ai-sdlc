@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-5",
+  "draftSha256": "097ceed0828c1328268f3dde5960f0a741ce044388fa40ba783cb5a4e4364ac3",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:33:30Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline as a Product owner contribution.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      },
+      "id": "f1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner sign-off on RFC-0038.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      },
+      "id": "f2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10 is the subprocess-plugin path.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 206,
+        "quote": "## 10. Complementary subprocess-plugin path"
+      },
+      "id": "f3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10 entered the RFC in June 2026.",
+      "source": {
+        "command": "git log --format='%h %ad %s' --date=short -S'Complementary subprocess-plugin path' -- spec/rfcs/RFC-0038*",
+        "output": "7d9b07797 2026-06-09 docs(rfc): adopter-extension RFC amendments + worktree-head serialization RFC (Draft) (#892)",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 requested the section 10 amendment.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "This issue requests a §10 amendment to RFC-0038"
+      },
+      "id": "f5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10 covers deterministic pass/fail checks.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 210,
+        "quote": "The §4 config-file path (`.ai-sdlc/reviewers.yaml` + `agentDefinition`) covers **Class A** reviewer concerns — judgment-heavy, LLM-native, prose-finding-capture. It is not the right layer for **Class B** concerns — policy-heavy, deterministic, exit-code pass/fail:"
+      },
+      "id": "f6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.1 registers the shim in .ai-sdlc/plugins.yaml and calls beforeRun.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 218,
+        "quote": "Expressing Class B concerns as LLM agents is wasteful and non-reproducible. Expressing them as GitHub Actions CI lints fires too late (post-dispatch). The subprocess-plugin path fills this gap: adopters author their policy in Python/Go/Rust/shell, wrap it in a thin TypeScript shim that implements `OrchestratorPlugin`, and register the shim in `.ai-sdlc/plugins.yaml`. The framework calls `beforeRun`; the shim calls `spawnSync` on the policy binary; the exit code determines gate outcome."
+      },
+      "id": "f7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "beforeRun is called from Orchestrator.run.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 158,
+        "quote": "await plugin.beforeRun?.({"
+      },
+      "id": "f8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The try block opens after the beforeRun loop, so a throw there is outside it: run() rejects before executePipeline, with no verdict, onError or failed status.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 168,
+        "quote": "try {"
+      },
+      "id": "f9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.2 says a throw is emitted as a verdict.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 226,
+        "quote": "> If `beforeRun` throws, the orchestrator MUST treat the exception as a hard gate. No developer-fleet agent spawn occurs. The exception message (or a structured `ReviewerGateError`) is emitted as a verdict:"
+      },
+      "id": "f10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "ai-sdlc run builds the Orchestrator with configDir and statePath only, no plugins.",
+      "source": {
+        "file": "orchestrator/src/cli/commands/run.ts",
+        "line": 22,
+        "quote": "const orchestrator = new Orchestrator({"
+      },
+      "id": "f11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "run.ts never mentions plugins.",
+      "source": {
+        "command": "grep -c plugins orchestrator/src/cli/commands/run.ts; echo exit=$?",
+        "output": "0\nexit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No code in the orchestrator, pipeline-cli, plugin, mcp-advisor, dogfood or scripts directories mentions plugins.yaml or reviewers.yaml.",
+      "source": {
+        "command": "git grep -nE 'plugins\\.ya?ml|[^-]reviewers\\.ya?ml' -- orchestrator pipeline-cli ai-sdlc-plugin mcp-advisor dogfood scripts; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Orchestrator accepts plugins passed in code.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 88,
+        "quote": "this.plugins = config.plugins ?? [];"
+      },
+      "id": "f14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Orchestrator class is exported by the published package.",
+      "source": {
+        "file": "orchestrator/src/index.ts",
+        "line": 914,
+        "quote": "export { Orchestrator, type OrchestratorConfig, type WebhookConfig } from './orchestrator.js';"
+      },
+      "id": "f15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "@ai-sdlc/orchestrator is published on npm.",
+      "source": {
+        "command": "npm view @ai-sdlc/orchestrator name version",
+        "output": "name = '@ai-sdlc/orchestrator'\nversion = '0.56.1'",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "pipeline-cli and the Claude Code plugin have no OrchestratorPlugin loading, so /ai-sdlc execute runs none.",
+      "source": {
+        "command": "git grep -nE 'OrchestratorPlugin|beforeRun' -- pipeline-cli ai-sdlc-plugin; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f17",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "beforeRun receives an event with an issue id.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 25,
+        "quote": "issueId: string;"
+      },
+      "id": "f18",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "BeforeRunEvent ends with startedAt; it carries no diff.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 28,
+        "quote": "startedAt: string;"
+      },
+      "id": "f19",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The pipeline runs verify commands and gates on exit status.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 2,
+        "quote": "* Step 6 (code gate, AISDLC-1078) — run the task's verify commands in the worktree and gate on"
+      },
+      "id": "f20",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Verification commands are configured in .ai-sdlc/verification.yaml.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-defaults.ts",
+        "line": 22,
+        "quote": "export const VERIFICATION_CONFIG_PATH = '.ai-sdlc/verification.yaml';"
+      },
+      "id": "f21",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "There are four verification keys.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-defaults.ts",
+        "line": 16,
+        "quote": "export const VERIFICATION_KEYS = ['build', 'test', 'lint', 'format'] as const;"
+      },
+      "id": "f22",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Verify commands run through a shell, so a command can call a script.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verify-commands.ts",
+        "line": 497,
+        "quote": "const r = await runner('sh', ['-c', command], {"
+      },
+      "id": "f23",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "A missing or unreadable verification.yaml keeps the pnpm defaults.",
+      "source": {
+        "file": "pipeline-cli/src/steps/verification-config.ts",
+        "line": 29,
+        "quote": "return resolveVerification(undefined);"
+      },
+      "id": "f24",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "This repository has no .ai-sdlc/verification.yaml.",
+      "source": {
+        "command": "ls .ai-sdlc/verification.yaml; echo exit=$?",
+        "output": "exit=1\nls: .ai-sdlc/verification.yaml: No such file or directory",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f25",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Verification runs after the developer returns.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 234,
+        "quote": "* AISDLC-1086: run the verification commands in the worktree after the developer returns. The"
+      },
+      "id": "f26",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 reports an adopter project running a Python label policy as a beforeRun gate (reported, not verified).",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "has a 375-line Python policy module enforcing S196 ontology label invariants"
+      },
+      "id": "f27",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 says that policy runs as a beforeRun gate.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "runs as a `beforeRun` gate to block dispatch on unlabeled tickets"
+      },
+      "id": "f28",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "A public GitHub code search found no outside user of the plugin path (private repositories are not visible).",
+      "source": {
+        "command": "gh search code '\"@ai-sdlc/orchestrator\" beforeRun' --limit 20 --json repository -q '.[].repository.nameWithOwner'; echo exit=$?",
+        "output": "exit=0",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f29",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "The verification config loader exists.",
+      "what": "verification.yaml loader",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verification-config.ts"
+      },
+      "id": "d1",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "The verify-commands step exists.",
+      "what": "verification step",
+      "exists": {
+        "path": "pipeline-cli/src/steps/verify-commands.ts"
+      },
+      "id": "d2",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "The adopter use reported in issue 730 does not need support in version 1.",
+      "restsOn": ["f27", "f16"],
+      "falsifiedBy": "Confirmation that the adopter gate runs today and must keep running.",
+      "id": "a1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A pre-dispatch ticket check would be a smaller request than a plugin system.",
+      "restsOn": ["f8"],
+      "falsifiedBy": "A design of that check that needs a loader, registration and verdict handling of the same size.",
+      "id": "a2",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A required CI check is unaffected by a malformed verification.yaml, and a pull request can edit the script either route runs, so reviewers must watch for that.",
+      "restsOn": ["f23"],
+      "falsifiedBy": "A CI setup whose check reads verification.yaml, or one that runs the script from the base branch.",
+      "id": "a3",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0038, question 5: should the framework encourage projects to write strict, scripted checks as \"subprocess plugins\" (a small TypeScript wrapper that runs the project's script before work starts), or treat that as a last resort?\n1. Requirement. Section 10 was added in June 2026; issue 730 asked for it. The need, repeatable pass/fail checks, holds. The proposed route is out of reach from the command line; only code that builds the orchestrator itself can register a plugin.\n2. Problem. Scripted rules should not be judged by a language model. The question is whether to support a second extension mechanism for them or use what already runs scripts.\n3. Evidence.\n(1) `beforeRun` exists only in the orchestrator's `run` path (`orchestrator/src/orchestrator.ts:156-164`); `/ai-sdlc execute` has no plugin loading.\n(2) `orchestrator/src/cli/commands/run.ts` passes no plugins, and nothing reads `.ai-sdlc/plugins.yaml`. Code can still pass plugins to `new Orchestrator({ plugins })`.\n(3) A throw there stops the run but is not turned into a verdict: the loop sits outside the `try` that starts at line 168. Section 10.2 says otherwise.\n(4) `beforeRun` receives an issue id, not a diff (`orchestrator/src/plugin.ts:23`), so it cannot check the change.\n(5) The pipeline already runs project commands and gates on exit status (`pipeline-cli/src/steps/verify-commands.ts`), configured in `.ai-sdlc/verification.yaml`.\n(6) Issue 730 reports an adopter project that runs a Python label policy as a `beforeRun` gate. The report is not verified.\n4. Options.\na. Drop section 10 from version 1. Document: add the script to one of the four verification commands (build, test, lint, format), or run it as a required CI check. Cost: a docs page.\nb. Build section 10: a plugin file, loader, verdict handling, both pipelines. Cost: large.\nc. Add a named `policy` command to verification.yaml. Cost: small code and schema change.\nd. Keep section 10 as written, as an escape hatch. Cost: documentation that points to a file nothing reads.\nReject all if someone must block before any agent starts, based only on ticket data.\n5. Recommendation: a. Strongest counter-argument: verification runs after development, so a ticket-label rule wastes a developer run first. It survives only in part: issue 730 reports such a user, and a pre-dispatch check for them would be a separate, smaller request than a plugin system. Trace: the verification.yaml loader exists (this repository has no such file, so defaults apply); nothing new. Silent failure: malformed YAML falls back to pnpm defaults and the check vanishes (`verification-config.ts:25-30`); a required CI check avoids that. A pull request can also edit the script it runs, so reviewers must watch for that.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a.\nCheck: the weakest assumption is that the use reported in issue 730 does not need support in version 1. Confirmation that the adopter's gate runs today and must keep running would falsify it.\n"
+}

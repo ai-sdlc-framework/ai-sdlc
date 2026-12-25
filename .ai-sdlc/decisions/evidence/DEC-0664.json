@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0037#OQ-4",
+  "draftSha256": "ff195270c436d9cdb23dacf1147f86fd151d1d6cb0bd145dc94ea5c9bd99f1ec",
+  "researchedBy": "checking subagent (sonnet), not the author",
+  "researchedAt": "2026-12-25T20:32:48Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 is Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "id": "e1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 author is Alexander Kline",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "id": "e2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 was created 2026-05-19",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      },
+      "id": "e3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Multi-file aggregation is a non-goal but the file may reference others",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 78,
+        "quote": "Multi-file context aggregation (single canonical file; adopter can reference others from it)"
+      },
+      "id": "e4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "That line sits under Non-Goals",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 75,
+        "quote": "### Non-Goals"
+      },
+      "id": "e5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OQ-4 asks about @include",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 143,
+        "quote": "`@include`"
+      },
+      "id": "e6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "CLAUDE.md can import files with @path",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "CLAUDE.md files can import additional files using `@path/to/import` syntax."
+      },
+      "id": "e7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Import depth is at most four hops",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "with a maximum depth of four hops"
+      },
+      "id": "e8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Imports do not reduce context",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "helps organization but doesn't reduce context, since imported files load with the CLAUDE.md importing them"
+      },
+      "id": "e9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "An import outside the working directory is external and needs approval in an interactive session",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "The first time you start an interactive terminal session in a project with external imports, Claude Code shows an approval dialog"
+      },
+      "id": "e10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "A declined import stays disabled",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "If you decline, the imports stay disabled"
+      },
+      "id": "e11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "A backticked path is mentioned without being imported",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "To mention a path in your CLAUDE.md without importing it, wrap it in backticks"
+      },
+      "id": "e12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Non-fork custom and plugin subagents load the project CLAUDE.md hierarchy; only built-in Explore, Plan, web-fetch and omitClaudeMd agents differ",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "every level of the CLAUDE.md hierarchy the main conversation loads"
+      },
+      "id": "e13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Plugin subagents load alongside custom subagents",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:46Z",
+        "quote": "They load automatically alongside your custom subagents"
+      },
+      "id": "e14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0053 brings other material just in time",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 452,
+        "quote": "everything else arrives just-in-time"
+      },
+      "id": "e15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0053 is signed off",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 5,
+        "quote": "lifecycle: Signed Off"
+      },
+      "id": "e16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No adopter documentation task is filed for this",
+      "source": {
+        "command": "grep -rlE 'project-context|RFC-0037' backlog/tasks",
+        "output": "backlog/tasks/AISDLC-1763 - orientation shows open rfc questions that have no decision record.md",
+        "ranAt": "2026-12-25T20:32:46Z"
+      },
+      "id": "e17",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "Dispatched subagents receive imported files as the main session does",
+      "restsOn": ["e7", "e13"],
+      "falsifiedBy": "One dispatched agent unable to quote an imported rule",
+      "id": "e18",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "An agent reads a plainly mentioned file when relevant",
+      "restsOn": ["e12"],
+      "falsifiedBy": "An agent acting without reading a mentioned file its task depended on",
+      "id": "e19",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A declined import leaves the agent working without those rules",
+      "restsOn": ["e11"],
+      "falsifiedBy": "A dispatched agent quoting a rule from a declined import",
+      "id": "e20",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0037 (adopter project context) OQ-4: should the context file support `@include` lines that pull in other files?\n1. Requirement. Raised by Alexander Kline in RFC-0037 (Draft, 2026-05-19). The body's non-goals already choose a single file that may reference others. The harness already does this for CLAUDE.md.\n2. Problem. Should the framework build its own file composition? The axes are reuse of existing specs against a resolver that must handle depth, cycles and paths outside the repository.\n3. Evidence.\n(1) spec/rfcs/RFC-0037-adopter-project-context-inheritance.md:78 excludes multi-file aggregation but says the adopter \"can reference others from it\"; line 143 asks about `@include`.\n(2) https://code.claude.com/docs/en/memory: CLAUDE.md files \"can import additional files using `@path/to/import` syntax\", \"with a maximum depth of four hops\".\n(3) Same page: splitting into imports \"doesn't reduce context\", since imported files load with the file that imports them.\n(4) The same page says an import resolving outside the working directory needs approval in an interactive session.\n(5) RFC-0053 (context engine, signed off) is the route for material fetched only when needed: spec/rfcs/RFC-0053-just-in-time-context-engine.md:452.\n4. Options.\na. Build none: use CLAUDE.md `@path` imports for text every agent needs, and a plain mention of a path for text read on demand. Cost: documentation only.\nb. A framework `@include` directive. Cost: resolver, depth and path checks, tests.\nc. Single file, no includes and no imports. Cost: adopters copy specs, which drift.\nd. A list of files in `pipeline.yaml`. Cost: schema change and loader.\nReject all if conventions must come from a sibling repository in unattended runs; then import approval, not syntax, is the problem.\n5. Recommendation: a. It depends on OQ-2 choosing no new file; if a new file is built instead, start single-file. Strongest counter-argument: imports load everything every time, which repeats the bloat the RFC warns about. It survives because a plain path mention costs one line and the agent reads the file when relevant. Trace: import syntax (exists, harness); adopter documentation (undefined, to write); no config or schema. Silent failure: a declined external import stays disabled and the agent works without those rules.\n6. Domain review. Provisional until Alexander Kline reviews. Class: a.\nCheck: the weakest assumption is that dispatched subagents receive imported files as the main session does. Falsified by one dispatched agent unable to quote an imported rule.\n"
+}

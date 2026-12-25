@@ -1,0 +1,255 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-1",
+  "draftSha256": "b1be683e3ddc0130cfd3355f1ce68bc992372acd682ab8f01ce98e10987bf251",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:33:15Z",
+  "entries": [
+    {
+      "id": "f1",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline (Product owner)",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      }
+    },
+    {
+      "id": "f2",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 is a Draft created May 2026",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      }
+    },
+    {
+      "id": "f3",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The open question pictures 10 or more added reviewers and offers cap or classifier",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 159,
+        "quote": "10+ adopter-defined reviewers"
+      }
+    },
+    {
+      "id": "f4",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0056 is Signed Off",
+      "source": {
+        "file": "spec/rfcs/RFC-0056-composable-workflow-graph.md",
+        "line": 4,
+        "quote": "status: Signed Off"
+      }
+    },
+    {
+      "id": "f5",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The workflow document declares a review fan-out cap constant of 4",
+      "source": {
+        "file": "pipeline-cli/src/workflow/graph.ts",
+        "line": 77,
+        "quote": "export const REVIEW_FANOUT_CAP = 4;"
+      }
+    },
+    {
+      "id": "f6",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The 4 counts security, code, test and the staged slot",
+      "source": {
+        "file": "pipeline-cli/src/workflow/graph.ts",
+        "line": 76,
+        "quote": "(security + code + test + staged slot)"
+      }
+    },
+    {
+      "id": "f7",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A document cap above the ceiling is reported by the cap-ceiling check",
+      "source": {
+        "file": "pipeline-cli/src/workflow/overlay.ts",
+        "line": 298,
+        "quote": "n.cap > CEILINGS.fanoutCap"
+      }
+    },
+    {
+      "id": "f8",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A frozen-set touch is accepted when a decision record authorizes it, so a cap can be raised that way",
+      "source": {
+        "file": "pipeline-cli/src/workflow/overlay.ts",
+        "line": 225,
+        "quote": "if (authorized) notes.push(`frozen entry"
+      }
+    },
+    {
+      "id": "f9",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The only code that compares a fanout cap with a number is the overlay document check; nothing counts started reviewers",
+      "source": {
+        "command": "grep -rn '\\.cap > \\|\\.cap)\\|\\.cap\\b' pipeline-cli/src/workflow pipeline-cli/src/next-step pipeline-cli/src/steps --include=*.ts | grep -v test",
+        "output": "pipeline-cli/src/workflow/overlay.ts:298:    if (n.kind === 'fanout' && typeof n.cap === 'number' && n.cap > CEILINGS.fanoutCap) {\npipeline-cli/src/workflow/overlay.ts:302:        `fanout '${id}' cap ${n.cap} exceeds the plugin ceiling ${CEILINGS.fanoutCap}`,",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f10",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Default is two reviewers, three on trust-chain paths",
+      "source": {
+        "file": "docs/operations/reviewer-set-flag.md",
+        "line": 3,
+        "quote": "is reviewed by **two** agents"
+      }
+    },
+    {
+      "id": "f11",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Test-only and docs-adjacent diffs run the correctness reviewer alone",
+      "source": {
+        "file": "pipeline-cli/src/steps/reviewer-set.ts",
+        "line": 112,
+        "quote": "export const CORRECTNESS_ONLY_REVIEWER_SET"
+      }
+    },
+    {
+      "id": "f12",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "RFC-0038 summary says three reviewers",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 33,
+        "quote": "The plugin currently ships three reviewer agents"
+      }
+    },
+    {
+      "id": "f13",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The classifier knows only testing, critic, security",
+      "source": {
+        "file": "pipeline-cli/src/classifier/classifier.ts",
+        "line": 36,
+        "quote": "export type ReviewerName = 'testing' | 'critic' | 'security';"
+      }
+    },
+    {
+      "id": "f14",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "The current set is derived by a path rule in reviewer-set.ts",
+      "source": {
+        "file": "pipeline-cli/src/steps/reviewer-set.ts",
+        "line": 176,
+        "quote": "export function reviewerSetForDiff"
+      }
+    },
+    {
+      "id": "f15",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Reviewer names are a closed union type",
+      "source": {
+        "file": "pipeline-cli/src/types.ts",
+        "line": 477,
+        "quote": "'code-reviewer' | 'test-reviewer' | 'security-reviewer' | 'correctness-reviewer';"
+      }
+    },
+    {
+      "id": "f16",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "An unsure classifier runs everything",
+      "source": {
+        "file": "pipeline-cli/src/classifier/classifier.ts",
+        "line": 74,
+        "quote": "reviewers: ALL_REVIEWERS,"
+      }
+    },
+    {
+      "id": "f17",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "Review prompts include .ai-sdlc/review-policy.md",
+      "source": {
+        "file": "pipeline-cli/src/steps/07-build-review-prompts.ts",
+        "line": 259,
+        "quote": "const policyPath = join(opts.workDir, '.ai-sdlc', 'review-policy.md');"
+      }
+    },
+    {
+      "id": "f18",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "No code or schema reads .ai-sdlc/reviewers.yaml or adopterReviewers; reviewer registration does not exist",
+      "source": {
+        "command": "grep -rnE '(^|[^-a-z])reviewers\\.yaml|adopterReviewers' pipeline-cli/src orchestrator/src ai-sdlc-plugin spec/schemas --exclude-dir=node_modules --exclude-dir=dist | wc -l",
+        "output": "0",
+        "ranAt": "2026-12-25T20:33:15Z"
+      }
+    },
+    {
+      "id": "f19",
+      "status": "checked",
+      "kind": "fact",
+      "claim": "A project document may lower a cap",
+      "source": {
+        "file": "pipeline-cli/src/workflow/overlay.ts",
+        "line": 6,
+        "quote": "lower caps, change lenses, remove non-frozen nodes"
+      }
+    },
+    {
+      "id": "d1",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "The ceiling value and its document check exist",
+      "what": "review fan-out ceiling",
+      "exists": {
+        "path": "pipeline-cli/src/workflow/overlay.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "status": "checked",
+      "kind": "dependency",
+      "claim": "Project review policy file exists",
+      "what": "review policy",
+      "exists": {
+        "path": ".ai-sdlc/review-policy.md"
+      }
+    },
+    {
+      "id": "a1",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "One guaranteed extra place under a ceiling of 4 is enough for v1",
+      "restsOn": ["f5", "f6", "f9"],
+      "falsifiedBy": "one project naming two required domain reviewers"
+    },
+    {
+      "id": "a2",
+      "status": "checked",
+      "kind": "assumption",
+      "claim": "Raising the constant later is easy, and no project is known to need more places",
+      "restsOn": ["f5", "f18"],
+      "falsifiedBy": "a filed request for more reviewers than the ceiling allows, or a constant change that needs a schema or contract change"
+    }
+  ],
+  "draft": "RFC-0038 (letting a project register its own code reviewers), question 1: should the framework cap how many reviewers run on one pull request?\n1. Requirement. Alexander Kline raised it (RFC-0038, Draft, May 2026), picturing ten or more added reviewers. A bound still makes sense, but the workflow graph (RFC-0056, the pipeline as an editable document) has since declared one. Nobody can register a reviewer today, so deleting the question costs nothing now.\n2. Problem. Should a project's extra reviewers be limited by number, or only by the classifier (the step that picks reviewers from the changed paths)? The axes are review cost against configuration.\n3. Evidence.\n(1) The workflow document declares a review fan-out cap of 4: `pipeline-cli/src/workflow/graph.ts:77`, \"`REVIEW_FANOUT_CAP = 4`\". A project may lower it; raising it needs a decision record on the base branch (`pipeline-cli/src/workflow/overlay.ts`, ceiling check). Only the document is checked: no code counts the reviewers actually started.\n(2) The default is now two reviewers, three on sensitive paths (`docs/operations/reviewer-set-flag.md:3`), one on test-only or docs-adjacent changes, not the three in the RFC's summary.\n(3) The classifier knows only `testing`, `critic`, `security` (`pipeline-cli/src/classifier/classifier.ts:36`); today's set is picked by a path rule (`pipeline-cli/src/steps/reviewer-set.ts`).\n(4) Reviewer names are a closed list (`pipeline-cli/src/types.ts:476`).\n4. Options.\na. No new setting: added reviewers share the declared ceiling of 4. Cost: a count check to write; room for one added reviewer on a sensitive path, more on others.\nb. No cap; trust the classifier. Cost: removes a declared bound, and an unsure classifier runs everything.\nc. A new `maxReviewers` setting. Cost: schema, enforcement, docs, and a rule for which reviewer is dropped.\nd. Do not build registration in version 1; domain rules go in `.ai-sdlc/review-policy.md`, which reviewers already read.\nReject all if a project needs three or more required domain reviewers on one change.\n5. Recommendation: a. Strongest counter-argument: four counts the built-in and staged slots, so a sensitive-path change leaves one place. It survives because raising a code constant later is easy, and no project is known to need more. Trace: the ceiling value exists (graph.ts, overlay.ts) but a count check at run time does not; `.ai-sdlc/reviewers.yaml` is undefined. A registration that would exceed the ceiling must be refused at load; paths are unknown then, so a load-time check must assume three built-in reviewers. Silent failure: a reviewer dropped to fit the cap and never run; refusal prevents it.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a.\nCheck: the weakest assumption is that one guaranteed extra place is enough. One project naming two required domain reviewers would falsify it.\n"
+}

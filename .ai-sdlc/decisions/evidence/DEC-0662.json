@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0037#OQ-2",
+  "draftSha256": "64dba287abf7bc99d6d037ad1e23e5b5f8d4f00c2065b669bc1cbf50e07a0777",
+  "researchedBy": "checking subagent (sonnet), not the author",
+  "researchedAt": "2026-12-25T20:32:42Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 is Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "id": "e1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 author is Alexander Kline",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "id": "e2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 was created 2026-05-19",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      },
+      "id": "e3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 proposes .ai-sdlc/project-context.md",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 86,
+        "quote": "<repo-root>/.ai-sdlc/project-context.md"
+      },
+      "id": "e4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No code under pipeline-cli, orchestrator or ai-sdlc-plugin reads project-context",
+      "source": {
+        "command": "grep -rn 'project-context' pipeline-cli/src orchestrator/src ai-sdlc-plugin --exclude-dir=node_modules --exclude-dir=dist",
+        "output": "(no output, exit 1)",
+        "ranAt": "2026-12-25T20:32:40Z"
+      },
+      "id": "e5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 never mentions CLAUDE.md",
+      "source": {
+        "command": "grep -c 'CLAUDE.md' spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "output": "0",
+        "ranAt": "2026-12-25T20:32:40Z"
+      },
+      "id": "e6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Non-fork custom and plugin subagents load the project CLAUDE.md hierarchy; only built-in Explore, Plan, web-fetch and omitClaudeMd agents differ",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:40Z",
+        "quote": "every level of the CLAUDE.md hierarchy the main conversation loads"
+      },
+      "id": "e7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Plugin subagents load alongside custom subagents",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:40Z",
+        "quote": "They load automatically alongside your custom subagents"
+      },
+      "id": "e8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "omitClaudeMd is the opt-out",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:40Z",
+        "quote": "A subagent whose definition sets `omitClaudeMd` loads only the managed policy files"
+      },
+      "id": "e9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No plugin agent sets omitClaudeMd",
+      "source": {
+        "command": "grep -rn 'omitClaudeMd' ai-sdlc-plugin/agents",
+        "output": "(no output, exit 1)",
+        "ranAt": "2026-12-25T20:32:40Z"
+      },
+      "id": "e10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "AGENTS.md is read by default when there is no CLAUDE.md in the working directory or above",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:40Z",
+        "quote": "By default, Claude reads `AGENTS.md` only when you have no `CLAUDE.md` in your working directory or above it."
+      },
+      "id": "e11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Direct AGENTS.md reading needs v2.1.277 or later",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:40Z",
+        "quote": "Reading `AGENTS.md` directly requires Claude Code v2.1.277 or later."
+      },
+      "id": "e12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "ai-sdlc init creates CLAUDE.md when missing",
+      "source": {
+        "file": "orchestrator/src/cli/commands/init-features.ts",
+        "line": 2345,
+        "quote": "adapters.writeFile(path, `# Project instructions"
+      },
+      "id": "e13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "ai-sdlc init calls the CLAUDE.md pointer step",
+      "source": {
+        "file": "orchestrator/src/cli/commands/init.ts",
+        "line": 855,
+        "quote": "ensureClaudeMdPointer(projectDir, adapters, flags.dryRun)"
+      },
+      "id": "e14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The pointer function is at the cited line",
+      "source": {
+        "file": "orchestrator/src/cli/commands/init-features.ts",
+        "line": 2332,
+        "quote": "export function ensureClaudeMdPointer("
+      },
+      "id": "e15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0070 is Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "id": "e16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0070 names CLAUDE.md as a home of always-on rules",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 118,
+        "quote": "Controls (always-on rules) | `CLAUDE.md`"
+      },
+      "id": "e17",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0070 says a new layer cannot be added without a home",
+      "source": {
+        "file": "spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md",
+        "line": 129,
+        "quote": "a new layer cannot be added without a home"
+      },
+      "id": "e18",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Codex reviewer bridge writes its own prompt file with a fixed structure",
+      "source": {
+        "file": "ai-sdlc-plugin/agents/code-reviewer-codex.md",
+        "line": 129,
+        "quote": "The prompt file MUST have this exact structure"
+      },
+      "id": "e19",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Codex reviewer bridge never mentions CLAUDE.md, AGENTS.md or review-policy.md",
+      "source": {
+        "command": "grep -nE 'CLAUDE\\.md|AGENTS\\.md|review-policy\\.md' ai-sdlc-plugin/agents/code-reviewer-codex.md",
+        "output": "(no output, exit 1)",
+        "ranAt": "2026-12-25T20:32:40Z"
+      },
+      "id": "e20",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Codex reads AGENTS.md files",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+        "readAt": "2026-12-25T20:32:41Z",
+        "quote": "Codex reads AGENTS.md files before doing any work"
+      },
+      "id": "e21",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Codex ignores filenames outside its list, which does not include CLAUDE.md by default",
+      "source": {
+        "url": "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+        "readAt": "2026-12-25T20:32:41Z",
+        "quote": "Filenames not on this list are ignored for instruction discovery."
+      },
+      "id": "e22",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No adopter documentation page for project conventions in CLAUDE.md is filed as a task",
+      "source": {
+        "command": "grep -rlE 'project-context|RFC-0037' backlog/tasks",
+        "output": "backlog/tasks/AISDLC-1763 - orientation shows open rfc questions that have no decision record.md",
+        "ranAt": "2026-12-25T20:32:41Z"
+      },
+      "id": "e23",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "The adopter in the RFC had not already tried CLAUDE.md and found it insufficient",
+      "restsOn": ["e6"],
+      "falsifiedBy": "Alexander naming a failure with the conventions written in CLAUDE.md",
+      "id": "e24",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A reviewer on another harness ignores a convention and approves",
+      "restsOn": ["e19"],
+      "falsifiedBy": "A Codex review that enforces a convention found only in CLAUDE.md",
+      "id": "e25",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "The Codex gap can be fixed where that prompt is built",
+      "restsOn": ["e19"],
+      "falsifiedBy": "The bridge being unable to add project text to its prompt",
+      "id": "e26",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0037 (adopter project context) OQ-2: what should the adopter's project-context file be called?\n1. Requirement. Set by Alexander Kline in RFC-0037 (Draft, 2026-05-19): a well-known path so dispatched developer and reviewer agents inherit project conventions. The need holds. The need for a new path does not appear to: the RFC's motivation never mentions CLAUDE.md, the harness's own project instructions file.\n2. Problem. Should the framework define a second instructions file, or point adopters at the one already loaded? The axes are a framework-owned, discoverable name against two places to keep the same rules.\n3. Evidence.\n(1) spec/rfcs/RFC-0037-adopter-project-context-inheritance.md:86 proposes `.ai-sdlc/project-context.md`; no code under pipeline-cli, orchestrator or ai-sdlc-plugin reads it.\n(2) Custom subagents load \"every level of the CLAUDE.md hierarchy\": https://code.claude.com/docs/en/sub-agents. No plugin agent sets `omitClaudeMd`, the opt-out.\n(3) Without a CLAUDE.md, Claude Code reads AGENTS.md (v2.1.277 or later): https://code.claude.com/docs/en/memory.\n(4) `ai-sdlc init` already writes into CLAUDE.md, creating it if missing (orchestrator/src/cli/commands/init-features.ts:2332); an AGENTS.md is then read by default only if CLAUDE.md imports it.\n(5) RFC-0070 (one home per fact, Draft) names CLAUDE.md as the home of always-on rules and says a new layer cannot be added without a home: spec/rfcs/RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md:118 and :129.\n4. Options.\na. No new file: document CLAUDE.md (or AGENTS.md) as the place for project conventions. Cost: one documentation page.\nb. `.ai-sdlc/project-context.md`, injected by the plugin. Cost: loader, injection for each agent, tests, a second copy of rules.\nc. `.ai-sdlc/CONTEXT.md`. Same cost, vaguer name.\nd. `.ai-sdlc/adopter-context.md`. Same cost.\nReject all if a supported non-Claude agent must receive conventions and reads neither file; then the fix belongs in the prompt builder.\n5. Recommendation: a. Strongest counter-argument: our Codex reviewer bridge (ai-sdlc-plugin/agents/code-reviewer-codex.md) builds its own prompt without CLAUDE.md, and Codex reads AGENTS.md, not CLAUDE.md, by default: https://learn.chatgpt.com/docs/agent-configuration/agents-md. It survives because a new framework file added to agent prompts would not enter that prompt either; the gap can be fixed where the prompt is built. Trace: CLAUDE.md and AGENTS.md loading (exists, harness); adopter documentation page (undefined, to write); no schema or CLI. Silent failure: a reviewer on another harness ignores a convention and approves.\n6. Domain review. Provisional until Alexander Kline reviews. Class: a.\nCheck: the weakest assumption is that the adopter in the RFC had not already tried CLAUDE.md and found it insufficient. Falsified by Alexander naming a failure with the conventions written there.\n"
+}
