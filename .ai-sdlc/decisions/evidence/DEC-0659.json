@@ -1,0 +1,515 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0659",
+  "draftSha256": "609e40d2a9eccc3ed442da58a577cdc8c8f77b3b1e893605569707006f12cb58",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T18:28:59Z",
+  "entries": [
+    {
+      "id": "operator",
+      "kind": "fact",
+      "claim": "On 2026-12-25 the operator said in chat \"yes build it, $10 a day is fine\" to: automatic fork review within 10 USD a day and 3 reviews per PR per day, one GitHub approval, then the contributor's own PR merges; the planner added the 100 USD monthly limit",
+      "status": "checked",
+      "source": {
+        "command": "grep -n contributor-path-2026-12-25 .claude/memory/handoff_ledger_planner.jsonl",
+        "output": "18:28:12Z OPERATOR 2026-12-25 in chat: 'yes build it, $10 a day is fine' ... Planner adds: keep the 100 USD a month from the 2026-11-13 ruling (AISDLC-1266). DEC-0659 = capped-auto-review",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "requirement",
+      "kind": "fact",
+      "claim": "The operator said fork PR #3996 should land if valid and that #3996 itself must land, never close it, no copy",
+      "status": "checked",
+      "source": {
+        "command": "grep -n 3996 .claude/memory/handoff_ledger_planner.jsonl",
+        "output": "18:15Z \"fork PR #3996 should land if valid\"; 18:21Z \"#3996 ITSELF must land, never close it, no copy\"",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "blocked",
+      "kind": "fact",
+      "claim": "PR #3996: the Stage 2/3 job was created 01:34:49Z and started 18:20:57Z on 2026-12-25, after an environment approval",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/runs/51702539960/attempts/1/jobs; .../runs/51702539960/approvals",
+        "output": "Stage 2/3 created_at 01:34:49Z started_at 18:20:57Z; approvals: approved by deefactorial for ucvg-review",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "envjob",
+      "kind": "fact",
+      "claim": "The review job declares environment ucvg-review",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 344,
+        "quote": "environment: ucvg-review"
+      }
+    },
+    {
+      "id": "envrule",
+      "kind": "fact",
+      "claim": "ucvg-review has one required reviewer (deefactorial), prevent_self_review false, can_admins_bypass true, and no deployment branch policy",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/environments/ucvg-review",
+        "output": "required_reviewers: deefactorial; prevent_self_review false; can_admins_bypass true; deployment_branch_policy null",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "reason",
+      "kind": "fact",
+      "claim": "The workflow comment says only that this is the only job that reads ANTHROPIC_API_KEY and that a maintainer approves every run and head",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 342,
+        "quote": "the only job that reads ANTHROPIC_API_KEY"
+      }
+    },
+    {
+      "id": "ruling",
+      "kind": "fact",
+      "claim": "AISDLC-1266 records an operator ruling of 2026-11-13 (100 USD monthly API credit, used sparingly) and the operator chose the approval so that no spend happens without a maintainer action",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/aisdlc-1266 - untrusted pr gate spend controls.md",
+        "line": 27,
+        "quote": "bills `ANTHROPIC_API_KEY` against a monthly API credit of 100 USD"
+      }
+    },
+    {
+      "id": "ruling2",
+      "kind": "fact",
+      "claim": "AISDLC-1266 records the approval as an operator decision chosen over a PR label",
+      "status": "checked",
+      "source": {
+        "file": "backlog/completed/aisdlc-1266 - untrusted pr gate spend controls.md",
+        "line": 41,
+        "quote": "operator decision 2026-11-13, chosen over a PR label"
+      }
+    },
+    {
+      "id": "keyenv",
+      "kind": "fact",
+      "claim": "ANTHROPIC_API_KEY is a secret of environment ucvg-review and not a repository secret; no organization secret is shared with the repository",
+      "status": "checked",
+      "source": {
+        "command": "gh secret list -R ai-sdlc-framework/ai-sdlc [--env ucvg-review]; gh api repos/ai-sdlc-framework/ai-sdlc/actions/organization-secrets",
+        "output": "env ucvg-review: ANTHROPIC_API_KEY. repo: AISDLC_SIGNING_KEY, AI_SDLC_PAT, CODECOV_TOKEN, DEPENDABOT_ALERTS_TOKEN, MARKER_HMAC_SECRET, NPM_TOKEN, SLACK_BOT_TOKEN. organization-secrets total_count 0",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "nokeycontainer",
+      "kind": "fact",
+      "claim": "The host-side step receives the key; the container does not",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 484,
+        "quote": "The sandbox container never receives ANTHROPIC_API_KEY directly"
+      }
+    },
+    {
+      "id": "dockerenv",
+      "kind": "fact",
+      "claim": "docker run forwards only the PR diff and fixture variables into the container, not the key or proxy token",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 2301,
+        "quote": "'SANDBOX_FIXTURE_B64',"
+      }
+    },
+    {
+      "id": "nocheckout",
+      "kind": "fact",
+      "claim": "The fork head is fetched as git objects only and never checked out",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/untrusted-pr-gate.yml",
+        "line": 30,
+        "quote": "The fork PR head is NEVER checked out (AISDLC-704.6)"
+      }
+    },
+    {
+      "id": "mergepolicy",
+      "kind": "fact",
+      "claim": "The sentence \"fork PRs are never agent-merged\" is a refusal in the merge gate code",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 922,
+        "quote": "fork PRs are never agent-merged"
+      }
+    },
+    {
+      "id": "refuses",
+      "kind": "fact",
+      "claim": "evaluatePrTrust refuses every PR whose isCrossRepository is not false",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 962,
+        "quote": "if (pr.isCrossRepository !== false) {"
+      }
+    },
+    {
+      "id": "diffcap",
+      "kind": "fact",
+      "claim": "maxDiffBytes is 200000",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/untrusted-pr-gate.yaml",
+        "line": 70,
+        "quote": "maxDiffBytes: 200000"
+      }
+    },
+    {
+      "id": "diffrefuse",
+      "kind": "fact",
+      "claim": "An oversized diff is refused before the proxy starts or any model call",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/ucvg.ts",
+        "line": 283,
+        "quote": "refuse an oversized diff before the proxy starts or any model call"
+      }
+    },
+    {
+      "id": "tokencap",
+      "kind": "fact",
+      "claim": "max_tokens has a hard ceiling of 4096",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/reviewer-runner.ts",
+        "line": 90,
+        "quote": "export const GATE_MAX_TOKENS_CEILING = 4096;"
+      }
+    },
+    {
+      "id": "model",
+      "kind": "fact",
+      "claim": "The gate model is pinned in code",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/reviewer-runner.ts",
+        "line": 87,
+        "quote": "export const GATE_REVIEWER_MODEL = CLAUDE_SONNET_MODEL_ID;"
+      }
+    },
+    {
+      "id": "modelid",
+      "kind": "fact",
+      "claim": "The pinned model is claude-sonnet-5-5",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/models/claude-model-ids.ts",
+        "line": 19,
+        "quote": "CLAUDE_SONNET_MODEL_ID = 'claude-sonnet-5-5'"
+      }
+    },
+    {
+      "id": "price",
+      "kind": "fact",
+      "claim": "The price seed has claude-sonnet-5-5 at 2 USD input and 10 USD output per million tokens",
+      "status": "checked",
+      "source": {
+        "file": "reference/src/usage/prices-seed.ts",
+        "line": 39,
+        "quote": "['claude-sonnet-5-5', 2,"
+      }
+    },
+    {
+      "id": "calls",
+      "kind": "fact",
+      "claim": "Each run makes three sequential model calls (code, test, security) with no retry in the loop, so one run has a calculable maximum",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/reviewer-runner.ts",
+        "line": 136,
+        "quote": "const roles: ReviewerRole[] = ['code', 'test', 'security'];"
+      }
+    },
+    {
+      "id": "proxylimit",
+      "kind": "fact",
+      "claim": "The inference proxy also limits a request body to 256 KB and a session to 20 requests",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/inference-proxy.ts",
+        "line": 209,
+        "quote": "maxBodyBytes: 256 * 1024"
+      }
+    },
+    {
+      "id": "approved3996",
+      "kind": "fact",
+      "claim": "PR #3996 has a GitHub APPROVED review by deefactorial on head 9d7ec778e (18:19:02Z); the environment was released separately",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3996 -R ai-sdlc-framework/ai-sdlc --json reviews,headRefOid",
+        "output": "APPROVED deefactorial 2026-12-25T18:19:02Z commit 9d7ec778e3bf; headRefOid 9d7ec778e3bf",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "changednothing",
+      "kind": "fact",
+      "claim": "The review triggers no gate: neither workflow listens for pull_request_review",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn pull_request_review .github/workflows/untrusted-pr-gate.yml .github/workflows/ai-sdlc-gate.yml; grep -n 18:19 .claude/memory/handoff_ledger_planner.jsonl",
+        "output": "no matches; ledger 18:19Z: \"this does not release ucvg-review\"",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "localfake",
+      "kind": "fact",
+      "claim": "Without real model access every reviewer returns approved false",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/ucvg.ts",
+        "line": 877,
+        "quote": "Default (CI without sandbox): returns a `FakeModelClient` configured"
+      }
+    },
+    {
+      "id": "forkcount",
+      "kind": "fact",
+      "claim": "Two fork PRs (#3645, #3996) were opened from 2026-11-25 to 2026-12-25, out of 1090 PRs",
+      "status": "checked",
+      "source": {
+        "command": "gh pr list --state all --limit 1000 --search created:<five date windows> --json isCrossRepository",
+        "output": "windows total 268,133,190,196,303; fork: #3645 (2026-12-15), #3996 (2026-12-24)",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "keycap",
+      "kind": "assumption",
+      "claim": "A spending cap is or will be set on the key at the provider; nothing in the repository shows one",
+      "status": "checked",
+      "restsOn": ["ruling", "keyenv"],
+      "falsifiedBy": "The provider console shows no spend limit on the key"
+    },
+    {
+      "id": "traffic",
+      "kind": "assumption",
+      "claim": "10 USD a day covers normal contributor traffic",
+      "status": "checked",
+      "restsOn": ["forkcount", "tokencap", "price"],
+      "falsifiedBy": "A genuine PR waits because the budget is used up"
+    },
+    {
+      "id": "owns",
+      "kind": "assumption",
+      "claim": "The operator owns the merge policy, the key and the spending",
+      "status": "checked",
+      "restsOn": ["ruling", "envrule"],
+      "falsifiedBy": "A decision record names another owner"
+    },
+    {
+      "id": "order",
+      "kind": "assumption",
+      "claim": "The required reviewer is removed only after the limits work; a limit that cannot read its count refuses (design intent, not yet built)",
+      "status": "checked",
+      "restsOn": ["envjob", "envrule"],
+      "falsifiedBy": "The reviewer is removed before the limit check is on main, or the check starts a review on a read error"
+    },
+    {
+      "id": "localkey",
+      "kind": "fact",
+      "claim": "The local mode starts real reviewers only with ANTHROPIC_API_KEY, on the maintainer machine",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/cli/ucvg.ts",
+        "line": 308,
+        "quote": "const credential = process.env['ANTHROPIC_API_KEY'];"
+      }
+    },
+    {
+      "id": "silent",
+      "kind": "fact",
+      "claim": "While the review job waits for approval the PR head carries no status or comment from it",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3996 -R ai-sdlc-framework/ai-sdlc --json statusCheckRollup",
+        "output": "only StatusContext on the head is ai-sdlc/governance-boundary; Stage 2/3 has no steps before approval",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "forkapproval",
+      "kind": "fact",
+      "claim": "Fork pull_request workflows, which produce the required checks, wait for a maintainer \"Approve and run\": policy all_external_contributors; PR Ready run 51702545248 attempt 1 ended action_required",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/actions/permissions/fork-pr-contributor-approval; .../actions/runs/51702545248/attempts/1",
+        "output": "approval_policy all_external_contributors; attempt 1 conclusion action_required, attempt 2 triggered by deefactorial at 04:05Z",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "nothingreruns",
+      "kind": "fact",
+      "claim": "The verdict writer only writes the verdict ref",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/verdict-writer.yml",
+        "line": 116,
+        "quote": "node pipeline-cli/bin/cli-attestation.mjs verdict-write"
+      }
+    },
+    {
+      "id": "gatetrigger",
+      "kind": "fact",
+      "claim": "The PR gate workflow runs on pull_request events only, so a new verdict does not evaluate it again",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 66,
+        "quote": "types: [opened, synchronize, reopened, ready_for_review]"
+      }
+    },
+    {
+      "id": "cost",
+      "kind": "fact",
+      "claim": "Highest cost of one review: 3 calls x (at most about 200k input tokens at 2 USD per million + 4096 output tokens at 10 USD per million) = about 1.32 USD, taking at most one token per diff byte",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c \"print(3*(200000*2+4096*10)/1e6)\"",
+        "output": "1.32288",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "hookgap",
+      "kind": "fact",
+      "claim": "No plugin hook or agent-role rule refuses a PR review approval today",
+      "status": "checked",
+      "source": {
+        "command": "grep -rn \"pr review\\|--approve\" ai-sdlc-plugin/hooks .ai-sdlc/agent-role.yaml",
+        "output": "no matches outside tests",
+        "ranAt": "2026-12-25T18:28:59Z"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "Untrusted PR gate workflow",
+      "what": "Untrusted PR gate workflow",
+      "status": "checked",
+      "exists": {
+        "path": ".github/workflows/untrusted-pr-gate.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "Gate configuration",
+      "what": "Gate configuration",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/untrusted-pr-gate.yaml"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "Merge gate",
+      "what": "Merge gate",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/governance/merge-if-eligible.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "Review runner",
+      "what": "Review runner",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/pipeline/reviewer-runner.ts"
+      }
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "UCVG CLI",
+      "what": "UCVG CLI",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/cli/ucvg.ts"
+      }
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "Verdict writer",
+      "what": "Verdict writer",
+      "status": "checked",
+      "exists": {
+        "path": ".github/workflows/verdict-writer.yml"
+      }
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "claim": "PR ready gate",
+      "what": "PR ready gate",
+      "status": "checked",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d8",
+      "kind": "dependency",
+      "claim": "Landing pass",
+      "what": "Landing pass",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/land-eligible.ts"
+      }
+    },
+    {
+      "id": "d11",
+      "kind": "dependency",
+      "claim": "PreToolUse hook",
+      "what": "PreToolUse hook",
+      "status": "checked",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/enforce-blocked-actions.js"
+      }
+    },
+    {
+      "id": "d9",
+      "kind": "dependency",
+      "claim": "Reconciler",
+      "what": "Reconciler",
+      "status": "checked",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/reconcile.ts"
+      }
+    },
+    {
+      "id": "d10",
+      "kind": "dependency",
+      "claim": "Merge authors",
+      "what": "Merge authors",
+      "status": "checked",
+      "exists": {
+        "path": ".ai-sdlc/agent-role.yaml"
+      }
+    }
+  ],
+  "draft": "DEC-0659: How does a pull request from outside the project (a fork) get reviewed and merged?\n\n1. Requirement. Contributors need a clear path to land their own pull request. The operator set this on 2026-12-25 after PR #3996 sat blocked. The requirement stands. What is questioned are two approvals a maintainer must give on every push before any result exists: the GitHub environment `ucvg-review` for the three-reviewer review, and \"Approve and run\" for the ordinary checks of a fork PR. The first exists because that job is the only one that reads ANTHROPIC_API_KEY, and because the operator ruled on 2026-11-13 (AISDLC-1266) that the key has a monthly credit of 100 US dollars, is used sparingly and spends nothing without a maintainer action. This decision replaces the last part of that ruling and keeps the 100 dollars a month.\n\n2. Problem. An approved, passing fork PR still cannot land without extra steps: the review waits for an approval while the PR shows no status or comment that says so, nothing evaluates the PR gate again when the review verdict arrives, and `cli-merge-if-eligible` refuses every fork PR. The trade-off is less waiting and one human decision, against spending API money before a person has looked.\n\n3. Evidence. The untrusted PR gate runs the review job in the `ucvg-review` environment, which has a required reviewer. The key is an environment secret there. The contributor's code runs in a container that never receives the key, and the fork head is never checked out in that job. The merge code refuses with \"fork PRs are never agent-merged\". A diff over 200,000 bytes is refused before any model call, and each reviewer reply is capped at 4,096 tokens, and there are three calls without a retry, so the highest cost of one review can be calculated in advance: about 1.3 US dollars at the present model and price. PR #3996 was approved by the operator in a GitHub review on its current head, and this changed no gate.\n\n4. Options.\n- capped-auto-review: the review starts by itself after the safety checks pass, within 10 US dollars a day and 100 US dollars a month in total, and 3 reviews per PR per day. Over a limit, it waits for a maintainer. The PR merges when an allow-listed maintainer has approved its current head with a normal GitHub review and all required checks are green.\n- keep-approval: keep the environment approval, but notify the maintainer and explain the wait to the contributor.\n- maintainer-copy: a maintainer carries each contribution into an in-repo branch. The operator refused this for PR #3996 on 2026-12-25.\nWhat would make us reject all of these: a review that costs nothing and needs no key. The local mode is not that; it needs the key and a maintainer's machine for every PR.\n\n5. Recommendation: capped-auto-review. The operator chose it with the 10 dollar daily limit on 2026-12-25, in the planner session; the monthly limit is added by the planner from the earlier ruling. The strongest case against it is that the approval was also the last person in the way if somebody found a way out of the sandbox while the key is on that runner. It survives because the key stays outside the container and a merge still needs a maintainer's approval of the exact head. The budget limits our own spending only; a stolen key is limited only by a cap set on the key at the provider, which must be set and is not shown anywhere in the repository. The protected paths, the safety checks, the three reviewers and the required checks do not change.\nOrder: the limits land first. Then the operator sets the cap on the key, the environment is restricted to the branch `main`, and only then the required reviewer is removed. Without the branch restriction any branch in this repository could declare the environment and read the key. \"Approve and run\" is relaxed last.\nWho approves: agent sessions use the operator's GitHub login, so an agent could forge the approval. A hook must refuse a review approval and an environment approval from an agent session before the merge rule is loosened.\nSilent failure: the limit could fail open and spend without a bound. The check must refuse to start a review when it cannot read the count, and must run again on every re-run.\nAssumption: 10 dollars a day covers normal contributor traffic. It rests on two fork PRs opened in the last 30 days and is falsified by a day on which a genuine PR waits because the budget is used up.\n\n6. Domain review. The operator owns the merge policy, the key and the spending, and made this choice.\n"
+}
