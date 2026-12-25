@@ -1,0 +1,67 @@
+---
+id: AISDLC-1760
+title: 'fix(pipeline-cli): the fork PR sandbox has time to test pipeline-cli, and says so when it runs out'
+status: To Do
+assignee: []
+created_date: '2026-12-25'
+labels:
+  - contributors
+  - untrusted-pr-gate
+  - pipeline-cli
+  - bug
+priority: high
+dependencies: []
+references:
+  - pipeline-cli/src/pipeline/sandbox-runner.ts
+  - pipeline-cli/src/pipeline/sandbox-self-integration.test.ts
+  - pipeline-cli/src/pipeline/reviewer-runner.ts
+  - pipeline-cli/src/cli/ucvg.ts
+  - .ai-sdlc/untrusted-pr-gate.yaml
+  - .github/workflows/untrusted-pr-gate.yml
+  - .github/workflows/ai-sdlc-gate.yml
+  - docs/operations/quality-gate.md
+---
+
+## Description
+
+**Problem.** Fork PR 3996 changes three files, all in `pipeline-cli`. Its review (run 51702539960, 2026-12-25) was rejected because the sandbox hit its time limit, not because a test failed.
+
+- The sandbox started at 18:21:53Z and returned `outcome=resource-breach` at 18:31:58Z, 605 seconds later. `wallClockSeconds` is 600, and wall-clock is the only breach the code ever builds.
+- That one limit covers the dependency install, the root build, the package's whole suite on the base tree, and the suite again with coverage on the head tree.
+- The `pipeline-cli` suite with coverage took 306 seconds in the ordinary CI job on the same head (job 159889646990); the root build took 70. Twice the suite plus the build is about 680 seconds before the install, so a fork PR that touches `pipeline-cli` is not expected to fit. This is an estimate from another job, not a sandbox measurement.
+- The self-test did not catch this: it only tries a diff in `orchestrator`. That took 326 seconds for the whole step on 2026-11-18 (run 44317335806).
+
+After the breach the three paid reviewers still ran, although consensus can never approve a sandbox error. Their prompt said both suites `FAILED` with 0.0% coverage, so two of them reported failing tests that never finished. The log does not name the limit.
+
+**Not known.** Whether the `pipeline-cli` suite passes inside the run container at all (no network, read-only root, `noexec` tmpfs, 4 GB, exported tree). No run has finished there. The self-test below answers it.
+
+## Fix
+
+**Five-step review (requirements first).** 1. Requirement questioned: 600 seconds was a default kept "pending the measured duration" (AISDLC-1296), which allowed up to 1800 with a measurement. Running the base suite stays: the base and head comparison is the gate's rule (AISDLC-501). 2. Deleted: the reviewer calls after a sandbox breach or error, which cost money and cannot change the result. 3. Simplified: one limit stays, no per-package limits. 4. Accelerated: a breach reports at once instead of after three model calls. 5. Automated: the self-test covers the largest package, so the next overrun shows on a maintainer's PR.
+
+- **Measure first.** Add a second case to `sandbox-self-integration.test.ts` whose diff adds one passing test under `pipeline-cli/src/`. Print the duration of each case. The two cases must not share one job's time: run them as separate parallel jobs or matrix entries. The `integration` job has `timeout-minutes: 10` today, so give the self-test a timeout above the sandbox limit.
+- **Then set the limit.** Raise `differentialTest.resourceLimits.wallClockSeconds` in `.ai-sdlc/untrusted-pr-gate.yaml` to the measured time plus about 50 percent, at most 1800. This task names that file and this one change; no other key changes. The code default stays 600.
+- **Job timeout.** `sandbox-and-review` has `timeout-minutes: 30`, which also covers setup and the reviewers. Raise it so it stays at least 10 minutes above the sandbox limit; otherwise GitHub cancels the job and no report is written.
+- **No reviewers after a breach or error.** When the sandbox outcome is not `success`, skip the reviewer matrix and still write the unsigned report with `approved: false`, so Stage 4 refuses it as today.
+- **Say what happened.** The log line, the report and the failure status name the cause: which limit was hit, its value and the elapsed time, or the sandbox error. They never describe an unfinished suite as failed tests. Carry the cause as fixed fields and numbers; never copy sandbox output into a status.
+
+**Stop rule.** The run container's isolation arguments do not change (network, read-only root, tmpfs flags, user, capabilities, seccomp), nor do CPU and memory. If the `pipeline-cli` suite fails inside the container, or needs more than 1800 seconds, stop and report the exact output and the measured time in the verdict notes. Do not skip or exclude tests to make it pass.
+
+Out of scope: rerunning PR 3996, the review budget (AISDLC-1757), the contributor's status comment (AISDLC-1759).
+
+## Acceptance Criteria
+
+- [ ] #1 The self-test runs a `pipeline-cli` diff and an `orchestrator` diff in parallel, and both report `upstreamSuitePassed` and `newTestsPassed` true in the CI run of this PR.
+- [ ] #2 The PR body gives the measured duration of both cases and the new `wallClockSeconds`, which is above the slower one and at most 1800.
+- [ ] #3 The timeout of `sandbox-and-review` is at least 10 minutes above `wallClockSeconds`; a test reads both files and fails when it is not.
+- [ ] #4 After a sandbox breach or error no model call is made, the report is written with `approved: false`, and Stage 4 refuses it (tests for both outcomes).
+- [ ] #5 For a time-limit breach the log, the report and the failure status name the limit and the elapsed time, and none of them says that tests failed (test).
+- [ ] #6 A unit test asserts that the isolation, CPU and memory arguments of the run container are unchanged.
+- [ ] #7 `docs/operations/quality-gate.md` states the new limit, what it covers, and what happens on a breach.
+- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+
+## Context
+
+- **Authority.** The operator asked on 2026-12-25 for the timeout to be investigated and this task filed.
+- **Related.** AISDLC-1296 set the package scope and the 1800 ceiling; AISDLC-1757 and AISDLC-1758 (DEC-0659) rely on this gate being able to pass, and AISDLC-1757 edits the same config, workflow and `ucvg.ts`.
+- **Knowledge store.** `cli-context query "untrusted fork pull request sandbox time limit"` returned no entries on 2026-12-25.
