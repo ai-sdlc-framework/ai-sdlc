@@ -63,6 +63,7 @@
  * @module pipeline/sandbox-runner
  */
 
+import { now } from '../clock.js';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync, chmodSync } from 'node:fs';
 import { spawn, execFileSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { join } from 'node:path';
@@ -2726,7 +2727,7 @@ export async function runSandbox(input: RunSandboxInput): Promise<SandboxResult>
   const effectiveWallClock = wallClockSeconds > 0 ? wallClockSeconds : null;
 
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
-  const startedAt = Date.now();
+  const startedAt = now().getTime();
 
   const wallClockTimeoutPromise: Promise<SandboxResult> | null = effectiveWallClock
     ? new Promise<SandboxResult>((resolve) => {
@@ -2739,7 +2740,7 @@ export async function runSandbox(input: RunSandboxInput): Promise<SandboxResult>
               'wall-clock',
               wallClockSeconds,
               'seconds',
-              Math.round((Date.now() - startedAt) / 1000),
+              Math.round((now().getTime() - startedAt) / 1000),
             ),
           });
         }, effectiveWallClock * 1000);

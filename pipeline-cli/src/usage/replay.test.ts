@@ -1,4 +1,5 @@
 import { execFileSync, spawn as nodeSpawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { isRunning } from '../__test-helpers/is-running.js';
 import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import {
@@ -2170,12 +2171,8 @@ await withReplayClone(createGit(), ${JSON.stringify(repo)}, async (checkout) => 
         expect(readdirSync(tmpRoot)).toEqual([]);
         let alive = true;
         for (let i = 0; i < 50 && alive; i++) {
-          try {
-            process.kill(sleepPid, 0);
-            await new Promise((r) => setTimeout(r, 100));
-          } catch {
-            alive = false;
-          }
+          alive = isRunning(sleepPid);
+          if (alive) await new Promise((r) => setTimeout(r, 100));
         }
         expect(alive).toBe(false);
       } finally {

@@ -54,6 +54,7 @@ import {
   type RiskMapInput,
 } from './index.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { isRunning } from '../__test-helpers/is-running.js';
 
 // A fixture secret in the shape of a GitHub classic token, which redactSecrets knows.
 const SECRET = 'ghp_AbCdEfGhIjKlMnOpQrStUvWxYz0123456789';
@@ -2159,14 +2160,7 @@ describe('executor-git: running commands', () => {
     expect(r.output).not.toContain('MIIE');
   });
 
-  const isAlive = (pid: number): boolean => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  };
+  const isAlive = isRunning;
   // Polling a real OS process with a bounded deadline; not a concurrency/ordering assertion.
   const waitUntil = async (pred: () => boolean, ms: number): Promise<boolean> => {
     const end = Date.now() + ms;
