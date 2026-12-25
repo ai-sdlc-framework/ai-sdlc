@@ -38,6 +38,7 @@ import * as trustClassifierMod from '../pipeline/trust-classifier.js';
 import * as astGateMod from '../pipeline/ast-gate.js';
 import * as sandboxRunnerMod from '../pipeline/sandbox-runner.js';
 import * as cleanRoomSignerMod from '../pipeline/clean-room-signer.js';
+import * as reviewBudgetMod from '../pipeline/review-budget.js';
 import { runUcvgCli, _ucvgSeams } from './ucvg.js';
 import { FakeModelClient } from '../pipeline/reviewer-runner.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -2020,5 +2021,54 @@ describe('runSandboxAndReview — fetch phase failure (AISDLC-1291)', () => {
       _ucvgSeams.modelClientFactory = null;
       removeFixtureDir(sandboxTmp);
     }
+  });
+});
+
+describe('budget-check subcommand', () => {
+  const vars = ['GITHUB_OUTPUT', 'GITHUB_STEP_SUMMARY', 'GITHUB_REPOSITORY'] as const;
+  const saved = vars.map((v) => process.env[v]);
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'ucvg-budget-'));
+    process.env['GITHUB_OUTPUT'] = join(dir, 'out');
+    process.env['GITHUB_STEP_SUMMARY'] = join(dir, 'summary');
+    process.env['GITHUB_REPOSITORY'] = 'o/r';
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  });
+
+  afterEach(() => {
+    vars.forEach((v, i) => {
+      if (saved[i] === undefined) delete process.env[v];
+      else process.env[v] = saved[i];
+    });
+    vi.restoreAllMocks();
+    removeFixtureDir(dir);
+  });
+
+  it('writes allowed=false and exits 1 when the count cannot be read', async () => {
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new Error(`process.exit(${code ?? 0})`);
+    }) as never);
+    await expect(runUcvgCli(['budget-check', '--work-dir', dir])).rejects.toThrow(
+      'process.exit(1)',
+    );
+    expect(readFileSync(join(dir, 'out'), 'utf8')).toMatch(
+      /^allowed=false\ndescription=Not started: the review count cannot be read/,
+    );
+    expect(readFileSync(join(dir, 'summary'), 'utf8')).toContain('UCVG review not started');
+  });
+
+  it('writes allowed=true and the reservation when the decision allows', async () => {
+    vi.spyOn(reviewBudgetMod, 'checkReviewBudget').mockResolvedValue({
+      allowed: true,
+      reservationUsd: 1.5,
+      description: '',
+      reasons: [],
+    });
+    await runUcvgCli(['budget-check', '--work-dir', dir]);
+    expect(readFileSync(join(dir, 'out'), 'utf8')).toBe('allowed=true\ndescription=\n');
+    expect(readFileSync(join(dir, 'summary'), 'utf8')).toContain('Reserved: 1.5000 USD');
   });
 });

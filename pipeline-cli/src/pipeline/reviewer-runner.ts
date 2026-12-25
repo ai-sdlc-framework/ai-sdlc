@@ -123,26 +123,6 @@ export interface ReviewerUsage {
   outputTokens: number;
 }
 
-/** Markdown for the job summary: input and output tokens per reviewer. */
-export function formatUsageSummary(
-  usage: Partial<Record<ReviewerRole, ReviewerUsage>> | undefined,
-): string {
-  const lines = [
-    '### UCVG reviewer token usage',
-    '',
-    '| Reviewer | Input tokens | Output tokens |',
-    '| --- | ---: | ---: |',
-  ];
-  const roles: ReviewerRole[] = ['code', 'test', 'security'];
-  for (const role of roles) {
-    const u = usage?.[role];
-    lines.push(
-      `| ${role} | ${u ? String(u.inputTokens) : 'n/a'} | ${u ? String(u.outputTokens) : 'n/a'} |`,
-    );
-  }
-  return lines.join('\n') + '\n';
-}
-
 /**
  * Injectable model client interface.
  *

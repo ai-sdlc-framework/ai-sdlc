@@ -69,6 +69,16 @@ sandboxDriver: docker
 # A larger diff fails the run before any model call.
 maxDiffBytes: 200000
 
+# Spend limits for the reviews of untrusted PRs, read from main. Each review
+# reserves its highest possible cost (maxDiffBytes plus the prompt and the full
+# output of all three reviewers). The dollar limits cover the last 24 hours and
+# the calendar month (UTC); running reviews count. Raising a number here is the
+# only override.
+reviewBudget:
+  usdPerDay: 10
+  usdPerMonth: 100
+  reviewsPerPrPerDay: 3
+
 # Resource limits per OQ-3 resolution.
 # Configurable: integration/e2e suites may need higher; strict compliance may need lower.
 # Breach behavior: hard abort + needs-maintainer-review label + Decision G0 routing.

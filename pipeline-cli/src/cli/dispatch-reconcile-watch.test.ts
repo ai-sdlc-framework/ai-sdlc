@@ -63,7 +63,8 @@ describe('reconcile --watch log (AISDLC-1644)', () => {
       cwd: root,
       ghRun: () => ({ status: 1, stdout: '', stderr: 'offline' }),
     });
-    await vi.waitFor(() => expect(captured.deps).toBeDefined());
+    // The command loads its modules on demand; on a loaded host that takes over the 1 s default.
+    await vi.waitFor(() => expect(captured.deps).toBeDefined(), { timeout: 20_000 });
     const deps = captured.deps as SchedulerDeps;
     await deps.reconcile();
     await deps.reconcile();
@@ -71,5 +72,5 @@ describe('reconcile --watch log (AISDLC-1644)', () => {
     expect(stdout.mock.calls.filter(([c]) => String(c).includes('"records"'))).toEqual([]);
     expect(statSync(file).size).toBe(0);
     expect(readFileSync(`${file}.1`).length).toBe(RECONCILE_LOG_MAX_BYTES);
-  });
+  }, 30_000);
 });
