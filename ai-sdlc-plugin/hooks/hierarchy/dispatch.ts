@@ -23,6 +23,7 @@ import {
 } from './executor.ts';
 import type { Ports } from './executor.ts';
 import { dropHeldBlockers, flushNotices, postNotice } from './notices.ts';
+import { tierNotices } from './tier-notices.ts';
 import type { RecordSend } from './notices.ts';
 
 export { readBinDir, resolveBoardDir };
@@ -476,6 +477,16 @@ export async function deliverMessageRequests(
     const { id, to, text } = req;
     if (typeof id !== 'string' || !/^[0-9]+-[a-z0-9]+$/.test(id)) continue;
     if (typeof to !== 'string' || typeof text !== 'string' || sent[id]) continue;
+    // AISDLC-1753: a tier notice for this session itself cannot be sent to it; it is submitted here.
+    if (to === state.sessionName && text.startsWith('Decision DEC-')) {
+      if (ran(await safe(() => p.submit({ text })))) {
+        sent[id] = true;
+        await writeBoardFile(p.runProcess, state, `message-requests/${id}.delivered`, '');
+        await tierNotices(p.runProcess, state, text, '');
+        note(state, `message ${id} submitted`);
+      }
+      continue;
+    }
     if (COMMAND_LINE.test(text)) {
       const at = new Date().toISOString();
       const ok = ran(await safe(() => p.send({ to, text })));

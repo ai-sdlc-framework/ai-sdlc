@@ -20,6 +20,7 @@ import {
   senderOf,
 } from './executor.ts';
 import type { ExecutorState, Ports, RotationPlan } from './executor.ts';
+import { NOTICES_PER_TURN, tierNotices } from './tier-notices.ts';
 
 type Any = any;
 
@@ -235,6 +236,35 @@ export async function plannerSessionReceive(
     return next(e);
   };
   return handle().catch(() => next(e));
+}
+
+/**
+ * AISDLC-1753: attach the unread planner notices to the prompt that starts the next turn and mark them
+ * read once the prompt is accepted. A notice the prompt itself carries is only marked read.
+ */
+export async function plannerPromptSubmit(
+  state: PlannerState,
+  $: Any,
+  e: Any,
+  next: Any,
+): Promise<Any> {
+  // The handoff turn is cleared right after: a notice shown there would be lost.
+  if (!state.enabled || state.handoffTurnPending) return next(e);
+  const run = (a: { command: string; args: string[] }) => $.process.run([a.command, ...a.args]);
+  const unread = (await tierNotices(run, state, String(e?.text ?? ''), 'design')).slice(
+    0,
+    NOTICES_PER_TURN,
+  );
+  if (unread.length === 0) return next(e);
+  const block = [
+    'Unread decision notices from the board (answer or forward each):',
+    ...unread.map((n) => `- ${n.at} ${n.text}`),
+  ].join('\n');
+  const result = await next({ ...e, context: [...(e.context ?? []), block] });
+  if (!(result && typeof result === 'object' && 'drop' in result)) {
+    await tierNotices(run, state, unread.map((n) => n.text).join('\n'), '');
+  }
+  return result;
 }
 
 export async function plannerTurnStart(

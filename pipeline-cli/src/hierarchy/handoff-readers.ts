@@ -43,6 +43,9 @@ import type { PrLifecycleConfig } from './pr-lifecycle-config.js';
 import { SWEEP_STATUS_FILE } from '../steps/00-sweep.js';
 import { tierEnteredAt } from '../decisions/escalation-chain.js';
 import { listDecisions } from '../decisions/projection.js';
+import { unreadTierNotices } from '../decisions/tier-notices.js';
+import { readSessionRegistry } from './registry.js';
+import { readRosterChecked } from './roster.js';
 
 /** One thing waiting in a hand-off. */
 export interface PendingItem {
@@ -555,6 +558,40 @@ export function readWorktreeToRemoval(ctx: WatchdogContext): PendingItem[] {
   return [{ id: 'worktree-sweep', since: null, detail: `${r.eligible} eligible and not removed` }];
 }
 
+/**
+ * AISDLC-1753: the roster's planner pid is dead while another session holds the name, or notices
+ * wait unread. Names both sessions.
+ */
+function plannerSessionGap(ctx: WatchdogContext): PendingItem | null {
+  let planner;
+  try {
+    planner = readRosterChecked(ctx.boardDir).roster.sessions.find(
+      (e) => e.role === 'planner' && e.status === 'running',
+    );
+  } catch {
+    return null;
+  }
+  if (!planner || !(planner.pid > 0) || ctx.isAlive(planner.pid)) return null;
+  const home = ctx.env['HOME'];
+  const configDir = ctx.env['CLAUDE_CONFIG_DIR'] ?? (home ? path.join(home, '.claude') : undefined);
+  const { name, pid } = planner;
+  const others = configDir
+    ? readSessionRegistry(path.join(configDir, 'sessions')).filter(
+        (s) => s.name === name && s.pid !== pid && ctx.isAlive(s.pid),
+      )
+    : [];
+  const unread = unreadTierNotices(ctx.boardDir, 'design');
+  if (others.length === 0 && unread.length === 0) return null;
+  const holder = others.length
+    ? `session ${name} pid ${others.map((s) => s.pid).join(', ')} holds the name`
+    : `no live session is registered as ${name}`;
+  return {
+    id: 'planner-session',
+    since: unread[0]?.at ?? null,
+    detail: `roster planner ${name} pid ${pid} is dead; ${holder}; ${unread.length} unread notice(s)`,
+  };
+}
+
 /** Component liveness: host tick, scheduler pid, webhook, judgment records, executor cap, control service. */
 export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
   const out: PendingItem[] = [];
@@ -571,6 +608,9 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
       detail: `scheduler pid ${sched.pid} is dead`,
     });
   }
+
+  const planner = plannerSessionGap(ctx);
+  if (planner) out.push(planner);
 
   for (const [name, since] of Object.entries(readPermissionBlocked(ctx.boardDir))) {
     out.push({

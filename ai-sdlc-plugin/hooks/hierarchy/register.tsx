@@ -45,6 +45,7 @@ import {
 } from './dispatch.ts';
 import type { DispatchPorts, DispatchState } from './dispatch.ts';
 import {
+  plannerPromptSubmit,
   plannerSessionMeasure,
   plannerSessionReceive,
   plannerTurnComplete,
@@ -52,6 +53,7 @@ import {
   PLANNER_ROTATE_AT_TOKENS,
 } from './planner.ts';
 import type { PlannerState } from './planner.ts';
+import { tierNotices } from './tier-notices.ts';
 
 type Any = any;
 
@@ -97,6 +99,15 @@ async function onReceive(r: Router, $: Any, e: Any, next: Any): Promise<Any> {
       result,
       r.current === 'operator-dispatch',
     );
+  // AISDLC-1753: a tier notice that reached the model is acknowledged.
+  const heard = String(e?.text ?? '');
+  if (r.current === 'planner' && heard.includes('Decision DEC-') && !result?.consumed)
+    await tierNotices(
+      (a) => $.process.run([a.command, ...a.args]),
+      { boardDir: r.boardDir, projectDir: r.projectDir },
+      heard,
+      '',
+    );
   // AISDLC-1525: the receipt of a gap watchdog report, for the message id it carries.
   if (r.current === 'planner' && r.sessionName)
     await writeWatchdogReceipt(
@@ -107,6 +118,9 @@ async function onReceive(r: Router, $: Any, e: Any, next: Any): Promise<Any> {
       result,
     );
   return result;
+}
+function onPromptSubmit(r: Router, $: Any, e: Any, next: Any): Any {
+  return r.current === 'planner' ? plannerPromptSubmit(r.planner, $, e, next) : next(e);
 }
 function onTurnStart(r: Router, $: Any, e: Any, next: Any): Any {
   if (r.current === 'planner') return plannerTurnStart(r.planner, $, e, next);
@@ -151,6 +165,7 @@ export const register = (on: Any, options?: Any): void => {
   // The host refuses any on() after register() returned (AISDLC-1081), so every hook is registered here,
   // once. The forwarders pass the event through while router.current is empty (no role armed).
   on('session.receive', ($: Any, e: Any, next: Any) => onReceive(router, $, e, next));
+  on('prompt.submit', ($: Any, e: Any, next: Any) => onPromptSubmit(router, $, e, next));
   on('turn.start', ($: Any, e: Any, next: Any) => onTurnStart(router, $, e, next));
   on('turn.complete', ($: Any, e: Any, next: Any) => onTurnComplete(router, $, e, next));
   on('session.measure', ($: Any, e: Any, next: Any) => onMeasure(router, $, e, next));

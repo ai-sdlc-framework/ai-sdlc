@@ -5,7 +5,8 @@
  * board lists, pending asks) is repeated beyond one count line each.
  *
  * Sections have a priority. Past {@link ORIENT_BUDGET_CHARS} the lowest-priority sections lose
- * their trailing lines and a note says which; a held-for-planner line is never dropped.
+ * their trailing lines and a note says which; a held-for-planner line or an unread notice is never
+ * dropped.
  */
 
 import { formatBudget } from './budget.js';
@@ -62,6 +63,8 @@ export interface OrientInput {
   proposals?: OrientProposal[];
   /** Failed tasks on the board with their last errors (AISDLC-1695). */
   failures?: FailedTaskErrors[];
+  /** Unread planner-tier notices, oldest first (AISDLC-1753). */
+  notices?: Array<{ at: string; text: string }>;
 }
 
 interface Section {
@@ -147,9 +150,13 @@ export function healthLines(s: StatusResult): string[] {
 /** The orientation as sections, highest priority first (the first one is never cut). */
 export function orientSections(input: OrientInput): { held: string[]; sections: Section[] } {
   const { status: s } = input;
-  const held = (s.routedToPlanner ?? []).map(
-    (r) => `held for planner: PR #${r.pr} waiting ${formatWait(r.waitMs)} (${clip(r.reason, 200)})`,
-  );
+  const held = [
+    ...(s.routedToPlanner ?? []).map(
+      (r) =>
+        `held for planner: PR #${r.pr} waiting ${formatWait(r.waitMs)} (${clip(r.reason, 200)})`,
+    ),
+    ...(input.notices ?? []).map((n) => `unread notice since ${n.at}: ${n.text}`),
+  ];
   const heldPrs = new Set((s.routedToPlanner ?? []).map((r) => r.pr));
   const board = s.board;
   const roster = s.rows.length
@@ -253,7 +260,7 @@ export function orientSections(input: OrientInput): { held: string[]; sections: 
 }
 
 /**
- * The printed lines. Held-for-planner lines come first and always print; the sections after
+ * The printed lines. Held-for-planner lines and unread notices come first and always print; the sections after
  * them print in priority order until the budget is used, the first one that does not fit is cut
  * and later ones are omitted, each named in a closing note.
  */
