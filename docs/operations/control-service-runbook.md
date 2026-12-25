@@ -111,3 +111,13 @@ A group row is `[label, CPU %, resident MB, processes]`. CPU is the share of the
 No record holds a command line or an environment value: only group, program name and pid. A name that looks like a credential is written as `[redacted]`.
 
 Limits to know when reading it: CPU of a process that starts and ends between two samples is in `host.cpu` but in no group; Linux reports process CPU time in whole seconds, so small group shares are coarse there; resident memory counts shared pages once per process; the desktop app's web view processes that the system starts itself count as `other`.
+
+## 13. Reading samples and limits
+
+`resources.read` (contract 1.12.0) returns the newest sample and a series for `span` `1h` (default, from memory), `24h` or `14d` (from the sample records of the log). A series has at most 500 points. Each value of a point is the highest of the samples it covers, `diskFreeGb` the lowest, so a one-sample peak stays visible. With `AI_SDLC_LOG_DIR=off` the longer spans hold only the hour kept in memory.
+
+`resources.limits` returns one row per limit of a project: value, current use, default, where the value was set (`env`, `file` or `code`) and what happens when it is reached. `measured: false` means the use is not measured; it is not 0. The row `executor cap` names in `limitedBy` the row that set it. No call changes a limit.
+
+Environment values are those of the service process. A session started with another environment (for example another `AI_SDLC_EXECUTORS_MAX`) runs under another value than the row shows.
+
+Disk use is what the last disk report measured (`disk-report.json` on the board, refreshed by the dispatch tick).

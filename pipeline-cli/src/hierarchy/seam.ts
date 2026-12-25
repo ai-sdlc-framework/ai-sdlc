@@ -6,4 +6,5 @@ export * from './read.js';
 export * from './write.js';
 export { writeMessageRequest } from './message-request.js';
 export { readRosterChecked } from './roster.js';
+export { readLimits, type LimitRow, type LimitsOptions, type LimitsRead } from './limits.js';
 export { parseMemInfo, parseVmStat } from './preflight.js';

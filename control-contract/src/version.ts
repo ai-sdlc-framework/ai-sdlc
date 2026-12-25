@@ -4,7 +4,7 @@
  * is additive only: a new call, a new optional request field, a new response field, a new event
  * type. A client built for major N refuses a service that reports another major.
  */
-export const CONTRACT_VERSION = '1.11.0';
+export const CONTRACT_VERSION = '1.12.0';
 
 /** The major version of {@link CONTRACT_VERSION}. */
 export const CONTRACT_MAJOR = 1;

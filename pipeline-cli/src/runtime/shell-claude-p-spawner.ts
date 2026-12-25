@@ -64,6 +64,7 @@
  * @see ai-sdlc-plugin/agents/{developer,code-reviewer,test-reviewer,security-reviewer}.md
  */
 
+import { DEFAULT_AGENT_TIMEOUT_MS } from '../harness-defaults.js';
 import { spawn as nodeSpawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import {
@@ -152,8 +153,6 @@ export interface ShellClaudePSpawnerOptions {
  */
 export const DEFAULT_MODELS: Partial<Record<SubagentType, string>> = DEFAULT_ROLE_MODELS;
 
-const DEFAULT_TIMEOUT_MS = 30 * 60 * 1000; // 30 min
-
 /** Minimal host env for the docker client only; it never reaches the container. */
 function dockerClientEnv(host: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
@@ -178,7 +177,7 @@ export class ShellClaudePSpawner implements SubagentSpawner {
     // with the SubagentSpawner.spawn method on the prototype — instance
     // fields shadow methods of the same name.
     this.processSpawner = options.spawn ?? (nodeSpawn as ProcessSpawner);
-    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_AGENT_TIMEOUT_MS;
     this.extraArgs = options.extraArgs ?? [];
     this.permissionMode = options.permissionMode ?? 'bypassPermissions';
     this.pinnedModels = { ...(options.models ?? {}) };
