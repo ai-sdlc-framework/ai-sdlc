@@ -431,6 +431,84 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @ai-sdlc/pipeline-cli test
 
+  # ── Pipeline canary (AISDLC-1023, AISDLC-1747) ──────────────────────────
+  # Proves the pipeline can still ship a PR, on the filesystem the executors run
+  # on (macOS is case-insensitive; Linux hid the 2026-10-21 Step 10.5 outage).
+  # DEC-0655: runs only on the same-repo release-please PR, as pipeline-cli-macos
+  # does, so a red canary blocks the release and a macOS runner shortage never
+  # blocks a regular PR. The notify step posts pipeline-canary-red / -green with
+  # the PR head sha to the RFC-0054 webhook (secrets AI_SDLC_WEBHOOK_URL and
+  # AI_SDLC_WEBHOOK_SECRET); without them it is a no-op. A cancelled run posts
+  # nothing. See docs/operations/main-health-monitor.md.
+  pipeline-canary:
+    name: Pipeline Canary (macOS)
+    needs: detect
+    if: >-
+      needs.detect.outputs.draft != 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.ref == 'release-please--branches--main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build pipeline-cli
+        run: pnpm --filter @ai-sdlc/pipeline-cli... build
+
+      - name: Run pipeline canary
+        id: canary
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/pipeline-canary.mjs 2>&1 | tee "$RUNNER_TEMP/canary.log"
+
+      - name: Notify dispatch webhook
+        if: ${{ !cancelled() }}
+        env:
+          WEBHOOK_URL: ${{ secrets.AI_SDLC_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.AI_SDLC_WEBHOOK_SECRET }}
+          CANARY_OUTCOME: ${{ steps.canary.outcome }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "[pipeline-canary] no webhook configured; skipping notify"
+            exit 0
+          fi
+          if [ "$CANARY_OUTCOME" = "success" ]; then kind=pipeline-canary-green; else kind=pipeline-canary-red; fi
+          detail="$(tail -c 3500 "$RUNNER_TEMP/canary.log" 2>/dev/null || true)"
+          body="$(jq -nc --arg repo "$GITHUB_REPOSITORY" --arg sha "$HEAD_SHA" --arg detail "$detail" '{repository: {full_name: $repo}, sha: $sha, detail: $detail}')"
+          sig="sha256=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | sed 's/^.* //')"
+          curl -sS --max-time 20 -X POST "$WEBHOOK_URL" \
+            -H "content-type: application/json" \
+            -H "x-github-event: $kind" \
+            -H "x-github-delivery: canary-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            -H "x-hub-signature-256: $sig" \
+            --data "$body" || echo "::warning::could not reach the dispatch webhook"
+
+      - name: Fail on canary failure
+        if: steps.canary.outcome != 'success'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "## pipeline canary is RED at ${HEAD_SHA:0:8}" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::pipeline canary FAILED; see 'Run pipeline canary'. Runbook: docs/operations/main-health-monitor.md"
+          exit 1
+
   # ── Desktop app (AISDLC-1562, RFC-0066 phase 4) ─────────────────────────
   # Builds the unsigned Tauri app on macOS. DEC-0518: runs only on the same-repo release-please PR
   # (every release PR, no path filter), as pipeline-cli-macos does, so a Rust compile error, a broken
@@ -1576,6 +1654,7 @@ jobs:
         typecheck,
         build-test,
         pipeline-cli-macos,
+        pipeline-canary,
         desktop-app,
         integration,
         backlog-drift,
@@ -1621,6 +1700,8 @@ jobs:
           # archetype-conditional jobs that legitimately skip must be listed
           # in allowed-skips so that the aggregator doesn't fail on their skip:
           #   - lint / build-test / integration: skip on docs-only PRs
+          #   - pipeline-cli-macos / pipeline-canary / desktop-app: run only on the
+          #     same-repo release-please PR
           #   - verdict-check: skips on docs-only, records-only and dependabot PRs
           #   - dependency-review-gate: skips on non-dep PRs (deps==false)
           #   - dor-readiness-gate: skips on PRs that touch no backlog/tasks/*.md
@@ -1637,6 +1718,7 @@ jobs:
             typecheck,
             build-test,
             pipeline-cli-macos,
+            pipeline-canary,
             desktop-app,
             integration,
             first-run-smoke,

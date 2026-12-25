@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Post-merge pipeline canary (AISDLC-1023).
+ * Pipeline canary (AISDLC-1023); run on the release PR (AISDLC-1747).
  *
  * After a merge broke Step 10.5 (2026-10-21), nothing on main noticed: the
  * first-run smoke drives the legacy path and Linux hides the filesystem-case
