@@ -1295,6 +1295,7 @@ export async function runHierarchyCli(
         const { listOpenResearchRequests } = await import('../decisions/research-request.js');
         const { listOpenProposalRequests } = await import('../decisions/proposal-request.js');
         const { failedTaskErrors } = await import('../telemetry/task-errors.js');
+        const { unreadTierNotices } = await import('../decisions/tier-notices.js');
 
         if (flags.role !== 'planner') {
           process.stderr.write(`cli-hierarchy orient: use 'orient --role planner'\n`);
@@ -1325,6 +1326,7 @@ export async function runHierarchyCli(
           decisions,
           digestLine,
           briefs: briefStatus(deps.boardDir),
+          notices: unreadTierNotices(deps.boardDir, 'design'),
           research: listOpenResearchRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
           proposals: listOpenProposalRequests({ projectRoot: deps.cwd, boardDir: deps.boardDir }),
           failures: failedTaskErrors({
@@ -1793,7 +1795,9 @@ export async function runHierarchyCli(
       }
       case 'tick': {
         const { fetchClosedUnmergedPrs } = await import('../kpi/closed-unmerged.js');
-        const { promoteExpiredDecisions } = await import('../decisions/escalation-chain.js');
+        const { createQueueSender, promoteExpiredDecisions } =
+          await import('../decisions/escalation-chain.js');
+        const { queueUnreadTierNotices } = await import('../decisions/tier-notices.js');
         const { notifyChannel, runDigestProducer } =
           await import('../decisions/digest-delivery.js');
         const { nextDecisionIdDurable } = await import('../decisions/remote-persist.js');
@@ -1811,7 +1815,6 @@ export async function runHierarchyCli(
         const { createSystemIdentity } = await import('../hierarchy/caller-identity.js');
         const { hierarchySpawn, reapOrphanExecutorSessions, executorSessionGone } =
           await import('../hierarchy/spawn.js');
-        const { createTmuxBriefSender } = await import('../hierarchy/brief-notify.js');
         const { hierarchyDown } = await import('../hierarchy/down.js');
         const { hierarchyRestart } = await import('../hierarchy/restart.js');
         const { repairHierarchy, readStatusRows } = await import('../hierarchy/status.js');
@@ -2257,7 +2260,7 @@ export async function runHierarchyCli(
                       boardDir: deps.boardDir,
                       identity: extras.identity ?? createSystemIdentity(deps.boardDir),
                       sessions: () => readRosterChecked(deps.boardDir).roster.sessions,
-                      send: extras.sendBrief ?? createTmuxBriefSender(deps.run),
+                      send: extras.sendBrief ?? createQueueSender(deps.boardDir),
                       emit,
                     }),
                     {
@@ -2314,6 +2317,10 @@ export async function runHierarchyCli(
             ),
             // AISDLC-1464: the dispatch module delivers these as `rotate` through $.session.send.
             rotateRequests: part('resultRotateRequests', () => readRotateRequests(deps.boardDir)),
+            // AISDLC-1753: an unread tier notice no message carries yet is queued before the list is read.
+            queuedNotices: part('resultQueuedNotices', () =>
+              queueUnreadTierNotices(deps.boardDir, deps.now()),
+            ),
             // AISDLC-1446: queued peer messages (a digest veto) the module delivers through $.session.send.
             messageRequests: part('resultMessageRequests', () =>
               settleMessageRequests(deps.boardDir),

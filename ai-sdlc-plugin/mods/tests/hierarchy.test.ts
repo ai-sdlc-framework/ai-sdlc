@@ -190,6 +190,7 @@ describe('hierarchy module: gate', () => {
     await s.start();
     await s.start();
     expect([...s.handlers.keys()].sort()).toEqual([
+      'prompt.submit',
       'session.measure',
       'session.receive',
       'session.start',

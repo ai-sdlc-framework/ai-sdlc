@@ -19,15 +19,14 @@ import path from 'node:path';
 
 import { now } from '../clock.js';
 import { unblockManifest } from '../dispatch/board.js';
-import { createTmuxBriefSender, type BriefSender } from '../hierarchy/brief-notify.js';
 import {
   createSystemIdentity,
   resolveCaller,
   type IdentityDeps,
 } from '../hierarchy/caller-identity.js';
 import { createStreamEmitter, type EventEmitter } from '../hierarchy/emit.js';
+import { writeMessageRequest } from '../hierarchy/message-request.js';
 import { readRosterChecked } from '../hierarchy/roster.js';
-import { createSystemRunner } from '../hierarchy/system-runner.js';
 import { resolveTrustedBoard } from '../hierarchy/trusted-root.js';
 import type { HierarchyRole, RosterEntry } from '../hierarchy/types.js';
 import {
@@ -40,6 +39,7 @@ import { loadDecisionsConfig, type DecisionsConfig } from './decisions-config.js
 import { appendDecisionEvent, makeRoutingChangedEvent } from './event-log.js';
 import { listDecisions } from './projection.js';
 import { DECISIONS_SYNC_BRANCH } from './remote-persist.js';
+import { markTierNoticeQueued, recordTierNotice } from './tier-notices.js';
 
 /** Default minutes an escalated decision may wait at a tier. */
 export const DEFAULT_ESCALATION_TIMEBOX_MINUTES = { operational: 30, design: 240 } as const;
@@ -109,6 +109,17 @@ export function answerRefusal(
   return `a ${tier} decision is answered by ${who}; ${caller.name} has the role ${caller.role}. ${next}`;
 }
 
+/** Hands one message to a roster session; returns the message request id when it queued one. */
+export type NoticeSender = (entry: RosterEntry, message: string) => string | void;
+
+/**
+ * The production sender (AISDLC-1753): a message request the dispatch hooks module delivers through
+ * `$.session.send`, which reaches whoever holds the roster name. Nothing is typed into a pane.
+ */
+export function createQueueSender(boardDir: string): NoticeSender {
+  return (entry, message) => writeMessageRequest(boardDir, entry.name, message, now());
+}
+
 /** Collaborators of the chain; every one is injected in tests. */
 export interface ChainDeps {
   boardDir: string;
@@ -116,14 +127,15 @@ export interface ChainDeps {
   identity: IdentityDeps;
   /** Roster entries; may throw when the roster cannot be read. */
   sessions: () => RosterEntry[];
-  /** Types one message into a roster session. */
-  send: BriefSender;
+  send: NoticeSender;
   emit: EventEmitter;
+  /** Where tier notices are stored, when not `boardDir`. */
+  noticeBoard?: string;
 }
 
-/** Production collaborators: the main checkout's board, `ps`, tmux and the events stream. */
+/** Production collaborators: the main checkout's board, `ps` and the events stream. */
 export function createSystemChainDeps(workDir: string): ChainDeps {
-  // AISDLC-1113: a process under test must never type into a live roster session.
+  // AISDLC-1113: a process under test must never message a live roster session or write its board.
   const underTest = process.env.VITEST !== undefined || process.env.NODE_ENV === 'test';
   const boardDir =
     resolveTrustedBoard(process.cwd())?.boardDir ?? path.join(workDir, '.ai-sdlc', 'dispatch');
@@ -131,15 +143,16 @@ export function createSystemChainDeps(workDir: string): ChainDeps {
     boardDir,
     identity: createSystemIdentity(boardDir),
     sessions: () => readRosterChecked(boardDir).roster.sessions,
-    send: underTest ? recordingSend(testSentMessages) : createTmuxBriefSender(createSystemRunner()),
+    send: underTest ? recordingSend(testSentMessages) : createQueueSender(boardDir),
     emit: createStreamEmitter(),
+    ...(underTest ? { noticeBoard: path.join(workDir, '.ai-sdlc', 'dispatch') } : {}),
   };
 }
 
-/** Messages the test-mode sender swallowed instead of typing into a session (AISDLC-1113). */
+/** Messages the test-mode sender swallowed instead of queueing them (AISDLC-1113). */
 export const testSentMessages: Array<{ to: string; message: string }> = [];
 
-function recordingSend(sink: Array<{ to: string; message: string }>): BriefSender {
+function recordingSend(sink: Array<{ to: string; message: string }>): NoticeSender {
   return (entry, message) => {
     sink.push({ to: entry.name, message });
   };
@@ -180,7 +193,7 @@ function runningSessions(deps: ChainDeps): RosterEntry[] {
   }
 }
 
-/** One line of plain text, safe to type into a terminal. */
+/** One line of plain printable text. */
 export function oneLine(text: string, max = 160): string {
   const flat = text
     .replace(/[^\x20-\x7e]+/g, ' ')
@@ -196,10 +209,16 @@ export interface NotifyResult {
   reason?: string;
 }
 
-function sendTo(deps: ChainDeps, entry: RosterEntry | undefined, message: string): NotifyResult {
+function sendTo(
+  deps: ChainDeps,
+  entry: RosterEntry | undefined,
+  message: string,
+  queued?: (requestId: string) => void,
+): NotifyResult {
   if (!entry) return { sent: false, reason: 'no running session in the roster' };
   try {
-    deps.send(entry, message);
+    const requestId = deps.send(entry, message);
+    if (typeof requestId === 'string') queued?.(requestId);
     return { sent: true, to: entry.name };
   } catch (err) {
     return {
@@ -217,8 +236,8 @@ export function tierSession(deps: ChainDeps, tier: EscalationTier): RosterEntry 
 }
 
 /**
- * The one-line text typed into a session. It carries only the decision id, the
- * tier and a fixed command: the raiser's free text is never typed into another
+ * The one-line text sent to a session. It carries only the decision id, the
+ * tier and a fixed command: the raiser's free text is never sent to another
  * session (it would be an instruction-injection channel); the receiver reads it
  * as data through `cli-decisions show`.
  * @throws when the id or tier is not in the allowed shape.
@@ -242,7 +261,10 @@ export function decisionMessage(
   return `Decision ${decisionId} (${tier}) needs an answer. Read it with: cli-decisions show ${decisionId}${store}`;
 }
 
-/** Tell the session that owns `tier` about a decision (id, tier and the decision store path). Never throws. */
+/**
+ * Tell the session that owns `tier` about a decision (id, tier and the decision store path). The
+ * notice is stored unread on the board before it is sent (AISDLC-1753). Never throws.
+ */
 export function notifyTier(
   deps: ChainDeps,
   tier: EscalationTier,
@@ -251,11 +273,17 @@ export function notifyTier(
 ): NotifyResult {
   if (tier === 'operator') return { sent: false, reason: 'the operator has no session' };
   try {
-    return sendTo(
-      deps,
-      tierSession(deps, tier),
-      decisionMessage('needs-answer', decisionId, tier, storePath),
-    );
+    const text = decisionMessage('needs-answer', decisionId, tier, storePath);
+    const board = deps.noticeBoard ?? deps.boardDir;
+    let noticeId: string | undefined;
+    try {
+      noticeId = recordTierNotice(board, { decisionId, tier, text }, now());
+    } catch {
+      /* an unwritable board must not stop the send */
+    }
+    return sendTo(deps, tierSession(deps, tier), text, (requestId) => {
+      if (noticeId) markTierNoticeQueued(board, noticeId, requestId);
+    });
   } catch (err) {
     return { sent: false, reason: err instanceof Error ? err.message : String(err) };
   }

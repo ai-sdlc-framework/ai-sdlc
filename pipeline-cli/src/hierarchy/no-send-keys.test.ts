@@ -23,6 +23,11 @@ describe('send-keys ratchet', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('no decision notice goes through the pane sender (AISDLC-1753)', () => {
+    const chain = readFileSync(join(here, '..', 'decisions', 'escalation-chain.ts'), 'utf8');
+    expect(chain).not.toMatch(/brief-notify|createTmuxBriefSender|send-keys/);
+  });
+
   it('tmux.ts sends keys only for the exit request and the exit dialog', () => {
     const src = readFileSync(join(here, 'tmux.ts'), 'utf8');
     expect(src.match(/'send-keys'/g)).toHaveLength(2);

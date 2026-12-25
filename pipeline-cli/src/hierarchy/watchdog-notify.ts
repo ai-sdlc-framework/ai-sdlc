@@ -69,7 +69,8 @@ export function isPushed(row: Pick<ReportRow, 'id' | 'outcome'>, itemId: string)
   if (row.id === 'escalation-to-answer') return true;
   if (row.id === 'pr-held-for-planner') return true;
   return (
-    row.id === 'component-liveness' && ['judgment', 'executor-cap', 'scheduler'].includes(itemId)
+    row.id === 'component-liveness' &&
+    ['judgment', 'executor-cap', 'scheduler', 'planner-session'].includes(itemId)
   );
 }
 
