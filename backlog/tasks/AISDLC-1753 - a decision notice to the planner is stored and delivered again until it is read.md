@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1753
 title: 'fix(pipeline-cli): a decision notice to the planner is stored and delivered until the planner has read it'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
