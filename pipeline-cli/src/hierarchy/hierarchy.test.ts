@@ -32,7 +32,6 @@ import type { DispatchManifest } from '../dispatch/types.js';
 import {
   attachTmuxSession,
   buildClaudeCommand,
-  executorMcpArgs,
   hasLaunchEnv,
   createSystemRunner,
   evaluateResourceGate,
@@ -40,7 +39,9 @@ import {
   findStartedSession,
   formatAge,
   formatStatus,
+  hierarchyApplyLoadout,
   hierarchyDown,
+  hierarchySpawn,
   hierarchyRegister,
   hierarchyRestart,
   hierarchyRestartAll,
@@ -74,6 +75,10 @@ import {
   readRotateRequests,
 } from './index.js';
 import { executorStart } from './executor-start.js';
+import { runHierarchyCli } from '../cli/hierarchy.js';
+import { writeLoadoutMachine } from './__test-helpers/loadout-fixture.js';
+import { mcpConfigFile } from './loadout.js';
+import { createComponentActuators } from './watchdog-restarts.js';
 import { isNodeInstalled, paneNodeVersion, readNvmrc } from './node-pin.js';
 import { overContextWarnings } from './context-size.js';
 import { rotationOverdue } from './status.js';
@@ -285,8 +290,6 @@ let webhookSpawns: string[][];
 beforeEach(() => {
   // Never read the ambient executor session (AISDLC-1137).
   vi.stubEnv('AI_SDLC_EXECUTOR_TASK', '');
-  vi.stubEnv('AI_SDLC_EXECUTOR_MCP', '');
-  vi.stubEnv('AI_SDLC_EXECUTOR_MCP_CONFIG', '');
   tmp = mkdtempSync(path.join(tmpdir(), 'hierarchy-'));
   // The planner handoff resolves two levels above the board: keep it inside `tmp`, or parallel
   // test files share one handoff under the system temp directory.
@@ -2243,17 +2246,6 @@ describe('pinned Node (AISDLC-812)', () => {
     prompt: 'x',
   } as const;
 
-  it('executorMcpArgs limits only executors to the configured MCP servers (AISDLC-1067)', () => {
-    expect(executorMcpArgs('planner', {})).toEqual([]);
-    expect(executorMcpArgs('executor', {})).toEqual([]);
-    expect(executorMcpArgs('executor', { AI_SDLC_EXECUTOR_MCP_CONFIG: '/a/m.json' })).toEqual([
-      '--strict-mcp-config',
-      '--mcp-config',
-      "'/a/m.json'",
-    ]);
-    expect(executorMcpArgs('executor', { AI_SDLC_EXECUTOR_MCP: 'all' })).toEqual([]);
-  });
-
   it('buildClaudeCommand prefixes the nvm activation for the version and keeps the launch env', () => {
     const cmd = buildClaudeCommand('claude', sess, '22.23.2');
     expect(cmd).toContain(`. "$NVM_DIR/nvm.sh"`);
@@ -4021,5 +4013,133 @@ describe('formatStatus KPI lines (AISDLC-1533)', () => {
       'KPI time-to-land: breached, episode DEC-1 open 5h',
     ]);
     expect(formatStatus(base).some((l) => l.startsWith('KPI '))).toBe(false);
+  });
+});
+
+describe('per-role loadout at every launch (AISDLC-1740)', () => {
+  let machine: ReturnType<typeof writeLoadoutMachine>;
+
+  beforeEach(() => {
+    machine = writeLoadoutMachine(tmp);
+    deps = { ...deps, env: { HOME: machine.home } };
+    deps.settingsFiles = [machine.settingsFile];
+  });
+
+  const commands = (): string[] =>
+    fake.calls.filter((c) => c.args[0] === 'new-session').map((c) => c.args.at(-1) as string);
+  const last = (): string => commands().at(-1) as string;
+  const executorOnly = { executor: { plugins: { slack: false } } };
+  const FLAG = `--settings='{"enabledPlugins":{"slack@slack":false,"ai-sdlc@local":true}}'`;
+
+  it('launches without any loadout flag when there is no section', async () => {
+    await hierarchyUp(baseOpts, deps);
+    expect(commands().length).toBe(4);
+    for (const c of commands()) {
+      expect(c).not.toMatch(/--settings|--mcp-config|--strict-mcp-config/);
+    }
+    expect(readRoster(boardDir).sessions.every((e) => e.loadout === undefined)).toBe(true);
+  });
+
+  it('up, restart and the watchdog restart apply the same set, per role', async () => {
+    machine.sections({ ...executorOnly, 'operator-dispatch': { mcpServers: ['backlog'] } });
+    await hierarchyUp(baseOpts, deps);
+    const of = (name: string): string =>
+      commands().find((c) => c.includes(`--name '${name}'`)) as string;
+    expect(of(Q('executor-alpha'))).toContain(`${FLAG} '/ai-sdlc executor'`);
+    expect(of(Q('planner'))).not.toContain('--settings');
+    const file = mcpConfigFile(deps, Q('operator-dispatch'));
+    expect(of(Q('operator-dispatch'))).toContain(`--strict-mcp-config --mcp-config='${file}'`);
+    expect(readRoster(boardDir).sessions.find((e) => e.role === 'executor')?.loadout).toEqual({
+      plugins: { slack: false },
+    });
+
+    await hierarchyRestart({ session: 'executor-alpha' }, deps);
+    expect(last()).toContain(FLAG);
+    await createComponentActuators(deps).restartHost(Q('operator-dispatch'));
+    expect(last()).toContain(`--mcp-config='${file}'`);
+    expect(logs.join('\n')).not.toContain('enabledPlugins');
+  });
+
+  it('spawn applies the set', async () => {
+    machine.sections(executorOnly);
+    await hierarchySpawn({ taskId: 'AISDLC-1' }, deps);
+    expect(last()).toContain(FLAG);
+  });
+
+  it('a bad loadout stops up, spawn and restart before anything is touched', async () => {
+    await hierarchyUp(baseOpts, deps);
+    machine.sections({ executor: { mcpServers: ['nope'] } });
+    const windows = [...fake.windows];
+    await expect(hierarchyRestart({ session: 'executor-alpha' }, deps)).rejects.toThrow(/'nope'/);
+    await expect(hierarchySpawn({ taskId: 'AISDLC-1' }, deps)).rejects.toThrow(/'nope'/);
+    expect(fake.windows).toEqual(windows);
+    fake.windows = [];
+    rmSync(rosterPath(boardDir));
+    const started = commands().length;
+    await expect(hierarchyUp(baseOpts, deps)).rejects.toThrow(/'nope'/);
+    expect(commands().length).toBe(started);
+  });
+
+  it('apply restarts idle sessions at once and a busy one at its task boundary', async () => {
+    await hierarchyUp(baseOpts, deps);
+    machine.sections(executorOnly);
+    putInflight('AISDLC-7', Q('executor-alpha'));
+    let waits = 0;
+    const before = commands().length;
+    const result = await hierarchyApplyLoadout(
+      'executor',
+      {},
+      {
+        ...deps,
+        sleep: async () => {
+          // The idle executor was restarted before any waiting on the busy one.
+          if (waits++ === 0) expect(commands().length).toBe(before + 1);
+          if (waits === 3) rmSync(path.join(boardDir, 'inflight'), { recursive: true });
+        },
+      },
+    );
+    expect(result.restarted.map((r) => r.name)).toEqual([Q('executor-beta'), Q('executor-alpha')]);
+    expect(result.deferred).toEqual([Q('executor-alpha')]);
+    expect(result.failed).toEqual([]);
+    expect((await hierarchyApplyLoadout('executor', {}, deps)).restarted).toEqual([]);
+  });
+
+  it('apply stops nothing when the wait runs out, and skips the calling session', async () => {
+    await hierarchyUp(baseOpts, deps);
+    machine.sections(executorOnly);
+    putInflight('AISDLC-7', Q('executor-alpha'));
+    const result = await hierarchyApplyLoadout(
+      'executor',
+      { waitSec: 5, callerName: Q('executor-beta') },
+      deps,
+    );
+    expect(result.restarted).toEqual([]);
+    expect(result.failed.map((f) => f.name)).toEqual([Q('executor-alpha')]);
+    expect(result.skipped[0]).toContain('calling session');
+    expect(listInflight(boardDir).map((i) => i.taskId)).toEqual(['AISDLC-7']);
+  });
+
+  it('the command dispatches through cli-hierarchy', async () => {
+    const code = await runHierarchyCli(['loadout', 'set', 'executor', '--plugin', 'slack=off'], {
+      ...deps,
+      env: { HOME: machine.home },
+    });
+    expect(code).toBe(0);
+    expect(logs.join('\n')).toContain('no running executor session has the old set');
+
+    await hierarchyUp(baseOpts, deps);
+    const applied = await runHierarchyCli(
+      ['loadout', 'set', 'executor', '--connectors', 'off', '--apply', '--wait', '10'],
+      { ...deps, env: { HOME: machine.home } },
+    );
+    expect(applied).toBe(0);
+    expect(JSON.parse(logs.at(-1) as string).restarted).toEqual([
+      Q('executor-alpha'),
+      Q('executor-beta'),
+    ]);
+    expect(await runHierarchyCli(['loadout'], { ...deps, env: { HOME: machine.home } })).toBe(0);
+    expect(logs.join('\n')).toContain(
+      `running ${Q('executor-alpha')}: plugins=[slack@slack=off] connectors=off`,
+    );
   });
 });

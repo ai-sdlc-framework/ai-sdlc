@@ -159,6 +159,7 @@ export {
 } from './restart-lock.js';
 export {
   DEFAULT_AFTER_TASK_WAIT_SEC,
+  hierarchyApplyLoadout,
   hierarchyRegister,
   hierarchyRestart,
   hierarchyRestartAll,
@@ -309,12 +310,21 @@ export {
   type RegistrySession,
   type ResourceSnapshot,
   type Roster,
+  type RoleLoadout,
   type RosterEntry,
   type RosterStatus,
 } from './types.js';
 export {
+  buildCatalogue,
+  changedSettings,
+  loadoutArgs,
+  loadoutDeps,
+  readSessionsSection,
+  resolveLoadout,
+  type ResolvedLoadout,
+} from './loadout.js';
+export {
   buildClaudeCommand,
-  executorMcpArgs,
   DEFAULT_PLANNER_MODE,
   findForeignSessions,
   hasLaunchEnv,

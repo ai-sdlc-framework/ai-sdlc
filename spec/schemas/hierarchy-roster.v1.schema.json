@@ -89,6 +89,16 @@
           "minLength": 1,
           "description": "Name of the launch profile (tool and agent restrictions) the session started with; restart reproduces it. Absent when the session started without one."
         },
+        "loadout": {
+          "type": "object",
+          "description": "Names of the MCP servers, plugins and connectors the session was started with, from the sessions section of the board's config.json. Absent when it started with the harness default.",
+          "properties": {
+            "mcpServers": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "plugins": { "type": "object", "additionalProperties": { "type": "boolean" } },
+            "connectors": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        },
         "startedAt": {
           "type": "string",
           "format": "date-time",

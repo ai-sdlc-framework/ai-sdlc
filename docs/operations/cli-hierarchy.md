@@ -80,6 +80,7 @@ All state lives under the dispatch board directory, `.ai-sdlc/dispatch/` by defa
 | Path                               | Contents                                                                                           |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `.ai-sdlc/dispatch/hierarchy.json` | The roster (written atomically, validated against `spec/schemas/hierarchy-roster.v1.schema.json`). |
+| `.ai-sdlc/dispatch/config.json`    | Local settings, including the [`loadout`](#loadout) `sessions` section.                            |
 | `.ai-sdlc/dispatch/queue/`         | Manifests waiting to be claimed.                                                                   |
 | `.ai-sdlc/dispatch/inflight/`      | Manifests claimed by a worker (`workerId` equals the roster name), plus heartbeats.                |
 | `.ai-sdlc/dispatch/done/`          | Verdicts for tasks that finished with `success` or `iterate-needed`.                               |
@@ -103,6 +104,7 @@ All state lives under the dispatch board directory, `.ai-sdlc/dispatch/` by defa
 | `pid`            | Process id used to identify the session from its process tree.     |
 | `model`          | Model the session was started with.                                |
 | `permissionMode` | Permission mode it was started with.                               |
+| `loadout`        | The per-role [`loadout`](#loadout) names it started with, if any.  |
 | `startedAt`      | ISO timestamp.                                                     |
 | `status`         | `starting` or `running`.                                           |
 
@@ -810,6 +812,105 @@ the ownership marker, or whose recorded pane no longer belongs to it, is refused
 in the roster. Effects: manifests held by a stopped session move from `inflight/` to
 `queue/`; stopped entries are removed from `hierarchy.json`. Exit `0`; `1` when any
 session was refused or `--role` matches nothing.
+
+### `loadout`
+
+Chooses the MCP servers, plugins and claude.ai account connectors each role loads
+(AISDLC-1740). A change needs no commit and no PR: it applies at the next start of a session
+of that role, whether by `up`, `spawn`, `restart` or the watchdog.
+
+```bash
+cli-hierarchy loadout                                      # per role: on, available, running
+cli-hierarchy loadout set executor --mcp backlog=off       # repeatable
+cli-hierarchy loadout set executor --plugin slack=off
+cli-hierarchy loadout set dispatch --connectors off
+cli-hierarchy loadout set executor --plugin slack=on --apply [--wait <sec>]
+```
+
+The settings live in the `sessions` section of `<board>/config.json` (local to this machine and
+not in git, like `executors.max`), with one optional entry for `planner`, `operator-dispatch`
+and `executor`:
+
+```json
+{
+  "sessions": {
+    "executor": { "mcpServers": [], "plugins": { "slack@slack": false }, "connectors": false }
+  }
+}
+```
+
+- `mcpServers`: the names of the servers to load. A user or project server has its own name; a
+  plugin server is `plugin:<plugin>:<server>` (the bare server name works when it is unique).
+- `plugins`: plugin name (`name` or `name@marketplace`) to `true` or `false`.
+- `connectors`: whether claude.ai account connectors load.
+
+A setting that is absent keeps the default, and a role with no entry launches with the command
+line it had before. `set` removes a setting that equals the default, so switching something off
+and on again restores the untouched launch.
+
+How a launch applies it: `mcpServers` adds `--strict-mcp-config` and `--mcp-config` with a
+generated file holding only the named servers; `plugins` and `connectors` add `--settings` with
+only `enabledPlugins` and `disableClaudeAiConnectors`. No other settings key is ever passed
+(AISDLC-664.5: a wider override could change tool approvals and held messages). Definitions are
+copied from the user's configuration, the project's `.mcp.json` and the enabled plugins. The
+file can hold credentials: it has mode 0600, lives in `~/.ai-sdlc/loadout/`, and its content is
+never printed. The `ai-sdlc` plugin and its server load with every setting, because the
+governance hooks are in the plugin. An unknown name or a malformed section stops the start with
+a message that names it.
+
+Limits of a named server list (they come from `--strict-mcp-config`):
+
+- Account connectors do not load, so `connectors: true` together with `mcpServers` is refused.
+  Switch every server back on to get the connectors back.
+- A server added later must be switched on for that role.
+- A plugin server that signs in with OAuth (Slack) reports `needs-auth` under its new name
+  until you authenticate it once with `/mcp` in such a session.
+- A server that needs its plugin's user configuration cannot be named.
+- Naming a `.mcp.json` server loads it without the usual approval prompt.
+
+`set --apply` restarts the sessions of that role that run the old set: idle ones at once, busy
+ones (a running turn or a claimed task) once they are free, waiting up to `--wait` seconds
+(default 1500). Every restart rule of [`restart`](#restart) applies and nothing is forced, so a
+planner without a proven handoff, or the calling session, is listed as skipped. Without
+`--apply` the output names the sessions that still run the old set. An executor session cannot
+run `set`. Each change is appended to `<board>/loadout-changes.jsonl` with its time and author.
+
+#### Suggested set
+
+Calls counted in 14 days of this project's transcripts on one machine (2026-12; sessions and
+their subagents):
+
+| Role              | Sessions | MCP servers called                                                 | Plugin skills and agents used   |
+| ----------------- | -------- | ------------------------------------------------------------------ | ------------------------------- |
+| planner           | 163      | Chrome (built in) 38, playwright 11, a mail connector 3, Slack 2 | `ai-sdlc` 9, `impeccable` 4     |
+| operator-dispatch | 65       | none                                                               | `ai-sdlc` 4                     |
+| executor          | 1290     | none                                                               | `ai-sdlc` 1626                  |
+
+Suggested: leave the planner as it is (it keeps its browser tools, AISDLC-1669), and give
+dispatch and executors no server beyond the `ai-sdlc` one and no other plugin, by putting this
+in `<board>/config.json` next to what is there:
+
+```json
+{
+  "sessions": {
+    "operator-dispatch": {
+      "mcpServers": [],
+      "plugins": { "slack": false, "impeccable": false }
+    },
+    "executor": { "mcpServers": [], "plugins": { "slack": false, "impeccable": false } }
+  }
+}
+```
+
+Name the plugins your own machine has; `cli-hierarchy loadout` lists them.
+
+Measured with a headless one-word prompt (`claude -p`) from the project root, two runs each.
+Memory is the peak resident size summed over the process tree.
+
+| Role                         | First-call context, before and after | Peak memory, before and after | Processes   |
+| ---------------------------- | ------------------------------------ | ----------------------------- | ----------- |
+| planner (unchanged)          | 44.6k, 44.6k tokens                  | 1.2 GB, 1.2 GB                | 14, 14      |
+| operator-dispatch, executor  | 44.6k, 37.0k tokens                  | 1.2 GB, 0.6 GB                | 14-16, 7    |
 
 ### `restart`
 
@@ -3656,14 +3757,11 @@ the watchdog row `pr-held-for-planner` no longer counts it, and `heldPrs` still 
 reason naming that PR, so it can be closed by hand. A new head or a new main commit is compared
 again.
 
-### Executor MCP servers (AISDLC-1067)
+### Executor MCP servers
 
-When `AI_SDLC_EXECUTOR_MCP_CONFIG=<path>` names an MCP config json, `cli-hierarchy up` starts
-executors with `--strict-mcp-config --mcp-config <path>`, so they load only those servers and
-not the operator's personal connectors; the tool schemas of unrelated servers otherwise ride in
-every model call. The config must include the plugin's own server (`task_edit`,
-`task_complete`). Unset, or `AI_SDLC_EXECUTOR_MCP=all`, leaves MCP loading unchanged (the
-strict flag alone would load no server at all). Planner and dispatch sessions are unaffected.
+The servers an executor loads are one of the per-role settings of [`loadout`](#loadout)
+(AISDLC-1740), which replaced the `AI_SDLC_EXECUTOR_MCP_CONFIG` and `AI_SDLC_EXECUTOR_MCP`
+variables of AISDLC-1067. Neither variable is read any more.
 
 The plugin is now the only source of the SessionStart governance block; the duplicate
 registration in `.claude/settings.json` was removed.

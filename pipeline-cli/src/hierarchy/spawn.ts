@@ -14,6 +14,7 @@ import { readNvmrc } from './node-pin.js';
 import { rosterProject } from './peer-guard.js';
 import { readRosterChecked, writeRoster } from './roster.js';
 import { listInflight } from './inflight.js';
+import { loadoutDeps, resolveLoadout } from './loadout.js';
 import { hasSession, killSession, listSessionNames, sessionBoardTag, tmuxRun } from './tmux.js';
 import type { HierarchyDeps, RosterEntry } from './types.js';
 import { launchSession, resolveProfile, ROLE_PROMPT, withProfile } from './up.js';
@@ -55,6 +56,9 @@ export async function hierarchySpawn(
   const taskId = opts.taskId.toUpperCase();
   const model = opts.model ?? 'sonnet';
   assertModel(model, '--model');
+
+  // AISDLC-1740: a bad loadout is found before any session is touched.
+  resolveLoadout(loadoutDeps(deps), 'executor');
 
   const { roster, rejected } = readRosterChecked(deps.boardDir);
   const warnings = rejected.map((r) => `${r}; not touched`);
