@@ -93,7 +93,7 @@ Limit events:    0
 | --- | --- |
 | `--projects-dir <path>` | Read this directory instead of the harness default |
 | `--backfill` | Ignore stored cursors and read every transcript from the start |
-| `--max-seconds <n>` | Stop starting new work after `n` seconds (default 30) |
+| `--max-seconds <n>` | Stop starting new work after `n` seconds (default 30), Codex included |
 | `--json` | Print the result as JSON |
 
 ### Backfill
@@ -488,3 +488,7 @@ interval of the last one is skipped. The interval defaults to 20000 ms and is re
 its pid); a second ingester exits 0 without reading files (`disabled: already-running`). A lock whose pid is dead,
 or that is older than 5 minutes, is taken over. A run stops at the first file or 256 lines past `--max-seconds`
 and saves its cursors.
+
+The limit is one deadline for the Claude Code and Codex phases. The Codex phase does not start when the first
+phase timed out or the deadline has passed; otherwise it gets the time left and stops between session files. Both
+cases are reported as `codex.timedOut`, not as a failed ingest.

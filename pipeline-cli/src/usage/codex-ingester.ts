@@ -53,6 +53,8 @@ export interface CodexIngestOptions extends UsageStoreOptions {
   maxLineBytes?: number;
   /** Quiet period before a total-only session counts as finished. */
   totalOnlyQuietMs?: number;
+  /** Stop before the next file after this many seconds. No limit when absent. */
+  maxSeconds?: number;
   /** Clock, for tests. */
   now?: () => number;
 }
@@ -68,6 +70,22 @@ export interface CodexIngestResult {
   oversized: number;
   /** Total-only sessions held back because they may still be running. */
   deferred: number;
+  /** True when the time limit stopped the scan, or kept it from starting. */
+  timedOut: boolean;
+}
+
+export function emptyCodexIngestResult(): CodexIngestResult {
+  return {
+    filesScanned: 0,
+    written: 0,
+    skipped: 0,
+    invalid: 0,
+    limitEvents: 0,
+    errors: 0,
+    oversized: 0,
+    deferred: 0,
+    timedOut: false,
+  };
 }
 
 /** A window observation taken from a `rate_limits` object. */
@@ -331,16 +349,7 @@ function processFile(
 
 /** Ingest every Codex session file under the sessions directory. Never throws. */
 export function ingestCodexSessions(opts: CodexIngestOptions = {}): CodexIngestResult {
-  const result: CodexIngestResult = {
-    filesScanned: 0,
-    written: 0,
-    skipped: 0,
-    invalid: 0,
-    limitEvents: 0,
-    errors: 0,
-    oversized: 0,
-    deferred: 0,
-  };
+  const result = emptyCodexIngestResult();
   const frameworkOnly = opts.frameworkOnly ?? process.env.AI_SDLC_USAGE_SCOPE === 'framework-only';
   const sessionsDir = opts.sessionsDir ?? defaultCodexSessionsDir();
   const attrCache = new Map<string, CodexAttribution>();
@@ -348,11 +357,17 @@ export function ingestCodexSessions(opts: CodexIngestOptions = {}): CodexIngestR
   const maxLineBytes = opts.maxLineBytes ?? MAX_LINE_BYTES;
   const quietMs = opts.totalOnlyQuietMs ?? TOTAL_ONLY_QUIET_MS;
   const now = opts.now ?? Date.now;
+  const deadline = opts.maxSeconds === undefined ? Infinity : now() + opts.maxSeconds * 1000;
   const limitLog = new LimitEventLog<CodexLimitEvent>(resolveUsageDir(opts), withUsageLock, (e) =>
     e.harness === 'codex' ? `codex|${e.ts}|${e.sessionId}|${e.window}|${e.usedPercent}` : undefined,
   );
 
   for (const file of listSessionFiles(sessionsDir)) {
+    // Checked between files only: each finished file has saved its cursor.
+    if (now() >= deadline) {
+      result.timedOut = true;
+      break;
+    }
     result.filesScanned++;
     try {
       const st = statSync(file);

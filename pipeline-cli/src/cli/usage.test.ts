@@ -133,6 +133,58 @@ describe('cli-usage ingest', () => {
     expect(JSON.parse(writes.join(''))).toMatchObject({ callsWritten: 1 });
   });
 
+  const claudeResult = {
+    filesScanned: 1,
+    callsWritten: 1,
+    repeatsSkipped: 0,
+    errors: 0,
+    limitEvents: 0,
+    otherScopeSkipped: 0,
+    replayTranscriptsSkipped: 0,
+    timedOut: false,
+  };
+
+  it.each([
+    ['the first phase timed out', true, 0],
+    ['the deadline passed during the first phase', false, 10_000],
+  ])('does not start the Codex phase when %s', async (_name, timedOut, elapsedMs) => {
+    let t = 0;
+    const ingestCodex = vi.fn();
+    const onIngestCapability = vi.fn();
+    const deps = {
+      now: () => new Date(t),
+      ingest: async () => {
+        t += elapsedMs;
+        return { ...claudeResult, timedOut };
+      },
+      ingestCodex,
+      onIngestCapability,
+    };
+    await buildUsageCli(['ingest', '--max-seconds', '10', '--json'], deps).parseAsync();
+    expect(ingestCodex).not.toHaveBeenCalled();
+    expect(onIngestCapability).toHaveBeenCalledWith('live');
+    expect(JSON.parse(writes.join('')).codex).toMatchObject({ timedOut: true, errors: 0 });
+
+    writes.length = 0;
+    await buildUsageCli(['ingest', '--max-seconds', '10'], deps).parseAsync();
+    expect(writes.join('')).toContain('Codex ingest timed out');
+  });
+
+  it('gives the Codex phase the time that is left', async () => {
+    let t = 0;
+    const ingestCodex = vi.fn().mockReturnValue(undefined);
+    await buildUsageCli(['ingest', '--max-seconds', '10'], {
+      now: () => new Date(t),
+      ingest: async () => {
+        t += 4_000;
+        return claudeResult;
+      },
+      ingestCodex,
+      onIngestCapability: vi.fn(),
+    }).parseAsync();
+    expect(ingestCodex).toHaveBeenCalledWith(expect.objectContaining({ maxSeconds: 6 }));
+  });
+
   it('explains a no-op in a remote sandbox', async () => {
     vi.stubEnv('CLAUDE_CODE_ENV', 'ccr');
     await buildUsageCli(['ingest', '--projects-dir', fixture()]).parseAsync();

@@ -46,6 +46,7 @@ import {
 } from '@ai-sdlc/reference';
 import yargs, { type Argv } from 'yargs';
 import { hideBin } from 'yargs/helpers';
+import { now as clockNow } from '../clock.js';
 import { writeEvent, type OrchestratorEvent } from '../orchestrator/events.js';
 import { emitPriceChanges } from '../orchestrator/price-refresh.js';
 import { registerReplayCommands, type ReplayDeps } from '../usage/replay-commands.js';
@@ -53,7 +54,11 @@ import { registerRouteApplyCommand, type CommandRunner } from '../usage/route-ap
 import { registerRouteCommands, type RouteDeps } from '../usage/route-commands.js';
 import { registerScorecardCommands, type ScorecardDeps } from '../usage/scorecard-commands.js';
 import { registerUsageViewCommands, type UsageViewDeps } from '../usage/commands.js';
-import { ingestCodexSessions, type CodexIngestResult } from '../usage/codex-ingester.js';
+import {
+  emptyCodexIngestResult,
+  ingestCodexSessions,
+  type CodexIngestResult,
+} from '../usage/codex-ingester.js';
 import {
   DEFAULT_CONTEXT_THRESHOLD,
   renderAudit,
@@ -67,6 +72,7 @@ import { loadRosterSessionRoles } from '../usage/roster-roles.js';
 import {
   DEFAULT_MAX_SECONDS,
   ingestClaudeTranscripts,
+  resolveMaxSeconds,
   type IngestResult,
 } from '../usage/ingest-claude.js';
 
@@ -159,6 +165,7 @@ export function formatCodexIngestSummary(r: CodexIngestResult): string {
   ];
   if (r.oversized > 0) lines.push(`Oversized files or lines skipped: ${r.oversized}`);
   if (r.deferred > 0) lines.push(`Total-only sessions held until finished: ${r.deferred}`);
+  if (r.timedOut) lines.push('Codex ingest timed out; the next run continues.');
   return `${lines.join('\n')}\n`;
 }
 
@@ -371,6 +378,9 @@ export function buildUsageCli(
               artifactsDir: process.env.ARTIFACTS_DIR || resolveUsageDir({ dir: deps.usageDir }),
               now: deps.now,
             }));
+        // One deadline for both phases.
+        const clock = (): number => (deps.now ?? clockNow)().getTime();
+        const deadline = clock() + resolveMaxSeconds(args['max-seconds']) * 1000;
         let result: IngestResult;
         try {
           result = await (deps.ingest ?? ingestClaudeTranscripts)({
@@ -396,17 +406,24 @@ export function buildUsageCli(
         let codex: CodexIngestResult | undefined;
         if (!result.disabled) {
           let codexFailed = false;
-          try {
-            codex = await (deps.ingestCodex ?? ingestCodexSessions)({
-              backfill: args.backfill,
-              ...(typeof args['sessions-dir'] === 'string'
-                ? { sessionsDir: args['sessions-dir'] }
-                : {}),
-              ...(deps.usageDir ? { dir: deps.usageDir } : {}),
-            });
-          } catch {
-            // Codex ingestion must never fail the Claude Code ingest that already ran.
-            codexFailed = true;
+          const secondsLeft = (deadline - clock()) / 1000;
+          if (result.timedOut || secondsLeft <= 0) {
+            codex = { ...emptyCodexIngestResult(), timedOut: true };
+          } else {
+            try {
+              codex = await (deps.ingestCodex ?? ingestCodexSessions)({
+                backfill: args.backfill,
+                maxSeconds: secondsLeft,
+                now: clock,
+                ...(typeof args['sessions-dir'] === 'string'
+                  ? { sessionsDir: args['sessions-dir'] }
+                  : {}),
+                ...(deps.usageDir ? { dir: deps.usageDir } : {}),
+              });
+            } catch {
+              // Codex ingestion must never fail the Claude Code ingest that already ran.
+              codexFailed = true;
+            }
           }
           const errors = result.errors + (codex?.errors ?? 0);
           if (codexFailed) report('degraded', 'codex ingest failed');
