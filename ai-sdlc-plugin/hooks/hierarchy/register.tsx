@@ -351,7 +351,8 @@ export const register = (on: Any, options?: Any): void => {
     // RFC-0059: a spawned executor serves exactly one task; start at once, no wake to wait for.
     const pinned = (await safe(() => $.env.get('AI_SDLC_EXECUTOR_TASK'))).value;
     if (typeof pinned === 'string' && pinned && !state.resumePending) {
-      await startPinnedTask(p, state, pinned);
+      const launched = (await safe(() => $.env.get('AI_SDLC_HIERARCHY_LAUNCH_PROMPT'))).value;
+      await startPinnedTask(p, state, pinned, launched === '1');
     }
     return next(e);
   });

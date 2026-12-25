@@ -13,6 +13,7 @@ export const HIERARCHY_SESSION_ENV_VARS = [
   'AI_SDLC_HIERARCHY_SESSION',
   'AI_SDLC_HIERARCHY_ROLE',
   'AI_SDLC_EXECUTOR_TASK',
+  'AI_SDLC_HIERARCHY_LAUNCH_PROMPT',
   'CLAUDE_PROJECT_DIR',
   'AI_SDLC_GH_CALL_LOG',
   // Regression guard, not the fix (AISDLC-1155): the engine no longer sets this on process.env;

@@ -1153,12 +1153,21 @@ export async function resumeAfterClear(p: Ports, state: ExecutorState): Promise<
  * RFC-0059: a spawned executor has `AI_SDLC_EXECUTOR_TASK` set at launch and serves that one task. Run the
  * executor command at session start instead of waiting for an `enqueue` wake; `executor-start` reads the
  * variable and claims exactly that task.
+ *
+ * AISDLC-1730: `launched` means the launcher gave the session that command as its first prompt, so it is
+ * not run a second time; the turn counts as in flight.
  */
 export async function startPinnedTask(
   p: Ports,
   state: ExecutorState,
   taskId: string,
+  launched = false,
 ): Promise<void> {
+  if (launched) {
+    await logWake(p, state, 'session.start', 'skip', `launch prompt starts ${taskId}`);
+    state.turnInFlight = true;
+    return;
+  }
   const held = await heldTask(p, state);
   if (held) {
     await logWake(p, state, 'session.start', 'skip', `board holds ${held}`);

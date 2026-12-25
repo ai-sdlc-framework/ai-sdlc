@@ -57,6 +57,7 @@ import {
   rotatePendingKey,
 } from '../../hooks/hierarchy/planner.ts';
 import { makeGitEnv } from '../../../pipeline-cli/src/__test-helpers/git-env.ts';
+import { buildClaudeCommand, ROLE_PROMPT } from '../../../pipeline-cli/src/hierarchy/up.ts';
 import { resolveThresholds } from '../../../pipeline-cli/src/hierarchy/thresholds.ts';
 import { registerStrict } from './stubs/hierarchy-strict-host.ts';
 
@@ -81,6 +82,8 @@ function setup(
     identity?: unknown;
     name?: string;
     task?: string;
+    /** AI_SDLC_HIERARCHY_LAUNCH_PROMPT, as the launcher sets it. */
+    launchPrompt?: string;
     board?: string;
     /** Roster roles by session name, as the roster file would give them (default: names shaped like a dispatch session). */
     roster?: Record<string, string>;
@@ -103,11 +106,13 @@ function setup(
             ? over.name
             : k === 'AI_SDLC_EXECUTOR_TASK'
               ? over.task
-              : k === 'CLAUDE_PROJECT_DIR'
-                ? over.projectDir === null
-                  ? undefined
-                  : (over.projectDir ?? '/proj')
-                : undefined,
+              : k === 'AI_SDLC_HIERARCHY_LAUNCH_PROMPT'
+                ? over.launchPrompt
+                : k === 'CLAUDE_PROJECT_DIR'
+                  ? over.projectDir === null
+                    ? undefined
+                    : (over.projectDir ?? '/proj')
+                  : undefined,
     },
     session: {
       version: async () => over.version ?? '2.1.309',
@@ -294,6 +299,73 @@ describe('hierarchy module: spawned executor (AISDLC-1075)', () => {
     const s = setup({ task: 'AISDLC-7', drop: [RESUME_COMMAND] });
     await s.start();
     expect(logOf(s.kv).join('\n')).toContain('start for AISDLC-7 refused');
+  });
+});
+
+describe('hierarchy launcher and module together: one start per pinned executor (AISDLC-1730)', () => {
+  /** Run the launcher's command line with a stand-in `claude` that reports its env and arguments. */
+  const launch = (over: { prompt?: string; taskId?: string; role?: 'executor' | 'planner' }) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'launch-'));
+    const bin = path.join(dir, 'claude');
+    writeFileSync(
+      bin,
+      `#!${process.execPath}\nprocess.stdout.write(JSON.stringify({ env: process.env, argv: process.argv.slice(2) }));\n`,
+      { mode: 0o755 },
+    );
+    const role = over.role ?? 'executor';
+    const command = buildClaudeCommand(bin, {
+      role,
+      name: `proj-${role}`,
+      model: 'sonnet',
+      permissionMode: 'bypassPermissions',
+      prompt: over.prompt ?? ROLE_PROMPT[role],
+      ...(over.taskId ? { taskId: over.taskId } : {}),
+    });
+    const out = JSON.parse(execFileSync('sh', ['-c', command], { env: makeGitEnv() }).toString());
+    return { env: out.env as Record<string, string>, prompt: out.argv.at(-1) as string };
+  };
+
+  /** The prompts one pane receives: the launch prompt, then whatever the module runs at session start. */
+  const startsFor = async (l: ReturnType<typeof launch>) => {
+    const s = setup({
+      task: l.env.AI_SDLC_EXECUTOR_TASK,
+      launchPrompt: l.env.AI_SDLC_HIERARCHY_LAUNCH_PROMPT,
+    });
+    await s.start();
+    const launched = l.prompt === ROLE_PROMPT.executor ? [RESUME_COMMAND] : [];
+    return { s, starts: [...launched, ...ran(s)] };
+  };
+
+  it('a pinned executor launched with a prompt gets one start, and the skip is logged', async () => {
+    const { s, starts } = await startsFor(launch({ taskId: 'AISDLC-7' }));
+    expect(starts).toEqual([RESUME_COMMAND]);
+    expect(ran(s)).toEqual([]);
+    expect(logOf(s.kv).join('\n')).toContain('launch prompt starts AISDLC-7');
+  });
+
+  it('a wake before the launch turn ends starts nothing more', async () => {
+    const { s } = await startsFor(launch({ taskId: 'AISDLC-7' }));
+    await s.handlers.get('session.receive')(
+      s.$,
+      { text: env('proj-operator-dispatch', 'enqueue AISDLC-7') },
+      s.next,
+    );
+    expect(ran(s)).toEqual([]);
+  });
+
+  it('a pinned executor launched without a prompt is started by the module', async () => {
+    const { starts } = await startsFor(launch({ taskId: 'AISDLC-7', prompt: '' }));
+    expect(starts).toEqual([RESUME_COMMAND]);
+  });
+
+  it('the launch prompt is on the command line whether or not the module loads', () => {
+    expect(launch({ taskId: 'AISDLC-7' }).prompt).toBe(ROLE_PROMPT.executor);
+  });
+
+  it('unpinned executors and other roles keep their prompts', async () => {
+    const unpinned = await startsFor(launch({}));
+    expect(unpinned.starts).toEqual([RESUME_COMMAND]);
+    expect(launch({ role: 'planner' }).prompt).toBe(ROLE_PROMPT.planner);
   });
 });
 
