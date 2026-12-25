@@ -806,7 +806,7 @@ describe('dispatch host (AISDLC-1035)', () => {
     await deliverRotateRequests(p, state, { 'proj-operator-dispatch': 'x', 'proj-planner': 'y' });
     expect(send.mock.calls).toEqual([[{ to: 'proj-planner', text: 'rotate' }]]);
     runProcess.mockClear();
-    await recordSend(p, state, '../x', 'rotate', true);
+    await recordSend(p, state, '../x', 'rotate', true, new Date().toISOString());
     expect(runProcess).not.toHaveBeenCalled();
   });
 

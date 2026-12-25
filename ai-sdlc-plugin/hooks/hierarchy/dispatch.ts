@@ -405,7 +405,8 @@ export async function refreshPaneBounded(
 
 /**
  * AISDLC-1464: record the last `$.session.send` to `to` in `<board>/handoff/sent-<to>.json`, so
- * `cli-hierarchy status` can set it beside the receiver's receipt. Never throws.
+ * `cli-hierarchy status` can set it beside the receiver's receipt. Never throws. `at` is the time taken
+ * before the send started (AISDLC-1728): the receiver can write its receipt before the send returns.
  */
 export async function recordSend(
   p: DispatchPorts,
@@ -413,6 +414,7 @@ export async function recordSend(
   to: string,
   text: string,
   ok: boolean,
+  at: string,
 ): Promise<void> {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(to)) return;
   const body = JSON.stringify({
@@ -420,7 +422,7 @@ export async function recordSend(
     from: state.sessionName ?? 'operator-dispatch',
     text: text.slice(0, 80),
     ok,
-    at: new Date().toISOString(),
+    at,
   });
   await writeBoardFile(p.runProcess, state, `handoff/sent-${to}.json`, body);
 }
@@ -439,9 +441,10 @@ export async function deliverRotateRequests(
   const sent = (state.rotateSent ??= {});
   for (const [name, at] of Object.entries(requests as Record<string, unknown>)) {
     if (typeof at !== 'string' || sent[name] === at || name === state.sessionName) continue;
+    const sentAt = new Date().toISOString();
     const r = await safe(() => p.send({ to: name, text: 'rotate' }));
     const ok = ran(r);
-    await recordSend(p, state, name, 'rotate', ok);
+    await recordSend(p, state, name, 'rotate', ok, sentAt);
     if (ok) sent[name] = at;
     note(state, ok ? `rotate sent to ${name}` : `rotate to ${name} refused`);
   }
@@ -452,8 +455,8 @@ const COMMAND_LINE = /^(?:enqueue|rotate|reenter)\b/;
 
 const recorder =
   (p: DispatchPorts, state: DispatchState): RecordSend =>
-  (to, text, ok) =>
-    recordSend(p, state, to, text, ok);
+  (to, text, ok, at) =>
+    recordSend(p, state, to, text, ok, at);
 
 /**
  * AISDLC-1446: deliver each queued message the tick reports (`message-requests/<id>.json`, written by a CLI
@@ -474,8 +477,9 @@ export async function deliverMessageRequests(
     if (typeof id !== 'string' || !/^[0-9]+-[a-z0-9]+$/.test(id)) continue;
     if (typeof to !== 'string' || typeof text !== 'string' || sent[id]) continue;
     if (COMMAND_LINE.test(text)) {
+      const at = new Date().toISOString();
       const ok = ran(await safe(() => p.send({ to, text })));
-      await recordSend(p, state, to, text, ok);
+      await recordSend(p, state, to, text, ok, at);
       if (ok) {
         sent[id] = true;
         await writeBoardFile(p.runProcess, state, `message-requests/${id}.delivered`, '');
@@ -522,8 +526,9 @@ async function wakeIdleExecutors(
   );
   for (let i = 0; i < Math.min(ready.length, taskIds.length); i++) {
     lastWoke[ready[i]] = tickNo;
+    const at = new Date().toISOString();
     const ok = await wake(p, ready[i], taskIds[i]);
-    await recordSend(p, state, ready[i], `enqueue ${taskIds[i]}`, ok);
+    await recordSend(p, state, ready[i], `enqueue ${taskIds[i]}`, ok, at);
     note(state, ok ? `woke ${ready[i]} for ${taskIds[i]}` : `wake of ${ready[i]} refused`);
   }
 }
@@ -542,8 +547,9 @@ async function wakeWaitingExecutors(
   for (const { name, taskId } of waiting) {
     if (lastWoke[name] !== undefined && tickNo - lastWoke[name] <= 1) continue;
     lastWoke[name] = tickNo;
+    const at = new Date().toISOString();
     const ok = await wake(p, name, taskId);
-    await recordSend(p, state, name, `enqueue ${taskId}`, ok);
+    await recordSend(p, state, name, `enqueue ${taskId}`, ok, at);
     note(state, ok ? `woke ${name} for ${taskId}` : `wake of ${name} refused`);
   }
 }

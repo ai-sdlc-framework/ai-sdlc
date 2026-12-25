@@ -52,8 +52,8 @@ export interface NoticeState {
   noticeChain?: Promise<unknown>;
 }
 
-/** Records one send, so `cli-hierarchy status` can set it beside the receipt. */
-export type RecordSend = (to: string, text: string, ok: boolean) => Promise<void>;
+/** Records one send, so `cli-hierarchy status` can set it beside the receipt. `at`: before the send started. */
+export type RecordSend = (to: string, text: string, ok: boolean, at: string) => Promise<void>;
 
 /** `held` and `refused` items stay on the board for a later send. */
 export type NoticeOutcome = 'sent' | 'held' | 'refused';
@@ -145,8 +145,9 @@ async function sendNow(
   text: string,
   items: NoticeItem[],
 ): Promise<boolean> {
+  const at = new Date().toISOString();
   const ok = ran(await safe(() => p.send({ to, text })));
-  await record(to, text, ok);
+  await record(to, text, ok, at);
   if (!ok) return false;
   for (const id of items.flatMap((i) => i.requestIds ?? [])) {
     (state.messageSent ??= {})[id] = true;
