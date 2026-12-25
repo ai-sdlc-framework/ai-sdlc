@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: 'Dominique Legault'
 created: 2026-12-15
-updated: 2026-12-24
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0053, RFC-0066]
@@ -18,11 +18,11 @@ deferredDocs: false
 
 # RFC-0070: One home per fact; the knowledge store is the business ontology and every other context layer is read where it lives
 
-**Status:** Draft (2026-12-15). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, is open and is the operator's (class c, DEC-0582).
+**Status:** Draft (2026-12-15). Amends RFC-0053. OQ-1 to OQ-3 and OQ-5 answered 2026-12-24 (DEC-0632 to DEC-0635); OQ-4, personal data, answered 2026-12-24 by the operator (class c, DEC-0582), provisional until a privacy lawyer reviews it.
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-12-15
-**Updated:** 2026-12-24
+**Updated:** 2026-12-25
 **Target Spec Version:** v1alpha1
 
 > Draft from the operator's direction of 2026-12-15, given in the planner session:
@@ -46,9 +46,9 @@ preferences, tool capabilities and behaviour already have homes (the decision ca
 backlog tasks, `CLAUDE.md` and `.claude/rules/`, the memory folder, tool and MCP descriptions,
 code). The context engine reads each of those where it lives, through a read adapter, at the
 moment an agent needs it. Nothing is copied into a tracked file to make it findable; a
-gitignored index that rebuilds from the homes is a cache, not a copy. Facts about people are
-not in the default ontology; whether and how a store may hold them is the operator's decision
-(OQ-4).
+gitignored index that rebuilds from the homes is a cache, not a copy. Named people may be held
+only at `protected` scope on a store that can erase, with basis, purpose, retention and an
+erase-by-person command (OQ-4). Open source ships no such store today.
 
 ## Motivation
 
@@ -98,7 +98,7 @@ eliminate" and kept both paths. The result on `main` today:
 - One retrieval call reaches every layer where it lives and returns pointers and short excerpts.
 - No tracked file restates a fact whose home is elsewhere, checked in CI.
 - The graph in the desktop app (RFC-0066) shows nodes from every layer without copies.
-- Facts about natural persons are held only under a policy the operator decides.
+- Facts about natural persons are held only under the policy of OQ-4.
 
 ## Non-Goals
 
@@ -135,8 +135,10 @@ The store holds facts about the business's own processes, products and systems t
 other home. Agents capture them at `inferred` authority as RFC-0053 OQ-3 says. The vocabulary is
 the business's: the shipped root ontology is a minimal neutral seed (OQ-3) and grows through the
 proposal path of AISDLC-1539 under DEC-0474. The `decisions` trunk and the `decision` type leave
-the default ontology. `people`, `customers` and `person` stay until the operator answers OQ-4
-(DEC-0582). A business decision is stored as a fact about what it changed, with a pointer to the
+the default ontology. A named person may be recorded only under the OQ-4 conditions
+(DEC-0582): `protected` scope, a store that can erase, a declared basis, purpose and retention,
+and an erase-by-person command. DEC-0582 does not say whether `people`, `customers` and `person`
+stay in the default seed; this RFC does not decide it. A business decision is stored as a fact about what it changed, with a pointer to the
 record of the decision (OQ-1, DEC-0632).
 
 ### 3. Read where it lives
@@ -171,12 +173,13 @@ dark-code baseline.
 ### Schema Changes
 
 - `ontology.yaml`: the default seed per OQ-3 (trunks `systems`, `products`, `process`; types `fact`,
-  `constraint`, `procedure`; the four relations; plus `people`, `customers` and `person` until OQ-4 is
-  answered); `ontology.ts` `DEFAULT_ONTOLOGY` matches it (the
+  `constraint`, `procedure`; the four relations; plus `people`, `customers` and `person`, whose place in the default
+  seed DEC-0582 does not settle); `ontology.ts` `DEFAULT_ONTOLOGY` matches it (the
   `memory` disagreement goes away with the `memory` trunk, see Migration).
 - A `homes` table in `pipeline-cli/src/knowledge/` (kind, home path or CLI, adapter id, id
   namespace).
-- No new entry fields. OQ-4 may add a personal-data policy block to `context.yaml`.
+- No new entry fields are decided. OQ-4 needs a personal-data policy in `context.yaml` (basis,
+  purpose and retention) and an erase-by-person command; neither exists.
 
 ### Behavioral Changes
 
@@ -238,7 +241,8 @@ same files.
 - [ ] Rule read adapter (`CLAUDE.md`, `.claude/rules/`); delete the 10 rule entries
 - [ ] RFC, task and memory read adapters; retire the matching ingest sources; drop `memory` trunk
 - [ ] Default ontology seed per OQ-3; `ontology.yaml` and `DEFAULT_ONTOLOGY` agree
-- [ ] Personal-data policy per OQ-4
+- [ ] Personal-data policy per OQ-4: basis, purpose and retention; named people only at
+      `protected` scope on a store that can erase; erase-by-person command
 - [ ] Duplication check per OQ-5: source check blocking, word-for-word match report-only
 - [ ] Index self-refresh and the empty-index failure per OQ-2
 - [ ] Upgrade listing of entries that would fail the new seed; new home for data-room entries (OQ-3)
@@ -306,6 +310,7 @@ Requirement: the first capture needs something to match, and today's spellings a
 **Depends on:** `DEFAULT_ONTOLOGY`, `ontology.yaml` and the vocabulary routes (exist); the upgrade listing and a new home for data-room entries (undefined, implementation plan, both before `memory` is dropped).
 **Check:** most businesses can place their first facts under the three trunks. Falsified if a pilot's first 50 captures mostly need a new one.
 **Provisional:** until Alexander Kline (Product Authority) confirms.
+**Update (2026-12-24):** DEC-0582 is answered (OQ-4). It does not say whether the three terms stay in the seed.
 
 **OQ-4. May a knowledge store hold facts about natural persons, and under what policy? (class c,
 operator)** Clients' people, staff, contacts. Options: (a) no: the store holds roles and
@@ -316,6 +321,14 @@ basis, purpose and retention per trunk in `context.yaml`, and an erasure command
 every entry about a person; (c) yes on the enterprise store only, as (b), and never in open
 source. What would reject all of these: a decision that personal data is out of scope for the
 framework entirely, which (a) already is.
+
+**Resolution (2026-12-24, operator, class c): named people only at `protected` scope, on a store that can erase, with basis, purpose, retention and an erase-by-person command (option b).** (DEC-0582)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0582.json`. The record holds the operator's choice and no rationale; the requirement, counter-argument and check below come from the evidence ledger, which recommended option a.
+Requirement: the operator's direction of 2026-12-15 names GDPR and clients' information; the shipped vocabulary has `people`, `customers` and `person` with no rules.
+**Counter-argument:** option a (no named people) costs less and needs nothing new; b relies on parts that do not exist, agents may write a name into free text that no check reliably finds, and an id that stands for a person may still be personal data.
+**Depends on:** the `protected` scope and the `excise` write in the store contract (exist). The `files` backend, the only one open source ships, refuses `excise`, and tracked entries stay in git history, so named people cannot be held on it; excision on the enterprise store (ENT-80) is outside this repository and was not verified here. The basis, purpose and retention fields, the capture instruction and the erase-by-person command do not exist (undefined). Nothing enforces this answer until they do. Memory notes and transcripts can also hold names and are not covered.
+**Check:** adopters can work with roles and ids wherever no store that can erase is available. Falsified if a pilot needs named contacts on the `files` backend.
+**Provisional:** until a privacy lawyer has reviewed it. This is a design decision, not a claim of compliance with GDPR or any other law; law outside the EU was not researched.
 
 **OQ-5. How is a restated fact detected?** Options: (a) only structural: a knowledge entry whose
 `source` is another layer, and a rule sentence found verbatim (normalised) in two layers;

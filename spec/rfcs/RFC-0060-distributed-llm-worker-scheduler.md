@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: 'Dominique Legault'
 created: 2026-10-28
-updated: 2026-12-24
+updated: 2026-12-25
 targetSpecVersion: v1alpha1
 requires: []
 assumes: [RFC-0051, RFC-0059]
@@ -14,11 +14,11 @@ requiresDocs: []
 
 # RFC-0060: Open source seams for scheduling LLM workers across machines
 
-**Status:** Draft. OQ-1 to OQ-9 answered 2026-12-24 (DEC-0623 to DEC-0631); OQ-10 is open and is the operator's (DEC-0581).
+**Status:** Draft. All ten Open Questions answered 2026-12-24: OQ-1 to OQ-9 by the planner (DEC-0623 to DEC-0631), OQ-10 by the operator (DEC-0581).
 **Lifecycle:** Draft
 **Author:** Dominique Legault
 **Created:** 2026-10-28
-**Updated:** 2026-12-24
+**Updated:** 2026-12-25
 **Target Spec Version:** v1alpha1
 
 ## Summary
@@ -28,7 +28,8 @@ requiresDocs: []
 Today's dispatch patterns (in-session, `cli-orchestrator` subprocess, N sibling sessions)
 are single-machine and lifecycle-coupled. This RFC scopes a scheduler that places tasks
 on LLM workers across laptops, VMs and Codespaces, for several humans in one org, while
-keeping subscription billing primary and API tokens as overflow. It records the problem,
+keeping subscription billing primary. API tokens were first framed as overflow; there is no
+automatic routing to them (OQ-10, DEC-0581). It records the problem,
 the component shape, the industry comparison, a four-phase plan and ten Open Questions.
 It is a Draft: no design is decided and no implementation task is filed.
 
@@ -37,11 +38,11 @@ It is a Draft: no design is decided and no implementation task is filed.
 The operator needs:
 
 1. **Observability**: real-time visibility into issue development across all in-flight work.
-2. **Subscription billing primary**: the pipeline runs inside Claude Code sessions; API tokens are overflow.
+2. **Subscription billing primary**: the pipeline runs inside Claude Code sessions; API tokens are overflow (as first stated; OQ-10 answered that work does not move to them automatically).
 3. **Multi-dimensional concurrency**: N sessions per laptop (resource-aware: CPU, memory, disk), N laptops per human, N humans per org, N VMs, N Codespaces, mixed billing tiers.
 4. **Resource monitoring**: per-host telemetry feeds admission; do not dispatch while a host is under pressure.
 5. **Subscription burndown optimization**: per-user weekly quota tracking, burn-rate projection and pacing, aiming at near-full use by the end of the quota window.
-6. **Advanced scheduling**: affinity (reviewers on the operator's session for escalation, long dev tasks on idle capacity), fair-share across users, cost-aware routing.
+6. **Advanced scheduling**: affinity (reviewers on the operator's session for escalation, long dev tasks on idle capacity), fair-share across users, cost-aware routing (as first stated; see OQ-4 and OQ-10).
 
 The three existing patterns do not address items 3 to 6.
 
@@ -55,6 +56,7 @@ The three existing patterns do not address items 3 to 6.
 
 - Choosing an implementation, a hosting vendor or a queue technology.
 - Keeping tenants apart, recovering a task from a lost machine, a placement engine, and a view across machines (OQ-4, OQ-6, OQ-7, OQ-8).
+- Moving work to pay-per-use API billing automatically when the subscription is nearly used up (OQ-10).
 - Per-phase task breakdown (deferred until sign-off).
 - Changing the single-machine hierarchy of RFC-0051 or the ephemeral executors of RFC-0059.
 
@@ -178,7 +180,7 @@ and a breaking change to it needs a migration (OQ-9, DEC-0631).
 ## Open Questions
 
 OQ-1 to OQ-9 were answered by the planner on 2026-12-24 (DEC-0468), each on a passing evidence
-ledger. OQ-10 is open and is the operator's (class c, DEC-0581).
+ledger. OQ-10 was answered by the operator on 2026-12-24 (class c, DEC-0581).
 
 ### OQ-1: IssueStateAdapter contract and tracker support
 
@@ -304,6 +306,13 @@ Requirement: Product's condition 2: an adopter who configures nothing sees no ch
 Policy for subscription-near-full routing to API workers and for throttling when the API
 budget is low.
 
+**Resolution (2026-12-24, operator, class c): no automatic routing. Near the limit, work holds until the reset or an operator override. With no API path, throttling on a low API budget is moot (option a).** (DEC-0581)
+Evidence: `.ai-sdlc/decisions/evidence/DEC-0581.json`. The record holds the operator's choice and no rationale; the requirement, counter-argument and check below come from the evidence ledger.
+Requirement: software must not start spending money because the subscription runs short; `CLAUDE.md` forbids a silent fall back to `ANTHROPIC_API_KEY` billing.
+**Counter-argument:** a deadline can be worth more than the API cost, and the Motivation asked for overflow. Opt-in overflow can be added later; money spent by mistake cannot be recovered.
+**Depends on:** the pacer that holds new claims, `resume --budget` and `budget-override.json` in `budget.ts` (exist); overflow routing, its spending cap and a reader of the API account's remaining budget (do not exist and are not to be built under this answer). The answer covers routing at the limit only: `defaultSpawner()` still bills an API key when no `claude` CLI is found and `ANTHROPIC_API_KEY` is set, and Claude Code can use a key left in the environment instead of the subscription. `docs/operations/billing-and-cost-optimization.md` still warns of a silent paid retry that the code now treats as a no-op (correction owed).
+**Check:** waiting costs less than paying. Falsified if the operator names work that lost more from a hold than its API price.
+
 ## References
 
 - RFC-0051 (session hierarchy), RFC-0059 (ephemeral executors), RFC-0041 section 4.1 (billing).
@@ -312,7 +321,7 @@ budget is low.
 
 ## Sign-Off
 
-Not eligible: sign-off and Ready for Review only after all ten OQs are resolved. OQ-10 is open.
+All ten OQs are answered, several provisionally. The lifecycle stays Draft and no sign-off is added here. Product confirms the final text before its sign-off covers more than direction.
 
 | Role | Owner | Status | Date |
 |---|---|---|---|
@@ -342,3 +351,4 @@ Product endorses keeping task state in the tracker, behind the `IssueStateAdapte
 | v0.1 | 2026-10-28 | Draft: problem, component diagram, comparison, four-phase outline, ten unresolved OQs. |
 | v0.2 | 2026-11-24 | Product sign-off (Alexander Kline): approved in direction with one push-back and three conditions. Lifecycle unchanged. |
 | v0.3 | 2026-12-24 | OQ-1 to OQ-9 answered by the planner (DEC-0623 to DEC-0631); OQ-10 stays open for the operator (DEC-0581). Title, goals and scope narrowed to the open source seams (DEC-0628); tier lists amended to RFC-0065 OQ-3 (DEC-0497); phases 2 and 4 reworded; Backward Compatibility section added; the push race named under OQ-7 (DEC-0618). |
+| v0.4 | 2026-12-25 | OQ-10 answered by the operator on 2026-12-24 (DEC-0581): no automatic routing to paid API billing. Summary, Motivation notes, Non-Goals and sign-off note updated. Lifecycle unchanged. |
