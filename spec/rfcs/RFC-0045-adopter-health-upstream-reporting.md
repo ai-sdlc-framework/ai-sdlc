@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Dominique Legault
 created: 2026-09-05
-updated: 2026-12-24
+updated: 2026-12-25
 specVersion: v1alpha1
 # Design-contract dependencies (assumes: reads as contract, does NOT code-import):
 #   RFC-0025 — establishes the anonymized, opt-in, operator-submitted pre-filled
@@ -17,7 +17,7 @@ requiresDocs: []
 
 # RFC-0045: Adopter Health Reporting — Upstream Feedback Loop for Config-Audit Findings
 
-**Status:** Draft — problem framing + design sketch + Open Questions for operator walkthrough. **OQ-3 (transport) + OQ-4 (anti-DoS/dedup) resolved 2026-09-05 via full decision-rubric** (dedup'd, label-quarantined, opt-in issue-per-repo, tokenless-URL default; endpoint deferred behind a ≥N-adopter escalation trigger). **OQ-2, OQ-5 and OQ-6 answered 2026-12-24** (DEC-0620 to DEC-0622, provisional). **OQ-1 (consent) remains open** and is the operator's (DEC-0619). This RFC defines the OPTIONAL upstream-reporting layer on top of the local `ai-sdlc doctor` command (AISDLC-578). Per the 2026-09-05 operator decision, the doctor command ships FIRST as a purely local audit; this RFC governs the separate, consent-gated channel that carries doctor findings back to the ai-sdlc project so maintainers gain visibility into how the framework is configured and used across adopters. Nothing here authorizes automatic phone-home — the shipped baseline (RFC-0025) is manual, anonymized, and opt-in, and this RFC's default MUST NOT be more aggressive than that without an explicit resolved Open Question.
+**Status:** Draft — problem framing + design sketch + Open Questions for operator walkthrough. **OQ-3 (transport) + OQ-4 (anti-DoS/dedup) resolved 2026-09-05 via full decision-rubric** (dedup'd, label-quarantined, opt-in issue-per-repo, tokenless-URL default; endpoint deferred behind a ≥N-adopter escalation trigger). **OQ-2, OQ-5 and OQ-6 answered 2026-12-24** (DEC-0620 to DEC-0622, provisional). **OQ-1 (consent) answered 2026-12-24 by the operator** (DEC-0619, provisional): the adopter approves every report. This RFC defines the OPTIONAL upstream-reporting layer on top of the local `ai-sdlc doctor` command (AISDLC-578). Per the 2026-09-05 operator decision, the doctor command ships FIRST as a purely local audit; this RFC governs the separate, consent-gated channel that carries doctor findings back to the ai-sdlc project so maintainers gain visibility into how the framework is configured and used across adopters. Nothing here authorizes automatic phone-home — the shipped baseline (RFC-0025) is manual, anonymized, and opt-in, and this RFC's default MUST NOT be more aggressive than that without an explicit resolved Open Question.
 
 ## Summary
 
@@ -99,6 +99,14 @@ Gated on AISDLC-578 (local doctor) landing first, and on operator resolution of 
 > generated (per AISDLC-298 — no inline OQ resolution by developers).
 
 - **OQ-1 — Consent model.** Per-send confirmation every time (strongest, RFC-0025 baseline) vs a one-time "enable reporting" opt-in that then reports without re-confirming each run (lower friction, higher trust cost)? Default MUST NOT exceed RFC-0025's manual baseline absent a resolution here.
+
+  **Resolution (2026-12-24, operator): the adopter approves every report: sees it, then submits it personally. There is no one-time approval (option a).** (DEC-0619)
+  Evidence: `.ai-sdlc/decisions/evidence/DEC-0619.json`. The record holds the operator's choice and no rationale; the requirement, counter-argument and check below come from the evidence ledger.
+  Requirement: reports help maintainers see common misconfigurations, and the default must not exceed RFC-0025's manual baseline; Product signed on the basis that the adopter reads the exact payload and submits it personally.
+  **Counter-argument:** too few reports would defeat the goal of seeing patterns across adopters. One-time approval would publish under the adopter's own GitHub account without the adopter looking, and would need a token with write access.
+  **Depends on:** the link builder and browser opener in `pipeline-cli/src/quality/upstream-reporter.ts` (exist, RFC-0025); `doctor --report-upstream`, its preview of the exact body and a test that the preview matches what is sent (undefined, implementation plan 2). The record does not address the token-based update path of OQ-3; this answer means that path may not send a report the adopter has not seen and approved.
+  **Check:** adopters submit enough reports by hand to be useful. Falsified if few or none arrive in the first 90 days.
+  **Provisional:** until Alexander Kline (Product Authority) confirms.
 - **OQ-2 — Cadence / trigger.** Manual-only (`--report-upstream` when the operator chooses) vs a SessionStart *nudge* when the last audit is stale vs a CI cadence. Nudge-not-send is the presumptive answer; confirm.
 
   **Resolution (2026-12-24, full rubric): the report is started by hand; `doctor` prints one hint line when reporting is set up and there are findings.** (DEC-0620)

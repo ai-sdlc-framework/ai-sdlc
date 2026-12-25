@@ -7,8 +7,5 @@
   "RFC-0037-adopter-project-context-inheritance.md": 4,
   "RFC-0038-adopter-defined-reviewer-extension-point.md": 9,
   "RFC-0039-adopter-defined-pipeline-gate-extension.md": 8,
-  "RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md": 4,
-  "RFC-0045-adopter-health-upstream-reporting.md": 1,
-  "RFC-0060-distributed-llm-worker-scheduler.md": 1,
-  "RFC-0070-one-home-per-fact-knowledge-store-is-the-business-ontology.md": 1
+  "RFC-0040-ppa-triage-diagnostic-and-human-curve-signal-sources.md": 4
 }
