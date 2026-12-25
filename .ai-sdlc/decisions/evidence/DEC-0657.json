@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0657",
+  "draftSha256": "115d1c8289d63c661164a36e734f1e40ce1f6020265efda07005cf183e05b41e",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T14:02:06Z",
+  "entries": [
+    {
+      "id": "record",
+      "kind": "fact",
+      "claim": "DEC-0657 is an open late-pr alarm for PR #4060: age 4.11h, target 4.07h; options mitigate and dismiss",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0657",
+        "output": "lifecycle: open; scope: kpi-alarm:late-pr; PR #4060 opened 2026-12-25T09:26:14Z; age 4.11h, time-to-land target 4.07h; options mitigate, dismiss",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "The owner named on the record is operator-dispatch",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0657",
+        "output": "owner operator-dispatch;",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "blocked0",
+      "kind": "fact",
+      "claim": "The alarm record shows 0h in DIRTY, BEHIND, CI and REVIEW",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0657",
+        "output": "Time in each blocked state: DIRTY 0h, BEHIND 0h, CI 0h, REVIEW 0h.",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "target",
+      "kind": "fact",
+      "claim": "The time-to-land target is 4.07 h",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 9,
+        "quote": "target: 4.07"
+      }
+    },
+    {
+      "id": "rule",
+      "kind": "fact",
+      "claim": "late-pr is raised for an open task PR older than the time-to-land target",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 127,
+        "quote": "| `late-pr` | an open task PR is older than"
+      }
+    },
+    {
+      "id": "mitigate",
+      "kind": "fact",
+      "claim": "mitigate means the owner records a cause and a mitigation",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 469,
+        "quote": "{ id: 'mitigate', description: 'The owner records a cause and a mitigation' },"
+      }
+    },
+    {
+      "id": "dismiss",
+      "kind": "fact",
+      "claim": "dismiss means the condition is expected or already resolved",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/kpi/pr-alarms.ts",
+        "line": 470,
+        "quote": "{ id: 'dismiss', description: 'The condition is expected or already resolved' },"
+      }
+    },
+    {
+      "id": "once",
+      "kind": "fact",
+      "claim": "Each alarm key fires once, so answering it does not raise it again for the same PR",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 123,
+        "quote": "Each fires once (keys in"
+      }
+    },
+    {
+      "id": "pr",
+      "kind": "fact",
+      "claim": "PR #4060 (AISDLC-1736) was created 09:26Z on 2026-12-25 and is an open draft",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4060 --json createdAt,state,isDraft,headRefOid",
+        "output": "createdAt 2026-12-25T09:26:14Z; state OPEN; isDraft true; head 53108fe7a",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "fail1",
+      "kind": "fact",
+      "claim": "First failure record (completed 10:13:42Z): both reviewers approved round 2; push failed on untouched retrieval.test.ts:496, p95 244ms > 200ms, host load ~48 on 12 cores",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/escalations/AISDLC-1736-1798193636902.json",
+        "output": "completedAt 2026-12-25T10:13:42.652Z; cause push-failed; \"Both reviewers approved round 2 ... failed ... on untouched retrieval.test.ts:496 (p95 244ms > 200ms, host load ~48 on 12 cores)\"",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "fail2",
+      "kind": "fact",
+      "claim": "Second failure record (completed 10:54:46Z): the same test failed in the local full pnpm test, p95 269.48 ms; load not sampled at failure (31.62 at start, 45.35 about 14 min later)",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/escalations/AISDLC-1736-1798196094046.json",
+        "output": "completedAt 2026-12-25T10:54:46.755Z; \"retrieval.test.ts:496 failed again in the local full pnpm test (p95 269.48 ms, limit 200; 1 failed, 14410 passed)\"",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "untouched",
+      "kind": "fact",
+      "claim": "PR #4060 does not change the failing test",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4060 --json files; git -C .worktrees/aisdlc-1736 diff origin/main...HEAD --stat | grep -i retriev",
+        "output": "no retrieval.test.ts among the PR files; grep on the local branch diff printed nothing",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "testnow",
+      "kind": "fact",
+      "claim": "On main the test now times processor use with process.cpuUsage and keeps the 200 ms p95 limit",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts",
+        "line": 494,
+        "quote": "const start = process.cpuUsage();"
+      }
+    },
+    {
+      "id": "testpath",
+      "kind": "dependency",
+      "claim": "The failing test file is tracked",
+      "status": "checked",
+      "what": "the latency test named by both failure records",
+      "exists": {
+        "path": "pipeline-cli/src/knowledge/retrieval/retrieval.test.ts"
+      }
+    },
+    {
+      "id": "dec0656",
+      "kind": "fact",
+      "claim": "DEC-0656 chose to move the test to processor time if a full run showed it stays under the limit",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0656",
+        "output": "answer: cpu-time; \"file a task that first records both clocks ... If processor time stays under the limit there, the test asserts on process.cpuUsage() ... If it does not, the task stops\"",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "merged",
+      "kind": "fact",
+      "claim": "PR #4068 (AISDLC-1755) merged at 13:12Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4068 --json state,mergedAt,mergeCommit",
+        "output": "MERGED 2026-12-25T13:12:19Z, 798e39c747eced882937cff71403a1c2134fbf7b",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "t1755",
+      "kind": "fact",
+      "claim": "AISDLC-1755 is completed on main",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1755"
+      }
+    },
+    {
+      "id": "noproof",
+      "kind": "fact",
+      "claim": "The failure was not reproduced with both clocks: the AISDLC-1755 full run had wall-clock p95 45.7 ms and processor p95 16.1 ms, so the mitigation is not proven",
+      "status": "checked",
+      "source": {
+        "command": "cat \"backlog/completed/AISDLC-1755 - knowledge query latency test ignores machine load.md\"",
+        "output": "\"wall-clock p95 45.7 ms, processor p95 16.1 ms; one-minute load 33.11 at the start and 36.92 at the end. That run did not reproduce a wall-clock p95 above 200 ms, so why earlier runs were much slower is still not shown.\"",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "held",
+      "kind": "fact",
+      "claim": "AISDLC-1736 was blocked at 11:30Z to wait for AISDLC-1755 and unblocked after the merge (13:12Z)",
+      "status": "checked",
+      "source": {
+        "command": "grep of planner/dispatch session transcript for 1736 (helper .ai-sdlc/artifacts/_evidence/DEC-0657/scan.py)",
+        "output": "11:30:12Z cli-dispatch block --task-id AISDLC-1736 --reason \"waits for AISDLC-1755 ...\"; 13:12:46Z cli-dispatch unblock --task-id AISDLC-1736",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "loadwait",
+      "kind": "fact",
+      "claim": "After the unblock an executor claimed AISDLC-1736 at 13:38Z, once the machine load allowed a new executor (below 12)",
+      "status": "checked",
+      "source": {
+        "command": "same transcript scan; cat .ai-sdlc/dispatch/inflight/AISDLC-1736.state.json",
+        "output": "13:29:53Z \"AISDLC-1736: the only task free to start. It needs the load below 12, and it's about 17 now.\"; state startedAt 2026-12-25T13:38:13.962Z",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "again",
+      "kind": "fact",
+      "claim": "An executor holds AISDLC-1736 again (developer step); last heartbeat 13:39:29Z at check time",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/inflight/AISDLC-1736.state.json",
+        "output": "workerId ai-sdlc-executor-aisdlc-1736; currentStep 05-dev-running; lastHeartbeat 2026-12-25T13:39:29.533Z",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "heldrule",
+      "kind": "fact",
+      "claim": "The held-PR list holds only PRs whose landing record is route-to-planner, held, or has an authority hold",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 455,
+        "quote": "(r.action === 'route-to-planner' || r.action === 'held' || r.authorityHold),"
+      }
+    },
+    {
+      "id": "notheld",
+      "kind": "fact",
+      "claim": "While PR #4060 is neither routed to the planner nor held (landing action none), the held-PR list does not show it",
+      "status": "checked",
+      "source": {
+        "command": "python3 -c print heldPrs of .ai-sdlc/dispatch/watchdog-report.json; cat .ai-sdlc/dispatch/landing/4060.json",
+        "output": "report 2026-12-25T14:01:44Z heldPrs contains only PR 4002; landing/4060.json state no-match, action none",
+        "ranAt": "2026-12-25T14:02:06Z"
+      }
+    },
+    {
+      "id": "escfile",
+      "kind": "fact",
+      "claim": "A failure the dispatch session cannot classify or unblock gets its own escalation file",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1110,
+        "quote": "tick result the policy tables cannot classify"
+      }
+    },
+    {
+      "id": "pushable",
+      "kind": "assumption",
+      "claim": "AISDLC-1736 can be pushed now that the test is changed",
+      "status": "checked",
+      "restsOn": ["merged", "testnow"],
+      "falsifiedBy": "another failed push of AISDLC-1736"
+    },
+    {
+      "id": "nodomain",
+      "kind": "assumption",
+      "claim": "No outside authority owns this area (the only CODEOWNERS entry is the operator)",
+      "status": "checked",
+      "restsOn": ["owner"],
+      "falsifiedBy": "a CODEOWNERS or policy entry naming another owner for KPI alarms"
+    }
+  ],
+  "draft": "DEC-0657: PR #4060 (task AISDLC-1736) has been open longer than the time-to-land target of 4.07 hours. What do we record for this alarm?\n\n1. Requirement. The dispatch loop raises a `late-pr` alarm when an open task PR is older than the time-to-land target (docs/operations/kpi.md). Its owner records a cause and a mitigation, or that the condition is expected or resolved. The alarm stands: it is how a stuck PR gets noticed. Deleting it is not proposed.\n\n2. Problem. PR #4060 was opened on 2026-12-25 at 09:26Z and is still an open draft. The choice is what goes on record: a cause with its mitigation, or a dismissal.\n\n3. Evidence. Both failure records of AISDLC-1736, completed at 10:13Z and 10:54Z, name one cause: the test in pipeline-cli/src/knowledge/retrieval/retrieval.test.ts that limits the 95th percentile of query time to 200 ms, on a loaded machine, in code the task does not touch. The first record says both reviewers had approved. DEC-0656 chose to move the test to processor time if a full run showed it stays under the limit; PR #4068 (AISDLC-1755) did so and merged at 13:12Z. AISDLC-1736 was held back until then, and an executor claimed it again at 13:38Z, once the machine load allowed a new executor. The alarm record shows 0 hours in each of the states DIRTY, BEHIND, CI and REVIEW, so it does not show this cause.\n\n4. Options.\n- mitigate: record the cause (the wall-clock latency test on a loaded machine, then the wait for its fix and for a lower load) and the mitigation (DEC-0656, PR #4068, the re-entry of AISDLC-1736).\n- dismiss: record that the condition is expected or already resolved.\nBoth would be wrong if the PR were late for a reason of its own; the two failure records name none.\n\n5. Recommendation: mitigate. The strongest case against it is that the PR has not landed, so the mitigation is not proven for it. It survives because the test no longer counts time spent waiting for a processor, and because a new failure that the dispatch session cannot unblock would open its own escalation. The failure was never reproduced with both clocks, so the mitigation is not proven. Silent failure: the PR stays open and nobody looks because the alarm is answered. It does not fire again for this PR, and the held-PR list shows it only while it is routed to the planner or held.\nAssumption: AISDLC-1736 can be pushed now that the test is changed. It rests on the merge of PR #4068 and is falsified by another failed push.\n\n6. Domain review. The owner named on the record is the dispatch session. No outside authority owns this area.\n"
+}
