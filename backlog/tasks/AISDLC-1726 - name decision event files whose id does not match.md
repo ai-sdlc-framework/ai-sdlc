@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1726
 title: 'fix(pipeline-cli): name decision event files whose file name and body disagree'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
