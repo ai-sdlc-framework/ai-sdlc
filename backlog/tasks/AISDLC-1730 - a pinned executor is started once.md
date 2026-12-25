@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1730
 title: 'fix(pipeline-cli): a pinned executor is started once'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:

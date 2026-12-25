@@ -669,10 +669,10 @@ describe('hierarchy up', () => {
     expect(
       newWindowCommands().map((c) => c.replace(/^PATH=\S+ AI_SDLC_GH_CALL_LOG=\S+ /, '')),
     ).toEqual([
-      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('planner')}' AI_SDLC_HIERARCHY_ROLE='planner' 'claude' --name '${Q('planner')}' --model 'fable' --permission-mode 'bypassPermissions' '/ai-sdlc planner'`,
-      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('operator-dispatch')}' AI_SDLC_HIERARCHY_ROLE='operator-dispatch' 'claude' --name '${Q('operator-dispatch')}' --model 'opus' --permission-mode 'bypassPermissions' '/ai-sdlc operator-dispatch'`,
-      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('executor-alpha')}' AI_SDLC_HIERARCHY_ROLE='executor' 'claude' --name '${Q('executor-alpha')}' --model 'sonnet' --permission-mode 'bypassPermissions' '/ai-sdlc executor'`,
-      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('executor-beta')}' AI_SDLC_HIERARCHY_ROLE='executor' 'claude' --name '${Q('executor-beta')}' --model 'sonnet' --permission-mode 'bypassPermissions' '/ai-sdlc executor'`,
+      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('planner')}' AI_SDLC_HIERARCHY_ROLE='planner' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name '${Q('planner')}' --model 'fable' --permission-mode 'bypassPermissions' '/ai-sdlc planner'`,
+      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('operator-dispatch')}' AI_SDLC_HIERARCHY_ROLE='operator-dispatch' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name '${Q('operator-dispatch')}' --model 'opus' --permission-mode 'bypassPermissions' '/ai-sdlc operator-dispatch'`,
+      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('executor-alpha')}' AI_SDLC_HIERARCHY_ROLE='executor' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name '${Q('executor-alpha')}' --model 'sonnet' --permission-mode 'bypassPermissions' '/ai-sdlc executor'`,
+      `CLAUDE_PROJECT_DIR='/repo' AI_SDLC_HIERARCHY_SESSION='${Q('executor-beta')}' AI_SDLC_HIERARCHY_ROLE='executor' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name '${Q('executor-beta')}' --model 'sonnet' --permission-mode 'bypassPermissions' '/ai-sdlc executor'`,
     ]);
     // One detached session per agent, named after it; never a shared session or a new window.
     const creates = fake.calls.filter((c) =>
@@ -1298,7 +1298,7 @@ describe('hierarchy status', () => {
   it('reads the double-quote-wrapped pane_start_command tmux returns as ok (AISDLC-791.1)', async () => {
     await hierarchyUp({ ...baseOpts, executors: 1, noPlanner: true }, deps);
     const name = Q('executor-alpha');
-    const quoted = `"AI_SDLC_HIERARCHY_SESSION='${name}' AI_SDLC_HIERARCHY_ROLE='executor' 'claude' --name '${name}' '/ai-sdlc executor'"`;
+    const quoted = `"AI_SDLC_HIERARCHY_SESSION='${name}' AI_SDLC_HIERARCHY_ROLE='executor' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name '${name}' '/ai-sdlc executor'"`;
     const realRun = fake.run;
     fake.run = (f, a, o) =>
       a[0] === 'display-message' &&
@@ -1316,7 +1316,7 @@ describe('hierarchy status', () => {
   it('hasLaunchEnv unwraps one double-quote pair (AISDLC-791.1)', () => {
     expect(
       hasLaunchEnv(
-        `"AI_SDLC_HIERARCHY_SESSION='x' AI_SDLC_HIERARCHY_ROLE='executor' 'claude' --name 'x'"`,
+        `"AI_SDLC_HIERARCHY_SESSION='x' AI_SDLC_HIERARCHY_ROLE='executor' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name 'x'"`,
         'x',
         'executor',
       ),
@@ -2204,7 +2204,7 @@ describe('validation helpers', () => {
         prompt: "a'b",
       }),
     ).toBe(
-      `AI_SDLC_HIERARCHY_SESSION='x' AI_SDLC_HIERARCHY_ROLE='executor' 'claude' --name 'x' --model 'm' --permission-mode 'p' 'a'\\''b'`,
+      `AI_SDLC_HIERARCHY_SESSION='x' AI_SDLC_HIERARCHY_ROLE='executor' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude' --name 'x' --model 'm' --permission-mode 'p' 'a'\\''b'`,
     );
     for (const role of ['planner', 'operator-dispatch', 'executor'] as const) {
       const prefixed = buildClaudeCommand('claude', {
@@ -2216,7 +2216,7 @@ describe('validation helpers', () => {
       });
       expect(
         prefixed.startsWith(
-          `AI_SDLC_HIERARCHY_SESSION='proj-${role}' AI_SDLC_HIERARCHY_ROLE='${role}' 'claude'`,
+          `AI_SDLC_HIERARCHY_SESSION='proj-${role}' AI_SDLC_HIERARCHY_ROLE='${role}' AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1 'claude'`,
         ),
       ).toBe(true);
       expect(hasLaunchEnv(prefixed, `proj-${role}`, role)).toBe(true);

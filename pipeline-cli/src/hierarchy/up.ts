@@ -277,6 +277,8 @@ export function buildClaudeCommand(
     `AI_SDLC_HIERARCHY_SESSION=${shellQuote(s.name)}`,
     `AI_SDLC_HIERARCHY_ROLE=${shellQuote(s.role)}`,
     ...(s.taskId ? [`AI_SDLC_EXECUTOR_TASK=${shellQuote(s.taskId)}`] : []),
+    // AISDLC-1730: the prompt below is the start, so the plugin hooks module must not start it again.
+    ...(s.prompt ? ['AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1'] : []),
     shellQuote(bin),
     '--name',
     shellQuote(s.name),

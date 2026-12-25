@@ -1193,7 +1193,7 @@ the start no longer checks who typed it. `check-sender` was deleted in phase 4 (
 **Idle path.** When `taskId` is `null` the executor ends its reply with `[executor] idle` and keeps its context.
 
 **Stripped session env (AISDLC-1153).** The executor shell exports `AI_SDLC_HIERARCHY_SESSION`, `AI_SDLC_HIERARCHY_ROLE`,
-`AI_SDLC_EXECUTOR_TASK`, `CLAUDE_PROJECT_DIR` and `AI_SDLC_GH_CALL_LOG`; `AI_SDLC_WORKFLOW_STATE`, which `verifyV6Envelope` reads, is stripped too
+`AI_SDLC_EXECUTOR_TASK`, `AI_SDLC_HIERARCHY_LAUNCH_PROMPT`, `CLAUDE_PROJECT_DIR` and `AI_SDLC_GH_CALL_LOG`; `AI_SDLC_WORKFLOW_STATE`, which `verifyV6Envelope` reads, is stripped too
 (AISDLC-1155: the engine no longer sets it on `process.env`; the ship step passes it only to the sign and push spawns, so the strip entry is a guard, not the fix). The verify gate (`runVerifyCommands`, step 6) removes
 them from every command's env, and `vitest.git-env.setup.mjs` deletes them in each test worker (list:
 `HIERARCHY_SESSION_ENV_VARS` in `pipeline-cli/src/hierarchy/session-env.ts`). Left set, `pnpm test` inherits the session and the
@@ -1300,7 +1300,9 @@ Interim assumptions (a hooks module has no process or file API and the host cont
   is recorded as an informational field, never as authority.
 - **Spawned executor (AISDLC-1075).** With `AI_SDLC_EXECUTOR_TASK` set at launch (`spawn`), the executor branch runs
   `$.command.run({ command: 'ai-sdlc:executor' })` at `session.start` and does not wait for a wake; `executor-start`
-  claims exactly that task.
+  claims exactly that task. **One start (AISDLC-1730):** the launcher also sets `AI_SDLC_HIERARCHY_LAUNCH_PROMPT=1`
+  when it passes the command as the first prompt; the module then skips its own run and logs the skip. The launch prompt
+  works without the module; a session started with no launch prompt is started by the module.
 - **Wake (legacy standing executors).** `session.receive` consumes an `enqueue` message from the dispatch roster name (no model turn) and calls
   `$.command.run({ command: 'ai-sdlc:executor' })` (the host refuses `$.prompt.submit` of a text starting with `/`). A task
   with no turn activity for 30 minutes no longer mutes later wakes. Status noise from dispatch is
