@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-9",
+  "draftSha256": "4e5dc33da463f1672f1363d73ab61aaddfe0853795b8472091a79b9b5714469d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:33:30Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline as a Product owner contribution.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      },
+      "id": "f1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner sign-off on RFC-0038.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      },
+      "id": "f2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OQ 9 asks about a typed ReviewerPlugin interface with classifierKey, fanOutWeight and verdictShape.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 194,
+        "quote": "9. **Optional `ReviewerPlugin extends OrchestratorPlugin` typed interface**: should the framework ship a typed `ReviewerPlugin` interface that extends `OrchestratorPlugin` with reviewer-specific metadata (e.g., `classifierKey`, `fanOutWeight`, `verdictShape`)? Or is the untyped `OrchestratorPlugin` + runtime duck-typing sufficient for v1?"
+      },
+      "id": "f3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OrchestratorPlugin is declared with a name.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 49,
+        "quote": "export interface OrchestratorPlugin {"
+      },
+      "id": "f4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Its members after the name are optional lifecycle methods.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 55,
+        "quote": "shutdown?(): void | Promise<void>;"
+      },
+      "id": "f5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "beforeRun is called from Orchestrator.run.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 158,
+        "quote": "await plugin.beforeRun?.({"
+      },
+      "id": "f6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Orchestrator accepts plugins passed in code.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 88,
+        "quote": "this.plugins = config.plugins ?? [];"
+      },
+      "id": "f7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "pipeline-cli and the Claude Code plugin have no OrchestratorPlugin loading, so /ai-sdlc execute runs none.",
+      "source": {
+        "command": "git grep -nE 'OrchestratorPlugin|beforeRun' -- pipeline-cli ai-sdlc-plugin; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "ReviewerPlugin is not defined in any code package.",
+      "source": {
+        "command": "git grep -n ReviewerPlugin -- orchestrator pipeline-cli ai-sdlc-plugin; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No code reads fanOutWeight, verdictShape or classifierKey.",
+      "source": {
+        "command": "git grep -nE 'fanOutWeight|verdictShape|classifierKey' -- orchestrator/src pipeline-cli/src ai-sdlc-plugin; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The classifier knows only testing, critic and security.",
+      "source": {
+        "file": "pipeline-cli/src/classifier/classifier.ts",
+        "line": 36,
+        "quote": "export type ReviewerName = 'testing' | 'critic' | 'security';"
+      },
+      "id": "f11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.6 marks classifierKey on plugins as deferred.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 351,
+        "quote": "| Classifier integration | Via `classifierKey` field | Optional `classifierKey` on plugin (deferred) |"
+      },
+      "id": "f12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.5 gives a shim that throws on failure.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 312,
+        "quote": "throw new Error(`[label-policy-reviewer] plugin-internal error: ${detail}`);"
+      },
+      "id": "f13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The try block opens after the beforeRun loop, so a throw there is outside it: run() rejects before executePipeline, with no verdict, onError or failed status.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 168,
+        "quote": "try {"
+      },
+      "id": "f14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.1 tells adopters to register the shim in a plugins.yaml file.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 218,
+        "quote": "Expressing Class B concerns as LLM agents is wasteful and non-reproducible. Expressing them as GitHub Actions CI lints fires too late (post-dispatch). The subprocess-plugin path fills this gap: adopters author their policy in Python/Go/Rust/shell, wrap it in a thin TypeScript shim that implements `OrchestratorPlugin`, and register the shim in `.ai-sdlc/plugins.yaml`. The framework calls `beforeRun`; the shim calls `spawnSync` on the policy binary; the exit code determines gate outcome."
+      },
+      "id": "f15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No code in the orchestrator, pipeline-cli, plugin, mcp-advisor, dogfood or scripts directories mentions plugins.yaml or reviewers.yaml.",
+      "source": {
+        "command": "git grep -nE 'plugins\\.ya?ml|[^-]reviewers\\.ya?ml' -- orchestrator pipeline-cli ai-sdlc-plugin mcp-advisor dogfood scripts; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 reports an adopter project running a Python label policy as a beforeRun gate (reported, not verified).",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "has a 375-line Python policy module enforcing S196 ontology label invariants"
+      },
+      "id": "f17",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 says that policy runs as a beforeRun gate.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "runs as a `beforeRun` gate to block dispatch on unlabeled tickets"
+      },
+      "id": "f18",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "A public GitHub code search found no outside user of the plugin path (private repositories are not visible).",
+      "source": {
+        "command": "gh search code '\"@ai-sdlc/orchestrator\" beforeRun' --limit 20 --json repository -q '.[].repository.nameWithOwner'; echo exit=$?",
+        "output": "exit=0",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f19",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "No outside project needs the typed ReviewerPlugin interface.",
+      "restsOn": ["f17", "f19"],
+      "falsifiedBy": "An adopter plugin that needs typed reviewer fields.",
+      "id": "a1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "Without a type, authors will copy the RFC example shim.",
+      "restsOn": ["f13"],
+      "falsifiedBy": "Adopter plugins that do not follow the example.",
+      "id": "a2",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0038, question 9: should the framework ship a typed `ReviewerPlugin` interface (the existing plugin interface plus reviewer fields), or is the untyped `OrchestratorPlugin` enough for version 1?\n1. Requirement. Raised by Alexander Kline (June 2026) with the subprocess-plugin section. It matters only if scripted reviewers are plugins, which question 5 recommends against.\n2. Problem. A typed interface helps authors and lets the framework read reviewer metadata. It is also a public contract to keep stable.\n3. Evidence.\n(1) `OrchestratorPlugin` has a name and optional lifecycle methods only (`orchestrator/src/plugin.ts:49`).\n(2) Only the orchestrator package runs plugins (`orchestrator/src/orchestrator.ts:156-164`); `/ai-sdlc execute` does not.\n(3) The proposed fields have no reader: the classifier knows only `testing`, `critic`, `security` (`pipeline-cli/src/classifier/classifier.ts:36`), and section 10.6 marks `classifierKey` on plugins as deferred.\n(4) `beforeRun` runs before the run writes any code, so a `verdictShape` would describe a review of nothing.\n(5) Issue 730 reports an adopter project that runs a policy as a `beforeRun` gate. The report is not verified.\n4. Options.\na. Do not ship it. The plugin interface stays as it is. Cost: none.\nb. Ship the type only, with no framework behaviour. Cost: small, but it suggests support that is absent.\nc. Ship the type and wire fan-out and verdict handling to it. Cost: large, two pipelines.\nd. A shell-level contract instead (command, exit code, JSON findings) declared in config. Cost: a schema and loader.\nReject all if an existing user already maintains reviewer plugins against the orchestrator.\n5. Recommendation: a. Strongest counter-argument: without a type, authors copy the RFC's example shim, which throws and yields no verdict. It survives because the answer is to remove or correct that example, not to type it. Trace: nothing new; `ReviewerPlugin` stays undefined. Silent failure: someone implements the RFC's example, registers it in a file nothing reads, and believes a gate is active; the RFC text must say the path is not supported.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a. No control is loosened.\nCheck: the weakest assumption is that no outside project needs this type, although issue 730 reports an adopter gate. An adopter plugin that needs typed reviewer fields would falsify it.\n"
+}

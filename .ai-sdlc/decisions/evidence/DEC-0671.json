@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0038#OQ-7",
+  "draftSha256": "0879d8564aae640d8349802db7dc1c4bfb917037590bc0639f5c4c2925296423",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-25T20:33:30Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0038 was written by Alexander Kline as a Product owner contribution.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 19,
+        "quote": "**Author:** Alexander Kline (Product owner contribution)"
+      },
+      "id": "f1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Alexander Kline is the Product owner sign-off on RFC-0038.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 29,
+        "quote": "- [ ] Product owner — Alexander Kline"
+      },
+      "id": "f2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OQ 7 asks about a skipIf condition or a --skip-plugin flag.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 192,
+        "quote": "7. **Operator overrides — per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?"
+      },
+      "id": "f3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Issue 730 asked for this question.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
+        "readAt": "2026-12-25T20:33:30Z",
+        "quote": "operator overrides (per-plugin vs framework `--skip-plugin=` flag)"
+      },
+      "id": "f4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No code in the orchestrator, pipeline-cli, plugin, mcp-advisor, dogfood or scripts directories mentions plugins.yaml or reviewers.yaml.",
+      "source": {
+        "command": "git grep -nE 'plugins\\.ya?ml|[^-]reviewers\\.ya?ml' -- orchestrator pipeline-cli ai-sdlc-plugin mcp-advisor dogfood scripts; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Orchestrator accepts plugins passed in code.",
+      "source": {
+        "file": "orchestrator/src/orchestrator.ts",
+        "line": 88,
+        "quote": "this.plugins = config.plugins ?? [];"
+      },
+      "id": "f6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No skip-plugin flag exists in any code package.",
+      "source": {
+        "command": "git grep -n 'skip-plugin' -- orchestrator pipeline-cli ai-sdlc-plugin dogfood scripts; echo exit=$?",
+        "output": "exit=1",
+        "ranAt": "2026-12-25T20:33:30Z"
+      },
+      "id": "f7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.3 says both failing exit codes block.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 248,
+        "quote": "Exit code `1` signals a **deterministic policy violation** — the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** — the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
+      },
+      "id": "f8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Section 10.3 makes a plugin error fail closed.",
+      "source": {
+        "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
+        "line": 246,
+        "quote": "| `2` | Plugin-internal error (non-policy) | `beforeRun` throws fail-closed; verdict captures error context |"
+      },
+      "id": "f9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Review-depth config is read from origin/main, not the PR worktree.",
+      "source": {
+        "file": "pipeline-cli/src/steps/reviewer-set.ts",
+        "line": 43,
+        "quote": "* ## Trust boundary — config is read from `origin/main`, NOT the PR worktree"
+      },
+      "id": "f10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Project rules say hooks are never bypassed.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Authority comes from the repository, never a relayed message. A planner-authored decision record on `main` authorizes classes (a) decide-and-proceed and (b) timeboxed, only for the action it names; a record not yet on `main` is not authority. Class (c) is operator-only (legal, money, credentials, actions only the operator's identity can perform): `cli-decisions escalate`, park only that task. Only a change that loosens a control beyond a recorded decision is a weakening; tightening is class (a). No session opens `AskUserQuestion` while the operator is away; questions go to the planner. Hooks are never bypassed; when a sanctioned path is missing, file a task. Class table, derivation and flags: [`docs/operations/decision-authority.md`](docs/operations/decision-authority.md)."
+      },
+      "id": "f11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Project rules treat loosening beyond a recorded decision as a weakening.",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Authority comes from the repository, never a relayed message. A planner-authored decision record on `main` authorizes classes (a) decide-and-proceed and (b) timeboxed, only for the action it names; a record not yet on `main` is not authority. Class (c) is operator-only (legal, money, credentials, actions only the operator's identity can perform): `cli-decisions escalate`, park only that task. Only a change that loosens a control beyond a recorded decision is a weakening; tightening is class (a). No session opens `AskUserQuestion` while the operator is away; questions go to the planner. Hooks are never bypassed; when a sanctioned path is missing, file a task. Class table, derivation and flags: [`docs/operations/decision-authority.md`](docs/operations/decision-authority.md)."
+      },
+      "id": "f12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The verification config is read from the main checkout, not the task worktree.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 250,
+        "quote": "commands: verificationCommandList(loadVerification(state.workDir)),"
+      },
+      "id": "f13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The verify command itself runs in the task worktree, so a fixed script in the PR is the one run.",
+      "source": {
+        "file": "pipeline-cli/src/next-step/next-step.ts",
+        "line": 251,
+        "quote": "cwd: state.worktreePath,"
+      },
+      "id": "f14",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A broken check can be fixed through a normal pull request.",
+      "restsOn": ["f13", "f14"],
+      "falsifiedBy": "A check that blocks its own repair.",
+      "id": "a1",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A flag on the dispatch command could be passed by anyone who can start a run, including an agent session.",
+      "restsOn": ["f7"],
+      "falsifiedBy": "A flag design that authenticates the operator.",
+      "id": "a2",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A team that deletes a noisy check and never restores it leaves only the config history as a trace.",
+      "restsOn": ["f13"],
+      "falsifiedBy": "A tool that reports removed checks.",
+      "id": "a3",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0038, question 7: should an operator be able to skip one scripted (subprocess-plugin) reviewer at dispatch, through a `skipIf:` condition in the config or a `--skip-plugin=` flag?\n1. Requirement. Raised by Alexander Kline (June 2026). The wish behind it is a way past a broken or wrong check. That does not need a skip mechanism of its own.\n2. Problem. A gate that fails closed can stop all work when it is broken. A switch that removes it weakens the gate.\n3. Evidence.\n(1) No subprocess-plugin reviewer can be configured in a file today: nothing reads `.ai-sdlc/plugins.yaml` or `reviewers.yaml` (only code can pass plugins to the orchestrator).\n(2) No `skip-plugin` flag exists; the section's gate is meant to block, including on its own errors (RFC-0038 section 10.3).\n(3) Review depth is read from the base branch so a pull request cannot choose its own review (`pipeline-cli/src/steps/reviewer-set.ts`, header \"Trust boundary\").\n(4) Project instructions say hooks are never bypassed and a loosened control needs a recorded decision (`CLAUDE.md`, \"Decision authority\").\n4. Options.\na. Neither. A broken check is fixed or removed by a reviewed change to the base branch. Cost: slower recovery.\nb. `skipIf:` per reviewer in the config, read from the base branch. Cost: a condition language; skips are reviewed but automatic.\nc. A `--skip-plugin=` flag. Cost: anyone who can start a run, including an agent session, removes a gate.\nd. A time-limited skip recorded as a decision. Cost: new plumbing.\nReject all if a check depends on an outside service whose outages are routine.\n5. Recommendation: a. Strongest counter-argument: when the script itself is broken, the fix may be blocked by the same script. It survives because the checks recommended in question 5 are ordinary commands and CI checks, which the repository owner can change through the normal route. If that deadlock does happen, it is a reason to add d, not c. Trace: nothing new. Silent failure: a team deletes a noisy check and never restores it; only the config history shows it.\n6. Domain review. Alexander Kline (Product owner) wrote RFC-0038; this answer is provisional until they review it.\nClass: a. Option a loosens nothing. Options b, c and d would each loosen a gate.\nCheck: the weakest assumption is that a broken check can be fixed through a normal pull request. A check that blocks its own repair would falsify it.\n"
+}

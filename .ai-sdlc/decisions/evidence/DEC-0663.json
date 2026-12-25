@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0037#OQ-3",
+  "draftSha256": "ab3e39683f64e526114b13ad3c84a018add480a2544ad1fc4e79f88dbf3b0a9e",
+  "researchedBy": "checking subagent (sonnet), not the author",
+  "researchedAt": "2026-12-25T20:32:45Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 is Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "id": "e1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 author is Alexander Kline",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "id": "e2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 was created 2026-05-19",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      },
+      "id": "e3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "OQ-3 asks about per-agent sections",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 142,
+        "quote": "Per-agent vs cross-agent"
+      },
+      "id": "e4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The RFC sends the file to every plugin-dispatched agent",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 86,
+        "quote": "every plugin-dispatched agent"
+      },
+      "id": "e5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The RFC calls the file cross-cutting and leaves per-agent text to .claude/agents",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 107,
+        "quote": "`.claude/agents/<name>.md` is for per-agent customization"
+      },
+      "id": "e6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "review-policy.md is read when review prompts are built",
+      "source": {
+        "file": "pipeline-cli/src/steps/07-build-review-prompts.ts",
+        "line": 258,
+        "quote": ".ai-sdlc/review-policy.md"
+      },
+      "id": "e7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The policy is added to the review prompt",
+      "source": {
+        "file": "pipeline-cli/src/steps/07-build-review-prompts.ts",
+        "line": 615,
+        "quote": "## Project review policy (.ai-sdlc/review-policy.md)"
+      },
+      "id": "e8",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "review-policy.md exists",
+      "what": "reviewer-only guidance file",
+      "exists": {
+        "path": ".ai-sdlc/review-policy.md"
+      },
+      "id": "e9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "review-policy.md is in the required config manifest that init scaffolds",
+      "source": {
+        "file": "pipeline-cli/src/config-manifest/manifest.ts",
+        "line": 338,
+        "quote": "id: 'review-policy'"
+      },
+      "id": "e10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Path-scoped rules apply only when matching files are worked on",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:43Z",
+        "quote": "These conditional rules only apply when Claude is working with files matching the specified patterns."
+      },
+      "id": "e11",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": ".claude/rules exists",
+      "what": "file-bound rules directory",
+      "exists": {
+        "path": ".claude/rules"
+      },
+      "id": "e12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0053 configures surfacing per role in context-profiles.yaml",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 258,
+        "quote": ".ai-sdlc/context-profiles.yaml"
+      },
+      "id": "e13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0053 is signed off",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 5,
+        "quote": "lifecycle: Signed Off"
+      },
+      "id": "e14",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "context-profiles.yaml exists",
+      "what": "role profiles for retrieval",
+      "exists": {
+        "path": ".ai-sdlc/context-profiles.yaml"
+      },
+      "id": "e15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The developer prompt builder reads no role-only convention file",
+      "source": {
+        "command": "grep -nE 'readFileSync|review-policy' pipeline-cli/src/steps/05-build-dev-prompt.ts",
+        "output": "(no output, exit 1)",
+        "ranAt": "2026-12-25T20:32:43Z"
+      },
+      "id": "e16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Codex reviewer bridge does not mention the review policy",
+      "source": {
+        "command": "grep -n 'review-policy' ai-sdlc-plugin/agents/code-reviewer-codex.md",
+        "output": "(no output, exit 1)",
+        "ranAt": "2026-12-25T20:32:43Z"
+      },
+      "id": "e17",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The Codex bridge writes its own prompt",
+      "source": {
+        "file": "ai-sdlc-plugin/agents/code-reviewer-codex.md",
+        "line": 129,
+        "quote": "The prompt file MUST have this exact structure"
+      },
+      "id": "e18",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Non-fork custom and plugin subagents load the project CLAUDE.md hierarchy; only built-in Explore, Plan, web-fetch and omitClaudeMd agents differ",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:43Z",
+        "quote": "every level of the CLAUDE.md hierarchy the main conversation loads"
+      },
+      "id": "e19",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Plugin subagents load alongside custom subagents",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:43Z",
+        "quote": "They load automatically alongside your custom subagents"
+      },
+      "id": "e20",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "Role-specific conventions are few",
+      "restsOn": ["e4"],
+      "falsifiedBy": "An adopter whose developer-only or reviewer-only text is a large share of their CLAUDE.md",
+      "id": "e21",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A developer-only file stays cheap to add later",
+      "restsOn": ["e16"],
+      "falsifiedBy": "A developer-only file needing changes beyond one loader",
+      "id": "e22",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0037 (adopter project context) OQ-3: should parts of the context file reach only some agents, for example a \"For reviewers\" section?\n1. Requirement. Raised by Alexander Kline as an open question in RFC-0037 (Draft, 2026-05-19); the body proposes sending everything to every agent. No incident in the RFC asks for per-role sections.\n2. Problem. Should the framework parse headings and route text by agent role? The axes are fewer irrelevant tokens per agent against a parser whose mistakes silently drop rules.\n3. Evidence.\n(1) spec/rfcs/RFC-0037-adopter-project-context-inheritance.md:142 asks it; line 107 calls the file cross-cutting and leaves per-agent text to `.claude/agents/<name>.md`.\n(2) A reviewer-only file already exists: `.ai-sdlc/review-policy.md` is added to review prompts at pipeline-cli/src/steps/07-build-review-prompts.ts:258.\n(3) `ai-sdlc init` scaffolds that file: pipeline-cli/src/config-manifest/manifest.ts:338.\n(4) Rules that apply to certain files load only when those files are touched, via `.claude/rules/` with `paths:`: https://code.claude.com/docs/en/memory.\n(5) RFC-0053 (context engine, signed off) already sets retrieval budgets by role: spec/rfcs/RFC-0053-just-in-time-context-engine.md, `context-profiles.yaml`.\n4. Options.\na. No section routing: shared conventions in CLAUDE.md, reviewer-only guidance in review-policy.md, file-bound rules in `.claude/rules/`. Cost: nothing to build.\nb. Heading convention parsed by the framework. Cost: parser, role list, tests; does not work on text the harness loads itself.\nc. One file per role under `.ai-sdlc/`. Cost: several new paths and a loader.\nd. A developer-only file beside review-policy.md. Cost: one loader in the developer prompt builder.\nReject all if adopter-defined reviewers (RFC-0038) need separate text each; that belongs in each reviewer's own definition.\n5. Recommendation: a. Strongest counter-argument: developers have no role-only file, and CLAUDE.md text meant for reviewers costs every agent tokens. It survives because no one has asked, and option d stays cheap to add. Trace: review-policy.md injection (exists); `.claude/rules/` (exists, harness); role profiles (RFC-0053, used for retrieval only). Silent failure: review-policy.md reaches a reviewer only when the caller passes it on; the Codex bridge builds its own prompt without it.\n6. Domain review. Provisional until Alexander Kline reviews. Class: a. No control changes.\nCheck: the weakest assumption is that role-specific conventions are few. Falsified by an adopter whose developer-only or reviewer-only text is a large share of their CLAUDE.md.\n"
+}

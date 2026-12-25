@@ -1,0 +1,246 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0039#OQ-8",
+  "draftSha256": "757d7bfe8b91973070d37e435d381ca4efe1e91566e23ad52ddeefd739fb9759",
+  "researchedBy": "general-purpose (claude-sonnet-5-6)",
+  "researchedAt": "2026-12-25T20:34:16Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "RFC-0039's author is Alexander Kline.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "RFC-0039 is in Draft.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The RFC states any hold or error blocks the merge step.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 276,
+        "quote": "If any decision has `decision: 'hold'`"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "The RFC lets several plugins write under one key, blocking regardless of order.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 278,
+        "quote": "Multiple plugins MAY write decisions under the same canonical key"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "Each decision is permit, hold or error.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 285,
+        "quote": "decision: 'permit' | 'hold' | 'error';"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The sample keys the record by PR number.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 397,
+        "quote": "const storeKey = `auto-merge:${prNumber}`;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The sample writes with store?.set.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 402,
+        "quote": "await this.store?.set(storeKey, decision);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "The RFC describes the store as a persistent KV.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 460,
+        "quote": "`PluginContext.store` (persistent KV)"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "Plugins receive an optional StateStore.",
+      "source": {
+        "file": "orchestrator/src/plugin.ts",
+        "line": 16,
+        "quote": "store?: StateStore;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "StateStore defines no set method.",
+      "source": {
+        "command": "grep -cE '^  (async )?set\\(' orchestrator/src/state/store.ts",
+        "output": "0 [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "GatePluginDecision is in no source under orchestrator or pipeline-cli.",
+      "source": {
+        "command": "git grep -n 'GatePluginDecision' -- orchestrator pipeline-cli",
+        "output": "(no output) [exit 1]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "The merge command refuses unless mergeStateStatus is CLEAN.",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1156,
+        "quote": "if (ctx.mergeStateStatus !== 'CLEAN') {"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The merge command refuses when a required check is not green.",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1194,
+        "quote": "required check(s) not green"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "Issue #731 requested section 10 and reports an adopter with a 6-gate, 3-tier auto-merge policy in Python.",
+      "source": {
+        "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/731",
+        "readAt": "2026-12-25T20:34:16Z",
+        "quote": "a documented adopter (the same project that motivated the RFC-0038 amendment) has a 1802-line Python policy module enforcing a 6-gate / 3-tier auto-merge policy"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "Issue #731 was filed by Alexander Kline.",
+      "source": {
+        "command": "gh issue view 731 --repo ai-sdlc-framework/ai-sdlc --json author --jq .author.login; gh api users/akillies --jq .name",
+        "output": "akillies\nAlexander Kline [exit 0]",
+        "ranAt": "2026-12-25T20:34:16Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The sibling question OQ-4 is answered (DEC-0677): gates do not see each other's results.",
+      "source": {
+        "file": "spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md",
+        "line": 209,
+        "quote": "gates do not see each other's results"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "dependency",
+      "claim": "The merge command exists.",
+      "what": "cli-merge-if-eligible",
+      "exists": {
+        "path": "pipeline-cli/src/governance/merge-if-eligible.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "dependency",
+      "claim": "The OrchestratorPlugin interface exists.",
+      "what": "plugin interface",
+      "exists": {
+        "path": "orchestrator/src/plugin.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f19",
+      "kind": "assumption",
+      "claim": "If set overwrites, a later permit would replace an earlier hold, so records must be appended.",
+      "restsOn": ["f6", "f7", "f8", "f10"],
+      "falsifiedBy": "a set implementation that appends per plugin",
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "assumption",
+      "claim": "Showing earlier records to later plugins makes results depend on registration order.",
+      "restsOn": ["f4"],
+      "falsifiedBy": "a shared-record design whose outcome is the same in any order",
+      "status": "checked"
+    },
+    {
+      "id": "f21",
+      "kind": "assumption",
+      "claim": "No adopter runs a plugin expecting these records to block merges today.",
+      "restsOn": ["f10", "f11", "f14"],
+      "falsifiedBy": "an adopter, such as the one in issue #731, showing such a plugin",
+      "status": "checked"
+    },
+    {
+      "id": "f22",
+      "kind": "assumption",
+      "claim": "This is a class (a) choice that loosens no control.",
+      "restsOn": ["f4", "f11"],
+      "falsifiedBy": "a planner or operator reading it as changing a trust-chain or merge control",
+      "status": "checked"
+    },
+    {
+      "id": "f23",
+      "kind": "assumption",
+      "claim": "Product review by Alexander Kline is owed, so the resolution is provisional.",
+      "restsOn": ["f1", "f2"],
+      "falsifiedBy": "the planner ruling that no domain review applies",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0039 (letting adopting projects add their own pipeline gates) OQ-8: when several in-process plugins each record a merge decision, should later plugins see earlier ones, or does each write alone and the framework combine them?\n1. Requirement. Set by Alexander Kline in RFC-0039 section 10 (Draft): each plugin writes \"permit\", \"hold\" or \"error\" to a shared store, and any hold or error blocks the merge. No code writes or reads these records.\n2. Problem. Central combining, or plugins reacting to each other: predictability against flexibility.\n3. Evidence.\n(1) The RFC states the blocking rule (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:211-215).\n(2) Its sample writes with `store?.set(storeKey, decision)` under one key per PR (spec/rfcs/RFC-0039-adopter-defined-pipeline-gate-extension.md:339, :351). If `set` overwrites, as a key-value store does, a second write to the same key would replace a hold with a permit.\n(3) The store plugins receive is the SQLite state store (orchestrator/src/plugin.ts; orchestrator/src/state/store.ts); it has no `set` method.\n(4) `GatePluginDecision` appears in no source under orchestrator or pipeline-cli.\n(5) Merging here goes through a command that refuses unless the required checks are green (pipeline-cli/src/governance/merge-if-eligible.ts:1156-1196).\n(6) Section 10 was requested in issue #731, filed by Kline, which reports one adopter with a 6-gate, 3-tier merge policy written in Python.\n4. Options.\na. Not built in version 1. If built, each plugin appends its own record, none sees another's, and the framework blocks on any hold or error. Cost now: RFC text.\nb. Show earlier records to later plugins. Cost: an ordering contract, and results that change with registration order.\nc. Build the store and merge-step reader now. Cost: new table, writer, reader and a merge-path change, with no plugin using it yet.\nd. Drop section 10; adopters express merge holds as a required CI check, which the merge command already demands. Cost: no cross-run memory.\nReject all if an adopter needs one policy that weighs several plugins together; that belongs in one plugin.\n5. Recommendation: a. Strongest counter-argument: d is simpler and needs no new trust path. It survives only as a rule for any later build; if the adopter in issue #731 does not need section 10, take d. Trace: merge command exists; decision store, record schema and reader are undefined. Matches OQ-4. Silent failure: built as sampled, a permit overwrites a hold and the PR merges; records must be appended, with a test for hold then permit.\n6. Domain review. Product (Alexander Kline, author); provisional until they review. Class: a; this loosens nothing, though building the sample as written would weaken the hold rule.\nCheck: the weakest assumption is that no adopter runs a plugin expecting these records to block merges. Falsified by one adopter, such as the one in issue #731, showing such a plugin.\n"
+}

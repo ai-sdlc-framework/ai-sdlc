@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "ref": "rfc:RFC-0037#OQ-1",
+  "draftSha256": "a2d56e058d24f9973e5f4e73a6cfc2ab146feba2dc11c4bcd4213d4104410f4b",
+  "researchedBy": "checking subagent (sonnet), not the author",
+  "researchedAt": "2026-12-25T20:32:36Z",
+  "entries": [
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 is Draft",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 4,
+        "quote": "status: Draft"
+      },
+      "id": "e1",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 author is Alexander Kline",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 6,
+        "quote": "author: Alexander Kline"
+      },
+      "id": "e2",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 was created 2026-05-19",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 7,
+        "quote": "created: 2026-05-19"
+      },
+      "id": "e3",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 sets a 500-line default cap",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 95,
+        "quote": "Default cap: 500 lines"
+      },
+      "id": "e4",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0037 sets a 2000-line hard cap that refuses to load",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 95,
+        "quote": "default 2000 lines): refuse to load"
+      },
+      "id": "e5",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The RFC wants the cap against context bloat",
+      "source": {
+        "file": "spec/rfcs/RFC-0037-adopter-project-context-inheritance.md",
+        "line": 97,
+        "quote": "protects adopters from context-bloat anti-patterns"
+      },
+      "id": "e6",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Non-fork custom and plugin subagents load the project CLAUDE.md hierarchy; only built-in Explore, Plan, web-fetch and omitClaudeMd agents differ",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:24Z",
+        "quote": "every level of the CLAUDE.md hierarchy the main conversation loads"
+      },
+      "id": "e7",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Plugin subagents load alongside custom subagents",
+      "source": {
+        "url": "https://code.claude.com/docs/en/sub-agents",
+        "readAt": "2026-12-25T20:32:24Z",
+        "quote": "They load automatically alongside your custom subagents"
+      },
+      "id": "e8",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "Claude Code docs target under 200 lines per CLAUDE.md",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:25Z",
+        "quote": "target under 200 lines per CLAUDE.md file"
+      },
+      "id": "e9",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "/status warns when a loaded instruction file is too large",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:25Z",
+        "quote": "you see a warning in `/status` when a CLAUDE.md"
+      },
+      "id": "e10",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "With a 200K window the warning starts at 40,000 characters per file",
+      "source": {
+        "url": "https://code.claude.com/docs/en/memory",
+        "readAt": "2026-12-25T20:32:25Z",
+        "quote": "With a 200K context window, the warning starts at 40,000 characters per file"
+      },
+      "id": "e11",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "This repository budgets CLAUDE.md at 9,000 characters",
+      "source": {
+        "file": "scripts/check-claude-md-size.test.mjs",
+        "line": 25,
+        "quote": "CLAUDE_MD_BUDGET = 9_000"
+      },
+      "id": "e12",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0053 targets the fixed prefix under 10 KB",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 452,
+        "quote": "with a target under 10 KB"
+      },
+      "id": "e13",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "RFC-0053 is signed off",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 5,
+        "quote": "lifecycle: Signed Off"
+      },
+      "id": "e14",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "This repository's CLAUDE.md had reached about 64 KB",
+      "source": {
+        "file": "spec/rfcs/RFC-0053-just-in-time-context-engine.md",
+        "line": 42,
+        "quote": "About 64 KB"
+      },
+      "id": "e15",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "CLAUDE.md is now under the budget",
+      "source": {
+        "command": "wc -c CLAUDE.md",
+        "output": "8141 CLAUDE.md",
+        "ranAt": "2026-12-25T20:32:25Z"
+      },
+      "id": "e16",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "The cut moved sections to path-scoped rules",
+      "source": {
+        "file": "scripts/check-claude-md-size.test.mjs",
+        "line": 17,
+        "quote": "Path-bound sections moved to .claude/rules/*.md"
+      },
+      "id": "e17",
+      "status": "checked"
+    },
+    {
+      "kind": "dependency",
+      "claim": "The CLAUDE.md size test exists in this repository",
+      "what": "size test an adopter can copy",
+      "exists": {
+        "path": "scripts/check-claude-md-size.test.mjs"
+      },
+      "id": "e18",
+      "status": "checked"
+    },
+    {
+      "kind": "fact",
+      "claim": "No framework code passes --bare or settingSources that would stop CLAUDE.md loading",
+      "source": {
+        "command": "grep -rnE -e 'settingSources|omitClaudeMd|claude.*--bare' orchestrator/src pipeline-cli/src ai-sdlc-plugin/agents ai-sdlc-plugin/hooks ai-sdlc-plugin/commands",
+        "output": "(no output, exit 1)",
+        "ranAt": "2026-12-25T20:32:34Z"
+      },
+      "id": "e19",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "Adopters run harness versions and agents that load CLAUDE.md",
+      "restsOn": ["e7"],
+      "falsifiedBy": "A dispatched developer or reviewer that cannot quote a rule from CLAUDE.md",
+      "id": "e20",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A long file is followed less closely and only review findings would show it",
+      "restsOn": ["e9"],
+      "falsifiedBy": "A check other than review that detects an ignored convention",
+      "id": "e21",
+      "status": "checked"
+    },
+    {
+      "kind": "assumption",
+      "claim": "A /status warning goes unnoticed in unattended runs",
+      "restsOn": ["e10"],
+      "falsifiedBy": "An unattended run that surfaces the size warning",
+      "id": "e22",
+      "status": "checked"
+    }
+  ],
+  "draft": "RFC-0037 (adopter project context) OQ-1: how large may an adopter's project-context file be, counted in lines or in tokens?\n1. Requirement. Set by Alexander Kline in RFC-0037 (Draft, 2026-05-19): a warning above 500 lines, refusal above 2,000. The wish to stop context bloat still holds. The need for a framework cap does not, if no new file is built.\n2. Problem. Should the framework enforce a size limit on project conventions that agents load up front? The axes are protecting adopters from bloat against adding a loader and a setting of our own.\n3. Evidence.\n(1) spec/rfcs/RFC-0037-adopter-project-context-inheritance.md:95 sets \"Default cap: 500 lines\" and a hard cap of 2000.\n(2) Claude Code already loads a project's CLAUDE.md (its standard instructions file) into custom subagents: https://code.claude.com/docs/en/sub-agents, \"every level of the CLAUDE.md hierarchy the main conversation loads\".\n(3) https://code.claude.com/docs/en/memory: \"target under 200 lines per CLAUDE.md file\"; it also warns in `/status` from 40,000 characters per file (200K context window).\n(4) This repository limits its own CLAUDE.md to 9,000 characters with a test: scripts/check-claude-md-size.test.mjs:25.\n(5) RFC-0053 (context engine, signed off) targets an always-loaded prefix under 10 KB: spec/rfcs/RFC-0053-just-in-time-context-engine.md:452.\n4. Options.\na. No framework cap: conventions go in CLAUDE.md and the harness warning applies. Cost: nothing to build.\nb. A byte cap on a new file, warn then refuse. Cost: loader, setting, tests; refusal can stop a run.\nc. The RFC's 500 and 2,000 lines. Same cost, and the warning sits well above the harness's 200-line target.\nd. A token cap. Cost: also needs a tokenizer per model.\nReject all if adopters need large material at dispatch time; that is retrieval (RFC-0053), not a cap.\n5. Recommendation: a. Strongest counter-argument: a warning seen only in `/status` goes unnoticed in unattended runs, so bloat grows. It survives because the bloat on record is this repository's own CLAUDE.md, about 64 KB (spec/rfcs/RFC-0053-just-in-time-context-engine.md:42), and it was cut with a repository test and path-scoped rules, not a framework cap; an adopter can copy the nine-thousand-character test. Trace: CLAUDE.md loading (exists, harness); size test (exists, this repository only); no new config field or CLI. Silent failure: a long file is followed less closely; only review findings would show it.\n6. Domain review. Provisional until Alexander Kline (author, Product owner) reviews. Class: a.\nCheck: the weakest assumption is that adopters run harness versions and agents that load CLAUDE.md. Falsified by a dispatched developer or reviewer that cannot quote a rule from it.\n"
+}
