@@ -312,6 +312,7 @@ describe('ingestCodexSessions', () => {
         errors: 0,
         oversized: 2,
         deferred: 1,
+        timedOut: false,
       }),
     ).toContain('Calls written: 2');
   });
