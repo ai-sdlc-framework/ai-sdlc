@@ -723,3 +723,38 @@ describe('kept worktrees for triage (AISDLC-1645)', () => {
     expect(record.oldestKeptAgeMs).toBeGreaterThan(47 * 3_600_000);
   });
 });
+
+describe('branch and sha from the worktree list (AISDLC-1738)', () => {
+  const perWorktree = /^git -C .+ rev-parse/;
+
+  /** Sweep one worktree `wt` whose list entry carries `extra` lines after `worktree`. */
+  async function sweepListed(extra: string) {
+    mk('wt');
+    const fake = wtRunner([pr(1, 'MERGED', 'ai-sdlc/wt', 't')], undefined, (f) =>
+      f.on(/^git worktree list --porcelain/, () =>
+        ok(`worktree ${join(tmp, '.worktrees', 'wt')}\n${extra}\n`),
+      ),
+    );
+    const result = await sweepMergedWorktrees({ workDir: tmp, runner: fake.toRunner() });
+    const asked = fake.calls.filter((c) => perWorktree.test(`${c.command} ${c.args.join(' ')}`));
+    return { swept: result.swept.map((s) => s.taskId), asked: asked.length };
+  }
+
+  it('asks git nothing per worktree when the list has both', async () => {
+    expect(await sweepListed('HEAD abc\nbranch refs/heads/ai-sdlc/wt\n')).toEqual({
+      swept: ['wt'],
+      asked: 0,
+    });
+  });
+
+  it('leaves a detached worktree alone', async () => {
+    expect(await sweepListed('HEAD abc\ndetached\n')).toEqual({ swept: [], asked: 0 });
+  });
+
+  it('asks the worktree itself when git marks its entry prunable', async () => {
+    expect(await sweepListed('HEAD abc\nbranch refs/heads/other\nprunable gone\n')).toEqual({
+      swept: ['wt'],
+      asked: 2,
+    });
+  });
+});

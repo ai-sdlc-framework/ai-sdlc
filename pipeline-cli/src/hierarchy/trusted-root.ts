@@ -72,7 +72,10 @@ export function realpathLoose(p: string): string {
 /** Main checkout root from the git common dir; only a common dir literally named `.git` is accepted. */
 export function mainCheckoutRoot(dir: string, run: GitRunner = runGit): string | null {
   const common = run(['rev-parse', '--git-common-dir'], dir);
-  if (!common) return null;
+  return common ? rootOfCommonDir(dir, common) : null;
+}
+
+function rootOfCommonDir(dir: string, common: string): string | null {
   const abs = path.resolve(dir, common);
   if (path.basename(abs) !== '.git') return null;
   return path.dirname(abs);
@@ -84,14 +87,16 @@ export function mainCheckoutRoot(dir: string, run: GitRunner = runGit): string |
  * reported common dir.
  */
 export function verifiedMainRoot(dir: string, run: GitRunner = runGit): string | null {
-  const root = mainCheckoutRoot(dir, run);
+  // AISDLC-1738: git is asked once; the filesystem cross-check below reads the same answer.
+  const common = run(['rev-parse', '--git-common-dir'], dir);
+  if (!common) return null;
+  const root = rootOfCommonDir(dir, common);
   if (!root) return null;
   try {
     const dotGit = path.join(root, '.git');
     const st = lstatSync(dotGit);
     if (!st.isDirectory() || st.isSymbolicLink()) return null;
-    const common = run(['rev-parse', '--git-common-dir'], dir);
-    if (!common || safeReal(dotGit) !== safeReal(path.resolve(dir, common))) return null;
+    if (safeReal(dotGit) !== safeReal(path.resolve(dir, common))) return null;
     return root;
   } catch {
     return null;
@@ -109,7 +114,7 @@ export function trustedPolicyRoot(
 ): string | null {
   const projectRoot = verifiedMainRoot(projectDir, run);
   if (!projectRoot) return null;
-  const cwdRoot = verifiedMainRoot(cwd, run);
+  const cwdRoot = cwd === projectDir ? projectRoot : verifiedMainRoot(cwd, run);
   if (!cwdRoot || safeReal(cwdRoot) !== safeReal(projectRoot)) return null;
   return projectRoot;
 }

@@ -416,22 +416,42 @@ function canonical(p: string): string {
   }
 }
 
+/** What `git worktree list --porcelain` says of one worktree. */
+interface ListedWorktree {
+  head?: string;
+  /** Short branch name; `HEAD` when detached. */
+  branch?: string;
+  /** Git cannot find the worktree's files, so the listed values are not its own. */
+  prunable?: boolean;
+}
+
 /**
- * Paths of the repository's registered worktrees (canonical), from
+ * The repository's registered worktrees by canonical path, from
  * `git worktree list --porcelain`; null when git fails.
  */
-async function registeredWorktrees(workDir: string, runner: Runner): Promise<Set<string> | null> {
+async function registeredWorktrees(
+  workDir: string,
+  runner: Runner,
+): Promise<Map<string, ListedWorktree> | null> {
   try {
     const r = await runner('git', ['worktree', 'list', '--porcelain'], {
       cwd: workDir,
       allowFailure: true,
     });
     if (r.code !== 0) return null;
-    const paths = new Set<string>();
+    const listed = new Map<string, ListedWorktree>();
+    let current: ListedWorktree = {};
     for (const line of r.stdout.split('\n')) {
-      if (line.startsWith('worktree ')) paths.add(canonical(line.slice('worktree '.length)));
+      if (line.startsWith('worktree ')) {
+        current = {};
+        listed.set(canonical(line.slice('worktree '.length)), current);
+      } else if (line.startsWith('HEAD ')) current.head = line.slice('HEAD '.length).trim();
+      else if (line.startsWith('branch refs/heads/')) {
+        current.branch = line.slice('branch refs/heads/'.length).trim();
+      } else if (line === 'detached') current.branch = 'HEAD';
+      else if (line.startsWith('prunable')) current.prunable = true;
     }
-    return paths;
+    return listed;
   } catch {
     return null;
   }
@@ -541,28 +561,35 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
     }
     if (!st.isDirectory()) continue;
     // Not listed by git (plain folder, separate clone): not ours, never touched.
-    if (!registered.has(canonical(wt))) continue;
+    const listed = registered.get(canonical(wt));
+    if (!listed) continue;
     count++;
 
-    let branch: string;
-    try {
-      const r = await runner('git', ['-C', wt, 'rev-parse', '--abbrev-ref', 'HEAD'], {
-        allowFailure: true,
-      });
-      if (r.code !== 0) continue;
-      branch = r.stdout.trim();
-    } catch {
-      continue;
+    // AISDLC-1738: branch and sha come from the list above; git is asked per worktree only when
+    // the list does not give them.
+    let branch = listed.prunable ? undefined : listed.branch;
+    if (branch === undefined) {
+      try {
+        const r = await runner('git', ['-C', wt, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+          allowFailure: true,
+        });
+        if (r.code !== 0) continue;
+        branch = r.stdout.trim();
+      } catch {
+        continue;
+      }
     }
 
     if (!branch || branch === 'HEAD') continue; // detached, skip
 
-    let headSha = '';
-    try {
-      const r = await runner('git', ['-C', wt, 'rev-parse', 'HEAD'], { allowFailure: true });
-      if (r.code === 0) headSha = r.stdout.trim();
-    } catch {
-      // no sha: entry is never served from cache
+    let headSha = listed.prunable ? '' : (listed.head ?? '');
+    if (headSha === '') {
+      try {
+        const r = await runner('git', ['-C', wt, 'rev-parse', 'HEAD'], { allowFailure: true });
+        if (r.code === 0) headSha = r.stdout.trim();
+      } catch {
+        // no sha: entry is never served from cache
+      }
     }
     let sentinelAgeMs: number | null = null;
     try {

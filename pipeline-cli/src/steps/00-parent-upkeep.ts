@@ -25,6 +25,12 @@ export { changedPathsOf, PARENT_DIRTY_CAUSE, parentDirtyMessage };
 import { sweepMergedWorktrees } from './00-sweep.js';
 import type { WorktreeSweepConfig } from './00-worktree-disposition.js';
 import { pruneStaleParentDebris, syncParentUntrackedFiles } from './00-5-sync-parent.js';
+import {
+  isCleanRun,
+  recordCleanRun,
+  upkeepFingerprint,
+  upkeepUnchanged,
+} from './upkeep-fingerprint.js';
 
 export interface UpkeepLogger {
   info: (msg: string) => void;
@@ -44,6 +50,13 @@ export interface ParentUpkeepOptions {
   worktreeConfig?: WorktreeSweepConfig;
   /** Skip the worktree sweep this call (every-N-ticks pacing); the rest of the upkeep runs. */
   skipSweep?: boolean;
+  /**
+   * Skip the orchestrator-state check while its inputs equal those of its last clean run, for at
+   * most ten minutes (AISDLC-1738; the dispatch tick sets this).
+   */
+  skipUnchanged?: boolean;
+  /** Clock for `skipUnchanged` (tests). */
+  nowMs?: () => number;
   /** Called after a sweep that ran, with what it kept for unsaved work (AISDLC-1645). */
   onSwept?: (kept: readonly KeptWorktree[]) => void;
 }
@@ -59,25 +72,35 @@ export function parentUpkeepMode(env: NodeJS.ProcessEnv): 'inline' | 'assert' {
   return env['AI_SDLC_HIERARCHY_SESSION'] ? 'assert' : 'inline';
 }
 
+/** Run the recovery script unless its inputs are unchanged; the refusal reason, or null. */
+async function checkOrchestratorState(
+  opts: ParentUpkeepOptions,
+  script: string,
+): Promise<string | null> {
+  const { workDir, runner } = opts;
+  const now = opts.nowMs ?? Date.now;
+  // Taken before the run: what changes during or because of the run makes the next tick run again.
+  const before = opts.skipUnchanged ? await upkeepFingerprint(workDir, runner, script) : undefined;
+  if (before !== undefined && upkeepUnchanged(workDir, before, now())) return null;
+  const heal = await runner('bash', [script], {
+    cwd: workDir,
+    allowFailure: true,
+    timeout: 120_000,
+  });
+  if (heal.code !== 0) {
+    return `Step 0 orchestrator-state check refused: ${(heal.stderr || heal.stdout).trim()}`;
+  }
+  if (before !== undefined && isCleanRun(heal)) recordCleanRun(workDir, before, now());
+  return null;
+}
+
 /** Run the parent mutations once: recovery, sweep, untracked sync, debris prune. */
 export async function runParentUpkeep(opts: ParentUpkeepOptions): Promise<ParentUpkeepResult> {
   const { workDir, runner, logger } = opts;
 
   const stateScript = join(opts.pluginScriptsDir, 'check-orchestrator-state.sh');
-  if (opts.exists(stateScript)) {
-    const heal = await runner('bash', [stateScript], {
-      cwd: workDir,
-      allowFailure: true,
-      timeout: 120_000,
-    });
-    if (heal.code !== 0) {
-      return {
-        ok: false,
-        swept: 0,
-        reason: `Step 0 orchestrator-state check refused: ${(heal.stderr || heal.stdout).trim()}`,
-      };
-    }
-  }
+  const refused = opts.exists(stateScript) ? await checkOrchestratorState(opts, stateScript) : null;
+  if (refused !== null) return { ok: false, swept: 0, reason: refused };
   const sweep: SweepResult = opts.skipSweep
     ? { swept: [] }
     : await sweepMergedWorktrees({
