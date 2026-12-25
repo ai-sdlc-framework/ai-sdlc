@@ -1,6 +1,13 @@
 /** Ephemeral executors in the dispatch tick (RFC-0059, AISDLC-1074). */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -13,6 +20,7 @@ import { requeueFailed, snapshotFailedManifest } from '../dispatch/requeue.js';
 import { readLoopState, runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import { readRosterChecked, writeRoster } from './roster.js';
 import { writeStartRecord } from './start-record.js';
+import { clearStampPath } from './loop-canary.js';
 import type { RosterEntry } from './types.js';
 import { spawnedExecutorName } from './validate.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -489,5 +497,73 @@ describe('ephemeral executors in the tick', () => {
       expect(again.escalations.filter((e) => e.taskId === 'AISDLC-71')).toHaveLength(0);
       expect(playbooks).toBe(0);
     });
+  });
+});
+
+describe('clear stamp of a downed executor (AISDLC-1734)', () => {
+  const name = spawnedExecutorName('AISDLC-7');
+  const stamp = (): { executor: string; at: string } | undefined => {
+    const file = clearStampPath(board, name);
+    return existsSync(file)
+      ? (JSON.parse(readFileSync(file, 'utf-8')) as { executor: string; at: string })
+      : undefined;
+  };
+  const stopAfterTeardown: LoopDeps['part'] = (part, fn) => {
+    if (part === 'restarts') throw new Error('tick stopped');
+    return fn();
+  };
+  const finished = (): void => {
+    writeRoster(board, { schemaVersion: 'v1', sessions: [entry('AISDLC-7')] });
+    verdictAt('AISDLC-7', clock - MIN);
+  };
+
+  it('writes the missing stamp on the tick after one stopped between teardown and stamp', async () => {
+    finished();
+    await expect(runDispatchTick(deps({ part: stopAfterTeardown }))).rejects.toThrow(
+      'tick stopped',
+    );
+    expect(downs).toEqual([name]);
+    expect(stamp()).toBeUndefined();
+    clock += MIN;
+    await runDispatchTick(deps());
+    expect(stamp()).toEqual({ executor: name, at: new Date(clock).toISOString() });
+  });
+
+  it('leaves no stamp after a failed teardown', async () => {
+    finished();
+    const d = deps();
+    d.ephemeral!.down = async () => ({ ok: false, reason: 'refused' });
+    await runDispatchTick(d);
+    clock += MIN;
+    await runDispatchTick(d);
+    expect(stamp()).toBeUndefined();
+  });
+
+  it('writes one stamp for a normal teardown', async () => {
+    finished();
+    await runDispatchTick(deps());
+    const first = stamp();
+    expect(first?.at).toBe(new Date(clock).toISOString());
+    clock += MIN;
+    await runDispatchTick(deps());
+    expect(stamp()).toEqual(first);
+  });
+
+  it('writes no stamp while the tmux session of an unrostered executor still exists', async () => {
+    verdictAt('AISDLC-7', clock - MIN);
+    const d = deps();
+    d.ephemeral!.sessionGone = () => false;
+    await runDispatchTick(d);
+    expect(stamp()).toBeUndefined();
+  });
+
+  it('writes no stamp when the roster has a rejected entry', async () => {
+    writeFileSync(
+      path.join(board, 'hierarchy.json'),
+      JSON.stringify({ schemaVersion: 'v1', sessions: [{ name }] }),
+    );
+    verdictAt('AISDLC-7', clock - MIN);
+    await runDispatchTick(deps());
+    expect(stamp()).toBeUndefined();
   });
 });

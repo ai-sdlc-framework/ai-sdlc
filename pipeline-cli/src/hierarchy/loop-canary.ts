@@ -141,6 +141,13 @@ export function clearStampPath(boardDir: string, executor: string): string {
   return path.join(dirOf(boardDir), 'cleared', `${executor}.json`);
 }
 
+/** True when `executor` has a clear stamp written at or after `since` (ms since the epoch). */
+export function hasClearStamp(boardDir: string, executor: string, since: number): boolean {
+  const s = readJson(clearStampPath(boardDir, executor));
+  const at = Date.parse(String(s?.at ?? ''));
+  return Number.isFinite(at) && Number.isFinite(since) && at >= since;
+}
+
 /** Record that `executor` was cleared (or downed) at `at`. Never throws: it must not stop a tick. */
 export function writeClearStamp(boardDir: string, executor: string, at: Date): void {
   try {
@@ -291,10 +298,7 @@ export function advanceCanaryRun(
     executorCleared: () => {
       const executor = run.executor ?? String(verdict?.workerId ?? inflight?.workerId ?? '');
       if (!executor) return false;
-      const s = readJson(clearStampPath(boardDir, executor));
-      const at = Date.parse(String(s?.at ?? ''));
-      const done = Date.parse(String(verdict?.completedAt ?? ''));
-      return Number.isFinite(at) && Number.isFinite(done) && at >= done;
+      return hasClearStamp(boardDir, executor, Date.parse(String(verdict?.completedAt ?? '')));
     },
     reclaimed: () => claimed(boardDir, run.followTaskId),
   };
