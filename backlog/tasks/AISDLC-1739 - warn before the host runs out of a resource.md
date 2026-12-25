@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1739
 title: 'feat(pipeline-cli): warn when resources near a limit or background jobs stop'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
