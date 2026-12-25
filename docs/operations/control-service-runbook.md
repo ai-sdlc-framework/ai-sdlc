@@ -6,7 +6,7 @@ For the person who runs a machine with ai-sdlc projects on it. The design is RFC
 
 The control service (`@ai-sdlc/control-service`, the program `ai-sdlc-control-service`) is one Node process per machine. It serves the read calls of `pipeline-cli`, change events and a closed set of write calls to clients over one WebSocket connection each. The desktop app (`desktop-app/`) is the client.
 
-It is not a scheduler. It runs no tick, sweep or reconcile, it has no model and no state of its own: every read is a read of the project's files, every write runs the function the CLI runs. Stopping it loses nothing; the sessions, the board and the watchdog do not depend on it (RFC-0064). It is opt-in: nothing installs it except `cli-hierarchy service install`.
+It is not a scheduler. It runs no tick, sweep or reconcile (its one timed work is the [resource sampler](#12-the-resource-sampler)), it has no model and no project state of its own: every read is a read of the project's files, every write runs the function the CLI runs. Stopping it loses nothing; the sessions, the board and the watchdog do not depend on it (RFC-0064). It is opt-in: nothing installs it except `cli-hierarchy service install`.
 
 ## 2. Install, remove, status
 
@@ -82,3 +82,32 @@ Each `desktop-app-v<version>` GitHub release carries unsigned bundles; the first
 - **A signed build.** The desktop app is unsigned (ad-hoc signed on macOS, not notarized) until AISDLC-1573 lands. There is no update feed and no tray icon.
 - **Settings edits.** The app shows configuration files; it cannot change them.
 - **PR re-entry.** The app cannot send a pull request back for another round, create or edit a task, or close or merge anything. The contract has no call for them.
+
+## 12. The resource sampler
+
+Every 10 seconds the service takes one sample of the machine, whether or not a client is connected (AISDLC-1735). It keeps the last hour in memory and writes each sample as one record with the message `resource sample` to the shared log: `~/.ai-sdlc/logs/control-service-YYYY-MM-DD.jsonl` (`AI_SDLC_LOG_DIR` names another folder; `off` writes nothing). The log folder's limits apply (14 days, 500 MB); a record is about 1.5 KB, about 13 MB a day. A failed or slow sample is a `warn` record, so `AI_SDLC_LOG_LEVEL=error` drops them all.
+
+```bash
+grep '"resource sample"' ~/.ai-sdlc/logs/control-service-$(date -u +%F).jsonl | tail -1 | jq .attrs.sample
+```
+
+| Field | Meaning |
+| --- | --- |
+| `host.load`, `host.cores` | 1, 5 and 15 minute load averages; core count |
+| `host.cpu` | busy share of all cores since the previous sample, percent |
+| `host.memMb`, `host.availMb`, `host.swapMb` | memory total, available and swap used, MB |
+| `host.procs`, `host.upSec` | processes in the listing; seconds since the host started |
+| `launch.perSec` | processes started per second since the previous sample, including the sampler's own |
+| `launch.sinceBootEst` | an estimate of the processes started since the last restart. On macOS it is a lower bound: what was started before the service is counted as at most one turn of the process id counter |
+| `total` | `[CPU %, resident MB, processes]`, the sum of all groups |
+| `projects` | per registered project: `[name, free GB on its volume, groups]` |
+| `shared` | the groups of no project: `service` (this service), `desktop` (the app), `other` |
+| `top` | the five busiest processes: `[group, program, pid, CPU %, resident MB]` |
+| `ps` | how long the listing took, `ms`; `slow` from 2 seconds |
+| `error` | why the sample is incomplete: `ps timed out`, `ps failed: <code>`, `the previous sample still runs` |
+
+A group row is `[label, CPU %, resident MB, processes]`. CPU is the share of the whole host (all cores is 100). The labels of a project are `planner`, `dispatch`, `executor:<task id or name>`, `scheduler`, `watchdog` and `webhook`. A process belongs to its nearest ancestor that is a roster session or one of those daemons. A process whose parent has gone is placed by the `.worktrees/<id>` path in its command, as `executor:<ID>`; everything else is `other`.
+
+No record holds a command line or an environment value: only group, program name and pid. A name that looks like a credential is written as `[redacted]`.
+
+Limits to know when reading it: CPU of a process that starts and ends between two samples is in `host.cpu` but in no group; Linux reports process CPU time in whole seconds, so small group shares are coarse there; resident memory counts shared pages once per process; the desktop app's web view processes that the system starts itself count as `other`.

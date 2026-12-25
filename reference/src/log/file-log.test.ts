@@ -211,6 +211,19 @@ describe('helpers', () => {
       sanitizeAttrs({ ok: 1, durationMs: 5, code: 'x y', stages: { load: 3, bad: 'no' } }),
     ).toEqual({ durationMs: 5, code: 'x y', stages: { load: 3 } });
     expect(sanitizeAttrs()).toEqual({});
+    const sample = {
+      host: { load: [1.5, Number.NaN], on: true, gone: undefined },
+      name: 'a --b=c',
+      'bad key': 1,
+      deep: [[[[[[1]]]]]],
+    };
+    expect(sanitizeAttrs({ sample })).toEqual({
+      sample: {
+        host: { load: [1.5, null], on: true },
+        name: '[redacted]',
+        deep: [[[[[null]]]]],
+      },
+    });
     expect(sanitizeError('plain')).toMatchObject({ name: 'Error', message: 'plain' });
   });
 });
