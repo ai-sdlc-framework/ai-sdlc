@@ -21,6 +21,7 @@ import {
   readDiskGrowth,
   readEscalationToAnswer,
   readFailedVerdict,
+  readHostWarning,
   readMergeToLanded,
   readPrHeld,
   readPrToMerge,
@@ -48,6 +49,7 @@ export type LimitRule =
   | { kind: 'worktree-removal' }
   | { kind: 'machine' }
   | { kind: 'disk' }
+  | { kind: 'raised' }
   | { kind: 'person' };
 
 export interface HandoffRow {
@@ -209,6 +211,16 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     repairId: null,
     read: readDiskGrowth,
   },
+  {
+    id: 'host-warning',
+    name: 'Host warning',
+    marker: 'host-warnings.json',
+    owner: 'control service, planner',
+    limit: { kind: 'raised' },
+    outcome: 'report',
+    repairId: null,
+    read: readHostWarning,
+  },
 ];
 
 export interface ResolvedLimit {
@@ -259,6 +271,11 @@ export function resolveLimit(row: HandoffRow, ctx: WatchdogContext): ResolvedLim
     }
     case 'disk':
       return { seconds: 0, source: 'code constants (DISK_LIMITS): a crossed size is the gap' };
+    case 'raised':
+      return {
+        seconds: 0,
+        source: 'code constants (HOST_WARNING_THRESHOLDS): a warning is the gap',
+      };
     case 'machine':
     case 'person': {
       const override = (WATCHDOG_OVERRIDABLE_ROWS as readonly string[]).includes(row.id)

@@ -32,6 +32,9 @@ export const REPORT_REPEAT_SECONDS = 60 * 60;
 /** A report names at most this many gaps; the rest are counted and listed by `status`. */
 export const MAX_NAMED_ITEMS = 10;
 const MAX_DETAIL_CHARS = 160;
+/** A host warning names its value, limit and next step, and is reported once (AISDLC-1739). */
+const HOST_WARNING_ROW = 'host-warning';
+const MAX_WARNING_CHARS = 400;
 /** The receipt the planner's hooks module writes for a message id. */
 export const RECEIPT_DIR = path.join('handoff', 'watchdog-receipts');
 /** The token the message carries; the hooks module reads the id from it. */
@@ -132,7 +135,9 @@ function messageText(
     (a, b) => Number(isNew(b.key)) - Number(isNew(a.key)) || b.item.ageSeconds - a.item.ageSeconds,
   );
   const named = ordered.slice(0, MAX_NAMED_ITEMS).map(({ row, item }) => {
-    const detail = item.detail ? `: ${item.detail.slice(0, MAX_DETAIL_CHARS)}` : '';
+    const detail = item.detail
+      ? `: ${item.detail.slice(0, row.id === HOST_WARNING_ROW ? MAX_WARNING_CHARS : MAX_DETAIL_CHARS)}`
+      : '';
     return `${row.id}/${item.id} ${item.ageSeconds}s old${detail}`;
   });
   const parts = [
@@ -233,13 +238,17 @@ export function deliverReports(
       .filter((id) => !hasReceipt(boardDir, id) && isUndelivered(boardDir, id)),
   );
   const isNew = (key: string): boolean => !next[key];
+  // A host warning the planner was sent is not sent again, by a repeat or with other gaps.
+  const due = open.filter(
+    (g) => g.row.id !== HOST_WARNING_ROW || isNew(g.key) || waiting.has(next[g.key]!.messageId),
+  );
   const all =
     waiting.size > 1 ||
-    open.some((g) => next[g.key] && ageOf(next[g.key]!) >= REPORT_REPEAT_SECONDS);
+    due.some((g) => next[g.key] && ageOf(next[g.key]!) >= REPORT_REPEAT_SECONDS);
   const covered = all
-    ? open
-    : open.some((g) => isNew(g.key))
-      ? open.filter((g) => isNew(g.key) || waiting.has(next[g.key]!.messageId))
+    ? due
+    : due.some((g) => isNew(g.key))
+      ? due.filter((g) => isNew(g.key) || waiting.has(next[g.key]!.messageId))
       : [];
 
   let error: string | undefined;

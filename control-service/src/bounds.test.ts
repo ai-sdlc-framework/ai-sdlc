@@ -415,6 +415,11 @@ const cases: { [N in ReadCallName]: Case<N> } = {
     request: { span: '14d' },
     within: (r) => expect(r.points.length).toBeLessThanOrEqual(500),
   },
+  'resources.warnings': {
+    request: {},
+    // One warning per condition at most.
+    within: (r) => expect(r.warnings.length).toBeLessThanOrEqual(5),
+  },
   'resources.limits': {
     request: {},
     within: (r) => expect(r.rows.length).toBeLessThan(50),

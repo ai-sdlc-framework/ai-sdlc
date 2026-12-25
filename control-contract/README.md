@@ -19,7 +19,7 @@ client does not know.
 `decisions.list` takes an optional `state` of `open` or `closed` (contract 1.11.0); `total` and
 `nextCursor` then describe the filtered list.
 
-`resources.read` and `resources.limits` came with contract 1.12.0; both are reads.
+`resources.read` and `resources.limits` came with contract 1.12.0; both are reads. `resources.warnings` (the open warnings about the host) came with 1.13.0.
 
 ## Error reasons
 
@@ -35,7 +35,7 @@ Every call is a read except the nine in the closed write set below, which the co
 | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | meta      | `meta`                                                                                                                           |
 | projects  | `projects.list`                                                                                                                  |
-| resources | `resources.read` (of the machine, needs no project), `resources.limits`                                                        |
+| resources | `resources.read`, `resources.warnings` (of the machine, need no project), `resources.limits`                                                        |
 | hierarchy | `hierarchy.roster`, `hierarchy.status`, `hierarchy.boardCounts`, `hierarchy.heldPrs`, `hierarchy.watchdog`, `hierarchy.paneTail`, `hierarchy.verdict`, `hierarchy.escalations`, `hierarchy.escalation`, `hierarchy.logTail` (contract 1.3.0: each takes a task id from a list the service returned, never a path, and has a size bound; a log tail goes only to the asking connection and into no event) |
 | decisions | `decisions.list`, `decisions.show`, `decisions.evidence`, `decisions.researchStatus`, `decisions.proposalStatus`                                         |
 | knowledge | `knowledge.query`, `knowledge.related`, `knowledge.graph`, `knowledge.tree`, `knowledge.get`                                                                        |

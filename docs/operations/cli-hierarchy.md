@@ -2125,7 +2125,23 @@ cli-hierarchy watchdog run --board-dir /absolute/path/to/.ai-sdlc/dispatch
 
 `--board-dir` is required and must be absolute: a missing or relative value exits 2 and the command never resolves a board from the working directory. A run writes `<board>/watchdog-report.json` (the latest report, replaced atomically) and appends one line to `<board>/watchdog.jsonl`; it changes nothing else on the board.
 
-**The hand-off table** is `pipeline-cli/src/hierarchy/handoff-table.ts`, in code. Each row has an id, a marker reader, an owner, a limit, an outcome (`repair`, `report` or `escalation`) and a repair id (unused until the repair tasks of the RFC land). The rows: `brief-to-queue`, `queue-to-claim`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `pr-to-merge`, `pr-held-for-planner`, `merge-to-landed`, `control-line`, `escalation-to-answer`, `worktree-to-removal`, `component-liveness` and `disk-growth`.
+**The hand-off table** is `pipeline-cli/src/hierarchy/handoff-table.ts`, in code. Each row has an id, a marker reader, an owner, a limit, an outcome (`repair`, `report` or `escalation`) and a repair id (unused until the repair tasks of the RFC land). The rows: `brief-to-queue`, `queue-to-claim`, `claim-to-verdict`, `verdict-to-dispatch`, `failed-verdict`, `pr-to-merge`, `pr-held-for-planner`, `merge-to-landed`, `control-line`, `escalation-to-answer`, `worktree-to-removal`, `component-liveness`, `disk-growth` and `host-warning`.
+
+#### Host warnings (AISDLC-1739)
+
+The control service checks each resource sample (every 10 seconds) and raises a warning when a condition below holds. It raises them itself because it keeps running when launchd jobs do not.
+
+| Warning | Condition | For | Closes when | Next step in the text |
+| --- | --- | --- | --- | --- |
+| `disk` | free disk under 10% on the volume of a served project | 5 min | free disk is 10% or more | free space (`sweep-worktrees`, `ai-sdlc doctor`) |
+| `memory` | swap in use and available memory under the 4 GiB floor | 5 min | one sample without it | stop executors or close programs |
+| `load` | one-minute load over twice the core count | 15 min | one sample without it | check the busiest processes, lower the executor count |
+| `launches` | estimated process launches since the last restart over 1.5 billion | at once | the host restarted | restart when convenient; the limit is suspected, not proven |
+| `launchd` | a `com.ai-sdlc.*` launchd job has last exit code 78, or the watchdog job of a served project has not completed for 5 minutes (macOS) | 78: at once; else 5 min | neither holds | new processes may be failing on the whole host: try a command, restart the host |
+
+Only the watchdog job records its completed runs, so the 5-minute check covers that job; exit code 78 is checked for every loaded job. A pause of more than 2 minutes between samples (a sleeping host) starts a duration again. A reading that fails changes nothing. The thresholds are `HOST_WARNING_THRESHOLDS` in `pipeline-cli/src/hierarchy/host-warnings.ts` and appear as the `warning.*` rows of `resources.limits`.
+
+Each warning says what is wrong, for how long, the value, the limit and the next step. It is raised once and closed when the condition ends. It is kept in `host-warnings.json` in the control service's configuration directory, returned by `resources.warnings`, listed first on the desktop app's "Waiting for you" pane, and is one item of the `host-warning` watchdog row, which is sent to the planner once (no hourly repeat). When the watchdog job itself cannot run, the planner gets no report, and the desktop app and the service log (`host warning raised`) still show it. A warning never stops a session, holds the drain or restarts the host.
 
 **Disk growth** (AISDLC-1646): the dispatch tick writes `disk-report.json` at most hourly and the `disk-growth` row raises one item per crossed limit, with the path and size; `ai-sdlc doctor` measures live (`--only disk-board`, `--only disk-machine`). Limits (`DISK_LIMITS` in `pipeline-cli/src/hierarchy/disk-report.ts`): worktrees 40, 10 GiB without `node_modules`, oldest 14 days; board logs 500 MiB; board backups 2 GiB; pipeline builds 1 GiB; usage ledger 1 GiB; 3 plugin cache versions; no process on an older plugin version. A kept worktree of a delivered or landed task loses `node_modules` and ignored build output on the next sweep; a pipeline resume, `/ai-sdlc rebase`, `resolve-conflicts` and a playbook repair reinstall them (`ai-sdlc-pipeline reuse-worktree <task-id>`). Filing, update and close PRs do not count as delivering a task. Worktree installs use `package-import-method` `clone` where the filesystem can clone, `hardlink` otherwise.
 

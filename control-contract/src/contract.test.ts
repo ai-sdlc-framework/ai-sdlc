@@ -104,6 +104,7 @@ describe('the contract', () => {
         'projects.list',
         'resources.limits',
         'resources.read',
+        'resources.warnings',
         'rfcs.detail',
         'rfcs.list',
         'rfcs.show',
@@ -157,7 +158,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.12.0');
+    expect(CONTRACT_VERSION).toBe('1.13.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

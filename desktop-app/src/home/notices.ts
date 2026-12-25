@@ -5,7 +5,7 @@ import type { ViewApi } from '../service.js';
  * home lists them and the project list counts them from this one read, so the two cannot disagree.
  * The app sends no operating-system notice; a notice is a row in the app.
  */
-export type WaitingKind = 'decision' | 'escalation' | 'failed' | 'held-pr' | 'held';
+export type WaitingKind = 'warning' | 'decision' | 'escalation' | 'failed' | 'held-pr' | 'held';
 
 /** One thing that waits for a person. */
 export interface WaitingItem {
@@ -37,6 +37,24 @@ function openedAt(d: { metadata?: unknown; spec?: unknown; status?: unknown }): 
 /** One part of a project's list; a part that fails leaves the others in place. */
 const safely = async (part: () => Promise<WaitingItem[]>): Promise<WaitingItem[]> =>
   part().catch(() => []);
+
+/**
+ * The open warnings about this computer (AISDLC-1739); they belong to no project. The call names one
+ * because every call of the app does; the service answers for the machine.
+ */
+export async function readHostWarnings(call: Call, project: string): Promise<WaitingItem[]> {
+  return safely(async () => {
+    const r = await call('resources.warnings', {}, project);
+    return r.warnings.map((w) => ({
+      key: `warning/${w.id}`,
+      project: 'this computer',
+      kind: 'warning' as const,
+      id: w.id,
+      title: w.text,
+      since: w.since,
+    }));
+  });
+}
 
 /** The id a held PR carries in the Tasks view: `pr-<number>`. */
 export const heldPrFocusId = (pr: number): string => `pr-${pr}`;

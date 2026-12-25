@@ -4,12 +4,12 @@ import { writeHandlers, type WriteContext } from './writes.js';
 
 /**
  * The calls that read or write one project; `projects.list`, `projects.add` and `resources.read`
- * are answered by the service itself and the terminal calls by the connection's terminals
+ * and `resources.warnings` are answered by the service itself and the terminal calls by the connection's terminals
  * (`terminal.ts`).
  */
 export type ProjectCallName = Exclude<
   CallName,
-  'projects.list' | 'projects.add' | 'resources.read' | TerminalCallName
+  'projects.list' | 'projects.add' | 'resources.read' | 'resources.warnings' | TerminalCallName
 >;
 import {
   readBoardCounts,

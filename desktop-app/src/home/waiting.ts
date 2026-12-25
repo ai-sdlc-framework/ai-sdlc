@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react';
 import { byOldest } from '../age.js';
 import type { ProjectRow, ViewApi } from '../service.js';
 import { COALESCE_MS } from '../views/use-view.js';
-import { readProjectNotices, type WaitingItem, type WaitingKind } from './notices.js';
+import {
+  readHostWarnings,
+  readProjectNotices,
+  type WaitingItem,
+  type WaitingKind,
+} from './notices.js';
 
 export type { WaitingItem, WaitingKind } from './notices.js';
 
 const RANK: Record<WaitingKind, number> = {
+  warning: -1,
   decision: 0,
   escalation: 1,
   failed: 2,
@@ -14,7 +20,7 @@ const RANK: Record<WaitingKind, number> = {
   held: 4,
 };
 
-/** Open decisions first, then failed, then held; oldest first within each. */
+/** Warnings about this computer first, then open decisions, then failed, then held; oldest first within each. */
 export function orderWaiting(items: WaitingItem[]): WaitingItem[] {
   return [...items].sort((a, b) => RANK[a.kind] - RANK[b.kind] || byOldest(a.since, b.since));
 }
@@ -52,7 +58,10 @@ export function useWaiting(api: ViewApi, projects: ProjectRow[]) {
   useEffect(() => {
     let live = true;
     const list = names === '' ? [] : names.split('\n');
-    Promise.all(list.map((p) => readProjectNotices(api.call, p))).then(
+    Promise.all([
+      ...list.slice(0, 1).map((p) => readHostWarnings(api.call, p)),
+      ...list.map((p) => readProjectNotices(api.call, p)),
+    ]).then(
       (all) => live && setState({ items: orderWaiting(all.flat()), loading: false, error: null }),
       (e: unknown) =>
         live &&

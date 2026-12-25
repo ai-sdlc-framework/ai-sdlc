@@ -20,6 +20,7 @@ import {
   serviceStateFilePath,
   SERVICE_STALE_MS,
 } from './control-registry.js';
+import { HOST_WARNINGS_FILE, hostWarningDetail, readOpenHostWarnings } from './host-warnings.js';
 import { readPermissionBlocked } from './permission-blocked.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
@@ -673,6 +674,18 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
     }
   }
   return out;
+}
+
+/** AISDLC-1739: each warning about the host the control service holds open. */
+export function readHostWarning(ctx: WatchdogContext): PendingItem[] {
+  const home = ctx.env['HOME'];
+  if (!home) return [];
+  const file = path.join(controlConfigDir(ctx.env, home), HOST_WARNINGS_FILE);
+  return readOpenHostWarnings(file, ctx.now).map((w) => ({
+    id: w.id,
+    since: w.raisedAt,
+    detail: hostWarningDetail(w, ctx.now),
+  }));
 }
 
 /** AISDLC-1646: each crossed disk limit of the report the tick refreshes. */

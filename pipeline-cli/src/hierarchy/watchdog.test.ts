@@ -106,6 +106,7 @@ describe('the hand-off table', () => {
       'worktree-to-removal',
       'component-liveness',
       'disk-growth',
+      'host-warning',
     ]);
     for (const r of HANDOFF_ROWS) {
       expect(typeof r.read).toBe('function');
@@ -221,7 +222,7 @@ describe('boardDirProblem and the command', () => {
       ),
     ).toBe(0);
     expect(existsSync(path.join(board, WATCHDOG_REPORT_FILE))).toBe(true);
-    expect(logs[0]).toMatch(/^watchdog: 14 row\(s\)/);
+    expect(logs[0]).toMatch(/^watchdog: 15 row\(s\)/);
   });
 });
 
@@ -311,7 +312,7 @@ describe('a run', () => {
     expect(files.filter((f) => f.includes('.tmp-'))).toEqual([]);
     const report = JSON.parse(readFileSync(path.join(board, WATCHDOG_REPORT_FILE), 'utf8'));
     expect(report.schemaVersion).toBe('v1');
-    expect(report.rows).toHaveLength(14);
+    expect(report.rows).toHaveLength(15);
     const lines = readFileSync(path.join(board, WATCHDOG_LOG_FILE), 'utf8').trim().split('\n');
     expect(lines).toHaveLength(2);
     expect(JSON.parse(lines[0]!)).toMatchObject({ at: NOW.toISOString() });

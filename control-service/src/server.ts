@@ -12,6 +12,7 @@ import {
   removeServiceState,
   writeServiceState,
 } from '@ai-sdlc/pipeline-cli/control-registry';
+import { HOST_WARNINGS_FILE, hostWarningText } from '@ai-sdlc/pipeline-cli/hierarchy';
 import {
   CONTRACT_VERSION,
   DEFAULT_PORT,
@@ -45,6 +46,7 @@ import { isViewFile } from './view-files.js';
 import { createReadCache, type ReadCache } from './read-cache.js';
 import { createTerminals, type TerminalOptions } from './terminal.js';
 import { readResources } from './resource-history.js';
+import { createWarningMonitor, type WarningSystem } from './warnings.js';
 import { startSampler, type SamplerOptions, type TimedSample } from './sampler.js';
 
 export interface ControlServiceOptions {
@@ -91,6 +93,8 @@ export interface ControlServiceOptions {
   log?: FileLog;
   /** Replaces the interval, the readings or the clock of the resource sampler (tests). */
   sampler?: SamplerOptions;
+  /** Replaces the disk, launchd and watchdog readings of the host warnings (tests). */
+  warnings?: WarningSystem;
 }
 
 export interface ServedProject {
@@ -393,6 +397,12 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
             (parsed.data as { span?: ResourceSpan }).span ?? '1h',
             sampler.samples(),
           );
+        } else if (call === 'resources.warnings') {
+          result = {
+            warnings: monitor
+              .open()
+              .map((w) => ({ id: w.id, since: w.since, text: hostWarningText(w) })),
+          };
         } else if (call === 'projects.add') {
           const before = new Set(served.keys());
           result = addProject(parsed.data as { root: string }, {
@@ -519,14 +529,26 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     projectRoot: opts.projectRoot,
   });
   // It runs with no client connected: what used the machine is known afterwards.
-  const sampler = startSampler(
+  const current = (): ServedProject[] => {
+    sync();
+    return listed();
+  };
+  // Raised here and not by a launchd job: the service keeps running when those do not.
+  const monitor = createWarningMonitor({
+    file: path.join(path.dirname(tokenFile), HOST_WARNINGS_FILE),
     log,
-    () => {
-      sync();
-      return listed();
+    projects: current,
+    system: opts.warnings,
+    now: opts.sampler?.now,
+    // A client re-reads what waits for a person on any change event.
+    onChange: () => {
+      for (const p of served.values()) emit(p, 'board');
     },
-    opts.sampler,
-  );
+  });
+  const sampler = startSampler(log, current, {
+    ...opts.sampler,
+    onSample: (sample) => void monitor.check(sample),
+  });
 
   return {
     address: { address: address.address, port: address.port },
