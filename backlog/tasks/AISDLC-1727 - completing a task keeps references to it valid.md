@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1727
 title: 'fix(pipeline-cli): completing a task does not break references in other tasks'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24'
 labels:
