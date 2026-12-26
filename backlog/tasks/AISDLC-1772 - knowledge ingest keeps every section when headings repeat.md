@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1772
 title: 'fix(pipeline-cli): knowledge ingest keeps every section when headings repeat'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
