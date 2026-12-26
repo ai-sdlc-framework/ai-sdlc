@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import {
   itemsLine,
   runRedMainTick,
   writeRedMain,
+  listParkedRedMain,
   type RedMainCheck,
 } from './red-main.js';
 import type { DispatchManifest } from './types.js';
@@ -21,6 +22,12 @@ const GREEN = 'c'.repeat(40);
 const COMMAND = 'pnpm format:check';
 const ITEMS = ['.ai-sdlc/decisions/evidence/DEC-0596.json'];
 const now = () => new Date('2026-12-25T01:00:00Z');
+const check = (passed: boolean, startedAt = '2026-12-25T02:00:00Z'): RedMainCheck => ({
+  command: COMMAND,
+  sha: GREEN,
+  passed,
+  startedAt,
+});
 
 let board: string;
 beforeEach(() => {
@@ -136,8 +143,8 @@ describe('the tick', () => {
 
   it('keeps waiting while main is red, then re-enters each task once with the rebase note', () => {
     park('AISDLC-1');
-    expect(tick([{ command: COMMAND, sha: GREEN, passed: false }]).reentered).toEqual([]);
-    const passed = [{ command: COMMAND, sha: GREEN, passed: true }];
+    expect(tick([check(false)]).reentered).toEqual([]);
+    const passed = [check(true)];
     expect(tick(passed)).toMatchObject({ reentered: ['AISDLC-1'], waiting: false });
     expect(tick(passed).reentered).toEqual([]);
     expect(names('queue')).toEqual(['AISDLC-1.dispatch.json']);
@@ -157,8 +164,29 @@ describe('the tick', () => {
     held.block!.reason = 'planner hold';
     writeManifest(board, manifest('AISDLC-9'));
     writeFileSync(file, JSON.stringify(held));
-    expect(tick([{ command: COMMAND, sha: GREEN, passed: true }]).reentered).toEqual([]);
+    expect(tick([check(true)]).reentered).toEqual([]);
     expect(names('blocked')).toEqual(['AISDLC-1.dispatch.json']);
+  });
+
+  it('does not judge a task parked after the finished job started', () => {
+    park('AISDLC-1');
+    const sent: string[] = [];
+    tick([], sent);
+    expect(tick([check(true, '2026-12-25T00:30:00Z')], sent).reentered).toEqual([]);
+    expect(listParkedRedMain(board)).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('reports the next red of a command once a check of it has passed', () => {
+    const sent: string[] = [];
+    park('AISDLC-1');
+    tick([], sent);
+    tick([check(true)], sent);
+    // The re-entered task leaves the queue, so the next claim is the new one.
+    rmSync(path.join(board, 'queue', 'AISDLC-1.dispatch.json'));
+    park('AISDLC-2');
+    tick([], sent);
+    expect(sent).toHaveLength(2);
   });
 
   it('bounds the planner line', () => {

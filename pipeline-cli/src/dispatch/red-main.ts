@@ -47,6 +47,8 @@ export interface RedMainCheck {
   command: string;
   sha: string;
   passed: boolean;
+  /** When the job that ran it started; a task parked later is not judged by it. */
+  startedAt: string;
 }
 
 const dirOf = (boardDir: string): string => path.join(boardDir, 'red-main');
@@ -230,8 +232,13 @@ export function runRedMainTick(o: RedMainTickOptions): RedMainTickReport {
   let sent = readJson<Record<string, string>>(causesPath(o.boardDir)) ?? {};
   let dirty = false;
   for (const check of o.checks ?? []) {
+    const newer = new Set<string>();
     for (const r of listParkedRedMain(o.boardDir)) {
       if (r.command !== check.command) continue;
+      if (Date.parse(r.parkedAt!) > Date.parse(check.startedAt)) {
+        newer.add(causeKey(r));
+        continue;
+      }
       if (!check.passed) {
         writeRedMain(o.boardDir, { ...r, mainSha: check.sha });
       } else if (reenterFromMain(o.boardDir, r, check.sha, o.now())) {
@@ -240,7 +247,9 @@ export function runRedMainTick(o: RedMainTickOptions): RedMainTickReport {
     }
     if (check.passed) {
       // The next time this command turns red it is a new cause.
-      sent = Object.fromEntries(Object.entries(sent).filter(([, c]) => c !== check.command));
+      sent = Object.fromEntries(
+        Object.entries(sent).filter(([key, c]) => c !== check.command || newer.has(key)),
+      );
       dirty = true;
     }
   }

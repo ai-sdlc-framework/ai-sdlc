@@ -2403,7 +2403,6 @@ export async function runHierarchyCli(
           return 2;
         }
         const { checkParkedOnMain } = await import('../hierarchy/red-main-recheck.js');
-        const { defaultRunner } = await import('../runtime/exec.js');
         const caller = await dispatchCaller('tick', true);
         if (!caller.ok) {
           process.stderr.write(`${caller.reason}\n`);

@@ -8,9 +8,10 @@ import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { writeRedMain, listParkedRedMain, runRedMainTick } from '../dispatch/red-main.js';
 import { checkParkedOnMain } from '../hierarchy/red-main-recheck.js';
-import { defaultRunner } from '../runtime/exec.js';
+import { defaultRunner, type Runner } from '../runtime/exec.js';
 import {
   checkRedOnMain,
+  commandKind,
   insideDiff,
   isRecheckable,
   mainCommandFor,
@@ -126,6 +127,43 @@ describe('red on main', () => {
     expect(calls).toBe(2);
   });
 
+  it('reports a test command red in both runs with the shared items only', async () => {
+    const run = async (second: string[]) => {
+      const runs = [['z.test.ts > t', 'z.test.ts > u'], second];
+      return checkRedOnMain({
+        failing: failing(['z.test.ts > t'], 'pnpm test'),
+        worktree: repo,
+        configured: ['pnpm test'],
+        runner: defaultRunner,
+        onMain: async () => ({ passed: false, items: runs.shift()! }),
+      });
+    };
+    expect(await run(['z.test.ts > t', 'z.test.ts > v'])).toMatchObject({
+      items: ['z.test.ts > t'],
+    });
+    expect(await run(['z.test.ts > v'])).toBeNull();
+  });
+
+  it('runs a red root test on main as given in a repository with coverage packages', async () => {
+    put(origin, 'package.json', '{"name":"x","packageManager":"npm@10"}');
+    put(origin, 'scripts/list-coverage-packages.mjs', 'console.log(\'["pkg"]\');\n');
+    const sha = commit(origin, 'red root test');
+    git(repo, 'fetch', '-q', 'origin');
+    const commands: string[] = [];
+    const runner: Runner = async (cmd, args, opts) => {
+      if (cmd !== 'sh') return defaultRunner(cmd, args, opts);
+      commands.push(args[1]!);
+      return args[1] === 'pnpm test'
+        ? { code: 1, stdout: ' FAIL  src/a.test.ts > s > t\n', stderr: '' }
+        : { code: 0, stdout: '', stderr: '' };
+    };
+    expect(await runOnMain({ repoRoot: repo, command: 'pnpm test', sha, runner })).toEqual({
+      passed: false,
+      items: ['src/a.test.ts > s > t'],
+    });
+    expect(commands.at(-1)).toBe('pnpm test');
+  });
+
   it('gives no result when the setup on main fails', async () => {
     put(origin, 'package.json', '{"name":"x","packageManager":"npm@10"}');
     const sha = commit(origin, 'package without lockfile');
@@ -154,7 +192,7 @@ describe('re-check of parked tasks', () => {
     expect(await run()).toEqual([]);
     git(origin, 'rm', '-q', 'evidence/a.bad');
     const green = commit(origin, 'repair');
-    expect(await run()).toEqual([{ command: COMMAND, sha: green, passed: true }]);
+    expect(await run()).toMatchObject([{ command: COMMAND, sha: green, passed: true }]);
     expect(listParkedRedMain(board)).toHaveLength(1);
   });
 
@@ -184,7 +222,7 @@ describe('re-check of parked tasks', () => {
         },
       });
     const checks = await run();
-    expect(checks).toEqual([{ command: COMMAND, sha, passed: false }]);
+    expect(checks).toMatchObject([{ command: COMMAND, sha, passed: false }]);
     runRedMainTick({
       boardDir: board,
       now: () => new Date(),
@@ -246,6 +284,39 @@ describe('reading failing items', () => {
     ).toBeUndefined();
     expect(parseFailingItems('pnpm format:check', '[error] a.ts: SyntaxError')).toBeUndefined();
     expect(parseFailingItems('pnpm lint', '  1:2  error  no')).toBeUndefined();
+  });
+
+  it('gives nothing when another failure in the output has no item', () => {
+    const red = ' FAIL  a.test.ts > x';
+    for (const other of [
+      '⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯',
+      '      Errors  1 error',
+      'b test: Failed',
+      'ℹ fail 1',
+    ]) {
+      expect(parseFailingItems('pnpm test', `${red}\n${other}`)).toBeUndefined();
+    }
+    expect(parseFailingItems('pnpm test', 'a test:  FAIL  a.test.ts > x\na test: Failed')).toEqual([
+      'a.test.ts > x',
+    ]);
+    expect(parseFailingItems('pnpm test', 'test at c.mjs:1:1\n✖ two (1ms)\nℹ fail 1')).toEqual([
+      'c.mjs > two',
+    ]);
+    expect(
+      parseFailingItems('pnpm build', 'a.ts(1,2): error TS1005: no\nerror TS2688: no types'),
+    ).toBeUndefined();
+    expect(
+      parseFailingItems(
+        'pnpm lint',
+        '/a.ts\n  1:2  error  no\nESLint found too many warnings (maximum: 0).',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('does not read the kind from the files of vitest related', () => {
+    expect(
+      commandKind("pnpm --filter ./p exec vitest related --run 'src/format.ts' 'src/lint.ts'"),
+    ).toBe('test');
   });
 
   it('matches package-relative paths against the diff', () => {

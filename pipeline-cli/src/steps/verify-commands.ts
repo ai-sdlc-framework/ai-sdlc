@@ -186,6 +186,8 @@ export interface RunVerifyOptions {
    * (AISDLC-1188, DEC-0372); omitted means a full run.
    */
   narrowFrom?: string;
+  /** Run `commands` as given, without expanding `pnpm test` (AISDLC-1751: the run on main). */
+  exact?: boolean;
 }
 
 const ROOT_TEST_CHAIN_REST =
@@ -438,7 +440,7 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
     const before = await snapshot(runner, opts.cwd);
     let commands = opts.commands;
     let affected: string[] | undefined;
-    if (before.headSha && commands.includes('pnpm test')) {
+    if (!opts.exact && before.headSha && commands.includes('pnpm test')) {
       // Only a repo with the framework's own script gets the chain and patch gate (AISDLC-1360).
       const hasFrameworkScripts = existsSync(join(opts.cwd, 'scripts/list-coverage-packages.mjs'));
       const touched = await coveragePackages(runner, opts.cwd);

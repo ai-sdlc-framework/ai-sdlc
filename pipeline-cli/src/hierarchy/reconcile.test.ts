@@ -79,6 +79,16 @@ const docsPr = (over: Partial<ReconcilePr> = {}): ReconcilePr => ({
   ...over,
 });
 
+describe('waiting for main (AISDLC-1751)', () => {
+  it('holds an unmerged PR and not a merged one', () => {
+    expect(decide(taskPr({ waitingForMain: true }))).toMatchObject({
+      action: 'held',
+      ruling: 'waiting for main',
+    });
+    expect(decide(taskPr({ waitingForMain: true, merged: true })).action).not.toBe('held');
+  });
+});
+
 describe('reconcile idempotency (AC1)', () => {
   it('writes one record per PR and changes nothing on a second pass', () => {
     const execute = vi.fn(() => ({ ran: true }));

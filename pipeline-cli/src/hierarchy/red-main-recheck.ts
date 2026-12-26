@@ -4,6 +4,7 @@
  * cannot be read counts as not passed, so it is not repeated until main moves again.
  */
 
+import { now } from '../clock.js';
 import { listParkedRedMain, type RedMainCheck } from '../dispatch/red-main.js';
 import type { Runner } from '../runtime/exec.js';
 import { fetchMainSha, isRecheckable, runOnMain } from '../steps/red-main-check.js';
@@ -19,6 +20,7 @@ export interface RecheckOptions {
 }
 
 export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck[]> {
+  const startedAt = now().toISOString();
   const parked = listParkedRedMain(o.boardDir);
   if (parked.length === 0) return [];
   const sha = await fetchMainSha(o.runner, o.repoRoot);
@@ -38,7 +40,7 @@ export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck
       runner: o.runner,
       boardDir: o.boardDir,
     });
-    out.push({ command, sha, passed: run?.passed === true });
+    out.push({ command, sha, passed: run?.passed === true, startedAt });
   }
   return out;
 }

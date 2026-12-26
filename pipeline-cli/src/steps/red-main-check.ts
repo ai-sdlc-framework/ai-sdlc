@@ -23,6 +23,8 @@ const PACKAGE_TEST = /^pnpm --filter \.\/(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]* 
 export type CommandKind = 'format' | 'lint' | 'build' | 'test';
 
 export function commandKind(command: string): CommandKind {
+  // The file arguments that follow may hold any of the words below.
+  if (/\bvitest related\b/.test(command)) return 'test';
   if (/\bformat\b|\bformat:/.test(command)) return 'format';
   if (/\blint\b/.test(command) && !/\btest\b/.test(command)) return 'lint';
   if (/\bbuild\b/.test(command) && !/\btest\b/.test(command)) return 'build';
@@ -45,31 +47,55 @@ export function parseFailingItems(
     return root ? file.slice(root.length + 1) : file;
   };
   const found = new Set<string>();
-  const lines = output.split('\n').map((l) => l.replace(ANSI, '').replace(PNPM_PREFIX, ''));
+  // What shows that a failure has no item of its own: `pnpm -r` packages that failed against
+  // those that named one, and node:test's failure total against the tests it named.
+  const failedPackages = new Set<string>();
+  const namedPackages = new Set<string>();
+  const nodeItems = new Set<string>();
+  let nodeFailed = 0;
+  let prefix = '';
+  const add = (item: string): void => {
+    found.add(item);
+    namedPackages.add(prefix);
+  };
+  const addNode = (item: string): void => {
+    add(item);
+    nodeItems.add(`${prefix}${item}`);
+  };
   let file: string | undefined;
   let pending: string | undefined;
-  for (const raw of lines) {
+  for (const text of output.split('\n')) {
+    const clean = text.replace(ANSI, '');
+    prefix = PNPM_PREFIX.exec(clean)?.[0] ?? '';
+    const raw = clean.slice(prefix.length);
     const line = raw.trim();
+    if (prefix && line === 'Failed') failedPackages.add(prefix);
     if (kind === 'format') {
       if (line.startsWith('[error]')) return undefined;
       const m = /^\[warn\] (?!Code style issues)(.+)$/.exec(line);
-      if (m) found.add(rel(m[1]!));
+      if (m) add(rel(m[1]!));
     } else if (kind === 'lint') {
+      if (line.startsWith('ESLint found too many warnings')) return undefined;
       if (/^\/\S.*\.\w+$/.test(raw.trimEnd())) file = rel(line);
       else if (/^\d+:\d+\s+error\s/.test(line)) {
         if (!file) return undefined;
-        found.add(file);
+        add(file);
       }
     } else if (kind === 'build') {
       const m = /^(\S+?)\(\d+,\d+\): error TS\d+/.exec(line);
-      if (m) found.add(rel(m[1]!));
+      if (m) add(rel(m[1]!));
+      else if (/\berror TS\d+/.test(line)) return undefined;
     } else {
       // A coverage threshold is not a failing test; it cannot be compared with main.
       if (/^ERROR: Coverage /.test(line)) return undefined;
+      // An error vitest ties to no test.
+      if (/^⎯+ (?:Unhandled|Uncaught|Startup Error)|^Errors\s+\d+ errors?$/.test(line))
+        return undefined;
+      nodeFailed += Number(/^(?:ℹ|#) fail (\d+)$/.exec(line)?.[1] ?? 0);
       const vitest = /^FAIL\s+(?:\|[^|]*\|\s+)?(\S+\.[cm]?[jt]sx?)(\s+>.*|\s+\[.*\])?$/.exec(line);
       if (vitest) {
         const name = vitest[2]?.trim().startsWith('>') ? ` ${vitest[2].trim()}` : '';
-        found.add(`${rel(vitest[1]!)}${name}`);
+        add(`${rel(vitest[1]!)}${name}`);
         continue;
       }
       // node:test: the spec reporter names the file before the test, TAP after it.
@@ -80,7 +106,7 @@ export function parseFailingItems(
       }
       const spec = /^✖ (.+?) \([\d.]+ms\)$/.exec(line);
       if (spec && file) {
-        found.add(`${file} > ${spec[1]}`);
+        addNode(`${file} > ${spec[1]}`);
         file = undefined;
         continue;
       }
@@ -92,12 +118,16 @@ export function parseFailingItems(
       }
       const loc = /^location: '(.+?):\d+:\d+'$/.exec(line);
       if (loc && pending !== undefined) {
-        found.add(`${rel(loc[1]!)} > ${pending}`);
+        addNode(`${rel(loc[1]!)} > ${pending}`);
         pending = undefined;
       }
     }
   }
-  return pending === undefined && found.size > 0 ? [...found] : undefined;
+  const unattributed =
+    pending !== undefined ||
+    nodeFailed > nodeItems.size ||
+    [...failedPackages].some((p) => !namedPackages.has(p));
+  return !unattributed && found.size > 0 ? [...found] : undefined;
 }
 
 /** The file part of a failing item. */
@@ -166,6 +196,7 @@ export async function runOnMain(o: MainRunOptions): Promise<MainRun | undefined>
       commands: [...setup, o.command],
       cwd: tree,
       runner: o.runner,
+      exact: true,
       ...(o.boardDir ? { boardDir: o.boardDir } : {}),
     });
     if (run.ok) return { passed: true };

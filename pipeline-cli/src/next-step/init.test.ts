@@ -382,6 +382,29 @@ describe('resume branch sources (AISDLC-762.2)', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(existsSync(join(res.worktreePath, 'repair.txt'))).toBe(true);
+    // Done once: a later resume does not rebase reviewed work again.
+    const file = join(h.root, '.ai-sdlc', 'dispatch', 'inflight', 'AISDLC-900.dispatch.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf-8')) as { resume: object };
+    expect(manifest.resume).not.toHaveProperty('rebaseOntoMain');
+  });
+
+  it('stops with rebase-conflict when the autostash does not re-apply (AISDLC-1751)', async () => {
+    const commitMain = (text: string): void => {
+      writeFileSync(join(h.root, 'clash.txt'), text);
+      git(h.root, 'add', 'clash.txt');
+      git(h.root, 'commit', '-q', '-m', text);
+      git(h.root, 'push', '-q', 'origin', 'main');
+    };
+    commitMain('base');
+    const first = await initTask(h.ctx, 'AISDLC-900');
+    if (!first.ok) throw new Error('init failed');
+    writeFileSync(join(first.worktreePath, 'clash.txt'), 'uncommitted');
+    commitMain('main');
+    writeInflight({ rebaseOntoMain: true }, first.branch);
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res).toMatchObject({ ok: false, cause: 'rebase-conflict' });
+    if (res.ok) return;
+    expect(res.reason).toContain('clash.txt');
   });
 
   it('stops with rebase-conflict when that rebase does not apply (AISDLC-1751)', async () => {
