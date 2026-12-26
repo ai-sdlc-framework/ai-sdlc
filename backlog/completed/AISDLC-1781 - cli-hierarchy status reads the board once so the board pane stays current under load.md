@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1781
 title: 'fix(pipeline-cli): cli-hierarchy status reads the board once so the board pane stays current under load'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-26'
 labels:
@@ -36,14 +36,53 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 One status run calls `listBoard` once and builds the dependency graph at most once (test).
-- [ ] #2 One status run reads the gh call log once (test).
-- [ ] #3 The `status --json` output is unchanged for the same board (test).
-- [ ] #4 The PR body gives CPU time and wall time before and after on the same board, with the load at the time, and lists the child processes of one run.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 One status run calls `listBoard` once and builds the dependency graph at most once (test).
+- [x] #2 One status run reads the gh call log once (test).
+- [x] #3 The `status --json` output is unchanged for the same board (test).
+- [x] #4 The PR body gives CPU time and wall time before and after on the same board, with the load at the time, and lists the child processes of one run.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Reported by the dispatch session and by a second project on 2026-12-26. Filed by the planner as a routine fix under DEC-0692.
 - **Related.** AISDLC-1638 (rows-only status read), AISDLC-1554 (status read that never writes), AISDLC-1550 (status output cut when piped).
 - **Knowledge.** `cli-context query` returned no entry on this subject.
+
+## Final Summary
+
+## Summary
+
+One `cli-hierarchy status` run now lists the board once, builds the dependency graph once, and reads the gh call log and each landing record once. On one board copy, mean CPU time fell from 4.2 s to 3.2 s and backlog task file reads from 7750 to 1976. The draft PR is open.
+
+## Changes
+
+- pipeline-cli/src/dispatch/board.ts
+- pipeline-cli/src/hierarchy/auto-brief.ts
+- pipeline-cli/src/hierarchy/drain-stall.ts
+- pipeline-cli/src/hierarchy/gh-calls.ts
+- pipeline-cli/src/hierarchy/held-prs.ts
+- pipeline-cli/src/hierarchy/held-triage.ts
+- pipeline-cli/src/hierarchy/pr-rows.ts
+- pipeline-cli/src/hierarchy/status.ts
+- pipeline-cli/src/hierarchy/status-reads.test.ts
+
+## Design decisions
+
+The full build, test, lint and format run and the before/after measurements were done before the rebase onto current origin/main. After the rebase I rebuilt pipeline-cli and reran status-reads.test.ts and read.test.ts, and the pre-push coverage gate passed (62/62 patch lines).
+
+Wall time still depends on load: the new build took 9.7 to 17.7 s at loads of 50 to 87, so this does not guarantee a run stays under 30 s on a busier host. A run still starts 32 child processes (listed in the PR), and the three executor windows are listed twice. I left those unchanged.
+
+The task file in the worktree (status changed to In Progress) was already modified when I started and is left uncommitted.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (7121 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
