@@ -1334,6 +1334,69 @@ export function checkIdleSessions(ctx: DoctorRunContext): DoctorCheckResult {
   };
 }
 
+// ── Context retrieval hook that only fails (AISDLC-1766) ─────────────────
+
+export const CONTEXT_FAILURE_MIN_ROWS = 20;
+const CONTEXT_FAILURE_WINDOW_MS = 7 * 24 * 60 * 60_000;
+
+/** The `cli-context` the surfacing hook would run; mirrors `resolveCli` in the plugin hook. */
+function resolveHookContextCli(ctx: DoctorRunContext): string | undefined {
+  const { env } = ctx.adapters;
+  if (env.AI_SDLC_CONTEXT_CLI) return env.AI_SDLC_CONTEXT_CLI;
+  const bin = 'cli-context.mjs';
+  const pluginDir = resolvePluginDir(ctx);
+  const candidates = [
+    ...(env.PIPELINE_CLI_BIN ? [join(env.PIPELINE_CLI_BIN, bin)] : []),
+    ...(pluginDir
+      ? [
+          join(pluginDir, 'node_modules', '@ai-sdlc', 'pipeline-cli', 'bin', bin),
+          join(pluginDir, '..', 'pipeline-cli', 'bin', bin),
+        ]
+      : []),
+  ];
+  return candidates.find((c) => ctx.adapters.exists(c));
+}
+
+/**
+ * The surfacing hook fails open, so a broken `cli-context` is otherwise invisible. Warns when
+ * every load row of the last 7 days (at least 20 of them) is `error` or `timeout`.
+ */
+export function checkContextRetrieval(ctx: DoctorRunContext): DoctorCheckResult {
+  const id = 'context-retrieval';
+  const dir = join(ctx.projectDir, '.ai-sdlc', 'context', 'sessions');
+  const since = clockNow().getTime() - CONTEXT_FAILURE_WINDOW_MS;
+  const counts = { error: 0, timeout: 0, other: 0 };
+  for (const name of ctx.adapters.listFiles?.(dir) ?? []) {
+    if (!name.endsWith('.jsonl')) continue;
+    for (const line of (ctx.adapters.readFile(join(dir, name)) ?? '').split('\n')) {
+      let row: { kind?: unknown; at?: unknown; outcome?: unknown } | null;
+      try {
+        row = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (!row || (row.kind !== undefined && row.kind !== 'load')) continue;
+      if (!(Date.parse(String(row.at)) >= since)) continue;
+      if (row.outcome === 'error' || row.outcome === 'timeout') counts[row.outcome]++;
+      else counts.other++;
+    }
+  }
+  const failed = counts.error + counts.timeout;
+  if (counts.other > 0 || failed < CONTEXT_FAILURE_MIN_ROWS) {
+    return { id, severity: 'pass', title: 'context retrieval: no sign of a hook that only fails' };
+  }
+  const cli = resolveHookContextCli(ctx);
+  return {
+    id,
+    severity: 'warn',
+    title: `context retrieval: all ${failed} load rows of the last 7 days failed (${counts.error} error, ${counts.timeout} timeout)`,
+    remediation: cli
+      ? `The hook resolves cli-context to ${cli}; run \`node ${cli} query test\` to see why it fails.`
+      : 'No cli-context was found. Run `ai-sdlc-plugin/scripts/install-runtime-deps.sh` or set AI_SDLC_CONTEXT_CLI.',
+    anonymizableEvidence: { ...counts, cliFound: cli !== undefined },
+  };
+}
+
 // ── Orphaned vitest workers (AISDLC-681) ─────────────────────────────────
 
 /** Parse `ps` etime (`[[dd-]hh:]mm:ss`) to seconds; `undefined` if unparseable. */
@@ -4514,6 +4577,12 @@ export const DOCTOR_CHECKS: DoctorCheck[] = [
     description:
       'A project with .claude/memory sets autoMemoryDirectory so sessions write there (AISDLC-1395).',
     run: checkMemoryDirectory,
+  },
+  {
+    id: 'context-retrieval',
+    description:
+      'The context retrieval hook is not failing on every query over the last 7 days (AISDLC-1766).',
+    run: checkContextRetrieval,
   },
   {
     id: 'disk-board',

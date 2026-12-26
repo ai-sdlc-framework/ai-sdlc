@@ -87,7 +87,7 @@ function formatStatus(s) {
 }
 
 /**
- * @param {{cmd: string, pre: string[]}} cli resolved cli-context invocation
+ * @param {{cmd: string, pre: string[]}|null} cli resolved cli-context invocation, null if none
  * @returns {string|null} the session-start line, or null for the files backend
  */
 function knowledgeSessionSync(projectDir, cli, deps = {}) {
@@ -101,6 +101,7 @@ function knowledgeSessionSync(projectDir, cli, deps = {}) {
     return null;
   }
   if (settings.backend === 'files') return null;
+  if (!cli) return 'knowledge sync: status unavailable';
   try {
     if (!debounced(projectDir, settings.syncIntervalMinutes, now)) {
       const child = spawn(cli.cmd, [...cli.pre, 'sync', '--project-dir', projectDir], {

@@ -12,6 +12,7 @@ import {
   rmSync,
   chmodSync,
   existsSync,
+  cpSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -688,5 +689,82 @@ describe('decision point hardening (AISDLC-1492 review)', () => {
       assert.equal(key('FOO=1'), '');
       assert.equal(key('cli-file task'), '');
     });
+  });
+});
+
+describe('cli-context lookup (AISDLC-1766)', () => {
+  const hitJson = (id) => JSON.stringify({ results: [{ id, score: 0.9, citations: [] }] });
+  /** A `cli-context.mjs` under `binDir` that answers every query with one hit named `id`. */
+  function writeCli(binDir, id) {
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(join(binDir, 'cli-context.mjs'), `console.log('${hitJson(id)}');\n`);
+  }
+  /** A copy of the plugin's hooks in an otherwise empty plugin directory. */
+  function stubPlugin({ shipped = true } = {}) {
+    const root = join(mkdtempSync(join(dir, 'plugin-')), 'plugin');
+    cpSync(here, join(root, 'hooks'), { recursive: true });
+    if (shipped)
+      writeCli(join(root, 'node_modules', '@ai-sdlc', 'pipeline-cli', 'bin'), 'DEC-SHIPPED');
+    return root;
+  }
+  function hook(pluginRoot, { proj = project(), extra = {} } = {}) {
+    const env = { ...process.env, AI_SDLC_CONTEXT_ROLE: 'planner', CLAUDE_PROJECT_DIR: proj };
+    delete env.AI_SDLC_ACTIVE_TASK_ID;
+    delete env.AI_SDLC_CONTEXT_CLI;
+    delete env.PIPELINE_CLI_BIN;
+    delete env.CLAUDE_PLUGIN_ROOT;
+    // No cli-context on PATH: only the system directories that hold bash and dirname.
+    env.PATH = `${dirname(process.execPath)}:/usr/bin:/bin`;
+    Object.assign(env, extra);
+    return spawnSync(
+      process.execPath,
+      [join(pluginRoot, 'hooks', 'context-surface.js'), 'userPrompt'],
+      { input: JSON.stringify({ session_id: 'r1', prompt: 'q' }), encoding: 'utf-8', env },
+    );
+  }
+
+  it('runs the copy in the plugin node_modules', () => {
+    const res = hook(stubPlugin());
+    assert.equal(res.status, 0);
+    assert.match(JSON.parse(res.stdout).hookSpecificOutput.additionalContext, /DEC-SHIPPED/);
+  });
+
+  it('AI_SDLC_CONTEXT_CLI wins over the plugin copy', () => {
+    const res = hook(stubPlugin(), { extra: { AI_SDLC_CONTEXT_CLI: stub } });
+    assert.match(res.stdout, /DEC-0038/);
+    assert.doesNotMatch(res.stdout, /DEC-SHIPPED/);
+  });
+
+  it('does not run a cli-context inside the project', () => {
+    const proj = project();
+    writeCli(join(proj, 'pipeline-cli', 'bin'), 'DEC-PLANTED');
+    assert.match(hook(stubPlugin(), { proj }).stdout, /DEC-SHIPPED/);
+    assert.equal(hook(stubPlugin({ shipped: false }), { proj }).stdout.trim(), '');
+  });
+
+  it('uses the monorepo copy beside a plugin with no node_modules copy', () => {
+    const root = stubPlugin({ shipped: false });
+    writeCli(join(root, '..', 'pipeline-cli', 'bin'), 'DEC-MONOREPO');
+    assert.match(hook(root).stdout, /DEC-MONOREPO/);
+  });
+
+  it('resolves the real monorepo cli-context from this plugin directory', () => {
+    const { resolveCliBin } = require('./lib/cli-command.js');
+    const found = resolveCliBin('cli-context.mjs', {}, PLUGIN_ROOT);
+    assert.ok(found && existsSync(found), String(found));
+  });
+
+  it('no CLI anywhere: exit 0, one load row with outcome error', () => {
+    const proj = project();
+    const res = hook(stubPlugin({ shipped: false }), { proj });
+    assert.equal(res.status, 0);
+    assert.equal(res.stdout.trim(), '');
+    const rows = readFileSync(join(proj, '.ai-sdlc', 'context', 'sessions', 'r1.jsonl'), 'utf-8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l));
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].kind, 'load');
+    assert.equal(rows[0].outcome, 'error');
   });
 });

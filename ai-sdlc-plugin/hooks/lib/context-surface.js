@@ -22,6 +22,7 @@ const {
   resolveProfile,
 } = require('./context-profiles.js');
 const { knowledgeSessionSync } = require('./knowledge-sync.js');
+const { resolveCliBin } = require('./cli-command.js');
 const HOOK_EVENT = {
   sessionStart: 'SessionStart',
   taskClaim: 'SubagentStart',
@@ -282,11 +283,15 @@ function extractKey(moment, input, env, projectDir) {
   }
 }
 
-function resolveCli(projectDir, env) {
+/**
+ * `AI_SDLC_CONTEXT_CLI`, else the `cli-context` shipped with the plugin (AISDLC-1766). Neither
+ * the project directory nor PATH is a source: a repository must not plant code a hook runs.
+ * @returns {{cmd: string, pre: string[]}|null} null when no CLI is found
+ */
+function resolveCli(env) {
   if (env.AI_SDLC_CONTEXT_CLI) return { cmd: env.AI_SDLC_CONTEXT_CLI, pre: [] };
-  const local = join(projectDir, 'pipeline-cli', 'bin', 'cli-context.mjs');
-  if (existsSync(local)) return { cmd: process.execPath, pre: [local] };
-  return { cmd: 'cli-context', pre: [] };
+  const bin = resolveCliBin('cli-context.mjs', env);
+  return bin ? { cmd: process.execPath, pre: [bin] } : null;
 }
 
 /**
@@ -415,8 +420,12 @@ function surface(moment, input, env, projectDir, spawn = spawnSync) {
       recordRateCapped(projectDir, session, moment, cap.turn, profile.maxInjectionsPerNTurns);
       return null;
     }
-    const cli = resolveCli(projectDir, env);
+    const cli = resolveCli(env);
     const queryKey = key.slice(0, 2000);
+    if (!cli) {
+      recordFailedQuery(projectDir, session, moment, queryKey, 'error');
+      return null;
+    }
     const res = spawn(
       cli.cmd,
       [
@@ -476,7 +485,7 @@ function sessionStart(input, env, projectDir, deps = {}) {
   const out = surface('sessionStart', input, env, projectDir, deps.spawnSync || spawnSync);
   let line = null;
   try {
-    line = knowledgeSessionSync(projectDir, resolveCli(projectDir, env), deps);
+    line = knowledgeSessionSync(projectDir, resolveCli(env), deps);
   } catch {
     line = null;
   }
