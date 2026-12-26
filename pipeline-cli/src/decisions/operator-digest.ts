@@ -47,6 +47,7 @@ import type {
   DecisionEvent,
   DecisionOpenedEvent,
   DecisionWithdrawnEvent,
+  KpiAlarmEventsEvent,
   OperatorAnsweredEvent,
 } from './decision-record.js';
 
@@ -235,6 +236,8 @@ export interface OperatorDigest {
   kpiEpisodes?: { episodes: EpisodeView[]; owners: OwnerTotals[] };
   /** AISDLC-1594 — per-PR flow alarms opened since the cutoff, counted by cause; omitted when none. */
   kpiAlarms?: Record<AlarmCause, number>;
+  /** AISDLC-1750 — late-pr alarms the tick closed since the cutoff, counted by board event. */
+  selfClosedAlarms?: Record<string, number>;
 }
 
 const CLASS_LINE = /^\s*Class:\s*\(?([abc])\)?\b/im;
@@ -301,7 +304,12 @@ export function buildOperatorDigest(
   // AISDLC-1491: imported historical records are counted once by import time, never listed; with
   // no entry in `opened`, their answer and superseded events are skipped below.
   let imported = 0;
+  // AISDLC-1750: alarms the tick closed itself are counted by cause, not listed as answers.
+  const selfClosedEvents = new Map<string, KpiAlarmEventsEvent>();
   for (const ev of events) {
+    if (ev.type === 'kpi-alarm-events' && (ev as KpiAlarmEventsEvent).closing) {
+      selfClosedEvents.set(ev.decisionId, ev as KpiAlarmEventsEvent);
+    }
     if (ev.type === 'decision-opened') {
       const o = ev as DecisionOpenedEvent;
       if (o.source === 'historical-import') {
@@ -336,6 +344,7 @@ export function buildOperatorDigest(
 
   const answered: DigestAnswered[] = [];
   for (const [id, ans] of answers) {
+    if (selfClosedEvents.has(id)) continue;
     const o = opened.get(id);
     if (!o || !(Date.parse(ans.ts) > since)) continue;
     const chosen = o.options.find((opt) => opt.id === ans.chosenOptionId);
@@ -447,6 +456,16 @@ export function buildOperatorDigest(
     .filter((d) => Date.parse(d.metadata.created) > since)
     .map((d) => d.metadata.scope.slice(ALARM_SCOPE_PREFIX.length));
 
+  // AISDLC-1750: one count per kind of event listed on each record the tick closed itself.
+  const selfClosed: Record<string, number> = {};
+  for (const [id, listed] of selfClosedEvents) {
+    if (Date.parse(listed.ts) <= since || !answers.has(id)) continue;
+    const kinds = new Set<string>(listed.events.map((e) => e.kind));
+    for (const k of kinds.size ? kinds : ['none listed']) {
+      selfClosed[k] = (selfClosed[k] ?? 0) + 1;
+    }
+  }
+
   return {
     since: sinceIso,
     generatedAt: now.toISOString(),
@@ -457,6 +476,7 @@ export function buildOperatorDigest(
     ...(imported > 0 ? { imported } : {}),
     ...(episodes.length > 0 ? { kpiEpisodes: { episodes, owners: ownerTotals(episodes) } } : {}),
     ...(alarmCauses.length > 0 ? { kpiAlarms: countCauses(alarmCauses) } : {}),
+    ...(Object.keys(selfClosed).length > 0 ? { selfClosedAlarms: selfClosed } : {}),
   };
 }
 
@@ -465,6 +485,13 @@ export function renderKpiEpisodesSection(d: OperatorDigest): string[] {
   const alarms = d.kpiAlarms
     ? [`## KPI alarms by cause`, '', formatCauseCounts(d.kpiAlarms), '']
     : [];
+  if (d.selfClosedAlarms) {
+    const counts = Object.entries(d.selfClosedAlarms)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, n]) => `${k} ${n}`)
+      .join(', ');
+    alarms.push('## Self-closed late-pr alarms by cause', '', counts, '');
+  }
   if (!d.kpiEpisodes) return alarms;
   const { episodes, owners } = d.kpiEpisodes;
   const lines = [`## KPI episodes (${episodes.length})`, ''];

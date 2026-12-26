@@ -13,6 +13,7 @@
 
 // ── Enums ────────────────────────────────────────────────────────────────────
 
+import type { BoardEvent } from '../kpi/late-pr-events.js';
 import type { GovernanceChange } from './governance-fallback.js';
 import { kpiCauseProblem } from '../kpi/causes.js';
 export const DECISION_SOURCES = [
@@ -68,6 +69,8 @@ export const DECISION_EVENT_TYPES = [
   'kpi-mitigation',
   // AISDLC-1661 — the research step's recommendation, attached after the decision opened.
   'research-recommendation',
+  // AISDLC-1750 — the board events that overlap the life of a late PR, on its alarm record.
+  'kpi-alarm-events',
 ] as const;
 export type DecisionEventType = (typeof DECISION_EVENT_TYPES)[number];
 
@@ -501,6 +504,7 @@ export type DecisionEvent =
   | DecisionWithdrawnEvent
   | KpiAcknowledgedEvent
   | KpiMitigationEvent
+  | KpiAlarmEventsEvent
   | ResearchRecommendationEvent
   | (DecisionEventEnvelope & {
       type: Exclude<
@@ -930,6 +934,19 @@ export interface KpiMitigationEvent extends DecisionEventEnvelope {
   by: string;
 }
 
+/**
+ * AISDLC-1750 — `kpi-alarm-events` event on a `kpi-alarm:late-pr` record. It replaces the board
+ * events listed in the record's body and changes no lifecycle.
+ */
+export interface KpiAlarmEventsEvent extends DecisionEventEnvelope {
+  type: 'kpi-alarm-events';
+  events: BoardEvent[];
+  draft?: boolean;
+  /** Set on the list recorded when the tick closed the record itself. */
+  closing?: boolean;
+  by: string;
+}
+
 // ── recommendation-issued event (Phase 2+3) ──────────────────────────────────
 
 /**
@@ -1075,6 +1092,19 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.by !== 'string' || r.by.trim().length === 0) {
       return 'kpi-acknowledged: by is required';
+    }
+  }
+
+  if (r.type === 'kpi-alarm-events') {
+    const events = r.events as Partial<BoardEvent>[] | undefined;
+    if (
+      !Array.isArray(events) ||
+      events.some((e) => typeof e?.kind !== 'string' || typeof e.from !== 'string')
+    ) {
+      return 'kpi-alarm-events: events must be a list with a kind and a from time';
+    }
+    if (typeof r.by !== 'string' || r.by.trim().length === 0) {
+      return 'kpi-alarm-events: by is required';
     }
   }
 

@@ -208,7 +208,15 @@
         },
         "lifecycle": {
           "type": "string",
-          "enum": ["proposed", "open", "deferred", "answered", "superseded", "archived", "withdrawn"],
+          "enum": [
+            "proposed",
+            "open",
+            "deferred",
+            "answered",
+            "superseded",
+            "archived",
+            "withdrawn"
+          ],
           "description": "RFC-0035 §4.2 lifecycle state."
         },
         "answeredOptionId": {
@@ -304,7 +312,8 @@
               "decision-withdrawn",
               "kpi-acknowledged",
               "kpi-mitigation",
-              "research-recommendation"
+              "research-recommendation",
+              "kpi-alarm-events"
             ],
             "description": "OQ-1 event-type set. Schema evolution = additive only."
           },

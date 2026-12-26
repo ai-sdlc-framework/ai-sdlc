@@ -124,9 +124,29 @@ The aggregate KPIs cannot see one PR wasting a run. On a tick that read GitHub, 
 
 | Cause | Raised when |
 | --- | --- |
-| `late-pr` | an open task PR is older than the `time-to-land` target; the record gives age and time in DIRTY, BEHIND, CI and REVIEW |
+| `late-pr` | an open task PR is older than the `time-to-land` target; the record gives age, time in DIRTY, BEHIND, CI and REVIEW, and the board events that overlap the PR's life (below) |
 | `push-before-verdict` | the "Review verdict (code PRs)" check is running while `refs/ai-sdlc/verdicts/<head>` is missing on origin and no carry-forward applies; it names the push when a source is known |
 | `duplicate-gate-run` | the rollup shows two runs of one check on one head; a finished run whose only non-skipped job is `Detect Changes` (draft) is not counted, and exactly two `pull_request` runs both created within 60 s of a `ready_for_review` event raise nothing; the record names each run id, its event and what can be told about its action |
+
+#### Late PRs: three cases (AISDLC-1750)
+
+A `late-pr` record lists what the board knows happened while the PR was open, each with its times, when it is raised and again when it is closed or routed:
+
+| Event | Source |
+| --- | --- |
+| `main-red` | the red intervals the reconcile pass records in `<board>/main-health.json` |
+| `board-hold` | `<board>/hold-events.jsonl` and a hold still set |
+| `executor-limit-0` | `<board>/executor-limit.json`, written when the spawn cap reaches 0 (with the input that limited it) and when it lifts |
+| `restart` | the machine booted after the PR opened (only the latest boot is known) |
+| `task-verdict` | the task's failed verdict in `done/` or `failed/`, or an escalation file |
+
+The first two interval logs start with this change, so an earlier red main or limit is not listed. A draft PR says so, because a draft is credited no blocked state.
+
+1. **Merged.** The tick answers the record `dismiss`, with the merge time and the PR's age at merge. No session is involved; the merge record is the evidence. The decision gate's ledger rule for a model's answer is unchanged.
+2. **Open and explained.** A listed event is still going on, or ended less than one target period ago. The record stays a log entry: it has no tier, so no session is asked, and `cli-decisions list --route` and the planner's orientation leave it out.
+3. **Open and unexplained.** No event is listed, or one target period has passed since the last one ended. The record is routed once to its owner (`operational` for operator-dispatch, `design` for the planner), who answers `mitigate` or `dismiss` as before.
+
+The operator digest counts opened alarms by cause and, under "Self-closed late-pr alarms by cause", the records the tick dismissed, by the kind of event listed (`none listed` when there was none).
 
 The tick adds no gh call per PR: one `git ls-remote` per candidate head and, only for a head whose rollup shows two runs of one check, one `gh run list --commit <sha>`. No throttle is added. The per-cause counts appear in the tick progress line (`kpi alarms by cause`) and in the operator digest ("KPI alarms by cause").
 

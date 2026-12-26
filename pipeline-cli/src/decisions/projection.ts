@@ -15,6 +15,7 @@
  * @module decisions/projection
  */
 
+import { formatEventsSection, replaceEventsSection } from '../kpi/late-pr-events.js';
 import { readDecisionEvents, type ReadEventsOpts, type SkippedEventFile } from './event-log.js';
 import { supersedeRefusal } from './answer-authority.js';
 import { msRemainingUntil } from './timebox.js';
@@ -28,6 +29,7 @@ import {
   type DecisionOpenedEvent,
   type DecisionPriority,
   type RecommendationIssuedEvent,
+  type KpiAlarmEventsEvent,
   type ResearchRecommendationEvent,
   type OperatorAnsweredEvent,
   type OverriddenEvent,
@@ -188,6 +190,21 @@ function applyEvent(
         ...(rec.routing !== undefined ? { routing: rec.routing } : {}),
       },
       decisionLog: [...current.decisionLog, event],
+    };
+  }
+
+  if (event.type === 'kpi-alarm-events') {
+    // AISDLC-1750 — the list replaces the one in the body, on an open record only.
+    if (current === null) return null;
+    const listed = event as KpiAlarmEventsEvent;
+    const decisionLog = [...current.decisionLog, event];
+    if (current.status.lifecycle !== 'open') return { ...current, decisionLog };
+    const section = formatEventsSection(listed.events, listed.draft === true);
+    return {
+      ...current,
+      metadata: { ...current.metadata, updated: event.ts },
+      spec: { ...current.spec, body: replaceEventsSection(current.spec.body ?? '', section) },
+      decisionLog,
     };
   }
 
@@ -438,6 +455,12 @@ export function projectDecision(decisionId: string, opts: ReadEventsOpts = {}): 
   const { decisions } = projectAll(opts);
   return decisions.get(decisionId) ?? null;
 }
+
+/** A late-pr record no one is asked to answer: the events explain it, so it has no tier. */
+export const isLogOnlyAlarm = (d: {
+  metadata: { scope: string };
+  status: { escalationTier?: string };
+}): boolean => d.metadata.scope === 'kpi-alarm:late-pr' && d.status.escalationTier === undefined;
 
 /**
  * Convenience: list every projected decision sorted by `metadata.created`

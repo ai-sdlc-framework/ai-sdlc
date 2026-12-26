@@ -74,7 +74,12 @@ import {
   timingsReport,
 } from '../telemetry/timings.js';
 
-import { executorCap, resolveExecutorsMax, type ExecutorCap } from '../hierarchy/executor-cap.js';
+import {
+  executorCap,
+  noteExecutorLimit,
+  resolveExecutorsMax,
+  type ExecutorCap,
+} from '../hierarchy/executor-cap.js';
 
 import { clearScaleCeiling, writeScaleCeiling } from '../hierarchy/scale.js';
 import {
@@ -109,7 +114,7 @@ import type { EnqueueEntry } from '../dispatch/enqueue.js';
 import { mainCheckoutRoot } from '../hierarchy/trusted-root.js';
 import { runDemo, type DemoDeps } from '../hierarchy/demo.js';
 
-import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
+import { isClosedLifecycle, listDecisions, isLogOnlyAlarm } from '../decisions/projection.js';
 
 import { notifyEscalation, writeEscalationFile } from '../hierarchy/escalation-file.js';
 import type { runWatchdogLocked } from '../hierarchy/watchdog.js';
@@ -457,11 +462,14 @@ export function selfClearAvailability(env: NodeJS.ProcessEnv): {
 /** `resolveBaseSha` without git's stderr: the canary step reports a missing base itself. */
 /** The ephemeral spawn cap: min(executors.max, ceiling, pacer allowance, load headroom) (AISDLC-1076). */
 function spawnCap(deps: HierarchyDeps): (live: number) => ExecutorCap {
-  return (live) =>
-    executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {
+  return (live) => {
+    const c = executorCap(deps.boardDir, deps.now().getTime(), deps.env, undefined, {
       resources: deps.resources(),
       live,
     });
+    noteExecutorLimit(deps.boardDir, c, deps.now());
+    return c;
+  };
 }
 
 /** The cap the loop canary waits on; none when ephemeral executors are off (AISDLC-1743). */
@@ -1337,7 +1345,7 @@ export async function runHierarchyCli(
           });
         const decisions = isDecisionCatalogEnabled()
           ? listDecisions({ workDir: deps.cwd })
-              .decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle))
+              .decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle) && !isLogOnlyAlarm(d))
               .map((d) => ({
                 id: d.metadata.id,
                 lifecycle: d.status.lifecycle,

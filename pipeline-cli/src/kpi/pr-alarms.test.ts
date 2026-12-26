@@ -43,6 +43,7 @@ const deps = (over: Partial<PrAlarmDeps> = {}): PrAlarmDeps => ({
   env: { AI_SDLC_REMOTE_DECISIONS: '0', AI_SDLC_DECISIONS_REMOTE: '0' },
   headVerdict: () => 'present',
   listRuns: () => [],
+  bootTime: () => new Date(0),
   ...over,
 });
 
