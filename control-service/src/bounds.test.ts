@@ -323,6 +323,14 @@ const cases: { [N in ReadCallName]: Case<N> } = {
     request: { decisionId: 'DEC-0002' },
     within: (r) => expect(r.status).toBe('no-ledger'),
   },
+  'decisions.graph': {
+    request: {},
+    within: (r) => {
+      expect(r.order).toHaveLength(131);
+      expect(r.withoutBlock).toBe(131);
+      expect(r.links).toEqual([]);
+    },
+  },
   'decisions.researchStatus': {
     request: { decisionId: 'DEC-0002' },
     within: (r) => expect(r.state).toBe('none'),

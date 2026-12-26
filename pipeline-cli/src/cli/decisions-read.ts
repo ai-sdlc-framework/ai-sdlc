@@ -8,3 +8,4 @@
 
 export * from './decisions.js';
 export * from './decisions-answer.js';
+export * from './decisions-graph.js';
