@@ -258,16 +258,26 @@ export interface StuckPrRow extends StuckPrCandidate {
 
 const NOT_FAILED = new Set(['success', 'iterate-needed']);
 
+/** Board reads a caller has already made, so they are not repeated (AISDLC-1781). */
+export interface BoardReads {
+  entries?: ReturnType<typeof listBoard>;
+  landing?: ReturnType<typeof listLanding>;
+}
+
 /**
  * Failed verdicts with a signature or a review record and a PR, that are not delivered, landed,
  * re-queued or parked on the board. Pure reads.
  */
-export function findStuckCandidates(boardDir: string, now: () => Date): StuckPrCandidate[] {
+export function findStuckCandidates(
+  boardDir: string,
+  now: () => Date,
+  read: BoardReads = {},
+): StuckPrCandidate[] {
   const verdicts = collectVerdicts(boardDir);
-  const landing = listLanding(boardDir);
+  const landing = read.landing ?? listLanding(boardDir);
   // Queued, inflight or parked work is a re-queue or a Decision: a terminal state of the invariant.
   const onBoard = new Set(
-    listBoard(boardDir, now)
+    (read.entries ?? listBoard(boardDir, now))
       .filter((e) => e.state === 'queue' || e.state === 'inflight' || e.state === 'blocked')
       .map((e) => e.taskId.toLowerCase()),
   );
@@ -319,10 +329,14 @@ export function readOpenStuckPrs(boardDir: string): StuckPrRecord[] {
 }
 
 /** Every stuck candidate with its age and the terminal states it has not reached; `status` prints these. */
-export function listStuckPrs(boardDir: string, now: () => Date): StuckPrRow[] {
+export function listStuckPrs(
+  boardDir: string,
+  now: () => Date,
+  read: BoardReads = {},
+): StuckPrRow[] {
   const open = readStuckState(boardDir).open;
   const nowMs = now().getTime();
-  return findStuckCandidates(boardDir, now).map((c) => {
+  return findStuckCandidates(boardDir, now, read).map((c) => {
     const rec = open[stuckKey(c)];
     const missing: StuckMissing[] = ['repair-or-delivery'];
     if (rec?.decisionId === undefined) missing.push('decision');

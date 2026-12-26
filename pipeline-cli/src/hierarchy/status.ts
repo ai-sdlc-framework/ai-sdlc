@@ -9,7 +9,13 @@ import {
   judgmentLiveness,
   type JudgmentLiveness,
 } from './judgment-liveness.js';
-import { collectVerdicts, listBoard, peekQueue, withoutBoardWrites } from '../dispatch/board.js';
+import {
+  collectVerdicts,
+  listBoard,
+  memoGraphSource,
+  peekQueue,
+  withoutBoardWrites,
+} from '../dispatch/board.js';
 import { readHold, type Hold } from './hold.js';
 import { formatSchedulerHook } from './scheduler-hook.js';
 import { listHeld } from './held-triage.js';
@@ -35,8 +41,9 @@ import {
   callsPerSession,
   ghCallsPath,
   ledgerQuota,
-  pruneGhCalls,
+  dropExpiredGhCalls,
   readGhCalls,
+  type GhCall,
   type Quota,
 } from './gh-calls.js';
 import {
@@ -313,6 +320,11 @@ export function formatWorktrees(w: StatusResult['worktrees']): string[] {
  * pruned. {@link readHierarchyStatus} does none of this.
  */
 export function repairHierarchy(deps: HierarchyDeps): void {
+  repair(deps);
+}
+
+/** {@link repairHierarchy}; returns the pruned gh call log so `status` reads it once. */
+function repair(deps: HierarchyDeps): GhCall[] | undefined {
   const { rejected, roster } = readRosterChecked(deps.boardDir);
   const registry = readSessionRegistry(deps.registryDir);
   const reconciled = reconcileStartingEntries(roster.sessions, registry);
@@ -346,20 +358,24 @@ export function repairHierarchy(deps: HierarchyDeps): void {
       }
     }
   }
+  let calls: GhCall[] | undefined;
   try {
-    pruneGhCalls(ghCallsPath(deps.boardDir), deps.now());
+    const log = ghCallsPath(deps.boardDir);
+    calls = readGhCalls(log);
+    calls = dropExpiredGhCalls(log, calls, deps.now());
   } catch {
     /* an unreadable call log is left alone */
   }
+  return calls;
 }
 
 /** The repair, then the read: what `cli-hierarchy status` runs. */
 export function hierarchyStatus(
   deps: HierarchyDeps,
-  opts: { rosterOnly?: boolean } = {},
+  _opts: { rosterOnly?: boolean } = {},
 ): StatusResult {
-  repairHierarchy(deps);
-  return readHierarchyStatus(deps, opts);
+  const ghCalls = repair(deps);
+  return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps, false, ghCalls));
 }
 
 /**
@@ -382,7 +398,11 @@ export function readStatusRows(deps: HierarchyDeps): StatusRow[] {
   return withoutBoardWrites(() => readHierarchyStatusUnscoped(deps, true).rows);
 }
 
-function readHierarchyStatusUnscoped(deps: HierarchyDeps, rowsOnly: false): StatusResult;
+function readHierarchyStatusUnscoped(
+  deps: HierarchyDeps,
+  rowsOnly: false,
+  ghCalls?: GhCall[],
+): StatusResult;
 function readHierarchyStatusUnscoped(
   deps: HierarchyDeps,
   rowsOnly: true,
@@ -390,6 +410,7 @@ function readHierarchyStatusUnscoped(
 function readHierarchyStatusUnscoped(
   deps: HierarchyDeps,
   rowsOnly: boolean,
+  ghCalls?: GhCall[],
 ): StatusResult | Pick<StatusResult, 'rows'> {
   const checked = readRosterChecked(deps.boardDir);
   const { rejected } = checked;
@@ -404,9 +425,12 @@ function readHierarchyStatusUnscoped(
     for (const w of listWindows(deps.run, tmuxSession)) windows.add(`${tmuxSession}:${w}`);
   }
   const inflight = listInflight(deps.boardDir);
+  // Read once: the board has a record for every PR it ever landed.
+  let allLandings: ReturnType<typeof listLanding> | undefined;
   let landings: ReturnType<typeof listLanding> = [];
   try {
-    landings = listLanding(deps.boardDir).filter((l) => !l.landed);
+    allLandings = listLanding(deps.boardDir);
+    landings = allLandings.filter((l) => !l.landed);
   } catch {
     /* an unreadable landing dir must not break status */
   }
@@ -558,31 +582,31 @@ function readHierarchyStatusUnscoped(
     ...(resourcesNow ? { resources: resourcesNow } : {}),
     live: dynamicExecutors(deps.boardDir).length,
   });
+  // One graph for the whole run: parsing the backlog is the costliest read here.
+  const graphOf = memoGraphSource();
   let unbriefed: string[] = [];
   let unbriefedWaiting: UnbriefedScan['waiting'] = [];
   try {
-    ({ ready: unbriefed, waiting: unbriefedWaiting } = scanUnbriefed(deps.cwd, deps.boardDir));
+    ({ ready: unbriefed, waiting: unbriefedWaiting } = scanUnbriefed(
+      deps.cwd,
+      deps.boardDir,
+      graphOf,
+    ));
   } catch {
     /* an unreadable backlog must not break status */
   }
-  let blocked: { taskId: string; reason: string }[] = [];
+  let entries: ReturnType<typeof listBoard> | undefined;
   try {
-    blocked = listBoard(deps.boardDir, deps.now)
-      .filter((e) => e.state === 'blocked')
-      .map((e) => ({ taskId: e.taskId, reason: e.reason ?? 'no reason recorded' }));
+    entries = listBoard(deps.boardDir, deps.now, graphOf);
   } catch {
     /* an unreadable board must not break status */
   }
-  let waiting: { taskId: string; resumeAfter: string }[] = [];
-  try {
-    waiting = listBoard(deps.boardDir, deps.now).flatMap((e) =>
-      e.state === 'queue' && e.resumeAfter
-        ? [{ taskId: e.taskId, resumeAfter: e.resumeAfter }]
-        : [],
-    );
-  } catch {
-    /* an unreadable board must not break status */
-  }
+  const blocked = (entries ?? [])
+    .filter((e) => e.state === 'blocked')
+    .map((e) => ({ taskId: e.taskId, reason: e.reason ?? 'no reason recorded' }));
+  const waiting = (entries ?? []).flatMap((e) =>
+    e.state === 'queue' && e.resumeAfter ? [{ taskId: e.taskId, resumeAfter: e.resumeAfter }] : [],
+  );
   const stuckClaims: { taskId: string; ageMs: number }[] = [];
   for (const i of inflight) {
     try {
@@ -594,7 +618,7 @@ function readHierarchyStatusUnscoped(
   }
   let held: { taskId: string; dependency: string; class: string }[] = [];
   try {
-    held = listHeld(deps.boardDir, deps.cwd).map((r) => ({
+    held = listHeld(deps.boardDir, deps.cwd, graphOf).map((r) => ({
       taskId: r.taskId,
       dependency: r.dependency,
       class: r.class,
@@ -605,8 +629,7 @@ function readHierarchyStatusUnscoped(
   let ghCallsPerHour: Record<string, number> = {};
   let quota: Quota | undefined;
   try {
-    const log = ghCallsPath(deps.boardDir);
-    const calls = readGhCalls(log);
+    const calls = ghCalls ?? readGhCalls(ghCallsPath(deps.boardDir));
     ghCallsPerHour = callsPerSession(calls, deps.now());
     // AISDLC-1440: the quota is the ledger's latest reading; status never polls `gh api rate_limit`.
     quota = ledgerQuota(calls, deps.now());
@@ -622,7 +645,13 @@ function readHierarchyStatusUnscoped(
   }
   let stuck: StuckPrRow[] = [];
   try {
-    stuck = listStuckPrs(deps.boardDir, deps.now);
+    // With the board unreadable above there is nothing to judge stuck against.
+    if (entries) {
+      stuck = listStuckPrs(deps.boardDir, deps.now, {
+        entries,
+        ...(allLandings ? { landing: allLandings } : {}),
+      });
+    }
   } catch {
     /* an unreadable board must not break status */
   }
@@ -685,7 +714,12 @@ function readHierarchyStatusUnscoped(
     ...(mergeOff.length > 0 ? { mergeOff } : {}),
     ...(routedToPlanner.length > 0 ? { routedToPlanner } : {}),
     ...(agedPrs.length > 0 ? { agedPrs } : {}),
-    prTable: formatPrTable(deps.boardDir, nowMs, loadPrLifecycleConfig(deps.cwd).maxCiRounds),
+    prTable: formatPrTable(
+      deps.boardDir,
+      nowMs,
+      loadPrLifecycleConfig(deps.cwd).maxCiRounds,
+      allLandings,
+    ),
     unowned: landings.filter((l) => l.owner === 'unowned').length,
     ...(drainStall ? { drainStall } : {}),
     ...(stuck.length > 0

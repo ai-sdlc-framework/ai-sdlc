@@ -9,8 +9,13 @@ import path from 'node:path';
 
 import { load as loadYaml } from 'js-yaml';
 
-import { buildDependencyGraph } from '../deps/dependency-graph.js';
-import { boardStateOf, DEFAULT_BOARD_DIR, loadEligibilityContext } from '../dispatch/board.js';
+import {
+  boardStateOf,
+  DEFAULT_BOARD_DIR,
+  loadEligibilityContext,
+  memoGraphSource,
+  type GraphSource,
+} from '../dispatch/board.js';
 import { matchesAnyGlob } from '../pipeline/ast-gate.js';
 import { parseSimpleYaml } from '../steps/01-validate.js';
 import { parseBrief, renderBriefBlock } from './brief-format.js';
@@ -164,7 +169,11 @@ export interface UnbriefedScan {
  * to `waiting` with the unmet ids, using the claim rule (AISDLC-1475): done when the board has a
  * landed marker or the task file is completed on main; an id with no task file is unmet.
  */
-export function scanUnbriefed(workDir: string, boardDir: string): UnbriefedScan {
+export function scanUnbriefed(
+  workDir: string,
+  boardDir: string,
+  graphOf: GraphSource = memoGraphSource(),
+): UnbriefedScan {
   const tasksDir = path.join(workDir, 'backlog', 'tasks');
   if (!existsSync(tasksDir)) return { ready: [], waiting: [] };
   const briefed = new Set<string>();
@@ -181,14 +190,13 @@ export function scanUnbriefed(workDir: string, boardDir: string): UnbriefedScan 
       }
     }
   }
-  let graph: ReturnType<typeof buildDependencyGraph> | undefined;
   let landed: ReadonlySet<string> | undefined;
   const unmetOf = (raw: string): WaitingDependency[] => {
     const text = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? '';
     const deps = strings(parseSimpleYaml(text).dependencies).map((d) => d.toUpperCase());
     if (deps.length === 0) return [];
-    graph ??= buildDependencyGraph({ workDir });
-    landed ??= loadEligibilityContext(boardDir, workDir).doneTaskIds;
+    const graph = graphOf(workDir);
+    landed ??= loadEligibilityContext(boardDir, workDir, graphOf).doneTaskIds;
     const out: WaitingDependency[] = [];
     for (const id of deps) {
       if (landed.has(id)) continue;
