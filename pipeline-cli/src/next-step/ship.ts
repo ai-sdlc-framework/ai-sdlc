@@ -52,6 +52,8 @@ import {
 } from '../steps/11-push-and-pr.js';
 import { siblingPrs } from '../steps/12-sibling-prs.js';
 import { cleanupTask } from '../steps/13-cleanup.js';
+import { ensureWorkspaceBuilt } from '../steps/ensure-workspace-built.js';
+import { isUntrustedProcess } from '../decisions/remote-persist.js';
 import {
   TRUSTED_MARKER_AUTHOR_ASSOCIATIONS,
   TRUSTED_MARKER_AUTHOR_LOGINS,
@@ -231,6 +233,11 @@ export async function preSignRebase(
       };
     }
   }
+  // AISDLC-1776: the commit the build output belongs to, read before the rebase moves HEAD.
+  const headBefore = await ctx.runner('git', ['rev-parse', 'HEAD'], {
+    cwd: wt,
+    allowFailure: true,
+  });
   let rb = await ctx.runner('git', ['rebase', `origin/${target}`], {
     cwd: wt,
     allowFailure: true,
@@ -313,6 +320,9 @@ export async function preSignRebase(
       conflictingFiles: files,
       cause: 'rebase-conflict',
     };
+  }
+  if (headBefore.code === 0 && headBefore.stdout.trim() !== '') {
+    state.preRebaseSha ??= headBefore.stdout.trim();
   }
   const baseAfter = await ctx.runner('git', ['rev-parse', `origin/${target}`], {
     cwd: wt,
@@ -544,6 +554,13 @@ async function shipInner(
         `Step 10 chore commit failed: ${(commit.stderr || commit.stdout).trim()}`,
       );
     }
+  }
+
+  // AISDLC-1776: the pre-sign rebase does not build, so the push check would read the output of
+  // the old sources. An untrusted run never builds on the host (AISDLC-1278).
+  if (state.preRebaseSha && !isUntrustedProcess() && ctx.exists(join(wt, 'node_modules'))) {
+    const built = await ensureWorkspaceBuilt(wt, { runner, changedSince: state.preRebaseSha });
+    if (!built.ok) return stop(state, 'aborted', `Step 11: ${built.reason}`);
   }
 
   // Step 11a — push. RFC-0061 Phase 2: no signing and no envelope check; the push fails for git

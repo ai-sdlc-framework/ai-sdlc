@@ -169,6 +169,8 @@ export interface NextStepState {
   verdict: AggregatedVerdict | null;
   /** Set once the post-rebase re-review has been used, so it never loops. */
   postRebaseReviewed: boolean;
+  /** HEAD before the first pre-sign rebase that moved the branch; the push step builds from it. */
+  preRebaseSha?: string;
   needsHumanAttention: boolean;
   /** Classifier decision line for the PR body (set by the last review round). */
   classifierLine: string;

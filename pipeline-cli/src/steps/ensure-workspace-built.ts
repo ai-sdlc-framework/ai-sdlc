@@ -4,7 +4,8 @@
  * with `--ignore-scripts` never had one, so `attestation-sign` (needs
  * `orchestrator/dist/runtime/attestations.js`) and the pre-push build (needs a current
  * `reference/dist`) fail at the last step. Callers: Step 3 (setup and resume) and Step 11 (after
- * its late rebase, which also covers the fix-round resume).
+ * its late rebase, which also covers the fix-round resume), and `shipTask` (after the pre-sign
+ * rebase of Step 10.5).
  *
  * Rebuilds (`pnpm build`, topological) when a required dist entry point is absent, or when HEAD
  * differs from `changedSince` (default: the sha in `.ai-sdlc/.last-build-sha`) and from the
