@@ -250,6 +250,16 @@ describe('late-pr alarm', () => {
     expect(closed.closed).toHaveLength(0);
   });
 
+  it('keeps the draft note on routing when the listed entry has no isDraft', async () => {
+    write('pr-snapshot.json', { prs: [pr(3, 3, '00:30', { isDraft: true })] });
+    // `gh pr list --state all` as the tick reads it asks for no `isDraft`.
+    const listed = [pr(3, 3, '00:30')];
+    await runPrAlarmTick(deps(at('05:00'), listed));
+    const later = await runPrAlarmTick(deps(at('07:00'), listed));
+    expect(later.routed.map((r) => r.pr)).toEqual([3]);
+    expect(byPr(3).spec.body).toContain('the PR is a draft');
+  });
+
   it('replays 2026-12-25: #4019 closes itself and the other three stay unrouted', async () => {
     write('main-health.json', {
       intervals: [{ from: '2026-12-24T23:50:00Z', to: '2026-12-25T00:31:00Z' }],

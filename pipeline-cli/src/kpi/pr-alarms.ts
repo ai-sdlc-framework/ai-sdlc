@@ -485,9 +485,9 @@ function settleLatePrAlarms(
     listDecisions({ workDir }).decisions.filter(
       (d) => d.metadata.scope === scope && d.status.lifecycle === 'open',
     );
-  const byNumber = new Map(
-    [...snapshotPrs(deps.boardDir), ...(deps.listed ?? [])].map((p) => [p.number, p]),
-  );
+  // Merged per PR: the listed entry wins, but it carries no `isDraft`, so the snapshot keeps it.
+  const byNumber = new Map(snapshotPrs(deps.boardDir).map((p) => [p.number, p]));
+  for (const p of deps.listed ?? []) byNumber.set(p.number, { ...byNumber.get(p.number), ...p });
   for (const record of openRecords()) {
     const decisionId = record.metadata.id;
     const pr = Number(/^PR #(\d+) /.exec(record.spec.summary)?.[1]);
