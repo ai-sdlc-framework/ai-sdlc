@@ -185,6 +185,8 @@ describe('opening the records of an RFC', () => {
       'opt-a',
       '--reason',
       'A is 1',
+      '--counter-argument',
+      'B is unmeasured',
     );
     expect(await run('show', 'DEC-0001')).not.toMatch(/AWAITING RESEARCH|NOT RESEARCHED/);
     expect(await answer()).toMatch(/decision answered: DEC-0001/);

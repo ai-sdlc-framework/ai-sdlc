@@ -1271,7 +1271,7 @@ export function fileDecision(
     );
     if (folded && awaitsRealOptions(folded) && !replaces) {
       throw new FileRefusal(
-        `${decisionId} has no real options yet; attach with --option, --recommend and --reason`,
+        `${decisionId} has no real options yet; attach with --option, --recommend, --reason and --counter-argument`,
       );
     }
   }

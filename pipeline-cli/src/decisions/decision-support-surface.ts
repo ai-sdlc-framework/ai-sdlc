@@ -10,7 +10,8 @@
  *
  *   - `spec.summary` + `spec.body` + `spec.options`             → problem + options
  *   - `status.evaluation.stageC.recommendation`                  → recommendation
- *   - `status.evaluation.stageC.counterArguments`                → counter-arguments (§8.1)
+ *   - `status.counterArgument` / `spec.counterArgument`, else
+ *     `status.evaluation.stageC.counterArguments`                → counter-arguments (§8.1)
  *   - `spec.options[].subDecisions` ∪ `stageC.subDecisionsImplied`
  *                                                                → sub-decision graph (§8.1)
  *   - `status.evaluation.{stageA,stageB,stageC}` (+ tier/by markers)
@@ -39,6 +40,7 @@ import type {
   StageCOutput,
   StageCSubDecisionImplied,
 } from './decision-record.js';
+import { recordedCounterArgument } from './decision-record.js';
 
 // ── Public types ─────────────────────────────────────────────────────────────
 
@@ -93,7 +95,10 @@ export interface DecisionSupportView {
     /** `auto-applied` when the framework already fired; `pending-operator` otherwise. */
     status: 'auto-applied' | 'pending-operator';
   };
-  /** Steel-manned objections (Stage C `counterArguments`). Empty when absent. */
+  /**
+   * The recorded counter-argument of the recommendation (AISDLC-1767), else the Stage C
+   * `counterArguments`. Empty when absent.
+   */
   counterArguments: string[];
   /** Each option's declared + Stage C-implied sub-decisions, normalized into a forest. */
   subDecisionGraph: SubDecisionGraphNode[];
@@ -144,6 +149,8 @@ export function buildDecisionSupportView(decision: Decision): DecisionSupportVie
     stageC?: StageCOutput;
   };
 
+  const recorded = recordedCounterArgument(decision);
+
   const view: DecisionSupportView = {
     decisionId: decision.metadata.id,
     problemSummary: decision.spec.summary,
@@ -155,7 +162,7 @@ export function buildDecisionSupportView(decision: Decision): DecisionSupportVie
       dependents: opt.dependents ?? [],
       declaredSubDecisions: opt.subDecisions ?? [],
     })),
-    counterArguments: evaluation.stageC?.counterArguments ?? [],
+    counterArguments: recorded ? [recorded] : (evaluation.stageC?.counterArguments ?? []),
     subDecisionGraph: buildSubDecisionGraph(decision, evaluation.stageC),
   };
 
@@ -301,7 +308,7 @@ export function renderDecisionSupportSurface(view: DecisionSupportView): string 
     lines.push(`- **rationale:** ${r.rationale}`);
   }
 
-  // -- Counter-arguments (only when Stage C produced any) --------------------
+  // -- Counter-arguments (only when recorded or Stage C produced any) --------
   if (view.counterArguments.length > 0) {
     lines.push('');
     lines.push('## Counter-arguments');

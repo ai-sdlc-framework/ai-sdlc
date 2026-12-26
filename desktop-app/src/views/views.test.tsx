@@ -233,6 +233,34 @@ describe('DecisionsView', () => {
     expect((el.querySelector('details') as HTMLDetailsElement).open).toBe(false);
   });
 
+  it.each<[string, { spec?: object; status?: object }]>([
+    ['the record from research', { status: { counterArgument: 'it locks us in' } }],
+    ['the opening record', { spec: { counterArgument: 'it locks us in' } }],
+  ])('shows the counter-argument of %s under Why, over the Stage C list', async (_n, at) => {
+    const s = apiWith(evidence, {
+      'decisions.show': () => ({
+        ...shown,
+        decision: {
+          ...shown.decision,
+          spec: { ...shown.decision.spec, ...at.spec },
+          status: {
+            lifecycle: 'open',
+            recommendationReason: 'cheaper',
+            ...at.status,
+            evaluation: { stageC: { counterArguments: ['from stage c'] } },
+          },
+        },
+      }),
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);
+    await vi.waitFor(() =>
+      expect(text(el.querySelector('[aria-label="Research of DEC-2"]') as HTMLElement)).toContain(
+        'WhycheaperAgainst itit locks us in',
+      ),
+    );
+    expect(text(el)).not.toContain('from stage c');
+  });
+
   it('states a missing ledger', async () => {
     const s = apiWith({ status: 'no-ledger', decisionId: 'DEC-2' });
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="DEC-2" />);

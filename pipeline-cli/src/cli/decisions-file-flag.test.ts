@@ -641,7 +641,14 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       '--file',
       '--pr',
     );
-  const RECOMMEND = ['--recommend', 'opt-b', '--reason', 'cheaper'];
+  const RECOMMEND = [
+    '--recommend',
+    'opt-b',
+    '--reason',
+    'cheaper',
+    '--counter-argument',
+    'opt-a is known',
+  ];
   const shownOn = (ref: string): string => git(parent, 'show', `origin/${ref}:${LEDGER}`);
   /** Put an opened decision (and optionally its answer) on main. */
   function openOnMain(answered = false): void {
@@ -698,15 +705,29 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
       await attach(OTHER_LEDGER, ...RECOMMEND);
       expect(outs.join('')).toContain('evidence ledger replaced: DEC-0001');
       await new Promise((r) => setTimeout(r, 5));
-      await attach(OTHER_LEDGER, '--recommend', 'opt-a', '--reason', 'after all');
+      await attach(
+        OTHER_LEDGER,
+        '--recommend',
+        'opt-a',
+        '--reason',
+        'after all',
+        '--counter-argument',
+        'opt-b is new',
+      );
       git(parent, 'fetch', 'origin');
       expect(shownOn(branch)).toContain('researched-later');
+      const events = remoteFiles(branch)
+        .filter((f) => f.includes('research-recommendation'))
+        .map((f) => git(parent, 'show', `origin/${branch}:${EVENTS}/${f}`))
+        .join('\n');
+      expect(events).toContain('"counterArgument":"opt-a is known"');
+      expect(events).toContain('"counterArgument":"opt-b is new"');
       expect(remoteFiles(branch).filter((f) => f.includes('research-recommendation'))).toHaveLength(
         2,
       );
-      await expect(attach(OTHER_LEDGER, '--recommend', 'zz', '--reason', 'r')).rejects.toThrow(
-        'process.exit(1)',
-      );
+      await expect(
+        attach(OTHER_LEDGER, '--recommend', 'zz', '--reason', 'r', '--counter-argument', 'c'),
+      ).rejects.toThrow('process.exit(1)');
       expect(errs.join('')).toContain('option zz is not an option of DEC-0001');
     },
     T,

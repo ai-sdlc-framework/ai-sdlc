@@ -83,12 +83,12 @@ While a question is being prepared the draft and ledger live under `.ai-sdlc/art
 ```
 node pipeline-cli/bin/cli-decisions.mjs evidence attach DEC-NNNN <ledger> [--draft <draft.md>] \
   [--option "<id>:<description>" --option "<id>:<description>"] \
-  --recommend <optionId> --reason "<why>" --file --pr
+  --recommend <optionId> --reason "<why>" --counter-argument "<case against it>" --file --pr
 ```
 
-**Every new decision names a recommendation (AISDLC-1765).** `add` and `escalate` require `--recommended <option-id>` and `--reason "<why>"` and write nothing without them. Two records are exempt: a historical import (the decision is already made) and `open-rfc-questions`, which opens a record that awaits research and has no options.
+**Every new decision names a recommendation (AISDLC-1765).** `add` and `escalate` require `--recommended <option-id>` and `--reason "<why>"` and write nothing without them. They also accept `--counter-argument "<case against it>"` (optional, AISDLC-1767); `evidence attach` requires it with `--recommend`. It is shown in the "Against it" row of the Decisions screen and by `cli-decisions show`. Two records are exempt: a historical import (the decision is already made) and `open-rfc-questions`, which opens a record that awaits research and has no options.
 
-`--option` (repeated) replaces the options of an open decision with the researched ones; it needs `--recommend` and `--reason`, and the earlier options stay in the event log. All three are required for a record that awaits research or still has the stand-in options `opt-answer` and `opt-defer`. A record with a timebox fallback or a governance-change tag keeps its options.
+`--option` (repeated) replaces the options of an open decision with the researched ones; it needs `--recommend`, `--reason` and `--counter-argument`, and the earlier options stay in the event log. All four are required for a record that awaits research or still has the stand-in options `opt-answer` and `opt-defer`. A record with a timebox fallback or a governance-change tag keeps its options.
 
 It refuses a decision that is missing or not open, a ledger that fails `evidence check`, and an option that is neither on the decision nor given with `--option`. It replaces an earlier ledger and says so, records no answer, and changes no lifecycle state. Without `--file` it writes the local copy only. A recommendation recorded by the opening event stands.
 
@@ -177,13 +177,13 @@ When no operator is present, the `decision-rubric` skill runs in its autonomous 
 # class (a): reversible, apply at once
 node pipeline-cli/bin/cli-decisions.mjs add --summary "<one line>" --scope <area> \
   --option "opt-a:<description>" --option "opt-b:<description>" \
-  --recommended opt-a --reason "<why that option>" --evidence <ledger>
+  --recommended opt-a --reason "<why that option>" --counter-argument "<case against it>" --evidence <ledger>
 node pipeline-cli/bin/cli-decisions.mjs answer DEC-NNNN opt-a --rationale "<why, and the counter-argument>"
 
 # class (b): hard to reverse, applied when the timebox lapses
 node pipeline-cli/bin/cli-decisions.mjs add --summary "<one line>" --scope <area> \
   --option "opt-a:<description>" --option "opt-b:<description>" \
-  --recommended opt-a --reason "<why that option>" --evidence <ledger> \
+  --recommended opt-a --reason "<why that option>" --counter-argument "<case against it>" --evidence <ledger> \
   --timebox PT10H --autonomous-fallback opt-a
 ```
 
@@ -261,7 +261,7 @@ A decision that weakens a control (removes or loosens a hook, gate, required che
 ```bash
 node pipeline-cli/bin/cli-decisions.mjs add --summary "<one line>" --scope governance \
   --option "loosen:<what loosens>" --option "keep:<control stays>" \
-  --recommended keep --reason "<why that option>" --evidence <ledger> \
+  --recommended keep --reason "<why that option>" --counter-argument "<case against it>" --evidence <ledger> \
   --governance-change weakening --weakens loosen \
   --timebox PT10H --autonomous-fallback keep
 ```
