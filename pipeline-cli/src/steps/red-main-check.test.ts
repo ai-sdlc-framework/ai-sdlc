@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { writeRedMain, listParkedRedMain } from '../dispatch/red-main.js';
+import { writeRedMain, listParkedRedMain, runRedMainTick } from '../dispatch/red-main.js';
 import { checkParkedOnMain } from '../hierarchy/red-main-recheck.js';
 import { defaultRunner } from '../runtime/exec.js';
 import {
@@ -155,6 +155,44 @@ describe('re-check of parked tasks', () => {
     git(origin, 'rm', '-q', 'evidence/a.bad');
     const green = commit(origin, 'repair');
     expect(await run()).toEqual([{ command: COMMAND, sha: green, passed: true }]);
+    expect(listParkedRedMain(board)).toHaveLength(1);
+  });
+
+  it('tries a sha once when the run on main gives no result', async () => {
+    const board = path.join(root, 'board');
+    put(repo, '.ai-sdlc/verification.yaml', `verification:\n  format: "${COMMAND}"\n`);
+    writeRedMain(board, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-1',
+      command: COMMAND,
+      items: ['evidence/a.bad'],
+      mainSha: git(origin, 'rev-parse', 'HEAD'),
+      detectedAt: '2026-12-25T00:00:00Z',
+      parkedAt: '2026-12-25T00:00:00Z',
+    });
+    put(origin, 'x.txt', 'x');
+    const sha = commit(origin, 'main moves');
+    let calls = 0;
+    const run = () =>
+      checkParkedOnMain({
+        boardDir: board,
+        repoRoot: repo,
+        runner: defaultRunner,
+        onMain: async () => {
+          calls++;
+          return undefined;
+        },
+      });
+    const checks = await run();
+    expect(checks).toEqual([{ command: COMMAND, sha, passed: false }]);
+    runRedMainTick({
+      boardDir: board,
+      now: () => new Date(),
+      checks,
+      notifyPlanner: () => undefined,
+    });
+    expect(await run()).toEqual([]);
+    expect(calls).toBe(1);
     expect(listParkedRedMain(board)).toHaveLength(1);
   });
 });

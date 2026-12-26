@@ -35,7 +35,7 @@ export interface RedMainRecord {
   command: string;
   /** Failing files or test names of `command` on main. */
   items: string[];
-  /** `origin/main` the failure was last seen at. */
+  /** `origin/main` the command was last run at without passing. */
   mainSha: string;
   detectedAt: string;
   /** Set when the manifest was parked. */

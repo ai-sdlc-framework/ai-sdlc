@@ -1,6 +1,7 @@
 /**
  * The slow part of the red-main rule (AISDLC-1751), run as a detached tick job: for every parked
- * task, run its command again once `origin/main` has moved.
+ * task, run its command again once `origin/main` has moved. Each sha is tried once: a run that
+ * cannot be read counts as not passed, so it is not repeated until main moves again.
  */
 
 import { listParkedRedMain, type RedMainCheck } from '../dispatch/red-main.js';
@@ -37,7 +38,7 @@ export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck
       runner: o.runner,
       boardDir: o.boardDir,
     });
-    if (run) out.push({ command, sha, passed: run.passed });
+    out.push({ command, sha, passed: run?.passed === true });
   }
   return out;
 }

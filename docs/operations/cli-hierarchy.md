@@ -2890,7 +2890,7 @@ The command runs in a throwaway checkout of main after install (and build, for t
 
 **Red on main.** The gate writes `<board>/red-main/<task-id>.json` and stops with cause `waiting-for-main`, using no developer fix round. `cli-dispatch complete` writes a `blocked` verdict with the command, the failing items and main's sha, and moves the manifest to `blocked/` with the reason `waiting for main`. No decision is opened, and the playbook and the PR reconciler leave the task alone.
 
-**The tick.** It sends the planner one line per cause (the command plus its failing items), however many tasks wait on it. While a task waits, the detached job `red-main` re-runs the command each time `origin/main` moves. When it passes, the tick returns the task to the queue once, with a note to rebase and rerun: Step 3 rebases the branch onto `origin/main` before the developer runs. The verdict moves to `red-main/history/`. A rebase that does not apply stops the run with cause `rebase-conflict`.
+**The tick.** It sends the planner one line per cause (the command plus its failing items), however many tasks wait on it. While a task waits, the detached job `red-main` re-runs the command each time `origin/main` moves. Each sha is tried once: a run that cannot be read (failed install or build, timeout, unreadable output) counts as not passed. When it passes, the tick returns the task to the queue once, with a note to rebase and rerun: Step 3 rebases the branch onto `origin/main` before the developer runs. The verdict moves to `red-main/history/`. A rebase that does not apply stops the run with cause `rebase-conflict`.
 
 To stop waiting by hand, delete the task's record and `cli-dispatch unblock --task-id <id>`.
 
