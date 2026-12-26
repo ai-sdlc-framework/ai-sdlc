@@ -130,7 +130,10 @@ When Stage 1 aborts a PR:
 
 A fork PR has one comment, marked `<!-- ai-sdlc:fork-pr-status ... -->` and
 updated in place. It says in one sentence what happens next and who acts, and
-lists review findings (critical and major) or the files a fork may not change.
+lists the findings or the files a fork may not change. The findings are failed
+tests and critical or major review findings, or, without either, the findings of
+a reviewer that did not approve. A sandbox that gave no test result is not a
+finding.
 Text from the PR or a reviewer is inserted as inline code, so no mention or link
 in it becomes active. `pipeline-cli/src/governance/fork-status.ts` holds every
 sentence.
@@ -158,7 +161,10 @@ The gate status `ai-sdlc/untrusted-pr-gate`:
 - `failure` for protected files, findings, or a stage that could not finish.
 
 `ai-sdlc/pr-ready` stays red until the verdict exists (a job result cannot be
-pending); the comment says so.
+pending); the comment says so. After a passing review it stays red until the
+verdict is recorded, so the reconciler does not report a failed check unless
+another check failed. A status comment that cannot be written never fails the
+gate run, which the verdict writer needs to be successful.
 
 An approval, a conflict and a merge start no workflow, so the reconciler's fork
 pass updates the comment. It also reports to the planner, once per PR and state,

@@ -568,6 +568,10 @@ describe('AC#11 — Stage 1 blocks protected-path mutations (zero LLM, zero sand
     }
   });
 
+  it('AISDLC-1759: a failing status comment job never fails the run', () => {
+    assert.equal(wf.jobs['status-comment']['continue-on-error'], true);
+  });
+
   it('AISDLC-1759: the gate is pending while the PR waits for the review', () => {
     const step = allSteps(wf).find(
       ({ step }) => step.name === 'Gate status — waiting for the review',

@@ -170,6 +170,37 @@ describe('the state of an ended run', () => {
     expect(blockingFindings(undefined)).toEqual([]);
   });
 
+  it('tells the contributor about failing tests, unless the sandbox gave no result', () => {
+    const failed = (differentialTest: object) =>
+      stateOfRun({
+        ...run,
+        signResult: 'failure',
+        report: { consensus: { approved: false }, differentialTest, reviewers: {} },
+      });
+    expect(failed({ upstreamSuitePassed: false, newTestsPassed: false })).toEqual({
+      state: 'findings',
+      items: [
+        { message: 'The existing tests fail with this change.' },
+        { message: 'The tests added by this pull request fail.' },
+      ],
+    });
+    expect(
+      failed({ upstreamSuitePassed: false, newTestsPassed: false, sandboxError: true }),
+    ).toEqual({ state: 'blocked-on-us' });
+  });
+
+  it('lists the minor findings of a reviewer that refused when nothing else did', () => {
+    const items = blockingFindings({
+      consensus: { approved: false },
+      differentialTest: { upstreamSuitePassed: true, newTestsPassed: true },
+      reviewers: {
+        code: { approved: false, findings: [{ severity: 'minor', message: 'rename this' }] },
+        test: { approved: true, findings: [{ severity: 'minor', message: 'nit' }] },
+      },
+    });
+    expect(items).toEqual([{ path: undefined, message: 'rename this' }]);
+  });
+
   it.each([
     [{ ...run, classifyResult: 'failure', signResult: 'skipped' }, 'blocked-on-us'],
     [{ ...run, budgetAllowed: 'false', signResult: 'skipped' }, 'limit-reached'],

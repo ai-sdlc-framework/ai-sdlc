@@ -952,6 +952,9 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────────
   status-comment:
     name: 'UCVG: status comment'
+    # A comment that cannot be written never fails the run: verdict-writer.yml
+    # records the verdict only for a run that concluded success.
+    continue-on-error: true
     needs: [classify-and-gate, sandbox-and-review, clean-room-sign]
     if: >
       github.event.pull_request.head.repo.full_name != github.repository &&

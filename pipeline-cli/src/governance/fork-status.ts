@@ -217,23 +217,49 @@ export interface RunOutcome {
 /** Findings that are about our reviewer, not about the contributor's change. */
 const NOT_THE_CONTRIBUTORS = /^reviewer (not available|response parse failure)/i;
 
+/**
+ * What the contributor has to change, from a report that was not approved: failed tests and
+ * critical or major findings; without either, the findings of the reviewers that refused.
+ */
 export function blockingFindings(report: unknown): StatusItem[] {
   const r = report as {
     consensus?: { approved?: boolean };
+    differentialTest?: {
+      upstreamSuitePassed?: boolean;
+      newTestsPassed?: boolean;
+      sandboxError?: boolean;
+    };
     reviewers?: Record<
       string,
-      { findings?: { severity?: string; message?: string; path?: string }[] }
+      {
+        approved?: boolean;
+        findings?: { severity?: string; message?: string; path?: string }[];
+      }
     >;
   };
   if (r?.consensus?.approved !== false) return [];
-  return Object.values(r.reviewers ?? {})
-    .flatMap((v) => v.findings ?? [])
-    .filter(
-      (f) =>
-        (f.severity === 'critical' || f.severity === 'major') &&
-        !NOT_THE_CONTRIBUTORS.test(f.message ?? ''),
-    )
-    .map((f) => ({ path: f.path, message: f.message }));
+  const tests = r.differentialTest;
+  const failed: StatusItem[] = [];
+  // A sandbox error means there is no test result, which is not the contributor's.
+  if (tests && tests.sandboxError !== true) {
+    if (tests.upstreamSuitePassed === false) {
+      failed.push({ message: 'The existing tests fail with this change.' });
+    }
+    if (tests.newTestsPassed === false) {
+      failed.push({ message: 'The tests added by this pull request fail.' });
+    }
+  }
+  const reviewers = Object.values(r.reviewers ?? {});
+  const theirs = (of: typeof reviewers) =>
+    of.flatMap((v) => v.findings ?? []).filter((f) => !NOT_THE_CONTRIBUTORS.test(f.message ?? ''));
+  const serious = theirs(reviewers).filter(
+    (f) => f.severity === 'critical' || f.severity === 'major',
+  );
+  const found =
+    serious.length > 0 || failed.length > 0
+      ? serious
+      : theirs(reviewers.filter((v) => v.approved === false));
+  return [...failed, ...found.map((f) => ({ path: f.path, message: f.message }))];
 }
 
 /** The state the workflow reports once its review jobs have ended. */

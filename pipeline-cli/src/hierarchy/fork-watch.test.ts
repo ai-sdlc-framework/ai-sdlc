@@ -1,11 +1,11 @@
 /** The reconciler's watch over fork PRs (AISDLC-1759). */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SENTENCES, renderStatusComment } from '../governance/fork-status.js';
-import { deriveForkState, watchForkPrs, type ForkFacts } from './fork-watch.js';
+import { VERDICT_CHECK, deriveForkState, watchForkPrs, type ForkFacts } from './fork-watch.js';
 import type { CommandRunner } from './types.js';
 
 const HEAD = 'a'.repeat(40);
@@ -31,6 +31,18 @@ describe('deriveForkState', () => {
     [{ ...open, gate: gate('success'), approval: 'approved' }, null, 'approved'],
     [{ ...open, gate: gate('success'), rollup: 'success' }, null, 'waiting-approval'],
     [{ ...open, rollup: 'failure' }, null, 'checks-failed'],
+    [{ ...open, gate: gate('success'), rollup: 'failure' }, null, 'waiting-approval'],
+    [{ ...open, gate: gate('success'), rollup: 'pending' }, null, 'waiting-approval'],
+    [
+      { ...open, gate: gate('success'), rollup: 'failure', others: 'failed' },
+      null,
+      'checks-failed',
+    ],
+    [
+      { ...open, gate: gate('success'), rollup: 'pending', others: 'running' },
+      null,
+      'checks-running',
+    ],
     [{ ...open, rollup: 'pending' }, null, 'checks-running'],
     [open, null, 'checks-running'],
   ] as const)('%o after %s is %s', (facts, prior, expected) => {
@@ -116,6 +128,33 @@ describe('watchForkPrs', () => {
     expect(comments).toHaveLength(1);
     watch('2026-01-01T03:00:00Z', { forks: [] });
     expect(writes).toBe(3);
+  });
+
+  it('keeps waiting for approval while only the verdict check holds the rollup', () => {
+    const done = (name: string, conclusion: string) => ({ name, status: 'COMPLETED', conclusion });
+    const checks = [
+      done('ai-sdlc/pr-ready', 'FAILURE'),
+      done(VERDICT_CHECK, 'FAILURE'),
+      done('UCVG: status comment', 'FAILURE'),
+      done('Build & Test', 'SUCCESS'),
+    ];
+    view['statusCheckRollup'] = checks;
+    watch('2026-01-01T00:00:00Z');
+    says('waiting-approval');
+    view['statusCheckRollup'] = [...checks, { name: VERDICT_CHECK, status: 'IN_PROGRESS' }];
+    watch('2026-01-01T01:00:00Z');
+    says('waiting-approval');
+    view['statusCheckRollup'] = [...checks, done('Build & Test', 'FAILURE')];
+    watch('2026-01-01T02:00:00Z');
+    says('checks-failed');
+  });
+
+  it('knows the verdict check by the name the gate workflow gives it', () => {
+    const workflow = readFileSync(
+      new URL('../../../.github/workflows/ai-sdlc-gate.yml', import.meta.url),
+      'utf-8',
+    );
+    expect(workflow).toContain(`name: ${VERDICT_CHECK}\n`);
   });
 
   it('reports a merge of this pass and a request for changes', () => {

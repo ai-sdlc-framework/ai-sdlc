@@ -25,6 +25,10 @@ import type { CommandRunner } from './types.js';
 export const FORK_WAIT_LIMIT_MS = 24 * 60 * 60 * 1000;
 const GATE_CONTEXT = 'ai-sdlc/untrusted-pr-gate';
 const ROLLUP_CHECK = 'ai-sdlc/pr-ready';
+/** The job of `ai-sdlc-gate.yml` that is red until the verdict record is consumed. */
+export const VERDICT_CHECK = 'Review verdict (code PRs)';
+/** The fork gate's own jobs; its commit status is what counts. */
+const GATE_JOB_PREFIX = 'UCVG:';
 
 export interface ForkFacts {
   /** `OPEN`, `MERGED` or `CLOSED`. */
@@ -35,6 +39,8 @@ export interface ForkFacts {
   /** The gate's commit status on the head; absent when the gate posted none. */
   gate?: { state: string; description: string };
   rollup: 'pending' | 'success' | 'failure' | 'none';
+  /** The checks behind the rollup, without the verdict check and the fork gate's jobs. */
+  others?: 'failed' | 'running' | 'passed';
 }
 
 /**
@@ -53,6 +59,11 @@ export function deriveForkState(facts: ForkFacts, prior: ForkState | null): Fork
     return facts.gate!.description.startsWith('Not started') ? 'limit-reached' : 'review-running';
   }
   if (facts.approval === 'approved') return 'approved';
+  // After a passing review the rollup stays red, or runs again, until the verdict is consumed.
+  if (gate === 'success' && (facts.rollup === 'failure' || facts.rollup === 'pending')) {
+    if (facts.others === 'failed') return 'checks-failed';
+    return facts.others === 'running' ? 'checks-running' : 'waiting-approval';
+  }
   if (facts.rollup === 'failure') return 'checks-failed';
   if (facts.rollup === 'success') return 'waiting-approval';
   return 'checks-running';
@@ -115,6 +126,22 @@ function rollupOf(view: PrView): ForkFacts['rollup'] {
   return check.conclusion === 'SUCCESS' ? 'success' : 'failure';
 }
 
+function othersOf(view: PrView): NonNullable<ForkFacts['others']> {
+  // The last run of a name counts. Commit statuses have no name and are left out.
+  const latest = new Map((view.statusCheckRollup ?? []).map((c) => [c.name, c]));
+  const checks = [...latest.values()].filter(
+    (c) =>
+      c.name &&
+      c.name !== ROLLUP_CHECK &&
+      c.name !== VERDICT_CHECK &&
+      !c.name.startsWith(GATE_JOB_PREFIX),
+  );
+  if (checks.some((c) => c.conclusion === 'FAILURE' || c.conclusion === 'TIMED_OUT')) {
+    return 'failed';
+  }
+  return checks.some((c) => c.status !== 'COMPLETED') ? 'running' : 'passed';
+}
+
 /** Read what GitHub says about one fork PR; throws when it cannot be read. */
 export function readForkFacts(
   run: CommandRunner,
@@ -136,6 +163,7 @@ export function readForkFacts(
     conflict: view.mergeable === 'CONFLICTING' || view.mergeStateStatus === 'DIRTY',
     approval: 'none',
     rollup: rollupOf(view),
+    others: othersOf(view),
   };
   if (view.state !== 'OPEN') return base;
   const reviews = (
