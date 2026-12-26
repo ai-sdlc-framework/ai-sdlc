@@ -45,7 +45,13 @@ After the breach the three paid reviewers still ran, although consensus can neve
 - **No reviewers after a breach or error.** When the sandbox outcome is not `success`, skip the reviewer matrix and still write the unsigned report with `approved: false`, so Stage 4 refuses it as today.
 - **Say what happened.** The log line, the report and the failure status name the cause: which limit was hit, its value and the elapsed time, or the sandbox error. They never describe an unfinished suite as failed tests. Carry the cause as fixed fields and numbers; never copy sandbox output into a status.
 
-**Stop rule.** The run container's isolation arguments do not change (network, read-only root, tmpfs flags, user, capabilities, seccomp), nor do CPU and memory. If the `pipeline-cli` suite fails inside the container, or needs more than 1800 seconds, stop and report the exact output and the measured time in the verdict notes. Do not skip or exclude tests to make it pass.
+**Stop rule.** The run container's isolation arguments do not change (network, read-only root, tmpfs flags, user, capabilities, seccomp), nor do CPU and memory. If the `pipeline-cli` suite fails inside the container, or needs more than 1800 seconds, stop and report the exact output and the measured time in the verdict notes. Do not skip or exclude tests to make it pass, except as the next paragraph allows.
+
+**Allowed skips (DEC-0687, operator, 2026-12-25).** A `pipeline-cli` test may skip where the temp directory is `noexec`, under these conditions:
+
+- Only a test that is shown to fail in the sandbox may skip. Run the suite in the `noexec` container with the skips off and list the failing test names in the PR body. Remove every other skip, including the `describe`-level skip in `decisions-file-flag.test.ts` where single tests in it pass.
+- The sandbox report gets a field with the number of skipped tests on the base tree and on the head tree. It is information only: the changed code can forge it, so no gate reads it.
+- A check fails when the skip helper reports that the temp directory cannot execute files in ordinary CI (key on `GITHUB_ACTIONS`, and not inside the sandbox).
 
 Out of scope: rerunning PR 3996, the review budget (AISDLC-1757), the contributor's status comment (AISDLC-1759).
 
@@ -58,10 +64,14 @@ Out of scope: rerunning PR 3996, the review budget (AISDLC-1757), the contributo
 - [ ] #5 For a time-limit breach the log, the report and the failure status name the limit and the elapsed time, and none of them says that tests failed (test).
 - [ ] #6 A unit test asserts that the isolation, CPU and memory arguments of the run container are unchanged.
 - [ ] #7 `docs/operations/quality-gate.md` states the new limit, what it covers, and what happens on a breach.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [ ] #8 The PR body lists the tests that fail in the `noexec` container with the skips off, and only those tests carry the skip.
+- [ ] #9 The sandbox report carries the skipped-test counts of the base and the head run, and no gate reads them (test).
+- [ ] #10 A test fails when the skip helper reports false in ordinary CI, and does not fail in the sandbox (test of both cases).
+- [ ] #11 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Authority.** The operator asked on 2026-12-25 for the timeout to be investigated and this task filed.
+- **Decision.** DEC-0687 (`authorize-skips`) allows the sandbox-only skips under three conditions; acceptance criteria 8 to 10 carry them.
 - **Related.** AISDLC-1296 set the package scope and the 1800 ceiling; AISDLC-1757 and AISDLC-1758 (DEC-0659) rely on this gate being able to pass, and AISDLC-1757 edits the same config, workflow and `ucvg.ts`.
 - **Knowledge store.** `cli-context query "untrusted fork pull request sandbox time limit"` returned no entries on 2026-12-25.
