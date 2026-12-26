@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1768
 title: 'feat(pipeline-cli): the control service and desktop app rebuild and restart when main changes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:

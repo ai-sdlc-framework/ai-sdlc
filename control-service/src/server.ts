@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import {
   SERVICE_HEARTBEAT_MS,
@@ -12,6 +13,7 @@ import {
   removeServiceState,
   writeServiceState,
 } from '@ai-sdlc/pipeline-cli/control-registry';
+import { readBuildInfo, updateView } from '@ai-sdlc/pipeline-cli/self-update-state';
 import { HOST_WARNINGS_FILE, hostWarningText } from '@ai-sdlc/pipeline-cli/hierarchy';
 import {
   CONTRACT_VERSION,
@@ -93,6 +95,8 @@ export interface ControlServiceOptions {
   log?: FileLog;
   /** Replaces the interval, the readings or the clock of the resource sampler (tests). */
   sampler?: SamplerOptions;
+  /** Replaces the build record read at start, and the checkout it stands for (tests). */
+  build?: { infoFile: string; checkout: string };
   /** Replaces the disk, launchd and watchdog readings of the host warnings (tests). */
   warnings?: WarningSystem;
 }
@@ -123,6 +127,8 @@ export interface ControlService {
   projects(): ServedProject[];
   /** The resource samples of the last hour, oldest first. */
   samples(): TimedSample[];
+  /** Refuses new write calls and resolves when those in progress are answered. */
+  drain(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -135,6 +141,14 @@ function serviceVersion(): string {
   } catch {
     return '0.0.0';
   }
+}
+
+/** The running build: what it was built from, and the checkout it runs from. */
+function runningBuild(build: ControlServiceOptions['build']) {
+  const packageDir = fileURLToPath(new URL('..', import.meta.url));
+  const checkout = build?.checkout ?? path.dirname(path.resolve(packageDir));
+  const info = readBuildInfo(build?.infoFile ?? path.join(packageDir, 'dist', 'build-info.json'));
+  return { ...info, ...(existsSync(path.join(checkout, '.git')) ? { checkout } : {}) };
 }
 
 function refuse(socket: Duplex, status: number, text: string): void {
@@ -157,6 +171,9 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const researchNotifier = createResearchNotifier(opts.researchNotify);
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   let boundPort = 0;
+  const running = runningBuild(opts.build);
+  const writesInProgress = new Set<Promise<unknown>>();
+  let draining = false;
   let closing = false;
   // The service serves several projects, so a record names one only when it is about one.
   const log = opts.log ?? createFileLog('control-service', { projectRoot: null });
@@ -385,6 +402,10 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       if (!parsed.success) {
         return fail(ws, id, 'invalid-params', parsed.error.issues.map((i) => i.message).join('; '));
       }
+      const isWrite = (writeCallNames as readonly string[]).includes(call);
+      if (draining && isWrite) {
+        return fail(ws, id, 'failed', 'the service is restarting for an update; send it again');
+      }
       sync();
       let result: unknown;
       let projectRoot: string | undefined;
@@ -403,6 +424,8 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
               .open()
               .map((w) => ({ id: w.id, since: w.since, text: hostWarningText(w) })),
           };
+        } else if (call === 'update.status') {
+          result = updateView(path.dirname(tokenFile), running);
         } else if (call === 'projects.add') {
           const before = new Set(served.keys());
           result = addProject(parsed.data as { root: string }, {
@@ -469,7 +492,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         return failCall(ws, id, err, call, projectRoot);
       }
       log.debug('request', { attrs: { call }, projectRoot });
-      Promise.resolve(result).then(
+      const answered = Promise.resolve(result).then(
         (value) => {
           if (!calls[call].response.safeParse(value).success) {
             return fail(ws, id, 'failed', `the result of ${call} does not match the contract`);
@@ -482,6 +505,10 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
         },
         (err: unknown) => failCall(ws, id, err, call, projectRoot),
       );
+      if (isWrite) {
+        writesInProgress.add(answered);
+        void answered.finally(() => writesInProgress.delete(answered));
+      }
     });
   });
 
@@ -511,6 +538,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     serviceVersion: version,
     contractVersion: CONTRACT_VERSION,
     startedAt,
+    ...running,
   };
   writeServiceState(stateFile, { ...state, lastSeenAt: startedAt });
   // The sign of life: a frozen process stops refreshing it. The writes are synchronous, so none is
@@ -566,6 +594,14 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
       return listed();
     },
     samples: () => sampler.samples(),
+    drain: async () => {
+      draining = true;
+      await Promise.allSettled([...writesInProgress]);
+      // The replies are sent before the sockets are ended; a client that reads nothing is left.
+      for (let i = 0; i < 100 && [...wss.clients].some((ws) => ws.bufferedAmount > 0); i += 1) {
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    },
     close: async () => {
       closing = true;
       clearInterval(heartbeat);

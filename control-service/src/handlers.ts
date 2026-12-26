@@ -9,7 +9,12 @@ import { writeHandlers, type WriteContext } from './writes.js';
  */
 export type ProjectCallName = Exclude<
   CallName,
-  'projects.list' | 'projects.add' | 'resources.read' | 'resources.warnings' | TerminalCallName
+  | 'projects.list'
+  | 'projects.add'
+  | 'resources.read'
+  | 'resources.warnings'
+  | 'update.status'
+  | TerminalCallName
 >;
 import {
   readBoardCounts,

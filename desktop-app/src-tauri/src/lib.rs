@@ -1,6 +1,7 @@
 //! The desktop shell's Rust core (RFC-0066 section 3). Its only job beyond hosting the web view is
-//! to read the control service's token file and hand the token to the web client. It runs no
-//! commands, opens no other file and exposes no other command. It has two plugins: the dialog, for
+//! to read the control service's token file and hand the token to the web client, and to start the
+//! app again when the web client asks. It runs no program of its own choosing, opens no other file
+//! and exposes no other command. It has two plugins: the dialog, for
 //! the folder picker of "Add project" (`dialog:allow-open`), and the log, which writes the app's
 //! log file (`log:allow-log`, see [`logging`]).
 
@@ -48,6 +49,13 @@ fn read_token() -> Result<String, String> {
     let path = token_path(std::env::var("XDG_CONFIG_HOME").ok(), std::env::var("HOME").ok())
         .ok_or_else(|| "the home directory is unknown".to_string())?;
     read_token_redacted(&path)
+}
+
+/// Starts the app again, so that a newer build on disk is the one running (AISDLC-1768). It takes
+/// nothing from the web view.
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    app.restart();
 }
 
 /// The View menu items, as (id, label, accelerator, zoom step sent to the page).
@@ -115,7 +123,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![read_token])
+        .invoke_handler(tauri::generate_handler![read_token, restart_app])
         .run(tauri::generate_context!());
     if let Err(error) = result {
         let message = format!("error while running the desktop app: {error}");

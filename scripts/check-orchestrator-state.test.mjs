@@ -129,6 +129,30 @@ describe('check-orchestrator-state.sh', () => {
     assert.ok(!existsSync(join(env.local, '.ai-sdlc/_decisions')));
   });
 
+  it('[AISDLC-1768] asks for a rebuild after a sync, without waiting for it', () => {
+    const from = sh(`git -C "${env.local}" rev-parse HEAD`);
+    const sibling = join(env.root, 'sibling');
+    sh(`git clone -q "${env.remote}" "${sibling}"`);
+    sh(`git -C "${sibling}" config user.email s@s.s && git -C "${sibling}" config user.name s`);
+    sh(`git -C "${sibling}" config commit.gpgsign false`);
+    writeFileSync(join(sibling, 'sibling.txt'), 'sibling\n');
+    sh(`git -C "${sibling}" add sibling.txt && git -C "${sibling}" commit -q -m sibling`);
+    sh(`git -C "${sibling}" push -q origin main`);
+    mkdirSync(join(env.local, 'pipeline-cli/bin'), { recursive: true });
+    mkdirSync(join(env.local, 'control-service/dist'), { recursive: true });
+    writeFileSync(
+      join(env.local, 'pipeline-cli/bin/cli-self-update.mjs'),
+      "console.log(process.argv.slice(2).join(' '));\n",
+    );
+
+    const r = runScript(env.local);
+    assert.equal(r.status, 0, `stderr: ${r.stderr}`);
+    const to = sh(`git -C "${env.local}" rev-parse HEAD`);
+    assert.ok(r.stdout.includes(`--from ${from} --to ${to}`), r.stdout);
+    // Nothing to sync, so nothing is asked.
+    assert.ok(!runScript(env.local).stdout.includes('request --root'));
+  });
+
   it('updates refs/heads/main when origin/main has moved', () => {
     // Simulate sibling commit on the remote by cloning, committing, pushing
     const sibling = join(env.root, 'sibling');

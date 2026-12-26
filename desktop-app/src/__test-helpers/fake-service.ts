@@ -36,6 +36,13 @@ export class FakeService {
   up = true;
   token = 'token-1';
   contractVersion = '1.0.0';
+  /** The reply of `update.status`. */
+  update: unknown = {
+    behind: false,
+    autoUpdate: true,
+    build: { status: 'none' },
+    newerBuildWaiting: false,
+  };
   projects: FakeProject[] = [];
   readonly sockets: FakeSocket[] = [];
   readonly requests: { call: string; project?: string }[] = [];
@@ -125,6 +132,8 @@ export class FakeService {
         return result(p?.loadout ?? { ok: false, reason: 'no loadout in this fake' });
       case 'config.files':
         return result(p?.config);
+      case 'update.status':
+        return result(this.update);
       case 'resources.warnings':
         return result({ warnings: [] });
       case 'meta':

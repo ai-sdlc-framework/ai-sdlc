@@ -314,11 +314,25 @@ echo "[orchestrator-state] resetting parent working tree: $HEAD_SHA -> $ORIGIN_M
 git reset --hard "$ORIGIN_MAIN" >/dev/null
 echo "[orchestrator-state] parent now at $(git rev-parse --short HEAD)"
 
+# AISDLC-1768: rebuild the control service, the desktop app and what they use. The request returns
+# at once; the build runs in the background. Only a checkout of this repository has these files.
+SELF_UPDATE_OUT=""
+if [ -f pipeline-cli/bin/cli-self-update.mjs ] && [ -d control-service/dist ]; then
+  SELF_UPDATE_OUT=$(node pipeline-cli/bin/cli-self-update.mjs request \
+    --root "$PARENT_ROOT" --from "$HEAD_SHA" --to "$ORIGIN_MAIN" 2>/dev/null) \
+    || SELF_UPDATE_OUT="self-update: request failed"
+  echo "[orchestrator-state] ${SELF_UPDATE_OUT}"
+fi
+
 # AISDLC-708: built output is untracked, so a reset leaves it stale. Warn (no
 # auto-build) when a package's sources changed and its dist exists.
 for pkg_spec in "pipeline-cli:@ai-sdlc/pipeline-cli" "orchestrator:@ai-sdlc/orchestrator"; do
   pkg_dir="${pkg_spec%%:*}"
   pkg_name="${pkg_spec#*:}"
+  # The background build replaces pipeline-cli itself.
+  if [ "$pkg_dir" = "pipeline-cli" ] && [[ "$SELF_UPDATE_OUT" == *": started" || "$SELF_UPDATE_OUT" == *": queued" ]]; then
+    continue
+  fi
   if [ -d "${pkg_dir}/dist" ] && [ -n "$(git diff --name-only "$HEAD_SHA" "$ORIGIN_MAIN" -- "${pkg_dir}/src" 2>/dev/null | head -1)" ]; then
     echo "[orchestrator-state] WARN: ${pkg_dir}/dist is stale (sources changed in this sync). Rebuild: pnpm --filter ${pkg_name} build"
   fi

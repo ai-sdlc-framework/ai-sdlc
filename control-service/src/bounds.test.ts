@@ -443,6 +443,10 @@ const cases: { [N in ReadCallName]: Case<N> } = {
     // One warning per condition at most.
     within: (r) => expect(r.warnings.length).toBeLessThanOrEqual(5),
   },
+  'update.status': {
+    request: {},
+    within: (r) => expect(r.build.error?.length ?? 0).toBeLessThanOrEqual(8192),
+  },
   'resources.limits': {
     request: {},
     within: (r) => expect(r.rows.length).toBeLessThan(50),

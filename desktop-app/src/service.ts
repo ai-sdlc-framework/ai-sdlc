@@ -42,9 +42,13 @@ export type Status =
   | { kind: 'unsupported'; message: string }
   | { kind: 'reconnecting'; message: string };
 
+export type UpdateStatus = CallResponse<'update.status'>;
+
 export interface Snapshot {
   status: Status;
   projects: ProjectRow[];
+  /** The running version and the automatic rebuild; absent from a service that does not say. */
+  update?: UpdateStatus;
 }
 
 export interface ServiceDeps {
@@ -53,9 +57,12 @@ export interface ServiceDeps {
   url?: string;
   /** Waits before the next connection attempt. */
   sleep?: (ms: number) => Promise<void>;
+  /** How often the running version is read again. */
+  updatePollMs?: number;
 }
 
 const RETRY_MS = 2000;
+export const UPDATE_POLL_MS = 30_000;
 const PAGE_LIMIT = 200;
 const MAX_PAGES = 50;
 
@@ -206,6 +213,16 @@ export function createServiceStore(deps: ServiceDeps) {
     work.catch(() => undefined);
   }
 
+  function readUpdate(c: ControlClient): void {
+    c.call('update.status', {}).then(
+      (update) => {
+        if (c === client) set({ update });
+      },
+      // An older service has no such call; the next read tries again.
+      () => undefined,
+    );
+  }
+
   /** One connection: resolves when it ends. */
   async function session(): Promise<void> {
     let token: string;
@@ -232,6 +249,7 @@ export function createServiceStore(deps: ServiceDeps) {
       },
     });
     client = c;
+    let poll: ReturnType<typeof setInterval> | undefined;
     try {
       const meta = await c.connect();
       set({
@@ -241,6 +259,8 @@ export function createServiceStore(deps: ServiceDeps) {
           contractVersion: meta.contractVersion,
         },
       });
+      readUpdate(c);
+      poll = setInterval(() => readUpdate(c), deps.updatePollMs ?? UPDATE_POLL_MS);
       await loadProjects(c);
     } catch (e) {
       if (e instanceof UnsupportedContractError) {
@@ -252,6 +272,7 @@ export function createServiceStore(deps: ServiceDeps) {
       transport.close();
     }
     await closed;
+    clearInterval(poll);
     if (client === c) client = null;
     if (!stopped) {
       set({

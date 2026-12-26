@@ -83,6 +83,11 @@ export interface ServiceState {
   serviceVersion: string;
   contractVersion: string;
   startedAt: string;
+  /** The commit and time of the running build, when the build recorded them. */
+  commit?: string;
+  builtAt?: string;
+  /** The checkout the service runs from, when it runs from one. */
+  checkout?: string;
   /** Last sign of life; absent from a service that predates it, which is judged on the pid alone. */
   lastSeenAt?: string;
 }
