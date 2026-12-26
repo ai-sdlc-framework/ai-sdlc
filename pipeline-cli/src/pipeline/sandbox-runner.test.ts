@@ -20,7 +20,7 @@ import { mkdirSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
-import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import { execFileSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
 
 import {
   resolveEffectiveDriver,
@@ -4096,5 +4096,51 @@ describe('buildDifferentialTestScript — the base tree is a git repository (AIS
     const commit = script.indexOf('commit -q --no-verify --allow-empty -m base');
     expect(commit).toBeGreaterThan(script.indexOf('git init -q -b main .'));
     expect(commit).toBeLessThan(script.indexOf('UPSTREAM_OUTPUT=$('));
+  });
+});
+
+describe('skipped-test counts (AISDLC-1760)', () => {
+  const script = buildDifferentialTestScript('a'.repeat(40));
+  const fn = /^count_skipped\(\) \{\n[\s\S]*?\n\}$/m.exec(script)![0];
+  const count = (output: string) =>
+    execFileSync('sh', ['-c', `set -e\n${fn}\ncount_skipped "$1"`, 'sh', output])
+      .toString()
+      .trim();
+
+  it('sums the vitest "Tests" lines, coloured or prefixed, and ignores the rest', () => {
+    expect(
+      count(
+        [
+          ' Test Files  1 passed | 4 skipped (5)',
+          '      Tests  \u001b[32m10 passed\u001b[39m | \u001b[33m3 skipped\u001b[39m (13)',
+          'pipeline-cli test:       Tests  1 failed | 2 skipped (3)',
+          '      Tests  7 passed (7)',
+        ].join('\n'),
+      ),
+    ).toBe('5');
+    expect(count('no summary here')).toBe('0');
+  });
+
+  it('reads the counts from the result line, and omits absent or invalid ones', () => {
+    const parse = (extra: Record<string, unknown>) =>
+      parseDifferentialTestOutput(
+        `${DIFFERENTIAL_RESULT_SENTINEL}\n` +
+          JSON.stringify({
+            upstreamPassed: true,
+            upstreamOutput: '',
+            headPassed: true,
+            headOutput: '',
+            coveragePct: 80,
+            ...extra,
+          }),
+      );
+    expect(parse({ upstreamSkipped: 4, headSkipped: 5 })).toMatchObject({
+      upstreamSkippedTests: 4,
+      newSkippedTests: 5,
+    });
+    const invalid = parse({ upstreamSkipped: -1 });
+    expect(invalid.upstreamSuitePassed).toBe(true);
+    expect(invalid).not.toHaveProperty('upstreamSkippedTests');
+    expect(invalid).not.toHaveProperty('newSkippedTests');
   });
 });

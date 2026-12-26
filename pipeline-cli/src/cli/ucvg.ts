@@ -852,6 +852,8 @@ function extractDifferentialTestResult(sandboxResult: unknown): DifferentialTest
       newTestsOutput: typeof dt['newTestsOutput'] === 'string' ? dt['newTestsOutput'] : '',
       newCodeCoveragePct:
         typeof dt['newCodeCoveragePct'] === 'number' ? dt['newCodeCoveragePct'] : 0,
+      upstreamSkippedTests: dt['upstreamSkippedTests'] as number | undefined,
+      newSkippedTests: dt['newSkippedTests'] as number | undefined,
     };
   }
   return FAILURE_RESULT;
@@ -866,6 +868,8 @@ function buildUnsignedReport(
     newTestsPassed: boolean;
     newCodeCoveragePct: number;
     sandboxError?: boolean;
+    upstreamSkippedTests?: number;
+    newSkippedTests?: number;
   },
   reviewers?: {
     code: ReviewerVerdict;
@@ -912,6 +916,16 @@ function buildUnsignedReport(
       newCodeCoveragePct: differentialTest.newCodeCoveragePct,
       ...(differentialTest.sandboxError ? { sandboxError: true } : {}),
     },
+    // Outside differentialTest: information for a human, read by no gate (AISDLC-1760).
+    ...(differentialTest.upstreamSkippedTests !== undefined &&
+    differentialTest.newSkippedTests !== undefined
+      ? {
+          skippedTests: {
+            base: differentialTest.upstreamSkippedTests,
+            head: differentialTest.newSkippedTests,
+          },
+        }
+      : {}),
     reviewers: reviewerVerdicts,
     consensus: consensusResult,
   };

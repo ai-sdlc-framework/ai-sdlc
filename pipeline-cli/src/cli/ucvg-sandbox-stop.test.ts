@@ -130,3 +130,48 @@ describe('sandbox stop (AISDLC-1760)', () => {
     expect(signed.success ? '' : signed.error).toContain('Sandbox error');
   });
 });
+
+describe('skipped-test counts (AISDLC-1760)', () => {
+  const withCounts = (base: number, head: number) =>
+    new MockSandboxDriver('docker', {
+      outcome: 'success',
+      durationMs: 1,
+      differentialTest: {
+        upstreamSuitePassed: true,
+        upstreamSuiteOutput: '',
+        newTestsPassed: true,
+        newTestsOutput: '',
+        newCodeCoveragePct: 85,
+        upstreamSkippedTests: base,
+        newSkippedTests: head,
+      },
+    });
+  const approving = '{"approved":true,"findings":[],"promptInjectionDetected":false}';
+
+  it('are carried in the report and no gate reads them', async () => {
+    complete.mockResolvedValue({ text: approving, usage: { inputTokens: 1, outputTokens: 1 } });
+    const outcomes: unknown[] = [];
+    for (const [base, head] of [
+      [0, 0],
+      [3, 9999],
+    ]) {
+      driver.current = withCounts(base!, head!);
+      const report = (await runStage2()) as unknown as {
+        skippedTests: unknown;
+        differentialTest: Record<string, unknown>;
+        consensus: unknown;
+      };
+      expect(report.skippedTests).toEqual({ base, head });
+      expect(Object.keys(report.differentialTest)).toHaveLength(3);
+      const signed = runStage4();
+      outcomes.push({
+        consensus: report.consensus,
+        signed: signed.success ? 'ok' : `${signed.phase}: ${signed.error}`,
+      });
+    }
+    expect(outcomes[1]).toEqual(outcomes[0]);
+    for (const call of complete.mock.calls) {
+      expect(JSON.stringify(call)).not.toContain('9999');
+    }
+  });
+});

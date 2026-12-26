@@ -570,6 +570,12 @@ export interface DifferentialTestResult {
    * test result. Fail-closed: consensus treats it as a rejection (AISDLC-1267).
    */
   sandboxError?: boolean;
+  /**
+   * Skipped tests of the base and head run (AISDLC-1760). Information only:
+   * the changed code can print any number, so no gate may read these.
+   */
+  upstreamSkippedTests?: number;
+  newSkippedTests?: number;
 }
 
 /**
@@ -1607,6 +1613,9 @@ export interface DifferentialTestRawResult {
   headPassed: boolean;
   headOutput: string;
   coveragePct: number;
+  /** Skipped-test counts; information only, so their absence is no failure. */
+  upstreamSkipped?: number;
+  headSkipped?: number;
 }
 
 /**
@@ -1706,7 +1715,13 @@ export function parseDifferentialTestOutput(stdout: string): DifferentialTestRes
     newTestsPassed: r['headPassed'] as boolean,
     newTestsOutput: (r['headOutput'] as string).slice(-SANDBOX_OUTPUT_TAIL_BYTES),
     newCodeCoveragePct: clampedCoverage,
+    ...(isCount(r['upstreamSkipped']) ? { upstreamSkippedTests: r['upstreamSkipped'] } : {}),
+    ...(isCount(r['headSkipped']) ? { newSkippedTests: r['headSkipped'] } : {}),
   };
+}
+
+function isCount(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
 }
 
 /**
@@ -1951,6 +1966,14 @@ if [ "$UPSTREAM_EXIT" -eq 0 ]; then
   UPSTREAM_PASSED=true
 fi
 
+# Skipped tests of a run, summed over the vitest "Tests" summary lines of the
+# full output (AISDLC-1760). Reported for information; nothing decides on it.
+count_skipped() {
+  printf '%s\\n' "$1" | sed "s/$(printf '\\033')\\[[0-9;]*m//g" |
+    grep -E '(^|: ) *Tests +[0-9]' | grep -oE '[0-9]+ skipped' | awk '{n+=$1} END {print n+0}'
+}
+UPSTREAM_SKIPPED=$(count_skipped "$UPSTREAM_OUTPUT")
+
 # ── 4. Apply the PR diff as DATA (never execute fork-provided workflow logic) ────
 # The diff is provided via the SANDBOX_PR_DIFF_B64 environment variable
 # (base64-encoded to avoid shell metacharacter injection).
@@ -2002,6 +2025,8 @@ if [ "$HEAD_EXIT" -eq 0 ]; then
   HEAD_PASSED=true
 fi
 
+HEAD_SKIPPED=$(count_skipped "$HEAD_OUTPUT")
+
 # Extract coverage percentage from the output.
 # Accepts integer or decimal percent (e.g. "82%" or "82.35%") from common
 # coverage reporter formats like "Lines: 82.35%" or "All files | 82.35".
@@ -2019,8 +2044,9 @@ safe_upstream=$(printf '%s' "$UPSTREAM_OUTPUT" | tail -c ${SANDBOX_OUTPUT_TAIL_B
 safe_head=$(printf '%s' "$HEAD_OUTPUT" | tail -c ${SANDBOX_OUTPUT_TAIL_BYTES} | tr -d '\\000-\\011\\013-\\037' | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g' | awk 'BEGIN{ORS="\\\\n"}{print}')
 
 echo "${DIFFERENTIAL_RESULT_SENTINEL}"
-printf '{"upstreamPassed":%s,"upstreamOutput":"%s","headPassed":%s,"headOutput":"%s","coveragePct":%s}\\n' \\
-  "$UPSTREAM_PASSED" "$safe_upstream" "$HEAD_PASSED" "$safe_head" "$COVERAGE_PCT"
+printf '{"upstreamPassed":%s,"upstreamOutput":"%s","headPassed":%s,"headOutput":"%s","coveragePct":%s,"upstreamSkipped":%s,"headSkipped":%s}\\n' \\
+  "$UPSTREAM_PASSED" "$safe_upstream" "$HEAD_PASSED" "$safe_head" "$COVERAGE_PCT" \\
+  "$UPSTREAM_SKIPPED" "$HEAD_SKIPPED"
 `;
 }
 
@@ -2813,6 +2839,10 @@ async function runSelectedSuites(
       .join('\n')
       .slice(-SANDBOX_OUTPUT_TAIL_BYTES);
 
+  // Informational sum; a suite that reports no count adds nothing.
+  const skipped = (key: 'upstreamSkippedTests' | 'newSkippedTests') =>
+    results.reduce((n, x) => n + (x.dt[key] ?? 0), 0);
+
   return {
     outcome: 'success',
     durationMs: results.reduce((n, x) => n + x.durationMs, 0),
@@ -2822,6 +2852,8 @@ async function runSelectedSuites(
       newTestsPassed: headFailed.length === 0,
       newTestsOutput: describeRun(headFailed, 'newTestsOutput'),
       newCodeCoveragePct: Math.min(...results.map((x) => x.dt.newCodeCoveragePct)),
+      upstreamSkippedTests: skipped('upstreamSkippedTests'),
+      newSkippedTests: skipped('newSkippedTests'),
     },
   };
 }
