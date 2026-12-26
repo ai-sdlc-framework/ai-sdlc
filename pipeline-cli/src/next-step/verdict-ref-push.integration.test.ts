@@ -9,6 +9,7 @@ import { checkVerdict } from '../attestation/verdict-check.js';
 import { defaultRunner } from '../runtime/exec.js';
 import type { VerdictRecordDraft } from '../attestation/verdict-record.js';
 import { buildVerdictRefspec } from './verdict-ref-push.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -90,22 +91,25 @@ describe('verdict ref against a local bare remote (AISDLC-1193)', () => {
     expect(JSON.parse(record).subject.pullRequest).toBe(2413);
   });
 
-  it('when the pre-push hook adds a commit, the ref names the final pushed sha', async () => {
-    const hook = join(wt, '.git', 'hooks', 'pre-push');
-    writeFileSync(
-      hook,
-      '#!/bin/sh\nif [ ! -f .signed ]; then touch .signed; git add -f .signed; git commit -q -m sign; exit 1; fi\nexit 0\n',
-    );
-    chmodSync(hook, 0o755);
-    const before = git(wt, 'rev-parse', 'HEAD');
-    await pushLoop();
-    const head = git(wt, 'rev-parse', 'HEAD');
-    expect(head).not.toBe(before);
-    const refs = git(root, '--git-dir', bare, 'for-each-ref', 'refs/ai-sdlc/verdicts/');
-    expect(refs).toContain(`refs/ai-sdlc/verdicts/${head}`);
-    expect(refs).not.toContain(before);
-    expect(git(root, '--git-dir', bare, 'rev-parse', 'feat')).toBe(head);
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'when the pre-push hook adds a commit, the ref names the final pushed sha',
+    async () => {
+      const hook = join(wt, '.git', 'hooks', 'pre-push');
+      writeFileSync(
+        hook,
+        '#!/bin/sh\nif [ ! -f .signed ]; then touch .signed; git add -f .signed; git commit -q -m sign; exit 1; fi\nexit 0\n',
+      );
+      chmodSync(hook, 0o755);
+      const before = git(wt, 'rev-parse', 'HEAD');
+      await pushLoop();
+      const head = git(wt, 'rev-parse', 'HEAD');
+      expect(head).not.toBe(before);
+      const refs = git(root, '--git-dir', bare, 'for-each-ref', 'refs/ai-sdlc/verdicts/');
+      expect(refs).toContain(`refs/ai-sdlc/verdicts/${head}`);
+      expect(refs).not.toContain(before);
+      expect(git(root, '--git-dir', bare, 'rev-parse', 'feat')).toBe(head);
+    },
+  );
 
   it('replaces a short record with one holding the earlier and new reviewers (AISDLC-1674)', async () => {
     const draftFor = (names: string[]): VerdictRecordDraft => ({

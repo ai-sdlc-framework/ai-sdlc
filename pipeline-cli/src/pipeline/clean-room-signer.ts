@@ -213,6 +213,16 @@ export function runCleanRoomSigner(opts: CleanRoomSignerOptions): CleanRoomSigne
   //   (a) consensus.approved !== true — overall gate not met
   //   (b) any reviewers.*.approved === false — at least one reviewer rejected
   //   (c) any reviewers.*.promptInjectionDetected === true — injection detected
+  // AISDLC-1760: a stopped sandbox is refused with its own reason, so the refusal
+  // does not read as a test result.
+  if (report.sandboxStop) {
+    return {
+      success: false,
+      phase: 'consensus-rejected',
+      error: `[clean-room-signer] Signing refused: ${report.sandboxStop.message}`,
+    };
+  }
+
   if (report.consensus.approved !== true) {
     return {
       success: false,

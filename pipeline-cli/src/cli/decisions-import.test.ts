@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildDecisionsCli } from './decisions.js';
 import { FileRefusal, fileDecisionBatch, type FileDeps } from './file.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const T = 60_000;
 const EVENTS = '.ai-sdlc/_decisions/events';
@@ -216,7 +217,7 @@ describe('decisions CLI import (AISDLC-1491)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-5: --file --pr files the whole batch as one branch and one PR',
     async () => {
       const origin = join(root, 'origin.git');

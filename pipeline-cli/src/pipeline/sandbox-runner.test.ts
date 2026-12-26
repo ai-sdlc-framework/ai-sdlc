@@ -20,7 +20,7 @@ import { mkdirSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EventEmitter } from 'node:events';
-import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import { execFileSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
 
 import {
   resolveEffectiveDriver,
@@ -1227,6 +1227,48 @@ describe('buildDockerRunArgs — hardened isolation flags (AISDLC-508 AC-1)', ()
     const dir = mkdtempSync(join(tmpdir(), 'sandbox-args-test-'));
     return join(dir, 'container.cid');
   }
+
+  it('keeps the isolation, CPU and memory arguments of the run container (AISDLC-1760)', () => {
+    const args = buildDockerRunArgs({
+      resourceLimits: loadSandboxConfig(join(import.meta.dirname, '../../..')).differentialTest
+        .resourceLimits,
+      seccompProfileJson: '/s.json',
+      cidFilePath: '/c.cid',
+      image: 'img',
+      command: ['cmd'],
+    });
+    expect(args).toEqual([
+      'run',
+      '--rm',
+      '--cidfile',
+      '/c.cid',
+      '--network=none',
+      '--cap-drop=ALL',
+      '--read-only',
+      '--tmpfs',
+      '/tmp:rw,noexec,nosuid,size=256m',
+      '--tmpfs',
+      '/sandbox/workspace:rw,noexec,nosuid',
+      '--pids-limit',
+      '512',
+      '--memory',
+      '4096m',
+      '--cpus',
+      '2',
+      '--user',
+      '65534:65534',
+      '--security-opt',
+      'seccomp=/s.json',
+      '--security-opt',
+      'no-new-privileges',
+      '-e',
+      'SANDBOX_PR_DIFF_B64',
+      '-e',
+      'SANDBOX_FIXTURE_B64',
+      'img',
+      'cmd',
+    ]);
+  });
 
   it('includes --cidfile with the provided cidFilePath', () => {
     const cidFilePath = makeCidFilePath();
@@ -4045,5 +4087,60 @@ describe('tailLines and output tail (AISDLC-1312)', () => {
     expect(r.upstreamSuiteOutput).toHaveLength(SANDBOX_OUTPUT_TAIL_BYTES);
     expect(r.upstreamSuiteOutput.endsWith('FAILURE-AT-END')).toBe(true);
     expect(r.newTestsOutput.endsWith('FAILURE-AT-END')).toBe(true);
+  });
+});
+
+describe('buildDifferentialTestScript — the base tree is a git repository (AISDLC-1760)', () => {
+  it('commits the staged base tree before the base suite runs', () => {
+    const script = buildDifferentialTestScript('a'.repeat(40));
+    const commit = script.indexOf('commit -q --no-verify --allow-empty -m base');
+    expect(commit).toBeGreaterThan(script.indexOf('git init -q -b main .'));
+    expect(commit).toBeLessThan(script.indexOf('UPSTREAM_OUTPUT=$('));
+  });
+});
+
+describe('skipped-test counts (AISDLC-1760)', () => {
+  const script = buildDifferentialTestScript('a'.repeat(40));
+  const fn = /^count_skipped\(\) \{\n[\s\S]*?\n\}$/m.exec(script)![0];
+  const count = (output: string) =>
+    execFileSync('sh', ['-c', `set -e\n${fn}\ncount_skipped "$1"`, 'sh', output])
+      .toString()
+      .trim();
+
+  it('sums the vitest "Tests" lines, coloured or prefixed, and ignores the rest', () => {
+    expect(
+      count(
+        [
+          ' Test Files  1 passed | 4 skipped (5)',
+          '      Tests  \u001b[32m10 passed\u001b[39m | \u001b[33m3 skipped\u001b[39m (13)',
+          'pipeline-cli test:       Tests  1 failed | 2 skipped (3)',
+          '      Tests  7 passed (7)',
+        ].join('\n'),
+      ),
+    ).toBe('5');
+    expect(count('no summary here')).toBe('0');
+  });
+
+  it('reads the counts from the result line, and omits absent or invalid ones', () => {
+    const parse = (extra: Record<string, unknown>) =>
+      parseDifferentialTestOutput(
+        `${DIFFERENTIAL_RESULT_SENTINEL}\n` +
+          JSON.stringify({
+            upstreamPassed: true,
+            upstreamOutput: '',
+            headPassed: true,
+            headOutput: '',
+            coveragePct: 80,
+            ...extra,
+          }),
+      );
+    expect(parse({ upstreamSkipped: 4, headSkipped: 5 })).toMatchObject({
+      upstreamSkippedTests: 4,
+      newSkippedTests: 5,
+    });
+    const invalid = parse({ upstreamSkipped: -1 });
+    expect(invalid.upstreamSuitePassed).toBe(true);
+    expect(invalid).not.toHaveProperty('upstreamSkippedTests');
+    expect(invalid).not.toHaveProperty('newSkippedTests');
   });
 });

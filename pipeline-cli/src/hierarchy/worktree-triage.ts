@@ -289,9 +289,9 @@ async function archive(
     mkdirSync(join(dest, '..'), { recursive: true });
     writeFileSync(`${dest}.files.txt`, entries.map((e) => e.path).join('\n') + '\n');
     writeFileSync(list, files.map((f) => `${f}\0`).join(''));
-    const r = await runner('tar', ['-czf', dest, '-C', wt, '--null', '-T', list], {
-      allowFailure: true,
-    });
+    // tar writes to stdout and the shell opens the archive (AISDLC-1760, see backupBoard).
+    const script = 'tar -czf - -C "$1" --null -T "$2" > "$3"';
+    const r = await runner('sh', ['-c', script, 'sh', wt, list, dest], { allowFailure: true });
     rmSync(list, { force: true });
     return r.code === 0 && existsSync(dest);
   } catch {

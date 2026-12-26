@@ -1483,3 +1483,34 @@ describe('AISDLC-1486 — untrusted-pr-gate path lists are pinned', () => {
     ]);
   });
 });
+
+describe('AISDLC-1760 — the sandbox job outlives the sandbox time limit', () => {
+  it('sandbox-and-review times out at least 10 minutes above wallClockSeconds', () => {
+    const config = loadYaml(resolve(WORKFLOWS_DIR, '../../.ai-sdlc/untrusted-pr-gate.yaml'));
+    const seconds = config.differentialTest.resourceLimits.wallClockSeconds;
+    const minutes = loadYaml(WORKFLOW_PATH).jobs['sandbox-and-review']['timeout-minutes'];
+    assert.ok(seconds > 0 && seconds <= 1800, `wallClockSeconds is ${seconds}`);
+    assert.ok(minutes * 60 >= seconds + 600, `${minutes} min is too short for ${seconds} s`);
+  });
+
+  it('both failure statuses carry the sandbox stop reason', () => {
+    const jobs = loadYaml(WORKFLOW_PATH).jobs;
+    const script = (job, name) => jobs[job].steps.find((s) => s.name?.startsWith(name)).with.script;
+    assert.match(script('clean-room-sign', 'Post gate failure status'), /sandboxStop\?\.message/);
+    assert.equal(
+      jobs['clean-room-sign'].outputs.sandbox_stop,
+      '${{ steps.failure-status.outputs.sandbox_stop }}',
+    );
+    assert.match(
+      script('gate-failure-watchdog', 'Post failure status'),
+      /process\.env\.SANDBOX_STOP/,
+    );
+  });
+
+  it('the status comment job reads the report that carries the sandbox stop reason', () => {
+    const run = loadYaml(WORKFLOW_PATH).jobs['status-comment'].steps.find(
+      (s) => s.name === 'Write the status comment',
+    ).run;
+    assert.match(run, /status-comment[\s\S]*--from-run --report-path "ucvg-report\//);
+  });
+});

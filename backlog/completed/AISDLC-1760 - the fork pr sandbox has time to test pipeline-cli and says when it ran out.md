@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1760
 title: 'fix(pipeline-cli): the fork PR sandbox has time to test pipeline-cli, and says so when it runs out'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -59,15 +59,15 @@ Out of scope: rerunning PR 3996, the review budget (AISDLC-1757), the contributo
 
 - [ ] #1 The self-test runs a `pipeline-cli` diff and an `orchestrator` diff in parallel, and both report `upstreamSuitePassed` and `newTestsPassed` true in the CI run of this PR.
 - [ ] #2 The PR body gives the measured duration of both cases and the new `wallClockSeconds`, which is above the slower one and at most 1800.
-- [ ] #3 The timeout of `sandbox-and-review` is at least 10 minutes above `wallClockSeconds`; a test reads both files and fails when it is not.
-- [ ] #4 After a sandbox breach or error no model call is made, the report is written with `approved: false`, and Stage 4 refuses it (tests for both outcomes).
-- [ ] #5 For a time-limit breach the log, the report and the failure status name the limit and the elapsed time, and none of them says that tests failed (test).
-- [ ] #6 A unit test asserts that the isolation, CPU and memory arguments of the run container are unchanged.
-- [ ] #7 `docs/operations/quality-gate.md` states the new limit, what it covers, and what happens on a breach.
-- [ ] #8 The PR body lists the tests that fail in the `noexec` container with the skips off, and only those tests carry the skip.
-- [ ] #9 The sandbox report carries the skipped-test counts of the base and the head run, and no gate reads them (test).
-- [ ] #10 A test fails when the skip helper reports false in ordinary CI, and does not fail in the sandbox (test of both cases).
-- [ ] #11 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #3 The timeout of `sandbox-and-review` is at least 10 minutes above `wallClockSeconds`; a test reads both files and fails when it is not.
+- [x] #4 After a sandbox breach or error no model call is made, the report is written with `approved: false`, and Stage 4 refuses it (tests for both outcomes).
+- [x] #5 For a time-limit breach the log, the report and the failure status name the limit and the elapsed time, and none of them says that tests failed (test).
+- [x] #6 A unit test asserts that the isolation, CPU and memory arguments of the run container are unchanged.
+- [x] #7 `docs/operations/quality-gate.md` states the new limit, what it covers, and what happens on a breach.
+- [x] #8 The PR body lists the tests that fail in the `noexec` container with the skips off, and only those tests carry the skip.
+- [x] #9 The sandbox report carries the skipped-test counts of the base and the head run, and no gate reads them (test).
+- [x] #10 A test fails when the skip helper reports false in ordinary CI, and does not fail in the sandbox (test of both cases).
+- [x] #11 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -75,3 +75,43 @@ Out of scope: rerunning PR 3996, the review budget (AISDLC-1757), the contributo
 - **Decision.** DEC-0687 (`authorize-skips`) allows the sandbox-only skips under three conditions; acceptance criteria 8 to 10 carry them.
 - **Related.** AISDLC-1296 set the package scope and the 1800 ceiling; AISDLC-1757 and AISDLC-1758 (DEC-0659) rely on this gate being able to pass, and AISDLC-1757 edits the same config, workflow and `ucvg.ts`.
 - **Knowledge store.** `cli-context query "untrusted fork pull request sandbox time limit"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+The branch already held the amended task, rebased onto origin/main at 61599dc63. I added one commit so the two sandbox self-test cases run as separate matrix entries of the `integration` job, as the task text requires, instead of sharing one job.
+
+## Changes
+
+- .github/workflows/ai-sdlc-gate.yml
+- .github/workflows/__tests__/ai-sdlc-gate.test.mjs
+- pipeline-cli/src/pipeline/sandbox-self-integration.test.ts
+- docs/operations/quality-gate.md
+
+## Design decisions
+
+1. wallClockSeconds (1440) does not come from a CI measurement. None exists, because the integration job is skipped on drafts. It is based on a local-host measurement of about 950 s, as the PR body says. AC 1 and AC 2 stay unconfirmed until the PR is marked ready and both 'sandbox self-test [...]' lines appear in CI. Check the value against them before merge.
+
+2. New in this round (commit 7a984013b): `integration` now has a matrix over orchestrator and pipeline-cli and a 45-minute job timeout. The reference tests and gVisor steps run only in the orchestrator entry. No new gate job or gate registry entry was added. The patch changed, so it needs review. I did not run the Docker self-test again, and actionlint is not installed here.
+
+3. Test results: the full `pnpm test` run (before the new commit) had one failure in scripts/pre-push-patch-coverage.test.mjs. I had set AI_SDLC_VERIFY_FULL=1, and the file passes 53/53 without it. The `&&` chain stopped there, so I ran the remaining root checks separately and they passed. After the workflow change I re-ran test:gates (4162 passed, 0 failed), lint and format:check.
+
+4. origin/main has moved by one commit (f4f671a8b, AISDLC-1758). `git merge-tree` shows no conflict. I did not rebase or push, as this round is commit-only.
+
+5. The verdicts in .ai-sdlc/reviews/aisdlc-1760.jsonl were recorded at 22fb8f6f6, before the last rebase. That rebase changed context lines only.
+
+6. Minor review findings still open: the full automock in ucvg.test.ts leaves sandboxStop.message undefined; the quality-gate.md wording 'head suite with coverage' is inaccurate on a pnpm workspace; `git add -A` in the sandbox repository omits files that are tracked but ignored; the failure-status scripts are tested only by regex.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (28820 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

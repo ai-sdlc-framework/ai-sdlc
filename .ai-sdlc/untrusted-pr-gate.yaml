@@ -85,7 +85,7 @@ reviewBudget:
 
 differentialTest:
   resourceLimits:
-    wallClockSeconds: 600
+    wallClockSeconds: 1210
     cpuCores: 2
     memoryGb: 4
     networkDeny: true

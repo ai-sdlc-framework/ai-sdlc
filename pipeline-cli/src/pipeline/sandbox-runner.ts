@@ -63,6 +63,7 @@
  * @module pipeline/sandbox-runner
  */
 
+import { now } from '../clock.js';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync, chmodSync } from 'node:fs';
 import { spawn, execFileSync, type ChildProcess, type SpawnOptions } from 'node:child_process';
 import { join } from 'node:path';
@@ -569,6 +570,12 @@ export interface DifferentialTestResult {
    * test result. Fail-closed: consensus treats it as a rejection (AISDLC-1267).
    */
   sandboxError?: boolean;
+  /**
+   * Skipped tests of the base and head run (AISDLC-1760). Information only:
+   * the changed code can print any number, so no gate may read these.
+   */
+  upstreamSkippedTests?: number;
+  newSkippedTests?: number;
 }
 
 /**
@@ -707,6 +714,26 @@ export function buildResourceBreachEvent(
     prNumber,
     ts: now.toISOString(),
   };
+}
+
+/**
+ * One line saying why a sandbox run stopped without a test result (AISDLC-1760).
+ * It goes to the log, the report and the commit status (at most 140 characters
+ * there), so it names the limit and the elapsed time and makes no claim about
+ * the tests themselves. An `error` keeps its detail in the Stage 2 log only.
+ */
+export function describeSandboxStop(
+  result: Exclude<SandboxResult, { outcome: 'success' }>,
+): string {
+  if (result.outcome === 'error') {
+    return 'Sandbox error: the test run produced no result; no review ran. See the Stage 2 log.';
+  }
+  const { breachType, limit, limitUnit, observedValue } = result.breach;
+  const after = observedValue === undefined ? '' : ` after ${String(observedValue)}s`;
+  return (
+    `Sandbox stopped${after}: ${breachType} limit of ${String(limit)} ${limitUnit} reached. ` +
+    'The test run did not finish; no review ran.'
+  );
 }
 
 /**
@@ -1586,6 +1613,9 @@ export interface DifferentialTestRawResult {
   headPassed: boolean;
   headOutput: string;
   coveragePct: number;
+  /** Skipped-test counts; information only, so their absence is no failure. */
+  upstreamSkipped?: number;
+  headSkipped?: number;
 }
 
 /**
@@ -1685,7 +1715,13 @@ export function parseDifferentialTestOutput(stdout: string): DifferentialTestRes
     newTestsPassed: r['headPassed'] as boolean,
     newTestsOutput: (r['headOutput'] as string).slice(-SANDBOX_OUTPUT_TAIL_BYTES),
     newCodeCoveragePct: clampedCoverage,
+    ...(isCount(r['upstreamSkipped']) ? { upstreamSkippedTests: r['upstreamSkipped'] } : {}),
+    ...(isCount(r['headSkipped']) ? { newSkippedTests: r['headSkipped'] } : {}),
   };
+}
+
+function isCount(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 0;
 }
 
 /**
@@ -1881,6 +1917,14 @@ elif [ -d "${SANDBOX_BASE_DIR}" ]; then
     done
   done
   cd repo
+  # AISDLC-1760: the export has no .git, and suites that ask git about their own
+  # repository need one. One local commit of the base tree; nothing is fetched.
+  export HOME=/tmp/home
+  mkdir -p "$HOME"
+  git init -q -b main .
+  git add -A
+  git -c user.name=sandbox -c user.email=sandbox@localhost commit -q --no-verify --allow-empty -m base
+  git update-ref refs/remotes/origin/main HEAD
 elif echo "$UPSTREAM_REF" | grep -qE '^(https?|git|ssh)://|^git@'; then
   # URL path: clone then check out the pinned base SHA (baseSha) if supplied.
   # Without baseSha, the clone lands at default-branch HEAD which may differ
@@ -1921,6 +1965,14 @@ set -e
 if [ "$UPSTREAM_EXIT" -eq 0 ]; then
   UPSTREAM_PASSED=true
 fi
+
+# Skipped tests of a run, summed over the vitest "Tests" summary lines of the
+# full output (AISDLC-1760). Reported for information; nothing decides on it.
+count_skipped() {
+  printf '%s\\n' "$1" | sed "s/$(printf '\\033')\\[[0-9;]*m//g" |
+    grep -E '(^|: ) *Tests +[0-9]' | grep -oE '[0-9]+ skipped' | awk '{n+=$1} END {print n+0}'
+}
+UPSTREAM_SKIPPED=$(count_skipped "$UPSTREAM_OUTPUT")
 
 # ── 4. Apply the PR diff as DATA (never execute fork-provided workflow logic) ────
 # The diff is provided via the SANDBOX_PR_DIFF_B64 environment variable
@@ -1973,6 +2025,8 @@ if [ "$HEAD_EXIT" -eq 0 ]; then
   HEAD_PASSED=true
 fi
 
+HEAD_SKIPPED=$(count_skipped "$HEAD_OUTPUT")
+
 # Extract coverage percentage from the output.
 # Accepts integer or decimal percent (e.g. "82%" or "82.35%") from common
 # coverage reporter formats like "Lines: 82.35%" or "All files | 82.35".
@@ -1990,8 +2044,9 @@ safe_upstream=$(printf '%s' "$UPSTREAM_OUTPUT" | tail -c ${SANDBOX_OUTPUT_TAIL_B
 safe_head=$(printf '%s' "$HEAD_OUTPUT" | tail -c ${SANDBOX_OUTPUT_TAIL_BYTES} | tr -d '\\000-\\011\\013-\\037' | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g' | awk 'BEGIN{ORS="\\\\n"}{print}')
 
 echo "${DIFFERENTIAL_RESULT_SENTINEL}"
-printf '{"upstreamPassed":%s,"upstreamOutput":"%s","headPassed":%s,"headOutput":"%s","coveragePct":%s}\\n' \\
-  "$UPSTREAM_PASSED" "$safe_upstream" "$HEAD_PASSED" "$safe_head" "$COVERAGE_PCT"
+printf '{"upstreamPassed":%s,"upstreamOutput":"%s","headPassed":%s,"headOutput":"%s","coveragePct":%s,"upstreamSkipped":%s,"headSkipped":%s}\\n' \\
+  "$UPSTREAM_PASSED" "$safe_upstream" "$HEAD_PASSED" "$safe_head" "$COVERAGE_PCT" \\
+  "$UPSTREAM_SKIPPED" "$HEAD_SKIPPED"
 `;
 }
 
@@ -2698,6 +2753,7 @@ export async function runSandbox(input: RunSandboxInput): Promise<SandboxResult>
   const effectiveWallClock = wallClockSeconds > 0 ? wallClockSeconds : null;
 
   let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+  const startedAt = now().getTime();
 
   const wallClockTimeoutPromise: Promise<SandboxResult> | null = effectiveWallClock
     ? new Promise<SandboxResult>((resolve) => {
@@ -2710,6 +2766,7 @@ export async function runSandbox(input: RunSandboxInput): Promise<SandboxResult>
               'wall-clock',
               wallClockSeconds,
               'seconds',
+              Math.round((now().getTime() - startedAt) / 1000),
             ),
           });
         }, effectiveWallClock * 1000);
@@ -2782,6 +2839,10 @@ async function runSelectedSuites(
       .join('\n')
       .slice(-SANDBOX_OUTPUT_TAIL_BYTES);
 
+  // Informational sum; a suite that reports no count adds nothing.
+  const skipped = (key: 'upstreamSkippedTests' | 'newSkippedTests') =>
+    results.reduce((n, x) => n + (x.dt[key] ?? 0), 0);
+
   return {
     outcome: 'success',
     durationMs: results.reduce((n, x) => n + x.durationMs, 0),
@@ -2791,6 +2852,8 @@ async function runSelectedSuites(
       newTestsPassed: headFailed.length === 0,
       newTestsOutput: describeRun(headFailed, 'newTestsOutput'),
       newCodeCoveragePct: Math.min(...results.map((x) => x.dt.newCodeCoveragePct)),
+      upstreamSkippedTests: skipped('upstreamSkippedTests'),
+      newSkippedTests: skipped('newSkippedTests'),
     },
   };
 }

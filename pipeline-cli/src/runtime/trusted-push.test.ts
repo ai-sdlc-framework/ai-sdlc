@@ -10,6 +10,7 @@ import {
   resolveTrustedPushInputs,
   runTrustedPush,
 } from './trusted-push.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -64,19 +65,22 @@ describe('trusted pipeline push (AISDLC-731)', () => {
     expect(Object.values(t.env).every((v) => v === undefined)).toBe(true);
   });
 
-  it('runs trusted hooks only: planted .husky and .git/hooks pre-push never run', async () => {
-    const f = fixture();
-    const r = await runTrustedPush(
-      defaultRunner,
-      { mainCheckout: f.main, worktree: f.wt },
-      ['push', '-u', 'origin', 'HEAD:refs/heads/x'],
-      { allowFailure: true },
-    );
-    expect(r.code).toBe(0);
-    expect(existsSync(join(f.root, 'trusted.marker'))).toBe(true);
-    expect(existsSync(join(f.root, 'husky.marker'))).toBe(false);
-    expect(existsSync(join(f.root, 'githook.marker'))).toBe(false);
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'runs trusted hooks only: planted .husky and .git/hooks pre-push never run',
+    async () => {
+      const f = fixture();
+      const r = await runTrustedPush(
+        defaultRunner,
+        { mainCheckout: f.main, worktree: f.wt },
+        ['push', '-u', 'origin', 'HEAD:refs/heads/x'],
+        { allowFailure: true },
+      );
+      expect(r.code).toBe(0);
+      expect(existsSync(join(f.root, 'trusted.marker'))).toBe(true);
+      expect(existsSync(join(f.root, 'husky.marker'))).toBe(false);
+      expect(existsSync(join(f.root, 'githook.marker'))).toBe(false);
+    },
+  );
 
   it('ignores a planted core.sshCommand and url.*.insteadOf', async () => {
     const f = fixture();

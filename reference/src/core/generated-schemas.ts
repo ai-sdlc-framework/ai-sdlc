@@ -10731,6 +10731,37 @@ export const untrustedPrReportV1Schema = {
         },
       },
     },
+    skippedTests: {
+      type: 'object',
+      required: ['base', 'head'],
+      additionalProperties: false,
+      description:
+        'Skipped tests of the base and head run. Information only: the changed code can forge it, so no gate reads it.',
+      properties: {
+        base: { type: 'integer', minimum: 0, description: 'Skipped on the base tree.' },
+        head: { type: 'integer', minimum: 0, description: 'Skipped on the head tree.' },
+      },
+    },
+    sandboxStop: {
+      type: 'object',
+      required: ['outcome', 'message'],
+      additionalProperties: false,
+      description:
+        'Present when Stage 2 stopped without a test result. Such a report is never approved.',
+      properties: {
+        outcome: {
+          type: 'string',
+          enum: ['resource-breach', 'error'],
+          description: 'How the sandbox run ended.',
+        },
+        message: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'Why the run stopped; for a resource limit, names the limit and the elapsed time.',
+        },
+      },
+    },
     consensus: {
       type: 'object',
       required: ['approved', 'blockingFindings'],
