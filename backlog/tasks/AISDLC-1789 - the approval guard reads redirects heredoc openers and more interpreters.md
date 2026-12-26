@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1789
 title: 'fix(plugin): the approval guard reads redirects, heredoc openers and more interpreters'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
