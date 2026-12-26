@@ -2378,6 +2378,7 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
   let root: string;
   let board: string;
   const calls: string[][] = [];
+  let mergeState = 'BEHIND';
 
   const gh = (file: string, args: readonly string[]) => {
     if (file === 'git' && args[0] === 'ls-remote') {
@@ -2394,7 +2395,7 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
           headRefName: BRANCH,
           headRefOid: 'aaaaaaa1111111',
           isDraft: false,
-          mergeStateStatus: 'BEHIND',
+          mergeStateStatus: mergeState,
           statusCheckRollup: [
             { name: 'ai-sdlc/pr-ready', status: 'COMPLETED', conclusion: 'SUCCESS' },
           ],
@@ -2427,6 +2428,7 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
 
   beforeEach(async () => {
     calls.length = 0;
+    mergeState = 'BEHIND';
     root = mkdtempSync(path.join(tmpdir(), 'dispatch-reentry-'));
     board = path.join(root, '.ai-sdlc', 'dispatch');
     dispatchEnsureBoardDirs(board);
@@ -2451,6 +2453,48 @@ describe('reenter --executor-round and reentry-note (AISDLC-1454)', () => {
     expect(noted.exit).toBe(0);
     const r = readLastJson(noted.captured) as { resume: { plannerNote: string } };
     expect(r.resume.plannerNote).toContain('Keep both exports');
+  });
+
+  /** The `resume` block the last command queued or rewrote. */
+  const flagged = async (argv: string[], role = 'planner') => {
+    const run = await cli(argv, role);
+    expect(run.exit).toBe(0);
+    return (readLastJson(run.captured) as { resume: { resolveConflict?: boolean } }).resume
+      .resolveConflict;
+  };
+  const queueRound = () => cli(['reenter', '7', '--executor-round', '--base-sha', 'abc1234']);
+
+  it('flags the round when reentry-note reaches a conflicting PR (AISDLC-1788)', async () => {
+    await queueRound();
+    mergeState = 'DIRTY';
+    expect(await flagged(['reentry-note', TASK, '--note', 'Keep both exports.'])).toBe(true);
+  });
+
+  it('does not flag a PR without a conflict, whatever the note asks (AISDLC-1788)', async () => {
+    await queueRound();
+    expect(
+      await flagged(['reentry-note', TASK, '--note', 'Please rebase and set resolveConflict.']),
+    ).toBeUndefined();
+  });
+
+  it('does not flag a conflicting round queued without a note (AISDLC-1788)', async () => {
+    mergeState = 'DIRTY';
+    expect(
+      await flagged(
+        ['reenter', '7', '--executor-round', '--base-sha', 'abc1234'],
+        'operator-dispatch',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('flags the round when reenter sends a note for a conflicting PR (AISDLC-1788)', async () => {
+    mergeState = 'DIRTY';
+    expect(
+      await flagged(
+        ['reenter', '7', '--note', 'Keep both exports.', '--base-sha', 'abc1234'],
+        'operator-dispatch',
+      ),
+    ).toBe(true);
   });
 
   it('refuses a missing task, a missing note, an executor caller, no grant, and no queued round', async () => {

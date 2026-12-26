@@ -12,7 +12,8 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeBranchName } from '../steps/02-compute-branch.js';
+import { computeBranchName, resolveTargetBranch } from '../steps/02-compute-branch.js';
+import { PUSH_NON_FAST_FORWARD_CAUSE } from '../hierarchy/playbook.js';
 import { consumeRebaseOntoMain, readInflightManifest } from '../dispatch/board.js';
 import { DEPENDENCY_BLOCKED_CAUSE } from '../dispatch/complete.js';
 import { formatResumeFeedback } from '../dispatch/resume.js';
@@ -43,12 +44,15 @@ export interface InitSuccess {
   resume?: ResumePromptOptions;
   /** AISDLC-1717: the open PR this task fixes; the run pushes to it and creates none. */
   fixesPr?: number;
+  /** AISDLC-1788: the remote branch head at Step 3 of a conflict round; the lease is pinned to it. */
+  leaseHead?: string;
 }
 
 /** The resume fields of the developer prompt. */
 export interface ResumePromptOptions {
   resumeFeedback: string;
   resumePrNumber?: number;
+  resolveConflict?: true;
 }
 
 export interface InitFailure {
@@ -200,9 +204,19 @@ export async function initTask(
     const behind = await syncFixWorktree(ctx, taskId, branch.branch, branch.worktreePath);
     if (behind) return { ok: false, reason: behind };
   }
+  // AISDLC-1788: in a conflict round the developer rebases, so the push needs the lease. Pin it
+  // to the remote head as it is now, before anything rewrites the branch.
+  const resolveConflict =
+    resume && fixesPr === undefined && inflightManifest?.resume?.resolveConflict === true;
+  let leaseHead: string | undefined;
+  if (resolveConflict) {
+    const pinned = await pinRemoteHead(ctx, taskId, branch.branch, branch.worktreePath);
+    if (!pinned.ok) return pinned;
+    leaseHead = pinned.head;
+  }
   // AISDLC-1751: main is green again. Rebase here, so the round verifies on the repaired main;
   // the developer of a resumed round does not rebase (AISDLC-1227).
-  if (resume && inflightManifest?.resume?.rebaseOntoMain === true) {
+  if (resume && !resolveConflict && inflightManifest?.resume?.rebaseOntoMain === true) {
     const git = (args: string[]) =>
       runner('git', args, { cwd: branch.worktreePath, allowFailure: true, timeout: 120_000 });
     const fetched = await git(['fetch', 'origin', 'main']);
@@ -249,6 +263,7 @@ export async function initTask(
           ...(manifestResume.prNumber !== undefined
             ? { resumePrNumber: manifestResume.prNumber }
             : {}),
+          ...(resolveConflict ? { resolveConflict: true as const } : {}),
         }
       : undefined;
 
@@ -283,7 +298,45 @@ export async function initTask(
     ...(developerRound ? { developerRound: true } : {}),
     ...(resumePrompt ? { resume: resumePrompt } : {}),
     ...(fixesPr !== undefined ? { fixesPr } : {}),
+    ...(leaseHead ? { leaseHead } : {}),
     ...(built.model && built.modelArm !== 'default' ? { model: built.model } : {}),
+  };
+}
+
+/**
+ * AISDLC-1788 — the head of `branch` on origin, for the lease of a conflict round. Refused when
+ * it holds work this worktree never had (by patch id, or as an earlier local tip), because the
+ * rebased branch would overwrite it. No head when origin has no such branch.
+ */
+async function pinRemoteHead(
+  ctx: NextStepContext,
+  taskId: string,
+  branch: string,
+  worktreePath: string,
+): Promise<{ ok: true; head?: string } | InitFailure> {
+  const git = (args: string[]) =>
+    ctx.runner('git', args, { cwd: worktreePath, allowFailure: true, timeout: 60_000 });
+  const unread = (why: string): InitFailure => ({
+    ok: false,
+    reason: `${taskId}: the remote head of ${branch} could not be read for the push lease: ${why.trim()}`,
+  });
+  const ls = await git(['ls-remote', '--exit-code', 'origin', `refs/heads/${branch}`]);
+  if (ls.code === 2) return { ok: true };
+  const head = ls.stdout.split(/\s/)[0] ?? '';
+  if (ls.code !== 0 || !head) return unread(ls.stderr || ls.stdout);
+  const fetched = await git(['fetch', 'origin', resolveTargetBranch(ctx.workDir), branch]);
+  if (fetched.code !== 0) return unread(fetched.stderr || fetched.stdout);
+  const target = `origin/${resolveTargetBranch(ctx.workDir)}`;
+  const cherry = await git(['cherry', 'HEAD', head, target]);
+  if (cherry.code === 0 && !/^\+/m.test(cherry.stdout)) return { ok: true, head };
+  const tips = await git(['log', '-g', '--format=%H', `refs/heads/${branch}`, '--']);
+  if (tips.code === 0 && tips.stdout.split('\n').includes(head)) return { ok: true, head };
+  return {
+    ok: false,
+    cause: PUSH_NON_FAST_FORWARD_CAUSE,
+    reason:
+      `${taskId}: origin/${branch} (${head.slice(0, 7)}) holds commits the worktree ${worktreePath} ` +
+      `does not have; nothing was rebased or pushed. Bring them into the worktree, then run the task again`,
   };
 }
 

@@ -1399,6 +1399,18 @@ describe('ordered developer round on a resume (AISDLC-1053)', () => {
       ...(developerRound ? { developerRound: true } : {}),
     }),
   });
+  it('clears the conflict flag with the developer round (AISDLC-1788)', async () => {
+    writeManifest(true);
+    const m = JSON.parse(readFileSync(manifestPath(), 'utf8')) as { resume: object };
+    m.resume = { ...m.resume, resolveConflict: true, rebaseOntoMain: true };
+    writeFileSync(manifestPath(), JSON.stringify(m));
+    await nextStep(ctx, { task: 'AISDLC-900' }, resumedDeps(true));
+    await nextStep(ctx, { task: 'AISDLC-900', result: DEV_JSON }, resumedDeps(true));
+    const after = JSON.parse(readFileSync(manifestPath(), 'utf8')) as { resume: object };
+    expect(after.resume).not.toHaveProperty('resolveConflict');
+    expect(after.resume).not.toHaveProperty('rebaseOntoMain');
+  });
+
   const flag = (): unknown =>
     (JSON.parse(readFileSync(manifestPath(), 'utf8')) as { resume: { developerRound?: boolean } })
       .resume.developerRound;

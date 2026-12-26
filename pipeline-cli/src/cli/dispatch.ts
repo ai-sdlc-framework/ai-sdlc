@@ -1842,7 +1842,8 @@ export async function runDispatchCli(
     }
 
     case 'reentry-note': {
-      const { attachPlannerNote } = await import('../dispatch/resume.js');
+      const { attachPlannerNote, prConflicts } = await import('../dispatch/resume.js');
+      const { createSystemRunner } = await import('../hierarchy/system-runner.js');
       const { checkDispatchCaller } = await import('../hierarchy/dispatch-caller.js');
       const { loadOperational } = await import('../hierarchy/operational.js');
       const { readNoteFile } = await import('./dispatch-reenter.js');
@@ -1895,7 +1896,27 @@ export async function runDispatchCli(
         return 1;
       }
       try {
-        out({ ok: true, ...attachPlannerNote(boardDir, target, note) });
+        const run = deps.ghRun ?? createSystemRunner();
+        // AISDLC-1788: only a conflicting pull request gets a round that rebases.
+        const conflicts = (pr: number): boolean => {
+          const view = run(
+            'gh',
+            ['pr', 'view', String(pr), '--json', 'mergeStateStatus,mergeable'],
+            {
+              cwd,
+            },
+          );
+          try {
+            if (view.status === 0) return prConflicts(JSON.parse(view.stdout));
+          } catch {
+            // reported below
+          }
+          process.stderr.write(
+            `cli-dispatch reentry-note: pull request #${pr} could not be read, so the round is not ordered to rebase; run reentry-note again\n`,
+          );
+          return false;
+        };
+        out({ ok: true, ...attachPlannerNote(boardDir, target, note, { conflicts }) });
         return 0;
       } catch (err) {
         process.stderr.write(

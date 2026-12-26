@@ -554,6 +554,7 @@ class Machine {
       reviewRound: 0,
       calls: 1,
       ...(init.fixesPr !== undefined ? { fixesPr: init.fixesPr } : {}),
+      ...(init.leaseHead ? { leaseHead: init.leaseHead } : {}),
     };
     this.state = state;
     await updateSessionState(ctx, state.taskIdLower, '01-validated');
