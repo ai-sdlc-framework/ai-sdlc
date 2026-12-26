@@ -1,0 +1,667 @@
+{
+  "note": "The relations of the decision map mockup graph.json (AISDLC-1746): ids, class, links, effects.",
+  "order": [
+    "DEC-0615",
+    "DEC-0623",
+    "DEC-0624",
+    "DEC-0625",
+    "DEC-0626",
+    "DEC-0629",
+    "DEC-0581",
+    "DEC-0616",
+    "DEC-0617",
+    "DEC-0618",
+    "DEC-0627",
+    "DEC-0628",
+    "DEC-0630",
+    "DEC-0631"
+  ],
+  "decisions": [
+    {
+      "id": "DEC-0615",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0616",
+          "type": "settles",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0617",
+          "type": "settles",
+          "basis": "inferred"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": [
+            {
+              "kind": "moot",
+              "target": "DEC-0616",
+              "basis": "quoted"
+            },
+            {
+              "kind": "moot",
+              "target": "DEC-0617",
+              "basis": "inferred"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0616",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0616",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0616",
+              "basis": "quoted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DEC-0616",
+      "open": true,
+      "class": "a",
+      "links": [],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0617",
+      "open": true,
+      "class": "a",
+      "links": [],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0618",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0623",
+          "type": "relates",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0624",
+          "type": "relates",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0629",
+          "type": "relates",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0389",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": [
+            {
+              "kind": "opens",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0623",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0624",
+          "type": "shapes",
+          "basis": "inferred"
+        },
+        {
+          "to": "DEC-0629",
+          "type": "shapes",
+          "basis": "inferred"
+        },
+        {
+          "to": "DEC-0496",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0497",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0483",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-9000",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0624",
+              "basis": "inferred"
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0624",
+              "basis": "inferred"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DEC-0624",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0626",
+          "type": "shapes",
+          "basis": "inferred"
+        },
+        {
+          "to": "DEC-0487",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0626",
+              "basis": "inferred"
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0625",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0581",
+          "type": "shapes",
+          "basis": "inferred"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": [
+            {
+              "kind": "opens",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0626",
+      "open": true,
+      "class": "b",
+      "links": [
+        {
+          "to": "DEC-0627",
+          "type": "shapes",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0487",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0389",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-9000",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0627",
+              "basis": "quoted"
+            },
+            {
+              "kind": "opens",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0627",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0627",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0627",
+              "basis": "quoted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DEC-0627",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0392",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0628",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0487",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0629",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-0631",
+          "type": "shapes",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0487",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0392",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0152",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0631",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0631",
+              "basis": "inferred"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0630",
+      "open": true,
+      "class": "b",
+      "links": [
+        {
+          "to": "DEC-0487",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0483",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-0488",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0631",
+      "open": true,
+      "class": "a",
+      "links": [
+        {
+          "to": "DEC-9000",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": []
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0581",
+      "open": true,
+      "class": "c",
+      "links": [
+        {
+          "to": "DEC-0037",
+          "type": "rests-on",
+          "basis": "quoted"
+        },
+        {
+          "to": "DEC-9000",
+          "type": "rests-on",
+          "basis": "quoted"
+        }
+      ],
+      "options": [
+        {
+          "id": "a",
+          "effects": [
+            {
+              "kind": "changes",
+              "target": "DEC-0581",
+              "basis": "quoted"
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "effects": []
+        },
+        {
+          "id": "c",
+          "effects": []
+        },
+        {
+          "id": "d",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "DEC-0487",
+      "open": false
+    },
+    {
+      "id": "DEC-0497",
+      "open": false
+    },
+    {
+      "id": "DEC-0496",
+      "open": false
+    },
+    {
+      "id": "DEC-0483",
+      "open": false
+    },
+    {
+      "id": "DEC-0488",
+      "open": false
+    },
+    {
+      "id": "DEC-0392",
+      "open": false
+    },
+    {
+      "id": "DEC-0152",
+      "open": false
+    },
+    {
+      "id": "DEC-0389",
+      "open": false
+    },
+    {
+      "id": "DEC-0037",
+      "open": false
+    },
+    {
+      "id": "DEC-9000",
+      "open": false
+    }
+  ]
+}

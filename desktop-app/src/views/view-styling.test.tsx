@@ -51,7 +51,7 @@ const buttonNamed = (el: HTMLElement, text: string) =>
 describe('every view uses the design system (no browser-default look)', () => {
   const opened: Record<MenuEntry, (el: HTMLElement) => Promise<void>> = {
     Decisions: async (el) => {
-      await click(buttonNamed(el, 'DEC-0468'));
+      await click(buttonNamed(el, 'DEC-0618'));
       await vi.waitFor(() => expect(el.textContent).toContain('Ledger passed'));
     },
     Plans: async (el) => {
@@ -93,7 +93,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     },
   };
   const loaded: Record<MenuEntry, string> = {
-    Decisions: 'Who decides a dependency limit',
+    Decisions: 'Who owns pushes from several machines?',
     Plans: 'Local control service',
     Tasks: 'AISDLC-1590',
     Knowledge: 'Systems',
@@ -117,7 +117,9 @@ describe('every view uses the design system (no browser-default look)', () => {
 
   it('the app shell: project list, menu and connection line are styled', async () => {
     const el = await mount(<App store={sampleStore} initialProject="ai-sdlc" />);
-    await vi.waitFor(() => expect(el.textContent).toContain('Who decides a dependency limit'));
+    await vi.waitFor(() =>
+      expect(el.textContent).toContain('Who owns pushes from several machines?'),
+    );
     expect(unstyled(el)).toEqual([]);
     await click(el.querySelector('[aria-label="Show project names"]'));
     expect(unstyled(el)).toEqual([]);

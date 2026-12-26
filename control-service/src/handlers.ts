@@ -36,6 +36,7 @@ import {
   listDecisionsPage,
   showDecision,
   showDecisionEvidence,
+  showDecisionGraph,
 } from '@ai-sdlc/pipeline-cli/decisions-read';
 import { readResearchState } from '@ai-sdlc/pipeline-cli/research-request';
 import { readProposalState } from '@ai-sdlc/pipeline-cli/proposal-request';
@@ -125,6 +126,8 @@ const readHandlers: Handlers = {
 
   'decisions.evidence': (p, ctx) =>
     showDecisionEvidence({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),
+
+  'decisions.graph': (_p, ctx) => showDecisionGraph({ projectRoot: ctx.projectRoot }),
 
   'decisions.researchStatus': (p, ctx) =>
     readResearchState({ projectRoot: ctx.projectRoot, decisionId: p.decisionId }),

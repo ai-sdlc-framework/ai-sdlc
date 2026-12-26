@@ -20,7 +20,32 @@
   padding: var(--space-3) var(--space-4);
 }
 
+/* The map, when shown, above the detail pane. */
+.side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--space-5) 0;
+}
+
+.map {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 55%;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
 .right {
+  flex: 1 1 0;
+  min-height: 0;
   overflow: auto;
   min-width: 0;
   padding: var(--space-3) var(--space-5);
@@ -159,6 +184,12 @@
 }
 
 .hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.why {
+  display: block;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }

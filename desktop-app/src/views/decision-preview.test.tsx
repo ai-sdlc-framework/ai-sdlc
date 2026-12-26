@@ -137,6 +137,23 @@ function stub() {
   return createStubApi({
     meta: () => ({ operator: 'operator:t' }),
     'decisions.list': (p) => list(p.state),
+    // The map is on, with its boxes beside the pane the facts are read from (AISDLC-1746).
+    'decisions.graph': () => ({
+      nodes: ['DEC-0001', 'DEC-0002', 'DEC-0003'].map((id) => ({
+        id,
+        summary: `summary of ${id}`,
+        open: true,
+        needsPerson: false,
+        hasBlock: KINDS[id]!.structure,
+        settles: 0,
+        affects: 0,
+        options: [],
+      })),
+      links: [{ from: 'DEC-0001', to: 'DEC-0002', type: 'settles', basis: 'quoted' }],
+      order: ['DEC-0001', 'DEC-0002', 'DEC-0003'],
+      withoutBlock: 2,
+      missingLinks: 0,
+    }),
     'decisions.show': (p) => ({
       found: true,
       decision: record(String(p.decisionId)),
