@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.2](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-python-v0.7.1...sdk-python-v0.7.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **pipeline-cli:** generated commits name no fixed model (AISDLC-1732) ([#4069](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4069)) ([6be46b1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6be46b132e9e30e81c3c3bda38f5d07786586e06))
+
 ## [0.7.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/sdk-python-v0.7.0...sdk-python-v0.7.1) (2026-12-17)
 
 

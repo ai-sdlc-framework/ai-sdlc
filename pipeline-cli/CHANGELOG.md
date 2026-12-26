@@ -1,5 +1,51 @@
 # Changelog
 
+## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.56.1...pipeline-cli-v0.57.0) (2026-12-26)
+
+
+### Features
+
+* **control-contract:** read resource samples and every configured limit (AISDLC-1736) ([#4060](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4060)) ([977dee2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/977dee2fbd55480d5f6f7a40ef794113f4002cb0))
+* **control-service:** sample and log the resources ai-sdlc uses (AISDLC-1735) ([#4057](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4057)) ([d85e7cf](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d85e7cf86d5634dee1745df9f7e1a7a6ec429237))
+* **desktop-app:** add the resources view with live use, history and limits (AISDLC-1737) ([#4078](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4078)) ([4cf4436](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cf44367a1d32592a062d8b98b1afb5ca09af4ff))
+* **desktop-app:** switch plugins and MCP servers per role in Settings (AISDLC-1742) ([#4109](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4109)) ([c802369](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c8023699f1e1d04549d0bdeab2f0d698394a6fe5))
+* every new decision has real options and a recommended one (AISDLC-1765) ([#4111](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4111)) ([c72b1b2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c72b1b21eb8f4dd382ec3c40d60462733badaaa1))
+* **pipeline-cli:** check decision links, option effects and undo cost in ledgers (AISDLC-1744) ([#4108](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4108)) ([d85c64f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d85c64fc3a14514d131e8ed7310c700b60e634f1))
+* **pipeline-cli:** choose the plugins and MCP servers each role loads (AISDLC-1740) ([#4062](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4062)) ([d92ff7d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d92ff7d1543767e8508457341003667822b67973))
+* **pipeline-cli:** warn when resources near a limit or background jobs stop (AISDLC-1739) ([#4079](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4079)) ([34f4e4a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/34f4e4a25d0eab9361e338fb90bda8ad88afe02d))
+* start the fork PR security review by itself within a daily budget (AISDLC-1757) ([#4090](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4090)) ([5230154](https://github.com/ai-sdlc-framework/ai-sdlc/commit/52301541a23523880c3a390f6b6cd0465b7ce392))
+
+
+### Bug Fixes
+
+* loop canary waits while no executor may start (AISDLC-1743) ([#4089](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4089)) ([8447081](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8447081bf4bfd3eeb6a46ab5988583a4234132de))
+* **pipeline-cli:** a ledger stored by add or answer without --file passes format:check (AISDLC-1748) ([#4061](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4061)) ([b7839a6](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b7839a61b15b9a3581aefc7b27be5ba94af2e49f))
+* **pipeline-cli:** a pinned executor is started once (AISDLC-1730) ([#4037](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4037)) ([20fd754](https://github.com/ai-sdlc-framework/ai-sdlc/commit/20fd75447c0ff74171463ab1c25f342d955573a2))
+* **pipeline-cli:** claim-wait and control-service idle tests hold under machine load (AISDLC-1749) ([#4066](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4066)) ([405d800](https://github.com/ai-sdlc-framework/ai-sdlc/commit/405d8007529831d882d3dac584f556d7c2dcffcb))
+* **pipeline-cli:** dispatch takes a planner brief only after it is confirmed (AISDLC-1724) ([#4018](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4018)) ([e6baf00](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e6baf00c63a1f3951cbade3bd2e1a023f7a1ce9b))
+* **pipeline-cli:** duplicate gate run alarm ignores all-skipped runs (AISDLC-1722) ([#3989](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3989)) ([4fbcae5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4fbcae5dbe8af0772a1e72e433f621c638986f41))
+* **pipeline-cli:** generated commits name no fixed model (AISDLC-1732) ([#4069](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4069)) ([6be46b1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6be46b132e9e30e81c3c3bda38f5d07786586e06))
+* **pipeline-cli:** keep the --max-seconds limit in Codex usage ingest (AISDLC-1729) ([#4067](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4067)) ([2a9e44a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2a9e44a9d7e735e5cad84e5588be0171f0ef2dd6))
+* **pipeline-cli:** name skipped decision event files (AISDLC-1726) ([#4019](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4019)) ([e241292](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e2412925e319af3ad346f140c5b2ba8abdf33aeb))
+* **pipeline-cli:** query latency test times processor use, not wall clock (AISDLC-1755) ([#4068](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4068)) ([798e39c](https://github.com/ai-sdlc-framework/ai-sdlc/commit/798e39c747eced882937cff71403a1c2134fbf7b))
+* **pipeline-cli:** repoint task references when a task completes (AISDLC-1727) ([#4056](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4056)) ([9b736ba](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9b736bae9889914662dc4f65be203aebba7812a3))
+* **pipeline-cli:** store decision notices until the planner has read them (AISDLC-1753) ([#4059](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4059)) ([47ee640](https://github.com/ai-sdlc-framework/ai-sdlc/commit/47ee640a66a432312beeeb77f54df148ed9fbc2b))
+* **pipeline-cli:** verification summary states the result of the check (AISDLC-1731) ([#4074](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4074)) ([da2b147](https://github.com/ai-sdlc-framework/ai-sdlc/commit/da2b147e75a5cccb814a0d5904f55f3d985b57ed))
+* **pipeline-cli:** write the clear stamp a stopped tick missed (AISDLC-1734) ([#4065](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4065)) ([c9eae52](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c9eae525ef2740524d5fac0be3809104b1704f4b))
+* **plugin:** a hierarchy session keeps the model it was started with (AISDLC-1741) ([#4077](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4077)) ([854f791](https://github.com/ai-sdlc-framework/ai-sdlc/commit/854f7917efe00d850a6f33181fa0658e8cd274db))
+
+
+### Performance Improvements
+
+* **pipeline-cli:** an idle dispatch tick starts fewer processes (AISDLC-1738) ([#4070](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4070)) ([701111d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/701111db34b66c527114fa4cccc4009b8f02c1f3))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.57.0
+
 ## [0.56.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.56.0...pipeline-cli-v0.56.1) (2026-12-24)
 
 

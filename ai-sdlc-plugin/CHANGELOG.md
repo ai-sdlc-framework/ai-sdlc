@@ -5,6 +5,24 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.56.1...ai-sdlc-plugin-v0.57.0) (2026-12-26)
+
+
+### Features
+
+* every new decision has real options and a recommended one (AISDLC-1765) ([#4111](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4111)) ([c72b1b2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c72b1b21eb8f4dd382ec3c40d60462733badaaa1))
+* **pipeline-cli:** check decision links, option effects and undo cost in ledgers (AISDLC-1744) ([#4108](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4108)) ([d85c64f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d85c64fc3a14514d131e8ed7310c700b60e634f1))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** a pinned executor is started once (AISDLC-1730) ([#4037](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4037)) ([20fd754](https://github.com/ai-sdlc-framework/ai-sdlc/commit/20fd75447c0ff74171463ab1c25f342d955573a2))
+* **pipeline-cli:** dispatch takes a planner brief only after it is confirmed (AISDLC-1724) ([#4018](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4018)) ([e6baf00](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e6baf00c63a1f3951cbade3bd2e1a023f7a1ce9b))
+* **pipeline-cli:** generated commits name no fixed model (AISDLC-1732) ([#4069](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4069)) ([6be46b1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6be46b132e9e30e81c3c3bda38f5d07786586e06))
+* **pipeline-cli:** store decision notices until the planner has read them (AISDLC-1753) ([#4059](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4059)) ([47ee640](https://github.com/ai-sdlc-framework/ai-sdlc/commit/47ee640a66a432312beeeb77f54df148ed9fbc2b))
+* **plugin:** a hierarchy session keeps the model it was started with (AISDLC-1741) ([#4077](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4077)) ([854f791](https://github.com/ai-sdlc-framework/ai-sdlc/commit/854f7917efe00d850a6f33181fa0658e8cd274db))
+* **plugin:** a receipt that arrives before the send is recorded counts (AISDLC-1728) ([#4017](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4017)) ([89820b5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/89820b53e2bfb15a8745fc2dc601629d24862311))
+
 ## [0.56.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.56.0...ai-sdlc-plugin-v0.56.1) (2026-12-24)
 
 
