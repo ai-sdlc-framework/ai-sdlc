@@ -354,6 +354,48 @@ describe('approval-fence', () => {
     }
   });
 
+  it('reads redirects, heredoc openers, more interpreters and gh alias', () => {
+    const approve = 'gh pr review 1 --approve';
+    const api = 'gh api repos/o/r/pulls/1/reviews';
+    for (const c of [
+      `${api} &>/dev/null -f event=APPROVE`,
+      `${api} &>>log -f event=APPROVE`,
+      `${api} >| out -f event=APPROVE`,
+      `echo "<<X"\n${approve}\nX`,
+      `echo '<<X'\n${approve}\nX`,
+      `# <<X\n${approve}\nX`,
+      `true; # <<X\n${approve}\nX`,
+      `echo "$(date) <<X"\n${approve}\nX`,
+      `cat <<A <<B\na\nA\nb\nB\n${approve}`,
+      `tmux new-session -d '${approve}'`,
+      `tmux send-keys -t s '${approve}' Enter`,
+      `fish -c '${approve}'`,
+      "gh alias set ok 'pr review --approve'",
+      "gh alias set --clobber ok 'pr review --approve'",
+      "gh alias set ok - <<'EOF'\npr review --approve\nEOF",
+      "echo 'ok: pr review --approve' | gh alias import -",
+    ]) {
+      assert.equal(d(c), 'deny', c);
+    }
+    for (const c of [
+      'gh pr review 1 --comment',
+      `${api} &>/dev/null`,
+      `${api} >| out`,
+      `${api} 2>&1 | head`,
+      `cat <<'EOF'\n${approve}\nEOF`,
+      `echo "a # b" # c\ncat <<'EOF'\n${approve}\nEOF`,
+      `x="$(cat <<'EOF'\n${approve}\nEOF\n)"`,
+      `echo \`cat <<'EOF'\n${approve}\nEOF\n\``,
+      `(cat) <<'EOF'\n${approve}\nEOF`,
+      'tmux -L s new-session -d "pnpm test"',
+      'tmux -L s send-keys -t s ls Enter',
+      "gh alias set co 'pr checkout'",
+      'gh alias list',
+    ]) {
+      assert.equal(d(c), 'none', c);
+    }
+  });
+
   it('names the allowed form in the reason', () => {
     const { reason } = evaluateApprovalCommand('gh pr review 7 --approve');
     assert.match(reason, /--request-changes/);

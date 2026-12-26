@@ -8,6 +8,9 @@
  *
  * Covers sessions with this plugin loaded, and only what the command shows.
  *
+ * Known limit: a `gh` alias that already exists is not expanded, so `gh ok 1` passes when `ok` was
+ * set to an approval earlier. Only setting or importing one is checked.
+ *
  * evaluateApprovalCommand(command, { readFile }) returns { decision: 'none' | 'deny', reason? }.
  * evaluateApprovalTool(toolName, toolInput) does the same for an MCP review tool.
  */
@@ -18,7 +21,9 @@ const { posix } = require('path');
 
 const HTTP_CLIENTS = new Set(['curl', 'wget', 'http', 'https', 'xh']);
 /** These run text the command only carries, so nothing that names the surface can be read. */
-const INTERPRETERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'eval', 'source', 'xargs']);
+const INTERPRETERS = new Set(
+  ['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'source', 'xargs', 'tmux'], //
+);
 
 const SURFACE =
   /\bpr\s+(?:-\S+(?:\s+|=)\S+\s+)*review\b|(?:pulls\b[\s\S]*|\$\{?\w+\}?)\/reviews\b|pending_deployments|deployment_protection_rule|\b(?:addPullRequestReview|submitPullRequestReview|approveDeployments)\b/;
@@ -40,6 +45,7 @@ const REJECTED_FIELD = field('state', 'rejected');
 
 const WHAT_REVIEW = 'an agent session may not submit an approving pull request review';
 const WHAT_DEPLOYMENT = 'an agent session may not approve a pending deployment';
+const WHAT_ALIAS = `${WHAT_REVIEW} (a gh alias hides what runs)`;
 const WHAT_UNREADABLE = `${WHAT_REVIEW} (the endpoint or query cannot be read, so it cannot be checked)`;
 
 /** Names of the command's own stdin. Any other device or process file cannot be read. */
@@ -60,6 +66,15 @@ function closingParen(text, i) {
     else if (c === ')' && --depth === 0) return i;
   }
   return -1;
+}
+
+/** Does the unquoted `text[i]` end a command? `&>`, `>&`, `<&` and `>|` are redirects. */
+function separates(text, i) {
+  const c = text[i];
+  const before = text[i - 1] ?? '';
+  if (c === '&') return !/[<>]/.test(before) && text[i + 1] !== '>';
+  if (c === '|') return before !== '>';
+  return /[;\n()]/.test(c);
 }
 
 /**
@@ -101,27 +116,62 @@ function segments(text, out = []) {
     else if (c === '#' && word === null) {
       while (i + 1 < text.length && text[i + 1] !== '\n') i++;
     } else if (/[ \t\r]/.test(c)) endWord();
-    else if (/[;|\n()]/.test(c) || (c === '&' && !/[<>]/.test(text[i - 1] ?? ''))) endSegment();
+    else if (separates(text, i)) endSegment();
     else add(c);
   }
   endSegment();
   return dq ? null : out;
 }
 
-/** Takes heredoc bodies out of the command: they are data unless an unquoted one substitutes. */
+/** A heredoc at `lastIndex`: opener, the rest of its line, the body and the closing word. */
+const HEREDOC =
+  /(?<!<)<<-?[ \t]*(\\?)(['"]?)([A-Za-z_]\w*)\2([^\n]*)\n((?:[\s\S]*?\n)??)[ \t]*\3(?!\w)/y;
+
+/**
+ * Takes heredoc bodies out of the command: they are data unless an unquoted one substitutes. A
+ * `<<WORD` in quotes or in a comment opens nothing; one in a substitution does, quoted or not.
+ */
 function splitHeredocs(command) {
   const bodies = [];
   const substituting = [];
-  const code = command
-    .replace(/\\\n/g, ' ')
-    .replace(
-      /(?<!<)<<-?[ \t]*(\\?)(['"]?)([A-Za-z_]\w*)\2([^\n]*)\n((?:[\s\S]*?\n)??)[ \t]*\3(?!\w)/g,
-      (_, escaped, quote, delim, rest, body) => {
-        bodies.push(body);
-        if (!escaped && !quote) substituting.push(body);
-        return `${rest}\n`;
-      },
-    );
+  let code = command.replace(/\\\n/g, ' ');
+  // One frame for the command and one for each open substitution.
+  const frames = [{ close: null, dq: false, depth: 0 }];
+  let wordStart = true;
+  for (let i = 0; i < code.length; i++) {
+    const frame = frames.at(-1);
+    const c = code[i];
+    const startsWord = wordStart;
+    wordStart = false;
+    if (c === '\\') i++;
+    else if (c === '`' && frame.close === '`') frames.pop();
+    else if (c === '`' || code.startsWith('$(', i)) {
+      frames.push({ close: c === '`' ? '`' : ')', dq: false, depth: 0 });
+      if (c === '$') i++;
+      wordStart = true;
+    } else if (c === '"') frame.dq = !frame.dq;
+    else if (frame.dq) continue;
+    else if (c === "'") {
+      const end = code.indexOf("'", i + 1);
+      i = end === -1 ? code.length : end;
+    } else if (c === '#' && startsWord) {
+      while (i + 1 < code.length && code[i + 1] !== '\n') i++;
+    } else if (c === '<') {
+      HEREDOC.lastIndex = i;
+      const match = HEREDOC.exec(code);
+      if (!match) continue;
+      const [all, escaped, quote, , rest, body] = match;
+      bodies.push(body);
+      if (!escaped && !quote) substituting.push(body);
+      // The rest of the opener line is code: it is read next, and may open another heredoc.
+      code = `${code.slice(0, i)} ${rest}\n${code.slice(i + all.length)}`;
+    } else {
+      if (c === '(') frame.depth++;
+      else if (c === ')' && frame.depth) frame.depth--;
+      else if (c === ')' && frame.close === ')') frames.pop();
+      wordStart = /[\s;&|()]/.test(c);
+    }
+  }
   return { code, bodies, substituting };
 }
 
@@ -319,6 +369,10 @@ function checkCommand(words, i, context) {
   const plain = args.filter(
     (a, k) => !a.startsWith('-') && !/^(?:-R|--repo|--hostname)$/.test(args[k - 1]),
   );
+  // The expansion may come from stdin or a pipe, so the whole command is searched.
+  if (plain[0] === 'alias' && /^(?:set|import)$/.test(plain[1])) {
+    return SURFACE.test(context.raw) ? WHAT_ALIAS : null;
+  }
   if (plain[0] === 'api') return checkGhApi(args.slice(args.indexOf('api') + 1), context);
   if (plain[0] !== 'pr' || plain[1] !== 'review') return null;
   return reviewAllowed(args.slice(args.indexOf('review') + 1)) ? null : WHAT_REVIEW;
@@ -348,7 +402,7 @@ function evaluateText(command, readFile) {
     SURFACE.test(command) &&
     all.some((words) => words.some((w) => INTERPRETERS.has(basename(w))))
   ) {
-    return `${WHAT_REVIEW} (a shell, eval or xargs hides what runs)`;
+    return `${WHAT_REVIEW} (a shell, eval, xargs or tmux hides what runs)`;
   }
   const stdin = bodies.length ? bodies.join('\n') : null;
   // The hook's own stdin is not the command's: a device name is never opened here.
