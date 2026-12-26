@@ -91,7 +91,7 @@ The branch already held the amended task, rebased onto origin/main at 61599dc63.
 
 ## Design decisions
 
-1. wallClockSeconds (1440) does not come from a CI measurement. None exists, because the integration job is skipped on drafts. It is based on a local-host measurement of about 950 s, as the PR body says. AC 1 and AC 2 stay unconfirmed until the PR is marked ready and both 'sandbox self-test [...]' lines appear in CI. Check the value against them before merge.
+1. wallClockSeconds is 1800, the highest value allowed. CI times of the `pipeline-cli` self-test on x64: 806 s (run 51951121598), 1013 s (run 51951127264), and stopped at the former limit of 1210 s (run 52000904188), so its full duration there is not known. `orchestrator` took 333 to 400 s. A local arm64 run of `pipeline-cli` with the limit lifted passed in 855 s, so the stop is not shown to be a hang. AC 1 and AC 2 stay unconfirmed until both cases pass in the CI run of the final head.
 
 2. New in this round (commit 7a984013b): `integration` now has a matrix over orchestrator and pipeline-cli and a 45-minute job timeout. The reference tests and gVisor steps run only in the orchestrator entry. No new gate job or gate registry entry was added. The patch changed, so it needs review. I did not run the Docker self-test again, and actionlint is not installed here.
 
