@@ -187,6 +187,8 @@ export function runReenter(
         target,
         ...(note === undefined ? {} : { note }),
         ...(developerRound ? { developerRound: true } : {}),
+        // AISDLC-1788: the reconciler composes its own notes; only a session's note is an order.
+        ...(startedBy === 'session' && note !== undefined ? { plannerOrdered: true } : {}),
         ...(flags['push-only'] !== undefined ? { pushOnly: true } : {}),
         ...(flags['executor-round'] !== undefined ? { executorRound: true } : {}),
         ...(flags['decision'] && flags['decision'] !== 'true'

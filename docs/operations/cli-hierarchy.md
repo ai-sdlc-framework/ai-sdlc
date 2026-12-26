@@ -2479,6 +2479,16 @@ Design note (AISDLC-953): `cli-hierarchy` has no dequeue for a wrong `reenter` m
 
 The planner's role here is to decide a semantic conflict, not to push. `reentry-note` is refused once an executor has claimed the round (the note could no longer reach it), and it accepts prose only.
 
+**The conflict-round flag (AISDLC-1788).** A note attached with `reentry-note`, or sent with `cli-dispatch reenter --note` / `--note-file`, to a task whose pull request GitHub reports as conflicting (`DIRTY` or `CONFLICTING`) also sets `resume.resolveConflict` on the manifest. Note text never sets it, and neither does a round without a note, a note the reconciler composes, a push-only round or a `fixesPr` task. In a flagged round:
+
+- the developer rebases onto `origin/main` and resolves the conflicts, semantic ones included, as the note decides; a conflict the note does not decide ends in `git rebase --abort`;
+- the developer still pushes nothing and opens no pull request (the push guard of AISDLC-1227 applies);
+- Step 3 records the remote branch head, and Step 11 pushes the rebased branch with a lease pinned to it, so a head that moved since is refused. Step 3 refuses up front when that head holds work the worktree never had;
+- a resolution that changes content has no verdict record to carry forward, so the reviewers run again before the push;
+- the flag is cleared once the developer round has run.
+
+If `reentry-note` cannot read the pull request, it attaches the note, says on stderr that the round is not ordered to rebase, and can be run again. Under `allowForcePush: never` the rebased branch cannot be pushed, as in the table above.
+
 **Docs action set** (machine-owned from birth):
 
 | Situation                            | Action             | What runs                                                                                                                                                |

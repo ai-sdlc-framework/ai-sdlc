@@ -169,6 +169,12 @@ export interface ResumeFeedback {
    * planner never pushes the task branch.
    */
   plannerNote?: string;
+  /**
+   * AISDLC-1788: a planner note reached a pull request that conflicts, so the ordered developer
+   * round rebases and resolves the conflict. The push stays with Step 11. Cleared with
+   * `developerRound` once the round has run.
+   */
+  resolveConflict?: true;
 }
 
 /**

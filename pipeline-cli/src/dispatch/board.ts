@@ -1031,6 +1031,12 @@ function consumeResumeFlag(
   if (!current?.resume?.[flag]) return false;
   const resume = { ...current.resume };
   delete resume[flag];
+  // AISDLC-1788: the conflict order belongs to the developer round; that round's own rebase
+  // also covers a pending rebase onto main.
+  if (flag === 'developerRound' && resume.resolveConflict) {
+    delete resume.resolveConflict;
+    delete resume.rebaseOntoMain;
+  }
   const tmp = `${p}.tmp-${process.pid}`;
   writeFileSync(tmp, JSON.stringify({ ...current, resume }, null, 2) + '\n', 'utf-8');
   renameSync(tmp, p);
