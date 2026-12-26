@@ -415,6 +415,48 @@ describe('a run', () => {
     });
   });
 
+  it('does not report a failed attempt escalation after a successful retry while the PR is still a draft (#3646)', () => {
+    write('escalations/DEMO-42-1.json', {
+      taskId: 'DEMO-42',
+      createdAt: OLD,
+      message:
+        'DEMO-42 failed (missing-manifest) and the dispatch session cannot unblock it: stuck',
+      failureRecord: {
+        taskId: 'DEMO-42',
+        outcome: 'failed',
+        cause: 'missing-manifest',
+        completedAt: OLD,
+      },
+    });
+    const before = runWatchdog(board, deps);
+    expect(before.rows.find((r) => r.id === 'escalation-to-answer')!.pending).toMatchObject([
+      { id: 'DEMO-42-1.json', gap: true },
+    ]);
+
+    write('done/DEMO-42.verdict.json', {
+      taskId: 'DEMO-42',
+      outcome: 'success',
+      prNumber: 7,
+      completedAt: '2026-12-06T11:00:00.000Z',
+    });
+    write('landing/7.json', {
+      pr: 7,
+      kind: 'task',
+      taskId: 'DEMO-42',
+      owner: 'reconcile',
+      state: 'pending',
+      action: 'wait',
+      lastActionAt: '2026-12-06T11:00:00.000Z',
+      history: [],
+    });
+
+    const after = runWatchdog(board, deps);
+    expect(after.rows.find((r) => r.id === 'escalation-to-answer')!.pending).toEqual([]);
+    expect(readFileSync(path.join(board, 'escalations', 'DEMO-42-1.answered'), 'utf8')).toContain(
+      'successful retry',
+    );
+  });
+
   it('reads a dead executor, an unanswered escalation and a stale host tick', () => {
     write('inflight/AISDLC-9005.dispatch.json', { taskId: 'AISDLC-9005' });
     write('inflight/AISDLC-9005.state.json', { pid: 4242, lastHeartbeat: OLD });

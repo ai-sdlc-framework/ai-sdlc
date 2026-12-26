@@ -174,8 +174,125 @@ function verdictFiles(boardDir: string): BoardVerdict[] {
 
 interface EscalationFile {
   taskId?: string;
+  message?: string;
   createdAt?: string;
+  lastSeenAt?: string;
   answeredAt?: string;
+  failureRecord?: Record<string, unknown> | null;
+}
+
+interface OpenEscalationEntry {
+  name: string;
+  taskId: string;
+  since: string | null;
+  body: EscalationFile;
+}
+
+function timeOf(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? at : undefined;
+}
+
+/**
+ * #3646: the time of the failed attempt an escalation reports, or undefined when the file is not a
+ * failure report. Only escalations whose message names the task's failure count: a question that
+ * carries an earlier failure record as background must stay open. A successful, delivered, done,
+ * iterate-needed or blocked recorded outcome is not a failed attempt. The recorded failure time is
+ * preferred; the file's creation time is the fallback for older records.
+ */
+function failedAttemptAt(body: EscalationFile, taskId: string): number | undefined {
+  const message = body.message;
+  if (typeof message !== 'string' || !message.startsWith(`${taskId} failed (`)) return undefined;
+  const record = body.failureRecord;
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return undefined;
+  if (typeof record.taskId === 'string' && record.taskId !== taskId) return undefined;
+  const outcome = record.outcome;
+  if (
+    outcome === 'success' ||
+    outcome === 'delivered' ||
+    outcome === 'done' ||
+    outcome === 'iterate-needed' ||
+    outcome === 'blocked'
+  ) {
+    return undefined;
+  }
+  return timeOf(record.completedAt) ?? timeOf(body.createdAt);
+}
+
+/** The latest successful verdict for a task completed strictly after `afterMs`. */
+function successfulRetry(
+  boardDir: string,
+  taskId: string,
+  afterMs: number,
+): { completedAt: string; at: number; file: string } | undefined {
+  if (!isValidTaskId(taskId.toUpperCase())) return undefined;
+  const file = path.join('done', `${taskId}.verdict.json`);
+  const verdict = readJson<VerdictFile>(path.join(boardDir, file));
+  if (!verdict || verdict.outcome !== 'success') return undefined;
+  if (verdict.taskId !== undefined && verdict.taskId !== taskId) return undefined;
+  const at = timeOf(verdict.completedAt);
+  if (at === undefined || at <= afterMs) return undefined;
+  return { completedAt: verdict.completedAt as string, at, file };
+}
+
+/** Whether another failed attempt for the task sits between this failure and its retry's success. */
+function interveningFailure(
+  boardDir: string,
+  entries: OpenEscalationEntry[],
+  entry: OpenEscalationEntry,
+  failureAt: number,
+  successAt: number,
+): boolean {
+  const dir = path.join(boardDir, 'escalations');
+  const seen = new Set<string>();
+  const consider = (name: string, body: EscalationFile, otherTaskId: string): boolean => {
+    if (name === entry.name) return false;
+    seen.add(name);
+    if (otherTaskId !== entry.taskId) return false;
+    const at = failedAttemptAt(body, otherTaskId);
+    return at !== undefined && at > failureAt && at < successAt;
+  };
+  for (const other of entries) {
+    if (consider(other.name, other.body, other.taskId)) return true;
+  }
+  // Answered escalations still record failures that happened before a retry.
+  for (const f of names(dir)) {
+    if (seen.has(f) || f === entry.name || f.startsWith('.')) continue;
+    if (!f.endsWith('.json') || !f.startsWith(`${entry.taskId}-`)) continue;
+    const body = readJson<EscalationFile>(path.join(dir, f)) ?? {};
+    if (consider(f, body, body.taskId ?? f.replace(/-\d+\.json$/, ''))) return true;
+  }
+  for (const suffix of ['.verdict.json', '.diagnostic.json']) {
+    const record = readJson<VerdictFile>(path.join(boardDir, 'failed', `${entry.taskId}${suffix}`));
+    const at = timeOf(record?.completedAt);
+    if (at !== undefined && at > failureAt && at < successAt) return true;
+  }
+  return false;
+}
+
+/**
+ * #3646: a failed attempt is superseded only by a later successful retry for that task with no
+ * other failed attempt in between. The success must be strictly after the latest time the
+ * escalation was seen (`lastSeenAt` when a repeat was folded into it, else `createdAt`). The retry
+ * need not be merged or completed on main; the task id and timestamps are checked together with
+ * the specific failure record.
+ */
+function retryResolution(
+  boardDir: string,
+  entries: OpenEscalationEntry[],
+  entry: OpenEscalationEntry,
+): { completedAt: string; file: string } | undefined {
+  const failureAt = failedAttemptAt(entry.body, entry.taskId);
+  if (failureAt === undefined) return undefined;
+  const created = timeOf(entry.body.createdAt) ?? Number.NEGATIVE_INFINITY;
+  const lastSeen = timeOf(entry.body.lastSeenAt) ?? Number.NEGATIVE_INFINITY;
+  const seen = Math.max(created, lastSeen);
+  const afterMs = seen > failureAt ? seen : failureAt;
+  const retry = successfulRetry(boardDir, entry.taskId, afterMs);
+  if (!retry) return undefined;
+  if (interveningFailure(boardDir, entries, entry, failureAt, retry.at)) return undefined;
+  return retry;
 }
 
 /** Unanswered escalation files: no `answeredAt` and no `<name>.answered` marker beside them. */
@@ -185,9 +302,17 @@ function openEscalations(
   markAnswered = false,
 ): { name: string; taskId: string; since: string | null }[] {
   const dir = path.join(boardDir, 'escalations');
-  const out: { name: string; taskId: string; since: string | null }[] = [];
   const all = names(dir);
   const present = new Set(all);
+  const entries: OpenEscalationEntry[] = [];
+  const answer = (name: string, reason: string): void => {
+    if (!markAnswered) return;
+    try {
+      writeFileSync(path.join(dir, `${name.slice(0, -'.json'.length)}.answered`), reason, 'utf-8');
+    } catch {
+      // read-only board: the file is still not reported
+    }
+  };
   for (const f of all.filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
     // AISDLC-1697: the marker is checked first; answered files pile up and reading them is slow.
     if (present.has(`${f.slice(0, -'.json'.length)}.answered`)) continue;
@@ -196,25 +321,29 @@ function openEscalations(
     const taskId = body.taskId ?? f.replace(/-\d+\.json$/, '');
     if (root && isValidTaskId(taskId.toUpperCase()) && completedOnDisk(root, taskId)) {
       // AISDLC-1551: the task is completed on main, so the escalation is moot; record why.
-      if (markAnswered) {
-        try {
-          writeFileSync(
-            path.join(dir, `${f.slice(0, -'.json'.length)}.answered`),
-            `task ${taskId} is completed on main (backlog/completed)\n`,
-            'utf-8',
-          );
-        } catch {
-          // read-only board: the file is still not reported
-        }
-      }
+      answer(f, `task ${taskId} is completed on main (backlog/completed)\n`);
       continue;
     }
     const at = body.createdAt && Number.isFinite(Date.parse(body.createdAt));
-    out.push({
+    entries.push({
       name: f,
       taskId,
       since: at ? (body.createdAt as string) : mtimeIso(path.join(dir, f)),
+      body,
     });
+  }
+  const out: { name: string; taskId: string; since: string | null }[] = [];
+  for (const entry of entries) {
+    const retry = retryResolution(boardDir, entries, entry);
+    if (retry) {
+      // #3646: preserve the escalation file; record why it is superseded beside it.
+      answer(
+        entry.name,
+        `task ${entry.taskId} failed attempt resolved by successful retry at ${retry.completedAt} (${retry.file})\n`,
+      );
+      continue;
+    }
+    out.push({ name: entry.name, taskId: entry.taskId, since: entry.since });
   }
   return out;
 }
