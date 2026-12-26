@@ -53,7 +53,10 @@ export function draftSha256(text) {
   return createHash('sha256').update(normalizeDraftText(text), 'utf8').digest('hex');
 }
 
-/** Lines either side of `line` a file quote may sit on. */
+/**
+ * Lines either side of `line` a repeated file quote must sit on. A quote that
+ * occurs once in its file passes at any line (AISDLC-1784).
+ */
 export const QUOTE_LINE_TOLERANCE = 5;
 
 const DEC_ID = /^DEC-\d{4,}$/;
@@ -346,12 +349,20 @@ function checkFactSource(source, root, recordExists, fail) {
       fail(`file ${file} does not exist`);
       return;
     }
-    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const body = text.replace(/\r\n?/g, '\n');
+    const count = countOccurrences(body, quote);
+    if (count === 0) {
+      fail(`quote not found in ${file}`);
+      return;
+    }
+    // The line number only says which copy is meant, so a unique quote may move.
+    if (count === 1) return;
+    const lines = body.split('\n');
     const from = Math.max(0, line - 1 - QUOTE_LINE_TOLERANCE);
     const to = Math.min(lines.length, line + QUOTE_LINE_TOLERANCE);
     if (!lines.slice(from, to).join('\n').includes(quote)) {
       fail(
-        `quote not found in ${file} within ${QUOTE_LINE_TOLERANCE} lines of line ${String(line)}`,
+        `quote found ${count} times in ${file}, none within ${QUOTE_LINE_TOLERANCE} lines of line ${String(line)}`,
       );
     }
     return;
@@ -381,6 +392,12 @@ function checkFactSource(source, root, recordExists, fail) {
   fail(
     'fact source must be one of {file, line, quote}, {command, output, ranAt}, {url, readAt, quote} or {record}',
   );
+}
+
+function countOccurrences(text, part) {
+  let count = 0;
+  for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + 1)) count += 1;
+  return count;
 }
 
 function checkDependency(e, root, fail) {
