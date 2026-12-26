@@ -1,0 +1,262 @@
+/**
+ * The "red on main" test (AISDLC-1751). After a failed verification command: does every failing
+ * file or test lie outside the task's diff, and does the same command fail the same way on
+ * `origin/main`? Every doubt answers "no", so the failure is handled as before.
+ *
+ * @module steps/red-main-check
+ */
+
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { strippedSessionEnv } from '../hierarchy/session-env.js';
+import type { Runner } from '../runtime/exec.js';
+import { detectPackageManager } from './verify-defaults.js';
+import { runVerifyCommands, type VerifyCommandResult } from './verify-commands.js';
+
+// eslint-disable-next-line no-control-regex -- strips terminal colour codes
+const ANSI = /\x1b\[[0-9;]*m/g;
+const PNPM_PREFIX = /^[\w@./-]+ (?:build|lint|format:check|test(?::[\w-]+)?): /;
+const PACKAGE_TEST = /^pnpm --filter \.\/(?!.*\.\.)[A-Za-z0-9_][A-Za-z0-9_./-]* test$/;
+
+export type CommandKind = 'format' | 'lint' | 'build' | 'test';
+
+export function commandKind(command: string): CommandKind {
+  if (/\bformat\b|\bformat:/.test(command)) return 'format';
+  if (/\blint\b/.test(command) && !/\btest\b/.test(command)) return 'lint';
+  if (/\bbuild\b/.test(command) && !/\btest\b/.test(command)) return 'build';
+  return 'test';
+}
+
+/**
+ * The failing files (format, lint, build) or `file > test name` entries (test) of a failed
+ * command's whole output, repository roots removed. `undefined` when a failure cannot be
+ * attributed to a file or nothing is recognised.
+ */
+export function parseFailingItems(
+  command: string,
+  output: string,
+  roots: readonly string[] = [],
+): string[] | undefined {
+  const kind = commandKind(command);
+  const rel = (file: string): string => {
+    const root = roots.find((r) => file.startsWith(`${r}/`));
+    return root ? file.slice(root.length + 1) : file;
+  };
+  const found = new Set<string>();
+  const lines = output.split('\n').map((l) => l.replace(ANSI, '').replace(PNPM_PREFIX, ''));
+  let file: string | undefined;
+  let pending: string | undefined;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (kind === 'format') {
+      if (line.startsWith('[error]')) return undefined;
+      const m = /^\[warn\] (?!Code style issues)(.+)$/.exec(line);
+      if (m) found.add(rel(m[1]!));
+    } else if (kind === 'lint') {
+      if (/^\/\S.*\.\w+$/.test(raw.trimEnd())) file = rel(line);
+      else if (/^\d+:\d+\s+error\s/.test(line)) {
+        if (!file) return undefined;
+        found.add(file);
+      }
+    } else if (kind === 'build') {
+      const m = /^(\S+?)\(\d+,\d+\): error TS\d+/.exec(line);
+      if (m) found.add(rel(m[1]!));
+    } else {
+      // A coverage threshold is not a failing test; it cannot be compared with main.
+      if (/^ERROR: Coverage /.test(line)) return undefined;
+      const vitest = /^FAIL\s+(?:\|[^|]*\|\s+)?(\S+\.[cm]?[jt]sx?)(\s+>.*|\s+\[.*\])?$/.exec(line);
+      if (vitest) {
+        const name = vitest[2]?.trim().startsWith('>') ? ` ${vitest[2].trim()}` : '';
+        found.add(`${rel(vitest[1]!)}${name}`);
+        continue;
+      }
+      // node:test: the spec reporter names the file before the test, TAP after it.
+      const at = /^test at (\S+?):\d+:\d+$/.exec(line);
+      if (at) {
+        file = rel(at[1]!);
+        continue;
+      }
+      const spec = /^✖ (.+?) \([\d.]+ms\)$/.exec(line);
+      if (spec && file) {
+        found.add(`${file} > ${spec[1]}`);
+        file = undefined;
+        continue;
+      }
+      const tap = /^not ok \d+ - (.+?)(?:\s+#.*)?$/.exec(line);
+      if (tap) {
+        if (pending !== undefined) return undefined;
+        pending = tap[1];
+        continue;
+      }
+      const loc = /^location: '(.+?):\d+:\d+'$/.exec(line);
+      if (loc && pending !== undefined) {
+        found.add(`${rel(loc[1]!)} > ${pending}`);
+        pending = undefined;
+      }
+    }
+  }
+  return pending === undefined && found.size > 0 ? [...found] : undefined;
+}
+
+/** The file part of a failing item. */
+export const itemFile = (item: string): string => item.split(' > ')[0]!;
+
+/** True when the item's file is one the task changed. Package-relative paths match by suffix. */
+export function insideDiff(item: string, changed: readonly string[]): boolean {
+  const file = itemFile(item).replace(/^\.\//, '');
+  return changed.some((c) => c === file || c.endsWith(`/${file}`));
+}
+
+/**
+ * The command to run on main for a failed step: the configured command itself, or the package's
+ * or the repository's `test` for the steps a `pnpm test` is expanded into.
+ */
+export function mainCommandFor(command: string, configured: readonly string[]): string | undefined {
+  if (configured.includes(command)) return command;
+  if (!configured.includes('pnpm test')) return undefined;
+  const pkg = /^pnpm --filter \.\/(\S+) (?:test:coverage$|exec vitest related )/.exec(command)?.[1];
+  if (pkg) {
+    const out = `pnpm --filter ./${pkg} test`;
+    return PACKAGE_TEST.test(out) ? out : undefined;
+  }
+  const expanded =
+    command.startsWith('pnpm -r --no-bail --filter ') ||
+    command.startsWith('pnpm test:gates ') ||
+    command.startsWith('node scripts/run-gate-tests.mjs ');
+  return expanded ? 'pnpm test' : undefined;
+}
+
+/** True for a command the tick may run again: never an arbitrary string from a board file. */
+export function isRecheckable(command: string, configured: readonly string[]): boolean {
+  return configured.includes(command) || PACKAGE_TEST.test(command);
+}
+
+/** Result of running one command on a checkout of main; `items` is set only for a comparable red. */
+export type MainRun = { passed: true } | { passed: false; items: string[] };
+
+export interface MainRunOptions {
+  repoRoot: string;
+  command: string;
+  sha: string;
+  runner: Runner;
+  boardDir?: string;
+}
+
+/**
+ * Run `command` in a throwaway detached checkout of `sha`, after install (and build, for tests and
+ * lint). `undefined` when the checkout or its setup fails, or a red run cannot be read.
+ */
+export async function runOnMain(o: MainRunOptions): Promise<MainRun | undefined> {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ai-sdlc-red-main-'));
+  const tree = path.join(dir, 'tree');
+  const git = (args: string[]) =>
+    o.runner('git', args, { cwd: o.repoRoot, allowFailure: true, env: strippedSessionEnv() });
+  try {
+    if ((await git(['worktree', 'add', '--detach', tree, o.sha])).code !== 0) return undefined;
+    const setup: string[] = [];
+    if (existsSync(path.join(tree, 'package.json'))) {
+      const pm = detectPackageManager((f) => existsSync(path.join(tree, f)));
+      setup.push(`${pm} install --frozen-lockfile`);
+      const kind = commandKind(o.command);
+      if (kind === 'test' || kind === 'lint') setup.push(`${pm} run build`);
+    }
+    const run = await runVerifyCommands({
+      commands: [...setup, o.command],
+      cwd: tree,
+      runner: o.runner,
+      ...(o.boardDir ? { boardDir: o.boardDir } : {}),
+    });
+    if (run.ok) return { passed: true };
+    const failing = run.failing;
+    if (!failing || failing.command !== o.command || failing.timedOut) return undefined;
+    const items = failing.failingItems;
+    return items ? { passed: false, items } : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    await git(['worktree', 'remove', '--force', tree]).catch(() => undefined);
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The roots a command's absolute paths start with. */
+export function rootsOf(cwd: string): string[] {
+  try {
+    return [...new Set([cwd, realpathSync(cwd)])];
+  } catch {
+    return [cwd];
+  }
+}
+
+/** `origin/main` after a fetch, or `''`. */
+export async function fetchMainSha(runner: Runner, cwd: string): Promise<string> {
+  const git = (args: string[]) =>
+    runner('git', args, { cwd, allowFailure: true, env: strippedSessionEnv() });
+  if ((await git(['fetch', 'origin', 'main'])).code !== 0) return '';
+  const head = await git(['rev-parse', 'origin/main']);
+  return head.code === 0 ? head.stdout.trim() : '';
+}
+
+/** Files the task changed against its base, uncommitted and untracked included. */
+async function changedFiles(runner: Runner, cwd: string): Promise<string[] | undefined> {
+  const git = (args: string[]) =>
+    runner('git', args, { cwd, allowFailure: true, env: strippedSessionEnv() });
+  const base = await git(['merge-base', 'origin/main', 'HEAD']);
+  if (base.code !== 0 || !base.stdout.trim()) return undefined;
+  const diff = await git(['diff', '--name-only', '--no-renames', base.stdout.trim()]);
+  const untracked = await git(['ls-files', '--others', '--exclude-standard']);
+  if (diff.code !== 0 || untracked.code !== 0) return undefined;
+  return `${diff.stdout}\n${untracked.stdout}`
+    .split('\n')
+    .map((f) => f.trim())
+    .filter(Boolean);
+}
+
+export interface RedOnMainInput {
+  failing: VerifyCommandResult;
+  /** The task worktree. */
+  worktree: string;
+  configured: readonly string[];
+  runner: Runner;
+  boardDir?: string;
+  /** Test seam. */
+  onMain?: typeof runOnMain;
+}
+
+export interface RedOnMain {
+  command: string;
+  items: string[];
+  mainSha: string;
+}
+
+/** The finding, or `null` when the failure is the task's own or cannot be shown to be main's. */
+export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | null> {
+  const mine = o.failing.failingItems;
+  if (!mine || o.failing.timedOut) return null;
+  const command = mainCommandFor(o.failing.command, o.configured);
+  if (!command) return null;
+  const changed = await changedFiles(o.runner, o.worktree);
+  if (!changed || mine.some((item) => insideDiff(item, changed))) return null;
+  const mainSha = await fetchMainSha(o.runner, o.worktree);
+  if (!mainSha) return null;
+  const onMain = o.onMain ?? runOnMain;
+  // Tests run twice: a failure main shows only some of the time is flaky, not red.
+  const runs = commandKind(command) === 'test' ? 2 : 1;
+  let items: string[] | undefined;
+  for (let i = 0; i < runs; i++) {
+    const run = await onMain({
+      repoRoot: o.worktree,
+      command,
+      sha: mainSha,
+      runner: o.runner,
+      ...(o.boardDir ? { boardDir: o.boardDir } : {}),
+    });
+    if (!run || run.passed) return null;
+    const seen = new Set(run.items);
+    if (!mine.every((item) => seen.has(item))) return null;
+    items = items ? items.filter((item) => seen.has(item)) : run.items;
+  }
+  return { command, items: items!, mainSha };
+}

@@ -1,0 +1,230 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { makeGitEnv } from '../__test-helpers/git-env.js';
+import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { writeRedMain, listParkedRedMain } from '../dispatch/red-main.js';
+import { checkParkedOnMain } from '../hierarchy/red-main-recheck.js';
+import { defaultRunner } from '../runtime/exec.js';
+import {
+  checkRedOnMain,
+  insideDiff,
+  isRecheckable,
+  mainCommandFor,
+  parseFailingItems,
+  runOnMain,
+} from './red-main-check.js';
+import type { VerifyCommandResult } from './verify-commands.js';
+
+const COMMAND = 'sh format.sh';
+// Reports every *.bad file the way `prettier --check` does.
+const SCRIPT = `rc=0
+for f in $(find . -name '*.bad' | sed 's|^./||' | sort); do echo "[warn] $f"; rc=1; done
+[ $rc = 0 ] || echo "[warn] Code style issues found in the above files."
+exit $rc
+`;
+
+let root: string;
+let origin: string;
+let repo: string;
+
+const git = (cwd: string, ...args: string[]): string =>
+  execFileSync('git', args, { cwd, env: makeGitEnv(), encoding: 'utf-8', stdio: 'pipe' }).trim();
+
+function put(dir: string, file: string, text: string): void {
+  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+  writeFileSync(path.join(dir, file), text);
+}
+
+function commit(dir: string, message: string): string {
+  git(dir, 'add', '-A');
+  git(
+    dir,
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@t',
+    'commit',
+    '-q',
+    '--no-verify',
+    '-m',
+    message,
+  );
+  return git(dir, 'rev-parse', 'HEAD');
+}
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'red-check-'));
+  origin = path.join(root, 'origin');
+  repo = path.join(root, 'repo');
+  mkdirSync(origin);
+  git(origin, 'init', '-q', '-b', 'main');
+  put(origin, 'format.sh', SCRIPT);
+  put(origin, 'evidence/a.bad', 'x');
+  commit(origin, 'base');
+  git(root, 'clone', '-q', origin, repo);
+  git(repo, 'checkout', '-q', '-b', 'task');
+  put(repo, 'src/mine.ts', 'x');
+  commit(repo, 'task work');
+});
+afterEach(() => removeFixtureDir(root));
+
+const failing = (items: string[] | undefined, command = COMMAND): VerifyCommandResult => ({
+  command,
+  exitCode: 1,
+  timedOut: false,
+  tail: '',
+  summary: 'failed',
+  failures: [],
+  ...(items ? { failingItems: items } : {}),
+});
+
+const check = (f: VerifyCommandResult, configured = [f.command]) =>
+  checkRedOnMain({ failing: f, worktree: repo, configured, runner: defaultRunner });
+
+describe('red on main', () => {
+  it('finds a failure outside the diff that main has too', async () => {
+    const red = await check(failing(['evidence/a.bad']));
+    expect(red).toMatchObject({ command: COMMAND, items: ['evidence/a.bad'] });
+    expect(red?.mainSha).toBe(git(origin, 'rev-parse', 'HEAD'));
+    expect(git(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
+  });
+
+  it('leaves a failure inside the diff alone', async () => {
+    expect(await check(failing(['evidence/a.bad', 'src/mine.ts']))).toBeNull();
+  });
+
+  it('leaves a failure that passes on main alone', async () => {
+    git(origin, 'rm', '-q', 'evidence/a.bad');
+    commit(origin, 'repair');
+    expect(await check(failing(['evidence/a.bad']))).toBeNull();
+  });
+
+  it('leaves a failure main does not share alone', async () => {
+    expect(await check(failing(['evidence/other.bad']))).toBeNull();
+  });
+
+  it('answers no when the output named nothing or the command is not comparable', async () => {
+    expect(await check(failing(undefined))).toBeNull();
+    expect(await check(failing(['evidence/a.bad']), ['pnpm lint'])).toBeNull();
+  });
+
+  it('runs tests twice and treats a sometimes-red main as flaky', async () => {
+    let calls = 0;
+    const red = await checkRedOnMain({
+      failing: failing(['z.test.ts > t'], 'pnpm test'),
+      worktree: repo,
+      configured: ['pnpm test'],
+      runner: defaultRunner,
+      onMain: async () =>
+        ++calls === 1 ? { passed: false, items: ['z.test.ts > t'] } : { passed: true },
+    });
+    expect(red).toBeNull();
+    expect(calls).toBe(2);
+  });
+
+  it('gives no result when the setup on main fails', async () => {
+    put(origin, 'package.json', '{"name":"x","packageManager":"npm@10"}');
+    const sha = commit(origin, 'package without lockfile');
+    git(repo, 'fetch', '-q', 'origin');
+    expect(await runOnMain({ repoRoot: repo, command: COMMAND, sha, runner: defaultRunner })).toBe(
+      undefined,
+    );
+  });
+});
+
+describe('re-check of parked tasks', () => {
+  it('runs the command again only once main has moved, and resumes on green', async () => {
+    const board = path.join(root, 'board');
+    put(repo, '.ai-sdlc/verification.yaml', `verification:\n  format: "${COMMAND}"\n`);
+    const mainSha = git(origin, 'rev-parse', 'HEAD');
+    writeRedMain(board, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-1',
+      command: COMMAND,
+      items: ['evidence/a.bad'],
+      mainSha,
+      detectedAt: '2026-12-25T00:00:00Z',
+      parkedAt: '2026-12-25T00:00:00Z',
+    });
+    const run = () => checkParkedOnMain({ boardDir: board, repoRoot: repo, runner: defaultRunner });
+    expect(await run()).toEqual([]);
+    git(origin, 'rm', '-q', 'evidence/a.bad');
+    const green = commit(origin, 'repair');
+    expect(await run()).toEqual([{ command: COMMAND, sha: green, passed: true }]);
+    expect(listParkedRedMain(board)).toHaveLength(1);
+  });
+});
+
+describe('reading failing items', () => {
+  it('reads the 34 evidence files of DEC-0647 from prettier output', () => {
+    const files = Array.from(
+      { length: 34 },
+      (_, i) => `.ai-sdlc/decisions/evidence/DEC-${String(560 + i).padStart(4, '0')}.json`,
+    );
+    const output = [
+      'Checking formatting...',
+      ...files.map((f) => `[warn] ${f}`),
+      '[warn] Code style issues found in 34 files. Run Prettier with --write to fix.',
+    ].join('\n');
+    const items = parseFailingItems('pnpm format:check', output);
+    expect(items).toEqual(files);
+    expect(items!.some((i) => insideDiff(i, ['pipeline-cli/src/index.ts']))).toBe(false);
+  });
+
+  it('reads eslint, tsc, vitest and node:test output', () => {
+    expect(
+      parseFailingItems('pnpm lint', '/r/a.ts\n  1:2  error  no\n/r/b.ts\n  1:2  warning  w', [
+        '/r',
+      ]),
+    ).toEqual(['a.ts']);
+    expect(parseFailingItems('pnpm build', 'x build: src/a.ts(1,2): error TS1005: no')).toEqual([
+      'src/a.ts',
+    ]);
+    const tests = [
+      'pipeline-cli test:  FAIL  src/a.test.ts > suite > one',
+      ' FAIL  src/b.test.ts [ src/b.test.ts ]',
+      'test at /r/c.test.mjs:3:1',
+      '✖ two (1.5ms)',
+      'not ok 4 - three',
+      "  location: '/r/d.test.mjs:9:1'",
+    ].join('\n');
+    expect(parseFailingItems('pnpm test', tests, ['/r'])).toEqual([
+      'src/a.test.ts > suite > one',
+      'src/b.test.ts',
+      'c.test.mjs > two',
+      'd.test.mjs > three',
+    ]);
+  });
+
+  it('gives nothing when a failure cannot be attributed', () => {
+    expect(parseFailingItems('pnpm test', 'not ok 1 - a\nnot ok 2 - b')).toBeUndefined();
+    expect(parseFailingItems('pnpm test', 'not ok 1 - a')).toBeUndefined();
+    expect(
+      parseFailingItems('pnpm test', ' FAIL a.test.ts > x\nERROR: Coverage for lines'),
+    ).toBeUndefined();
+    expect(parseFailingItems('pnpm format:check', '[error] a.ts: SyntaxError')).toBeUndefined();
+    expect(parseFailingItems('pnpm lint', '  1:2  error  no')).toBeUndefined();
+  });
+
+  it('matches package-relative paths against the diff', () => {
+    expect(insideDiff('src/a.test.ts > s', ['pipeline-cli/src/a.test.ts'])).toBe(true);
+    expect(insideDiff('src/a.test.ts', ['pipeline-cli/src/b.test.ts'])).toBe(false);
+  });
+
+  it('maps expanded test steps to a command main can run', () => {
+    const configured = ['pnpm test', 'pnpm lint'];
+    expect(mainCommandFor('pnpm lint', configured)).toBe('pnpm lint');
+    expect(mainCommandFor('pnpm --filter ./pipeline-cli test:coverage', configured)).toBe(
+      'pnpm --filter ./pipeline-cli test',
+    );
+    expect(mainCommandFor("pnpm -r --no-bail --filter './x' test", configured)).toBe('pnpm test');
+    expect(mainCommandFor('node scripts/check-pr-patch-coverage.mjs', configured)).toBeUndefined();
+    expect(isRecheckable('pnpm --filter ./pipeline-cli test', configured)).toBe(true);
+    expect(isRecheckable('pnpm --filter ./../x test', configured)).toBe(false);
+    expect(isRecheckable('rm -rf /', configured)).toBe(false);
+  });
+});

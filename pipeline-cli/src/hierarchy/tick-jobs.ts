@@ -15,11 +15,14 @@ import { fileURLToPath } from 'node:url';
 
 import { appendUpkeepNote } from './tick-log.js';
 
-export const TICK_JOB_NAMES = ['parent-upkeep', 'land'] as const;
+export const TICK_JOB_NAMES = ['parent-upkeep', 'land', 'red-main'] as const;
 export type TickJobName = (typeof TICK_JOB_NAMES)[number];
 
 /** A job older than this no longer blocks the next one (the reconcile lock's stale age). */
 export const TICK_JOB_STALE_MS = 10 * 60 * 1000;
+
+/** AISDLC-1751: checking main installs, builds and tests, which outlasts the default. */
+const STALE_MS: Partial<Record<TickJobName, number>> = { 'red-main': 60 * 60 * 1000 };
 
 export type TickJobSpawn = (args: string[], cwd: string) => number | undefined;
 
@@ -82,7 +85,11 @@ export function startTickJob(o: StartTickJob): boolean {
     const prior = readJson<Running>(file);
     if (prior) {
       const alive = prior.pid !== undefined && (o.isAlive ?? pidAlive)(prior.pid);
-      if (alive && o.now.getTime() - Date.parse(prior.startedAt) < TICK_JOB_STALE_MS) return false;
+      if (
+        alive &&
+        o.now.getTime() - Date.parse(prior.startedAt) < (STALE_MS[o.name] ?? TICK_JOB_STALE_MS)
+      )
+        return false;
       appendUpkeepNote(o.boardDir, `tick job ${o.name} ended without a result`, o.now);
     }
     const running: Running = { ticket: randomUUID(), startedAt: o.now.toISOString() };

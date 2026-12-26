@@ -1,0 +1,43 @@
+/**
+ * The slow part of the red-main rule (AISDLC-1751), run as a detached tick job: for every parked
+ * task, run its command again once `origin/main` has moved.
+ */
+
+import { listParkedRedMain, type RedMainCheck } from '../dispatch/red-main.js';
+import type { Runner } from '../runtime/exec.js';
+import { fetchMainSha, isRecheckable, runOnMain } from '../steps/red-main-check.js';
+import { loadVerification } from '../steps/verification-config.js';
+import { verificationCommandList } from '../steps/verify-defaults.js';
+
+export interface RecheckOptions {
+  boardDir: string;
+  repoRoot: string;
+  runner: Runner;
+  /** Test seam. */
+  onMain?: typeof runOnMain;
+}
+
+export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck[]> {
+  const parked = listParkedRedMain(o.boardDir);
+  if (parked.length === 0) return [];
+  const sha = await fetchMainSha(o.runner, o.repoRoot);
+  if (!sha) return [];
+  const configured = verificationCommandList(loadVerification(o.repoRoot));
+  const due = new Set(
+    parked
+      .filter((r) => r.mainSha !== sha && isRecheckable(r.command, configured))
+      .map((r) => r.command),
+  );
+  const out: RedMainCheck[] = [];
+  for (const command of due) {
+    const run = await (o.onMain ?? runOnMain)({
+      repoRoot: o.repoRoot,
+      command,
+      sha,
+      runner: o.runner,
+      boardDir: o.boardDir,
+    });
+    if (run) out.push({ command, sha, passed: run.passed });
+  }
+  return out;
+}

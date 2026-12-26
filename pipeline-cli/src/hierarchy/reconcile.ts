@@ -12,6 +12,7 @@
  * machine from birth). The release-please PR is reported and never acted on.
  */
 
+import { isWaitingForMain, WAITING_FOR_MAIN_REASON } from '../dispatch/red-main.js';
 import {
   existsSync,
   mkdirSync,
@@ -123,6 +124,8 @@ export interface ReconcilePr extends PrFacts {
   baseMovedAt?: string;
   /** Where the task's manifest sits on the board, when it has one. */
   manifestState?: 'queue' | 'inflight';
+  /** AISDLC-1751: the task is parked until a check passes on main again. */
+  waitingForMain?: boolean;
   /** AISDLC-1091: why no lane can act on this PR; the row is `unowned` and goes to the planner. */
   unownedReason?: string;
   /**
@@ -339,6 +342,10 @@ export function decide(
   if (f.held === true && !f.merged) {
     if (f.autoMergeArmed === true) return { ...base, action: 'disarm-held' };
     return { ...base, action: 'held', ruling: `label ${PR_HOLD_LABEL}` };
+  }
+  // AISDLC-1751: the dispatch tick re-enters it; a red draft PR starts no round meanwhile.
+  if (f.waitingForMain === true && !f.merged) {
+    return { ...base, action: 'held', ruling: WAITING_FOR_MAIN_REASON };
   }
   // No lane owns it: a written reason and the planner, never a silent `none`.
   if (f.unownedReason !== undefined && !f.merged) {
@@ -2212,6 +2219,7 @@ export function gatherFacts(
         ? choreOnlySinceOf(run, cwd, readLanding(boardDir, p.number), p.headRefOid)
         : undefined;
     facts.push({
+      ...(taskId && isWaitingForMain(boardDir, taskId) ? { waitingForMain: true } : {}),
       ...(choreOnlySince === undefined ? {} : { choreOnlySince }),
       ...(reclaimable ? { reclaimable } : {}),
       ...(unownedReason === undefined ? {} : { unownedReason }),

@@ -200,6 +200,23 @@ export async function initTask(
     const behind = await syncFixWorktree(ctx, taskId, branch.branch, branch.worktreePath);
     if (behind) return { ok: false, reason: behind };
   }
+  // AISDLC-1751: main is green again. Rebase here, so the round verifies on the repaired main;
+  // the developer of a resumed round does not rebase (AISDLC-1227).
+  if (resume && inflightManifest?.resume?.rebaseOntoMain === true) {
+    const git = (args: string[]) =>
+      runner('git', args, { cwd: branch.worktreePath, allowFailure: true, timeout: 120_000 });
+    const fetched = await git(['fetch', 'origin', 'main']);
+    const rebased =
+      fetched.code === 0 ? await git(['rebase', '--autostash', 'origin/main']) : fetched;
+    if (rebased.code !== 0) {
+      await git(['rebase', '--abort']);
+      return {
+        ok: false,
+        cause: 'rebase-conflict',
+        reason: `${taskId}: rebasing ${branch.branch} onto origin/main failed: ${(rebased.stderr || rebased.stdout).trim()}`,
+      };
+    }
+  }
   // The target branch may predate the task file; Step 4 copies it into the worktree then.
   const parentTaskFile = fixesPr !== undefined ? findTaskFile(taskId, workDir) : null;
   await beginTask({
