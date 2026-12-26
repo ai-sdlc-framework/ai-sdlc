@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-26T06:37:52.544Z","decisionId":"DEC-0689","recommendedOptionId":"mitigate","reason":"The PR has not landed; it waited on DEC-0687, which is now answered, and a developer round is queued."}
