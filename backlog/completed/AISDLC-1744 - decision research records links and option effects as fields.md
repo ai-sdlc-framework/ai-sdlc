@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1744
 title: 'feat(pipeline-cli): decision research records links, option effects and undo cost as checked fields'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -43,13 +43,13 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A ledger with a valid `structure` block passes `cli-decisions evidence check`; every one of the 143 ledgers under `.ai-sdlc/decisions/evidence/` gives the same result as before the change.
-- [ ] #2 The check fails and names the item for each of: a quote not in the draft, an unknown decision id, an option without `builds`, an option without `undo`, an entry for an option the record lacks. One test for each.
-- [ ] #3 `--structure` on `add`, `answer` and `evidence attach` stores the block; without `--draft` it is refused with a message that says why.
-- [ ] #4 `showDecisionEvidence` returns the stored block; a test reads one back.
-- [ ] #5 The skill text names the file, every field and the rule for `inferred`.
-- [ ] #6 Ledger files written by this code pass `pnpm format:check`.
-- [ ] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 A ledger with a valid `structure` block passes `cli-decisions evidence check`; every one of the 143 ledgers under `.ai-sdlc/decisions/evidence/` gives the same result as before the change.
+- [x] #2 The check fails and names the item for each of: a quote not in the draft, an unknown decision id, an option without `builds`, an option without `undo`, an entry for an option the record lacks. One test for each.
+- [x] #3 `--structure` on `add`, `answer` and `evidence attach` stores the block; without `--draft` it is refused with a message that says why.
+- [x] #4 `showDecisionEvidence` returns the stored block; a test reads one back.
+- [x] #5 The skill text names the file, every field and the rule for `inferred`.
+- [x] #6 Ledger files written by this code pass `pnpm format:check`.
+- [x] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
@@ -58,3 +58,49 @@ references:
 - **Dependency on AISDLC-1726.** Order only: both change `pipeline-cli/src/cli/decisions.ts`.
 - **Knowledge store.** `cli-context query "decision draft evidence ledger structured fields"` returned no entries on 2026-12-25.
 - **Records.** DEC-0468 (the planner answers class a and b questions with a passing ledger), RFC-0066 (control service and desktop app).
+
+## Final Summary
+
+## Summary
+
+The decision evidence ledger now takes an optional `structure` block (situation, links between decisions, and each option's build, undo cost and effects). `evidence check` refuses a block with a gap, `add`, `answer` and `evidence attach` take `--structure`, and `showDecisionEvidence` returns the block. Draft PR #4108 is open.
+
+## Changes
+
+- spec/schemas/decision-evidence-ledger.v1.schema.json
+- reference/src/core/generated-schemas.ts
+- pipeline-cli/attestation-core/evidence-ledger-core.mjs
+- pipeline-cli/attestation-core/evidence-ledger-core.d.mts
+- pipeline-cli/src/decisions/evidence-ledger.ts
+- pipeline-cli/src/cli/decisions.ts
+- pipeline-cli/src/cli/decisions-answer.ts
+- pipeline-cli/src/cli/decisions-ledger.ts
+- pipeline-cli/src/cli/decisions-evidence.test.ts
+- ai-sdlc-plugin/skills/decision-rubric/SKILL.md
+- docs/operations/decision-authority.md
+
+## Design decisions
+
+`pnpm dark-code:check` passed, and the pre-push patch coverage was 127/127 lines. AC1: all 180 ledgers in the evidence directory (the task says 143), none with `structure`, give identical results with the old and new checker.
+
+Three limits for reviewers:
+- Option coverage is checked only when the record is known. It is skipped for a research-time ledger with no record yet, for the governance gate's RFC scan, and for `--file` on a decision that exists only on origin.
+- Options added by a free-text answer need no `structure` entry.
+- The `decisions.evidence` response schema in `control-contract` is unchanged, so a client that parses with it drops `structure`. AISDLC-1745 and AISDLC-1746 need to add it.
+
+`npx backlog-drift check` exits 1 locally; the output I inspected showed warnings and info lines, and a search for error markers found none.
+
+/Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1744/backlog/tasks/AISDLC-1744 - decision research records links and option effects as fields.md has an uncommitted status change (To Do to In Progress) that I did not make and left out of the commit.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (3502 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
