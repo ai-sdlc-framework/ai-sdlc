@@ -91,7 +91,7 @@ const ctx = (over: Partial<WatchdogContext> = {}): WatchdogContext => ({
 });
 
 describe('the hand-off table', () => {
-  it('declares the fourteen rows with id, reader, owner, limit, outcome and repair id', () => {
+  it('declares the sixteen rows with id, reader, owner, limit, outcome and repair id', () => {
     expect(HANDOFF_ROWS.map((r) => r.id)).toEqual([
       'brief-to-queue',
       'queue-to-claim',
@@ -104,6 +104,7 @@ describe('the hand-off table', () => {
       'control-line',
       'escalation-to-answer',
       'decision-at-operator',
+      'decision-to-research',
       'worktree-to-removal',
       'component-liveness',
       'disk-growth',
@@ -223,7 +224,7 @@ describe('boardDirProblem and the command', () => {
       ),
     ).toBe(0);
     expect(existsSync(path.join(board, WATCHDOG_REPORT_FILE))).toBe(true);
-    expect(logs[0]).toMatch(/^watchdog: 15 row\(s\)/);
+    expect(logs[0]).toMatch(/^watchdog: 16 row\(s\)/);
   });
 });
 
@@ -313,7 +314,7 @@ describe('a run', () => {
     expect(files.filter((f) => f.includes('.tmp-'))).toEqual([]);
     const report = JSON.parse(readFileSync(path.join(board, WATCHDOG_REPORT_FILE), 'utf8'));
     expect(report.schemaVersion).toBe('v1');
-    expect(report.rows).toHaveLength(15);
+    expect(report.rows).toHaveLength(16);
     const lines = readFileSync(path.join(board, WATCHDOG_LOG_FILE), 'utf8').trim().split('\n');
     expect(lines).toHaveLength(2);
     expect(JSON.parse(lines[0]!)).toMatchObject({ at: NOW.toISOString() });

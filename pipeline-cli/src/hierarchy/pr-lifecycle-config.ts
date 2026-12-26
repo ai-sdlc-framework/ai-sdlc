@@ -85,6 +85,7 @@ export const WATCHDOG_OVERRIDABLE_ROWS = [
   'failed-verdict',
   'control-line',
   'escalation-to-answer',
+  'decision-to-research',
 ] as const;
 
 /** Default webhook receiver port (webhook.ts re-exports it). */
