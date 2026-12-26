@@ -212,6 +212,44 @@ describe('approval-fence', () => {
     }
   });
 
+  it('does not stop at an earlier word that is only named like a client', () => {
+    for (const c of [
+      'GH_CONFIG_DIR=~/.config/gh gh pr review 7 --approve',
+      'mise exec gh -- gh pr review 7 --approve',
+      `GH_CONFIG_DIR=~/.config/gh gh api ${REVIEWS} -f event=APPROVE`,
+      `GH_CONFIG_DIR=~/.config/gh gh api ${DEPLOY} -f state=approved`,
+      'CACHE=/tmp/http gh pr review 7 --approve',
+      'X=/usr/bin/curl gh pr review 7 --approve',
+      'mise exec http -- gh pr review 7 --approve',
+      `env -C /opt/curl gh api ${REVIEWS} -f event=APPROVE`,
+    ]) {
+      assert.equal(d(c), 'deny', c);
+    }
+  });
+
+  it('reads a grouped short flag of gh api and fails closed on an unknown one', () => {
+    for (const c of [
+      `gh api ${REVIEWS} -if event=APPROVE`,
+      `gh api ${REVIEWS} -iF event=APPROVE`,
+      `gh api ${REVIEWS} -iXPOST --input approve.json`,
+      `gh api ${DEPLOY} -iF 'environment_ids[]=1' -if state=approved`,
+      `gh api ${REVIEWS} -Zf event=APPROVE`,
+      `gh api ${REVIEWS} -vX POST`,
+      `gh api ${DEPLOY} -zz`,
+    ]) {
+      assert.equal(d(c), 'deny', c);
+    }
+    for (const c of [
+      `gh api -i ${REVIEWS}`,
+      `gh api ${REVIEWS} -iq '.[].state'`,
+      `gh api ${REVIEWS} -if event=COMMENT -f body=hi`,
+      'GH_CONFIG_DIR=~/.config/gh gh pr review 7 --comment -b x',
+      'gh api repos/o/r/issues -if title=x',
+    ]) {
+      assert.equal(d(c), 'none', c);
+    }
+  });
+
   it('allows ordinary commands that only sit near the approval surface', () => {
     for (const c of [
       'gh pr list --search "review" -a bob',

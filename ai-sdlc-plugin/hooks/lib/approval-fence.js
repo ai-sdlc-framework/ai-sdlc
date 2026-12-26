@@ -183,23 +183,36 @@ function reviewAllowed(args) {
   return other;
 }
 
-const API_FLAG = /^(-X|--method|-f|-F|--field|--raw-field|--input)(?:=?(.*))?$/s;
-const API_SKIP = /^(?:-[Hqtp]|--(?:header|jq|template|cache|hostname|preview))$/;
+// gh lets the boolean -i lead a group that ends in a value flag: `-if x=y`, `-iXPOST`.
+const API_FLAG = /^(-i*[XfF]|--method|--field|--raw-field|--input)(?:=?(.*))?$/s;
+const API_SKIP = /^(?:-i*[Hqtp]|--(?:header|jq|template|cache|hostname|preview))$/;
+/** The other short words gh is known to accept: booleans, or a skipped flag with its value. */
+const API_SHORT = /^-(?:i+$|h$|i*[Hqtp])/;
+const ASSIGNMENT = /^[A-Za-z_]\w*\+?=/;
 
 function checkGhApi(args, { read }) {
   const fields = [];
   const inputs = [];
   let method = null;
   let endpoint = null;
+  let unknown = false;
   for (let i = 0; i < args.length; i++) {
     const m = API_FLAG.exec(args[i]);
     if (m) {
       const value = m[2] || (args[++i] ?? '');
-      if (m[1] === '-X' || m[1] === '--method') method = value.toUpperCase();
-      else if (m[1] === '--input') inputs.push(value);
-      else fields.push({ typed: m[1] === '-F' || m[1] === '--field', text: value });
+      const flag = m[1].startsWith('--') ? m[1] : `-${m[1].at(-1)}`;
+      if (flag === '-X' || flag === '--method') method = value.toUpperCase();
+      else if (flag === '--input') inputs.push(value);
+      else fields.push({ typed: flag === '-F' || flag === '--field', text: value });
     } else if (API_SKIP.test(args[i])) i++;
     else if (!args[i].startsWith('-')) endpoint ??= args[i];
+    else if (args[i][1] !== '-' && !API_SHORT.test(args[i])) unknown = true;
+  }
+  // A short-flag group that cannot be parsed may carry the method or a field.
+  if (unknown) {
+    const target = readPath(endpoint ?? '') ?? '';
+    if (REVIEWS_PATH.test(target)) return WHAT_REVIEW;
+    if (DEPLOYMENT_PATH.test(target)) return WHAT_DEPLOYMENT;
   }
   const values = (key) =>
     fields
@@ -287,19 +300,30 @@ function checkHttp(client, args, { read, raw }) {
   return null;
 }
 
+/** The verdict on `words[i]` read as the command that takes the words after it. */
+function checkCommand(words, i, context) {
+  const name = basename(words[i]);
+  const args = words.slice(i + 1);
+  if (HTTP_CLIENTS.has(name)) return checkHttp(name, args, context);
+  // `$GH pr review` and `"$(which gh)" api` are gh too.
+  if (name !== 'gh' && !(words[i].startsWith('$') && /^(?:pr|api)$/.test(args[0]))) return null;
+  const plain = args.filter(
+    (a, k) => !a.startsWith('-') && !/^(?:-R|--repo|--hostname)$/.test(args[k - 1]),
+  );
+  if (plain[0] === 'api') return checkGhApi(args.slice(args.indexOf('api') + 1), context);
+  if (plain[0] !== 'pr' || plain[1] !== 'review') return null;
+  return reviewAllowed(args.slice(args.indexOf('review') + 1)) ? null : WHAT_REVIEW;
+}
+
+/**
+ * Every word is tried: a path or an argument named like a client (`mise exec gh -- gh`) must not
+ * end the scan. `NAME=value` is never the command.
+ */
 function checkSegment(words, context) {
   for (let i = 0; i < words.length; i++) {
-    const name = basename(words[i]);
-    const args = words.slice(i + 1);
-    if (HTTP_CLIENTS.has(name)) return checkHttp(name, args, context);
-    // `$GH pr review` and `"$(which gh)" api` are gh too.
-    if (name !== 'gh' && !(words[i].startsWith('$') && /^(?:pr|api)$/.test(args[0]))) continue;
-    const plain = args.filter(
-      (a, k) => !a.startsWith('-') && !/^(?:-R|--repo|--hostname)$/.test(args[k - 1]),
-    );
-    if (plain[0] === 'api') return checkGhApi(args.slice(args.indexOf('api') + 1), context);
-    if (plain[0] !== 'pr' || plain[1] !== 'review') return null;
-    return reviewAllowed(args.slice(args.indexOf('review') + 1)) ? null : WHAT_REVIEW;
+    if (ASSIGNMENT.test(words[i])) continue;
+    const what = checkCommand(words, i, context);
+    if (what) return what;
   }
   return null;
 }
