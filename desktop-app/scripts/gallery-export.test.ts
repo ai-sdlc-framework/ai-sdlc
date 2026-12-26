@@ -104,7 +104,7 @@ describe('gallery export (AC9)', () => {
   it('carries the tokens of both themes and the sample data of the views', () => {
     expect(html).toContain('--color-bg');
     expect(html).toContain('data-theme');
-    expect(html).toContain('Who decides a dependency limit');
+    expect(html).toContain('Who owns pushes from several machines?');
     expect(html).toContain('prefers-color-scheme');
   });
 });
