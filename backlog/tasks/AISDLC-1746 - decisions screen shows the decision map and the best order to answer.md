@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1746
 title: 'feat(desktop-app): the Decisions screen shows the decision map and the best order to answer'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
