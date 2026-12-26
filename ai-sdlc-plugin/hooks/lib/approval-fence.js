@@ -22,6 +22,7 @@ const SURFACE =
   /\bpr\s+(?:-\S+(?:\s+|=)\S+\s+)*review\b|(?:pulls\b[\s\S]*|\$\{?\w+\}?)\/reviews\b|pending_deployments|deployment_protection_rule|\b(?:addPullRequestReview|submitPullRequestReview|approveDeployments)\b/;
 const REVIEWS_PATH = /\/reviews(?:\/[^/]+\/events)?$/;
 const DEPLOYMENT_PATH = /\/(?:pending_deployments|deployment_protection_rule)$/;
+const GRAPHQL_PATH = /\/graphql$/;
 const REVIEW_MUTATION = /\b(?:addPullRequestReview|submitPullRequestReview)\b/;
 /** A shell value is readable in the owner or repository part, or right after one of these. */
 const NUMBERED =
@@ -208,9 +209,10 @@ function checkGhApi(args, { read }) {
     else if (!args[i].startsWith('-')) endpoint ??= args[i];
     else if (args[i][1] !== '-' && !API_SHORT.test(args[i])) unknown = true;
   }
+  const path = readPath(endpoint ?? '');
   // A short-flag group that cannot be parsed may carry the method or a field.
   if (unknown) {
-    const target = readPath(endpoint ?? '') ?? '';
+    const target = path ?? '';
     if (REVIEWS_PATH.test(target)) return WHAT_REVIEW;
     if (DEPLOYMENT_PATH.test(target)) return WHAT_DEPLOYMENT;
   }
@@ -218,7 +220,7 @@ function checkGhApi(args, { read }) {
     fields
       .filter((f) => f.text.startsWith(`${key}=`))
       .map((f) => ({ ...f, v: f.text.slice(key.length + 1) }));
-  if (endpoint === 'graphql') {
+  if (GRAPHQL_PATH.test(path ?? '')) {
     if (fields.some((f) => f.text.startsWith('$'))) return WHAT_UNREADABLE;
     const queries = values('query').map((f) =>
       f.typed && f.v.startsWith('@') ? read(f.v.slice(1)) : f.v,
@@ -228,7 +230,6 @@ function checkGhApi(args, { read }) {
   }
   if (!(method ? method !== 'GET' : fields.length || inputs.length)) return null;
 
-  const path = readPath(endpoint ?? '');
   if (path === null) return WHAT_UNREADABLE;
 
   const review = REVIEWS_PATH.test(path);
@@ -292,7 +293,7 @@ function checkHttp(client, args, { read, raw }) {
       if (unreadable || !REJECTED_FIELD.test(body) || APPROVED_FIELD.test(`${raw}\n${body}`)) {
         return WHAT_DEPLOYMENT;
       }
-    } else if (/\/graphql$/.test(path)) {
+    } else if (GRAPHQL_PATH.test(path)) {
       const what = data.length ? checkGraphql(data) : WHAT_UNREADABLE;
       if (what) return what;
     }

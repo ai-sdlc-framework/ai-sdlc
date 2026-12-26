@@ -25,6 +25,14 @@ const readFile = (p) => files[p] ?? null;
 const d = (c) => evaluateApprovalCommand(c, { readFile }).decision;
 const REVIEWS = 'repos/o/r/pulls/7/reviews';
 const DEPLOY = 'repos/o/r/actions/runs/9/pending_deployments';
+const GRAPHQL_FORMS = [
+  '/graphql',
+  'https://api.github.com/graphql',
+  'graphql/',
+  "'graphql?x=1'",
+  'https://ghe.example.com/api/graphql',
+];
+const APPROVE_MUTATION = 'mutation{addPullRequestReview(input:{event:APPROVE}){clientMutationId}}';
 
 describe('approval-fence', () => {
   it('denies every form of an approving review', () => {
@@ -57,6 +65,10 @@ describe('approval-fence', () => {
       'gh api graphql -F query=@approve.graphql',
       'gh api graphql -F query=@missing.graphql',
       `curl https://api.github.com/graphql -d '{"query":"mutation{addPullRequestReview(input:{event:APPROVE}){clientMutationId}}"}'`,
+      ...GRAPHQL_FORMS.flatMap((e) => [
+        `gh api ${e} -f query='${APPROVE_MUTATION}'`,
+        `gh api ${e} --input approve.graphql`,
+      ]),
     ]) {
       assert.equal(d(c), 'deny', c);
     }
@@ -162,6 +174,7 @@ describe('approval-fence', () => {
       `gh api ${DEPLOY} -f state=rejected -F 'environment_ids[]=1'`,
       `gh api graphql -f query='mutation{addPullRequestReview(input:{event:COMMENT}){clientMutationId}}'`,
       'gh api graphql -F query=@repo.graphql',
+      "gh api /graphql -f query='query { viewer { login } }'",
       'echo "gh pr review 7 --approve"',
       "cat <<'EOF'\ngh pr review 7 --approve\nEOF",
       'gh pr view 7 --json reviews',
