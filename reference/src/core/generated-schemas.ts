@@ -10731,6 +10731,17 @@ export const untrustedPrReportV1Schema = {
         },
       },
     },
+    skippedTests: {
+      type: 'object',
+      required: ['base', 'head'],
+      additionalProperties: false,
+      description:
+        'Skipped tests of the base and head run. Information only: the changed code can forge it, so no gate reads it.',
+      properties: {
+        base: { type: 'integer', minimum: 0, description: 'Skipped on the base tree.' },
+        head: { type: 'integer', minimum: 0, description: 'Skipped on the head tree.' },
+      },
+    },
     sandboxStop: {
       type: 'object',
       required: ['outcome', 'message'],

@@ -23,3 +23,16 @@ export function canExecIn(parent: string): boolean {
 }
 
 export const CAN_EXEC_TMP = canExecIn(tmpdir());
+
+/**
+ * Why the skips would hide tests from ordinary CI, or undefined (DEC-0687).
+ * Only the sandbox may skip; it mounts its base tree at `/sandbox/base`.
+ */
+export function skipsInOrdinaryCi(
+  env: Record<string, string | undefined>,
+  canExec: boolean,
+  inSandbox: boolean,
+): string | undefined {
+  if (env['GITHUB_ACTIONS'] !== 'true' || inSandbox || canExec) return undefined;
+  return 'the temp directory cannot execute files in ordinary CI, so tests are being skipped';
+}
