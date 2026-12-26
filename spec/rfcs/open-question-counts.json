@@ -2,6 +2,6 @@
   "RFC-0001-template.md": 2,
   "RFC-0012-two-tier-pipeline-architecture.md": 4,
   "RFC-0036-spec-kit-bridge-adopter-authoring.md": 2,
-  "RFC-0038-adopter-defined-reviewer-extension-point.md": 5,
+  "RFC-0038-adopter-defined-reviewer-extension-point.md": 1,
   "RFC-0039-adopter-defined-pipeline-gate-extension.md": 1
 }

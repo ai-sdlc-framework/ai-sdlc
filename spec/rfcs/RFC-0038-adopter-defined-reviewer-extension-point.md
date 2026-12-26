@@ -198,9 +198,44 @@ A heavier proposal — register reviewers via a programmatic API rather than con
    **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 6. **Frontier discovery via cli-deps vs PluginContext extension**: when a subprocess-plugin reviewer needs access to the framework's dependency graph (e.g., to enforce shard/lane label constraints against known task topology), should it receive this via a cli-deps snapshot path injected by the harness, or via an explicit `PluginContext` extension (e.g., `context.frontier`)?
+
+   **Resolution (2026-12-26, planner, full rubric): build neither; a script that needs the graph runs `cli-deps` itself (option a).** (DEC-0670)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0670.json`.
+   Section 10 is not in version 1 (question 5). `cli-deps` already ships with `frontier` and `snapshot`, and a verification command runs in the task's worktree, so it can call the tool.
+   **Counter-argument:** each script then depends on command output that may change, and may read a graph slightly different from the dispatcher's. It survives because a snapshot file has the same format problem.
+   **Depends on:** `cli-deps` (exists); a paragraph in the documentation page of question 5 (task AISDLC-1790, not built). It must say to fetch first, because a worktree's backlog can be older than main, and that `cli-deps` prints no labels, so a label rule reads the task files.
+   **Check:** `cli-deps` output plus the task files is enough for such a rule, including shard and lane labels. Falsified by a rule that needs data found in neither.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 7. **Operator overrides — per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?
+
+   **Resolution (2026-12-26, planner, full rubric): no skip condition and no skip flag; a broken check is fixed or removed by a reviewed change to the base branch (option a).** (DEC-0671)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0671.json`.
+   With section 10 out of version 1 there is no plugin reviewer to skip, and a flag would let anyone who can start a run, including an agent session, remove a gate.
+   **Counter-argument:** when the script itself is broken, the same script may block its repair. It survives because the checks of question 5 are ordinary commands and CI checks that the repository owner can change. If that deadlock happens, add a time-limited skip recorded as a decision, not a flag.
+   **Depends on:** nothing new.
+   **Check:** a broken check can be fixed through a normal pull request. Falsified by a check that blocks its own repair.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 8. **Distinguishing exit-code-1 vs exit-code-2 in audit trail**: how should the framework surface exit-code-1 (gate-fail, structured policy violation) vs exit-code-2 (plugin-internal error) distinctly in the verdict JSON and operator audit trail? Should the verdict `approved: false` carry a `failureKind: 'policy-gate' | 'plugin-error'` discriminant?
+
+   **Resolution (2026-12-26, planner, full rubric): add no verdict field; document that exit code 1 means a rule was broken and 2 means the check itself broke (option a).** (DEC-0672)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0672.json`.
+   The verification step already records each command's exit code, a timed-out flag and the end of its output, in a local run file and not in the merge record. Both codes keep blocking.
+   **Counter-argument:** a developer agent handed a crashed check may change code, or the script, for a fault that is not theirs. It survives because the output names the crash and reviewers see script edits. Sending code 2 to the operator is the next step if this is observed.
+   **Depends on:** the recorded exit code and output (exist); the documentation page of question 5 (task AISDLC-1790, not built), which must require a non-zero exit on any error, because a crash that exits 0 looks like a pass.
+   **Check:** the recorded output is enough to tell the two apart. Falsified by a misrouted crash in a real run.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 9. **Optional `ReviewerPlugin extends OrchestratorPlugin` typed interface**: should the framework ship a typed `ReviewerPlugin` interface that extends `OrchestratorPlugin` with reviewer-specific metadata (e.g., `classifierKey`, `fanOutWeight`, `verdictShape`)? Or is the untyped `OrchestratorPlugin` + runtime duck-typing sufficient for v1?
+
+   **Resolution (2026-12-26, planner, full rubric): do not ship a `ReviewerPlugin` type; `OrchestratorPlugin` stays as it is (option a).** (DEC-0673)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0673.json`.
+   The proposed fields have no reader, and a public type would suggest support that does not exist.
+   **Counter-argument:** without a type, authors copy the example in section 10.5, which throws and yields no verdict. It survives because section 10 is marked as not part of version 1.
+   **Depends on:** nothing new.
+   **Check:** no outside project needs this type. Falsified by an adopter plugin that needs typed reviewer fields; issue 730 reports an adopter gate, which is not verified.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 ## 9. References
 

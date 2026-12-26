@@ -813,3 +813,9 @@ reviews. No lifecycle was promoted and no sign-off was added. The unresolved-OQ 
 scripted checks run as a verification command or a required CI check. The operator accepted the option; it has a passing
 evidence ledger and is provisional until Alexander Kline (Product owner, RFC author) reviews. OQ-1 (DEC-0665) stays open
 until the staged review trial of AISDLC-679 has a result. The unresolved-OQ total falls by one.
+
+**2026-12-26 — RFC-0038 OQ-6 to OQ-9 are answered by the planner (DEC-0670 to DEC-0673, DEC-0468).** All four follow from
+OQ-5: no graph field or snapshot (scripts run `cli-deps`), no skip flag, no new verdict field (exit codes are documented)
+and no `ReviewerPlugin` type. Each has a passing evidence ledger and is provisional until Alexander Kline (Product owner,
+RFC author) reviews. Only OQ-1 (DEC-0665) stays open. No lifecycle was promoted and no sign-off was added. The
+unresolved-OQ total falls by four.
