@@ -444,7 +444,17 @@ return no entries, and writes create the folders they need.
 (frontmatter stripped) in the entry `body`, so retrieval can match and inject the substance
 and not only the title (AISDLC-1496). `ingest-sections <path>` takes a file or a directory;
 a directory ingests every `*.md` under it recursively in sorted order, for example
-`ingest-sections docs/operations`. Re-running on unchanged inputs adds no entries.
+`ingest-sections docs/operations`. Re-running on unchanged inputs adds and changes nothing.
+
+Each `##` section with text becomes one entry (AISDLC-1772):
+
+- The id is `section-<source>-<heading>`, both lowercased with every other run of characters
+  turned into `-`. A second or later equal heading in one document gets `-2`, `-3` and so on in
+  reading order, so inserting an equal heading above another moves the numbers.
+- The file is `<trunk>/<id>.md`; a name over 200 characters is cut and ends in a hash of the id.
+- An existing entry is found by id, so one stored under the earlier `<trunk>/<heading>.md` path
+  stays there. It is rewritten only when the section text changed, and the summary line counts
+  the others as `unchanged`.
 
 ## Generated records ingest
 
