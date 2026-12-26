@@ -1,0 +1,199 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: var(--space-2) var(--space-5);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.key {
+  display: inline-block;
+  width: var(--space-6);
+  margin-right: var(--space-1);
+  vertical-align: middle;
+  border-top: var(--focus-ring-width) solid var(--color-border-strong);
+}
+
+.key[data-key='inferred'] {
+  border-top-style: dashed;
+  border-top-color: var(--status-waiting-solid);
+}
+
+.key[data-key='relates'] {
+  border-top-style: dotted;
+}
+
+.note {
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+/* Scrolls both ways, so the sideways bar stays in view under a tall map. */
+.scroll {
+  min-height: 0;
+  overflow: auto;
+}
+
+.scroll > svg {
+  display: block;
+}
+
+.link {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: var(--border-width);
+}
+
+.link[data-type='relates'] {
+  stroke-dasharray: 2 4;
+}
+
+.link[data-type='rests-on'] {
+  opacity: 0.45;
+}
+
+.link[data-basis='inferred'] {
+  stroke: var(--status-waiting-solid);
+  stroke-dasharray: 6 4;
+}
+
+.link[data-on='true'] {
+  stroke-width: var(--focus-ring-width);
+  opacity: 1;
+}
+
+.link[data-on='true'][data-basis='quoted'] {
+  stroke: var(--color-accent);
+}
+
+.link[data-off='true'] {
+  opacity: 0.15;
+}
+
+.head-quoted {
+  fill: var(--color-border-strong);
+}
+
+.head-inferred {
+  fill: var(--status-waiting-solid);
+}
+
+.head-on {
+  fill: var(--color-accent);
+}
+
+/*
+ * The box fills its place in the drawing. It takes no position or opacity of its own: WebKit
+ * misplaces such content inside a drawing.
+ */
+.box {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  text-align: left;
+}
+
+.box:hover {
+  background: var(--color-surface-hover);
+}
+
+.box:focus-visible {
+  outline-offset: calc(var(--focus-ring-width) * -2);
+}
+
+.box[data-open='false'] {
+  background: var(--status-done-bg);
+  color: var(--status-done-fg);
+}
+
+.box[data-person='true'] {
+  border: var(--focus-ring-width) solid var(--status-failed-solid);
+}
+
+.box[data-changes='true'] {
+  border: var(--focus-ring-width) dotted var(--status-waiting-solid);
+}
+
+.box[data-moot='true'] {
+  border-style: dashed;
+}
+
+.box[data-moot='true'] .summary {
+  text-decoration: line-through;
+}
+
+.box[aria-current='true'] {
+  border: calc(var(--focus-ring-width) + var(--border-width)) solid var(--color-accent);
+  background: var(--color-surface-selected);
+}
+
+/* The text is muted, not the box faded, so it stays readable. */
+.box[data-dim='true'] {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.top {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.id {
+  font-family: var(--font-mono);
+}
+
+.tag {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--badge-type-neutral-bg);
+  color: var(--badge-type-neutral-fg);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.tag[data-tag='needs'] {
+  background: var(--status-failed-bg);
+  color: var(--status-failed-fg);
+}
+
+.tag[data-tag='would'] {
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-fg);
+}
+
+.tag[data-tag='trying'] {
+  background: var(--status-done-bg);
+  color: var(--status-done-fg);
+}
+
+.summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.box[data-open='false'] .summary {
+  -webkit-line-clamp: 1;
+}

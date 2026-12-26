@@ -658,6 +658,55 @@ export const calls = {
     ]),
   },
 
+  /**
+   * The decision map (contract 1.17.0, AISDLC-1746): the open decisions, the closed ones they rest
+   * on, the links between them and the best order to answer. A link leads from the decision that
+   * bears on the other, so a `rests-on` link leads from the settled one.
+   */
+  'decisions.graph': {
+    request: z.object({}),
+    response: z.object({
+      nodes: z.array(
+        z.object({
+          id: z.string(),
+          summary: z.string().max(MAX_STRUCTURE_TEXT),
+          open: z.boolean(),
+          needsPerson: z.boolean(),
+          hasBlock: z.boolean(),
+          settles: count,
+          affects: count,
+          options: z
+            .array(
+              z.object({
+                id: z.string().max(MAX_STRUCTURE_TEXT),
+                effects: z
+                  .array(
+                    z.object({
+                      kind: z.enum(['moot', 'changes', 'opens']),
+                      target: z.string().optional(),
+                      basis,
+                    }),
+                  )
+                  .max(MAX_STRUCTURE_ITEMS),
+              }),
+            )
+            .max(MAX_STRUCTURE_ITEMS),
+        }),
+      ),
+      links: z.array(
+        z.object({
+          from: z.string(),
+          to: z.string(),
+          type: z.enum(['settles', 'shapes', 'relates', 'rests-on']),
+          basis,
+        }),
+      ),
+      order: z.array(z.string()),
+      withoutBlock: count,
+      missingLinks: count,
+    }),
+  },
+
   /** The research state of one decision (AISDLC-1662): the request record, else the ledger. */
   'decisions.researchStatus': {
     request: z.object({ decisionId: nonEmpty }),

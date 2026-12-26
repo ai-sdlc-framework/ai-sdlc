@@ -2,6 +2,11 @@ import type { ControlEvent } from '@ai-sdlc/control-contract';
 import { now } from '../clock.js';
 import type { ServiceStore, ViewApi } from '../service.js';
 import { knowledgeSample } from './sample-knowledge.js';
+import {
+  sampleDecisionGraph,
+  SAMPLE_OPEN_DECISIONS,
+  SAMPLE_SETTLED_DECISIONS,
+} from './sample-decision-graph.js';
 
 /** Sample data for the gallery: what the service would answer, with no service behind it. */
 
@@ -103,21 +108,19 @@ const limit = (
 
 /**
  * Decisions shaped like the decision map mockup's data (AISDLC-1745): DEC-0615 has a `moot` effect
- * and an inferred link; DEC-0468 has no `structure` block; DEC-0423 is closed.
+ * and an inferred link and alone has a `structure` block; the closed ones are answered.
  */
-const SAMPLE_DECISIONS: Record<string, [lifecycle: string, summary: string]> = {
-  'DEC-0615': ['open', 'Limit how many agents work at once?'],
-  'DEC-0616': ['open', 'May a run get past the limit?'],
-  'DEC-0617': ['open', 'How are running agents counted?'],
-  'DEC-0468': ['open', 'Who decides a dependency limit'],
-  'DEC-0423': ['answered', 'Run affected tests only before a push'],
-  'DEC-0284': ['answered', 'Verdict records replace attestation envelopes'],
-  'DEC-0504': ['answered', 'The palette is navigation only'],
-};
+const SAMPLE_DECISIONS: Record<string, [lifecycle: string, summary: string]> = Object.fromEntries([
+  ...SAMPLE_OPEN_DECISIONS.map(([id, summary]) => [id, ['open', summary]]),
+  ...SAMPLE_SETTLED_DECISIONS.map(([id, summary]) => [id, ['answered', summary]]),
+  // Closed decisions nothing open rests on: listed, not on the map.
+  ['DEC-0284', ['answered', 'Verdict records replace attestation envelopes']],
+  ['DEC-0504', ['answered', 'The palette is navigation only']],
+]);
 
 const sampleDecision = (id: string) => {
-  const [lifecycle, summary] = SAMPLE_DECISIONS[id] ?? SAMPLE_DECISIONS['DEC-0468']!;
-  return decision(SAMPLE_DECISIONS[id] ? id : 'DEC-0468', lifecycle, summary);
+  const [lifecycle, summary] = SAMPLE_DECISIONS[id] ?? SAMPLE_DECISIONS['DEC-0618']!;
+  return decision(SAMPLE_DECISIONS[id] ? id : 'DEC-0618', lifecycle, summary);
 };
 
 const NO_GATE = 'If the answer is no gate, there is nothing to bypass.';
@@ -244,6 +247,7 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
       .filter((d) => !p.state || (d.status.lifecycle === 'open') === (p.state === 'open'));
     return { items, total: items.length, nextCursor: null, skipped: 0 };
   },
+  'decisions.graph': () => sampleDecisionGraph,
   'decisions.show': (p) => {
     const id = String(p.decisionId);
     const base = sampleDecision(id);

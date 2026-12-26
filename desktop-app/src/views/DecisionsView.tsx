@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Button,
   EmptyState,
@@ -29,6 +29,8 @@ import {
   structureOf,
   type Trial,
 } from './DecisionStructure.js';
+import { DecisionMap } from './DecisionMap.js';
+import { whyLine, type DecisionGraph } from './decision-map-layout.js';
 import styles from './DecisionsView.module.css';
 import {
   LoadedBody,
@@ -696,11 +698,49 @@ type ClosedList = Pick<
   'items' | 'total' | 'hasMore' | 'loadingMore' | 'error' | 'loadMore'
 >;
 
+/** Where the choice to show the map is kept. */
+const MAP_KEY = 'ai-sdlc.decisions.map';
+
+/** The map is shown unless it was switched off; a blocked store only costs the memory. */
+function useMapSwitch(): [boolean, () => void] {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(MAP_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  return [
+    on,
+    () => {
+      try {
+        localStorage.setItem(MAP_KEY, on ? 'off' : 'on');
+      } catch {
+        // The choice then lasts only while the screen is open.
+      }
+      setOn(!on);
+    },
+  ];
+}
+
+/**
+ * The open decisions in the order the service computed. One it does not name, and all of them when
+ * the order cannot be read, keep the order of the list.
+ */
+function inOrder(items: Item[], graph: DecisionGraph | null): Item[] {
+  if (!graph) return items;
+  const rank = new Map(graph.order.map((id, i) => [id, i]));
+  const at = (d: Item) => rank.get(d.metadata.id) ?? graph.order.length;
+  return [...items].sort((a, b) => at(a) - at(b));
+}
+
 type Selection = ViewProps & {
   selected: string | null;
   onOpen: (id: string) => void;
   version: number;
   marks: (id: string) => string[];
+  /** The line saying why an open decision stands where it does, when the order is known. */
+  why?: (id: string) => string | null;
 };
 
 /** The research state of an open row; a closed row never asks for it. */
@@ -723,8 +763,11 @@ function DecisionRow({
   onOpen,
   version,
   marks,
+  why,
 }: Selection & { d: Item }) {
   const id = d.metadata.id;
+  const reason = why?.(id) ?? null;
+  const reasonId = useId();
   const age = ageOf(openedAt(d));
   const tried = marks(id);
   return (
@@ -735,6 +778,7 @@ function DecisionRow({
         data-nav
         aria-current={selected === id ? 'true' : undefined}
         aria-label={[`${id} ${str(rec(d.spec).summary) ?? '(no summary)'}`, ...tried].join(', ')}
+        aria-describedby={reason ? reasonId : undefined}
         onClick={() => onOpen(id)}
       >
         <span className={styles.meta}>
@@ -754,7 +798,14 @@ function DecisionRow({
             <StateBadge key={word} word={word} />
           ))}
         </span>
-        <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
+        <span className={styles.summary}>
+          {str(rec(d.spec).summary) ?? '(no summary)'}
+          {reason && (
+            <span id={reasonId} className={styles.why}>
+              {reason}
+            </span>
+          )}
+        </span>
       </button>
     </li>
   );
@@ -866,6 +917,12 @@ export function DecisionsView(props: ViewProps) {
     }
   };
   const split = useSplitWidth(SPLIT);
+  const [mapOn, toggleMap] = useMapSwitch();
+  const loadedGraph = useLoaded(
+    () => api.call('decisions.graph', {}, project),
+    [api, project, researchVersion],
+  );
+  const graph = loadedGraph.kind === 'ready' ? loadedGraph.value : null;
   const groups = useDecisionGroups(props, version, wanted);
   if (groups.status === 'loading') return <LoadingState>Loading decisions.</LoadingState>;
   if (groups.status === 'failed')
@@ -895,6 +952,13 @@ export function DecisionsView(props: ViewProps) {
     marks,
   };
   const known = [...groups.open, ...groups.closed.items];
+  const ordered = inOrder(groups.open, graph);
+  // With no links or effects anywhere the order is the list's own, so nothing is claimed.
+  const computed = graph?.nodes.some((n) => n.open && n.hasBlock) ?? false;
+  const why = (id: string) => {
+    const node = computed ? graph?.nodes.find((n) => n.id === id && n.open) : undefined;
+    return node ? whyLine(node) : null;
+  };
   const links = {
     summaryOf: (id: string) => str(rec(known.find((d) => d.metadata.id === id)?.spec).summary),
     onOpen: (id: string) => {
@@ -928,10 +992,15 @@ export function DecisionsView(props: ViewProps) {
           <h3 className={styles.group}>
             Open <span className={styles.count}>{groups.openTotal}</span>
           </h3>
+          {computed && (
+            <p className={styles.hint}>
+              In the best order to answer: what settles the most others comes first.
+            </p>
+          )}
           {groups.open.length === 0 ? (
             <EmptyState>None.</EmptyState>
           ) : (
-            <DecisionList name="Open" items={groups.open} {...row} />
+            <DecisionList name="Open" items={ordered} {...row} why={why} />
           )}
           {groups.error !== null && (
             <ErrorState>Could not reload decisions: {groups.error}</ErrorState>
@@ -948,42 +1017,54 @@ export function DecisionsView(props: ViewProps) {
         />
       </section>
       <Splitter label="Width of the decision list" split={split} />
-      <section
-        ref={detail}
-        className={styles.right}
-        aria-label="Decision detail"
-        data-pane="detail"
-        tabIndex={-1}
-      >
-        {open ? (
-          <DecisionLinksContext.Provider value={links}>
-            {back && (
-              <Button
-                onClick={() => {
-                  setTrail((t) => t.slice(0, -1));
-                  setOpen(back);
-                  setMoves((n) => n + 1);
-                }}
-              >
-                Back to {back}
-              </Button>
-            )}
-            <DecisionDetail
-              key={open}
-              api={api}
-              project={project}
-              id={open}
-              version={researchVersion}
-              tried={trials[open]?.optionId ?? null}
-              onTry={tryOn(open)}
-            />
-          </DecisionLinksContext.Provider>
-        ) : (
-          <EmptyState>
-            Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.
-          </EmptyState>
+      <div className={styles.side}>
+        <div className={styles.bar}>
+          <Button aria-pressed={mapOn} onClick={toggleMap}>
+            Map
+          </Button>
+        </div>
+        {mapOn && (
+          <div className={styles.map}>
+            <DecisionMap graph={loadedGraph} selected={open} onOpen={row.onOpen} marks={marks} />
+          </div>
         )}
-      </section>
+        <section
+          ref={detail}
+          className={styles.right}
+          aria-label="Decision detail"
+          data-pane="detail"
+          tabIndex={-1}
+        >
+          {open ? (
+            <DecisionLinksContext.Provider value={links}>
+              {back && (
+                <Button
+                  onClick={() => {
+                    setTrail((t) => t.slice(0, -1));
+                    setOpen(back);
+                    setMoves((n) => n + 1);
+                  }}
+                >
+                  Back to {back}
+                </Button>
+              )}
+              <DecisionDetail
+                key={open}
+                api={api}
+                project={project}
+                id={open}
+                version={researchVersion}
+                tried={trials[open]?.optionId ?? null}
+                onTry={tryOn(open)}
+              />
+            </DecisionLinksContext.Provider>
+          ) : (
+            <EmptyState>
+              Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.
+            </EmptyState>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
