@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0689",
+  "draftSha256": "2a2ca3d1adab5bf6474f959eb19ce6d820411df818b54f3cd85ae1bef362060d",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-26T06:33:33Z",
+  "entries": [
+    {
+      "id": "alarm",
+      "kind": "fact",
+      "claim": "DEC-0689: PR #4106 late-pr alarm, options mitigate and dismiss, lifecycle open",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0689",
+        "output": "opened 2026-12-25T21:21:09Z; age 4.26h, target 4.07h; DIRTY 0h, BEHIND 0h, CI 0h, REVIEW 0h; created 2026-12-26T01:36:31Z; lifecycle open",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "target",
+      "kind": "fact",
+      "claim": "time-to-land target is 4.07 h",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 9,
+        "quote": "target: 4.07"
+      }
+    },
+    {
+      "id": "rule",
+      "kind": "fact",
+      "claim": "late-pr is raised for an open task PR older than the time-to-land target",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 127,
+        "quote": "| `late-pr` | an open task PR is older than the `time-to-land` target"
+      }
+    },
+    {
+      "id": "d-pralarms",
+      "kind": "dependency",
+      "claim": "pipeline-cli/src/kpi/pr-alarms.ts exists",
+      "status": "checked",
+      "what": "late-pr emitter",
+      "exists": {
+        "path": "pipeline-cli/src/kpi/pr-alarms.ts"
+      }
+    },
+    {
+      "id": "d-kpi",
+      "kind": "dependency",
+      "claim": "docs/operations/kpi.md exists",
+      "status": "checked",
+      "what": "KPI doc",
+      "exists": {
+        "path": "docs/operations/kpi.md"
+      }
+    },
+    {
+      "id": "pr",
+      "kind": "fact",
+      "claim": "#4106 is an open draft, DIRTY, created 21:21:09Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4106 --json state,isDraft,mergeStateStatus,createdAt",
+        "output": "OPEN, isDraft true, DIRTY, CONFLICTING, createdAt 2026-12-25T21:21:09Z",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "review",
+      "kind": "fact",
+      "claim": "Security rejected on 22:05Z over skips the Stop rule forbids",
+      "status": "checked",
+      "source": {
+        "command": "tail .worktrees/aisdlc-1760/.ai-sdlc/reviews/aisdlc-1760.jsonl",
+        "output": "22:05:15Z security rejected (b5df8b548); code and test approved",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "dec687",
+      "kind": "fact",
+      "claim": "DEC-0687 opened 22:05:47Z, answered authorize-skips 06:04:13Z",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0687",
+        "output": "created 2026-12-25T22:05:47Z; authorize-skips by operator at 2026-12-26T06:04:13Z",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "planner",
+      "kind": "fact",
+      "claim": "Planner named this cause at 02:07Z",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/escalations/DEC-0689-1798250850379.json",
+        "output": "DEC-0689 (#4106 late): the cause is the open decision DEC-0687, which waits on the operator",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "amend",
+      "kind": "fact",
+      "claim": "Task amended on main 06:06Z",
+      "status": "checked",
+      "source": {
+        "command": "git log origin/main",
+        "output": "bf0e9456e 2026-12-26T06:06:04Z update backlog task AISDLC-1760 (#4123)",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "queued",
+      "kind": "fact",
+      "claim": "Developer round queued 06:12Z",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/queue/AISDLC-1760.dispatch.json",
+        "output": "resumedAt 2026-12-26T06:12:25Z, developerRound true, prNumber 4106",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "dirty",
+      "kind": "fact",
+      "claim": "Landing record shows behind-or-dirty from 23:52Z",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/landing/4106.json",
+        "output": "2026-12-25T23:52:54Z state behind-or-dirty, route-to-planner",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "cap",
+      "kind": "fact",
+      "claim": "The executor limit was 0 because of machine load in watchdog reports between 01:53Z and 06:11Z",
+      "status": "checked",
+      "source": {
+        "command": "python3 scan of session transcripts under ~/.claude/projects for watchdog 'executor-cap' messages",
+        "output": "01:53:34Z cap 0, load 35.01; 02:10Z load 17.73; 02:54Z load 33.07; 03:30Z load 63.25; 04:09Z cap 0 with 10 claimable of 12 queued; 04:13Z load 18.42; 06:00Z load 22.02; 06:11Z load 28.82",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "cause",
+      "kind": "assumption",
+      "claim": "The wait on DEC-0687 is the cause of the lateness",
+      "status": "checked",
+      "restsOn": ["review", "dec687", "planner"],
+      "falsifiedBy": "the PR having been blocked before 22:05Z by something else, or staying unlanded for hours after executors pick it up for a different reason"
+    }
+  ],
+  "draft": "DEC-0689: PR #4106 (task AISDLC-1760) has been open longer than the time-to-land target of 4.07 hours. What do we record for this alarm?\n\n1. Requirement. The dispatch loop raises a `late-pr` alarm when an open task PR is older than the time-to-land target (docs/operations/kpi.md), and its owner records a cause and a mitigation, or that the condition is expected or resolved. The alarm is how a stuck PR gets noticed; deleting it is not proposed.\n2. Problem. PR #4106 was opened on 2026-12-25 at 21:21Z and is still a draft that conflicts with main.\n3. Evidence. Security review rejected it at 22:05Z because the developer added test skips that the task's Stop rule forbids. DEC-0687 was opened at 22:05Z to ask whether to allow them, and the operator answered it at 06:04Z, 7 hours 58 minutes later. At the alarm (01:36Z) the PR had waited about 3.5 of its 4.25 hours on that answer. The task was amended on main at 06:06Z (PR #4123) and the PR was queued for a developer round at 06:12Z, which also resolves the conflicts. Watchdog reports at 06:00Z and 06:11Z show an executor limit of 0 because of load, so the round may wait. The alarm text shows DIRTY 0h although the landing record shows the branch behind or conflicting from 23:52Z. Cause: waiting on an operator decision (DEC-0687). Mitigation: decision answered, task amended, developer round queued.\n4. Options.\na. mitigate: record the cause and the mitigation above.\nb. dismiss: record that the condition is expected or already resolved.\nReject both if the 4.07 hour target is wrong for PRs of this kind; then the target, not this PR, is the question.\n5. Recommendation: a. Strongest case against: waiting on the operator is expected, so dismiss. It does not survive, because the PR is still unlanded and the record should name what held it. Silent failure: a conflict-only round is taken as finishing the task; the amended acceptance criteria 8 to 10 would show it unmet.\n6. Domain review. The owner named on the record is the dispatch session. Class a.\nWeakest assumption: the conflicts and the queued round add delay but did not cause the alarm.\n"
+}
