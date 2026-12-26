@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.2...desktop-app-v0.4.0) (2026-12-26)
+
+
+### Features
+
+* **desktop-app:** add the resources view with live use, history and limits (AISDLC-1737) ([#4078](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4078)) ([4cf4436](https://github.com/ai-sdlc-framework/ai-sdlc/commit/4cf44367a1d32592a062d8b98b1afb5ca09af4ff))
+* **desktop-app:** switch plugins and MCP servers per role in Settings (AISDLC-1742) ([#4109](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4109)) ([c802369](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c8023699f1e1d04549d0bdeab2f0d698394a6fe5))
+* every new decision has real options and a recommended one (AISDLC-1765) ([#4111](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4111)) ([c72b1b2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c72b1b21eb8f4dd382ec3c40d60462733badaaa1))
+* **pipeline-cli:** warn when resources near a limit or background jobs stop (AISDLC-1739) ([#4079](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4079)) ([34f4e4a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/34f4e4a25d0eab9361e338fb90bda8ad88afe02d))
+
+
+### Bug Fixes
+
+* **desktop-app:** answering a decision no longer requires a reason (AISDLC-1733) ([#4016](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4016)) ([bfad920](https://github.com/ai-sdlc-framework/ai-sdlc/commit/bfad92083018fab91c5da9fe53363d3a9a316b37))
+* **desktop-app:** remove the pop-out terminal window (AISDLC-1719) ([#3973](https://github.com/ai-sdlc-framework/ai-sdlc/issues/3973)) ([8e5d163](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8e5d163886c780c71b13b5074d2464cd52e6c92f))
+
 ## [0.3.2](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.1...desktop-app-v0.3.2) (2026-12-24)
 
 

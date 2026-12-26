@@ -1,5 +1,20 @@
 # @ai-sdlc/reference
 
+## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.56.1...reference-v0.57.0) (2026-12-26)
+
+
+### Features
+
+* **control-service:** sample and log the resources ai-sdlc uses (AISDLC-1735) ([#4057](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4057)) ([d85e7cf](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d85e7cf86d5634dee1745df9f7e1a7a6ec429237))
+* every new decision has real options and a recommended one (AISDLC-1765) ([#4111](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4111)) ([c72b1b2](https://github.com/ai-sdlc-framework/ai-sdlc/commit/c72b1b21eb8f4dd382ec3c40d60462733badaaa1))
+* **pipeline-cli:** check decision links, option effects and undo cost in ledgers (AISDLC-1744) ([#4108](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4108)) ([d85c64f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d85c64fc3a14514d131e8ed7310c700b60e634f1))
+* **pipeline-cli:** choose the plugins and MCP servers each role loads (AISDLC-1740) ([#4062](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4062)) ([d92ff7d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/d92ff7d1543767e8508457341003667822b67973))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** generated commits name no fixed model (AISDLC-1732) ([#4069](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4069)) ([6be46b1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6be46b132e9e30e81c3c3bda38f5d07786586e06))
+
 ## [0.56.1](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.56.0...reference-v0.56.1) (2026-12-24)
 
 
