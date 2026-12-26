@@ -10,6 +10,7 @@
  *   review-degraded — Stage 3 degraded static-diff review (no sandbox)
  *   clean-room-sign — Stage 4 clean-room attestation (wraps clean-room-signer.ts)
  *   local-review    — Surface the local-deployment path message
+ *   status-comment  — Write the fork PR's one status comment (AISDLC-1759)
  *
  * All subcommands emit JSON on stdout. Errors produce non-zero exit + JSON on stderr.
  *
@@ -47,12 +48,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runReviewerMatrixInContainer } from '../pipeline/reviewer-container.js';
 import { classifyTrust } from '../pipeline/trust-classifier.js';
-import {
-  runAstGate,
-  loadAstGateConfig,
-  buildBlockedEvent,
-  buildBlockedComment,
-} from '../pipeline/ast-gate.js';
+import { runAstGate, loadAstGateConfig, buildBlockedEvent } from '../pipeline/ast-gate.js';
 import type { ChangedFile } from '../pipeline/ast-gate.js';
 import {
   DEFAULT_MAX_DIFF_BYTES,
@@ -77,6 +73,14 @@ import {
 } from '../pipeline/inference-proxy.js';
 import { checkReviewBudget, formatCostSummary, githubGet } from '../pipeline/review-budget.js';
 import type { ReviewerVerdict } from '../pipeline/report-validator.js';
+import {
+  SENTENCES,
+  stateOfRun,
+  upsertStatusComment,
+  type ForkState,
+  type StatusItem,
+} from '../governance/fork-status.js';
+import { createSystemRunner } from '../hierarchy/system-runner.js';
 
 // ── Feature flag ──────────────────────────────────────────────────────────────
 
@@ -209,7 +213,6 @@ async function runAstGateCli(args: {
       offendingPaths: result.offendingPaths,
       offendingPathReasons: result.offendingPathReasons,
       heuristicFindings: result.heuristicFindings,
-      comment: buildBlockedComment(result, args.author),
     });
 
     if (result.outcome === 'abort-protected-path') {
@@ -233,15 +236,6 @@ async function runAstGateCli(args: {
       offendingPaths: [],
       offendingPathReasons: [],
       heuristicFindings: [],
-      comment: buildBlockedComment(
-        {
-          outcome: 'abort-protected-path',
-          offendingPaths: [],
-          offendingPathReasons: [],
-          heuristicFindings: [],
-        },
-        args.author,
-      ),
       configError: (err as Error).message,
     });
     process.exit(1);
@@ -280,6 +274,62 @@ async function runBudgetCheck(args: { workDir: string }): Promise<void> {
   );
   if (!decision.allowed) fail(decision.reasons.join(' '));
   emit({ ok: true, reservationUsd: decision.reservationUsd });
+}
+
+// ── Subcommand: status-comment ────────────────────────────────────────────────
+
+/**
+ * Write the fork PR's one status comment (AISDLC-1759).
+ *
+ * Usage: cli-ucvg status-comment --pr-number N --head-sha SHA --repo owner/name
+ *          (--state checks-running|review-running
+ *           | --state protected-path --gate-file <ast-gate JSON>
+ *           | --from-run [--report-path <unsigned report>])
+ *
+ * `--from-run` reads CLASSIFY_RESULT, BUDGET_ALLOWED, DEGRADED and SIGN_RESULT.
+ */
+function runStatusComment(flags: Record<string, string>): void {
+  const pr = parseInt(flags['pr-number'] ?? '0', 10);
+  const headSha = flags['head-sha'];
+  const repo = flags['repo'];
+  if (!pr) fail('--pr-number is required');
+  if (!headSha) fail('--head-sha is required');
+  if (!repo) fail('--repo is required');
+  const readJson = (path: string | undefined): unknown => {
+    try {
+      return path ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  let state = flags['state'] as ForkState | undefined;
+  let items: StatusItem[] = [];
+  if (flags['from-run']) {
+    const env = process.env;
+    const outcome = stateOfRun({
+      classifyResult: env['CLASSIFY_RESULT'] ?? '',
+      budgetAllowed: env['BUDGET_ALLOWED'] ?? '',
+      degraded: env['DEGRADED'] ?? '',
+      signResult: env['SIGN_RESULT'] ?? '',
+      report: readJson(flags['report-path']),
+    });
+    state = outcome.state;
+    items = outcome.items ?? [];
+  } else if (state === 'protected-path') {
+    const gate = readJson(flags['gate-file']) as
+      | { offendingPaths?: string[]; heuristicFindings?: { path?: string; detail?: string }[] }
+      | undefined;
+    items = [
+      ...(gate?.offendingPaths ?? []).map((path) => ({ path })),
+      ...(gate?.heuristicFindings ?? []).map((f) => ({ path: f.path, message: f.detail })),
+    ];
+  }
+  if (!state || !Object.hasOwn(SENTENCES, state)) fail('--state or --from-run is required');
+  const result = upsertStatusComment(
+    { run: _ucvgSeams.commandRunner(), repo, pr },
+    { state, headSha, items },
+  );
+  emit({ ok: true, state, result });
 }
 
 // ── Subcommand: sandbox-run ───────────────────────────────────────────────────
@@ -893,11 +943,14 @@ export const _ucvgSeams: {
   computePrDiffFn: ((prContentDir: string, baseSha: string, headSha: string) => string) | null;
   /** Runs the reviewers inside the proxy-only container (strict AQ2). Test seam. */
   containerReviewerRunner: typeof runReviewerMatrixInContainer;
+  /** Runs `gh` for `status-comment`. Test seam. */
+  commandRunner: typeof createSystemRunner;
 } = {
   modelClientFactory: null,
   inferenceProxyFactory: createInferenceProxy,
   computePrDiffFn: null,
   containerReviewerRunner: runReviewerMatrixInContainer,
+  commandRunner: createSystemRunner,
 };
 
 /**
@@ -1015,6 +1068,11 @@ export async function runUcvgCli(argv: string[] = process.argv.slice(2)): Promis
       break;
     }
 
+    case 'status-comment': {
+      runStatusComment(flags);
+      break;
+    }
+
     case 'sandbox-run': {
       const prNumber = parseInt(flags['pr-number'] ?? '0', 10);
       const headSha = flags['head-sha'];
@@ -1084,7 +1142,7 @@ export async function runUcvgCli(argv: string[] = process.argv.slice(2)): Promis
     default:
       fail(
         `Unknown subcommand: ${subcommand ?? '(none)'}. ` +
-          'Available: classify, ast-gate, budget-check, sandbox-run, review-degraded, clean-room-sign, local-review',
+          'Available: classify, ast-gate, budget-check, sandbox-run, review-degraded, clean-room-sign, local-review, status-comment',
       );
   }
 }

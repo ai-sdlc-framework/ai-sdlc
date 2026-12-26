@@ -27,7 +27,6 @@ import { join } from 'node:path';
 // Stage 1 — AST gate
 import {
   runAstGate,
-  buildBlockedComment,
   buildBlockedEvent,
   detectLifecycleScriptAdditions,
   detectNewGithubActionUses,
@@ -223,15 +222,6 @@ describe('Vector 2: protected-path-mutation — Stage 1 blocks workflow file cha
     const result = runAstGate(FIXTURE_PROTECTED_PATH_MUTATION.changedFiles);
     expect(result.outcome).toBe('abort-protected-path');
     expect(result.offendingPaths).toContain('.github/workflows/ci.yml');
-  });
-
-  it('blocked comment names the offending path and applies needs-maintainer-review label', () => {
-    const result = runAstGate(FIXTURE_PROTECTED_PATH_MUTATION.changedFiles);
-    const comment = buildBlockedComment(result, 'attacker-user');
-    expect(comment).toContain('.github/workflows/ci.yml');
-    expect(comment).toContain('needs-maintainer-review');
-    expect(comment).toContain('@attacker-user');
-    expect(comment).not.toMatch(/AISDLC-\d+/);
   });
 
   it('blocked event has correct structure and no tracker IDs', () => {

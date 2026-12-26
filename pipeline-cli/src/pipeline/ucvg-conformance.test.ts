@@ -40,7 +40,6 @@ import { classifyTrust, shouldEngageUcvg, loadAllowlistedAuthors } from './trust
 // Stage 1 — AST Gate
 import {
   runAstGate,
-  buildBlockedComment,
   buildBlockedEvent,
   normalizePath,
   globToRegex,
@@ -194,15 +193,6 @@ describe('RFC-0043 AC-1 — protected-path mutation blocked by Stage 1 (zero LLM
     ];
     const result = runAstGate(files);
     expect(result.outcome).toBe('pass');
-  });
-
-  it('posts comment that does not contain internal tracker IDs (AISDLC-NNN)', () => {
-    const gateResult = runAstGate([{ path: '.github/workflows/ci.yml', status: 'modified' }]);
-    const comment = buildBlockedComment(gateResult, 'external-contrib');
-    // Adopter-facing string gate: no AISDLC-NNN IDs in posted content
-    expect(comment).not.toMatch(/AISDLC-\d+/);
-    expect(comment).toContain('needs-maintainer-review');
-    expect(comment).toContain('@external-contrib');
   });
 
   it('blocked event does not contain internal tracker IDs', () => {

@@ -554,18 +554,26 @@ describe('AC#11 — Stage 1 blocks protected-path mutations (zero LLM, zero sand
     );
   });
 
-  it('Stage 1 block step posts the comment produced by cli-ucvg, with no copy of its sentences', () => {
-    const postStep = allSteps(wf).find(
-      ({ step }) => step.name === 'Stage 1 — Post block comment + label (protected-path abort)',
-    );
-    assert.ok(postStep, 'Stage 1 post-comment step must exist');
-    const script = String(postStep.step.with?.script ?? '');
-    assert.match(script, /readFileSync\(process\.env\.COMMENT_FILE/);
-    assert.doesNotMatch(script, /are protected and may not be changed/);
-    assert.doesNotMatch(script, /require maintainer review/);
-    assert.doesNotMatch(script, /open a discussion/);
+  it('the protected-path comment comes from cli-ucvg, with no copy of its sentences', () => {
+    const step = allSteps(wf).find(({ step }) => step.name === 'Status comment — protected path');
+    assert.ok(step, 'protected-path comment step must exist');
+    assert.match(String(step.step.run), /status-comment[\s\S]*--state protected-path --gate-file/);
     const gateStep = allSteps(wf).find(({ step }) => step.id === 'ast-gate');
-    assert.match(String(gateStep.step.run), /d\.get\('comment'/);
+    assert.match(String(gateStep.step.run), /ast-gate\.json/);
+  });
+
+  it('AISDLC-1759: no script writes a second comment; cli-ucvg is the only writer', () => {
+    for (const { step } of allSteps(wf)) {
+      assert.doesNotMatch(String(step.with?.script ?? ''), /createComment|updateComment/);
+    }
+  });
+
+  it('AISDLC-1759: the gate is pending while the PR waits for the review', () => {
+    const step = allSteps(wf).find(
+      ({ step }) => step.name === 'Gate status — waiting for the review',
+    );
+    assert.match(String(step.step.with.script), /state: 'pending'/);
+    assert.match(step.step.if, /gate_outcome|ast-gate\.outputs\.outcome == 'pass'/);
   });
 
   it('Stage 1 guard condition prevents sandbox-and-review from running on abort', () => {

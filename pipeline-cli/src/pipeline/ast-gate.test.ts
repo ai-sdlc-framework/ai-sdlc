@@ -9,7 +9,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildBlockedComment,
   buildBlockedEvent,
   DEFAULT_AST_GATE_CONFIG,
   DEFAULT_PROTECTED_PATHS,
@@ -656,130 +655,6 @@ describe('buildBlockedEvent', () => {
     expect(event.offendingPaths).toContain('.github/workflows/ci.yml');
     expect(event.label).toBe('needs-maintainer-review');
     expect(event.ts).toBe('2026-06-02T10:00:00.000Z');
-  });
-});
-
-describe('buildBlockedComment', () => {
-  it('names offending paths in the comment', () => {
-    const gateResult = {
-      outcome: 'abort-protected-path' as const,
-      offendingPaths: ['.github/workflows/ci.yml', 'package.json'],
-      offendingPathReasons: [
-        { path: '.github/workflows/ci.yml', reason: 'protected-path' as const },
-        { path: 'package.json', reason: 'protected-path' as const },
-      ],
-      heuristicFindings: [],
-    };
-    const comment = buildBlockedComment(gateResult, 'contributor123');
-
-    expect(comment).toContain('@contributor123');
-    expect(comment).toContain('.github/workflows/ci.yml');
-    expect(comment).toContain('package.json');
-    expect(comment).toContain('needs-maintainer-review');
-  });
-
-  it('includes heuristic findings in comment', () => {
-    const gateResult = {
-      outcome: 'abort-protected-path' as const,
-      offendingPaths: [],
-      offendingPathReasons: [],
-      heuristicFindings: [
-        {
-          type: 'packageJsonLifecycleScript' as const,
-          path: 'package.json',
-          detail: 'lifecycle scripts added/modified: preinstall',
-        },
-      ],
-    };
-    const comment = buildBlockedComment(gateResult, 'contributor123');
-
-    expect(comment).toContain('preinstall');
-    expect(comment).toContain('content heuristics');
-  });
-
-  // Finding #7: header guard — heuristic-only aborts don't show "following paths are protected"
-  it('omits "following paths are protected" header when offendingPaths is empty (heuristic-only abort)', () => {
-    const gateResult = {
-      outcome: 'abort-protected-path' as const,
-      offendingPaths: [],
-      offendingPathReasons: [],
-      heuristicFindings: [
-        {
-          type: 'packageJsonLifecycleScript' as const,
-          path: 'package.json',
-          detail: 'lifecycle scripts added/modified: preinstall',
-        },
-      ],
-    };
-    const comment = buildBlockedComment(gateResult, 'contributor123');
-
-    // The "following paths are protected" header is factually wrong when offendingPaths is empty
-    expect(comment).not.toContain('following paths are protected');
-    // But the heuristic finding should still appear
-    expect(comment).toContain('preinstall');
-    expect(comment).toContain('content heuristics');
-  });
-
-  it('does NOT contain internal tracker IDs (AISDLC-394)', () => {
-    const gateResult = {
-      outcome: 'abort-protected-path' as const,
-      offendingPaths: ['.github/ci.yml'],
-      offendingPathReasons: [{ path: '.github/ci.yml', reason: 'protected-path' as const }],
-      heuristicFindings: [],
-    };
-    const comment = buildBlockedComment(gateResult, 'user');
-
-    // Comments must not include internal tracker IDs
-    expect(comment).not.toMatch(/AISDLC-\d+/);
-    expect(comment).not.toMatch(/DEC-\d+/);
-  });
-
-  it('does not call a file-type-only block protected and says a maintainer reviews it', () => {
-    const gateResult = runAstGate([{ path: 'scripts/run.py', status: 'modified' }]);
-    const comment = buildBlockedComment(gateResult, 'user');
-
-    expect(comment).toContain('scripts/run.py');
-    expect(comment).not.toContain('are protected');
-    expect(comment).toContain('a maintainer reviews them by hand');
-  });
-
-  it('prints a path containing a space once and whole', () => {
-    const gateResult = runAstGate([{ path: 'docs/my notes.py', status: 'modified' }]);
-    const comment = buildBlockedComment(gateResult, 'user');
-
-    expect(comment.split('`docs/my notes.py`').length - 1).toBe(1);
-    expect(comment).not.toContain('`docs/my`');
-  });
-
-  it('names the maintainer adopt path', () => {
-    const gateResult = runAstGate([
-      { path: 'conformance/parity/manifest.json', status: 'modified' },
-    ]);
-    const comment = buildBlockedComment(gateResult, 'user');
-
-    expect(comment).toContain('`cli-file adopt-pr <number>`');
-    expect(comment).toContain('authorship kept');
-  });
-
-  it('renders the invalid-path section', () => {
-    const gateResult = runAstGate([{ path: '../escape.ts', status: 'modified' }]);
-    const comment = buildBlockedComment(gateResult, 'user');
-
-    expect(comment).toContain('could not be read as a normal repository path');
-    expect(comment).toContain('../escape.ts');
-  });
-
-  it('points at the workflow logs when nothing specific is known', () => {
-    const comment = buildBlockedComment(
-      {
-        outcome: 'abort-protected-path',
-        offendingPaths: [],
-        offendingPathReasons: [],
-        heuristicFindings: [],
-      },
-      'user',
-    );
-    expect(comment).toContain('see workflow logs');
   });
 });
 

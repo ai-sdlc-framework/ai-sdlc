@@ -123,13 +123,50 @@ When Stage 1 aborts a PR:
 1. `UntrustedPrBlockedByProtectedPath` event is emitted to
    `.ai-sdlc/enforcement/*.jsonl`.
 2. The `needs-maintainer-review` label is applied to the PR.
-3. A comment naming the offending paths is posted to the PR.
+3. The PR's status comment names the offending paths.
 4. The pipeline stops — no sandbox spin-up, no LLM cost.
 
-The comment also points maintainers at the adopt path: when the change is
-correct but needs a file the gate does not let a contributor change, a
-maintainer adopts it into an in-repo task branch with `cli-file adopt-pr`.
-See [Adopting a fork contributor PR](adopt-fork-pr.md).
+## What a fork PR shows (status comment and gate status)
+
+A fork PR has one comment, marked `<!-- ai-sdlc:fork-pr-status ... -->` and
+updated in place. It says in one sentence what happens next and who acts, and
+lists review findings (critical and major) or the files a fork may not change.
+Text from the PR or a reviewer is inserted as inline code, so no mention or link
+in it becomes active. `pipeline-cli/src/governance/fork-status.ts` holds every
+sentence.
+
+| State | Waits on | Written by |
+| ----- | -------- | ---------- |
+| checks running | maintainers | workflow, reconciler |
+| review waiting or running | maintainers | workflow, reconciler |
+| review not started (limit reached) | maintainers | workflow, reconciler |
+| findings | contributor | workflow |
+| protected files changed | maintainers | workflow |
+| our automation could not finish | maintainers | workflow, reconciler |
+| passed, waiting for approval | maintainers | workflow, reconciler |
+| approved, waiting to merge | maintainers | reconciler |
+| changes requested | contributor | reconciler |
+| a check failed | contributor | reconciler |
+| conflict with main | contributor | reconciler |
+| merged | nobody | reconciler |
+
+The gate status `ai-sdlc/untrusted-pr-gate`:
+
+- `pending` while the PR waits for the review to start or finish, and when the
+  review was refused by a budget limit;
+- `success` after a passing review ("a maintainer's approval is next");
+- `failure` for protected files, findings, or a stage that could not finish.
+
+`ai-sdlc/pr-ready` stays red until the verdict exists (a job result cannot be
+pending); the comment says so.
+
+An approval, a conflict and a merge start no workflow, so the reconciler's fork
+pass updates the comment. It also reports to the planner, once per PR and state,
+a fork PR that has waited on maintainers for more than 24 hours, and at once a
+review that waits because a limit was reached.
+
+When the change is correct but needs a file a fork may not change, see
+[Adopting a fork contributor PR](adopt-fork-pr.md). That is the exception.
 
 ### Requesting a new content heuristic
 
