@@ -269,13 +269,14 @@ export async function runVerifyGate(
     slotDeps: { taskId: state.taskId },
   });
   // AISDLC-1769: no suite ran, so no repair round; the cause lets the playbook re-queue it.
-  if (run.refused) {
+  const refusedHalt = async (reason: string): Promise<VerifyGateOutcome> => {
     await rollbackStatus(ctx, state);
-    const stop = await failRun(ctx, state, 'aborted', run.refused.reason, { developer });
+    const stop = await failRun(ctx, state, 'aborted', reason, { developer });
     stop.cause = VERIFY_SLOT_REFUSED_CAUSE;
     if (state.result) writeState(ctx.statePath, state);
     return { kind: 'halt', instruction: stop };
-  }
+  };
+  if (run.refused) return refusedHalt(run.refused.reason);
   state.verifyRan = true;
   writeVerifyRunState(artifactsDir, state.taskId, run);
   if (run.ok) return { kind: 'green', developer: applyVerifyRun(developer, run) };
@@ -289,6 +290,8 @@ export async function runVerifyGate(
         runner: ctx.runner,
       })
     : null;
+  // The run on main never started: whose failure this is stays unknown, so no repair round.
+  if (red && 'refused' in red) return refusedHalt(red.refused);
   if (red) {
     const record: RedMainRecord = {
       schemaVersion: 'v1',

@@ -163,8 +163,13 @@ export function isRecheckable(command: string, configured: readonly string[]): b
   return configured.includes(command) || PACKAGE_TEST.test(command);
 }
 
+/** A refused slot wait (AISDLC-1769): no suite ran on main, so the question stays open. */
+export interface MainRefused {
+  refused: string;
+}
+
 /** Result of running one command on a checkout of main; `items` is set only for a comparable red. */
-export type MainRun = { passed: true } | { passed: false; items: string[] };
+export type MainRun = { passed: true } | { passed: false; items: string[] } | MainRefused;
 
 export interface MainRunOptions {
   repoRoot: string;
@@ -197,6 +202,7 @@ export async function runOnMain(o: MainRunOptions): Promise<MainRun | undefined>
       runner: o.runner,
       exact: true,
     });
+    if (run.refused) return { refused: run.refused.reason };
     if (run.ok) return { passed: true };
     const failing = run.failing;
     if (!failing || failing.command !== o.command || failing.timedOut) return undefined;
@@ -259,8 +265,11 @@ export interface RedOnMain {
   mainSha: string;
 }
 
-/** The finding, or `null` when the failure is the task's own or cannot be shown to be main's. */
-export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | null> {
+/**
+ * The finding, `refused` when the run on main could not start, or `null` when the failure is the
+ * task's own or cannot be shown to be main's.
+ */
+export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | MainRefused | null> {
   const mine = o.failing.failingItems;
   if (!mine || o.failing.timedOut) return null;
   const command = mainCommandFor(o.failing.command, o.configured);
@@ -280,6 +289,7 @@ export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | nul
       sha: mainSha,
       runner: o.runner,
     });
+    if (run && 'refused' in run) return run;
     if (!run || run.passed) return null;
     const seen = new Set(run.items);
     if (!mine.every((item) => seen.has(item))) return null;

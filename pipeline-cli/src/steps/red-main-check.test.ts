@@ -2,13 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { writeRedMain, listParkedRedMain, runRedMainTick } from '../dispatch/red-main.js';
 import { checkParkedOnMain } from '../hierarchy/red-main-recheck.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
+import { acquireVerifySlot, verifySlotsRoot } from '../runtime/verify-slots.js';
 import {
   checkRedOnMain,
   commandKind,
@@ -164,6 +165,29 @@ describe('red on main', () => {
     expect(commands.at(-1)).toBe('pnpm test');
   });
 
+  it('reports a refused slot wait as refused, not as an answer about main', async () => {
+    vi.stubEnv('AI_SDLC_VERIFY_SLOTS_ROOT', path.join(root, 'host'));
+    vi.stubEnv('AI_SDLC_VERIFY_SLOT_MAX_WAIT_MS', '1');
+    const held = await acquireVerifySlot(verifySlotsRoot(), {}, { exclusive: true });
+    try {
+      const sha = git(origin, 'rev-parse', 'HEAD');
+      const run = await runOnMain({
+        repoRoot: repo,
+        command: COMMAND,
+        sha,
+        runner: defaultRunner,
+      });
+      expect(run).toEqual({ refused: expect.stringContaining('retryable') });
+      expect(await check(failing(['evidence/a.bad']))).toEqual({
+        refused: expect.stringContaining('retryable'),
+      });
+      expect(git(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
+    } finally {
+      held.release();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('gives no result when the setup on main fails', async () => {
     put(origin, 'package.json', '{"name":"x","packageManager":"npm@10"}');
     const sha = commit(origin, 'package without lockfile');
@@ -194,6 +218,36 @@ describe('re-check of parked tasks', () => {
     const green = commit(origin, 'repair');
     expect(await run()).toMatchObject([{ command: COMMAND, sha: green, passed: true }]);
     expect(listParkedRedMain(board)).toHaveLength(1);
+  });
+
+  it('gives no check for a refused run, so the same sha is tried again', async () => {
+    const board = path.join(root, 'board');
+    put(repo, '.ai-sdlc/verification.yaml', `verification:\n  format: "${COMMAND}"\n`);
+    writeRedMain(board, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-1',
+      command: COMMAND,
+      items: ['evidence/a.bad'],
+      mainSha: git(origin, 'rev-parse', 'HEAD'),
+      detectedAt: '2026-12-25T00:00:00Z',
+      parkedAt: '2026-12-25T00:00:00Z',
+    });
+    put(origin, 'x.txt', 'x');
+    commit(origin, 'main moves');
+    let calls = 0;
+    const run = () =>
+      checkParkedOnMain({
+        boardDir: board,
+        repoRoot: repo,
+        runner: defaultRunner,
+        onMain: async () => {
+          calls++;
+          return { refused: 'held' };
+        },
+      });
+    expect(await run()).toEqual([]);
+    expect(await run()).toEqual([]);
+    expect(calls).toBe(2);
   });
 
   it('tries a sha once when the run on main gives no result', async () => {

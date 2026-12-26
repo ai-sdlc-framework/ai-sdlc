@@ -679,6 +679,17 @@ describe('a refused verify slot wait (AISDLC-1769)', () => {
     expect(persisted().verifyRounds).toBeUndefined();
     expect(counters.devPrompts).toEqual([]);
   });
+
+  it('stops the same way when the run on main is refused', async () => {
+    const { instructions, last } = await drive({
+      ...deps({ verifyExits: [1] }),
+      redMain: async () => ({ refused: 'held by: slot-0 pid 7 (retryable)' }),
+    });
+    expect(instructions.map((i) => i.action)).toEqual(['spawn-developer', 'stop']);
+    expect(last).toMatchObject({ action: 'stop', cause: 'verify-slot-refused' });
+    expect(persisted().verifyRounds).toBeUndefined();
+    expect(counters.devPrompts).toEqual([]);
+  });
 });
 
 describe('developer failures roll back and stop', () => {
