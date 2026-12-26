@@ -9,7 +9,9 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 
+import { EXECUTOR_LIMIT_FILENAME } from '../kpi/late-pr-events.js';
 import { budgetStatus, type BudgetStatus } from './budget.js';
+import { noteInterval } from './interval-log.js';
 import { MIN_AVAILABLE_BYTES } from './preflight.js';
 import { readScaleCeiling } from './scale.js';
 import { configPath } from './thresholds.js';
@@ -128,6 +130,15 @@ export function executorCap(
   ];
   const winner = (named.find(([, v]) => v <= 0) ?? named.find(([, v]) => v <= cap) ?? named[0])[0];
   return { max, ...(ceiling === undefined ? {} : { ceiling }), allowance, headroom, cap, winner };
+}
+
+/** Record when the limit reaches 0 and why, and when it lifts (AISDLC-1750). */
+export function noteExecutorLimit(boardDir: string, c: ExecutorCap, at: Date): void {
+  try {
+    noteInterval(boardDir, EXECUTOR_LIMIT_FILENAME, c.cap === 0, at, `limited by ${c.winner}`);
+  } catch {
+    /* a failed record must not stop the spawn step */
+  }
 }
 
 /** The `EXECUTOR CAP` line of `status`: the cap, all four inputs and the winner. */

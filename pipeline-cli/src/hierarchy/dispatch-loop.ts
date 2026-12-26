@@ -1540,6 +1540,7 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
             runner: kpi.runner,
             env: kpi.env,
             now: deps.now,
+            listed: lastListed as FlowPr[],
           }),
         );
         for (const text of formatPrAlarms(alarms)) reports.push({ kind: 'progress', text });

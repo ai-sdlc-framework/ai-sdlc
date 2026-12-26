@@ -104,6 +104,7 @@ import {
   isUnattributedFallbackAnswer,
   rankDecisions,
   sortDecisionsByTimeboxUrgency,
+  isLogOnlyAlarm,
 } from '../decisions/projection.js';
 import {
   isNotebookSummariesEnabled,
@@ -1047,7 +1048,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         const routeFiltered =
           route === undefined
             ? expiredFiltered
-            : expiredFiltered.filter((d) => (d.status.escalationTier ?? 'design') === route);
+            : expiredFiltered.filter(
+                (d) => !isLogOnlyAlarm(d) && (d.status.escalationTier ?? 'design') === route,
+              );
         const scopePrefix = argv['scope-prefix'] as string | undefined;
         const scopeFiltered =
           scopePrefix === undefined

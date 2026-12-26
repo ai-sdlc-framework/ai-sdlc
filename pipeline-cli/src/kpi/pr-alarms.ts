@@ -5,7 +5,10 @@
  * `kpi-alarm:<cause>`) the way an episode is, so it can be answered or acknowledged. "Once" is
  * held by the fired keys, and by the decision catalog when the state file is lost:
  *
- *  - `late-pr`: older than the `time-to-land` target in `.ai-sdlc/kpi.yaml`;
+ *  - `late-pr`: older than the `time-to-land` target in `.ai-sdlc/kpi.yaml`. Its body lists what
+ *    the board knows happened while the PR was open (AISDLC-1750). It is routed to its owner only
+ *    while no listed event explains it (see `isUnexplained`), and the tick answers it `dismiss` once
+ *    the PR has merged;
  *  - `push-before-verdict`: the "Review verdict" check is running while the head has no verdict
  *    record on origin and no carry-forward applies, so the check is certain to fail;
  *  - `duplicate-gate-run`: two runs of one workflow on one head sha. Not counted: a finished run
@@ -21,6 +24,7 @@
  * decision so a later failure cannot lose the keys already raised (AISDLC-1668).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { makeCarryForward } from '../attestation/verdict-cli.js';
@@ -30,6 +34,9 @@ import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
+  makeKpiAlarmEventsEvent,
+  makeOperatorAnsweredEvent,
+  makeRoutingChangedEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
 import { listDecisions } from '../decisions/projection.js';
@@ -48,6 +55,12 @@ import {
   type Observations,
   type PrObservation,
 } from './flow.js';
+import {
+  boardEventsFor,
+  formatEventsSection,
+  isUnexplained,
+  type BoardEvent,
+} from './late-pr-events.js';
 import { classifyPr } from './pr-throughput.js';
 import { loadKpiTargets } from './targets.js';
 
@@ -98,6 +111,10 @@ export interface PrAlarmDeps {
   readyFlips?: (pr: number) => string[] | undefined;
   /** The push that produced a head, when the manifest or event log can tell. */
   pushSource?: (pr: number, sha: string) => string | undefined;
+  /** The all-state PR list the tick read; without it no alarm is closed. */
+  listed?: readonly FlowPr[];
+  /** When the machine booted (tests); default is now minus the uptime. */
+  bootTime?: () => Date;
 }
 
 export interface PrAlarm {
@@ -107,10 +124,16 @@ export interface PrAlarm {
   decisionId: string;
   owner: string;
   text: string;
+  /** False for a late PR the board events explain: a log entry, not a request for an answer. */
+  routed: boolean;
 }
 
 export interface PrAlarmResult {
   alarms: PrAlarm[];
+  /** Late-pr records answered `dismiss` because their PR merged. */
+  closed: { pr: number; decisionId: string; text: string }[];
+  /** Earlier log entries routed to their owner this tick. */
+  routed: { pr: number; decisionId: string; owner: string; text: string }[];
 }
 
 interface AlarmState {
@@ -333,7 +356,21 @@ interface Candidate {
   body: string;
   /** A catalog decision of this cause whose summary starts so is this alarm. */
   summaryPrefix: string;
+  /** False when the board events explain the alarm; absent is routed. */
+  routed?: boolean;
 }
+
+const bootTimeOf = (deps: PrAlarmDeps): Date =>
+  deps.bootTime?.() ?? new Date(deps.now().getTime() - os.uptime() * 1000);
+
+const eventsOf = (deps: PrAlarmDeps, p: FlowPr, until: Date): BoardEvent[] =>
+  boardEventsFor({
+    boardDir: deps.boardDir,
+    branch: p.headRefName,
+    openedAt: p.createdAt,
+    until,
+    bootTime: bootTimeOf(deps),
+  });
 
 /**
  * Duplicate runs of a workflow on a head, from the rollup: one entry per workflow that has a check
@@ -372,14 +409,20 @@ async function candidates(
     const sha = p.headRefOid ?? '';
     const o = obs?.prs[String(p.number)];
     const ageH = (now.getTime() - Date.parse(p.createdAt)) / 3_600_000;
-    if (lateAfterHours !== undefined && ageH > lateAfterHours) {
+    if (
+      lateAfterHours !== undefined &&
+      ageH > lateAfterHours &&
+      !state.fired[`late-pr/${p.number}`]
+    ) {
+      const events = eventsOf(deps, p, now);
       out.push({
+        routed: isUnexplained(events, now, lateAfterHours),
         key: `late-pr/${p.number}`,
         cause: 'late-pr',
         pr: p.number,
         summary: `PR #${p.number} is open ${fmtHours(ageH)}, past the time-to-land target ${lateAfterHours}h`,
         summaryPrefix: `PR #${p.number} is open `,
-        body: `PR #${p.number} (${p.headRefName}) opened ${p.createdAt}; age ${fmtHours(ageH)}, time-to-land target ${lateAfterHours}h.\nTime in each blocked state: ${blockedTimes(o)}.`,
+        body: `PR #${p.number} (${p.headRefName}) opened ${p.createdAt}; age ${fmtHours(ageH)}, time-to-land target ${lateAfterHours}h.\nTime in each blocked state: ${blockedTimes(o)}.\n${formatEventsSection(events, p.isDraft === true)}`,
       });
     }
     if (!sha || p.isDraft) continue;
@@ -426,9 +469,103 @@ function inCatalog(workDir: string, c: Candidate): boolean {
   );
 }
 
+/**
+ * Every open late-pr record (AISDLC-1750): answered `dismiss` once its PR has merged, else routed to
+ * its owner once, when the board events no longer explain it. The merge record is the evidence.
+ */
+function settleLatePrAlarms(
+  deps: PrAlarmDeps,
+  owner: string,
+  targetHours: number | undefined,
+  result: PrAlarmResult,
+): void {
+  const { workDir } = deps;
+  const scope = `${ALARM_SCOPE_PREFIX}late-pr`;
+  const openRecords = () =>
+    listDecisions({ workDir }).decisions.filter(
+      (d) => d.metadata.scope === scope && d.status.lifecycle === 'open',
+    );
+  const byNumber = new Map(
+    [...snapshotPrs(deps.boardDir), ...(deps.listed ?? [])].map((p) => [p.number, p]),
+  );
+  for (const record of openRecords()) {
+    const decisionId = record.metadata.id;
+    const pr = Number(/^PR #(\d+) /.exec(record.spec.summary)?.[1]);
+    const p = byNumber.get(pr);
+    if (!p) continue;
+    try {
+      withEventLogLock({ workDir }, () => {
+        // Another tick may have settled it while this one waited for the lock.
+        const current = openRecords().find((d) => d.metadata.id === decisionId);
+        if (!current) return;
+        const now = deps.now();
+        if (p.mergedAt) {
+          const events = eventsOf(deps, p, new Date(p.mergedAt));
+          const ageH = (Date.parse(p.mergedAt) - Date.parse(p.createdAt)) / 3_600_000;
+          const kinds = [...new Set(events.map((e) => e.kind))].join(', ') || 'none listed';
+          const text = `PR #${pr} merged at ${p.mergedAt}, ${fmtHours(ageH)} after it opened; board events: ${kinds}.`;
+          appendDecisionEvent(
+            makeKpiAlarmEventsEvent({ decisionId, events, closing: true, by: BY, now }),
+            { workDir },
+          );
+          appendDecisionEvent(
+            makeOperatorAnsweredEvent({
+              decisionId,
+              chosenOptionId: 'dismiss',
+              rationale: text,
+              contextRef: `pr:${pr}`,
+              by: BY,
+              now,
+            }),
+            { workDir },
+          );
+          result.closed.push({ pr, decisionId, text });
+          return;
+        }
+        const closed = p.state === 'CLOSED';
+        if (closed || targetHours === undefined || current.status.escalationTier) return;
+        const events = eventsOf(deps, p, now);
+        if (!isUnexplained(events, now, targetHours)) return;
+        const tier = owner === 'planner' ? 'design' : 'operational';
+        const reason = events.length
+          ? `PR #${pr} is still open ${targetHours}h after the last listed board event ended`
+          : `PR #${pr} is open and no board event explains it`;
+        appendDecisionEvent(
+          makeKpiAlarmEventsEvent({
+            decisionId,
+            events,
+            draft: p.isDraft === true,
+            by: BY,
+            now,
+          }),
+          { workDir },
+        );
+        appendDecisionEvent(
+          makeRoutingChangedEvent({
+            decisionId,
+            fromTier: tier,
+            toTier: tier,
+            reason,
+            by: BY,
+            now,
+          }),
+          { workDir },
+        );
+        result.routed.push({ pr, decisionId, owner, text: reason });
+      });
+    } catch (err) {
+      appendUpkeepNote(
+        deps.boardDir,
+        `[kpi-alarms] ${decisionId} not settled: ${(err as Error).message}`,
+        deps.now(),
+      );
+    }
+  }
+}
+
 /** Run once per tick that read GitHub. The caller contains its failures. */
 export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> {
-  const result: PrAlarmResult = { alarms: [] };
+  const result: PrAlarmResult = { alarms: [], closed: [], routed: [] };
   const load = loadKpiTargets(deps.workDir);
   const target = load.status === 'ok' ? load.targets['time-to-land'] : undefined;
   const owner = target?.owner ?? DEFAULT_OWNER;
@@ -445,10 +582,6 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   const found = [...new Map(raw.map((c) => [c.key, c])).values()].filter(
     (c) => !state.fired[c.key],
   );
-  if (found.length === 0) {
-    if (Object.keys(state.cleared).length > 0) writeState(deps.boardDir, state);
-    return result;
-  }
   const { workDir, runner, env } = deps;
   const durable: DurableOpts = { workDir, runner, env };
   for (const c of found) {
@@ -472,11 +605,15 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
             recommendedOptionId: 'mitigate',
             recommendationReason:
               'An alarm that fired needs a recorded cause before it can be dismissed.',
-            escalation: {
-              route: 'operational',
-              taskId: `${ALARM_SCOPE_PREFIX}${c.cause}`,
-              parked: false,
-            },
+            ...(c.routed === false
+              ? {}
+              : {
+                  escalation: {
+                    route: 'operational' as const,
+                    taskId: `${ALARM_SCOPE_PREFIX}${c.cause}`,
+                    parked: false,
+                  },
+                }),
             by: BY,
             now,
           }),
@@ -494,6 +631,7 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
         decisionId: id,
         owner,
         text: c.summary,
+        routed: c.routed !== false,
       });
     } catch (err) {
       // The key stays unfired, so the next tick tries again.
@@ -511,8 +649,9 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
   for (const [k, c] of Object.entries(state.cleared)) {
     if (Date.parse(c.at) < cutoff) delete state.cleared[k];
   }
-  writeState(deps.boardDir, state);
-  if (result.alarms.length > 0) {
+  if (found.length > 0 || Object.keys(state.cleared).length > 0) writeState(deps.boardDir, state);
+  settleLatePrAlarms(deps, owner, target?.target, result);
+  if (result.alarms.length + result.closed.length + result.routed.length > 0) {
     persistBoardDecisionLog({ ...durable, boardDir: deps.boardDir });
   }
   return result;
@@ -520,10 +659,22 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
 
 /** Progress lines for the tick: one per alarm, and the per-cause counts. */
 export function formatPrAlarms(r: PrAlarmResult): string[] {
-  if (r.alarms.length === 0) return [];
+  const lines = r.alarms.map((a) =>
+    a.routed
+      ? `kpi alarm ${a.cause}: ${a.text} (${a.decisionId}, owner ${a.owner})`
+      : `kpi alarm ${a.cause}: ${a.text} (${a.decisionId}, logged; board events explain it, no answer needed)`,
+  );
+  if (r.alarms.length > 0) {
+    lines.push(
+      `kpi alarms by cause: ${formatCauseCounts(countCauses(r.alarms.map((a) => a.cause)))}`,
+    );
+  }
   return [
-    ...r.alarms.map((a) => `kpi alarm ${a.cause}: ${a.text} (${a.decisionId}, owner ${a.owner})`),
-    `kpi alarms by cause: ${formatCauseCounts(countCauses(r.alarms.map((a) => a.cause)))}`,
+    ...lines,
+    ...r.closed.map((c) => `kpi alarm late-pr closed: ${c.text} (${c.decisionId} dismissed)`),
+    ...r.routed.map(
+      (x) => `kpi alarm late-pr unexplained: ${x.text} (${x.decisionId}, owner ${x.owner})`,
+    ),
   ];
 }
 

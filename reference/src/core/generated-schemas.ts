@@ -2784,6 +2784,7 @@ export const decisionV1Schema = {
               'kpi-acknowledged',
               'kpi-mitigation',
               'research-recommendation',
+              'kpi-alarm-events',
             ],
             description: 'OQ-1 event-type set. Schema evolution = additive only.',
           },

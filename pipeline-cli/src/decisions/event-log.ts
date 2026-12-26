@@ -48,6 +48,7 @@ import {
   type SupersededEvent,
   type DecisionWithdrawnEvent,
   type KpiAcknowledgedEvent,
+  type KpiAlarmEventsEvent,
   type KpiMitigationEvent,
   type RoutingChangedEvent,
   type TimeboxExtendedEvent,
@@ -896,6 +897,31 @@ export function makeKpiMitigationEvent(input: KpiMitigationInput): KpiMitigation
     prs: input.prs ?? [],
     ...(input.text ? { text: input.text } : {}),
     ...(input.requestTs ? { requestTs: input.requestTs } : {}),
+    by: input.by,
+  };
+}
+
+// ── KPI alarm events factory (AISDLC-1750) ───────────────────────────────────
+
+export interface KpiAlarmEventsInput {
+  decisionId: string;
+  events: KpiAlarmEventsEvent['events'];
+  draft?: boolean;
+  closing?: boolean;
+  by: string;
+  now?: Date;
+}
+
+/** Build a well-formed `kpi-alarm-events` event without writing it. */
+export function makeKpiAlarmEventsEvent(input: KpiAlarmEventsInput): KpiAlarmEventsEvent {
+  return {
+    eventVersion: 'v1',
+    type: 'kpi-alarm-events',
+    ts: (input.now ?? clockNow()).toISOString(),
+    decisionId: input.decisionId,
+    events: input.events,
+    ...(input.draft ? { draft: true } : {}),
+    ...(input.closing ? { closing: true } : {}),
     by: input.by,
   };
 }

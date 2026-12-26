@@ -12,6 +12,8 @@
  * machine from birth). The release-please PR is reported and never acted on.
  */
 
+import { noteInterval, readIntervals } from './interval-log.js';
+import { MAIN_HEALTH_FILENAME } from '../kpi/late-pr-events.js';
 import { isWaitingForMain, WAITING_FOR_MAIN_REASON } from '../dispatch/red-main.js';
 import {
   existsSync,
@@ -1078,7 +1080,7 @@ export function gatherMainHealth(run: CommandRunner, cwd: string): MainHealth {
 }
 
 function mainHealthPath(boardDir: string): string {
-  return path.join(boardDir, 'main-health.json');
+  return path.join(boardDir, MAIN_HEALTH_FILENAME);
 }
 
 /** Report main's health; a red sha is routed to the planner once. */
@@ -1087,8 +1089,10 @@ export function reportMainHealth(
   health: MainHealth,
   notify?: (text: string) => void,
 ): Pick<ReconcileReport, 'main' | 'routed'> {
-  if (health.status === 'green') return { main: 'main: green' };
   if (health.status === 'unknown') return { main: 'main: unknown' };
+  // AISDLC-1750: the red intervals, so a late PR can name the ones it sat through.
+  noteInterval(boardDir, MAIN_HEALTH_FILENAME, health.status === 'red', clockNow());
+  if (health.status === 'green') return { main: 'main: green' };
   const short = (health.sha ?? '').slice(0, 8);
   const text = `main: RED at ${short}${health.runUrl ? ` ${health.runUrl}` : ''}`;
   let seen: string | undefined;
@@ -1108,7 +1112,14 @@ export function reportMainHealth(
     }
   }
   mkdirSync(boardDir, { recursive: true });
-  writeFileSync(mainHealthPath(boardDir), JSON.stringify({ redSha: health.sha }) + '\n', 'utf-8');
+  writeFileSync(
+    mainHealthPath(boardDir),
+    JSON.stringify({
+      redSha: health.sha,
+      intervals: readIntervals(boardDir, MAIN_HEALTH_FILENAME),
+    }) + '\n',
+    'utf-8',
+  );
   return { main: text, routed: { action: 'route-to-planner', text } };
 }
 
