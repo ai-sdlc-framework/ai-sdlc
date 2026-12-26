@@ -576,6 +576,15 @@ jobs:
       needs.detect.outputs.records_only != 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # Above wallClockSeconds (.ai-sdlc/untrusted-pr-gate.yaml) plus install and build.
+    timeout-minutes: 45
+    # AISDLC-1760: the sandbox self-test runs one package per entry, so each case
+    # has its own runner and time, as a fork PR run does. Everything else runs in
+    # the orchestrator entry only.
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [orchestrator, pipeline-cli]
     permissions:
       contents: read
       issues: read
@@ -583,17 +592,6 @@ jobs:
       statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - name: Run integration tests
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm --filter @ai-sdlc/reference test
       # AISDLC-1296: run the sandbox against this repository's own tree when
       # the sandbox code or its configuration changes.
       - name: Detect sandbox changes
@@ -606,10 +604,27 @@ jobs:
             grep -qE '^(pipeline-cli/src/pipeline/sandbox-|\.ai-sdlc/untrusted-pr-gate\.yaml$|pnpm-lock\.yaml$|package\.json$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.package == 'orchestrator' || steps.sandbox_changes.outputs.run == 'true'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.package == 'orchestrator' || steps.sandbox_changes.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: matrix.package == 'orchestrator' || steps.sandbox_changes.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: matrix.package == 'orchestrator' || steps.sandbox_changes.outputs.run == 'true'
+        run: pnpm build
+      - name: Run integration tests
+        if: matrix.package == 'orchestrator'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm --filter @ai-sdlc/reference test
       - name: Sandbox self-test (this repository)
         if: steps.sandbox_changes.outputs.run == 'true'
         env:
           AI_SDLC_SANDBOX_INTEGRATION_TESTS: '1'
+          AI_SDLC_SANDBOX_SELF_PACKAGE: ${{ matrix.package }}
         run: |
           start=$(date +%s)
           pnpm --filter @ai-sdlc/pipeline-cli exec vitest run src/pipeline/sandbox-self-integration.test.ts
@@ -620,6 +635,7 @@ jobs:
       # step is skipped (the test file is itself gated on runsc presence).
       - name: Install gVisor (runsc)
         id: gvisor
+        if: matrix.package == 'orchestrator'
         continue-on-error: true
         run: |
           set -euo pipefail
