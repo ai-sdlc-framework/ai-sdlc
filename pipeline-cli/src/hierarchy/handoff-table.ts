@@ -18,6 +18,7 @@ import {
   readComponentLiveness,
   readControlLine,
   readDecisionAtOperator,
+  readDecisionToResearch,
   readDiskGrowth,
   readEscalationToAnswer,
   readFailedVerdict,
@@ -50,6 +51,7 @@ export type LimitRule =
   | { kind: 'machine' }
   | { kind: 'disk' }
   | { kind: 'raised' }
+  | { kind: 'research' }
   | { kind: 'person' };
 
 export interface HandoffRow {
@@ -69,6 +71,8 @@ export interface HandoffRow {
 export const MACHINE_LIMIT_SECONDS = (MISSED_TICKS * HOST_TICK_INTERVAL_MS) / 1000;
 /** A row that waits on a person, in seconds (60 minutes). */
 export const PERSON_LIMIT_SECONDS = 60 * 60;
+/** An open planner-tier decision with no research started, in seconds (30 minutes, AISDLC-1754). */
+export const RESEARCH_LIMIT_SECONDS = 30 * 60;
 
 export const HANDOFF_ROWS: readonly HandoffRow[] = [
   {
@@ -182,6 +186,16 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     read: readDecisionAtOperator,
   },
   {
+    id: 'decision-to-research',
+    name: 'Decision to research',
+    marker: 'decision events: open at the planner tier; research/<id>.json, evidence ledger',
+    owner: 'planner',
+    limit: { kind: 'research' },
+    outcome: 'report',
+    repairId: null,
+    read: readDecisionToResearch,
+  },
+  {
     id: 'worktree-to-removal',
     name: 'Worktree to removal',
     marker: 'sweep disposition',
@@ -277,7 +291,8 @@ export function resolveLimit(row: HandoffRow, ctx: WatchdogContext): ResolvedLim
         source: 'code constants (HOST_WARNING_THRESHOLDS): a warning is the gap',
       };
     case 'machine':
-    case 'person': {
+    case 'person':
+    case 'research': {
       const override = (WATCHDOG_OVERRIDABLE_ROWS as readonly string[]).includes(row.id)
         ? ctx.config.watchdog.limitSeconds[row.id]
         : undefined;
@@ -286,6 +301,9 @@ export function resolveLimit(row: HandoffRow, ctx: WatchdogContext): ResolvedLim
           seconds: override,
           source: `.ai-sdlc/pr-lifecycle.yaml watchdog.limitSeconds.${row.id}`,
         };
+      }
+      if (row.limit.kind === 'research') {
+        return { seconds: RESEARCH_LIMIT_SECONDS, source: 'code default (research not started)' };
       }
       return row.limit.kind === 'machine'
         ? { seconds: MACHINE_LIMIT_SECONDS, source: 'code default (three missed ticks)' }

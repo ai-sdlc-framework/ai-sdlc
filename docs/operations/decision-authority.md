@@ -94,6 +94,8 @@ It refuses a decision that is missing or not open, a ledger that fails `evidence
 
 **Research requested from the desktop app (AISDLC-1662).** The Decisions screen records a request (one file per decision in `.ai-sdlc/dispatch/research/`); it starts no agent. The control service also queues one line for the running planner (`research requested: DEC-NNNN ...`, requests within 5 seconds share it, AISDLC-1665), which the dispatch session delivers with `$.session.send` on its next tick (default 30 s). Queued is not received. With no running planner or dispatch session nothing is queued, the screen says so and nothing is retried. `cli-hierarchy orient --role planner` lists the open requests. For each one the planner records the run, runs the decision-rubric research step and attaches the ledger with the command above, which clears the request (a `--file` attach is answered once the ledger lands on disk):
 
+An open decision at the planner tier with no research run and no ledger for 30 minutes is also reported to the planner by the watchdog row `decision-to-research` ([what it counts](cli-hierarchy.md#decisions-waiting-for-research-aisdlc-1754); AISDLC-1754).
+
 ```
 node pipeline-cli/bin/cli-decisions.mjs research-request running DEC-NNNN --session <name>
 node pipeline-cli/bin/cli-decisions.mjs research-request failed DEC-NNNN --reason "<why it stopped>"

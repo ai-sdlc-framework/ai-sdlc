@@ -45,6 +45,9 @@ import type { PrLifecycleConfig } from './pr-lifecycle-config.js';
 import { SWEEP_STATUS_FILE } from '../steps/00-sweep.js';
 import { tierEnteredAt } from '../decisions/escalation-chain.js';
 import { listDecisions } from '../decisions/projection.js';
+import { isClassCScope } from '../decisions/escalation-precheck.js';
+import { decisionLedgerRel } from '../decisions/evidence-ledger.js';
+import { readResearchRecord } from '../decisions/research-request.js';
 import { unreadTierNotices } from '../decisions/tier-notices.js';
 import { readSessionRegistry } from './registry.js';
 import { readRosterChecked } from './roster.js';
@@ -548,6 +551,39 @@ export function readDecisionAtOperator(ctx: WatchdogContext): PendingItem[] {
       since: tierEnteredAt(d),
       detail: d.spec.summary,
     }));
+}
+
+/**
+ * Decision to research (AISDLC-1754): an open decision the planner answers (the planner tier, or no
+ * tier and a task scope) with no research run and no evidence ledger. A class-(c) scope waits on a
+ * person and is left out. The time is when it reached the tier.
+ */
+export function readDecisionToResearch(ctx: WatchdogContext): PendingItem[] {
+  const root = ctx.repoRoot;
+  if (!root) return [];
+  const research = { projectRoot: root, boardDir: ctx.boardDir };
+  return listDecisions({ workDir: root })
+    .decisions.filter((d) => {
+      const tier = d.status.escalationTier;
+      return (
+        d.status.lifecycle === 'open' &&
+        (tier === 'design' || (!tier && d.metadata.scope.startsWith('task:'))) &&
+        !isClassCScope(d.metadata.scope) &&
+        readResearchRecord(research, d.metadata.id)?.status !== 'running' &&
+        !existsSync(path.join(root, decisionLedgerRel(d.metadata.id)))
+      );
+    })
+    .map((d) => {
+      const { scope } = d.metadata;
+      const task = scope.startsWith('task:')
+        ? scope.slice('task:'.length)
+        : d.spec.escalation?.taskId;
+      return {
+        id: d.metadata.id,
+        since: tierEnteredAt(d),
+        detail: `scope ${scope}${task ? `; blocks task ${task}` : ''}`,
+      };
+    });
 }
 
 /** Worktree to removal: the last sweep still counts eligible worktrees. First seen comes from the previous report. */
