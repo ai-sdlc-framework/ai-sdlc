@@ -90,8 +90,11 @@ const check = (f: VerifyCommandResult, configured = [f.command]) =>
 describe('red on main', () => {
   it('finds a failure outside the diff that main has too', async () => {
     const red = await check(failing(['evidence/a.bad']));
-    expect(red).toMatchObject({ command: COMMAND, items: ['evidence/a.bad'] });
-    expect(red?.mainSha).toBe(git(origin, 'rev-parse', 'HEAD'));
+    expect(red).toMatchObject({
+      command: COMMAND,
+      items: ['evidence/a.bad'],
+      mainSha: git(origin, 'rev-parse', 'HEAD'),
+    });
     expect(git(repo, 'worktree', 'list').split('\n')).toHaveLength(1);
   });
 
