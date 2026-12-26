@@ -24,6 +24,7 @@ import {
 import type { Decision } from './decision-record.js';
 import { listDecisions } from './projection.js';
 
+export { boundStructure } from './structure-view.js';
 export {
   DECISION_EVIDENCE_DIR,
   EVIDENCE_CHECK_COMMAND,

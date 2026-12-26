@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CONTRACT_MAJOR,
   CONTRACT_VERSION,
+  MAX_STRUCTURE_TEXT,
   ControlCallError,
   ControlTransportError,
   UnsupportedContractError,
@@ -161,7 +162,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.14.0');
+    expect(CONTRACT_VERSION).toBe('1.15.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 
@@ -390,5 +391,32 @@ describe('the client', () => {
     expect(t.observe(e('a', 4))).toBe('gap');
     t.reset('a');
     expect(t.observe(e('a', 1))).toBe('ok');
+  });
+});
+
+describe('the structure block of an evidence read (contract 1.15.0)', () => {
+  const ledger = {
+    status: 'ledger',
+    decisionId: 'DEC-0001',
+    ok: true,
+    claims: [],
+    failures: [],
+    draft: null,
+  };
+  const schema = calls['decisions.evidence'].response;
+
+  it('is optional, so a service without it still parses', () => {
+    expect(schema.parse(ledger)).toEqual(ledger);
+  });
+
+  it('carries situation, links and options and refuses a text over the limit', () => {
+    const structure = {
+      situation: 's',
+      links: [{ to: 'DEC-0002', type: 'shapes', basis: 'inferred', quote: 'q', note: 'n' }],
+      options: [{ id: 'a', undo: { level: 'person' }, effects: [] }],
+    };
+    expect(schema.parse({ ...ledger, structure })).toEqual({ ...ledger, structure });
+    const long = { ...structure, situation: 'x'.repeat(MAX_STRUCTURE_TEXT + 1) };
+    expect(schema.safeParse({ ...ledger, structure: long }).success).toBe(false);
   });
 });

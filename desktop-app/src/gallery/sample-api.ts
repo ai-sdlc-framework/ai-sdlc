@@ -101,6 +101,88 @@ const limit = (
   ...more,
 });
 
+/**
+ * Decisions shaped like the decision map mockup's data (AISDLC-1745): DEC-0615 has a `moot` effect
+ * and an inferred link; DEC-0468 has no `structure` block; DEC-0423 is closed.
+ */
+const SAMPLE_DECISIONS: Record<string, [lifecycle: string, summary: string]> = {
+  'DEC-0615': ['open', 'Limit how many agents work at once?'],
+  'DEC-0616': ['open', 'May a run get past the limit?'],
+  'DEC-0617': ['open', 'How are running agents counted?'],
+  'DEC-0468': ['open', 'Who decides a dependency limit'],
+  'DEC-0423': ['answered', 'Run affected tests only before a push'],
+  'DEC-0284': ['answered', 'Verdict records replace attestation envelopes'],
+  'DEC-0504': ['answered', 'The palette is navigation only'],
+};
+
+const sampleDecision = (id: string) => {
+  const [lifecycle, summary] = SAMPLE_DECISIONS[id] ?? SAMPLE_DECISIONS['DEC-0468']!;
+  return decision(SAMPLE_DECISIONS[id] ? id : 'DEC-0468', lifecycle, summary);
+};
+
+const NO_GATE = 'If the answer is no gate, there is nothing to bypass.';
+
+const sampleStructure = {
+  situation:
+    'You start five agents by hand. An adopter running four or more saw work land on the wrong branch. Do we block the fourth agent, or trust the protections added since?',
+  links: [
+    { to: 'DEC-0616', type: 'settles', basis: 'quoted', quote: NO_GATE },
+    {
+      to: 'DEC-0617',
+      type: 'settles',
+      basis: 'inferred',
+      quote: 'when at most one would exist',
+      note: 'With no gate built there is nothing to choose between. The draft does not name this question.',
+    },
+    { to: 'DEC-0423', type: 'rests-on', basis: 'quoted', quote: 'as the drain already does' },
+  ],
+  options: [
+    {
+      id: 'opt-a',
+      builds: { text: 'Nothing. It costs no code.', quote: 'It costs no code.' },
+      undo: {
+        level: 'easy',
+        text: 'Nothing is built and it can be reopened.',
+        quote: 'it can be reopened',
+      },
+      effects: [
+        {
+          kind: 'moot',
+          target: 'DEC-0616',
+          text: 'With no limit there is nothing to get past.',
+          basis: 'quoted',
+          quote: NO_GATE,
+        },
+        {
+          kind: 'moot',
+          target: 'DEC-0617',
+          text: 'No method is built, so there is nothing to choose between.',
+          basis: 'inferred',
+          quote: 'when at most one would exist',
+        },
+      ],
+    },
+    {
+      id: 'opt-b',
+      builds: { text: 'The limit and its setting; neither exists today.', quote: 'does not exist' },
+      undo: {
+        level: 'person',
+        text: 'Raising the limit again spends money.',
+        quote: 'raise the limit instead',
+      },
+      effects: [
+        {
+          kind: 'changes',
+          target: 'DEC-0616',
+          text: 'Now it matters whether a run may get past the limit.',
+          basis: 'quoted',
+          quote: 'Falsified if the gate is approved.',
+        },
+      ],
+    },
+  ],
+};
+
 const handlers: Record<string, (params: Record<string, unknown>, project: string) => unknown> = {
   'projects.list': () => ({
     projects: [{ id: 'ai-sdlc', root: '/work/ai-sdlc', available: true }],
@@ -156,61 +238,60 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     project: 'sample',
     operator: 'operator:sample',
   }),
-  'decisions.list': () => ({
-    items: [
-      decision('DEC-0468', 'open', 'Who decides a dependency limit'),
-      decision('DEC-0423', 'answered', 'Run affected tests only before a push'),
-      decision('DEC-0284', 'answered', 'Verdict records replace attestation envelopes'),
-      decision('DEC-0504', 'answered', 'The palette is navigation only'),
-    ],
-    total: 4,
-    nextCursor: null,
-    skipped: 0,
-  }),
-  'decisions.show': (p) => ({
-    found: true,
-    decision: {
-      ...(p.decisionId === 'DEC-0504'
-        ? decision('DEC-0504', 'answered', 'The palette is navigation only')
-        : decision('DEC-0468', 'open', 'Who decides a dependency limit')),
-      spec: {
-        summary:
-          p.decisionId === 'DEC-0504'
-            ? 'The palette is navigation only'
-            : 'Who decides a dependency limit',
-        body: 'A limit of a dependency goes to the operator.',
-        options: [],
-      },
-      status: {
-        lifecycle: 'open',
-        escalationTier: 'operator',
-        evaluation: {
-          stageC: {
-            recommendation: {
-              optionId: 'opt-a',
-              rationale: 'Only the operator can change a limit.',
+  'decisions.list': (p) => {
+    const items = Object.keys(SAMPLE_DECISIONS)
+      .map(sampleDecision)
+      .filter((d) => !p.state || (d.status.lifecycle === 'open') === (p.state === 'open'));
+    return { items, total: items.length, nextCursor: null, skipped: 0 };
+  },
+  'decisions.show': (p) => {
+    const id = String(p.decisionId);
+    const base = sampleDecision(id);
+    const answered = base.status.lifecycle !== 'open';
+    return {
+      found: true,
+      decision: {
+        ...base,
+        spec: { ...base.spec, body: 'A limit of a dependency goes to the operator.', options: [] },
+        status: {
+          lifecycle: base.status.lifecycle,
+          escalationTier: 'operator',
+          ...(answered
+            ? {
+                answeredOptionId: 'opt-a',
+                answeredBy: 'operator:sample',
+                answeredAt: '2026-12-20T09:00:00Z',
+              }
+            : {}),
+          evaluation: {
+            stageC: {
+              recommendation: {
+                optionId: 'opt-a',
+                rationale: 'Only the operator can change a limit.',
+              },
+              counterArguments: ['It adds a wait when the planner could have settled it.'],
             },
-            counterArguments: ['It adds a wait when the planner could have settled it.'],
           },
         },
       },
-    },
-    options: [
-      { id: 'opt-a', description: 'Escalate to the operator' },
-      { id: 'opt-b', description: 'Let the planner decide' },
-    ],
-    recommendedOptionId: 'opt-a',
-    ledgerPath: '/x/DEC-0468.json',
-  }),
+      options: [
+        { id: 'opt-a', description: 'Escalate to the operator' },
+        { id: 'opt-b', description: 'Let the planner decide' },
+      ],
+      recommendedOptionId: 'opt-a',
+      ledgerPath: `/x/${id}.json`,
+    };
+  },
   'decisions.researchStatus': (p) => ({
     state: 'ledger',
     decisionId: p.decisionId,
     ok: true,
   }),
   'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
-  'decisions.evidence': () => ({
+  'decisions.evidence': (p) => ({
+    ...(p.decisionId === 'DEC-0615' ? { structure: sampleStructure } : {}),
     status: 'ledger',
-    decisionId: 'DEC-0468',
+    decisionId: p.decisionId,
     ok: true,
     researchedBy: 'Explore',
     claims: [

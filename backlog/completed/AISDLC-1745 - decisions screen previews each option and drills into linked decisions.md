@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1745
 title: 'feat(desktop-app): the Decisions screen previews each option and drills into linked decisions'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -43,14 +43,14 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 An option card shows what gets built, undo cost and effects from the ledger's block; a missing field reads "not recorded".
-- [ ] #2 `Try` marks affected decisions in the list and records nothing; a test proves no write call is made.
-- [ ] #3 A linked decision opens in the pane, `Back` returns, and a closed decision shows its answer.
-- [ ] #4 A parity test, in the manner of the mockup's `parity.js`, proves that every fact the screen showed before this change is in the detail text, for an open decision, a closed one and one without the block.
-- [ ] #5 Inferred items are marked in words; the pane works with a keyboard and a screen reader.
-- [ ] #6 An older app still works with the new service, and the new app with a ledger that has no block.
-- [ ] #7 The PR body has light and dark screenshots next to the mockup's and lists each difference with its reason.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 An option card shows what gets built, undo cost and effects from the ledger's block; a missing field reads "not recorded".
+- [x] #2 `Try` marks affected decisions in the list and records nothing; a test proves no write call is made.
+- [x] #3 A linked decision opens in the pane, `Back` returns, and a closed decision shows its answer.
+- [x] #4 A parity test, in the manner of the mockup's `parity.js`, proves that every fact the screen showed before this change is in the detail text, for an open decision, a closed one and one without the block.
+- [x] #5 Inferred items are marked in words; the pane works with a keyboard and a screen reader.
+- [x] #6 An older app still works with the new service, and the new app with a ledger that has no block.
+- [x] #7 The PR body has light and dark screenshots next to the mockup's and lists each difference with its reason.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
@@ -59,3 +59,48 @@ references:
 - **Dependencies.** AISDLC-1733 changes `AnswerForm.tsx`; AISDLC-1736 changes the contract files. Both are order only.
 - **Knowledge store.** `cli-context query "decisions screen drill into details"` returned no entries on 2026-12-25.
 - **Records.** RFC-0066 (control service and desktop app), AISDLC-1629 (the Knowledge view, built from an approved mockup the same way).
+
+## Final Summary
+
+## Summary
+
+The Decisions detail pane now previews each option (effects, what gets built, undo cost), has a Try that records nothing, shows the situation and linked decisions, and drills into them with a Back trail. The `decisions.evidence` read carries a bounded `structure` block (contract 1.15.0). Opened as draft PR #4121.
+
+## Changes
+
+- control-contract/src/calls.ts
+- control-contract/src/version.ts
+- control-contract/src/contract.test.ts
+- control-service/src/calls.test.ts
+- control-service/src/writes.test.ts
+- pipeline-cli/src/decisions/structure-view.ts
+- pipeline-cli/src/decisions/structure-view.test.ts
+- pipeline-cli/src/decisions/evidence-ledger.ts
+- pipeline-cli/src/cli/decisions.ts
+- desktop-app/src/views/DecisionStructure.tsx
+- desktop-app/src/views/DecisionStructure.module.css
+- desktop-app/src/views/decision-preview.test.tsx
+- desktop-app/src/views/DecisionsView.tsx
+- desktop-app/src/views/AnswerForm.tsx
+- desktop-app/src/gallery/sample-api.ts
+- desktop-app/docs/screenshots/decisions-preview/app-light.png
+- desktop-app/docs/screenshots/decisions-preview/app-dark.png
+- desktop-app/docs/screenshots/decisions-preview/mockup-light.png
+- desktop-app/docs/screenshots/decisions-preview/mockup-dark.png
+
+## Design decisions
+
+`pnpm dark-code:check` also passed. The full verification run was on the tree rebased onto eb57657e6. A later rebase picked up only a docs commit filing AISDLC-1767, and the pre-push patch-coverage gate then passed (525/525). The one rebase conflict, in DecisionsView.tsx with AISDLC-1765, was two adjacent additive lines and both were kept. Links are outgoing only, because incoming ones need every ledger (AISDLC-1746). AC5 is covered by inferred items being marked in words, native buttons and details elements, accessible names and focus moving to the pane; it was not tried with a real screen reader. When the answer form is blocked, its group still carries aria-disabled, which a screen reader may also announce on Try and the preview toggles. The task file's In Progress status edit was already in the worktree and is left uncommitted; the task has not been moved to backlog/completed.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (3801 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

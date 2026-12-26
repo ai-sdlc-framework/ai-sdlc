@@ -1,0 +1,88 @@
+.preview {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+.disclose,
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.disclose {
+  justify-self: start;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: var(--size-row-meta) minmax(0, 1fr);
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.fact dt {
+  color: var(--color-text-muted);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.line + .line {
+  margin-top: var(--space-2);
+}
+
+.source {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.none {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.inferred {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-fg);
+  font-size: var(--font-size-xs);
+}
+
+.situation {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.links {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
