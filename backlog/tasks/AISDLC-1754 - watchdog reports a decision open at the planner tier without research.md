@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1754
 title: 'feat(pipeline-cli): the watchdog reports a decision open at the planner tier with no research started'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
