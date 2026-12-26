@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1768
 title: 'feat(pipeline-cli): the control service and desktop app rebuild and restart when main changes'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -42,18 +42,45 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A sync that changes sources of the service, the app or a package they use starts one background build; a sync that changes none starts no build (tests).
-- [ ] #2 Two syncs during one build lead to exactly one more build (test).
-- [ ] #3 Packages build in dependency order; a stale `@ai-sdlc/control-contract` build does not fail the service build (test).
-- [ ] #4 A failed build leaves the running files unchanged and is shown by `cli-hierarchy service status` (test).
-- [ ] #5 The service exits after its build is replaced, finishes a write in progress first, and runs the new build under the launchd job (test).
-- [ ] #6 The app reconnects after a service restart, shows "Update ready" for a new app build, and does not restart by itself while a field holds unsent text (tests).
-- [ ] #7 `cli-hierarchy service status` prints the running commit and the commit of main, and the watchdog reports a version that stays behind (tests).
-- [ ] #8 The off switch and the behaviour outside this repository are tested, and `docs/operations/control-service-runbook.md` describes the update path.
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A sync that changes sources of the service, the app or a package they use starts one background build; a sync that changes none starts no build (tests).
+- [x] #2 Two syncs during one build lead to exactly one more build (test).
+- [x] #3 Packages build in dependency order; a stale `@ai-sdlc/control-contract` build does not fail the service build (test).
+- [x] #4 A failed build leaves the running files unchanged and is shown by `cli-hierarchy service status` (test).
+- [x] #5 The service exits after its build is replaced, finishes a write in progress first, and runs the new build under the launchd job (test).
+- [x] #6 The app reconnects after a service restart, shows "Update ready" for a new app build, and does not restart by itself while a field holds unsent text (tests).
+- [x] #7 `cli-hierarchy service status` prints the running commit and the commit of main, and the watchdog reports a version that stays behind (tests).
+- [x] #8 The off switch and the behaviour outside this repository are tested, and `docs/operations/control-service-runbook.md` describes the update path.
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Proposed by the planner on 2026-12-23 and not filed until the operator hit the problem; approved by the operator in the planner session on 2026-12-25.
 - **Related.** AISDLC-1765 (the change the old build did not have), AISDLC-1573 (signed app build), AISDLC-1574 (published packages).
 - **Knowledge store.** `cli-context query "desktop app control service rebuild restart"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+Fixed the coverage failure: a watchdog test was reading this machine's real AI-SDLC timings and log files and exceeded 30 s under load. The test's environment now turns those sources off; no production code changed in this round.
+
+## Changes
+
+- /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1768/pipeline-cli/src/hierarchy/watchdog.test.ts
+
+## Design decisions
+
+`pnpm --filter ./pipeline-cli test:coverage` now exits 0 (695 test files passed, 2 skipped; 14643 tests passed). The `failed-verdict` reader took about 850 ms per run on this host and the test runs it three times; the test now finishes in about 20 ms. The acceptance criteria are carried over from the earlier commit on this branch; I did not re-check each one this round. Committed only, not rebased or pushed, as instructed for this round.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (28841 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

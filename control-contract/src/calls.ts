@@ -474,6 +474,24 @@ export const calls = {
     }),
   },
 
+  // The running version and the automatic rebuild (contract 1.16.0). Needs no project.
+  'update.status': {
+    request: z.object({}),
+    response: z.object({
+      running: z.string().optional(),
+      main: z.string().optional(),
+      behind: z.boolean(),
+      autoUpdate: z.boolean(),
+      build: z.object({
+        status: z.enum(['none', 'building', 'ok', 'failed']),
+        commit: z.string().optional(),
+        error: z.string().max(8192).optional(),
+      }),
+      newerBuildWaiting: z.boolean(),
+      appBuildStamp: z.string().optional(),
+    }),
+  },
+
   // ./hierarchy
   'hierarchy.roster': {
     request: z.object(cursorRequest),

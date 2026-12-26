@@ -20,6 +20,7 @@ import {
   serviceStateFilePath,
   SERVICE_STALE_MS,
 } from './control-registry.js';
+import { VERSION_BEHIND_MS, readUpdateState, versionGap } from './self-update-state.js';
 import { HOST_WARNINGS_FILE, hostWarningDetail, readOpenHostWarnings } from './host-warnings.js';
 import { readPermissionBlocked } from './permission-blocked.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
@@ -673,7 +674,26 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
       });
     }
   }
+  if (home) out.push(...serviceVersionGap(ctx, controlConfigDir(ctx.env, home)));
   return out;
+}
+
+/** AISDLC-1768: a running service that stays behind main, however it was started. */
+function serviceVersionGap(ctx: WatchdogContext, configDir: string): PendingItem[] {
+  const state = readServiceState(serviceStateFilePath(configDir));
+  if (!state?.commit || !state.checkout || !ctx.isAlive(state.pid)) return [];
+  const gap = versionGap(state.checkout, state.commit);
+  if (!gap?.since || ctx.now.getTime() - Date.parse(gap.since) <= VERSION_BEHIND_MS) return [];
+  const last = readUpdateState(configDir)?.lastBuild;
+  return [
+    {
+      id: 'control-service-version',
+      since: gap.since,
+      detail:
+        `the control service runs ${state.commit.slice(0, 9)} and main is ${gap.main.slice(0, 9)}` +
+        (last?.status === 'failed' ? '; the last automatic build failed' : ''),
+    },
+  ];
 }
 
 /** AISDLC-1739: each warning about the host the control service holds open. */

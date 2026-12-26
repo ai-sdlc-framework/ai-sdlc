@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,6 +28,8 @@ import {
   renderControlServicePlist,
   resolveControlServiceMain,
 } from './control-service-job.js';
+import { stripGitRedirects } from './git-env.js';
+import { setAutoUpdate, updatePaths, writeJson } from './self-update-state.js';
 import { readComponentLiveness, type WatchdogContext } from './handoff-readers.js';
 import { PR_LIFECYCLE_DEFAULTS } from './pr-lifecycle-config.js';
 import type { HierarchyDeps } from './types.js';
@@ -424,5 +427,75 @@ describe('the watchdog liveness item (AC7)', () => {
 
   it('reports nothing when the job is not installed', () => {
     expect(readComponentLiveness(ctx(false))).toEqual([]);
+  });
+});
+
+describe('the running version (AISDLC-1768)', () => {
+  const git = (...args: string[]): string =>
+    execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      env: stripGitRedirects(process.env),
+    }).trim();
+
+  const commit = (file: string): string => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), `${Math.random()}`);
+    git('add', '--', file);
+    git('-c', 'user.name=t', '-c', 'user.email=t@t.t', 'commit', '-qm', file);
+    return git('rev-parse', 'HEAD');
+  };
+
+  const running = (commitSha: string): void =>
+    writeServiceState(serviceStateFilePath(controlConfigDir({ HOME: home }, home)), {
+      pid: 1,
+      port: 7,
+      serviceVersion: '1.2.3',
+      contractVersion: '1.0.0',
+      startedAt: 'x',
+      commit: commitSha,
+      builtAt: 'y',
+      checkout: root,
+    });
+
+  const watchdog = (now: Date): WatchdogContext => ({
+    boardDir: board,
+    now,
+    config: PR_LIFECYCLE_DEFAULTS,
+    resources: () => ({ load1: 0, cores: 1, freeMemMb: 1 }) as never,
+    isAlive: () => true,
+    env: { HOME: home },
+  });
+
+  it('prints the running commit, the commit of main and a failed build', async () => {
+    git('init', '-q', '-b', 'main');
+    const old = commit('control-service/a.ts');
+    const main = commit('pipeline-cli/b.ts');
+    running(old);
+    const configDir = controlConfigDir({ HOME: home }, home);
+    writeJson(updatePaths(configDir).state, {
+      root,
+      built: {},
+      lastBuild: { status: 'failed', commit: main, at: 'z', error: 'TS1005' },
+    });
+    setAutoUpdate(configDir, false);
+    const lines = formatControlServiceStatus(
+      await controlServiceStatus(mkDeps(), async () => true),
+    );
+    expect(lines).toContain(
+      `commit: running ${old.slice(0, 9)}, main ${main.slice(0, 9)} (behind)`,
+    );
+    expect(lines).toContain(`build: failed at ${main.slice(0, 9)}`);
+    expect(lines).toContain('TS1005');
+    expect(lines).toContain('automatic rebuild: off');
+  });
+
+  it('the watchdog reports a version that stays behind, not one just overtaken', () => {
+    git('init', '-q', '-b', 'main');
+    const old = commit('control-service/a.ts');
+    commit('control-service/b.ts');
+    running(old);
+    const ids = (now: Date): string[] => readComponentLiveness(watchdog(now)).map((i) => i.id);
+    expect(ids(new Date())).not.toContain('control-service-version');
+    expect(ids(new Date(Date.now() + 3_600_000))).toContain('control-service-version');
   });
 });

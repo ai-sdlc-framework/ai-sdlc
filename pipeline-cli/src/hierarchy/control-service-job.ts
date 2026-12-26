@@ -30,6 +30,7 @@ import {
   registryFilePath,
   serviceStateFilePath,
 } from './control-registry.js';
+import { updateView, type UpdateView } from './self-update-state.js';
 import type { HierarchyDeps } from './types.js';
 
 export const CONTROL_SERVICE_PACKAGE = '@ai-sdlc/control-service';
@@ -246,6 +247,8 @@ export interface ControlServiceStatus {
   answering: boolean;
   serviceVersion?: string;
   contractVersion?: string;
+  /** The running commit, main and the last automatic build. */
+  update?: UpdateView;
   projects: { root: string; available: boolean }[];
 }
 
@@ -263,6 +266,13 @@ export function probeLoopback(port: number, timeoutMs = 1000): Promise<boolean> 
   });
 }
 
+/** The update view, when there is anything to say. */
+function updateOf(configDir: string, running: Parameters<typeof updateView>[1]) {
+  const update = updateView(configDir, running);
+  const quiet = !update.running && update.build.status === 'none' && update.autoUpdate;
+  return quiet ? {} : { update };
+}
+
 /** Installed or not, answering or not, versions and registered projects. */
 export async function controlServiceStatus(
   deps: Pick<HierarchyDeps, 'env'>,
@@ -277,11 +287,33 @@ export async function controlServiceStatus(
     ...(answering && state
       ? { serviceVersion: state.serviceVersion, contractVersion: state.contractVersion }
       : {}),
+    ...updateOf(configDir, (answering && state) || {}),
     projects: readRegistry(registryFilePath(configDir)).map((root) => ({
       root,
       available: projectAvailable(root),
     })),
   };
+}
+
+const short = (sha: string | undefined): string => sha?.slice(0, 9) ?? 'unknown';
+
+function formatUpdate(u: UpdateView | undefined): string[] {
+  if (!u) return [];
+  const lines: string[] = [];
+  if (u.running || u.main) {
+    lines.push(
+      `commit: running ${short(u.running)}, main ${short(u.main)}${u.behind ? ' (behind)' : ''}`,
+    );
+  }
+  if (u.newerBuildWaiting) {
+    lines.push('a newer build is waiting: restart the service to run it');
+  }
+  if (!u.autoUpdate) lines.push('automatic rebuild: off');
+  if (u.build.status === 'building') lines.push('build: running');
+  if (u.build.status === 'failed') {
+    lines.push(`build: failed at ${short(u.build.commit)}`, u.build.error ?? '');
+  }
+  return lines;
 }
 
 /** The status as lines for the terminal. */
@@ -293,6 +325,7 @@ export function formatControlServiceStatus(s: ControlServiceStatus): string[] {
   if (s.serviceVersion) {
     lines.push(`versions: service ${s.serviceVersion}, contract ${s.contractVersion}`);
   }
+  lines.push(...formatUpdate(s.update));
   lines.push(`projects: ${s.projects.length}`);
   for (const p of s.projects) lines.push(`  ${p.root}${p.available ? '' : ' (unavailable)'}`);
   return lines;

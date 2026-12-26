@@ -7,12 +7,12 @@ const tauri = (p: string) => fileURLToPath(new URL(`../src-tauri/${p}`, import.m
 const read = (p: string) => readFileSync(tauri(p), 'utf8');
 const json = (p: string) => JSON.parse(read(p)) as Record<string, any>;
 
-describe('Tauri configuration (RFC-0066: one command, no other capability)', () => {
-  it('the core defines and registers exactly one command, read_token', () => {
+describe('Tauri configuration (RFC-0066: two commands, no other capability)', () => {
+  it('the core defines and registers exactly two commands, read_token and restart_app', () => {
     const lib = read('src/lib.rs');
-    expect(lib.match(/#\[tauri::command\]/g)).toHaveLength(1);
-    expect(lib).toMatch(/generate_handler!\[read_token\]/);
-    expect(read('build.rs')).toMatch(/\.commands\(&\["read_token"\]\)/);
+    expect(lib.match(/#\[tauri::command\]/g)).toHaveLength(2);
+    expect(lib).toMatch(/generate_handler!\[read_token, restart_app\]/);
+    expect(read('build.rs')).toMatch(/\.commands\(&\["read_token", "restart_app"\]\)/);
   });
 
   it('the core runs no command and opens no file but the token file', () => {
@@ -27,7 +27,12 @@ describe('Tauri configuration (RFC-0066: one command, no other capability)', () 
     expect(readdirSync(tauri('capabilities')).sort()).toEqual(['main.json']);
     const main = json('capabilities/main.json');
     expect(main.windows).toEqual(['main']);
-    expect(main.permissions).toEqual(['allow-read-token', 'dialog:allow-open', 'log:allow-log']);
+    expect(main.permissions).toEqual([
+      'allow-read-token',
+      'allow-restart-app',
+      'dialog:allow-open',
+      'log:allow-log',
+    ]);
     expect(main).not.toHaveProperty('remote');
     expect(main).not.toHaveProperty('webviews');
     expect(JSON.stringify(main.permissions)).not.toMatch(/shell|fs:|:default|http|opener/);

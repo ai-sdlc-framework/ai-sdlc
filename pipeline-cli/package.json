@@ -44,6 +44,7 @@
     "cli-capture": "bin/cli-capture.mjs",
     "cli-capture-lifecycle": "bin/cli-capture-lifecycle.mjs",
     "cli-decisions": "bin/cli-decisions.mjs",
+    "cli-self-update": "bin/cli-self-update.mjs",
     "cli-task-complete": "bin/cli-task-complete.mjs",
     "cli-backlog-verify": "bin/cli-backlog-verify.mjs",
     "cli-estimate": "bin/cli-estimate.mjs",
@@ -87,6 +88,10 @@
     "./control-registry": {
       "types": "./dist/hierarchy/control-registry.d.ts",
       "import": "./dist/hierarchy/control-registry.js"
+    },
+    "./self-update-state": {
+      "types": "./dist/hierarchy/self-update-state.d.ts",
+      "import": "./dist/hierarchy/self-update-state.js"
     },
     "./backlog": {
       "types": "./dist/backlog/index.d.ts",

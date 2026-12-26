@@ -9,6 +9,7 @@ export function requestsFor(fx: Fixture): { [N in ReadCallName]: CallRequest<N> 
     'resources.read': { span: '14d' },
     'resources.limits': {},
     'resources.warnings': {},
+    'update.status': {},
     'hierarchy.loadout': {},
     'hierarchy.roster': {},
     'hierarchy.status': {},

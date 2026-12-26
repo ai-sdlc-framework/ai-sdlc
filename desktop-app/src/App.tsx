@@ -45,6 +45,8 @@ import {
 import { ADD_PROJECT, ProjectRail } from './Rail.js';
 import { pickFolder as defaultPickFolder } from './pick-folder.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
+import { restartApp as defaultRestartApp } from './restart.js';
+import { UpdateNotice } from './UpdateNotice.js';
 import { AttachedTerminal } from './views/attached-terminal.js';
 import { ProjectView } from './views/index.js';
 import type { CreateTerm } from './views/xterm-term.js';
@@ -237,6 +239,8 @@ export function App({
   initialProject = null,
   pickFolder = defaultPickFolder,
   createTerm,
+  restartApp = defaultRestartApp,
+  appStamp,
 }: {
   store: ServiceStore;
   /** Opens the native folder picker; resolves to the chosen folder, or null when cancelled. */
@@ -245,6 +249,10 @@ export function App({
   initialProject?: string | null;
   /** The terminal emulator; tests replace it. */
   createTerm?: CreateTerm;
+  /** Starts the app again, into the build on disk. */
+  restartApp?: () => void;
+  /** The stamp of this build; tests replace it. */
+  appStamp?: string;
 }) {
   const snap = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [selected, setSelected] = useState<string | null>(initialProject);
@@ -548,6 +556,9 @@ export function App({
               <ConnectionStatus state="connected" title={`Contract ${status.contractVersion}`}>
                 Connected to the control service {status.serviceVersion}.
               </ConnectionStatus>
+            )}
+            {snap.update && (
+              <UpdateNotice update={snap.update} restart={restartApp} appStamp={appStamp} />
             )}
           </>
         }

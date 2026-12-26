@@ -17,7 +17,7 @@ cli-hierarchy service status    # installed or not, answering or not, versions, 
 ```
 
 - `install` writes the launchd agent `com.ai-sdlc.control-service` (`~/Library/LaunchAgents/com.ai-sdlc.control-service.plist`, mode 0600, `RunAtLoad` and `KeepAlive`) and loads it. Without launchd it prints the command to run under your own supervisor and writes no job. When `@ai-sdlc/control-service` cannot be found it exits non-zero and writes nothing; from a checkout, build it first with `pnpm --filter @ai-sdlc/control-service build`.
-- `status` prints `job: installed|not installed`, `service: answering|not answering`, the versions when it answers, and the registered projects; a root that no longer exists is marked `(unavailable)`.
+- `status` prints `job: installed|not installed`, `service: answering|not answering`, the versions when it answers, the running commit and the commit of main (section 14), and the registered projects; a root that no longer exists is marked `(unavailable)`.
 - The service writes its log to `control-service.log` in the configuration directory (`$XDG_CONFIG_HOME/ai-sdlc`, else `~/.config/ai-sdlc`).
 
 ## 3. The registry: how a project gets registered
@@ -57,7 +57,9 @@ What the rule does not cover: it is a static matcher over the text of a call. A 
 
 ## 8. The watchdog's liveness item
 
-When the job is installed, the gap watchdog's `component-liveness` row adds a `control-service` item with the detail "the control service job is installed and the service is not answering" whenever there is no `control-service.json` or its pid is dead. A running service also refreshes `lastSeenAt` there every 30 seconds; when the pid is alive and `lastSeenAt` is more than 120 seconds old, the item says the control service is not responding (restart the job). A watchdog run just after the machine wakes can show it once; the next timer run clears it. Without `lastSeenAt` the service is judged on the pid alone. With no job there is no item. The watchdog reads files and a pid only; it never connects to the service.
+When the job is installed, the gap watchdog's `component-liveness` row adds a `control-service` item with the detail "the control service job is installed and the service is not answering" whenever there is no `control-service.json` or its pid is dead. A running service also refreshes `lastSeenAt` there every 30 seconds; when the pid is alive and `lastSeenAt` is more than 120 seconds old, the item says the control service is not responding (restart the job). A watchdog run just after the machine wakes can show it once; the next timer run clears it. Without `lastSeenAt` the service is judged on the pid alone. With no job there is no such item. The watchdog never connects to the service.
+
+A second item, `control-service-version`, is raised for any live service, with or without the job, when main has had source changes of the service that the running build lacks for more than 30 minutes (section 14). It is sent to the planner.
 
 ## 9. Build and run the unsigned desktop app
 
@@ -131,3 +133,19 @@ Settings in the desktop app shows the per-role loadout of [`cli-hierarchy loadou
 Environment values are those of the service process. A session started with another environment (for example another `AI_SDLC_EXECUTORS_MAX`) runs under another value than the row shows.
 
 Disk use is what the last disk report measured (`disk-report.json` on the board, refreshed by the dispatch tick).
+
+## 14. How a running service and app follow main
+
+This applies to a checkout of this repository only, where the control service was built at least once (`control-service/dist` exists). Any other project never builds. Updates of released, installed apps are not covered: they need a signed update feed.
+
+1. **Trigger.** When `check-orchestrator-state.sh` moves the main checkout, it runs `cli-self-update request` with the old and new commit and does not wait. A build starts only when the sync changed a source of the control service, the desktop app or a package they are built from (Markdown and test files do not count). A sync during a build leads to one more build afterwards.
+2. **Build.** One background process at the lowest priority builds in a clone under `update/` in the configuration directory, in dependency order, only the packages whose source changed and those that depend on them. The desktop app's binary is rebuilt (`tauri build --no-bundle`) when the checkout already has `desktop-app/src-tauri/target/release/ai-sdlc-desktop`; this needs the Rust toolchain.
+3. **Swap.** Only when every build succeeded are the outputs in the checkout replaced; when `pnpm-lock.yaml` moved, `pnpm install --frozen-lockfile` runs in the checkout first. A failed build leaves the running files as they are.
+4. **Service.** Under the launchd job it refuses new write calls, answers those in progress and exits; launchd starts the new build. Without the job it keeps running and `service status` says a newer build is waiting: restart it yourself, or run `cli-hierarchy service install`.
+5. **App.** It reconnects by itself. When a newer app build is in place it shows "Update ready" with a Restart button. It restarts on its own only after five minutes with no key, click or scroll and with no text in any field.
+
+**What to look at.** `cli-hierarchy service status` and the app show the running commit, main, and a failed build with its error. The full output of the last build is `update/build.log` in the configuration directory.
+
+**Off switch.** `node pipeline-cli/bin/cli-self-update.mjs off` (and `on` again). It writes `update/settings.json`.
+
+**First time.** A service or app that runs from before this update does not know how to follow main. Run `pnpm install && pnpm build` once, then `cli-hierarchy service install`, run `pnpm --filter @ai-sdlc/desktop-app tauri:build`, and restart the app.
