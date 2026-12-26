@@ -803,3 +803,8 @@ was promoted and no sign-off was added. The unresolved-OQ total falls by 17.
 has a passing evidence ledger and is provisional until Alexander Kline (Product owner, RFC author) reviews. Still open:
 RFC-0037 (4), RFC-0038 OQ-1 and OQ-5 to OQ-9, and RFC-0039 OQ-8; they wait for facts about an adopter's present setup or
 for a decision on the whole RFC. No lifecycle was promoted and no sign-off was added. The unresolved-OQ total falls by 14.
+
+**2026-12-26 — the four Open Questions of RFC-0037 are answered (DEC-0661 to DEC-0664, DEC-0468).** The operator chose no
+new context file (OQ-2); the planner answered the other three, which follow from it. Conventions go in `CLAUDE.md` or
+`AGENTS.md`. Each answer has a passing evidence ledger and is provisional until Alexander Kline (Product owner, RFC author)
+reviews. No lifecycle was promoted and no sign-off was added. The unresolved-OQ total falls by four.
