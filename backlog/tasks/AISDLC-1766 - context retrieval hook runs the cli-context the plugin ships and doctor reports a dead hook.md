@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1766
 title: 'fix(plugin): the context retrieval hook runs the cli-context the plugin ships, and doctor reports a hook that only fails'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
