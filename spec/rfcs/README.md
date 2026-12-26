@@ -808,3 +808,8 @@ for a decision on the whole RFC. No lifecycle was promoted and no sign-off was a
 new context file (OQ-2); the planner answered the other three, which follow from it. Conventions go in `CLAUDE.md` or
 `AGENTS.md`. Each answer has a passing evidence ledger and is provisional until Alexander Kline (Product owner, RFC author)
 reviews. No lifecycle was promoted and no sign-off was added. The unresolved-OQ total falls by four.
+
+**2026-12-26 — RFC-0038 OQ-5 is answered (DEC-0669, DEC-0468).** Section 10 (subprocess plugins) is not part of version 1;
+scripted checks run as a verification command or a required CI check. The operator accepted the option; it has a passing
+evidence ledger and is provisional until Alexander Kline (Product owner, RFC author) reviews. OQ-1 (DEC-0665) stays open
+until the staged review trial of AISDLC-679 has a result. The unresolved-OQ total falls by one.

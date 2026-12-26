@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-12-25
+updated: 2026-12-26
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0037]
 relatedRFCs: [RFC-0014]
@@ -18,7 +18,7 @@ requiresDocs: []
 **Lifecycle:** Draft
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-12-25
+**Updated:** 2026-12-26
 **Target Spec Version:** v1alpha1
 
 ---
@@ -188,6 +188,15 @@ A heavier proposal — register reviewers via a programmatic API rather than con
    **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 5. **Subprocess wrapping encourage/discourage**: should the framework actively encourage the subprocess-plugin path for policy-heavy reviewers, or position it as a last-resort escape hatch? What documentation and validation support should ship alongside the pattern?
+
+   **Resolution (2026-12-26, planner, full rubric): drop section 10 from version 1; a scripted check runs as a verification command or a required CI check, and a page documents both (option a).** (DEC-0669)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0669.json`.
+   The operator accepted this option in the planner session. The command line cannot register a plugin, and `beforeRun` gets a ticket id, not the change.
+   **Counter-argument:** verification runs after development, so a ticket-label rule wastes a developer run first. It survives only in part: issue 730 reports such a user, and a check before dispatch would be a separate, smaller request.
+   **Depends on:** the `verification.yaml` loader and the verify step (exist); one documentation page (undefined). The page must say that a malformed `verification.yaml` falls back to the defaults, so a rule that must not vanish belongs in a required CI check.
+   **Check:** the gate reported in issue 730 does not need support in version 1; whether it runs today is not confirmed. Falsified by confirmation that it runs and must keep running.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 6. **Frontier discovery via cli-deps vs PluginContext extension**: when a subprocess-plugin reviewer needs access to the framework's dependency graph (e.g., to enforce shard/lane label constraints against known task topology), should it receive this via a cli-deps snapshot path injected by the harness, or via an explicit `PluginContext` extension (e.g., `context.frontier`)?
 7. **Operator overrides — per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?
 8. **Distinguishing exit-code-1 vs exit-code-2 in audit trail**: how should the framework surface exit-code-1 (gate-fail, structured policy violation) vs exit-code-2 (plugin-internal error) distinctly in the verdict JSON and operator audit trail? Should the verdict `approved: false` carry a `failureKind: 'policy-gate' | 'plugin-error'` discriminant?
@@ -204,6 +213,8 @@ A heavier proposal — register reviewers via a programmatic API rather than con
 - `CostGovernancePlugin` reference implementation: `orchestrator/src/cost-governance.ts`
 
 ## 10. Complementary subprocess-plugin path
+
+> **Not part of version 1 (2026-12-26, DEC-0669).** Scripted checks use a verification command or a required CI check; see question 5 in section 8. Provisional until Alexander Kline reviews; the original proposal is kept below for that review.
 
 ### 10.1 Motivation
 
