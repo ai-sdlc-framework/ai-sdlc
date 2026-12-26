@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1745
 title: 'feat(desktop-app): the Decisions screen previews each option and drills into linked decisions'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
