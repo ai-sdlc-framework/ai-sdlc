@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner \u2014 Alexander Kline"
+        "quote": "- [ ] Product owner — Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -55,7 +55,7 @@
       "source": {
         "url": "https://github.com/ai-sdlc-framework/ai-sdlc/issues/730",
         "readAt": "2026-12-25T20:33:30Z",
-        "quote": "This issue requests a \u00a710 amendment to RFC-0038"
+        "quote": "This issue requests a §10 amendment to RFC-0038"
       },
       "id": "f5",
       "status": "checked"
@@ -66,7 +66,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 210,
-        "quote": "The \u00a74 config-file path (`.ai-sdlc/reviewers.yaml` + `agentDefinition`) covers **Class A** reviewer concerns \u2014 judgment-heavy, LLM-native, prose-finding-capture. It is not the right layer for **Class B** concerns \u2014 policy-heavy, deterministic, exit-code pass/fail:"
+        "quote": "The §4 config-file path (`.ai-sdlc/reviewers.yaml` + `agentDefinition`) covers **Class A** reviewer concerns — judgment-heavy, LLM-native, prose-finding-capture. It is not the right layer for **Class B** concerns — policy-heavy, deterministic, exit-code pass/fail:"
       },
       "id": "f6",
       "status": "checked"
@@ -220,7 +220,7 @@
       "source": {
         "file": "pipeline-cli/src/steps/verify-commands.ts",
         "line": 2,
-        "quote": "* Step 6 (code gate, AISDLC-1078) \u2014 run the task's verify commands in the worktree and gate on"
+        "quote": "* Step 6 (code gate, AISDLC-1078) — run the task's verify commands in the worktree and gate on"
       },
       "id": "f20",
       "status": "checked"
