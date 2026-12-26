@@ -533,7 +533,9 @@ function enforceBash(command) {
   const approval = evaluateApprovalCommand(trimmed, {
     readFile: (file) => {
       try {
-        return readFileSync(resolve(toolCwd || process.cwd(), file), 'utf-8');
+        const path = resolve(toolCwd || process.cwd(), file);
+        // A pipe or device (a link to stdin included) is not what the command will read.
+        return statSync(path).isFile() ? readFileSync(path, 'utf-8') : null;
       } catch {
         return null;
       }

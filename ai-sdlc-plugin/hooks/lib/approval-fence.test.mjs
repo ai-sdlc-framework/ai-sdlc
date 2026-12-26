@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -283,6 +283,74 @@ describe('approval-fence', () => {
       "bash scripts/x.sh && echo 'unbalanced",
     ]) {
       assert.equal(d(c), 'none', c);
+    }
+  });
+
+  it('reads a device name of stdin as the heredoc, never as a file of the hook', () => {
+    const body = JSON.stringify({ query: APPROVE_MUTATION });
+    const heredoc = (c, text) => `${c} <<'EOF'\n${text}\nEOF`;
+    // A reader that opens a device gets the drained stdin of the hook: an empty text.
+    const drained = (c) => evaluateApprovalCommand(c, { readFile: () => '' }).decision;
+    for (const file of [
+      '/dev/stdin',
+      '/dev/fd/0',
+      '/proc/self/fd/0',
+      '//dev/./stdin',
+      '/dev/fd/3',
+      '/proc/self/fd/3',
+    ]) {
+      for (const c of [
+        `gh api graphql --input ${file}`,
+        `gh api graphql -F query=@${file}`,
+        `curl https://api.github.com/graphql -d @${file}`,
+      ]) {
+        assert.equal(drained(heredoc(c, body)), 'deny', c);
+        assert.equal(drained(c), 'deny', c);
+      }
+    }
+    const read = heredoc('gh api graphql --input /dev/stdin', files['comment-gql.json']);
+    assert.equal(drained(read), 'none');
+    assert.equal(drained('gh api graphql --input empty.json'), 'deny');
+    assert.equal(drained(`gh api graphql -f query=''`), 'deny');
+  });
+
+  it('denies a stdin approval through the real hook process', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'approval-fence-'));
+    try {
+      symlinkSync('/dev/stdin', join(dir, 'link.json'));
+      // A shell pipe: node's own `input` is a socket, which a device name cannot reopen.
+      const hook = join(here, '..', 'enforce-blocked-actions.js');
+      const run = (command) =>
+        spawnSync(
+          'sh',
+          [
+            '-c',
+            'printf %s "$1" | node "$0"',
+            hook,
+            JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: dir }),
+          ],
+          {
+            env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+            encoding: 'utf-8',
+          },
+        ).stdout;
+      const review = JSON.stringify({ query: APPROVE_MUTATION });
+      const deployment = JSON.stringify({
+        query: 'mutation{approveDeployments(input:{workflowRunId:"x"}){clientMutationId}}',
+      });
+      for (const body of [review, deployment]) {
+        for (const c of [
+          'gh api graphql --input /dev/stdin',
+          'gh api graphql --input /dev/fd/0',
+          'gh api graphql -F query=@/dev/stdin',
+          'curl https://api.github.com/graphql -d @/dev/stdin',
+          'gh api graphql --input link.json',
+        ]) {
+          assert.match(run(`${c} <<'EOF'\n${body}\nEOF`), /"deny"/, c);
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

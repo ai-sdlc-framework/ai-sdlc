@@ -14,6 +14,8 @@
 
 'use strict';
 
+const { posix } = require('path');
+
 const HTTP_CLIENTS = new Set(['curl', 'wget', 'http', 'https', 'xh']);
 /** These run text the command only carries, so nothing that names the surface can be read. */
 const INTERPRETERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'eval', 'source', 'xargs']);
@@ -39,6 +41,10 @@ const REJECTED_FIELD = field('state', 'rejected');
 const WHAT_REVIEW = 'an agent session may not submit an approving pull request review';
 const WHAT_DEPLOYMENT = 'an agent session may not approve a pending deployment';
 const WHAT_UNREADABLE = `${WHAT_REVIEW} (the endpoint or query cannot be read, so it cannot be checked)`;
+
+/** Names of the command's own stdin. Any other device or process file cannot be read. */
+const STDIN_FILE = /^(?:-|\.|\/dev\/stdin|\/dev\/fd\/0|\/proc\/(?:self|thread-self)\/fd\/0)$/;
+const DEVICE_FILE = /^\/(?:dev|proc)(?:\/|$)/;
 
 const basename = (w) => w.slice(w.lastIndexOf('/') + 1);
 
@@ -142,7 +148,9 @@ function queryOf(text) {
 
 /** `documents` are the texts a GraphQL request sends; null is one that cannot be read. */
 function checkGraphql(documents) {
-  if (documents.some((d) => d === null || hiddenQuery(queryOf(d)))) return WHAT_UNREADABLE;
+  // An empty document is one that was not read.
+  const unread = (d) => d === null || !queryOf(d).trim() || hiddenQuery(queryOf(d));
+  if (documents.some(unread)) return WHAT_UNREADABLE;
   const text = documents.join('\n');
   if (/\bapproveDeployments\b/.test(text)) return WHAT_DEPLOYMENT;
   if (!REVIEW_MUTATION.test(text)) return null;
@@ -343,7 +351,12 @@ function evaluateText(command, readFile) {
     return `${WHAT_REVIEW} (a shell, eval or xargs hides what runs)`;
   }
   const stdin = bodies.length ? bodies.join('\n') : null;
-  const read = (file) => (file === '-' || file === '.' ? stdin : (readFile?.(file) ?? null));
+  // The hook's own stdin is not the command's: a device name is never opened here.
+  const read = (file) => {
+    const path = posix.normalize(file).replace(/^\/{2,}/, '/');
+    if (STDIN_FILE.test(path)) return stdin;
+    return DEVICE_FILE.test(path) ? null : (readFile?.(file) ?? null);
+  };
   for (const words of all) {
     const what = checkSegment(words, { read, raw: command });
     if (what) return what;
