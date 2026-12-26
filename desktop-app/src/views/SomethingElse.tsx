@@ -27,6 +27,7 @@ export function SomethingElse({
   options,
   proposal,
   blocked,
+  sendBlocked,
   onChanged,
   onAnswered,
 }: ViewProps & {
@@ -35,6 +36,8 @@ export function SomethingElse({
   proposal: ProposalStatus;
   /** True while no answer may be given. */
   blocked: boolean;
+  /** True while no words may be sent to the planner. */
+  sendBlocked: boolean;
   /** The request was written or removed; the state is read again. */
   onChanged: () => void;
   onAnswered: (optionId: string) => void;
@@ -169,7 +172,7 @@ export function SomethingElse({
           onKeyDown={submitOnCmdEnter}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!blocked && !pending) void send();
+            if (!sendBlocked && !pending) void send();
           }}
         >
           <TextArea
@@ -188,7 +191,7 @@ export function SomethingElse({
             <Button
               type="submit"
               aria-keyshortcuts={ariaKeys(submitKey)}
-              disabled={blocked || pending || text.trim() === ''}
+              disabled={sendBlocked || pending || text.trim() === ''}
             >
               Send <kbd>{keyLabel(submitKey)}</kbd>
             </Button>

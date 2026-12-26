@@ -11,13 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeDecisionWithdrawnEvent,
   makeKpiAcknowledgedEvent,
   makeOperatorAnsweredEvent,
   makeSupersededEvent,
   resolveDecisionsDir,
 } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { listDecisions } from '../decisions/projection.js';
 import { episodeViews } from './episode-view.js';
 import {

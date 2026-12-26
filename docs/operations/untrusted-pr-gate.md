@@ -141,6 +141,7 @@ node pipeline-cli/bin/cli-decisions.mjs add \
   --summary "stage-1-content-heuristic-addition-request" \
   --scope "security" \
   --option "add-pattern:<pattern-description>" \
+  --recommended add-pattern --reason "<why>" \
   --body "Pattern: <description>. False-positive rate: <rate>. Value over downstream detection: <reason>."
 ```
 

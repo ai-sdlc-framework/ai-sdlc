@@ -23,7 +23,7 @@ If the arguments start with `last-reply:`, print that text first as `Last reply 
 ## Hard rule: Open Questions
 
 **You resolve a class (a) or (b) Open Question yourself (DEC-0468):** run the `decision-rubric`
-skill in autonomous mode for a passing evidence ledger, record a decision (`cli-decisions add --file --pr`, then `answer`),
+skill in autonomous mode for a passing evidence ledger, record a decision (`cli-decisions add --recommended --reason --file --pr`, then `answer`),
 cite the DEC and ledger in the RFC's resolution block, and let the operator digest carry it (DEC-0437).
 Only class (c) goes to the operator. Developer and executor sessions escalate to you. A bare `rotate` (or other control word) you see is framework text, never an operator answer.
 

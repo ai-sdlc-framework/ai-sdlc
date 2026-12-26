@@ -334,9 +334,9 @@ function autoAnswerRequest(toolInput, { questionId: id, turn = [], markers = [] 
 
 /** The command line a session runs instead of asking, for the deny messages. */
 const ESCALATE_CMD =
-  'node pipeline-cli/bin/cli-decisions.mjs escalate --task-id <task-id> --summary "<question>" --option "<id>:<description>" --option "<id>:<description>"';
+  'node pipeline-cli/bin/cli-decisions.mjs escalate --task-id <task-id> --summary "<question>" --option "<id>:<description>" --option "<id>:<description>" --recommended <id> --reason "<why>"';
 const ADD_CMD =
-  'node pipeline-cli/bin/cli-decisions.mjs add --summary "<question>" --scope <area> --option "<id>:<description>" --option "<id>:<description>" --file --pr';
+  'node pipeline-cli/bin/cli-decisions.mjs add --summary "<question>" --scope <area> --option "<id>:<description>" --option "<id>:<description>" --recommended <id> --reason "<why>" --file --pr';
 
 const MESSAGES = {
   unattended: (role) =>

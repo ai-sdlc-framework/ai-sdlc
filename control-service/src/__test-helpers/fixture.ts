@@ -129,6 +129,8 @@ export function appendDecision(root: string, n: number): void {
         { id: 'a', description: 'A' },
         { id: 'b', description: 'B' },
       ],
+      recommendedOptionId: 'a',
+      recommendationReason: 'test',
       now: new Date(Date.UTC(2026, 11, 1, 0, 0, n)),
       by: 'test',
     } as Parameters<typeof makeDecisionOpenedEvent>[0]),

@@ -263,6 +263,8 @@ jobs:
             --option "update-allowlist:Update .ai-sdlc/trusted-reviewers.yaml to match current GitHub permissions" \
             --option "remove-stale:Remove authors from allowlist who no longer have GitHub write+" \
             --option "no-action:Intentional divergence — allowlist is deliberately more restrictive" \
+            --recommended "no-action" \
+            --reason "It changes no access until a maintainer has checked the drift." \
             --routing "operator" \
             2>&1 || echo "[drift] cli-decisions add failed — Decision Catalog may be unavailable; drift logged to stdout above"
 

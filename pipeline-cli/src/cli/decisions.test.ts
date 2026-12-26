@@ -12,11 +12,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { buildDecisionsCli } from './decisions.js';
-import {
-  makeDecisionOpenedEvent,
-  readEventLogText,
-  resolveEventLogPath,
-} from '../decisions/event-log.js';
+import { readEventLogText, resolveEventLogPath } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import type { Decision } from '../decisions/decision-record.js';
 import type { ChainDeps } from '../decisions/escalation-chain.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -366,7 +363,7 @@ describe('AC#3 — show subcommand', () => {
     expect(out).toMatch(/DEC-0001 — show me/);
     expect(out).toMatch(/lifecycle:\s+open/);
     expect(out).toMatch(/Options:/);
-    expect(out).toMatch(/opt-a: Keep/);
+    expect(out).toMatch(/opt-a \(recommended\): Keep/);
     expect(out).toMatch(/opt-b: Switch/);
     expect(out).toMatch(/Event history \(1 event\)/);
     expect(out).toMatch(/decision-opened/);
@@ -1514,8 +1511,8 @@ describe('AISDLC-447 — list timebox-aware sort + --expired filter', () => {
   it('AC-4: --expired filters to past-timebox decisions', async () => {
     // PT0H is rejected by parser; we need to manually inject an expired decision.
     // Use the event-log writer directly to bypass `now`.
-    const { appendDecisionEvent: append, makeDecisionOpenedEvent: make } =
-      await import('../decisions/event-log.js');
+    const { appendDecisionEvent: append } = await import('../decisions/event-log.js');
+    const { legacyOpenedEvent: make } = await import('../__test-helpers/opened-event.js');
     const past = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const future = new Date(Date.now() + 60 * 60 * 1000);
     append(
@@ -2165,10 +2162,55 @@ describe('AISDLC-463 — add new flags + backward-compat', () => {
     expect(opened.recommendedOptionId).toBe('opt-b');
   });
 
-  it('AISDLC-1447 — omitting --recommended stores nothing', async () => {
-    const d = await addDecision();
-    expect(d.spec.recommendedOptionId).toBeUndefined();
-    expect('recommendedOptionId' in (d.decisionLog[0] as object)).toBe(false);
+  it.each([
+    ['--recommended', ['--reason', 'why']],
+    ['--reason', ['--recommended', 'opt-a']],
+  ])('AISDLC-1765 — add without %s is refused and writes nothing', async (missing, given) => {
+    process.argv = [
+      'node',
+      'cli-decisions',
+      '--work-dir',
+      tmp,
+      'add',
+      '--summary',
+      's',
+      '--scope',
+      'workspace',
+      '--source',
+      'subagent-escalation',
+      '--option',
+      'opt-a:A',
+      ...given,
+    ];
+    await expect(buildDecisionsCli().parseAsync()).rejects.toThrow(/process\.exit\(1\)/);
+    expect(stderrText()).toContain(`${missing} `);
+    expect(readEventLogText(tmp)).toBe('');
+  });
+
+  it.each([
+    ['--recommended', ['--reason', 'why']],
+    ['--reason', ['--recommended', 'opt-a']],
+    ['must reference', ['--recommended', 'opt-z', '--reason', 'why']],
+  ])('AISDLC-1765 — escalate refuses (%s) and writes nothing', async (message, given) => {
+    process.argv = [
+      'node',
+      'cli-decisions',
+      '--work-dir',
+      tmp,
+      'escalate',
+      '--task-id',
+      'AISDLC-1',
+      '--source-worktree',
+      tmp,
+      '--summary',
+      's',
+      '--option',
+      'opt-a:A',
+      ...given,
+    ];
+    await expect(buildDecisionsCli().parseAsync()).rejects.toThrow(/process\.exit\(1\)/);
+    expect(stderrText()).toContain(message);
+    expect(readEventLogText(tmp)).toBe('');
   });
 
   it('AISDLC-1447 — rejects a --recommended that is not a declared option', async () => {
@@ -2969,7 +3011,7 @@ describe('supersede subcommand (AISDLC-1162)', () => {
   async function seedBareAnswer(chosenOptionId: string): Promise<void> {
     const ev = await import('../decisions/event-log.js');
     ev.appendDecisionEvent(
-      ev.makeDecisionOpenedEvent({
+      makeDecisionOpenedEvent({
         by: 'test-author',
         decisionId: 'DEC-0003',
         source: 'ad-hoc',
@@ -3051,7 +3093,7 @@ describe('withdraw subcommand (AISDLC-1501)', () => {
   async function seed(options: Array<{ id: string; description: string }>): Promise<void> {
     const ev = await import('../decisions/event-log.js');
     ev.appendDecisionEvent(
-      ev.makeDecisionOpenedEvent({
+      makeDecisionOpenedEvent({
         decisionId: 'DEC-0001',
         by: 'test',
         source: 'ad-hoc',

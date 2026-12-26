@@ -30,11 +30,11 @@ import {
 import { existsSync, readFileSync } from 'node:fs';
 import {
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   projectDecision,
   type Decision,
 } from '../decisions/index.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 // ── Test infrastructure ───────────────────────────────────────────────────────

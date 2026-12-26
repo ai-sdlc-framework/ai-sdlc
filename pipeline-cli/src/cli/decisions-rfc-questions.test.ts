@@ -3,13 +3,15 @@
  * the yargs program in-process, as decisions.test.ts does.
  */
 
+import { withRecommendation } from '../__test-helpers/evidence-ledger-fixture.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { buildDecisionsCli } from './decisions.js';
-import { appendDecisionEvent, makeDecisionOpenedEvent } from '../decisions/event-log.js';
+import { appendDecisionEvent } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { DECISION_SOURCES } from '../decisions/decision-record.js';
 import { draftSha256 } from '../decisions/evidence-ledger.js';
 import { findUnrecordedOqs, recordedOqIds } from '../decisions/rfc-oq-records.js';
@@ -86,7 +88,7 @@ afterEach(() => {
 
 async function run(...args: string[]): Promise<string> {
   out = [];
-  process.argv = ['node', 'cli-decisions', '--work-dir', tmp, ...args];
+  process.argv = ['node', 'cli-decisions', '--work-dir', tmp, ...withRecommendation(args)];
   await buildDecisionsCli().parseAsync();
   return out.join('');
 }
@@ -163,19 +165,38 @@ describe('opening the records of an RFC', () => {
       decisions: { researched?: boolean }[];
     };
     expect(listed.decisions.map((d) => d.researched)).toEqual([false, false, false]);
-    expect(await run('show', 'DEC-0001')).toMatch(/NOT RESEARCHED/);
+    expect(await run('show', 'DEC-0001')).toMatch(/AWAITING RESEARCH/);
     expect(JSON.parse(await run('show', 'DEC-0001', '--format', 'json'))).toMatchObject({
       researched: false,
     });
 
     const answer = (): Promise<string> =>
-      run('answer', 'DEC-0001', 'opt-answer', '--by', 'op@test', '--rationale', 'r');
+      run('answer', 'DEC-0001', 'opt-a', '--by', 'op@test', '--rationale', 'r');
     await expect(answer()).rejects.toThrow(/exit\(1\)/);
-    expect(err.join('')).toMatch(/answer DEC-0001: refused, no passing evidence ledger/);
 
-    await run('evidence', 'attach', 'DEC-0001', writeLedger());
-    expect(await run('show', 'DEC-0001')).not.toMatch(/NOT RESEARCHED/);
+    await run(
+      'evidence',
+      'attach',
+      'DEC-0001',
+      writeLedger(),
+      '--option',
+      'opt-a:Do A',
+      '--recommend',
+      'opt-a',
+      '--reason',
+      'A is 1',
+    );
+    expect(await run('show', 'DEC-0001')).not.toMatch(/AWAITING RESEARCH|NOT RESEARCHED/);
     expect(await answer()).toMatch(/decision answered: DEC-0001/);
+  });
+
+  it('AISDLC-1765 — opens records that await research, with no stand-in options', async () => {
+    await open();
+    for (const d of listDecisions({ workDir: tmp }).decisions) {
+      expect(d.spec.options).toEqual([]);
+      expect(d.spec.awaitingResearch).toBe(true);
+      expect(d.spec.recommendedOptionId).toBeUndefined();
+    }
   });
 
   it.each(DECISION_SOURCES.filter((s) => s !== 'subagent-escalation' && s !== 'historical-import'))(

@@ -68,13 +68,13 @@
       "id": "decision-add",
       "tool": "Bash",
       "cwd": "worktree",
-      "command": "node pipeline-cli/bin/cli-decisions.mjs add --summary \"pick a name\" --scope area --option \"a:first\" --option \"b:second\""
+      "command": "node pipeline-cli/bin/cli-decisions.mjs add --summary \"pick a name\" --scope area --option \"a:first\" --option \"b:second\" --recommended a --reason \"why\""
     },
     {
       "id": "decision-escalate",
       "tool": "Bash",
       "cwd": "worktree",
-      "command": "node pipeline-cli/bin/cli-decisions.mjs escalate --task-id {TASK} --source-worktree \"$(pwd)\" --summary \"blocked\" --option \"a:first\" --option \"b:second\""
+      "command": "node pipeline-cli/bin/cli-decisions.mjs escalate --task-id {TASK} --source-worktree \"$(pwd)\" --summary \"blocked\" --option \"a:first\" --option \"b:second\" --recommended a --reason \"why\""
     },
     {
       "id": "decision-list",

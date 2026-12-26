@@ -26,7 +26,6 @@ import { FakeLlmInvoker } from '../classifier/substrate/index.js';
 import {
   appendDecisionEvent,
   isStageCAutoApplyEligible,
-  makeDecisionOpenedEvent,
   makeOverriddenEvent,
   makeStageCAutoApplyAnsweredEvent,
   makeStageCCompletedEvent,
@@ -46,6 +45,7 @@ import {
   type DecisionOption,
   type StageCOutput,
 } from './index.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { brandBaseline, type BaselineStageBOutput } from './baseline-brand.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 

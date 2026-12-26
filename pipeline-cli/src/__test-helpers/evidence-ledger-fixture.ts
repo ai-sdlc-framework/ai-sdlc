@@ -47,6 +47,24 @@ export function storeLedger(root: string, id: string, ledger: unknown = PASSING_
  * an `add` that is not an escalation, and an `answer` with no stored ledger.
  */
 export function withEvidence(root: string, args: string[]): string[] {
+  return withLedger(root, withRecommendation(args));
+}
+
+/**
+ * AISDLC-1765: `add` and `escalate` need a recommendation. A test that declares options and says
+ * nothing about it recommends the first one.
+ */
+export function withRecommendation(args: string[]): string[] {
+  if (args[0] !== 'add' && args[0] !== 'escalate') return args;
+  const at = args.indexOf('--option');
+  if (at < 0) return args;
+  const out = [...args];
+  if (!out.includes('--recommended')) out.push('--recommended', args[at + 1]?.split(':')[0] ?? '');
+  if (!out.includes('--reason')) out.push('--reason', 'fixture reason');
+  return out;
+}
+
+function withLedger(root: string, args: string[]): string[] {
   if (args.includes('--evidence')) return args;
   const [cmd, id] = args;
   const escalation = args.some((a, i) => a === '--source' && args[i + 1] === 'subagent-escalation');

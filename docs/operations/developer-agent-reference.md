@@ -109,6 +109,8 @@ node pipeline-cli/bin/cli-decisions.mjs escalate \
   --scope "rfc:RFC-XXXX" \
   --option "opt-a:<first option description>" \
   --option "opt-b:<second option description>" \
+  --recommended opt-a \
+  --reason "<why that option>" \
   --body "OQ reference: RFC-XXXX §OQ-N. <context>" \
   --format json
 ```

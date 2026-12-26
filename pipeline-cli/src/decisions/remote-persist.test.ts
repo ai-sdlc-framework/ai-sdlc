@@ -18,12 +18,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   appendDecisionEvent,
   eventFileName,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   readEventLogText,
   resolveEventLogPath,
   resolveEventsDir,
 } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   assertDecisionIdFree,
   DECISIONS_SYNC_BRANCH,

@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   makeRoutingChangedEvent,
 } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { readDecisionAtOperator, type WatchdogContext } from './handoff-readers.js';
 import { HANDOFF_ROWS, resolveLimit } from './handoff-table.js';
 import { PR_LIFECYCLE_DEFAULTS } from './pr-lifecycle-config.js';

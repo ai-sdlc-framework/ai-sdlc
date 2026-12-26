@@ -199,6 +199,9 @@ function fileDecision(
         body: decisionBody(e),
         reversible: true,
         priority: 'low',
+        recommendedOptionId: 'acknowledge',
+        recommendationReason:
+          'The override already moved to the stronger model; nothing else is needed.',
         options: ACKNOWLEDGE,
         by: 'framework:route-revert',
         now,

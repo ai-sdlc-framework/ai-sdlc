@@ -32,7 +32,7 @@ import {
   supersedeRefusal,
   verifiedAuthority,
 } from '../decisions/answer-authority.js';
-import { validateDecisionEvent } from '../decisions/decision-record.js';
+import { awaitsRealOptions, validateDecisionEvent } from '../decisions/decision-record.js';
 import {
   ImportRefusal,
   importedRecords,
@@ -613,7 +613,9 @@ interface AddInputs {
   /** AISDLC-463 — autonomous-fallback option id (validated against options). */
   autonomousFallbackOptionId?: string;
   /** AISDLC-1447 — recommended option id (validated against options). */
-  recommendedOptionId?: string;
+  recommendedOptionId: string;
+  /** AISDLC-1765 — why it is recommended. */
+  recommendationReason: string;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
   governanceChange?: GovernanceChange;
   /** AISDLC-463 — surfacing-context backlink. */
@@ -727,7 +729,14 @@ async function gatherAddInputsInteractive(): Promise<AddInputs> {
       options.push(opt);
     }
 
+    const recommended = await prompt(
+      rl,
+      `Recommended option id (${options.map((o) => o.id).join('|')}): `,
+    );
+    const reason = await prompt(rl, 'Why that option: ');
+
     return {
+      ...requireRecommendation(recommended, reason, options),
       summary,
       ...(body ? { body } : {}),
       source,
@@ -741,6 +750,46 @@ async function gatherAddInputsInteractive(): Promise<AddInputs> {
   } finally {
     rl.close();
   }
+}
+
+/** Parse repeated `--option id:description` values; throws on the first bad one. */
+function parseOptionSpecs(specs: string[]): DecisionOption[] {
+  return specs.map((raw) => {
+    const idx = raw.indexOf(':');
+    if (idx <= 0) throw new Error(`--option must be 'id:description' (got: ${raw})`);
+    const id = raw.slice(0, idx).trim();
+    const description = raw.slice(idx + 1).trim();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
+      throw new Error(`option id must be a lowercase slug (got: ${id})`);
+    }
+    if (!description) throw new Error(`option description is required (id=${id})`);
+    return { id, description };
+  });
+}
+
+/**
+ * AISDLC-1765: the recommended option and the reason a new record must carry. Throws with the
+ * missing or wrong flag named.
+ */
+function requireRecommendation(
+  recommended: unknown,
+  reason: unknown,
+  options: DecisionOption[],
+): { recommendedOptionId: string; recommendationReason: string } {
+  const ids = options.map((o) => o.id).join(', ');
+  const rec = typeof recommended === 'string' ? recommended.trim() : '';
+  if (rec === '') {
+    throw new Error(
+      `--recommended <option-id> is required: name the option you recommend (${ids})`,
+    );
+  }
+  if (!options.some((o) => o.id === rec)) {
+    throw new Error(`--recommended "${rec}" must reference one of the declared option ids: ${ids}`);
+  }
+  const why = typeof reason === 'string' ? reason.trim() : '';
+  if (why === '')
+    throw new Error('--reason <text> is required: say why that option is recommended');
+  return { recommendedOptionId: rec, recommendationReason: why };
 }
 
 function gatherAddInputsFromFlags(argv: Record<string, unknown>): AddInputs {
@@ -761,26 +810,16 @@ function gatherAddInputsFromFlags(argv: Record<string, unknown>): AddInputs {
   if (optionInputs.length === 0) {
     throw new Error('at least one --option <id>:<description> is required');
   }
-  const options: DecisionOption[] = optionInputs.map((raw) => {
-    const idx = raw.indexOf(':');
-    if (idx <= 0) throw new Error(`--option must be 'id:description' (got: ${raw})`);
-    const id = raw.slice(0, idx).trim();
-    const description = raw.slice(idx + 1).trim();
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
-      throw new Error(`option id must be a lowercase slug (got: ${id})`);
-    }
-    if (!description) throw new Error(`option description is required (id=${id})`);
-    return { id, description };
-  });
+  const options = parseOptionSpecs(optionInputs);
 
   const reversible = argv.reversible !== false; // defaults to true
-  const inputs: AddInputs = {
+  const inputs = {
     summary,
     source,
     scope,
     reversible,
     options,
-  };
+  } as AddInputs;
   if (typeof argv.body === 'string' && argv.body) inputs.body = String(argv.body);
   if (typeof argv['assigned-actor'] === 'string' && argv['assigned-actor']) {
     inputs.assignedActor = String(argv['assigned-actor']);
@@ -833,15 +872,7 @@ function gatherAddInputsFromFlags(argv: Record<string, unknown>): AddInputs {
     inputs.autonomousFallbackOptionId = fb;
   }
 
-  if (argv.recommended !== undefined) {
-    const rec = String(argv.recommended);
-    if (!options.some((o) => o.id === rec)) {
-      throw new Error(
-        `--recommended "${rec}" must reference one of the declared option ids: ${options.map((o) => o.id).join(', ')}`,
-      );
-    }
-    inputs.recommendedOptionId = rec;
-  }
+  Object.assign(inputs, requireRecommendation(argv.recommended, argv.reason, options));
 
   // AISDLC-703 (DEC-0053): governance-change tag and the weakening-fallback rule.
   // The tag is derived when scope, context-ref or body names a governance surface;
@@ -1132,7 +1163,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           process.stdout.write(renderDecisionSupportSurface(buildDecisionSupportView(decision)));
         } else {
           if (isNotResearched(decision, workDir)) {
-            emitText('NOT RESEARCHED: no evidence ledger; attach one with `evidence attach`.');
+            emitText(
+              awaitsRealOptions(decision)
+                ? 'AWAITING RESEARCH: no options yet; attach with `evidence attach ... --option id:description --recommend id --reason text`.'
+                : 'NOT RESEARCHED: no evidence ledger; attach one with `evidence attach`.',
+            );
           }
           process.stdout.write(renderShowWithSupportSurface(decision));
         }
@@ -1182,10 +1217,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             summary: `${rfcId} OQ-${q.id}: ${q.title}`,
             body: `Open question ${q.id} of \`${rel}\` (line ${q.line}). The RFC holds the question text. Not researched: no evidence ledger is attached.`,
             reversible: true,
-            options: [
-              { id: 'opt-answer', description: "Answer it in the RFC's walkthrough." },
-              { id: 'opt-defer', description: 'Keep it open and defer the dependent work.' },
-            ],
+            options: [],
+            awaitingResearch: true,
             by,
           });
           // One sync of the catalog after the last record, not one per record.
@@ -1276,7 +1309,11 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           .option('recommended', {
             type: 'string',
             describe:
-              'AISDLC-1447 — option id the session that framed the question recommended. Must reference a declared --option id. Feeds the RFC-0049 OQ-8 deviation set.',
+              'Required. AISDLC-1447 — option id the session that framed the question recommended. Must reference a declared --option id. Feeds the RFC-0049 OQ-8 deviation set.',
+          })
+          .option('reason', {
+            type: 'string',
+            describe: 'Required. AISDLC-1765 — why the --recommended option is recommended.',
           })
           .option('governance-change', {
             type: 'string',
@@ -1480,9 +1517,8 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           ...(inputs.autonomousFallbackOptionId !== undefined
             ? { autonomousFallbackOptionId: inputs.autonomousFallbackOptionId }
             : {}),
-          ...(inputs.recommendedOptionId !== undefined
-            ? { recommendedOptionId: inputs.recommendedOptionId }
-            : {}),
+          recommendedOptionId: inputs.recommendedOptionId,
+          recommendationReason: inputs.recommendationReason,
           ...(inputs.contextRef !== undefined ? { contextRef: inputs.contextRef } : {}),
           ...(inputs.standingRule !== undefined ? { standingRule: inputs.standingRule } : {}),
           ...(inputs.governanceChange !== undefined
@@ -1517,9 +1553,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           if (inputs.autonomousFallbackOptionId !== undefined) {
             emitText(`  fallback:  ${inputs.autonomousFallbackOptionId}`);
           }
-          if (inputs.recommendedOptionId !== undefined) {
-            emitText(`  recommended: ${inputs.recommendedOptionId}`);
-          }
+          emitText(`  recommended: ${inputs.recommendedOptionId}`);
           if (inputs.contextRef !== undefined) emitText(`  context:   ${inputs.contextRef}`);
         }
       },
@@ -1654,6 +1688,14 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             describe:
               "Repeat for each option: 'id:description' (e.g. --option opt-a:'proceed with assumption'). At least one required.",
           })
+          .option('recommended', {
+            type: 'string',
+            describe: 'Required. AISDLC-1765 — the --option id you recommend.',
+          })
+          .option('reason', {
+            type: 'string',
+            describe: 'Required. AISDLC-1765 — why the --recommended option is recommended.',
+          })
           .option('body', {
             type: 'string',
             describe: 'Full context or problem statement. Markdown ok.',
@@ -1737,18 +1779,10 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
         // Parse options — same format as `add` ('id:description' pairs).
         const optionInputs = (argv.option as string[] | undefined) ?? [];
         let options: DecisionOption[];
+        let recommendation: ReturnType<typeof requireRecommendation>;
         try {
-          options = optionInputs.map((raw) => {
-            const idx = raw.indexOf(':');
-            if (idx <= 0) throw new Error(`--option must be 'id:description' (got: ${raw})`);
-            const id = raw.slice(0, idx).trim();
-            const description = raw.slice(idx + 1).trim();
-            if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) {
-              throw new Error(`option id must be a lowercase slug (got: ${id})`);
-            }
-            if (!description) throw new Error(`option description is required (id=${id})`);
-            return { id, description };
-          });
+          options = parseOptionSpecs(optionInputs);
+          recommendation = requireRecommendation(argv.recommended, argv.reason, options);
         } catch (err) {
           fail((err as Error).message);
         }
@@ -1831,6 +1865,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           body,
           reversible: true, // escalations are always reversible (operator picks an option)
           options: options!,
+          ...recommendation!,
           contextRef,
           by: `dispatched-session:${taskId}`,
         });
@@ -4078,6 +4113,12 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                     'The draft question the ledger covers; its hash must equal draftSha256. Stored in the ledger and shown on the Decisions screen.',
                 })
                 .option('structure', { type: 'string', describe: STRUCTURE_DESCRIBE })
+                .option('option', {
+                  type: 'array',
+                  string: true,
+                  describe:
+                    "Repeat for each researched option: 'id:description'. Replaces the options of the decision (needs --recommend and --reason). Required for a record with no real options.",
+                })
                 .option('recommend', {
                   type: 'string',
                   describe: 'Option id the research recommends (needs --reason).',
@@ -4099,6 +4140,19 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               if (recommend === undefined && argv.reason !== undefined) {
                 fail('--reason needs --recommend');
               }
+              let replacement: DecisionOption[] | undefined;
+              const specs = (argv.option as string[] | undefined) ?? [];
+              if (specs.length > 0) {
+                try {
+                  replacement = parseOptionSpecs(specs);
+                } catch (e) {
+                  return fail((e as Error).message);
+                }
+                if (new Set(replacement.map((o) => o.id)).size !== replacement.length) {
+                  fail('--option ids must be unique');
+                }
+                if (recommend === undefined) fail('--option needs --recommend and --reason');
+              }
               const repoRoot = String(argv['work-dir']);
               const workDir = writeRoot(Boolean(argv.file));
               const decision = projectDecision(id, { workDir: repoRoot });
@@ -4107,13 +4161,30 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               if (decision !== null && decision.status.lifecycle !== 'open') {
                 fail(`${id} is ${decision.status.lifecycle}, not open; nothing attached`);
               }
+              if (decision !== null && awaitsRealOptions(decision) && replacement === undefined) {
+                fail(
+                  `${id} has no real options yet; attach with --option id:description (repeated), --recommend and --reason`,
+                );
+              }
+              // A timebox fallback or weakening tag names option ids; new options would change
+              // what they mean, so such a record keeps its own.
               if (
-                recommend !== undefined &&
-                decision !== null &&
-                !decision.spec.options.some((o) => o.id === recommend)
+                replacement !== undefined &&
+                (decision?.spec.autonomousFallbackOptionId !== undefined ||
+                  decision?.spec.governanceChange !== undefined)
               ) {
                 fail(
-                  `--recommend "${recommend}" is not declared on ${id} — valid options: ${decision.spec.options.map((o) => o.id).join(', ')}`,
+                  `${id} has an autonomous fallback or a governance-change tag; its options cannot be replaced`,
+                );
+              }
+              const valid = replacement ?? decision?.spec.options;
+              if (
+                recommend !== undefined &&
+                valid !== undefined &&
+                !valid.some((o) => o.id === recommend)
+              ) {
+                fail(
+                  `--recommend "${recommend}" is not declared on ${id} — valid options: ${valid.map((o) => o.id).join(', ')}`,
                 );
               }
               let draftText: string | undefined;
@@ -4138,9 +4209,13 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                   fail(e.message);
                 }
               }
+              // With --option the ledger and its --structure describe the replacement options.
+              const recordOptions = replacement
+                ? { ids: replacement.map((o) => o.id) }
+                : decision && recordOptionsOf(decision);
               const scope: RecordScope = {
                 recordId: id,
-                ...(decision ? { recordOptions: recordOptionsOf(decision) } : {}),
+                ...(recordOptions ? { recordOptions } : {}),
               };
               const { findRemoteLedger } = await import('./file.js');
               const { now: clockNow } = await import('../clock.js');
@@ -4180,6 +4255,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                         decisionId: id,
                         recommendedOptionId: recommend,
                         reason,
+                        ...(replacement !== undefined ? { options: replacement } : {}),
                       },
                     ];
               let filed: { path: string } | undefined;
@@ -4208,6 +4284,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               );
               if (recommend !== undefined) {
                 const openingStands =
+                  replacement === undefined &&
                   decision?.spec.recommendedOptionId !== undefined &&
                   decision.status.recommendationReason === undefined;
                 emitText(
@@ -4215,6 +4292,9 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                     ? `  recommendation recorded, but the opening recommendation (${decision.spec.recommendedOptionId}) stands`
                     : `  recommended: ${recommend}`,
                 );
+                if (replacement !== undefined) {
+                  emitText(`  options: ${replacement.map((o) => o.id).join(', ')}`);
+                }
               }
             },
           )

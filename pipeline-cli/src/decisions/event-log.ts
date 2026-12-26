@@ -553,9 +553,38 @@ export function nextDecisionId(opts: ReadEventsOpts = {}): string {
 
 // ── Open-event factory ───────────────────────────────────────────────────────
 
-export interface OpenDecisionInput {
+/**
+ * AISDLC-1765 — what a new record says about its recommendation. Every record names a
+ * recommended option and why, with two named exceptions.
+ */
+export type OpenDecisionRecommendation =
+  | {
+      source: DecisionOpenedEvent['source'];
+      /** AISDLC-1447 — recommended option id (must reference an option). */
+      recommendedOptionId: string;
+      /** AISDLC-1765 — why that option is recommended. */
+      recommendationReason: string;
+      awaitingResearch?: undefined;
+    }
+  /** Exception 1: historical import records a decision already made. */
+  | {
+      source: 'historical-import';
+      recommendedOptionId?: undefined;
+      recommendationReason?: undefined;
+      awaitingResearch?: undefined;
+    }
+  /** Exception 2: `open-rfc-questions` opens a record with no options until research. */
+  | {
+      source: 'rfc-open-question';
+      awaitingResearch: true;
+      recommendedOptionId?: undefined;
+      recommendationReason?: undefined;
+    };
+
+export type OpenDecisionInput = OpenDecisionCommon & OpenDecisionRecommendation;
+
+export interface OpenDecisionCommon {
   decisionId?: string;
-  source: DecisionOpenedEvent['source'];
   scope: string;
   summary: string;
   body?: string;
@@ -580,8 +609,6 @@ export interface OpenDecisionInput {
   impactScore?: number;
   /** AISDLC-463 — autonomous-fallback option id (must reference an option). */
   autonomousFallbackOptionId?: string;
-  /** AISDLC-1447 — recommended option id (must reference an option). */
-  recommendedOptionId?: string;
   /** AISDLC-463 — surfacing-context backlink. */
   contextRef?: string;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
@@ -596,12 +623,29 @@ export interface OpenDecisionInput {
   now?: Date;
 }
 
+/** The one check of a new record's recommendation. Events already in the log are not checked. */
+function recommendationProblem(input: OpenDecisionInput): string | null {
+  if (input.awaitingResearch) {
+    return input.source === 'rfc-open-question' && input.options.length === 0
+      ? null
+      : 'only an rfc-open-question with no options may await research';
+  }
+  if (input.source === 'historical-import' && input.recommendedOptionId === undefined) return null;
+  const ids = input.options.map((o) => o.id);
+  if (!input.recommendedOptionId || !ids.includes(input.recommendedOptionId)) {
+    return `recommendedOptionId must be one of the options: ${ids.join(', ')}`;
+  }
+  return input.recommendationReason?.trim() ? null : 'recommendationReason is required';
+}
+
 /**
  * Build a well-formed `decision-opened` event without writing it. Useful
  * for tests that want to verify shape before committing the event to the
  * log. `cli-decisions add` calls this then forwards to {@link appendDecisionEvent}.
  */
 export function makeDecisionOpenedEvent(input: OpenDecisionInput): DecisionOpenedEvent {
+  const problem = recommendationProblem(input);
+  if (problem !== null) throw new Error(`decision-opened: ${problem}`);
   const ts = (input.now ?? new Date()).toISOString();
   const event: DecisionOpenedEvent = {
     eventVersion: 'v1',
@@ -629,6 +673,10 @@ export function makeDecisionOpenedEvent(input: OpenDecisionInput): DecisionOpene
   if (input.recommendedOptionId !== undefined) {
     event.recommendedOptionId = input.recommendedOptionId;
   }
+  if (input.recommendationReason !== undefined) {
+    event.recommendationReason = input.recommendationReason.trim();
+  }
+  if (input.awaitingResearch) event.awaitingResearch = true;
   if (input.contextRef !== undefined) event.contextRef = input.contextRef;
   if (input.governanceChange !== undefined) event.governanceChange = input.governanceChange;
   if (input.escalation !== undefined) event.escalation = input.escalation;

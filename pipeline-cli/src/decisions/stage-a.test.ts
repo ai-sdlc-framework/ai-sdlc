@@ -12,7 +12,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { appendDecisionEvent, makeDecisionOpenedEvent } from './event-log.js';
+import { appendDecisionEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { listDecisions, projectDecision } from './projection.js';
 import type { Decision } from './decision-record.js';
 import {

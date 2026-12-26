@@ -219,6 +219,8 @@ export function emitDorDecisions(
           `evaluator: ${verdict.evaluatorVersion}). ` +
           `Resolve this question to unblock the issue from DoR admission.`,
         reversible: true,
+        recommendedOptionId: 'provide-answer',
+        recommendationReason: 'A clarification passes the DoR gate without bypassing it.',
         options,
         by: 'framework:dor-bridge',
         now: opts.now,

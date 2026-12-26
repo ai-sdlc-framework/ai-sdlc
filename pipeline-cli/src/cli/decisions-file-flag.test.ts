@@ -20,11 +20,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDecisionsCli } from './decisions.js';
 import {
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   appendDecisionEvent,
   readDecisionEvents,
 } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { foldDecisionEvents } from '../decisions/projection.js';
 import { buildOperatorDigest } from '../decisions/operator-digest.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';

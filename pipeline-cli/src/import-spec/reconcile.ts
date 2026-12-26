@@ -605,6 +605,9 @@ function emitAutoSyncDecision(args: ApplyDriftDecisionArgs): string | null {
       summary,
       by: 'framework:import-spec-reconcile',
       body,
+      recommendedOptionId: 'accept-auto-sync',
+      recommendationReason:
+        'The drift is in the low-severity tier, which the drift handling config auto-syncs.',
       options: [
         {
           id: 'accept-auto-sync',
@@ -658,6 +661,9 @@ function emitDeferDecision(args: ApplyDriftDecisionArgs): string | null {
       summary,
       by: 'framework:import-spec-reconcile',
       body,
+      recommendedOptionId: 'no-fork-accept-drift',
+      recommendationReason:
+        'A task in progress is not halted; the dispatched version stays the default on silence.',
       options: [
         {
           id: 'no-fork-accept-drift',
@@ -701,6 +707,9 @@ function emitRemovedUpstreamDecision(args: ApplyDriftDecisionArgs): string | nul
       summary,
       by: 'framework:import-spec-reconcile',
       body,
+      recommendedOptionId: 'keep-task',
+      recommendationReason:
+        'It loses nothing: the imported task can still be closed or re-homed later.',
       options: [
         {
           id: 'close-task',

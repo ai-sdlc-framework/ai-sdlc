@@ -5,12 +5,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appendModelCalls, type ModelCallRecord, type PriceRow } from '@ai-sdlc/reference';
 import { buildUsageCli, type UsageCliDeps } from '../cli/usage.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
-  projectAll,
-} from '../decisions/index.js';
+import { appendDecisionEvent, makeOperatorAnsweredEvent, projectAll } from '../decisions/index.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { editTableText, modelToWrite, type CommandRunner } from './route-apply.js';
 import { repoIdFor } from './repo-id.js';
 import { defaultUsageConfig } from './usage-config.js';

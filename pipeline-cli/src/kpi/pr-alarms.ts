@@ -469,6 +469,9 @@ export async function runPrAlarmTick(deps: PrAlarmDeps): Promise<PrAlarmResult> 
               { id: 'mitigate', description: 'The owner records a cause and a mitigation' },
               { id: 'dismiss', description: 'The condition is expected or already resolved' },
             ],
+            recommendedOptionId: 'mitigate',
+            recommendationReason:
+              'An alarm that fired needs a recorded cause before it can be dismissed.',
             escalation: {
               route: 'operational',
               taskId: `${ALARM_SCOPE_PREFIX}${c.cause}`,

@@ -57,6 +57,8 @@ export interface TurnBudgetDecisionInput {
   summary: string;
   body: string;
   options: DecisionOption[];
+  recommendedOptionId: string;
+  recommendationReason: string;
 }
 
 /** Collaborators of {@link reviewTurnBudget}. */
@@ -100,6 +102,8 @@ export async function reviewTurnBudget(deps: TurnBudgetDeps): Promise<TurnBudget
       `turns across the window. A call is attributed to the latest step of its tick that had started ` +
       `at or before it. See \`cli-usage scorecard\` for the current figures.`,
     options: TURN_BUDGET_OPTIONS.map((o) => ({ ...o })),
+    recommendedOptionId: 'move-step',
+    recommendationReason: 'It removes the turns instead of budgeting for them.',
   });
   return { ...review, decisionId };
 }
@@ -125,6 +129,8 @@ export function fileTurnBudgetDecision(workDir: string, input: TurnBudgetDecisio
       body: input.body,
       reversible: true,
       options: input.options,
+      recommendedOptionId: input.recommendedOptionId,
+      recommendationReason: input.recommendationReason,
       by: 'operator-dispatch',
     }),
     { workDir },

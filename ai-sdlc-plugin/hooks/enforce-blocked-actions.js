@@ -242,7 +242,7 @@ function forcePushRefusal(why, failing) {
       `force-push is refused because ${key} resolves to never (set explicitly in this repo). ` +
       `Agents must not edit .ai-sdlc/. Next step: do not force-push; push with 'git push origin HEAD:refs/heads/<own-branch>' ` +
       `(after 'git fetch origin main && git rebase origin/main' when no force is needed), or record the need with ` +
-      `'${cliCommand('cli-decisions.mjs')} escalate --task-id <id> --summary <one line> --option <id>:<description>' ` +
+      `'${cliCommand('cli-decisions.mjs')} escalate --task-id <id> --summary <one line> --option <id>:<description> --recommended <id> --reason <why>' ` +
       `so the dispatch or planner session routes a change of spec.governance.allowForcePush to leaseOnOwnBranch, which allows ` +
       `'git push --force-with-lease origin HEAD:refs/heads/<own-branch>' on a dispatched task's own branch. Plain force pushes and any ` +
       `push to main/master or a protected branch are never permitted.`
@@ -676,7 +676,7 @@ function enforceWriteEdit(filePath) {
         deny(
           `path '${relPath}' matches blockedPaths entry '${glob}' in .ai-sdlc/agent-role.yaml. ` +
             `Next step: if this task needs the file, record it with ` +
-            `'${cliCommand('cli-decisions.mjs')} escalate --task-id <id> --summary <one line> --option <id>:<description>' ` +
+            `'${cliCommand('cli-decisions.mjs')} escalate --task-id <id> --summary <one line> --option <id>:<description> --recommended <id> --reason <why>' ` +
             `so the dispatch or planner session routes the change to blockedPaths (or a task that names the file).`,
         );
       }

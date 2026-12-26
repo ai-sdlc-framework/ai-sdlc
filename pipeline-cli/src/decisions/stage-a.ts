@@ -255,7 +255,10 @@ export function checkSchemaValidity(decision: Decision): { valid: boolean; reaso
   if (!decision.metadata?.source) reasons.push('metadata.source: required');
   if (!decision.metadata?.scope) reasons.push('metadata.scope: required');
   if (!decision.spec?.summary) reasons.push('spec.summary: required');
-  if (!Array.isArray(decision.spec?.options) || decision.spec.options.length === 0) {
+  if (
+    !Array.isArray(decision.spec?.options) ||
+    (decision.spec.options.length === 0 && decision.spec.awaitingResearch !== true)
+  ) {
     reasons.push('spec.options: must be a non-empty array');
   }
   if (!decision.status?.lifecycle) reasons.push('status.lifecycle: required');

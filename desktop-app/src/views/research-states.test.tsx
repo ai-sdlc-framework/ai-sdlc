@@ -172,3 +172,82 @@ describe('research states (AC4)', () => {
     await vi.waitFor(() => expect(text(el)).toContain('DEC-9 is answered, not open'));
   });
 });
+
+describe('a record that awaits research (AISDLC-1765)', () => {
+  const needing = (spec: object) =>
+    createStubApi({
+      meta: () => ({ serviceVersion: '1', contractVersion: '1.9.0', project: 'p', operator: 'o' }),
+      'decisions.list': () => ({
+        items: [{ ...record, ...spec }],
+        total: 1,
+        nextCursor: null,
+        skipped: 0,
+      }),
+      'decisions.show': () => ({
+        found: true,
+        decision: { ...record, ...spec },
+        options: (spec as { spec: { options: unknown[] } }).spec.options,
+      }),
+      'decisions.evidence': () => noLedger,
+      'decisions.proposalStatus': (p) => ({ state: 'none', decisionId: p.decisionId }),
+      'decisions.researchStatus': () => ({ decisionId: 'DEC-9', state: 'none' }),
+    });
+
+  it.each([
+    ['awaiting research', { spec: { summary: 's', options: [], awaitingResearch: true } }],
+    [
+      'the stand-in options',
+      {
+        metadata: { id: 'DEC-9', source: 'rfc-open-question' },
+        spec: {
+          summary: 's',
+          options: [
+            { id: 'opt-answer', description: 'Answer it' },
+            { id: 'opt-defer', description: 'Defer it' },
+          ],
+        },
+      },
+    ],
+  ])('is shown as needing research: %s', async (_name, spec) => {
+    const s = needing(spec);
+    const el = await mount(<DecisionsView api={s.api} project="p" focusId="DEC-9" />);
+    await vi.waitFor(() => expect(text(el)).toContain('Needs research: this question has no'));
+    expect(row(el)).toContain('needs research');
+    expect(button(el, 'Request research')).toBeDefined();
+    expect(el.querySelector('[data-option]')).toBeNull();
+    const free = el.querySelector<HTMLTextAreaElement>('textarea')!;
+    expect(free).not.toBeNull();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
+        free,
+        'my own answer',
+      );
+      free.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(el.querySelector<HTMLButtonElement>('form button[type="submit"]')!.disabled).toBe(false);
+  });
+
+  it('marks the recommended option with the reason it was filed with', async () => {
+    const s = needing({
+      spec: {
+        summary: 's',
+        options: [{ id: 'opt-a', description: 'first way' }],
+        recommendedOptionId: 'opt-a',
+        recommendationReason: 'it is the cheaper one',
+      },
+    });
+    const shown = s.api.call;
+    const api = {
+      ...s.api,
+      call: (async (name, params, project) => {
+        const r = await shown(name, params, project);
+        return name === 'decisions.show' ? { ...r, recommendedOptionId: 'opt-a' } : r;
+      }) as typeof shown,
+    };
+    const el = await mount(<DecisionsView api={api} project="p" focusId="DEC-9" />);
+    await vi.waitFor(() => expect(text(el)).toContain('Recommended'));
+    const card = el.querySelector('[data-option="opt-a"]')!;
+    expect(card.getAttribute('data-recommended')).toBe('true');
+    expect(text(card)).toContain('it is the cheaper one');
+  });
+});

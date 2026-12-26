@@ -61,7 +61,7 @@ import {
   readInflightManifest,
   readQueuedManifest,
 } from '../dispatch/board.js';
-import type { DecisionEvent } from '../decisions/decision-record.js';
+import { awaitsRealOptions, type DecisionEvent } from '../decisions/decision-record.js';
 import { knowledgeCitationWarning } from '../knowledge/filing-citation.js';
 import { writeAdoptDraft } from './file-adopt.js';
 import { formatWritten, realExec, type ExecResult } from './decisions-ledger.js';
@@ -1166,6 +1166,23 @@ function assertSupersedeAllowed(
   if (refusal) throw new FileRefusal(refusal);
 }
 
+/** The options a decision has now: the latest researched set, else the opening ones. */
+function currentOptions(
+  opened: Record<string, unknown>,
+  events: Array<Record<string, unknown>>,
+): Array<{ id: string }> {
+  const researched = events
+    .filter(
+      (e) =>
+        e.decisionId === opened.decisionId &&
+        e.type === 'research-recommendation' &&
+        e.options !== undefined,
+    )
+    .sort((a, b) => String(a.ts).localeCompare(String(b.ts)))
+    .at(-1);
+  return ((researched ?? opened).options as Array<{ id: string }> | undefined) ?? [];
+}
+
 export function fileDecision(
   repo: string,
   decisionId: string,
@@ -1248,6 +1265,15 @@ export function fileDecision(
     if (lc !== undefined && lc !== 'open') {
       throw new FileRefusal(`${decisionId} is ${lc}, not open; nothing filed`);
     }
+    const folded = foldDecisionEvents(prior as unknown as DecisionEvent[]).get(decisionId);
+    const replaces = inMemory.some(
+      (e) => e.type === 'research-recommendation' && e.options !== undefined,
+    );
+    if (folded && awaitsRealOptions(folded) && !replaces) {
+      throw new FileRefusal(
+        `${decisionId} has no real options yet; attach with --option, --recommend and --reason`,
+      );
+    }
   }
   const onMainPairs = pairCounts(mainEvents);
   assertNoDuplicatePairs(local.events, 'local log', onMainPairs, decisionId);
@@ -1270,7 +1296,10 @@ export function fileDecision(
           ? e.recommendedOptionId
           : undefined;
     if (picked !== undefined && opened) {
-      const valid = (opened.options as Array<{ id: string }> | undefined) ?? [];
+      // AISDLC-1765: research may replace the options; the latest set is the valid one.
+      const valid =
+        (e.options as Array<{ id: string }> | undefined) ??
+        currentOptions(opened, [...mainEvents, ...local.events]);
       if (!valid.some((o) => o.id === picked)) {
         throw new FileRefusal(`option ${String(picked)} is not an option of ${decisionId}`);
       }
@@ -1279,7 +1308,7 @@ export function fileDecision(
   if (!opened) throw new FileRefusal(notFound);
   const lines = own.map((e) => JSON.stringify(e));
   if (opts.answer) {
-    const options = (opened.options as Array<{ id: string }> | undefined) ?? [];
+    const options = currentOptions(opened, [...mainEvents, ...local.events]);
     if (!options.some((o) => o.id === opts.answer)) {
       throw new FileRefusal(`option ${opts.answer} is not an option of ${decisionId}`);
     }

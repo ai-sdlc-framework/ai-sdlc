@@ -22,12 +22,8 @@ import {
   type PromotionRecord,
 } from '@ai-sdlc/reference';
 import type { DecisionEvent } from './decision-record.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
-  readDecisionEvents,
-} from './event-log.js';
+import { appendDecisionEvent, makeOperatorAnsweredEvent, readDecisionEvents } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { listDecisions } from './projection.js';
 import {
   autoAnswerCorpusJsonl,

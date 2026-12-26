@@ -89,6 +89,8 @@ record_parent_escalation() {
     --body "check-orchestrator-state.sh corrected the parent checkout (${kind}). Parent HEAD before: ${before}. After: ${after}. Last reflog entry (likely cause): ${cause}. This is the GIT_DIR leak class of the 2026-10-30 incident: find the command that ran git against the parent." \
     --option "investigate:find the command that caused the flip" \
     --option "ack:known cause, no action" \
+    --recommended investigate \
+    --reason "An unexplained flip can recur and lose work." \
     --exit-code 0 >/dev/null 2>&1; then
     echo "[orchestrator-state] recorded parent-checkout escalation (${kind})"
   else

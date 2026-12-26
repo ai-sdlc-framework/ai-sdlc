@@ -5,11 +5,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { promoteExpiredDecisions, type ChainDeps } from './escalation-chain.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
-} from './event-log.js';
+import { appendDecisionEvent, makeOperatorAnsweredEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import type { RosterEntry } from '../hierarchy/types.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 

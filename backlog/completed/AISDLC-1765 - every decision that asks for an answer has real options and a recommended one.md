@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1765
 title: 'feat(pipeline-cli): every decision that asks for an answer has real options and a recommended one'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -42,18 +42,50 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 `add` and `escalate` each exit non-zero and write no event when the recommended option or the reason is missing, or when the option is not declared (tests).
-- [ ] #2 Every framework caller of `makeDecisionOpenedEvent`, except the two named exceptions, passes a recommended option and a reason; leaving one out fails the type check.
-- [ ] #3 A log with old records that have no recommended option projects to the same decisions as before the change (test).
-- [ ] #4 `open-rfc-questions` opens records that await research and have no stand-in options (test).
-- [ ] #5 `evidence attach` with `--option`, `--recommend` and `--reason` replaces the options of an open decision, sets the recommendation and keeps the earlier options in the log; it also works on a record with the two stand-in options (tests).
-- [ ] #6 `evidence attach` without them is refused for a record that awaits research or has the stand-in options (test).
-- [ ] #7 The Decisions screen marks the recommended option with its reason, and shows a record that awaits research as needing research, with the research request and free-text answer available (tests).
-- [ ] #8 The decision-rubric skill, the affected prompts and `docs/operations/decision-authority.md` show the required flags.
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `add` and `escalate` each exit non-zero and write no event when the recommended option or the reason is missing, or when the option is not declared (tests).
+- [x] #2 Every framework caller of `makeDecisionOpenedEvent`, except the two named exceptions, passes a recommended option and a reason; leaving one out fails the type check.
+- [x] #3 A log with old records that have no recommended option projects to the same decisions as before the change (test).
+- [x] #4 `open-rfc-questions` opens records that await research and have no stand-in options (test).
+- [x] #5 `evidence attach` with `--option`, `--recommend` and `--reason` replaces the options of an open decision, sets the recommendation and keeps the earlier options in the log; it also works on a record with the two stand-in options (tests).
+- [x] #6 `evidence attach` without them is refused for a record that awaits research or has the stand-in options (test).
+- [x] #7 The Decisions screen marks the recommended option with its reason, and shows a record that awaits research as needing research, with the research request and free-text answer available (tests).
+- [x] #8 The decision-rubric skill, the affected prompts and `docs/operations/decision-authority.md` show the required flags.
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Operator request in the planner session, 2026-12-25.
 - **Related.** AISDLC-1447 (`--recommended`), AISDLC-1661 (`evidence attach`), AISDLC-1662 (research request), AISDLC-1700 (`open-rfc-questions`), AISDLC-1744 (option effects, checked against the options of the record), AISDLC-1764 (same screen and same CLI file).
 - **Counts.** Read with `listDecisionsPage` on 2026-12-25 over the records with `metadata.created` from 2026-12-01.
+
+## Final Summary
+
+## Summary
+
+Rebased the two AISDLC-1765 commits onto origin/main (1ae574073), keeping both `--structure` and `--option` on `evidence attach`. Fixed the handler so `--structure` is checked against the replacement options when `--option` is given, and added a test that uses all four flags in one call. Committed locally, not pushed.
+
+## Changes
+
+- pipeline-cli/src/cli/decisions.ts
+- pipeline-cli/src/cli/decisions-evidence.test.ts
+
+## Design decisions
+
+Deviation: the round's standing instruction said not to rebase, but the feedback asked for this rebase conflict to be resolved, which only a rebase can do. I rebased locally and did not push. The remote branch is still at dc494bb52, so the pipeline push step needs a force-with-lease push. HEAD is 301022fdf (the review ledger commit, formerly 9161b84e4, preserved). The feature commit is now ea61e9ade.
+
+The text merge alone did not make the two features work together: the structure block was checked against the decision's old options, so a block describing the new `--option` ids would have been refused. This was a wiring gap, not a contradiction. The fix and its test are folded into ea61e9ade, not a separate commit, so reviewers approved dc494bb52 without this change and may want to look at it (`pipeline-cli/src/cli/decisions.ts`, the `recordOptions` scope in `evidence attach`).
+
+The build regenerated `reference/src/core/generated-schemas.ts` and left the tree clean, so the merged file matches the generator. The full `pnpm test` run exited 0, including 14585 pipeline-cli tests and 4153 script and hook tests with no failures.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (28738 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

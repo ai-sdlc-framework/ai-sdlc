@@ -22,13 +22,13 @@ import {
   eventContentHash,
   eventFileName,
   isPlausibleEventTs,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   migrateLegacyEventLog,
   readDecisionEvents,
   resolveEventLogPath,
   resolveEventsDir,
 } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   assertDecisionIdFree,
   defaultRunner,

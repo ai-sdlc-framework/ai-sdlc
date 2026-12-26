@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 import { Ajv2020, type ErrorObject } from 'ajv/dist/2020.js';
 
-import { appendDecisionEvent, makeDecisionOpenedEvent } from './event-log.js';
+import { appendDecisionEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { projectDecision } from './projection.js';
 import type { Decision } from './decision-record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';

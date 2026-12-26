@@ -7,11 +7,11 @@ import { appendModelCalls, type ModelCallRecord, type PriceRow } from '@ai-sdlc/
 import { buildUsageCli, type UsageCliDeps } from '../cli/usage.js';
 import {
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   projectAll,
   readDecisionEvents,
 } from '../decisions/index.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   ROUTING_PROPOSAL_SCOPE,
   enumerateCells,

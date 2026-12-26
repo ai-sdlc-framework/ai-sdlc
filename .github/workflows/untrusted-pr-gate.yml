@@ -477,6 +477,8 @@ jobs:
             --summary "untrusted-pr-gate-degraded-mode" \
             --scope "ucvg" \
             --option "degraded:Stage 2 sandbox unavailable for PR $PR_NUMBER; static-review-only fallback engaged" \
+            --recommended "degraded" \
+            --reason "The static review still runs; no untrusted code executes without the sandbox." \
             2>/dev/null || echo "[stage-2] Decision catalog not available; degradation noted in logs"
 
       - name: Stage 2 — Run Docker sandbox (CI deployment mode, full isolation)

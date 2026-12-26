@@ -96,6 +96,10 @@ function applyEvent(
         ...(opened.recommendedOptionId !== undefined
           ? { recommendedOptionId: opened.recommendedOptionId }
           : {}),
+        ...(opened.recommendationReason !== undefined
+          ? { recommendationReason: opened.recommendationReason }
+          : {}),
+        ...(opened.awaitingResearch ? { awaitingResearch: true } : {}),
         ...(opened.contextRef !== undefined ? { contextRef: opened.contextRef } : {}),
         ...(opened.governanceChange !== undefined
           ? { governanceChange: opened.governanceChange }
@@ -186,23 +190,26 @@ function applyEvent(
 
   if (event.type === 'research-recommendation') {
     // AISDLC-1661 — applies to an open decision whose opening event recommended nothing; a later
-    // one replaces an earlier one. Otherwise it is only logged.
+    // one replaces an earlier one. Otherwise it is only logged. AISDLC-1765 — one that carries
+    // options replaces the options and the recommendation; earlier options stay in the log.
     if (current === null) return null;
     const res = event as ResearchRecommendationEvent;
+    const options = res.options ?? current.spec.options;
     const applies =
       current.status.lifecycle === 'open' &&
-      (current.spec.recommendedOptionId === undefined ||
+      (res.options !== undefined ||
+        current.spec.recommendedOptionId === undefined ||
         current.status.recommendationReason !== undefined) &&
-      current.spec.options.some((o) => o.id === res.recommendedOptionId);
+      options.some((o) => o.id === res.recommendedOptionId);
+    const spec = { ...current.spec, options, recommendedOptionId: res.recommendedOptionId };
+    if (res.options !== undefined) {
+      delete spec.awaitingResearch;
+      delete spec.recommendationReason;
+    }
     return {
       ...current,
       metadata: { ...current.metadata, updated: event.ts },
-      ...(applies
-        ? {
-            spec: { ...current.spec, recommendedOptionId: res.recommendedOptionId },
-            status: { ...current.status, recommendationReason: res.reason },
-          }
-        : {}),
+      ...(applies ? { spec, status: { ...current.status, recommendationReason: res.reason } } : {}),
       decisionLog: [...current.decisionLog, event],
     };
   }

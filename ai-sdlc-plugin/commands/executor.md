@@ -111,15 +111,16 @@ Note the outcome, the pull request number, and every follow-up and decision id. 
 sub-ids of this task: `. .ai-sdlc/dispatch/cli-env.sh && cli-dispatch.mjs next-subid "$TASK_ID" --board-dir "$BOARD_DIR"` prints the first
 free `<task-id>.<n>`; use exactly that id (Step 1 tool rules).
 
-**When you are blocked** (an RFC question the text does not settle, conflicting
-instructions, an environment problem you cannot fix), do not guess. Raise it, report
+**When you are blocked** (an unsettled RFC question, conflicting instructions,
+an environment problem you cannot fix), do not guess. Raise it, report
 `blocked` with the decision id in Step 3, and stop. Do not claim another task:
 
 ```bash
 . .ai-sdlc/dispatch/cli-env.sh || exit 1
 node "$PIPELINE_CLI_BIN/cli-decisions.mjs" escalate --task-id "$TASK_ID" \
-  --source-worktree "$(pwd)" --summary "<one line: what is blocking>" \
-  --option "<id>:<description>" --option "<id>:<description>" --body "<context>"
+  --source-worktree "$(pwd)" --summary "<what is blocking>" \
+  --option "<id>:<text>" --option "<id>:<text>" \
+  --recommended <id> --reason "<why>" --body "<context>"
 ```
 
 **Loop canary.** A claimed task id starting `CANARY-` is the hierarchy loop canary: run no `/ai-sdlc execute`, create no worktree or pull request; go straight to Step 3 with `--outcome success --notes "canary"`.

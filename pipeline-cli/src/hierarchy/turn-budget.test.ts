@@ -98,6 +98,8 @@ describe('the decision catalog', () => {
     scope: TURN_BUDGET_DECISION_SCOPE,
     summary: 'over budget',
     body: 'body',
+    recommendedOptionId: 'move-step',
+    recommendationReason: 'r',
     options: [
       { id: 'move-step', description: 'move' },
       { id: 'accept', description: 'accept' },

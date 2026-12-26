@@ -85,6 +85,8 @@ export function emitIncompleteSpecDecision(args: IncompleteSpecArgs): DecisionEm
         description: 'Abandon this import (upstream is not yet ready)',
       },
     ],
+    recommendedOptionId: 'opt-rerun-speckit-tasks',
+    recommendationReason: 'Importing needs tasks.md, and this produces it.',
     clarificationTitle: `Spec-kit incomplete spec: run /speckit.tasks for ${args.fromPath}`,
     clarificationBody: [
       `# Upstream clarification needed`,
@@ -137,6 +139,8 @@ export function emitUnknownSchemaDecision(args: UnknownSchemaArgs): DecisionEmit
         description: 'Pin the upstream spec-kit project to a supported version',
       },
     ],
+    recommendedOptionId: 'opt-upgrade-parser',
+    recommendationReason: 'It supports the new layout for every project, without holding one back.',
     clarificationTitle: `Upgrade ai-sdlc parser: spec-kit schema unknown at ${args.tasksMdPath}`,
     clarificationBody: [
       `# Upgrade ai-sdlc to support newer spec-kit`,
@@ -161,6 +165,8 @@ interface EmitImportDecisionArgs {
   decisionSummary: string;
   decisionBody: string;
   options: { id: string; description: string }[];
+  recommendedOptionId: string;
+  recommendationReason: string;
   clarificationTitle: string;
   clarificationBody: string;
   clarificationLabels: string[];
@@ -178,6 +184,8 @@ function emitImportDecision(args: EmitImportDecisionArgs): DecisionEmitOutcome {
         summary: args.decisionSummary,
         body: args.decisionBody,
         options: args.options,
+        recommendedOptionId: args.recommendedOptionId,
+        recommendationReason: args.recommendationReason,
         by: 'framework:import-spec',
       });
       appendDecisionEvent(event, { workDir: args.workDir });

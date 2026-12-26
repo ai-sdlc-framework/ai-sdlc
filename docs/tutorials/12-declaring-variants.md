@@ -205,7 +205,8 @@ node pipeline-cli/bin/cli-decisions.mjs add \
   --summary "Engineering substrate-cost review: acme-app/small-org variant" \
   --scope "rfc:RFC-0017" \
   --option "approve:Substrate shared; no new cost" \
-  --option "block:New layout engine required"
+  --option "block:New layout engine required" \
+  --recommended approve --reason "<why that option>"
 ```
 
 The review is **non-blocking** — it routes through RFC-0035 G0 (pipeline continues). The Decision is surfaced in the next operator batch review.

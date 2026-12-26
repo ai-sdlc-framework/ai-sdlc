@@ -313,6 +313,9 @@ export function escalateUnprovenRotation(
           },
           { id: 'force-restart', description: `Run cli-hierarchy restart ${name} --force` },
         ],
+        recommendedOptionId: 'write-handoff',
+        recommendationReason:
+          'It keeps the unrecorded state of the session, which a forced restart loses.',
         escalation: { route: 'operational', taskId: scope, parked: false },
         by: 'operator-dispatch',
         now,
