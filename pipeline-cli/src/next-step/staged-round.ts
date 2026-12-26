@@ -24,6 +24,12 @@
 
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
+import { redactSecrets } from '@ai-sdlc/reference';
+import {
+  stagedRunDir,
+  updateDispatchRecord,
+  type StagedPhaseFailure,
+} from '../review-staged/run-store.js';
 import { resolveModel } from '../routing/resolve-model.js';
 import { taskClassFromBaseRef } from '../routing/task-class.js';
 import type { ReviewerVerdict } from '../types.js';
@@ -77,14 +83,37 @@ function rejectionsOf(r: CliJson): string {
   return JSON.stringify((r.rejections ?? []).map((x) => x.reason ?? 'unknown'));
 }
 
-/** Run one `cli-staged-review` phase; null when it did not print one JSON object. */
+/**
+ * Time allowed to one phase. `execute` runs every probe of the plan (model calls and test
+ * commands) and takes many minutes; the runner's 60s default killed it (AISDLC-1787).
+ */
+export const PHASE_TIMEOUT_MS = 5 * 60_000;
+export const EXECUTE_TIMEOUT_MS = 60 * 60_000;
+
+/** Characters of stderr kept from a failed phase. */
+const STDERR_TAIL = 1_000;
+
+type PhaseResult = CliJson & { failure?: StagedPhaseFailure };
+
+/** `<phase>-failed (exit N): <end of stderr>`, the fallback reason of a failed phase. */
+function describeFailure(f: StagedPhaseFailure): string {
+  const killed = f.signal ? `, killed by ${f.signal}` : '';
+  return `${f.phase}-failed (exit ${f.exitCode}${killed}): ${f.stderrTail || 'no stderr'}`;
+}
+
+/** Why a phase gave no usable answer. */
+function reasonOf(r: PhaseResult, dflt: string): string {
+  return r.failure ? describeFailure(r.failure) : (r.reason ?? dflt);
+}
+
+/** Run one `cli-staged-review` phase; `failure` is set when it gave no JSON answer. */
 async function stagedCli(
   ctx: NextStepContext,
   state: NextStepState,
   artifactsDir: string,
   phase: string,
   extra: string[],
-): Promise<CliJson | null> {
+): Promise<PhaseResult> {
   const r = await ctx.runner(
     'node',
     [
@@ -98,14 +127,47 @@ async function stagedCli(
       artifactsDir,
       ...extra,
     ],
-    { cwd: ctx.workDir, allowFailure: true },
+    {
+      cwd: ctx.workDir,
+      allowFailure: true,
+      timeout: phase === 'execute' ? EXECUTE_TIMEOUT_MS : PHASE_TIMEOUT_MS,
+    },
   );
-  if (r.code !== 0) return null;
-  try {
-    return JSON.parse(r.stdout) as CliJson;
-  } catch {
-    return null;
+  if (r.code === 0) {
+    try {
+      return JSON.parse(r.stdout) as CliJson;
+    } catch {
+      /* reported below */
+    }
   }
+  return {
+    ok: false,
+    failure: {
+      phase,
+      exitCode: r.code,
+      ...(r.signal ? { signal: r.signal } : {}),
+      stderrTail: redactSecrets(r.stderr).trim().slice(-STDERR_TAIL),
+    },
+  };
+}
+
+/** Close the run record, so a run that stopped never reads as still in progress. */
+async function recordStopped(
+  state: NextStepState,
+  artifactsDir: string,
+  reason: string,
+  failure?: StagedPhaseFailure,
+): Promise<void> {
+  await updateDispatchRecord(
+    stagedRunDir(artifactsDir, state.taskId),
+    { taskId: state.taskId, sourceKind: 'backlog' },
+    {
+      status: 'fallback',
+      fallbackSet: 'three',
+      reason: failure ? `${failure.phase}-failed` : reason,
+      ...(failure ? { failure } : {}),
+    },
+  );
 }
 
 function modelFor(
@@ -161,10 +223,14 @@ export async function startStagedRound(
     'backlog',
     ...(opts.diffFile ? ['--diff-file', opts.diffFile] : []),
   ]);
-  if (prep === null || prep.ok !== true || !prep.plannerPromptPath || !prep.seal) {
+  if (prep.ok !== true || !prep.plannerPromptPath || !prep.seal) {
+    // A refusal from `prepare` itself is already in the run record.
+    if (prep.failure) {
+      await recordStopped(state, opts.artifactsDir, 'prepare-failed', prep.failure);
+    }
     ctx.logger.warn(
-      `staged review: cannot review this change (${prep?.reason ?? 'invocation-failed'}); ` +
-        `the three-reviewer set handles it. Rejections: ${prep ? rejectionsOf(prep) : '[]'}`,
+      `staged review: cannot review this change (${reasonOf(prep, 'invocation-failed')}); ` +
+        `the three-reviewer set handles it. Rejections: ${rejectionsOf(prep)}`,
     );
     return null;
   }
@@ -267,6 +333,12 @@ export async function advanceStagedRound(
   if (!review || !staged)
     return { kind: 'abort', reason: 'staged review: no staged round in state' };
 
+  const stop = async (reason: string, r?: PhaseResult): Promise<StagedAdvance> => {
+    const why = r ? reasonOf(r, reason) : reason;
+    await recordStopped(state, artifactsDir, r?.reason ?? reason, r?.failure);
+    return { kind: 'fallback', reason: why };
+  };
+
   if (staged.stage === 'plan') {
     const report = reportFor(reports, 'review-planner');
     const out = report
@@ -295,9 +367,7 @@ export async function advanceStagedRound(
       '--attempt',
       String(staged.plannerAttempt),
     ]);
-    if (plan === null || plan.ok === false) {
-      return { kind: 'fallback', reason: plan?.reason ?? 'plan-failed' };
-    }
+    if (plan.ok === false) return stop('plan-failed', plan);
     if (plan.status === 'retry' && staged.plannerAttempt === 1) {
       const retryFile = writeRunFile(
         ctx,
@@ -315,19 +385,15 @@ export async function advanceStagedRound(
       };
     }
     if (plan.status !== 'planned' || !plan.seal) {
-      return { kind: 'fallback', reason: 'plan-not-accepted' };
+      return stop('plan-not-accepted');
     }
     if (!(await persistStageTranscript(ctx, state, 'review-planner', id))) {
-      return { kind: 'fallback', reason: 'planner-transcript-not-persisted' };
+      return stop('planner-transcript-not-persisted');
     }
     const exec = await stagedCli(ctx, state, artifactsDir, 'execute', ['--seal', plan.seal]);
-    if (exec === null || exec.ok === false || !exec.seal) {
-      return { kind: 'fallback', reason: exec?.reason ?? 'execute-failed' };
-    }
+    if (exec.ok === false || !exec.seal) return stop('execute-failed', exec);
     const sp = await stagedCli(ctx, state, artifactsDir, 'synth-prompt', ['--seal', exec.seal]);
-    if (sp === null || sp.ok === false || !sp.promptPath) {
-      return { kind: 'fallback', reason: sp?.reason ?? 'synth-prompt-failed' };
-    }
+    if (sp.ok === false || !sp.promptPath) return stop('synth-prompt-failed', sp);
     const synth = modelFor(ctx, state, 'review-synthesizer', review.round, artifactsDir);
     const entry: SpawnedReviewer = {
       reviewer: 'review-synthesizer',
@@ -366,7 +432,7 @@ export async function advanceStagedRound(
       };
     }
     if (!(await persistStageTranscript(ctx, state, 'review-synthesizer', id))) {
-      return { kind: 'fallback', reason: 'synthesizer-transcript-not-persisted' };
+      return stop('synthesizer-transcript-not-persisted');
     }
     const fin = await stagedCli(ctx, state, artifactsDir, 'finalize', [
       '--seal',
@@ -378,12 +444,12 @@ export async function advanceStagedRound(
       '--synthesizer-model',
       staged.synthModel,
     ]);
-    if (fin === null || fin.ok !== true || !fin.reviewerVerdict) {
+    if (fin.ok !== true || !fin.reviewerVerdict) {
       ctx.logger.warn(
-        `staged review: no verdict (${fin?.reason ?? 'invocation-failed'}); ` +
-          `the three-reviewer set handles this change. Rejections: ${fin ? rejectionsOf(fin) : '[]'}`,
+        `staged review: no verdict (${reasonOf(fin, 'invocation-failed')}); ` +
+          `the three-reviewer set handles this change. Rejections: ${rejectionsOf(fin)}`,
       );
-      return { kind: 'fallback', reason: fin?.reason ?? 'finalize-failed' };
+      return stop('finalize-failed', fin);
     }
 
     // Every staged leaf is emitted NOW, before the security reviewer is spawned.

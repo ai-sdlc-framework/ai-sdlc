@@ -173,7 +173,8 @@ export function parseDiff(diff: string): DiffFile[] {
       continue;
     }
     if (line.startsWith('+++ b/') && line.length > '+++ b/'.length) {
-      const to = line.slice('+++ b/'.length);
+      // git ends this header with one tab when the path contains a space.
+      const to = line.slice('+++ b/'.length).replace(/\t$/, '');
       if (!isQuoted(to)) {
         file.path = to;
         file.unparseable = false;

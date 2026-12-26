@@ -50,6 +50,8 @@ import { decisionLedgerRel } from '../decisions/evidence-ledger.js';
 import { readResearchRecord } from '../decisions/research-request.js';
 import { unreadTierNotices } from '../decisions/tier-notices.js';
 import { readSessionRegistry } from './registry.js';
+import { parseReviewerSetModeYaml } from '../steps/reviewer-set.js';
+import { STAGED_RUN_DIR, type StagedDispatchRecord } from '../review-staged/run-store.js';
 import { readRosterChecked } from './roster.js';
 
 /** One thing waiting in a hand-off. */
@@ -757,5 +759,53 @@ export function readDiskGrowth(ctx: WatchdogContext): PendingItem[] {
       since: null,
       detail: `pid ${p.pid} runs plugin ${p.version} (installed ${p.installed}) from ${p.path}; run ${p.restart}`,
     })),
+  ];
+}
+
+/** Staged runs in a row without a finalized verdict that open the `staged-trial` row. */
+export const STAGED_TRIAL_STALL_RUNS = 10;
+/** A record that is neither finalized nor a fallback and this old belongs to a run that stopped. */
+const STAGED_RUN_ABANDONED_MS = 2 * 60 * 60_000;
+
+/**
+ * AISDLC-1787: the staged review trial (RFC-0052) makes no progress. One item while the trial is on
+ * and the most recent ended runs all lack a finalized verdict, naming the count per reason.
+ */
+export function readStagedTrial(ctx: WatchdogContext): PendingItem[] {
+  if (!ctx.repoRoot) return [];
+  let yaml: string;
+  try {
+    yaml = readFileSync(path.join(ctx.repoRoot, '.ai-sdlc', 'review-config.yaml'), 'utf8');
+  } catch {
+    return [];
+  }
+  if (parseReviewerSetModeYaml(yaml) !== 'staged') return [];
+  const artifacts =
+    ctx.env['ARTIFACTS_DIR'] ?? path.join(path.dirname(path.resolve(ctx.boardDir)), 'artifacts');
+  const dir = path.join(artifacts, STAGED_RUN_DIR);
+  const ended = names(dir)
+    .map((n) => readJson<StagedDispatchRecord>(path.join(dir, n, 'dispatch.json')))
+    .filter((r): r is StagedDispatchRecord => {
+      if (!r || !Number.isFinite(Date.parse(r.updatedAt))) return false;
+      if (r.status === 'finalized' || r.status === 'fallback') return true;
+      return ctx.now.getTime() - Date.parse(r.updatedAt) > STAGED_RUN_ABANDONED_MS;
+    })
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .slice(0, STAGED_TRIAL_STALL_RUNS);
+  if (ended.length < STAGED_TRIAL_STALL_RUNS || ended.some((r) => r.status === 'finalized')) {
+    return [];
+  }
+  const counts = new Map<string, number>();
+  for (const r of ended) {
+    const reason = r.status === 'fallback' ? (r.reason ?? 'unknown') : `stopped-at-${r.status}`;
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  const reasons = [...counts].sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`);
+  return [
+    {
+      id: 'staged-trial',
+      since: ended[ended.length - 1]!.updatedAt,
+      detail: `the last ${ended.length} staged runs have no finalized verdict: ${reasons.join(', ')}`,
+    },
   ];
 }

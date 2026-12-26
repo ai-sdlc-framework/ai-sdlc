@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1787
 title: 'fix(pipeline-cli): the staged review trial completes its runs and reports a stall'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:

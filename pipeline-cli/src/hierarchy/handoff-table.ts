@@ -27,8 +27,10 @@ import {
   readPrHeld,
   readPrToMerge,
   readQueueToClaim,
+  readStagedTrial,
   readVerdictToDispatch,
   readWorktreeToRemoval,
+  STAGED_TRIAL_STALL_RUNS,
   type PendingItem,
   type WatchdogContext,
 } from './handoff-readers.js';
@@ -51,6 +53,7 @@ export type LimitRule =
   | { kind: 'machine' }
   | { kind: 'disk' }
   | { kind: 'raised' }
+  | { kind: 'run-count' }
   | { kind: 'research' }
   | { kind: 'person' };
 
@@ -235,6 +238,16 @@ export const HANDOFF_ROWS: readonly HandoffRow[] = [
     repairId: null,
     read: readHostWarning,
   },
+  {
+    id: 'staged-trial',
+    name: 'Staged review trial',
+    marker: '_staged-review/<task>/dispatch.json',
+    owner: 'planner',
+    limit: { kind: 'run-count' },
+    outcome: 'report',
+    repairId: null,
+    read: readStagedTrial,
+  },
 ];
 
 export interface ResolvedLimit {
@@ -289,6 +302,11 @@ export function resolveLimit(row: HandoffRow, ctx: WatchdogContext): ResolvedLim
       return {
         seconds: 0,
         source: 'code constants (HOST_WARNING_THRESHOLDS): a warning is the gap',
+      };
+    case 'run-count':
+      return {
+        seconds: 0,
+        source: `code constant (${STAGED_TRIAL_STALL_RUNS} runs without a finalized verdict)`,
       };
     case 'machine':
     case 'person':

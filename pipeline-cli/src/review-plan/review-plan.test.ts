@@ -16,6 +16,7 @@ import {
   DEFAULT_MAX_RUN_PROBES,
   escapesRoot,
   isGitSegment,
+  isSafeRelativePath,
   probeSafetyProblems,
   isHighRisk,
   readStagedConfigFromBaseRef,
@@ -1364,5 +1365,20 @@ describe('isGitSegment on adversarial segments', () => {
     expect(isGitSegment('.gitignore')).toBe(false);
     expect(isGitSegment('foo.git')).toBe(false);
     expect(isGitSegment('')).toBe(false);
+  });
+});
+
+describe('isSafeRelativePath and control characters (AISDLC-1787)', () => {
+  it('refuses a path with a tab or another control character', () => {
+    for (const p of [
+      'src/a b.ts\t',
+      'src/a\tb.ts',
+      'src/a\n.ts',
+      'src/a\u0000.ts',
+      'src/a\u007f.ts',
+    ]) {
+      expect(isSafeRelativePath(p)).toBe(false);
+    }
+    expect(isSafeRelativePath('src/a b.ts')).toBe(true);
   });
 });

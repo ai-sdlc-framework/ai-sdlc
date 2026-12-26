@@ -37,6 +37,8 @@ export interface ExecResult {
   stdout: string;
   stderr: string;
   code: number;
+  /** Set when the process was killed (a timeout, or the output limit). */
+  signal?: string;
 }
 
 /**
@@ -154,11 +156,15 @@ const runCommand: Runner = async (command, args, opts = {}) => {
       stderr?: string | Buffer;
       code?: number | string;
       message?: string;
+      signal?: string | null;
+      killed?: boolean;
     };
     const result: ExecResult = {
       stdout: typeof e.stdout === 'string' ? e.stdout : (e.stdout?.toString() ?? ''),
       stderr: typeof e.stderr === 'string' ? e.stderr : (e.stderr?.toString() ?? ''),
       code: typeof e.code === 'number' ? e.code : 1,
+      // A child that traps the signal exits 128+n with `signal` unset; `killed` still says so.
+      ...(e.signal || e.killed ? { signal: e.signal ?? 'SIGTERM' } : {}),
     };
     if (opts.allowFailure) {
       return result;
