@@ -81,6 +81,8 @@ describe('the contract', () => {
         'hierarchy.escalation',
         'hierarchy.escalations',
         'hierarchy.heldPrs',
+        'hierarchy.loadout',
+        'hierarchy.setLoadout',
         'hierarchy.hold',
         'hierarchy.logTail',
         'hierarchy.openTerminal',
@@ -137,6 +139,7 @@ describe('the contract', () => {
         'hierarchy.openTerminal',
         'hierarchy.restart',
         'hierarchy.resume',
+        'hierarchy.setLoadout',
         'hierarchy.up',
         'projects.add',
         'terminal.close',
@@ -158,7 +161,7 @@ describe('the contract', () => {
   });
 
   it('raised the minor version for the added calls and left the major alone (AC4)', () => {
-    expect(CONTRACT_VERSION).toBe('1.13.0');
+    expect(CONTRACT_VERSION).toBe('1.14.0');
     expect(majorOf(CONTRACT_VERSION)).toBe(1);
   });
 

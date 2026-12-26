@@ -350,6 +350,31 @@ export const MAX_HOLD_REASON = 1000;
 /** The most executors one `up` starts. */
 export const MAX_UP_EXECUTORS = 16;
 
+// ── Loadout (contract 1.14.0) ────────────────────────────────────────────────
+
+/** The roles a loadout is set for. */
+export const LOADOUT_ROLES = ['planner', 'operator-dispatch', 'executor'] as const;
+export type LoadoutRole = (typeof LOADOUT_ROLES)[number];
+
+/** The most rows `hierarchy.loadout` returns. */
+export const MAX_LOADOUT_ROWS = 500;
+const loadoutKind = z.enum(['plugin', 'server', 'connectors']);
+const loadoutCell = z.object({ on: z.boolean(), blocked: z.string().optional() });
+
+/** One plugin, tool server or the account connectors: names and origin only. */
+const loadoutRow = z.object({
+  kind: loadoutKind,
+  name: z.string(),
+  origin: z.enum(['user', 'project', 'plugin']),
+  plugin: z.string().optional(),
+  locked: z.string().optional(),
+  roles: z.object({
+    planner: loadoutCell,
+    'operator-dispatch': loadoutCell,
+    executor: loadoutCell,
+  }),
+});
+
 // ── The calls ────────────────────────────────────────────────────────────────
 
 export const calls = {
@@ -489,6 +514,28 @@ export const calls = {
         .object({ session: z.string(), lines: z.array(z.string()), truncated: z.boolean() })
         .nullable(),
     }),
+  },
+
+  /** What each role's sessions load, and the sessions still running an older set. */
+  'hierarchy.loadout': {
+    request: z.object({}),
+    response: z.union([
+      z.object({
+        ok: z.literal(true),
+        rows: z.array(loadoutRow).max(MAX_LOADOUT_ROWS),
+        old: z.array(
+          z.object({
+            name: z.string(),
+            role: z.enum(LOADOUT_ROLES),
+            busy: z.boolean(),
+            /** A restart was asked for and waits for the session to become idle. */
+            pending: z.boolean(),
+          }),
+        ),
+        problems: z.array(z.string()),
+      }),
+      refusal,
+    ]),
   },
 
   // ./decisions
@@ -931,8 +978,23 @@ export const calls = {
   },
   'hierarchy.restart': {
     write: true,
-    request: z.object({ session: nonEmpty.optional(), all: z.boolean().optional() }),
+    // `loadout` (contract 1.14.0): only the sessions on an old loadout; busy ones restart later.
+    request: z.object({
+      session: nonEmpty.optional(),
+      all: z.boolean().optional(),
+      loadout: z.boolean().optional(),
+    }),
     response: z.union([z.looseObject({ ok: z.literal(true) }), refusal]),
+  },
+  'hierarchy.setLoadout': {
+    write: true,
+    request: z.object({
+      role: z.enum(LOADOUT_ROLES),
+      kind: loadoutKind,
+      name: nonEmpty.optional(),
+      on: z.boolean(),
+    }),
+    response: z.union([z.object({ ok: z.literal(true) }), refusal]),
   },
   'hierarchy.hold': {
     write: true,

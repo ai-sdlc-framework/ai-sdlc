@@ -119,7 +119,7 @@ function stubSeam(): { seam: WriteSeam; calls: Array<[string, unknown[]]> } {
 }
 
 describe('the write calls are exactly the closed set (AC6)', () => {
-  it('lists the calls of AISDLC-1565 and 1568 plus the terminal calls and the contract is 1.13.0', () => {
+  it('lists the calls of AISDLC-1565 and 1568 plus the terminal calls and the contract is 1.14.0', () => {
     expect([...writeCallNames].sort()).toEqual(
       [
         'decisions.answer',
@@ -132,6 +132,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
         'hierarchy.openTerminal',
         'hierarchy.restart',
         'hierarchy.resume',
+        'hierarchy.setLoadout',
         'hierarchy.up',
         'projects.add',
         'terminal.close',
@@ -141,7 +142,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
         'worktrees.openInEditor',
       ].sort(),
     );
-    expect(CONTRACT_VERSION).toBe('1.13.0');
+    expect(CONTRACT_VERSION).toBe('1.14.0');
   });
 
   it('serves a handler for each of them and none for anything a client may invent', async () => {
@@ -152,7 +153,7 @@ describe('the write calls are exactly the closed set (AC6)', () => {
       });
     }
     const names: WriteCallName[] = [...writeCallNames];
-    expect(names).toHaveLength(17);
+    expect(names).toHaveLength(18);
   });
 });
 
@@ -563,5 +564,35 @@ describe('writes by the service change only what the CLI would', () => {
     expect(snapshot(fx.root)).toEqual(before);
     o.ws.close();
     await service.close();
+  });
+});
+
+describe('loadout calls (AISDLC-1742)', () => {
+  it('sets through the seam as the operator, refuses with the reason, and restarts stale sessions only', async () => {
+    const stub = stubSeam();
+    stub.seam.setLoadout = ((_deps: unknown, req: { on: boolean }, by: string) => {
+      stub.calls.push(['setLoadout', [req, by]]);
+      if (!req.on) throw new Error('the ai-sdlc plugin cannot be switched off');
+    }) as WriteSeam['setLoadout'];
+    stub.seam.restartLoadout = (() => ({
+      restarting: ['a'],
+      waiting: ['b'],
+    })) as WriteSeam['restartLoadout'];
+    const { client } = await start({ seam: stub.seam });
+    const change = { role: 'executor', kind: 'plugin', name: 'slack@slack' } as const;
+    expect(await client.call('hierarchy.setLoadout', { ...change, on: true })).toEqual({
+      ok: true,
+    });
+    expect(stub.calls.at(-1)).toEqual(['setLoadout', [{ ...change, on: true }, OPERATOR]]);
+    expect(await client.call('hierarchy.setLoadout', { ...change, on: false })).toEqual({
+      ok: false,
+      reason: 'the ai-sdlc plugin cannot be switched off',
+    });
+    expect(await client.call('hierarchy.restart', { loadout: true })).toEqual({
+      ok: true,
+      restarting: ['a'],
+      waiting: ['b'],
+    });
+    expect(stub.calls.map(([n]) => n)).not.toContain('restart');
   });
 });

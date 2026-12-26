@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   MAX_RESPONSE_BYTES,
   readCallNames,
@@ -45,6 +45,17 @@ const HUGE = 1_000_000;
 beforeAll(async () => {
   fx = createFixture();
   const board = fx.board;
+  // More tool servers than one loadout read lists.
+  vi.stubEnv('HOME', fx.home);
+  vi.stubEnv('CLAUDE_CONFIG_DIR', undefined);
+  writeFileSync(
+    path.join(fx.home, '.claude.json'),
+    JSON.stringify({
+      mcpServers: Object.fromEntries(
+        Array.from({ length: 700 }, (_, i) => [`server-${i}`, { command: 'x' }]),
+      ),
+    }),
+  );
   writeRoster(board, 250);
   writeLandingRecords(board, 250);
   writeFileSync(
@@ -189,6 +200,7 @@ afterAll(async () => {
   close();
   await service.close();
   removeTmpDirs();
+  vi.unstubAllEnvs();
 });
 
 interface Case<N extends CallName> {
@@ -205,6 +217,15 @@ const cases: { [N in ReadCallName]: Case<N> } = {
   'projects.list': {
     request: {},
     within: (r) => expect(JSON.stringify(r).length).toBeLessThan(4096),
+  },
+  'hierarchy.loadout': {
+    request: {},
+    within: (r) => {
+      if (!r.ok) throw new Error('expected ok');
+      expect(r.rows).toHaveLength(500);
+      expect(r.rows.at(-1)!.kind).toBe('connectors');
+      expect(r.problems.join()).toContain('The list is cut');
+    },
   },
   'hierarchy.roster': {
     request: { limit: HUGE },

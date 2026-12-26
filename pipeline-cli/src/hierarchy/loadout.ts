@@ -51,7 +51,9 @@ export interface ServerEntry {
   key: string;
   /** Plugin id the server comes from; absent for user and project servers. */
   plugin?: string;
-  /** Whether a session with no loadout loads it. */
+  /** The configuration it was read from. */
+  origin: 'user' | 'project' | 'plugin';
+  /** Whether a session with no server list loads it. */
   defaultOn: boolean;
   definition: Json;
 }
@@ -61,6 +63,8 @@ export interface PluginEntry {
   id: string;
   name: string;
   installPath: string;
+  /** Where the install is recorded. */
+  origin: 'user' | 'project';
   /** Whether the settings files enable it. */
   defaultOn: boolean;
 }
@@ -255,6 +259,7 @@ function installedPlugins(
       id,
       name: id.split('@')[0] as string,
       installPath: pick.installPath as string,
+      origin: pick.scope === 'project' || pick.scope === 'local' ? 'project' : 'user',
       defaultOn: enabled[id] === true,
     });
   }
@@ -335,18 +340,19 @@ export function buildCatalogue(
 
   const servers = new Map<string, ServerEntry>();
   // Lowest precedence first: user, then the project's .mcp.json, then this project's local servers.
-  const layers: [unknown, Set<string> | undefined][] = [
-    [user.mcpServers, undefined],
-    [readJson(path.join(root, '.mcp.json'))?.mcpServers, disabledMcpjson],
-    [project.mcpServers, undefined],
+  const layers: [ServerEntry['origin'], unknown, Set<string> | undefined][] = [
+    ['user', user.mcpServers, undefined],
+    ['project', readJson(path.join(root, '.mcp.json'))?.mcpServers, disabledMcpjson],
+    ['project', project.mcpServers, undefined],
   ];
-  for (const [layer, extraDisabled] of layers) {
+  for (const [origin, layer, extraDisabled] of layers) {
     if (!isObject(layer)) continue;
     for (const [name, def] of Object.entries(layer)) {
       if (!isObject(def)) continue;
       servers.set(name, {
         name,
         key: name,
+        origin,
         defaultOn: !disabled.has(name) && !extraDisabled?.has(name),
         definition: def,
       });
@@ -363,7 +369,9 @@ export function buildCatalogue(
         name,
         key: `plugin_${toolSafe(p.name)}_${toolSafe(server)}`,
         plugin: p.id,
-        defaultOn: p.defaultOn && !disabled.has(name),
+        origin: 'plugin',
+        // `on` includes the role's override: that plugin's servers load with no server list.
+        defaultOn: !disabled.has(name),
         definition,
       });
     }
@@ -372,6 +380,45 @@ export function buildCatalogue(
     servers: [...servers.values()],
     plugins,
     connectorsDefaultOn: !settings.connectorsOff,
+  };
+}
+
+/** What the next session of a role loads, by server name and plugin id. */
+export interface RoleState {
+  servers: Map<string, boolean>;
+  plugins: Map<string, boolean>;
+  connectors: boolean;
+}
+
+/**
+ * The one reading of a role's settings, shown by `cli-hierarchy loadout` and by the desktop app.
+ * `catalogue` must be built with `settings.plugins` as its overrides.
+ */
+export function roleState(catalogue: Catalogue, settings: RoleLoadout): RoleState {
+  const named = settings.mcpServers?.map((n) => findServer(catalogue, n)?.name ?? n);
+  const required = (plugin: string | undefined): boolean =>
+    catalogue.plugins.some((p) => p.id === plugin && p.name === REQUIRED_PLUGIN);
+  const overrides = new Map(
+    Object.entries(settings.plugins ?? {}).map(
+      ([name, on]) => [findPlugin(catalogue, name)?.id ?? name, on] as const,
+    ),
+  );
+  return {
+    servers: new Map(
+      catalogue.servers.map((s) => [
+        s.name,
+        required(s.plugin) || (named ? named.includes(s.name) : s.defaultOn),
+      ]),
+    ),
+    plugins: new Map(
+      catalogue.plugins.map((p) => [
+        p.id,
+        p.name === REQUIRED_PLUGIN || (overrides.get(p.id) ?? p.defaultOn),
+      ]),
+    ),
+    connectors: settings.mcpServers
+      ? false
+      : (settings.connectors ?? catalogue.connectorsDefaultOn),
   };
 }
 

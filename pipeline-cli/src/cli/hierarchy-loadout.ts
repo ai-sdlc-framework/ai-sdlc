@@ -8,13 +8,11 @@ import {
   buildCatalogue,
   changedSettings,
   describeLoadout,
-  findPlugin,
-  findServer,
   LOADOUT_ROLES,
   loadoutDeps,
   readSessionsSection,
-  REQUIRED_PLUGIN,
   resolveSettings,
+  roleState,
   writeRoleLoadout,
   type LoadoutChange,
 } from '../hierarchy/loadout.js';
@@ -89,27 +87,12 @@ function showRole(deps: HierarchyDeps, role: HierarchyRole, settings: RoleLoadou
   const inputs = loadoutDeps(deps);
   deps.log(`${role}: ${describeLoadout(settings)}`);
   const catalogue = buildCatalogue(inputs, settings.plugins);
-  const named = settings.mcpServers?.map((n) => findServer(catalogue, n)?.name ?? n);
-  const own = (plugin: string | undefined): boolean =>
-    catalogue.plugins.some((p) => p.id === plugin && p.name === REQUIRED_PLUGIN);
-  const servers = catalogue.servers.map((s) => {
-    const on = own(s.plugin) || (named ? named.includes(s.name) : s.defaultOn);
-    return `${s.name}=${on ? 'on' : 'off'}`;
-  });
-  deps.log(`  mcp servers: ${servers.join(', ') || 'none found'}`);
-  const overrides = Object.entries(settings.plugins ?? {}).map(
-    ([name, on]) => [findPlugin(catalogue, name)?.id ?? name, on] as const,
-  );
-  const plugins = catalogue.plugins.map((p) => {
-    const on =
-      p.name === REQUIRED_PLUGIN || (overrides.find(([id]) => id === p.id)?.[1] ?? p.defaultOn);
-    return `${p.id}=${on ? 'on' : 'off'}`;
-  });
-  deps.log(`  plugins: ${plugins.join(', ') || 'none found'}`);
-  const connectors = settings.mcpServers
-    ? false
-    : (settings.connectors ?? catalogue.connectorsDefaultOn);
-  deps.log(`  connectors: ${connectors ? 'on' : 'off'}`);
+  const state = roleState(catalogue, settings);
+  const list = (entries: Map<string, boolean>): string =>
+    [...entries].map(([name, on]) => `${name}=${on ? 'on' : 'off'}`).join(', ') || 'none found';
+  deps.log(`  mcp servers: ${list(state.servers)}`);
+  deps.log(`  plugins: ${list(state.plugins)}`);
+  deps.log(`  connectors: ${state.connectors ? 'on' : 'off'}`);
   resolveSettings(inputs, role, settings); // Say now what would stop the next start.
   const stale = new Set(staleLoadoutSessions(deps, role).map((e) => e.name));
   for (const e of readRosterChecked(deps.boardDir).roster.sessions) {

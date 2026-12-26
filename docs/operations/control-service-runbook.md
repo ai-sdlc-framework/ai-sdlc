@@ -45,7 +45,7 @@ At each start the service generates a new token and writes it to `control-servic
 
 ## 6. The closed write set and the executor hook rule
 
-The contract marks thirteen calls `write: true`, and a test compares the set with a fixed list: `decisions.answer`; `hierarchy.up`, `hierarchy.down`, `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`; `projects.add`; `worktrees.openInEditor` and `hierarchy.openTerminal` (they start a fixed program and change no state); and the four terminal calls (`terminal.open`, `terminal.input`, `terminal.resize`, `terminal.close`). Each runs the function the CLI runs and adds no path the CLI lacks. The service records who made a write: `$AI_SDLC_OPERATOR`, else `operator:<account name>`.
+The contract marks eighteen calls `write: true`, and a test compares the set with a fixed list: `decisions.answer`; `hierarchy.up`, `hierarchy.down`, `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `hierarchy.setLoadout`; the four decision proposal and research calls (`decisions.requestResearch`, `decisions.requestProposal`, `decisions.acceptProposal`, `decisions.discardProposal`); `projects.add`; `worktrees.openInEditor` and `hierarchy.openTerminal` (they start a fixed program and change no state); and the four terminal calls (`terminal.open`, `terminal.input`, `terminal.resize`, `terminal.close`). Each runs the function the CLI runs and adds no path the CLI lacks. The service records who made a write: `$AI_SDLC_OPERATOR`, else `operator:<account name>`.
 
 The token is the only credential, so an executor session is kept from it by the hook rule `control-service-access` (`ai-sdlc-plugin/hooks/lib/role-tool-policy.js`, enforced by `enforce-role-tools.js`). For an executor it refuses a `Bash`, `Read`, `Grep` or `Glob` call that names `control-service.token` or `control-service.json`, the default port 47821 after a loopback host, a `ws://` or `wss://` loopback address, or the `ai-sdlc-control` subprotocol.
 
@@ -117,6 +117,14 @@ Limits to know when reading it: CPU of a process that starts and ends between tw
 `resources.read` (contract 1.12.0) returns the newest sample and a series for `span` `1h` (default, from memory), `24h` or `14d` (from the sample records of the log). A series has at most 500 points. Each value of a point is the highest of the samples it covers, `diskFreeGb` the lowest, so a one-sample peak stays visible. With `AI_SDLC_LOG_DIR=off` the longer spans hold only the hour kept in memory.
 
 `resources.limits` returns one row per limit of a project: value, current use, default, where the value was set (`env`, `file` or `code`) and what happens when it is reached. `measured: false` means the use is not measured; it is not 0. The row `executor cap` names in `limitedBy` the row that set it. No call changes a limit.
+
+## Plugins and tool servers (contract 1.14.0)
+
+Settings in the desktop app shows the per-role loadout of [`cli-hierarchy loadout`](cli-hierarchy.md) for the selected project. It keeps no store of its own.
+
+- `hierarchy.loadout` returns names and origin for each plugin, tool server and the account connectors, what each role loads, and the sessions still on an older set. It never returns a server definition (command, URL, environment, headers).
+- `hierarchy.setLoadout` switches one item for one role, with the checks and the `loadout-changes.jsonl` record of `loadout set`. The `ai-sdlc` plugin and its server cannot be switched off.
+- `hierarchy.restart` with `loadout: true` (`Restart now`) restarts the idle sessions on an old set and restarts a busy one when it becomes idle, waiting up to 12 hours. Nothing is forced. A planner with no recorded rotation request is refused by the usual restart rule and the screen says so. The waiting list is held by the service: after a service restart the sessions stay listed, so click again.
 
 `resources.warnings` (contract 1.13.0) returns the open warnings about the host; the conditions and thresholds are in [`cli-hierarchy.md`](cli-hierarchy.md#host-warnings-aisdlc-1739).
 

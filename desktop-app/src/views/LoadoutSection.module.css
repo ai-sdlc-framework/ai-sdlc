@@ -1,0 +1,43 @@
+.card {
+  overflow-x: auto;
+}
+
+.old {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.note {
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* The word beside the track states the value; the track only repeats it by position. */
+.track {
+  display: inline-block;
+  position: relative;
+  width: calc(var(--size-icon) * 1.75);
+  height: var(--size-icon);
+  margin-right: var(--space-2);
+  border: var(--border-width) solid currentColor;
+  border-radius: var(--radius-pill);
+  vertical-align: middle;
+}
+
+.track::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--space-1) / 2);
+  left: calc(var(--space-1) / 2);
+  width: var(--size-dot);
+  height: var(--size-dot);
+  border-radius: var(--radius-pill);
+  border: var(--border-width) solid currentColor;
+}
+
+[aria-checked='true'] > .track::after {
+  left: calc(var(--size-icon) * 0.95);
+  background: currentColor;
+}

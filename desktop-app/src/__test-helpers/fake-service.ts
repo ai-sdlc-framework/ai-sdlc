@@ -21,6 +21,8 @@ export interface FakeProject {
   fileDiff?: unknown;
   /** The reply of `config.files`. */
   config?: unknown;
+  /** The reply of `hierarchy.loadout`. */
+  loadout?: unknown;
   /** Task ids of failed items on the board. */
   failedItems?: string[];
   /** Task ids with an escalation that has no answer. */
@@ -119,6 +121,8 @@ export class FakeService {
         return result(p?.summary);
       case 'worktrees.fileDiff':
         return result(p?.fileDiff);
+      case 'hierarchy.loadout':
+        return result(p?.loadout ?? { ok: false, reason: 'no loadout in this fake' });
       case 'config.files':
         return result(p?.config);
       case 'resources.warnings':

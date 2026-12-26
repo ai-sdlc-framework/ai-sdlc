@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1742
 title: 'feat(desktop-app): switch plugins and MCP servers per role in Settings'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -34,14 +34,14 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 Each role's plugins, servers and connectors can be switched off and on in the app, and `cli-hierarchy loadout` shows the same state.
-- [ ] #2 A change made with the command appears in the open screen.
-- [ ] #3 The screen names sessions on the old set; `Restart now` restarts idle ones and never interrupts a busy one.
-- [ ] #4 The `ai-sdlc` plugin cannot be switched off in the app or through the call.
-- [ ] #5 A test proves that no response holds a server command, environment value, header or credential.
-- [ ] #6 Switches work with a keyboard and a screen reader and have text labels, not color alone; the PR has light and dark screenshots.
-- [ ] #7 An older app still works with the new service.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 Each role's plugins, servers and connectors can be switched off and on in the app, and `cli-hierarchy loadout` shows the same state.
+- [x] #2 A change made with the command appears in the open screen.
+- [x] #3 The screen names sessions on the old set; `Restart now` restarts idle ones and never interrupts a busy one.
+- [x] #4 The `ai-sdlc` plugin cannot be switched off in the app or through the call.
+- [x] #5 A test proves that no response holds a server command, environment value, header or credential.
+- [x] #6 Switches work with a keyboard and a screen reader and have text labels, not color alone; the PR has light and dark screenshots.
+- [x] #7 An older app still works with the new service.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
@@ -49,3 +49,7 @@ references:
 - **Dependency on AISDLC-1737.** Order only: both change the contract and the views.
 - **Knowledge store.** `cli-context query "desktop settings view plugins"` returned no entries on 2026-12-25.
 - **Records.** AISDLC-1740 (configuration and command), RFC-0066 (control service and desktop app).
+
+## Final Summary
+
+Settings now has a `Plugins and tool servers` section per project (contract 1.14.0: `hierarchy.loadout`, `hierarchy.setLoadout`, and `loadout: true` on `hierarchy.restart`), built on the functions of `cli-hierarchy loadout`. Screenshots are in `desktop-app/docs/screenshots/loadout/`.

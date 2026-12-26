@@ -630,13 +630,14 @@ export function staleLoadoutSessions(deps: HierarchyDeps, role: HierarchyRole): 
  */
 export async function hierarchyApplyLoadout(
   role: HierarchyRole,
-  opts: { waitSec?: number; callerName?: string },
+  opts: { waitSec?: number; callerName?: string; only?: string },
   deps: HierarchyDeps,
 ): Promise<RestartAllResult> {
   const out: RestartAllResult = { restarted: [], deferred: [], failed: [], skipped: [] };
   const busy = (e: RosterEntry): boolean =>
     isBusy(deps, e) || holdsInflight(deps.boardDir, e.name) !== undefined;
   const stale = staleLoadoutSessions(deps, role).filter((e) => {
+    if (opts.only !== undefined && e.name !== opts.only) return false;
     if (opts.callerName !== e.name) return true;
     out.skipped.push(`${e.name}: it is the calling session; restart it from another session`);
     return false;

@@ -16,6 +16,7 @@ import {
   readBoardItems,
   readHeldPrs,
   readLimits,
+  readLoadout,
   readPaneTail,
   readTaskEscalation,
   readTaskLogTail,
@@ -97,6 +98,7 @@ const readHandlers: Handlers = {
 
   'resources.limits': (_p, ctx) => readLimits(target(ctx), { home: ctx.home, run: ctx.run }),
 
+  'hierarchy.loadout': (_p, ctx) => readLoadout(target(ctx), ctx.run),
   'hierarchy.roster': (p, ctx) => readRoster(target(ctx), p),
   'hierarchy.status': (p, ctx) => readSessionStatus(target(ctx), p, ctx.run),
   'hierarchy.boardCounts': (_p, ctx) => readBoardCounts(target(ctx)),
