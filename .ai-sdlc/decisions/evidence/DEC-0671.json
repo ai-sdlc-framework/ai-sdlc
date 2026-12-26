@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner — Alexander Kline"
+        "quote": "- [ ] Product owner \u2014 Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -33,7 +33,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 192,
-        "quote": "7. **Operator overrides — per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?"
+        "quote": "7. **Operator overrides \u2014 per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?"
       },
       "id": "f3",
       "status": "checked"
@@ -88,7 +88,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 248,
-        "quote": "Exit code `1` signals a **deterministic policy violation** — the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** — the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
+        "quote": "Exit code `1` signals a **deterministic policy violation** \u2014 the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** \u2014 the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
       },
       "id": "f8",
       "status": "checked"
@@ -110,7 +110,7 @@
       "source": {
         "file": "pipeline-cli/src/steps/reviewer-set.ts",
         "line": 43,
-        "quote": "* ## Trust boundary — config is read from `origin/main`, NOT the PR worktree"
+        "quote": "* ## Trust boundary \u2014 config is read from `origin/main`, NOT the PR worktree"
       },
       "id": "f10",
       "status": "checked"
@@ -142,8 +142,8 @@
       "claim": "The verification config is read from the main checkout, not the task worktree.",
       "source": {
         "file": "pipeline-cli/src/next-step/next-step.ts",
-        "line": 250,
-        "quote": "commands: verificationCommandList(loadVerification(state.workDir)),"
+        "line": 261,
+        "quote": "const configured = verificationCommandList(loadVerification(state.workDir));"
       },
       "id": "f13",
       "status": "checked"
@@ -153,7 +153,7 @@
       "claim": "The verify command itself runs in the task worktree, so a fixed script in the PR is the one run.",
       "source": {
         "file": "pipeline-cli/src/next-step/next-step.ts",
-        "line": 251,
+        "line": 266,
         "quote": "cwd: state.worktreePath,"
       },
       "id": "f14",
