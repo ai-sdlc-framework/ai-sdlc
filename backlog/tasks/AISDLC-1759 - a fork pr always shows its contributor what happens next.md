@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1759
 title: 'feat(pipeline-cli): a fork PR always says what happens next and who it waits for'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
