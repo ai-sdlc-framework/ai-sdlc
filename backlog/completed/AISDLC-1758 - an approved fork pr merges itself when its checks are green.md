@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1758
 title: 'feat(pipeline-cli): a fork PR a maintainer approved merges when its checks are green'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -38,15 +38,15 @@ The merge names the approved head (`--match-head-commit`, as today), so a push i
 
 ## Acceptance Criteria
 
-- [ ] #1 A fork PR approved on its current head by an account on `mergeAuthors`, with green required checks, is merged by `--source-kind fork`; `--arm` with this kind is refused.
-- [ ] #2 It is refused, with the reason named, when: there is no approval; the approval is on an older head; the approver is not on the list; no clean-room verdict exists for the head, docs-only PRs included; a later review by a listed account asks for changes; a protected path changed; the author approved their own PR; or GitHub cannot be read.
-- [ ] #3 A push after the evaluation cannot be merged by it (test).
-- [ ] #4 Every other source kind still refuses a fork PR.
-- [ ] #5 The reconciler lands an eligible fork PR without a message from a person, and reports one that waits for approval to the planner once.
-- [ ] #6 After a clean-room verdict arrives, `ai-sdlc/pr-ready` is evaluated again with no manual re-run, also when the gate was still running at that moment.
-- [ ] #7 The merged commit keeps the contributor as its author.
-- [ ] #8 The hook refuses each form of an approving review and of a deployment approval from an agent session, and still allows a comment or a request for changes (test).
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A fork PR approved on its current head by an account on `mergeAuthors`, with green required checks, is merged by `--source-kind fork`; `--arm` with this kind is refused.
+- [x] #2 It is refused, with the reason named, when: there is no approval; the approval is on an older head; the approver is not on the list; no clean-room verdict exists for the head, docs-only PRs included; a later review by a listed account asks for changes; a protected path changed; the author approved their own PR; or GitHub cannot be read.
+- [x] #3 A push after the evaluation cannot be merged by it (test).
+- [x] #4 Every other source kind still refuses a fork PR.
+- [x] #5 The reconciler lands an eligible fork PR without a message from a person, and reports one that waits for approval to the planner once.
+- [x] #6 After a clean-room verdict arrives, `ai-sdlc/pr-ready` is evaluated again with no manual re-run, also when the gate was still running at that moment.
+- [x] #7 The merged commit keeps the contributor as its author.
+- [x] #8 The hook refuses each form of an approving review and of a deployment approval from an agent session, and still allows a comment or a request for changes (test).
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

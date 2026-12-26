@@ -310,6 +310,8 @@ export interface DispatchCliDeps {
   callerRole?: () => HierarchyRole | null;
   /** Runs `gh` and `git` for `reenter` and the `reconcile` pass; default the process's runner. */
   ghRun?: CommandRunner;
+  /** Replaces the fork-PR merge of a reconcile pass (tests; AISDLC-1758). */
+  landFork?: import('../hierarchy/land-forks.js').ForkLander;
   /** Replaces the all-state PR list `rebuild` reads (tests). */
   listAllPrs?: () => import('../dispatch/board-recovery.js').RebuildPr[];
 }
@@ -415,6 +417,7 @@ export async function runDispatchCli(
       const { autoEnqueueFiled, readTaskOnMain } = await import('../hierarchy/filing-enqueue.js');
       const { readBlockedPaths } = await import('../hierarchy/auto-brief.js');
       const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
+      const { createForkLander, landForkPrs } = await import('../hierarchy/land-forks.js');
       const { annotateSnapshot, appendReconcileLog, rowsForOpen } =
         await import('../hierarchy/pr-rows.js');
       const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
@@ -534,7 +537,25 @@ export async function runDispatchCli(
         }
         return report;
       };
+      // AISDLC-1758: the open fork PRs the last `gatherFacts` read.
+      let forks: { number: number; headSha?: string; isDraft?: boolean }[] = [];
+      const landForks = async (): Promise<void> => {
+        const prs = only === undefined ? forks : forks.filter((f) => f.number === only);
+        if (prs.length === 0) return;
+        const done = await landForkPrs({
+          boardDir,
+          prs,
+          land: deps.landFork ?? createForkLander({ repoRoot: cwd }),
+          notifyPlanner,
+        });
+        for (const f of done) {
+          process.stderr.write(
+            `[reconcile] fork PR #${f.pr} ${f.merged ? 'merged' : 'not merged'}: ${f.reason}\n`,
+          );
+        }
+      };
       const pass = (): ReconcilePr[] | undefined => {
+        forks = [];
         let facts: ReconcilePr[] | undefined;
         if (flags['facts']) {
           try {
@@ -544,7 +565,8 @@ export async function runDispatchCli(
             facts = undefined;
           }
         } else {
-          facts = gatherFacts(createSnapshotRunner(systemRun(), { boardDir }), cwd, boardDir);
+          const run = createSnapshotRunner(systemRun(), { boardDir });
+          facts = gatherFacts(run, cwd, boardDir, forks);
         }
         return facts && only !== undefined ? facts.filter((f) => f.prNumber === only) : facts;
       };
@@ -576,7 +598,7 @@ export async function runDispatchCli(
           wakeFile: path.join(boardDir, '.reconcile-wake'),
           timerOpenMs: timers.timerOpenMs,
           timerIdleMs: timers.timerIdleMs,
-          reconcile: () => {
+          reconcile: async () => {
             // AISDLC-1189: skip the pass while the dispatch tick's own pass holds the lock.
             if (!acquireReconcileLock(boardDir, clockNow())) {
               return listLanding(boardDir).filter((r) => !r.landed).length;
@@ -587,6 +609,7 @@ export async function runDispatchCli(
                 // AISDLC-1644: no report here; stdout is reconcile.log and the report is ~60 KB.
                 runReconcile(facts);
                 logRows(facts);
+                await landForks();
               }
             } finally {
               releaseReconcileLock(boardDir);
@@ -603,6 +626,7 @@ export async function runDispatchCli(
       }
       out(runReconcile(facts));
       logRows(facts);
+      await landForks();
       return 0;
     }
 

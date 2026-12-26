@@ -27,6 +27,8 @@
  * the policy file couldn't be parsed.
  *
  * 4. **Own-branch lease push** (AISDLC-1005, lib/lease-push-guard.js).
+ * 5. **Forged approval** (AISDLC-1758, lib/approval-fence.js): no approving PR review and no
+ *    deployment approval from an agent session, by Bash or by an MCP review tool.
  *
  * AISDLC-731: for an UNTRUSTED run `.git/hooks/**` and `.git/config` are refused for
  * Write/Edit (UNTRUSTED_PROTECTED); trusted runs are unaffected. The hook itself is run
@@ -72,6 +74,7 @@ const {
 const { cliCommand } = require('./lib/cli-command');
 const { evaluateLeasePush, hasForcePushOption } = require('./lib/lease-push-guard');
 const { evaluateTmuxCommand } = require('./lib/tmux-server-guard');
+const { evaluateApprovalCommand, evaluateApprovalTool } = require('./lib/approval-fence');
 const { readFixPrHead } = require('./lib/fix-pr-head');
 const { evaluateVerdictFence } = require('./lib/verdict-ref-fence');
 const { evaluateResumedRoundPush } = require('./lib/resumed-round-fence');
@@ -503,6 +506,13 @@ if (toolName === 'Bash' || (!toolName && toolInput.command)) {
   enforceBash(toolInput.command);
 } else if (toolName === 'Write' || toolName === 'Edit' || toolName === 'MultiEdit') {
   enforceWriteEdit(toolInput.file_path);
+} else {
+  const approval = evaluateApprovalTool(toolName, toolInput);
+  if (approval.decision === 'deny') {
+    deny(
+      `${approval.reason} Next step: submit a comment or a request for changes instead, and continue without the approval.`,
+    );
+  }
 }
 
 process.exit(0);
@@ -518,6 +528,24 @@ function enforceBash(command) {
   const tmux = evaluateTmuxCommand(trimmed, process.env);
   if (tmux.decision === 'deny')
     deny(`${tmux.reason} Next step: rerun it with -L <name> or -S <path>.`);
+
+  // AISDLC-1758: every role: agents never approve a PR review or a pending deployment.
+  const approval = evaluateApprovalCommand(trimmed, {
+    readFile: (file) => {
+      try {
+        const path = resolve(toolCwd || process.cwd(), file);
+        // A pipe or device (a link to stdin included) is not what the command will read.
+        return statSync(path).isFile() ? readFileSync(path, 'utf-8') : null;
+      } catch {
+        return null;
+      }
+    },
+  });
+  if (approval.decision === 'deny') {
+    deny(
+      `${approval.reason} Next step: submit a comment or a request for changes instead, and continue without the approval.`,
+    );
+  }
 
   // RFC-0061 OQ-8: agents never write the review verdict or post a gate status.
   const fence = evaluateVerdictFence(trimmed);

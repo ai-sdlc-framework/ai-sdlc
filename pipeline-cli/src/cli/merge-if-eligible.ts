@@ -20,6 +20,7 @@ import {
   type RunMergeIfEligibleResult,
   type SourceKind,
 } from '../governance/merge-if-eligible.js';
+import { runForkMerge } from '../governance/fork-merge.js';
 import { isRebaseOnlyPush, type RebaseOnlyResult } from '../governance/rebase-rearm.js';
 import { NEXT_STEP_PREFIX, runReleaseMerge } from '../governance/release-merge.js';
 
@@ -120,13 +121,14 @@ export function buildMergeIfEligibleCli(opts: BuildCliOptions = {}): Argv {
   return yargs(hideBin(process.argv))
     .scriptName('merge-if-eligible')
     .usage(
-      'Usage: $0 <pr> --source-kind <backlog|gh-issue|release|decisions-sync|docs|deps|envelope> [options]\n\n' +
+      'Usage: $0 <pr> --source-kind <backlog|gh-issue|release|decisions-sync|docs|deps|envelope|fork> [options]\n\n' +
         '  merge-if-eligible 176 --source-kind backlog          # merge iff green+CLEAN+trusted\n' +
         '                                                       # (governance-path changes are audited, not refused: DEC-0072)\n' +
         '  merge-if-eligible 176 --source-kind backlog --dry-run  # evaluate only, never merge\n' +
         '  merge-if-eligible 176 --source-kind backlog --arm    # arm auto-merge iff trusted (same policy gate)\n' +
         '  merge-if-eligible 176 --source-kind gh-issue         # always refused (untrusted)\n' +
-        '  merge-if-eligible 1105 --source-kind release --arm   # arm the release-please PR (verified from GitHub)',
+        '  merge-if-eligible 1105 --source-kind release --arm   # arm the release-please PR (verified from GitHub)\n' +
+        '  merge-if-eligible 3996 --source-kind fork            # merge a fork PR a maintainer approved (never --arm)',
     )
     .command(
       '$0 <pr>',
@@ -148,12 +150,13 @@ export function buildMergeIfEligibleCli(opts: BuildCliOptions = {}): Argv {
               'docs',
               'deps',
               'envelope',
+              'fork',
             ] as const,
             demandOption: true,
             describe:
               'Work-item provenance for the OQ-2 trust boundary. Only "backlog" (internal, ' +
               'dispatched by our own orchestrator) "decisions-sync" (the ai-sdlc/decisions-sync PR, confined to .ai-sdlc/_decisions/events/**) and "release" (the release-please PR, verified from ' +
-              'GitHub, caller role restricted by governance) are mergeable by an agent; "docs" is an ai-sdlc/file-* filing PR confined to the docs-only path list; "deps" is a dependabot/* PR opened and committed by dependabot (a follow-up lockfile commit by an allow-listed author is accepted, DEC-0475); "envelope" is an ai-sdlc/mcp-envelope-<semver> PR changing only that version\'s mcp-server DSSE envelope (DEC-0475).',
+              'GitHub, caller role restricted by governance) are mergeable by an agent; "docs" is an ai-sdlc/file-* filing PR confined to the docs-only path list; "deps" is a dependabot/* PR opened and committed by dependabot (a follow-up lockfile commit by an allow-listed author is accepted, DEC-0475); "envelope" is an ai-sdlc/mcp-envelope-<semver> PR changing only that version\'s mcp-server DSSE envelope (DEC-0475); "fork" is a fork PR whose current head an account on mergeAuthors approved, with a green ai-sdlc/pr-ready, a clean-room verdict and no protected path (merged directly, never armed).',
           })
           .option('cwd', {
             type: 'string',
@@ -233,8 +236,8 @@ export function buildMergeIfEligibleCli(opts: BuildCliOptions = {}): Argv {
         const result =
           rebaseRefusal !== null
             ? refusalResult(prNumber, rebaseRefusal, dryRun)
-            : sourceKind === 'release' && trusted.root !== null && repoSlug !== null
-              ? await runReleaseMerge({
+            : sourceKind === 'fork' && trusted.root !== null && repoSlug !== null
+              ? await runForkMerge({
                   prNumber,
                   repoSlug,
                   runner,
@@ -243,21 +246,33 @@ export function buildMergeIfEligibleCli(opts: BuildCliOptions = {}): Argv {
                   dryRun,
                   mode,
                   policyYaml: override?.policyYaml,
-                })
-              : await runMergeIfEligible({
-                  prNumber,
-                  sourceKind,
-                  repoSlug: repoSlug ?? '',
-                  repoRoot: trusted.root,
-                  rootRefusal: trusted.reason,
-                  runner,
-                  cwd,
-                  mergeMethod,
-                  dryRun,
-                  mode,
-                  policyYaml: override?.policyYaml,
                   auditWriter: defaultBacklogAuditWriter(),
-                });
+                })
+              : sourceKind === 'release' && trusted.root !== null && repoSlug !== null
+                ? await runReleaseMerge({
+                    prNumber,
+                    repoSlug,
+                    runner,
+                    cwd,
+                    mergeMethod,
+                    dryRun,
+                    mode,
+                    policyYaml: override?.policyYaml,
+                  })
+                : await runMergeIfEligible({
+                    prNumber,
+                    sourceKind,
+                    repoSlug: repoSlug ?? '',
+                    repoRoot: trusted.root,
+                    rootRefusal: trusted.reason,
+                    runner,
+                    cwd,
+                    mergeMethod,
+                    dryRun,
+                    mode,
+                    policyYaml: override?.policyYaml,
+                    auditWriter: defaultBacklogAuditWriter(),
+                  });
 
         if (sourceKind === 'release' && !result.eligibility.eligible) {
           const reason = result.eligibility.reason;
