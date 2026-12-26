@@ -99,6 +99,9 @@ function applyEvent(
         ...(opened.recommendationReason !== undefined
           ? { recommendationReason: opened.recommendationReason }
           : {}),
+        ...(opened.counterArgument !== undefined
+          ? { counterArgument: opened.counterArgument }
+          : {}),
         ...(opened.awaitingResearch ? { awaitingResearch: true } : {}),
         ...(opened.contextRef !== undefined ? { contextRef: opened.contextRef } : {}),
         ...(opened.governanceChange !== undefined
@@ -206,10 +209,24 @@ function applyEvent(
       delete spec.awaitingResearch;
       delete spec.recommendationReason;
     }
+    // AISDLC-1767 — the counter-argument stays with the recommendation it came with. When the
+    // opening recommendation stands, only one for that same option is taken.
+    delete spec.counterArgument;
+    const status = { ...current.status, recommendationReason: res.reason };
+    if (res.counterArgument) status.counterArgument = res.counterArgument;
+    else delete status.counterArgument;
+    const sameAsStanding =
+      !applies &&
+      current.status.lifecycle === 'open' &&
+      res.counterArgument !== undefined &&
+      res.recommendedOptionId === current.spec.recommendedOptionId;
     return {
       ...current,
       metadata: { ...current.metadata, updated: event.ts },
-      ...(applies ? { spec, status: { ...current.status, recommendationReason: res.reason } } : {}),
+      ...(applies ? { spec, status } : {}),
+      ...(sameAsStanding
+        ? { status: { ...current.status, counterArgument: res.counterArgument } }
+        : {}),
       decisionLog: [...current.decisionLog, event],
     };
   }

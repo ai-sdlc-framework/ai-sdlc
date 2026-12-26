@@ -336,6 +336,8 @@ describe('evidence attach (AISDLC-1661)', () => {
         'a',
         '--reason',
         'r',
+        '--counter-argument',
+        'c',
       ),
     ).rejects.toThrow(/exit\(1\)/);
     expect(err.join('')).toMatch(/f1: quote not found/);
@@ -401,7 +403,7 @@ describe('evidence attach (AISDLC-1661)', () => {
     );
   };
   const RESEARCHED = ['--option', 'x:Do X', '--option', 'y:Do Y'];
-  const WHY = ['--recommend', 'y', '--reason', 'Y is cheaper'];
+  const WHY = ['--recommend', 'y', '--reason', 'Y is cheaper', '--counter-argument', 'X is known'];
 
   it('AISDLC-1765 — --option replaces the options and keeps the earlier ones in the log', async () => {
     await run(...ADD, '--recommended', 'a');
@@ -431,7 +433,7 @@ describe('evidence attach (AISDLC-1661)', () => {
     [
       'the stand-in options',
       ['opt-answer', 'opt-defer'],
-      ['--recommend', 'opt-defer', '--reason', 'r'],
+      ['--recommend', 'opt-defer', '--reason', 'r', '--counter-argument', 'c'],
     ],
   ])('AISDLC-1765 — refuses an attach without --option for %s', async (_n, ids, extra) => {
     seed('rfc-open-question', ids);
@@ -483,11 +485,11 @@ describe('evidence attach (AISDLC-1661)', () => {
   it('--recommend sets the projected option and reason; a later attach replaces it', async () => {
     seed('ad-hoc', ['a', 'b']);
     const ledger = writeLedger('A = 1');
-    await attach(ledger, '--recommend', 'b', '--reason', 'B is cheaper');
+    await attach(ledger, '--recommend', 'b', '--reason', 'B is cheaper', '--counter-argument', 'c');
     expect(project().spec.recommendedOptionId).toBe('b');
     expect(project().status.recommendationReason).toBe('B is cheaper');
     await new Promise((r) => setTimeout(r, 5));
-    await attach(ledger, '--recommend', 'a', '--reason', 'A after all');
+    await attach(ledger, '--recommend', 'a', '--reason', 'A after all', '--counter-argument', 'c');
     expect(project().spec.recommendedOptionId).toBe('a');
     expect(project().status.recommendationReason).toBe('A after all');
     expect(project().status.lifecycle).toBe('open');
@@ -498,10 +500,112 @@ describe('evidence attach (AISDLC-1661)', () => {
 
   it('keeps the recommendation of the opening event', async () => {
     await run(...ADD, '--recommended', 'a');
-    await attach(writeLedger('A = 1'), '--recommend', 'b', '--reason', 'r');
+    await attach(
+      writeLedger('A = 1'),
+      '--recommend',
+      'b',
+      '--reason',
+      'r',
+      '--counter-argument',
+      'c',
+    );
     expect(project().spec.recommendedOptionId).toBe('a');
     expect(project().status.recommendationReason).toBeUndefined();
     expect(out.join('')).toMatch(/opening recommendation \(a\) stands/);
+  });
+
+  const PICK = ['--recommend', 'b', '--reason', 'B is cheaper'];
+
+  it('AISDLC-1767 — attach needs a counter-argument with --recommend, and only with it', async () => {
+    seed('ad-hoc', ['a', 'b']);
+    const ledger = writeLedger('A = 1');
+    const refused = async (re: RegExp, ...extra: string[]): Promise<void> => {
+      await expect(attach(ledger, ...extra)).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(re);
+    };
+    await refused(/--recommend needs --counter-argument/, ...PICK);
+    await refused(/--recommend needs --counter-argument/, ...PICK, '--counter-argument', '  ');
+    await refused(/--counter-argument needs --recommend/, '--counter-argument', 'c');
+    expect(existsSync(stored())).toBe(false);
+    expect(project().decisionLog).toHaveLength(1);
+  });
+
+  it('AISDLC-1767 — the counter-argument is stored, projected and printed by show', async () => {
+    seed('ad-hoc', ['a', 'b']);
+    await attach(writeLedger('A = 1'), ...PICK, '--counter-argument', ' A is known ');
+    expect(project().decisionLog[1]).toMatchObject({ counterArgument: 'A is known' });
+    expect(project().status.counterArgument).toBe('A is known');
+    out.length = 0;
+    await run('show', 'DEC-0001');
+    expect(out.join('')).toMatch(/## Counter-arguments\n\n- A is known/);
+  });
+
+  it('AISDLC-1767 — one for another option is not shown against the opening recommendation', async () => {
+    await run(...ADD, '--recommended', 'a', '--counter-argument', 'a is slow');
+    const ledger = writeLedger('A = 1');
+    await attach(ledger, ...PICK, '--counter-argument', 'b is new');
+    expect(project().spec.counterArgument).toBe('a is slow');
+    expect(project().status.counterArgument).toBeUndefined();
+    out.length = 0;
+    await run('show', 'DEC-0001');
+    expect(out.join('')).toContain('- a is slow');
+    expect(out.join('')).not.toContain('b is new');
+    // One for the standing option is taken; the opening reason stays.
+    await new Promise((r) => setTimeout(r, 5));
+    await attach(ledger, '--recommend', 'a', '--reason', 'r', '--counter-argument', 'a is dear');
+    expect(project().status.counterArgument).toBe('a is dear');
+    expect(project().status.recommendationReason).toBeUndefined();
+  });
+
+  it('AISDLC-1767 — replacing the options drops the opening counter-argument', async () => {
+    await run(...ADD, '--recommended', 'a', '--counter-argument', 'a is slow');
+    await attach(writeLedger('A = 1'), ...RESEARCHED, ...WHY);
+    expect(project().spec.counterArgument).toBeUndefined();
+    expect(project().status.counterArgument).toBe('X is known');
+  });
+
+  it.each(['add', 'escalate'])(
+    'AISDLC-1767 — %s stores the counter-argument when given, and works without it',
+    async (cmd) => {
+      const base =
+        cmd === 'add'
+          ? ADD
+          : ['escalate', '--task-id', 'AISDLC-1', '--source-worktree', tmp, '--summary', 's2'];
+      const args = cmd === 'add' ? base : [...base, '--option', 'a:A'];
+      await run(...args, '--recommended', 'a', '--counter-argument', 'it is slow');
+      expect(project().spec.counterArgument).toBe('it is slow');
+      expect(project().decisionLog[0]).toMatchObject({ counterArgument: 'it is slow' });
+      const distinct = cmd === 'add' ? ['--allow-duplicate'] : [];
+      await run(...args, '--recommended', 'a', ...distinct);
+      const second = projectDecision('DEC-0002', { workDir: tmp })!;
+      expect(second.spec.recommendedOptionId).toBe('a');
+      expect(second.spec).not.toHaveProperty('counterArgument');
+    },
+  );
+
+  it('AISDLC-1767 — old events without the field project as before', () => {
+    seed('ad-hoc', ['a', 'b']);
+    appendDecisionEvent(
+      {
+        eventVersion: 'v1',
+        type: 'research-recommendation',
+        ts: new Date(Date.now() + 1000).toISOString(),
+        decisionId: 'DEC-0001',
+        recommendedOptionId: 'b',
+        reason: 'old reason',
+      },
+      { workDir: tmp },
+    );
+    const d = project();
+    expect(d.spec).toEqual({
+      summary: 'Pick a store',
+      options: [
+        { id: 'a', description: 'a' },
+        { id: 'b', description: 'b' },
+      ],
+      recommendedOptionId: 'b',
+    });
+    expect(d.status).toEqual({ lifecycle: 'open', recommendationReason: 'old reason' });
   });
 
   it('refuses a bad option id, a missing --reason, a lone --reason and --file without --pr', async () => {
@@ -511,7 +615,15 @@ describe('evidence attach (AISDLC-1661)', () => {
       await expect(attach(ledger, ...extra)).rejects.toThrow(/exit/);
       expect(err.join('')).toMatch(re);
     };
-    await refused(/valid options: a, b/, '--recommend', 'z', '--reason', 'r');
+    await refused(
+      /valid options: a, b/,
+      '--recommend',
+      'z',
+      '--reason',
+      'r',
+      '--counter-argument',
+      'c',
+    );
     await refused(/--recommend needs --reason/, '--recommend', 'a');
     await refused(/--reason needs --recommend/, '--reason', 'r');
     await refused(/needs --pr/, '--file');
@@ -818,6 +930,8 @@ describe('the structure block (AISDLC-1744)', () => {
         'y',
         '--reason',
         'Y is cheaper',
+        '--counter-argument',
+        'X is known',
       );
     // A block that still describes the replaced options is refused.
     await expect(attach(block())).rejects.toThrow(/exit/);

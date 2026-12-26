@@ -755,6 +755,14 @@ async function gatherAddInputsInteractive(): Promise<AddInputs> {
   }
 }
 
+const COUNTER_ARGUMENT_DESCRIBE =
+  'AISDLC-1767 — the case against the --recommended option, shown next to the reason.';
+
+/** A flag value trimmed; undefined when the flag is absent or blank. */
+function optionalText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
 /** Parse repeated `--option id:description` values; throws on the first bad one. */
 function parseOptionSpecs(specs: string[]): DecisionOption[] {
   return specs.map((raw) => {
@@ -1168,7 +1176,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           if (isNotResearched(decision, workDir)) {
             emitText(
               awaitsRealOptions(decision)
-                ? 'AWAITING RESEARCH: no options yet; attach with `evidence attach ... --option id:description --recommend id --reason text`.'
+                ? 'AWAITING RESEARCH: no options yet; attach with `evidence attach ... --option id:description --recommend id --reason text --counter-argument text`.'
                 : 'NOT RESEARCHED: no evidence ledger; attach one with `evidence attach`.',
             );
           }
@@ -1318,6 +1326,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             type: 'string',
             describe: 'Required. AISDLC-1765 — why the --recommended option is recommended.',
           })
+          .option('counter-argument', { type: 'string', describe: COUNTER_ARGUMENT_DESCRIBE })
           .option('governance-change', {
             type: 'string',
             choices: ['weakening', 'tightening'] as const,
@@ -1522,6 +1531,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             : {}),
           recommendedOptionId: inputs.recommendedOptionId,
           recommendationReason: inputs.recommendationReason,
+          counterArgument: optionalText(argv['counter-argument']),
           ...(inputs.contextRef !== undefined ? { contextRef: inputs.contextRef } : {}),
           ...(inputs.standingRule !== undefined ? { standingRule: inputs.standingRule } : {}),
           ...(inputs.governanceChange !== undefined
@@ -1699,6 +1709,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
             type: 'string',
             describe: 'Required. AISDLC-1765 — why the --recommended option is recommended.',
           })
+          .option('counter-argument', { type: 'string', describe: COUNTER_ARGUMENT_DESCRIBE })
           .option('body', {
             type: 'string',
             describe: 'Full context or problem statement. Markdown ok.',
@@ -1869,6 +1880,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           reversible: true, // escalations are always reversible (operator picks an option)
           options: options!,
           ...recommendation!,
+          counterArgument: optionalText(argv['counter-argument']),
           contextRef,
           by: `dispatched-session:${taskId}`,
         });
@@ -4129,6 +4141,10 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 .option('reason', {
                   type: 'string',
                   describe: 'Why the --recommend option is recommended.',
+                })
+                .option('counter-argument', {
+                  type: 'string',
+                  describe: 'The case against the --recommend option. Required with --recommend.',
                 }),
             async (argv) => {
               const id = String(argv.id);
@@ -4142,6 +4158,13 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               if (recommend !== undefined && reason === '') fail('--recommend needs --reason');
               if (recommend === undefined && argv.reason !== undefined) {
                 fail('--reason needs --recommend');
+              }
+              const counterArgument = optionalText(argv.counterArgument);
+              if (recommend !== undefined && !counterArgument) {
+                fail('--recommend needs --counter-argument: say what speaks against that option');
+              }
+              if (recommend === undefined && argv.counterArgument !== undefined) {
+                fail('--counter-argument needs --recommend');
               }
               let replacement: DecisionOption[] | undefined;
               const specs = (argv.option as string[] | undefined) ?? [];
@@ -4166,7 +4189,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               }
               if (decision !== null && awaitsRealOptions(decision) && replacement === undefined) {
                 fail(
-                  `${id} has no real options yet; attach with --option id:description (repeated), --recommend and --reason`,
+                  `${id} has no real options yet; attach with --option id:description (repeated), --recommend, --reason and --counter-argument`,
                 );
               }
               // A timebox fallback or weakening tag names option ids; new options would change
@@ -4258,6 +4281,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                         decisionId: id,
                         recommendedOptionId: recommend,
                         reason,
+                        counterArgument,
                         ...(replacement !== undefined ? { options: replacement } : {}),
                       },
                     ];

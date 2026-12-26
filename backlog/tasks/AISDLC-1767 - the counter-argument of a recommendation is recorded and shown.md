@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1767
 title: 'feat(pipeline-cli): the counter-argument of a recommendation is recorded and shown on the Decisions screen'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:

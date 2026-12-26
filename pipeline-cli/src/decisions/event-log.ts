@@ -617,6 +617,8 @@ export interface OpenDecisionCommon {
   escalation?: DecisionEscalation;
   /** AISDLC-873 — one-line standing rule rendered into dispatch and executor prompts. */
   standingRule?: string;
+  /** AISDLC-1767 — the case against the recommended option; kept only with a recommendation. */
+  counterArgument?: string;
   /** AISDLC-1491 — origin of a `historical-import` record. */
   importedFrom?: DecisionOpenedEvent['importedFrom'];
   by?: string;
@@ -675,6 +677,9 @@ export function makeDecisionOpenedEvent(input: OpenDecisionInput): DecisionOpene
   }
   if (input.recommendationReason !== undefined) {
     event.recommendationReason = input.recommendationReason.trim();
+  }
+  if (input.recommendedOptionId !== undefined && input.counterArgument?.trim()) {
+    event.counterArgument = input.counterArgument.trim();
   }
   if (input.awaitingResearch) event.awaitingResearch = true;
   if (input.contextRef !== undefined) event.contextRef = input.contextRef;

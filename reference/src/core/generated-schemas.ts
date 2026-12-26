@@ -2601,6 +2601,10 @@ export const decisionV1Schema = {
           type: 'string',
           description: 'AISDLC-1765 — why the opening recommendation was made.',
         },
+        counterArgument: {
+          type: 'string',
+          description: 'AISDLC-1767 — the case against the opening recommendation.',
+        },
         awaitingResearch: {
           type: 'boolean',
           description: 'AISDLC-1765 — the record has no options until research attaches them.',
@@ -2670,6 +2674,11 @@ export const decisionV1Schema = {
           type: 'string',
           description:
             'AISDLC-1661 — why spec.recommendedOptionId is recommended, when research attached it.',
+        },
+        counterArgument: {
+          type: 'string',
+          description:
+            'AISDLC-1767 — the case against spec.recommendedOptionId, when research attached it.',
         },
         lifecycle: {
           type: 'string',

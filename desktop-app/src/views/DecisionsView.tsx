@@ -137,8 +137,14 @@ export function sourceParts(source: unknown): { where: string; quote: string | n
   return { where: pairs || 'none', quote };
 }
 
-/** The Stage C counter-arguments of a decision record, as plain strings. */
-export function counterArguments(decision: { status?: unknown }): string[] {
+/**
+ * The case against the recommendation, as plain strings: the recorded counter-argument
+ * (AISDLC-1767), else the Stage C list.
+ */
+export function counterArguments(decision: { status?: unknown; spec?: unknown }): string[] {
+  const recorded =
+    str(rec(decision.status).counterArgument) ?? str(rec(decision.spec).counterArgument);
+  if (recorded) return [recorded];
   const list = rec(rec(rec(decision.status).evaluation).stageC).counterArguments;
   return Array.isArray(list)
     ? list.filter((c): c is string => typeof c === 'string' && c !== '')

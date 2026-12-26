@@ -211,6 +211,8 @@ export interface DecisionSpec {
   recommendedOptionId?: string;
   /** AISDLC-1765 — why the opening recommendation was made. Absent on older records. */
   recommendationReason?: string;
+  /** AISDLC-1767 — the case against the opening recommendation. */
+  counterArgument?: string;
   /** AISDLC-1765 — the record has no options until research attaches them. */
   awaitingResearch?: boolean;
   /** AISDLC-703 — governance-change tag (DEC-0053); see governance-fallback.ts. */
@@ -251,6 +253,8 @@ export interface DecisionStatus {
   lifecycle: DecisionLifecycle;
   /** AISDLC-1661 — why `spec.recommendedOptionId` is recommended, when research set it. */
   recommendationReason?: string;
+  /** AISDLC-1767 — the case against `spec.recommendedOptionId`, when research attached it. */
+  counterArgument?: string;
   answeredOptionId?: string | null;
   answeredBy?: string | null;
   /** AISDLC-1612: who wrote the answer (the scribe) when known; `answeredBy` is the principal. */
@@ -359,6 +363,8 @@ export interface DecisionOpenedEvent extends DecisionEventEnvelope {
   recommendedOptionId?: string;
   /** AISDLC-1765 — why the recommended option is recommended (see DecisionSpec). */
   recommendationReason?: string;
+  /** AISDLC-1767 — the case against the recommended option (see DecisionSpec). */
+  counterArgument?: string;
   /** AISDLC-1765 — no options until research (see DecisionSpec). */
   awaitingResearch?: boolean;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
@@ -957,6 +963,8 @@ export interface ResearchRecommendationEvent extends DecisionEventEnvelope {
   type: 'research-recommendation';
   recommendedOptionId: string;
   reason: string;
+  /** AISDLC-1767 — the case against this recommendation. Absent on older events. */
+  counterArgument?: string;
   /** AISDLC-1765 — the researched options; they replace the options of the decision. */
   options?: DecisionOption[];
 }
@@ -1079,6 +1087,9 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.reason !== 'string' || r.reason.trim().length === 0) {
       return 'research-recommendation: reason is required';
+    }
+    if (r.counterArgument !== undefined && typeof r.counterArgument !== 'string') {
+      return 'research-recommendation: counterArgument must be a string';
     }
     if (r.options !== undefined) {
       const problem = optionsProblem(r.options);
@@ -1240,4 +1251,9 @@ export function formatDecisionId(counter: number): string {
     throw new Error(`[decisions] invalid id counter: ${counter}`);
   }
   return `DEC-${counter.toString().padStart(4, '0')}`;
+}
+
+/** AISDLC-1767 — the counter-argument of the recommendation the decision shows, if recorded. */
+export function recordedCounterArgument(decision: Decision): string | undefined {
+  return decision.status.counterArgument || decision.spec.counterArgument || undefined;
 }
