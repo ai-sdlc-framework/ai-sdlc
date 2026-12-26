@@ -196,6 +196,52 @@ const evidenceClaim = z.object({
   restsOn: z.array(z.string()).max(MAX_RESTS_ON).optional(),
 });
 
+/** The longest text of a `structure` block an evidence read carries (contract 1.15.0). */
+export const MAX_STRUCTURE_TEXT = 1000;
+/** The most links, options, or effects per option a `structure` block carries. */
+export const MAX_STRUCTURE_ITEMS = 50;
+
+const structureText = z.string().max(MAX_STRUCTURE_TEXT).optional();
+const quotedText = z.object({ text: structureText, quote: structureText });
+const basis = z.enum(['quoted', 'inferred']);
+
+/** The links, option effects and undo cost the research recorded for one decision. */
+const decisionStructure = z.object({
+  situation: structureText,
+  links: z
+    .array(
+      z.object({
+        to: z.string(),
+        type: z.enum(['settles', 'shapes', 'relates', 'rests-on']),
+        basis,
+        quote: structureText,
+        note: structureText,
+      }),
+    )
+    .max(MAX_STRUCTURE_ITEMS),
+  options: z
+    .array(
+      z.object({
+        id: z.string().max(MAX_STRUCTURE_TEXT),
+        builds: quotedText.optional(),
+        undo: quotedText
+          .extend({ level: z.enum(['easy', 'hard', 'person']).optional() })
+          .optional(),
+        effects: z
+          .array(
+            quotedText.extend({
+              kind: z.enum(['moot', 'changes', 'opens']),
+              target: z.string().optional(),
+              basis,
+            }),
+          )
+          .max(MAX_STRUCTURE_ITEMS)
+          .optional(),
+      }),
+    )
+    .max(MAX_STRUCTURE_ITEMS),
+});
+
 const worktreeEntry = z.object({
   path: z.string(),
   branch: z.string().nullable(),
@@ -577,6 +623,8 @@ export const calls = {
         failures: z.array(z.object({ entry: z.string(), reason: z.string() })),
         /** The draft the research covered, or null when none is stored. */
         draft: z.string().max(MAX_DRAFT_TEXT).nullable(),
+        /** Absent when the ledger records no links or option effects (contract 1.15.0). */
+        structure: decisionStructure.optional(),
       }),
       z.object({
         status: z.literal('no-ledger'),

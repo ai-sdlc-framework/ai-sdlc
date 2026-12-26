@@ -131,6 +131,7 @@ import {
   resolveEventsDir,
 } from '../decisions/event-log.js';
 import {
+  boundStructure,
   checkEvidenceLedger,
   draftSha256,
   formatEvidenceRefusal,
@@ -139,6 +140,7 @@ import {
   recordIdFromLedgerPath,
   recordOptionsOf,
 } from '../decisions/evidence-ledger.js';
+import type { StructureView } from '../decisions/structure-view.js';
 import { DEFAULT_BOARD_DIR } from '../dispatch/board-dir.js';
 import type { ResearchWrite } from '../decisions/research-request.js';
 import type { ProposalWrite } from '../decisions/proposal-request.js';
@@ -322,8 +324,8 @@ export type DecisionEvidenceResult =
       failures: { entry: string; reason: string }[];
       /** The stored draft the research covered, or null when none is stored (AISDLC-1664). */
       draft: string | null;
-      /** The `structure` block as stored, when the ledger has one (AISDLC-1744). */
-      structure?: unknown;
+      /** The `structure` block, cut to the read's limits, when the ledger has one (AISDLC-1745). */
+      structure?: StructureView;
     }
   | { status: 'no-ledger'; decisionId: string; draft: null }
   | { status: 'malformed'; decisionId: string; message: string; draft: null };
@@ -366,6 +368,7 @@ export function showDecisionEvidence(opts: {
   }
   const ledger = parsed as Record<string, unknown>;
   const checked = checkLedgerText(text, { repoRoot: opts.projectRoot, recordId: decisionId });
+  const structure = boundStructure(ledger.structure);
   const failureOf = new Map<string, string>();
   for (const f of checked.failures) if (!failureOf.has(f.entry)) failureOf.set(f.entry, f.reason);
   const entries = Array.isArray(ledger.entries) ? ledger.entries : [];
@@ -404,7 +407,7 @@ export function showDecisionEvidence(opts: {
       typeof ledger.draft === 'string' && draftSha256(ledger.draft) === ledger.draftSha256
         ? ledger.draft.slice(0, MAX_DRAFT_TEXT)
         : null,
-    ...(ledger.structure !== undefined ? { structure: ledger.structure } : {}),
+    ...(structure ? { structure } : {}),
   };
 }
 

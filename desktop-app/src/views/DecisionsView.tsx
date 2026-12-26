@@ -20,6 +20,15 @@ import { NOTICE_TEXT, type PlannerNotice } from './planner-notice.js';
 import { SafeText } from './SafeText.js';
 import { Markdown } from './Markdown.js';
 import { rubricSections } from './rubric-draft.js';
+import {
+  affectedBy,
+  DecisionLinksContext,
+  Links,
+  NO_STRUCTURE,
+  Situation,
+  structureOf,
+  type Trial,
+} from './DecisionStructure.js';
 import styles from './DecisionsView.module.css';
 import {
   LoadedBody,
@@ -482,7 +491,14 @@ function DecisionDetail({
   project,
   id,
   version,
-}: ViewProps & { id: string; version: number }) {
+  tried,
+  onTry,
+}: ViewProps & {
+  id: string;
+  version: number;
+  tried: string | null;
+  onTry: (trial: Trial | null) => void;
+}) {
   // Bumped after a request of this screen, so its state shows before the watcher reports it.
   const [requests, setRequests] = useState(0);
   const [notice, setNotice] = useState<PlannerNotice | null>(null);
@@ -508,6 +524,7 @@ function DecisionDetail({
         const reason = recommendationReason(shown.decision, shown.recommendedOptionId);
         const source = sourceOf(shown.decision);
         const needed = status.lifecycle === 'open' && needsResearch(shown.decision);
+        const structure = structureOf(ev);
         return (
           <div>
             <div className={styles.head}>
@@ -523,6 +540,8 @@ function DecisionDetail({
               {source && <span data-testid={`source-${id}`}>From {source}</span>}
             </p>
             {str(spec.body) && <SafeText text={str(spec.body)!} label={`Body of ${id}`} wide />}
+            {structure && <Situation id={id} text={structure.situation} />}
+            {ev.kind === 'ready' && !structure && <p className={styles.hint}>{NO_STRUCTURE}</p>}
             <About id={id} ev={ev} open={status.lifecycle === 'open'} />
             <h3>Research</h3>
             <ResearchPanel
@@ -567,11 +586,18 @@ function DecisionDetail({
                 onProposalChanged={() => setRequests((n) => n + 1)}
                 answered={
                   status.lifecycle !== 'open' && str(status.answeredOptionId)
-                    ? { optionId: str(status.answeredOptionId)!, at: str(status.answeredAt) }
+                    ? {
+                        optionId: str(status.answeredOptionId)!,
+                        at: str(status.answeredAt),
+                        by: str(status.answeredBy),
+                      }
                     : null
                 }
+                tried={tried}
+                onTry={onTry}
               />
             )}
+            {structure && <Links id={id} links={structure.links} />}
           </div>
         );
       }}
@@ -668,6 +694,7 @@ type Selection = ViewProps & {
   selected: string | null;
   onOpen: (id: string) => void;
   version: number;
+  marks: (id: string) => string[];
 };
 
 /** The research state of an open row; a closed row never asks for it. */
@@ -682,9 +709,18 @@ function RowResearch({
   return <ResearchState research={research} needed={needed} />;
 }
 
-function DecisionRow({ api, project, d, selected, onOpen, version }: Selection & { d: Item }) {
+function DecisionRow({
+  api,
+  project,
+  d,
+  selected,
+  onOpen,
+  version,
+  marks,
+}: Selection & { d: Item }) {
   const id = d.metadata.id;
   const age = ageOf(openedAt(d));
+  const tried = marks(id);
   return (
     <li data-lifecycle={d.status.lifecycle}>
       <button
@@ -692,7 +728,7 @@ function DecisionRow({ api, project, d, selected, onOpen, version }: Selection &
         className={styles.row}
         data-nav
         aria-current={selected === id ? 'true' : undefined}
-        aria-label={`${id} ${str(rec(d.spec).summary) ?? '(no summary)'}`}
+        aria-label={[`${id} ${str(rec(d.spec).summary) ?? '(no summary)'}`, ...tried].join(', ')}
         onClick={() => onOpen(id)}
       >
         <span className={styles.meta}>
@@ -708,6 +744,9 @@ function DecisionRow({ api, project, d, selected, onOpen, version }: Selection &
             />
           )}
           {age && <RowMeta>{age}</RowMeta>}
+          {tried.map((word) => (
+            <StateBadge key={word} word={word} />
+          ))}
         </span>
         <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>
       </button>
@@ -791,6 +830,22 @@ export function DecisionsView(props: ViewProps) {
   // A research request record lives on the board.
   const researchVersion = useRefreshOn(api, project, ['decisions', 'board']);
   const [open, setOpen] = useState<string | null>(props.focusId ?? null);
+  // The decisions left behind by following links; "Back" returns along it.
+  const [trail, setTrail] = useState<string[]>([]);
+  // Counts the moves along links, so the pane takes focus after each.
+  const [moves, setMoves] = useState(0);
+  // What is being tried lives here only; it is never sent to the service.
+  const [trying, setTrying] = useState<{ project: string; byId: Record<string, Trial> }>({
+    project,
+    byId: {},
+  });
+  const trials = trying.project === project ? trying.byId : {};
+  const pane = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (moves === 0 || !pane.current) return;
+    pane.current.scrollTop = 0;
+    pane.current.focus();
+  }, [moves]);
   const [expanded, setExpanded] = useState(false);
   // Stays set after a collapse, so the loaded closed pages are kept.
   const [wanted, setWanted] = useState(false);
@@ -798,6 +853,7 @@ export function DecisionsView(props: ViewProps) {
   // detail first appears; Enter on a row of the list does not.
   const focused = useRef(false);
   const detail = (el: HTMLElement | null) => {
+    pane.current = el;
     if (el && props.focusId && !focused.current) {
       focused.current = true;
       el.focus();
@@ -815,10 +871,53 @@ export function DecisionsView(props: ViewProps) {
     groups.closed.error === null
   )
     return <EmptyState>There are no decisions.</EmptyState>;
-  const row = { api, project, selected: open, onOpen: setOpen, version: researchVersion };
+  const { moot, changes } = affectedBy(trials);
+  const marks = (id: string) => [
+    ...(trials[id] ? [`trying ${trials[id].optionId}`] : []),
+    ...(moot.has(id) ? ['would fall away'] : []),
+    ...(changes.has(id) ? ['would change'] : []),
+  ];
+  const row = {
+    api,
+    project,
+    selected: open,
+    onOpen: (id: string) => {
+      setTrail([]);
+      setOpen(id);
+    },
+    version: researchVersion,
+    marks,
+  };
+  const known = [...groups.open, ...groups.closed.items];
+  const links = {
+    summaryOf: (id: string) => str(rec(known.find((d) => d.metadata.id === id)?.spec).summary),
+    onOpen: (id: string) => {
+      if (id === open) return;
+      setTrail((t) => (open ? [...t, open] : t));
+      setOpen(id);
+      setMoves((n) => n + 1);
+    },
+  };
+  const back = trail.at(-1);
+  const tryOn = (id: string) => (trial: Trial | null) => {
+    const byId = { ...trials };
+    if (trial) byId[id] = trial;
+    else delete byId[id];
+    setTrying({ project, byId });
+  };
+  const trialCount = Object.keys(trials).length;
   return (
     <div className={styles.split} ref={split.ref}>
       <section className={styles.left} aria-label="Decision list">
+        {trialCount > 0 && (
+          <div className={styles.request}>
+            <span role="status" className={styles.hint}>
+              Trying {trialCount} option{trialCount > 1 ? 's' : ''}: {moot.size} would fall away,{' '}
+              {changes.size} would change. Nothing is recorded.
+            </span>
+            <Button onClick={() => setTrying({ project, byId: {} })}>Clear my tries</Button>
+          </div>
+        )}
         <section aria-label="Open decisions">
           <h3 className={styles.group}>
             Open <span className={styles.count}>{groups.openTotal}</span>
@@ -851,13 +950,28 @@ export function DecisionsView(props: ViewProps) {
         tabIndex={-1}
       >
         {open ? (
-          <DecisionDetail
-            key={open}
-            api={api}
-            project={project}
-            id={open}
-            version={researchVersion}
-          />
+          <DecisionLinksContext.Provider value={links}>
+            {back && (
+              <Button
+                onClick={() => {
+                  setTrail((t) => t.slice(0, -1));
+                  setOpen(back);
+                  setMoves((n) => n + 1);
+                }}
+              >
+                Back to {back}
+              </Button>
+            )}
+            <DecisionDetail
+              key={open}
+              api={api}
+              project={project}
+              id={open}
+              version={researchVersion}
+              tried={trials[open]?.optionId ?? null}
+              onTry={tryOn(open)}
+            />
+          </DecisionLinksContext.Provider>
         ) : (
           <EmptyState>
             Select a decision. <kbd>j</kbd> <kbd>k</kbd> move, <kbd>Enter</kbd> opens.

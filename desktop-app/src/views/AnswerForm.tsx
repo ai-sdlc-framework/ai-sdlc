@@ -5,6 +5,7 @@ import { WaitingContext } from '../nav.js';
 import { ariaKeys, bindingById, keyLabel } from '../keys/bindings.js';
 import { useLoaded, type Loaded, type ViewProps } from './use-view.js';
 import { SomethingElse, type ProposalStatus } from './SomethingElse.js';
+import { OptionPreview, structureOf, type Structure, type Trial } from './DecisionStructure.js';
 import { callWrite } from './write.js';
 import type { CallResponse } from '@ai-sdlc/control-contract';
 import styles from './AnswerForm.module.css';
@@ -37,11 +38,46 @@ export function evidenceBlock(ev: Evidence, research?: Research): string | null 
   return 'You can answer once a ledger passes.';
 }
 
+/** The options of an answered decision, the chosen one marked. */
+function ChosenOptions({
+  id,
+  options,
+  chosen,
+  structure,
+}: {
+  id: string;
+  options: AnswerOption[];
+  chosen: string;
+  structure: Structure | null;
+}) {
+  return (
+    <ul className={styles.options} aria-label={`What ${id} offered`}>
+      {options.map((o) => (
+        <li key={o.id} className={styles.choice} data-recommended={o.id === chosen}>
+          <div className={styles.head}>
+            <div className={styles.text}>
+              <span className={styles.name}>
+                <span className={styles.id}>{o.id}</span>
+                {o.id === chosen && <span className={styles.star}>Chosen</span>}
+              </span>
+              <span className={styles.description}>{o.description}</span>
+            </div>
+          </div>
+          {structure && (
+            <OptionPreview optionId={o.id} option={structure.options.find((s) => s.id === o.id)} />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * The answer form of one decision. Each option is a card with its own button: "Accept" on the
  * recommended one, which is first, marked and carries the reason of the recommendation, and
  * "Choose" on the others. One click sends the answer; a note typed beforehand is recorded as the
- * rationale (AISDLC-1733). The last card takes an answer in the operator's own words. When the evidence ledger did not pass, no option is promoted and every
+ * rationale (AISDLC-1733). With a `structure` block each card opens to what the option does, and
+ * "Try" marks in the list what it would touch without recording anything (AISDLC-1745). The last card takes an answer in the operator's own words. When the evidence ledger did not pass, no option is promoted and every
  * button that answers is disabled.
  */
 export function AnswerForm(
@@ -60,7 +96,10 @@ export function AnswerForm(
     proposal: ProposalStatus;
     onProposalChanged: () => void;
     /** The answer the record already holds. */
-    answered: { optionId: string; at: string | null } | null;
+    answered: { optionId: string; at: string | null; by: string | null } | null;
+    /** The option of this decision being tried, and the change of it (null ends the try). */
+    tried: string | null;
+    onTry: (trial: Trial | null) => void;
   },
 ) {
   const { api, project, id, options, evidence } = props;
@@ -72,7 +111,8 @@ export function AnswerForm(
   const [done, setDone] = useState<{ optionId: string; at: string } | null>(null);
 
   const waiting = useContext(WaitingContext);
-  const answered = done ?? (props.answered ? props.answered : null);
+  const answered = done ? { ...done, by: null } : props.answered;
+  const structure = structureOf(evidence);
   if (answered) {
     const others = waiting.ids.filter((w) => w !== id).length;
     const key = bindingById('next-waiting');
@@ -80,9 +120,18 @@ export function AnswerForm(
       <div>
         <p role="status" data-testid={`answered-${id}`}>
           Answered {answered.optionId}
+          {answered.by ? ` by ${answered.by}` : ''}
           {answered.at ? ` at ${answered.at}` : ''}.
           {done ? ' The answer is in the catalog; the task it unblocks returns to the queue.' : ''}
         </p>
+        {!done && (
+          <ChosenOptions
+            id={id}
+            options={options}
+            chosen={answered.optionId}
+            structure={structure}
+          />
+        )}
         {done &&
           (others > 0 ? (
             <Button variant="primary" aria-keyshortcuts={ariaKeys(key)} onClick={waiting.next}>
@@ -183,6 +232,26 @@ export function AnswerForm(
                     <span className={styles.description}>{o.description}</span>
                     {recommended && reason && <span className={styles.reason}>{reason}</span>}
                   </div>
+                  {structure && (
+                    <Button
+                      variant="secondary"
+                      aria-label={`Try ${o.id}`}
+                      aria-pressed={props.tried === o.id}
+                      onClick={() =>
+                        props.onTry(
+                          props.tried === o.id
+                            ? null
+                            : {
+                                optionId: o.id,
+                                effects:
+                                  structure.options.find((s) => s.id === o.id)?.effects ?? [],
+                              },
+                        )
+                      }
+                    >
+                      {props.tried === o.id ? 'Stop trying' : 'Try'}
+                    </Button>
+                  )}
                   <Button
                     variant={recommended ? 'primary' : 'secondary'}
                     aria-label={`${recommended ? 'Accept' : 'Choose'} ${o.id}`}
@@ -192,6 +261,12 @@ export function AnswerForm(
                     {recommended ? 'Accept' : 'Choose'}
                   </Button>
                 </div>
+                {structure && (
+                  <OptionPreview
+                    optionId={o.id}
+                    option={structure.options.find((s) => s.id === o.id)}
+                  />
+                )}
               </li>
             );
           })}
