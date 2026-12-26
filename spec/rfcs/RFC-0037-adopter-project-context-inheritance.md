@@ -5,7 +5,7 @@ status: Draft
 lifecycle: Draft
 author: Alexander Kline
 created: 2026-05-19
-updated: 2026-05-19
+updated: 2026-12-26
 targetSpecVersion: v1alpha1
 requires: [RFC-0010, RFC-0012, RFC-0036]
 requiresDocs: []
@@ -17,7 +17,7 @@ requiresDocs: []
 **Lifecycle:** Draft
 **Author:** Alexander Kline (Product owner contribution)
 **Created:** 2026-05-19
-**Updated:** 2026-05-19
+**Updated:** 2026-12-26
 **Target Spec Version:** v1alpha1
 
 ---
@@ -81,6 +81,8 @@ The right level for adopter-project context is **the adopter project**, not the 
 
 ## 4. Proposed Mechanism
 
+> **Not to be built as written (2026-12-26, DEC-0662).** The answers in section 9 replace this section: project conventions go in `CLAUDE.md` or `AGENTS.md`, which the harness already loads. Provisional until Alexander Kline reviews; the original proposal is kept below for that review.
+
 ### 4.1 Well-known path
 
 Plugin recognizes `<repo-root>/.ai-sdlc/project-context.md`. If present, its contents are prepended to the system prompt of every plugin-dispatched agent (developer, code-reviewer, test-reviewer, security-reviewer, and any future adopter-defined reviewers per RFC-0038).
@@ -138,9 +140,44 @@ Heavier proposal — framework ships pre-curated domain packs (fintech / healthc
 ## 9. Open Questions
 
 1. **Cap value**: 500 lines default reasonable, or should it be 1000? Or token-based instead of line-based?
+
+   **Resolution (2026-12-26, planner, full rubric): no framework cap; the size warning of the harness applies (option a).** (DEC-0661)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0661.json`.
+   Follows from OQ-2: with no new file there is nothing of ours to cap.
+   **Counter-argument:** a warning seen only in `/status` goes unnoticed in unattended runs. It survives because this repository cut its own oversized `CLAUDE.md` with a size test and path-scoped rules, which an adopter can copy.
+   **Depends on:** `CLAUDE.md` loading (exists, harness).
+   **Check:** adopters run agents that load `CLAUDE.md`. Falsified by a dispatched developer or reviewer that cannot quote a rule from it.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 2. **Path naming**: `.ai-sdlc/project-context.md` vs `.ai-sdlc/CONTEXT.md` vs `.ai-sdlc/adopter-context.md`. Bikeshed.
+
+   **Resolution (2026-12-26, planner, full rubric): no new file; projects put their conventions in `CLAUDE.md` or `AGENTS.md` (option a).** (DEC-0662)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0662.json`.
+   The operator chose this option in the planner session. Claude Code already loads these files into dispatched agents, which section 2 does not mention.
+   **Counter-argument:** the Codex reviewer bridge builds its own prompt without `CLAUDE.md`. It survives because a new file would not enter that prompt either; the gap is fixed where the prompt is built.
+   **Depends on:** loading of `CLAUDE.md` and `AGENTS.md` (exists, harness); one documentation page (undefined).
+   **Check:** the adopter had not already tried `CLAUDE.md`. Falsified by Alexander naming a failure with the conventions written there.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 3. **Per-agent vs cross-agent**: should the file have sections that target specific agent types (e.g., a `## For reviewers` section that ONLY reviewers see)? Or is the freeform "prepend to all" semantic correct?
+
+   **Resolution (2026-12-26, planner, full rubric): no section routing; shared conventions in `CLAUDE.md`, reviewer guidance in `.ai-sdlc/review-policy.md`, file-bound rules in `.claude/rules/` (option a).** (DEC-0663)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0663.json`.
+   Follows from OQ-2: the framework cannot route sections of text the harness loads itself.
+   **Counter-argument:** developers have no role-only file, and reviewer text in `CLAUDE.md` costs every agent tokens. It survives because no one has asked, and a developer-only file stays cheap to add.
+   **Depends on:** `review-policy.md` in review prompts (exists); `.claude/rules/` (exists, harness).
+   **Check:** role-specific conventions are few. Falsified by an adopter whose role-only text is a large share of their `CLAUDE.md`.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
+
 4. **Inheritance from parent file**: should the file support `@include` directives for composing from multiple sources? Or is single-file simplest?
+
+   **Resolution (2026-12-26, planner, full rubric): no framework `@include`; use `@path` imports in `CLAUDE.md` for text every agent needs, and mention a path for text read on demand (option a).** (DEC-0664)
+   Evidence: `.ai-sdlc/decisions/evidence/DEC-0664.json`.
+   Follows from OQ-2. The harness already resolves imports.
+   **Counter-argument:** imports load everything every time, the bloat this RFC warns about. It survives because a plain path mention costs one line and the agent reads the file when relevant.
+   **Depends on:** import syntax (exists, harness); the documentation page of OQ-2 (undefined).
+   **Check:** dispatched subagents receive imported files as the main session does. Falsified by one dispatched agent unable to quote an imported rule.
+   **Provisional:** until Alexander Kline (Product owner, RFC author) reviews.
 
 ## 10. References
 
