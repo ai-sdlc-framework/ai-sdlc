@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0690",
+  "draftSha256": "b6db33bdc63be5845da81bdf044b8ad2192684067b1533278c594166620992f8",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-26T06:33:33Z",
+  "entries": [
+    {
+      "id": "alarm",
+      "kind": "fact",
+      "claim": "DEC-0690: PR #4114 late-pr alarm, options mitigate and dismiss, lifecycle open",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0690",
+        "output": "opened 2026-12-26T01:50:47Z; age 4.12h, target 4.07h; CI 0.1h; recommended mitigate; created 2026-12-26T05:57:41Z; lifecycle open",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "target",
+      "kind": "fact",
+      "claim": "time-to-land target is 4.07 h",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 9,
+        "quote": "target: 4.07"
+      }
+    },
+    {
+      "id": "rule",
+      "kind": "fact",
+      "claim": "late-pr is raised for an open task PR older than the time-to-land target",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 127,
+        "quote": "| `late-pr` | an open task PR is older than the `time-to-land` target"
+      }
+    },
+    {
+      "id": "d-pralarms",
+      "kind": "dependency",
+      "claim": "pipeline-cli/src/kpi/pr-alarms.ts exists",
+      "status": "checked",
+      "what": "late-pr emitter",
+      "exists": {
+        "path": "pipeline-cli/src/kpi/pr-alarms.ts"
+      }
+    },
+    {
+      "id": "d-kpi",
+      "kind": "dependency",
+      "claim": "docs/operations/kpi.md exists",
+      "status": "checked",
+      "what": "KPI doc",
+      "exists": {
+        "path": "docs/operations/kpi.md"
+      }
+    },
+    {
+      "id": "pr",
+      "kind": "fact",
+      "claim": "#4114 created 01:50:47Z, merged 06:16:02Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4114 --json createdAt,mergedAt,state",
+        "output": "MERGED; createdAt 01:50:47Z; mergedAt 06:16:02Z",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "reviews",
+      "kind": "fact",
+      "claim": "Code review rejected at 02:14Z and 03:05Z; approved 05:16Z",
+      "status": "checked",
+      "source": {
+        "command": "git show origin/main:.ai-sdlc/reviews/aisdlc-1751.jsonl | jq",
+        "output": "02:14Z code rejected (c7d507fa); 03:05Z code rejected (ad130d80); 05:16Z code/test/security approved",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "reenter",
+      "kind": "fact",
+      "claim": "Planner sent a developer round at 03:41Z",
+      "status": "checked",
+      "source": {
+        "command": "session transcript 55b6412d; cat .ai-sdlc/dispatch/done/AISDLC-1751.manifest.json",
+        "output": "03:41:52Z reenter 4114 --developer-round; dispatchedAt 03:42:04Z; note: finding confirmed by the planner",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "steps",
+      "kind": "fact",
+      "claim": "Executor start 04:11Z, developer 04:12-04:46Z, verify 04:46-05:14Z, reviews to 05:19Z, push 05:19-05:50Z",
+      "status": "checked",
+      "source": {
+        "command": "grep '^T ' .ai-sdlc/dispatch/handoff/ai-sdlc-executor-aisdlc-1751.md; transcript f6e588de start",
+        "output": "start 04:11:09Z; agent 04:12:35Z; dev result 04:46:55Z; review agents 05:14:30Z; review-r5 05:19:11Z; complete 05:50:28Z; background output shows next-step still running after 27m and 31m",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "ci",
+      "kind": "fact",
+      "claim": "Two successful CI runs on 37b4fce6; the second finished 06:15Z",
+      "status": "checked",
+      "source": {
+        "command": "gh run view 51905274577 / 51905281359 --json jobs",
+        "output": "51905274577 created 05:50:16Z, pr-ready done 06:01:04Z; 51905281359 created 05:50:20Z, first job 06:01:10Z, pr-ready done 06:15:43Z",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "keep",
+      "kind": "fact",
+      "claim": "The workflow keeps the duplicate run on purpose",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 81,
+        "quote": "cancels the `ready_for_review` run. The duplicate stays"
+      }
+    },
+    {
+      "id": "tasks",
+      "kind": "fact",
+      "claim": "AISDLC-1769 and AISDLC-1779 are filed, status To Do",
+      "status": "checked",
+      "source": {
+        "command": "git show origin/main:backlog/tasks/AISDLC-1769*.md AISDLC-1779*.md",
+        "output": "status: To Do (both)",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "cap",
+      "kind": "fact",
+      "claim": "The executor limit was 0 because of machine load in watchdog reports between 01:53Z and 06:11Z",
+      "status": "checked",
+      "source": {
+        "command": "python3 scan of session transcripts under ~/.claude/projects for watchdog 'executor-cap' messages",
+        "output": "01:53:34Z cap 0, load 35.01; 02:10Z load 17.73; 02:54Z load 33.07; 03:30Z load 63.25; 04:09Z cap 0 with 10 claimable of 12 queued; 04:13Z load 18.42; 06:00Z load 22.02; 06:11Z load 28.82",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "slow",
+      "kind": "assumption",
+      "claim": "The verify and push steps were slow because of load",
+      "status": "checked",
+      "restsOn": ["steps", "cap"],
+      "falsifiedBy": "timing spans showing those steps take as long on an idle machine"
+    },
+    {
+      "id": "second",
+      "kind": "assumption",
+      "claim": "The second CI run waited on the first through the shared concurrency group",
+      "status": "checked",
+      "restsOn": ["ci", "keep"],
+      "falsifiedBy": "run logs showing it waited for a runner instead"
+    }
+  ],
+  "draft": "DEC-0690: PR #4114 (task AISDLC-1751) passed the time-to-land target of 4.07 hours. What do we record for this alarm?\n\n1. Requirement. The dispatch loop raises a `late-pr` alarm when an open task PR is older than the time-to-land target (docs/operations/kpi.md), and its owner records a cause and a mitigation, or that the condition is expected or resolved. The alarm is how a stuck PR gets noticed; deleting it is not proposed.\n2. Problem. PR #4114 was opened on 2026-12-26 at 01:50Z and merged at 06:16Z, 4 hours 25 minutes later. The alarm fired at 05:57Z while CI was running.\n3. Evidence. The PR has causes of its own. Code review rejected its head at 02:14Z and 03:05Z, and the planner found a further defect, so a third round was sent at 03:41Z. Then: about 29 minutes before an executor started it (04:11Z), with watchdog reports showing an executor limit of 0 because of load; developer 04:12Z to 04:46Z; the verify step 27 minutes; reviews to 05:19Z; the push step 31 minutes (ready 05:50Z). CI then ran twice on one head: the first run was green at 06:01Z, and the second, created 4 seconds after the first, waited for it and finished at 06:15Z. That second run added about 15 minutes to landing, but the PR would have been past target without it. Cause: review rework, slow verify and push steps on a loaded machine, a queue wait, and a second CI run. Mitigation: the PR is merged. AISDLC-1769 (verify slots) and AISDLC-1779 (name the limit behind the executor cap) are filed and To Do. For the second CI run, no mitigation was found; the workflow keeps it on purpose.\n4. Options.\na. mitigate: record the cause and the mitigation above.\nb. dismiss: record that the condition is expected or already resolved.\nReject both if the 4.07 hour target is wrong for PRs of this kind; then the target, not this PR, is the question.\n5. Recommendation: a. Strongest case against: the PR has merged, so dismiss as resolved. It survives only if the causes are recorded elsewhere, and no other record for this PR was found. Silent failure: recording load as the cause hides the review rework; the review ledger on main shows it.\n6. Domain review. The owner named on the record is the dispatch session. Class a.\nWeakest assumption: the verify and push steps were slow because of load; this was not measured.\n"
+}
