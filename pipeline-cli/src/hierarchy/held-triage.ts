@@ -7,7 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { loadEligibilityContext } from '../dispatch/board.js';
+import { loadEligibilityContext, type GraphSource } from '../dispatch/board.js';
 import { findTaskFileRelative } from '../dor/dispatch-readiness.js';
 
 export type HeldClass = 'waiting' | 'operator-gated' | 'absent' | 'circular' | 'failed-dependency';
@@ -101,10 +101,10 @@ function readIfExists(file: string | undefined): string | undefined {
 }
 
 /** Classify every queued task's unmet `after` dependencies. */
-export function listHeld(boardDir: string, repoDir: string): HeldRow[] {
+export function listHeld(boardDir: string, repoDir: string, graphOf?: GraphSource): HeldRow[] {
   const queueDir = path.join(boardDir, 'queue');
   if (!existsSync(queueDir)) return [];
-  const ctx = loadEligibilityContext(boardDir, repoDir);
+  const ctx = loadEligibilityContext(boardDir, repoDir, graphOf);
   const rows: HeldRow[] = [];
   for (const file of readdirSync(queueDir).filter((f) => f.endsWith('.dispatch.json'))) {
     let manifest: { taskId?: unknown; after?: unknown };

@@ -38,7 +38,8 @@ export function listHeldPrs(run: CommandRunner, cwd: string, boardDir?: string):
     const r = run('gh', heldPrsArgs(), { cwd });
     if (r.status !== 0) return [];
     const rows = JSON.parse(r.stdout) as IssueRow[];
-    const dates = boardDir ? holdDates(boardDir) : new Map<number, string>();
+    // The dates come from every landing record, so they are read only when a PR is held.
+    const dates = boardDir && rows.length > 0 ? holdDates(boardDir) : new Map<number, string>();
     return rows.flatMap((row) => {
       if (typeof row.number !== 'number' || !row.pull_request) return [];
       const state = row.pull_request.merged_at

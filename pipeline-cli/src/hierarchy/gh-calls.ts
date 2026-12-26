@@ -266,16 +266,20 @@ function parseGhCallLines(text: string): GhCall[] {
 /** Keep the last 24 hours; returns how many lines were dropped. */
 export function pruneGhCalls(logPath: string, now: Date): number {
   const calls = readGhCalls(logPath);
+  return calls.length - dropExpiredGhCalls(logPath, calls, now).length;
+}
+
+/** Rewrite the log without the expired lines of `calls` (the log as just read); returns the rest. */
+export function dropExpiredGhCalls(logPath: string, calls: GhCall[], now: Date): GhCall[] {
   const cutoff = now.getTime() - RETENTION_MS;
   const kept = calls.filter((c) => Date.parse(c.at) >= cutoff);
-  const dropped = calls.length - kept.length;
-  if (dropped > 0) {
+  if (kept.length < calls.length) {
     // Write beside the log and rename so a reader never sees a half-written file.
     const tmp = `${logPath}.${process.pid}.tmp`;
     writeFileSync(tmp, kept.map((c) => `${JSON.stringify(c)}\n`).join(''));
     renameSync(tmp, logPath);
   }
-  return dropped;
+  return kept;
 }
 
 /** Calls in the last hour, by session. */

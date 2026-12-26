@@ -34,7 +34,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-import { buildDependencyGraph } from '../deps/dependency-graph.js';
+import { buildDependencyGraph, type DependencyGraph } from '../deps/dependency-graph.js';
 import {
   makeOverlapCheck,
   renderPaths,
@@ -341,8 +341,29 @@ export interface EligibilityContext {
   overlapHold?: (taskId: string) => OverlapHold | undefined;
 }
 
+/** Yields the dependency graph of the backlog under `workDir`. */
+export type GraphSource = (workDir: string) => DependencyGraph;
+
+/** A {@link GraphSource} that builds each backlog's graph once, on first use (AISDLC-1781). */
+export function memoGraphSource(): GraphSource {
+  const graphs = new Map<string, DependencyGraph>();
+  return (workDir) => {
+    const key = path.resolve(workDir);
+    let graph = graphs.get(key);
+    if (!graph) {
+      graph = buildDependencyGraph({ workDir });
+      graphs.set(key, graph);
+    }
+    return graph;
+  };
+}
+
 /** Read the board facts the eligibility rules need. */
-export function loadEligibilityContext(boardDir: string, workDir?: string): EligibilityContext {
+export function loadEligibilityContext(
+  boardDir: string,
+  workDir?: string,
+  graphOf: GraphSource = memoGraphSource(),
+): EligibilityContext {
   const doneTaskIds = new Set<string>();
   const deliveredTaskIds = new Set<string>();
   const deliveredFixesPr = new Map<string, number>();
@@ -375,12 +396,8 @@ export function loadEligibilityContext(boardDir: string, workDir?: string): Elig
     }
   }
   const root = workDir ?? repoRootOfBoard(boardDir);
-  let graph: ReturnType<typeof buildDependencyGraph> | undefined;
   const isDoneOnMain = root
-    ? (id: string): boolean => {
-        graph ??= buildDependencyGraph({ workDir: root });
-        return graph.nodes.get(id.toLowerCase())?.status === 'completed';
-      }
+    ? (id: string): boolean => graphOf(root).nodes.get(id.toLowerCase())?.status === 'completed'
     : undefined;
   for (const entry of safeReaddir(path.join(boardDir, 'failed'))) {
     const suffix = [VERDICT_SUFFIX, DIAGNOSTIC_SUFFIX].find((x) => entry.endsWith(x));
@@ -1071,9 +1088,13 @@ export function isOnBoard(boardDir: string, taskId: string): boolean {
  * `noClaimBefore` cool-down). Queue entries are in claim order, eligible
  * ones first.
  */
-export function listBoard(boardDir: string, now: () => Date = () => new Date()): BoardEntry[] {
+export function listBoard(
+  boardDir: string,
+  now: () => Date = () => new Date(),
+  graphOf?: GraphSource,
+): BoardEntry[] {
   ensureBoardDirs(boardDir);
-  const ctx = loadEligibilityContext(boardDir);
+  const ctx = loadEligibilityContext(boardDir, undefined, graphOf);
   const wallNow = now().getTime();
   const entries: BoardEntry[] = [];
   const queued: { entry: BoardEntry; mtimeMs: number }[] = [];

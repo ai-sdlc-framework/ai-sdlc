@@ -156,8 +156,9 @@ export function formatPrTable(
   boardDir: string,
   nowMs: number,
   maxCiRounds = DEFAULT_MAX_CI_ROUNDS,
+  records: ReturnType<typeof listLanding> = listLanding(boardDir),
 ): string[] {
-  const open = listLanding(boardDir).filter((r) => !r.landed && !r.closedUnlanded);
+  const open = records.filter((r) => !r.landed && !r.closedUnlanded);
   if (open.length === 0) return [];
   return [
     'open PRs:',
