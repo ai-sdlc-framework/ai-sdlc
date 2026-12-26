@@ -1,0 +1,470 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0687",
+  "draftSha256": "b2572c187583f9659877fa345296936da0ed2cf00b4b19a244922cb752b209a9",
+  "researchedBy": "general-purpose (sonnet), recheck",
+  "researchedAt": "2026-12-26T06:03:19Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "Task AISDLC-1760 exists on main",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1760"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The task stop rule says not to skip or exclude tests",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1760 - the fork pr sandbox has time to test pipeline-cli and says when it ran out.md",
+        "line": 48,
+        "quote": "Do not skip or exclude tests to make it pass"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The task requires both self-test cases to pass (acceptance criterion 1)",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1760 - the fork pr sandbox has time to test pipeline-cli and says when it ran out.md",
+        "line": 54,
+        "quote": "#1 The self-test runs a `pipeline-cli` diff"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "Fork sandbox review requires a clean-room verdict record for a fork head",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 881,
+        "quote": "EXTRA+=(--require-clean-room)"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "DEC-0687 (open): 55 tests in 20 files failed on the base tree; security review round 1 rejected draft PR 4106 for the skips; about 50 tests skip where temp is noexec",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0687",
+        "output": "lifecycle: open. \"Security review round 1 rejected it (major) for this\" ... \"pipeline-cli took 1234 s with 20 test files and 55 tests failed on the base tree\" ... \"About 50 tests skip only where the temp directory is noexec\"",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "The sandbox /tmp mount is noexec",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 40,
+        "quote": "--tmpfs /tmp:rw,noexec,nosuid,size=256m"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The sandbox workspace mount is noexec",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 41,
+        "quote": "--tmpfs /sandbox/workspace:rw,noexec,nosuid"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "PR 4106 decides the skip with CAN_EXEC_TMP, which writes a script to the temp directory and tries to execute it; it reads no sandbox flag",
+      "status": "checked",
+      "source": {
+        "command": "cat .worktrees/aisdlc-1760/pipeline-cli/src/__test-helpers/can-exec-tmp.ts",
+        "output": "writeFileSync(script, '#!/bin/sh\\n', { mode: 0o755 }); execFileSync(script, { stdio: 'ignore' }); return true; } catch { return false; } ... export const CAN_EXEC_TMP = canExecIn(tmpdir());",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "PR 4106 adds skipIf(!CAN_EXEC_TMP) to 53 tests in 12 files (27 of them in decisions-file-flag.test.ts, through a describe-level skip); no other .skip, .todo, .only or exclude is added",
+      "status": "checked",
+      "source": {
+        "command": "git -C .worktrees/aisdlc-1760 diff origin/main...HEAD (head b5df8b548), tests under skipIf(!CAN_EXEC_TMP) counted with the TypeScript AST",
+        "output": "gh-calls 5, trusted-push 1, decisions-persist 2, decisions-import 1, decisions-file-flag 27, hooks-check 9, file 2, land-prep 2, claim-trace 1, verdict-ref-push 1, 03-setup-worktree 1, verdict-record 1; total 53",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "claim": "Other changes to existing tests: executor and replay tests now treat a zombie as not running, ucvg.test changes a mocked sandbox outcome from error to success, init.test commits the task file and tightens its assertion",
+      "status": "checked",
+      "source": {
+        "command": "git -C .worktrees/aisdlc-1760 diff -w origin/main...HEAD -- 'pipeline-cli/src/**/*.test.ts'",
+        "output": "const isAlive = isRunning; | alive = isRunning(sleepPid); | - outcome: 'error' + outcome: 'success' | - expect(res.ok).toBe(false) + expect(res).toMatchObject({ ok: false, reason: ... /already shipped/ })",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "Build & Test runs pnpm test:coverage",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 379,
+        "quote": "- run: pnpm test:coverage"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "pipeline-cli test:coverage is the full vitest run with coverage",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/package.json",
+        "line": 213,
+        "quote": "\"test:coverage\": \"vitest run --coverage\""
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "The pipeline-cli vitest config excludes only node_modules, dist and *.flaky.test.ts",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/vitest.config.ts",
+        "line": 17,
+        "quote": "exclude: ['node_modules/**', 'dist/**', '**/*.flaky.test.ts'],"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "On PR 3996 (fork, head 9d7ec778e) Build & Test (Node 22) passed and ran the pipeline-cli suite: 680 files passed, 2 skipped; 14382 tests passed, 19 skipped, including gh-calls (17 tests) and decisions-file-flag (29 tests)",
+      "status": "checked",
+      "source": {
+        "command": "gh run view --job 159889646990 --log",
+        "output": "HEAD is now at 01d3585d0 Merge 9d7ec778e... into 822907e06...; pipeline-cli test:coverage: Test Files 680 passed | 2 skipped (682); Tests 14382 passed | 19 skipped (14401)",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "PR 3996 is a cross-repository PR that changes only pipeline-cli files",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 3996 --json isCrossRepository,files",
+        "output": "isCrossRepository: true; pipeline-cli/src/hierarchy/handoff-readers-escalations.test.ts, handoff-readers.ts, watchdog.test.ts",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "ai-sdlc/pr-ready aggregates build-test through needs",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1655,
+        "quote": "        build-test,"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "The rollup uses alls-green, where a failed job fails it (build-test may only pass by skipping)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 1698,
+        "quote": "#   failure | cancelled (any job) → fail"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "Branch protection on main requires two checks: Backlog Drift and ai-sdlc/pr-ready",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/branches/main/protection/required_status_checks",
+        "output": "\"contexts\":[\"Backlog Drift\",\"ai-sdlc/pr-ready\"]",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "PR 4106 leaves the run container arguments unchanged and adds a test pinning the full argument list",
+      "status": "checked",
+      "source": {
+        "command": "git -C .worktrees/aisdlc-1760 diff origin/main...HEAD -- pipeline-cli/src/pipeline/sandbox-runner.ts pipeline-cli/src/pipeline/sandbox-runner.test.ts",
+        "output": "sandbox-runner.ts hunks: import of now, describeSandboxStop, git init/commit and HOME in the run script, elapsed time on breach; no change in buildDockerRunArgs. New test: expect(args).toEqual(['run','--rm',...,'--network=none',...,'--memory','4096m','--cpus','2',...])",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "The integration job (which runs the sandbox self-test) is skipped on draft PRs",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 574,
+        "quote": "needs.detect.outputs.draft != 'true' &&"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "PR 4106 is an open draft and its Integration Tests job was skipped",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4106 --json isDraft,statusCheckRollup",
+        "output": "isDraft: true; Integration Tests SKIPPED; Build & Test SKIPPED; ai-sdlc/pr-ready SKIPPED",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "PR 4106 body reports local pipeline-cli durations of 958 s and 944 s and wallClockSeconds 1800",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4106 --json body",
+        "output": "| `orchestrator` | 389 s | 379 s | | `pipeline-cli` | 958 s | 944 s | ... `wallClockSeconds` is now **1800**",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "On main the sandbox time limit is 600 seconds",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/untrusted-pr-gate.yaml",
+        "line": 88,
+        "quote": "wallClockSeconds: 600"
+      }
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "The pull_request event runs this workflow, and Build & Test checks out without a ref (the PR merge commit)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 66,
+        "quote": "types: [opened, synchronize, reopened, ready_for_review]"
+      }
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "The untrusted gate aborts a PR that changes package.json or .github; vitest.config.ts is not protected",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/untrusted-pr-gate.yaml",
+        "line": 31,
+        "quote": "- '**/package.json'"
+      }
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "TypeScript files, including vitest.config.ts and test helpers, are allowed mutations for an untrusted PR",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/untrusted-pr-gate.yaml",
+        "line": 43,
+        "quote": "- '**/*.ts'"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "The ordinary CI workflow with job Build & Test exists",
+      "status": "checked",
+      "what": "CI workflow",
+      "exists": {
+        "path": ".github/workflows/ai-sdlc-gate.yml"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "The sandbox runner that builds the container arguments exists",
+      "status": "checked",
+      "what": "sandbox runner",
+      "exists": {
+        "path": "pipeline-cli/src/pipeline/sandbox-runner.ts"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "The sandbox self-test exists",
+      "status": "checked",
+      "what": "self-test",
+      "exists": {
+        "path": "pipeline-cli/src/pipeline/sandbox-self-integration.test.ts"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "The skip probe exists on the PR branch",
+      "status": "checked",
+      "what": "skip helper (PR 4106 worktree)",
+      "exists": {
+        "path": ".worktrees/aisdlc-1760/pipeline-cli/src/__test-helpers/can-exec-tmp.ts"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "The two sandbox self-tests also pass on the GitHub runner within 1800 seconds",
+      "status": "checked",
+      "restsOn": ["f21", "f22"],
+      "falsifiedBy": "the integration job of PR 4106 fails or runs longer once the PR leaves draft"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Until this is settled a contributor PR that changes pipeline-cli cannot pass the sandbox",
+      "status": "checked",
+      "restsOn": ["f5", "f23", "f15"],
+      "falsifiedBy": "a fork PR changing pipeline-cli gets a successful sandbox result on current main"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "Without the skips the noexec tests keep failing in the sandbox, so acceptance criterion 1 cannot pass",
+      "status": "checked",
+      "restsOn": ["f3", "f5", "f6"],
+      "falsifiedBy": "a change without skips or container argument changes makes the pipeline-cli self-test pass"
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The Stage 1 gate passes a change to pipeline-cli/vitest.config.ts, the skip helper or a test file, and none of them is a governance-boundary path",
+      "status": "checked",
+      "source": {
+        "command": "node: runAstGate(loadAstGateConfig(repo)) and isGovernancePath() on the three paths (pipeline-cli/dist and scripts/check-governance-boundary.mjs on main)",
+        "output": "pipeline-cli/vitest.config.ts pass governance=false; .../can-exec-tmp.ts pass governance=false; .../watchdog.test.ts pass governance=false",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "In workspace mode the sandbox head run is the same command as the base run, pnpm --filter ./<package> test, run on the patched tree, so it reads the PR copy of vitest.config.ts",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 1813,
+        "quote": "headTestCmd = baseTestCmd;"
+      }
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "The sandbox result carries pass/fail booleans and coverage, no test count or base-versus-head test comparison",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 1993,
+        "quote": "\"upstreamPassed\":%s,\"upstreamOutput\":\"%s\",\"headPassed\":%s"
+      }
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "claim": "Fork PRs are never agent-merged",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 922,
+        "quote": "fork PRs are never agent-merged"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "claim": "Branch protection on main requires zero approving reviews",
+      "status": "checked",
+      "source": {
+        "command": "gh api repos/ai-sdlc-framework/ai-sdlc/branches/main/protection",
+        "output": "\"required_pull_request_reviews\":{...\"require_code_owner_reviews\":false,\"require_last_push_approval\":false,\"required_approving_review_count\":0",
+        "ranAt": "2026-12-25T22:37:51Z"
+      }
+    },
+    {
+      "id": "a4",
+      "kind": "assumption",
+      "claim": "At least 6 of the 53 skipped tests did not fail in the sandbox (at least 8 of the 20 failing files have no skip, so at most 47 of the 55 failures are in skipped tests)",
+      "status": "checked",
+      "restsOn": ["f5", "f9"],
+      "falsifiedBy": "a per-test run shows more than 47 failures among the skipped tests, or the failing-file or failure count differs from the executor report"
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "claim": "The integration job runs the sandbox self-test only when the PR changes sandbox-*, the untrusted gate config, pnpm-lock.yaml or package.json (PR 4106 changes the first two)",
+      "status": "checked",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 606,
+        "quote": "grep -qE '^(pipeline-cli/src/pipeline/sandbox-|"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "claim": "The sandbox runs the base suite before it applies the PR diff",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/pipeline/sandbox-runner.ts",
+        "line": 1918,
+        "quote": "UPSTREAM_OUTPUT=$(${baseTestCmd} 2>&1)"
+      }
+    },
+    {
+      "id": "f34",
+      "kind": "fact",
+      "claim": "PR 4106 adds no skipped-test count to the sandbox result or report; its only new report field is sandboxStop",
+      "status": "checked",
+      "source": {
+        "command": "git -C .worktrees/aisdlc-1760 diff origin/main...HEAD -- spec/schemas/untrusted-pr-report.v1.schema.json; grep of the full diff for a skip count",
+        "output": "only new property: sandboxStop {outcome, message}; no skip-count match",
+        "ranAt": "2026-12-26T06:03:19Z"
+      }
+    },
+    {
+      "id": "a5",
+      "kind": "assumption",
+      "claim": "it.skip drops one test and an exclude entry in pipeline-cli/vitest.config.ts drops a whole file, in ordinary CI and in the sandbox run on the changed code, visibly in the diff",
+      "status": "checked",
+      "restsOn": ["f13", "f26", "f27", "f28", "f33"],
+      "falsifiedBy": "a fork PR with it.skip or a new exclude entry still runs that test, or is refused by a gate"
+    },
+    {
+      "id": "a6",
+      "kind": "assumption",
+      "claim": "A skip count taken from the test run could be forged by changed code, which runs in the same container as the script that reports the result",
+      "status": "checked",
+      "restsOn": ["f28", "f29", "f33", "f34"],
+      "falsifiedBy": "the count is produced somewhere the PR code cannot write to"
+    }
+  ],
+  "draft": "# May about 50 pipeline-cli tests skip inside the fork PR sandbox? (DEC-0687)\n\n1. Requirement. A pull request from an outside contributor runs in a locked-down container (the sandbox) before it can merge. Task AISDLC-1760 must let a contributor PR that changes `pipeline-cli` finish there. The task also has a stop rule: \"Do not skip or exclude tests to make it pass.\"\n\n2. Problem. With enough time, 55 `pipeline-cli` tests in 20 files still failed in the sandbox on the unchanged base code, as reported by the executor in DEC-0687. The draft PR 4106 makes the suite pass, partly by skipping tests there. The security review rejected that because of the stop rule. Until this is settled, a contributor PR that changes `pipeline-cli`, such as 3996, cannot pass the sandbox.\n\n3. Evidence.\n- The sandbox mounts its writable paths `noexec`, so a script written to the temp directory cannot run there. Many of the skipped tests use such scripts, for example a fake `gh` or a git hook. PR 4106 skips 53 tests (static count), 27 of them through one `describe` block in `decisions-file-flag.test.ts`. By the executor's numbers at least 6 of the 53 did not fail in the sandbox, so the skips are wider than needed.\n- PR 4106 decides the skip with a probe, `CAN_EXEC_TMP` in `pipeline-cli/src/__test-helpers/can-exec-tmp.ts`: it writes a small script and tries to run it. It does not look for a sandbox flag.\n- The ordinary CI job \"Build & Test (Node 22)\" of `.github/workflows/ai-sdlc-gate.yml` runs the `pipeline-cli` suite. It ran and passed on fork PR 3996. Temp files can be executed there, so the skipped tests run in that job.\n- `ai-sdlc/pr-ready`, one of two required checks (the other is `Backlog Drift`), fails when that job fails.\n- That job runs the code of the PR. A contributor can already drop a test from ordinary CI and from the sandbox's run on the changed code: `it.skip` drops one test, and `exclude` in `pipeline-cli/vitest.config.ts` drops a whole file. The sandbox's run on the base code is not affected. This is true today, without PR 4106. Such an edit is visible in the diff.\n- PR 4106 does not change the container's network, mount, CPU or memory arguments.\n- The integration job that runs the sandbox self-test is skipped on a draft PR, so the result in CI is not known yet.\n\n4. Options.\n- authorize-skips: allow these skips in the sandbox only, and show the number of skipped tests in the sandbox report.\n- split: land the time limit and the clear breach message now, without the skips. The sandbox self-test then covers `orchestrator` only, and acceptance criterion 1 changes. Contributor PRs that change `pipeline-cli` stay blocked until a second task.\n- stop-rule: remove the skips. The same PRs stay blocked, and acceptance criterion 1 of the task cannot pass.\n- What would reject all of these: letting the container run scripts from its temp directory. That weakens the isolation of untrusted code, and the task forbids it.\n\n5. Recommendation: authorize-skips, with three conditions. Only a test that is shown to fail in the sandbox may skip, so the wide `describe` skip is narrowed. The sandbox report gets a new field, which PR 4106 does not have yet, with the number of tests skipped on the base code and on the changed code; it is information only, because the changed code can forge it. A test fails when the skip helper reports false in ordinary CI.\nReason: an honest mistake that breaks one of these tests is still caught by ordinary CI. A contributor who wants to hide a failing test can already do so today, so the skips add little new risk.\nCounter-argument: the skips give a dishonest contributor one more place to hide a test, and the third condition does not stop them, because they can edit that test too. The protection against that is the review verdict on the diff and the person who merges, not the test run. Branch protection on `main` requires no approving review.\n\n6. Assumption. The two sandbox self-tests also pass on GitHub's runner within 1800 seconds. It rests on the local measurement in PR 4106: 944 to 958 seconds for `pipeline-cli`. It is false if the integration job of PR 4106 fails or runs longer once the PR leaves draft.\n"
+}
