@@ -262,11 +262,21 @@ export function blockingFindings(report: unknown): StatusItem[] {
   return [...failed, ...found.map((f) => ({ path: f.path, message: f.message }))];
 }
 
+/** The reason the review stage stopped without a test result, when the report carries one. */
+function sandboxStopMessage(report: unknown): string | undefined {
+  const message = (report as { sandboxStop?: { message?: unknown } } | undefined)?.sandboxStop
+    ?.message;
+  return typeof message === 'string' && message ? message : undefined;
+}
+
 /** The state the workflow reports once its review jobs have ended. */
 export function stateOfRun(run: RunOutcome): { state: ForkState; items?: StatusItem[] } {
   if (run.classifyResult !== 'success') return { state: 'blocked-on-us' };
   if (run.budgetAllowed === 'false') return { state: 'limit-reached' };
   if (run.degraded === 'true') return { state: 'blocked-on-us' };
+  // A stopped sandbox is not a finding, but the contributor is told why it stopped.
+  const stop = sandboxStopMessage(run.report);
+  if (stop) return { state: 'blocked-on-us', items: [{ message: stop }] };
   const items = blockingFindings(run.report);
   if (items.length > 0) return { state: 'findings', items };
   return { state: run.signResult === 'success' ? 'waiting-approval' : 'blocked-on-us' };

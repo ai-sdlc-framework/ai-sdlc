@@ -22,6 +22,7 @@ vi.mock('../pipeline/sandbox-runner.js', async (importOriginal) => {
 import { MockSandboxDriver } from '../pipeline/sandbox-runner.js';
 import { runCleanRoomSigner, unsignedReportPath } from '../pipeline/clean-room-signer.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { stateOfRun } from '../governance/fork-status.js';
 import { _ucvgSeams, runUcvgCli } from './ucvg.js';
 
 const HEAD = 'a'.repeat(40);
@@ -114,6 +115,17 @@ describe('sandbox stop (AISDLC-1760)', () => {
       expect(text).not.toMatch(/tests? (failed|did not pass)|"?FAILED/i);
     }
     expect(log).not.toContain('differentialTest=');
+
+    // The workflow's status-comment job reads the same report.
+    expect(
+      stateOfRun({
+        classifyResult: 'success',
+        budgetAllowed: 'true',
+        degraded: 'false',
+        signResult: 'failure',
+        report,
+      }),
+    ).toEqual({ state: 'blocked-on-us', items: [{ message }] });
   });
 
   it('sandbox error: no model call, approved:false report, Stage 4 refuses', async () => {
