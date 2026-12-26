@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1762
 title: 'fix(pipeline-cli): a slow health probe opens no webhook outage, and recovery closes any open record'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
