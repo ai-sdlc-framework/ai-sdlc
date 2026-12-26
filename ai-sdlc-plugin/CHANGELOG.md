@@ -5,6 +5,21 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.57.0...ai-sdlc-plugin-v0.58.0) (2026-12-26)
+
+
+### Features
+
+* **pipeline-cli:** a fork PR a maintainer approved merges when its checks are green (AISDLC-1758) ([#4094](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4094)) ([f4f671a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f4f671a8bcc4da434ba96bbd9d8f22abc26eeb73))
+* rebuild and restart the control service and desktop app when main changes (AISDLC-1768) ([#4150](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4150)) ([afaedcb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afaedcb45fde2960da4b383295dc93c19f7e74b6))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+* wait for main when a check is red outside the task change (AISDLC-1751) ([#4114](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4114)) ([8c61139](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8c61139fb1fb56cc3022d670a4d097235d814dd1))
+
+
+### Bug Fixes
+
+* **plugin:** run the shipped cli-context and report a dead hook (AISDLC-1766) ([#4117](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4117)) ([54b1fa4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/54b1fa48664f1904426c0417a84de5787ac9e9a0))
+
 ## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.56.1...ai-sdlc-plugin-v0.57.0) (2026-12-26)
 
 

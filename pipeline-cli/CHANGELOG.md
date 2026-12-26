@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.57.0...pipeline-cli-v0.58.0) (2026-12-26)
+
+
+### Features
+
+* a late-pr alarm records its cause and closes when the PR merges (AISDLC-1750) ([#4156](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4156)) ([7728d79](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7728d7939330246b078a422bd91ab9d9e03f0e50))
+* **pipeline-cli:** a fork PR a maintainer approved merges when its checks are green (AISDLC-1758) ([#4094](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4094)) ([f4f671a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f4f671a8bcc4da434ba96bbd9d8f22abc26eeb73))
+* **pipeline-cli:** a fork PR always says what happens next (AISDLC-1759) ([#4154](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4154)) ([2cb833a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/2cb833a008f8a25bd8fd19f359b896c7bdb6a0f4))
+* preview decision options and drill into linked decisions (AISDLC-1745) ([#4121](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4121)) ([6c661c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6c661c9162372081846437db26c3a67996b58313))
+* rebuild and restart the control service and desktop app when main changes (AISDLC-1768) ([#4150](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4150)) ([afaedcb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afaedcb45fde2960da4b383295dc93c19f7e74b6))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+* wait for main when a check is red outside the task change (AISDLC-1751) ([#4114](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4114)) ([8c61139](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8c61139fb1fb56cc3022d670a4d097235d814dd1))
+* watchdog reports a planner-tier decision with no research started (AISDLC-1754) ([#4163](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4163)) ([b682685](https://github.com/ai-sdlc-framework/ai-sdlc/commit/b68268518859bee020618598e871241906ee9554))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** a slow webhook probe opens no outage (AISDLC-1762) ([#4173](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4173)) ([e8a3ee5](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e8a3ee5cbf677e1b6a83700da4573f59a92d8d71))
+* **pipeline-cli:** build after the pre-sign rebase before the push (AISDLC-1776) ([#4152](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4152)) ([90dc5a1](https://github.com/ai-sdlc-framework/ai-sdlc/commit/90dc5a1df720ac2452be053918b833ae5b686466))
+* **pipeline-cli:** cli-hierarchy status reads the board once (AISDLC-1781) ([#4157](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4157)) ([097e2df](https://github.com/ai-sdlc-framework/ai-sdlc/commit/097e2df0d7888df7f60eeff7bac43b6602e1a388))
+* **pipeline-cli:** every machine-run test suite waits for a host-wide verify slot (AISDLC-1769) ([#4153](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4153)) ([9e9f712](https://github.com/ai-sdlc-framework/ai-sdlc/commit/9e9f712e1623bb44f947968c3519dd533ca9c39c))
+* **pipeline-cli:** knowledge ingest keeps every section when headings repeat (AISDLC-1772) ([#4155](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4155)) ([207481f](https://github.com/ai-sdlc-framework/ai-sdlc/commit/207481ffe4c914296a3863c4497d8c4374bbcaf5))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/reference bumped to 0.58.0
+
 ## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/pipeline-cli-v0.56.1...pipeline-cli-v0.57.0) (2026-12-26)
 
 

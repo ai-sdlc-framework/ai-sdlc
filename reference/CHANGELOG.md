@@ -1,5 +1,14 @@
 # @ai-sdlc/reference
 
+## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.57.0...reference-v0.58.0) (2026-12-26)
+
+
+### Features
+
+* a late-pr alarm records its cause and closes when the PR merges (AISDLC-1750) ([#4156](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4156)) ([7728d79](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7728d7939330246b078a422bd91ab9d9e03f0e50))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+* wait for main when a check is red outside the task change (AISDLC-1751) ([#4114](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4114)) ([8c61139](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8c61139fb1fb56cc3022d670a4d097235d814dd1))
+
 ## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/reference-v0.56.1...reference-v0.57.0) (2026-12-26)
 
 
