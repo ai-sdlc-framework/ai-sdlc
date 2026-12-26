@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1751
 title: 'feat(pipeline-cli): a check that is red on main outside the task change waits for main and retries, without an escalation'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -29,15 +29,53 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A test: failing files outside the diff that also fail on main give a parked verdict with reason `waiting for main`, no decision record and no repair round used.
-- [ ] #2 A test: a failure inside the diff, and a failure outside it that passes on main, are handled as before.
-- [ ] #3 A test: when main passes again the task is re-entered once, with the rebase note.
-- [ ] #4 The planner gets one line for each red-main cause, not one for each parked task.
-- [ ] #5 Replayed on the case of DEC-0647 (base baeab969d, 34 files under `.ai-sdlc/decisions/evidence/`), the rule parks the task and resumes it after PR #4021; the PR body shows the replay.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
+- [x] #1 A test: failing files outside the diff that also fail on main give a parked verdict with reason `waiting for main`, no decision record and no repair round used.
+- [x] #2 A test: a failure inside the diff, and a failure outside it that passes on main, are handled as before.
+- [x] #3 A test: when main passes again the task is re-entered once, with the rebase note.
+- [x] #4 The planner gets one line for each red-main cause, not one for each parked task.
+- [x] #5 Replayed on the case of DEC-0647 (base baeab969d, 34 files under `.ai-sdlc/decisions/evidence/`), the rule parks the task and resumes it after PR #4021; the PR body shows the replay.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` and `pnpm dark-code:check` pass.
 
 ## Context
 
 - **Operator, 2026-12-25:** "isn't this mostly a deterministic workflow process couldn't we automate the majority of it?" and, on the proposal, "Okay, file those tasks".
 - **Records.** DEC-0647 and DEC-0648 are the worked examples. The executor step that runs verification and writes the escalation is to be located first (`/ai-sdlc execute` pipeline steps); name it in the PR.
 - **Knowledge store.** `cli-context query "decision automation late-pr alarm planner notice evidence draft"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+Fixed the six review findings on the red-on-main rule and added the missing tests, committed on top of PR #4114 and not pushed. The main fix: the run on main no longer expands `pnpm test`, so a red test on main is now recognised.
+
+## Changes
+
+- pipeline-cli/src/cli/hierarchy.ts
+- pipeline-cli/src/dispatch/board.ts
+- pipeline-cli/src/dispatch/red-main.ts
+- pipeline-cli/src/dispatch/red-main.test.ts
+- pipeline-cli/src/hierarchy/dispatch-loop.test.ts
+- pipeline-cli/src/hierarchy/reconcile.test.ts
+- pipeline-cli/src/hierarchy/red-main-recheck.ts
+- pipeline-cli/src/next-step/init.ts
+- pipeline-cli/src/next-step/init.test.ts
+- pipeline-cli/src/steps/red-main-check.ts
+- pipeline-cli/src/steps/red-main-check.test.ts
+- pipeline-cli/src/steps/verify-commands.ts
+
+## Design decisions
+
+All six findings are fixed, so nothing needed adding to the PR body. Not rebased or pushed, as instructed for a resumed round. `pnpm dark-code:check` also passes. `.ai-sdlc/reviews/aisdlc-1751.jsonl` was already modified in the worktree before this round; I left it uncommitted and untouched. Unattributable output (finding 5) now covers vitest unhandled or startup errors, a `pnpm -r` package reported `Failed` with no failing item, a node:test failure total above the named tests, an unlocated `error TS` line and eslint's max-warnings message. All of these are handled as an ordinary failure. The detection relies on those output formats; a failure printed in some other form would not be caught.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (28752 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
