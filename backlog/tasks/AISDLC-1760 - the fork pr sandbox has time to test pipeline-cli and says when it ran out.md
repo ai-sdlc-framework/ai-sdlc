@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1760
 title: 'fix(pipeline-cli): the fork PR sandbox has time to test pipeline-cli, and says so when it runs out'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
