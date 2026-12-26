@@ -331,26 +331,17 @@ Hooks build line (AISDLC-1541): for each dispatch host (`operator-dispatch`) `st
 (`ai-sdlc-plugin/hooks/hierarchy/executor.ts`) of the module the host loaded, written into its heartbeat;
 `<m>` is the same constant in the checkout `status` runs from. A host that loaded an older build, or one
 that predates build reporting (`loaded unknown (predates build reporting)`), ends in `STALE, reload with
-\`cli-hierarchy restart <name>\``: the host still runs the code it loaded, so a fix on `main` (such as the
-AISDLC-1507 reenter reply wording) does nothing until it is reloaded. Reload it with
-`cli-hierarchy restart operator-dispatch` (a fresh session loads the installed plugin; run
-`/plugin update` first when the installed plugin is older than the checkout). Bump `HOOKS_MODULE_BUILD`
-with any change under `ai-sdlc-plugin/hooks/hierarchy/`. No line is printed when the host wrote no heartbeat
+\`cli-hierarchy restart <name>\``: the host still runs the code it loaded, so a fix on `main`(such as the
+AISDLC-1507 reenter reply wording) does nothing until it is reloaded. Reload it with`cli-hierarchy restart operator-dispatch`(a fresh session loads the installed plugin; run`/plugin update`first when the installed plugin is older than the checkout). Bump`HOOKS_MODULE_BUILD`with any change under`ai-sdlc-plugin/hooks/hierarchy/`. No line is printed when the host wrote no heartbeat
 (`absent`).
-The `CONTEXT` column (AISDLC-1066) is the session's live context size in k tokens: the last assistant record's
-`usage` (input plus cache read plus cache creation) in its transcript
-`~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`, found through the session id in the harness session
-registry and read by seeking from the end of the file (at most 1 MiB, never the whole file). `OVER` follows the
-value when it exceeds the role's clear threshold, `?` means the transcript could not be found, and `-` a
-session whose window is gone. `status --json` carries `contextTokens` and `overThreshold` per session; `status`
-and `up` print one `warning:` line per session that is over. This catches the dead-module case: when the hooks
-module is not loaded nothing rotates the session, so an executor sits at 450k to 966k context showing `busy`
-and `ENV ok`; the column makes that visible within an hour. The CLI only reports; rotation stays with the
+The `CONTEXT`column (AISDLC-1066) is the session's live context size in k tokens: the last assistant record's`usage`(input plus cache read plus cache creation) in its transcript`~/.claude/projects/<encoded cwd>/<sessionId>.jsonl`, found through the session id in the harness session
+registry and read by seeking from the end of the file (at most 1 MiB, never the whole file). `OVER`follows the
+value when it exceeds the role's clear threshold,`?`means the transcript could not be found, and`-`a
+session whose window is gone.`status --json`carries`contextTokens`and`overThreshold`per session;`status`and`up`print one`warning:`line per session that is over. This catches the dead-module case: when the hooks
+module is not loaded nothing rotates the session, so an executor sits at 450k to 966k context showing`busy`and`ENV ok`; the column makes that visible within an hour. The CLI only reports; rotation stays with the
 module and the dispatch session.
-The line `N unbriefed, M waiting (--ids lists them)` (AISDLC-1537) counts dispatchable open tasks under
-`backlog/tasks/` that are on no brief and not on the board (nothing would ever queue them); write a brief
-for them. `waiting` ones have a dependency not done. `--ids` lists the ids and their dependencies instead.
-`held for planner:` and `blocked:` lines print one per item with or without `--ids`, and `--json` is the same
+The line `N unbriefed, M waiting (--ids lists them)`(AISDLC-1537) counts dispatchable open tasks under`backlog/tasks/`that are on no brief and not on the board (nothing would ever queue them); write a brief
+for them.`waiting`ones have a dependency not done.`--ids`lists the ids and their dependencies instead.`held for planner:`and`blocked:`lines print one per item with or without`--ids`, and `--json` is the same
 with or without it.
 
 ```bash
@@ -509,10 +500,10 @@ leaves the live receiver's record in place.
 `--feed-pid`) creates a random 32-byte secret there when none exists; if a receiver was already running,
 it and the forwarder are started again with it. Order of sources:
 
-| Feed                                  | Source                                                  |
-| ------------------------------------- | ------------------------------------------------------- |
-| `gh-forward`, `none` or none recorded | the secret file, else `AI_SDLC_WEBHOOK_SECRET`          |
-| `tunnel`                              | `AI_SDLC_WEBHOOK_SECRET` only (GitHub's hook holds it)  |
+| Feed                                  | Source                                                 |
+| ------------------------------------- | ------------------------------------------------------ |
+| `gh-forward`, `none` or none recorded | the secret file, else `AI_SDLC_WEBHOOK_SECRET`         |
+| `tunnel`                              | `AI_SDLC_WEBHOOK_SECRET` only (GitHub's hook holds it) |
 
 So a process started with an old variable neither writes the old value back into the agent file nor
 reports it as out of date, and `up`, `restart`, `status`, `doctor` and repair need no variable once the
@@ -621,12 +612,33 @@ without an event (a PR in `pr-snapshot.json` changed head or appeared (a merge o
 | `degraded` | No event for `staleAfterMinutes` (30) while a PR changed in that window, or the forwarder pid is gone while the receiver is up. |
 | `down`     | Receiver pid or port dead, or no event for `downAfterMinutes` (120) with PR activity in that window.                            |
 
+**The `/health` probe (AISDLC-1762).** The receiver is asked who it is, and a probe without an identity is one of
+three results:
+
+| Result         | Meaning                                  | Class                                                                        |
+| -------------- | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| `refused`      | Nothing listens on the port.             | `down`                                                                       |
+| `wrong answer` | Something answered, but not as expected. | `down` (another board's receiver is also `down`)                             |
+| `timeout`      | No answer in time, as on a loaded host.  | `unverified` while the recorded receiver process is alive, else `down` (pid) |
+
+`unverified` neither opens nor closes an episode. When timeouts continue for 10 minutes and no event arrives in that
+time, the class is `down`; a gap of more than 10 minutes between two probes starts the count again. The series is kept
+in `<board-dir>/webhook-probe-timeout.json`. During a shorter series `webhook up` treats the receiver as running and
+starts no second one.
+
 The thresholds are `spec.webhook.staleAfterMinutes` and `spec.webhook.downAfterMinutes` in
 `.ai-sdlc/pr-lifecycle.yaml`. The dispatch tick reads the class once per tick and reports to the planner
 (a report of kind `webhook-health`) only when the class changes. Entering `degraded` or `down` files one
 operational escalation per episode (`cli-decisions escalate --route operational` shape, scope
 `webhook-health:<since>`) and fires the stall-notice channel once; returning to `healthy` closes the
-episode with a note. The fix is operator-only (it touches the operator's account and network): reinstall the
+episode with a note.
+
+**When a record closes.** A record is withdrawn on a `healthy` pass when an event was received after its episode
+started. The episode start is saved to `webhook-health.json` before the decision is opened, and the decision id after
+it. A record left open while that file reads `healthy` is withdrawn too: the tick reads the decision catalog only when
+the catalog changed since it last found no open record. Without a later event the record stays open.
+
+The fix is operator-only (it touches the operator's account and network): reinstall the
 forwarder agent with `cli-hierarchy webhook up --feed gh-forward`,
 re-register the repository hook, or `cli-hierarchy webhook up` when the receiver itself is down. Meanwhile dispatch
 polls `gh` (about 2,700 calls an hour), which is the cost a degraded feed hides.
@@ -733,12 +745,12 @@ the dispatch session about it.
 cli-hierarchy brief --tasks <id,...> | --rfc <RFC-NNNN> [--out <path>] [--force] [--notify]
 ```
 
-| Option             | Meaning                                                                        |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `--tasks <id,...>` | Task ids to include.                                                           |
-| `--rfc <RFC-NNNN>` | Include every open task that references the RFC.                               |
-| `--out <path>`     | Write to this file as it is, with no draft step.                               |
-| `--force`          | Replace an existing brief.                                                     |
+| Option             | Meaning                                                                       |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `--tasks <id,...>` | Task ids to include.                                                          |
+| `--rfc <RFC-NNNN>` | Include every open task that references the RFC.                              |
+| `--out <path>`     | Write to this file as it is, with no draft step.                              |
+| `--force`          | Replace an existing brief.                                                    |
 | `--notify`         | Confirm the brief: publish it, then message the dispatch session it is ready. |
 
 **Draft, then confirm (AISDLC-1724).** Without `--notify` the brief is a draft at
@@ -886,11 +898,11 @@ run `set`. Each change is appended to `<board>/loadout-changes.jsonl` with its t
 Calls counted in 14 days of this project's transcripts on one machine (2026-12; sessions and
 their subagents):
 
-| Role              | Sessions | MCP servers called                                                 | Plugin skills and agents used   |
-| ----------------- | -------- | ------------------------------------------------------------------ | ------------------------------- |
-| planner           | 163      | Chrome (built in) 38, playwright 11, a mail connector 3, Slack 2 | `ai-sdlc` 9, `impeccable` 4     |
-| operator-dispatch | 65       | none                                                               | `ai-sdlc` 4                     |
-| executor          | 1290     | none                                                               | `ai-sdlc` 1626                  |
+| Role              | Sessions | MCP servers called                                               | Plugin skills and agents used |
+| ----------------- | -------- | ---------------------------------------------------------------- | ----------------------------- |
+| planner           | 163      | Chrome (built in) 38, playwright 11, a mail connector 3, Slack 2 | `ai-sdlc` 9, `impeccable` 4   |
+| operator-dispatch | 65       | none                                                             | `ai-sdlc` 4                   |
+| executor          | 1290     | none                                                             | `ai-sdlc` 1626                |
 
 Suggested: leave the planner as it is (it keeps its browser tools, AISDLC-1669), and give
 dispatch and executors no server beyond the `ai-sdlc` one and no other plugin, by putting this
@@ -913,10 +925,10 @@ Name the plugins your own machine has; `cli-hierarchy loadout` lists them.
 Measured with a headless one-word prompt (`claude -p`) from the project root, two runs each.
 Memory is the peak resident size summed over the process tree.
 
-| Role                         | First-call context, before and after | Peak memory, before and after | Processes   |
-| ---------------------------- | ------------------------------------ | ----------------------------- | ----------- |
-| planner (unchanged)          | 44.6k, 44.6k tokens                  | 1.2 GB, 1.2 GB                | 14, 14      |
-| operator-dispatch, executor  | 44.6k, 37.0k tokens                  | 1.2 GB, 0.6 GB                | 14-16, 7    |
+| Role                        | First-call context, before and after | Peak memory, before and after | Processes |
+| --------------------------- | ------------------------------------ | ----------------------------- | --------- |
+| planner (unchanged)         | 44.6k, 44.6k tokens                  | 1.2 GB, 1.2 GB                | 14, 14    |
+| operator-dispatch, executor | 44.6k, 37.0k tokens                  | 1.2 GB, 0.6 GB                | 14-16, 7  |
 
 ### `restart`
 
@@ -1115,7 +1127,7 @@ cli-hierarchy scheduled-restart remove
 spec:
   hierarchy:
     scheduledRestart:
-      hour: 4        # daily at 04:00 local time (minute defaults to 0)
+      hour: 4 # daily at 04:00 local time (minute defaults to 0)
       # everyHours: 12   # or: every N hours instead of hour/minute
 ```
 
@@ -2145,13 +2157,13 @@ The `decision-to-research` row reminds the planner of work waiting at its tier. 
 
 The control service checks each resource sample (every 10 seconds) and raises a warning when a condition below holds. It raises them itself because it keeps running when launchd jobs do not.
 
-| Warning | Condition | For | Closes when | Next step in the text |
-| --- | --- | --- | --- | --- |
-| `disk` | free disk under 10% on the volume of a served project | 5 min | free disk is 10% or more | free space (`sweep-worktrees`, `ai-sdlc doctor`) |
-| `memory` | swap in use and available memory under the 4 GiB floor | 5 min | one sample without it | stop executors or close programs |
-| `load` | one-minute load over twice the core count | 15 min | one sample without it | check the busiest processes, lower the executor count |
-| `launches` | estimated process launches since the last restart over 1.5 billion | at once | the host restarted | restart when convenient; the limit is suspected, not proven |
-| `launchd` | a `com.ai-sdlc.*` launchd job has last exit code 78, or the watchdog job of a served project has not completed for 5 minutes (macOS) | 78: at once; else 5 min | neither holds | new processes may be failing on the whole host: try a command, restart the host |
+| Warning    | Condition                                                                                                                            | For                     | Closes when              | Next step in the text                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `disk`     | free disk under 10% on the volume of a served project                                                                                | 5 min                   | free disk is 10% or more | free space (`sweep-worktrees`, `ai-sdlc doctor`)                                |
+| `memory`   | swap in use and available memory under the 4 GiB floor                                                                               | 5 min                   | one sample without it    | stop executors or close programs                                                |
+| `load`     | one-minute load over twice the core count                                                                                            | 15 min                  | one sample without it    | check the busiest processes, lower the executor count                           |
+| `launches` | estimated process launches since the last restart over 1.5 billion                                                                   | at once                 | the host restarted       | restart when convenient; the limit is suspected, not proven                     |
+| `launchd`  | a `com.ai-sdlc.*` launchd job has last exit code 78, or the watchdog job of a served project has not completed for 5 minutes (macOS) | 78: at once; else 5 min | neither holds            | new processes may be failing on the whole host: try a command, restart the host |
 
 Only the watchdog job records its completed runs, so the 5-minute check covers that job; exit code 78 is checked for every loaded job. A pause of more than 2 minutes between samples (a sleeping host) starts a duration again. A reading that fails changes nothing. The thresholds are `HOST_WARNING_THRESHOLDS` in `pipeline-cli/src/hierarchy/host-warnings.ts` and appear as the `warning.*` rows of `resources.limits`.
 
@@ -2190,12 +2202,12 @@ The planner loop is driven by the report. The watchdog has no model and `cli-hie
 
 The watchdog may repair without a person from a closed list of four actions (RFC-0064 OQ-2). Each is idempotent, stops no running work and discards no unrecorded state. The list is `REPAIR_IDS` in `pipeline-cli/src/hierarchy/watchdog-repairs.ts`; a test pins it.
 
-| Repair id | Row | What it does |
-| --- | --- | --- |
-| `fallback-tick` | brief to queue (and the other rows the tick owns) | The scheduler's fallback tick fires on any pending hand-off, not only a non-empty queue (`host-liveness.ts`). A brief enters the queue only inside a tick, so a brief with an empty queue was never picked up. |
-| `requeue-claim` | claim to verdict | Moves a claim whose executor is gone (dead pid; or a stale heartbeat with no recorded pid and no roster session of the worker's name, or a roster session whose pid is dead) back to the queue with `requeueInflight`, within the reaper's retry limit. Once requeued the claim is no longer inflight, so a second run does nothing. A claim whose branch already has an open or merged PR is not requeued: a success verdict with the PR number is written instead. The PR comes from the landing records or the PR snapshot, else from one cached `gh pr list --head` read; if that read fails, nothing is requeued and the attempt is recorded as `skipped`, which does not count toward the failure limit, so a later run asks again. A PR open before the claim (`resume.prNumber`, `fixesPr`) does not count unless it has merged. A claim whose task has a `done/` completion marker or success verdict is dropped and nothing is queued. A stale heartbeat from a live executor (for example during a long verify run) is only reported, as `no heartbeat, executor alive`. |
-| `rebuild-forwarder` | component liveness (`webhook`) | Runs the existing webhook repair (kickstart or reinstall of the forwarder agent) when the row is bad. |
-| `retry-control-line` | control line | Sends a `reenter` control line again, as a new message request, once the reconcile lock is free; the old request is marked `<id>.retried`. |
+| Repair id            | Row                                               | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fallback-tick`      | brief to queue (and the other rows the tick owns) | The scheduler's fallback tick fires on any pending hand-off, not only a non-empty queue (`host-liveness.ts`). A brief enters the queue only inside a tick, so a brief with an empty queue was never picked up.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `requeue-claim`      | claim to verdict                                  | Moves a claim whose executor is gone (dead pid; or a stale heartbeat with no recorded pid and no roster session of the worker's name, or a roster session whose pid is dead) back to the queue with `requeueInflight`, within the reaper's retry limit. Once requeued the claim is no longer inflight, so a second run does nothing. A claim whose branch already has an open or merged PR is not requeued: a success verdict with the PR number is written instead. The PR comes from the landing records or the PR snapshot, else from one cached `gh pr list --head` read; if that read fails, nothing is requeued and the attempt is recorded as `skipped`, which does not count toward the failure limit, so a later run asks again. A PR open before the claim (`resume.prNumber`, `fixesPr`) does not count unless it has merged. A claim whose task has a `done/` completion marker or success verdict is dropped and nothing is queued. A stale heartbeat from a live executor (for example during a long verify run) is only reported, as `no heartbeat, executor alive`. |
+| `rebuild-forwarder`  | component liveness (`webhook`)                    | Runs the existing webhook repair (kickstart or reinstall of the forwarder agent) when the row is bad.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `retry-control-line` | control line                                      | Sends a `reenter` control line again, as a new message request, once the reconcile lock is free; the old request is marked `<id>.retried`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 **The hold rule.** `requeue-claim` does not run while the board is held, whoever set the hold: `cli-hierarchy hold`, the canary or the budget pacer (all write `<board>/.hold`). The other three still run under a hold, and the watchdog still detects and reports. The fallback tick needs no check of its own: a held tick skips claims, relaunches, re-queues, stall reaping and session restarts, and keeps ingesting and reporting. A requeue skipped for a hold is recorded as a `skipped` attempt with `holdReason` in `watchdog-report.json` (`repairs`) and `watchdog.jsonl`.
 
@@ -2205,11 +2217,11 @@ The watchdog may repair without a person from a closed list of four actions (RFC
 
 Besides the four repairs, the watchdog restarts one component whose liveness row is bad, on evidence (RFC-0064 OQ-2). `cli-hierarchy watchdog run` makes these restarts before it evaluates the table, and `pipeline-cli/src/hierarchy/watchdog-restarts.ts` holds the rules.
 
-| Component | Evidence | Restart |
-| --- | --- | --- |
-| `host` (dispatch session) | last tick older than three intervals or made by the scheduler; or the registry working directory is not the project root | `restart <dispatch session>` |
-| `scheduler` | recorded pid is dead; or the process started before the build on disk (`dist/cli/dispatch.js`) was written | scheduler stop and start |
-| `webhook` | PRs changed, no event arrived, and the receiver and the forwarder are alive | receiver stop and start, keeping port and feed |
+| Component                 | Evidence                                                                                                                 | Restart                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `host` (dispatch session) | last tick older than three intervals or made by the scheduler; or the registry working directory is not the project root | `restart <dispatch session>`                   |
+| `scheduler`               | recorded pid is dead; or the process started before the build on disk (`dist/cli/dispatch.js`) was written               | scheduler stop and start                       |
+| `webhook`                 | PRs changed, no event arrived, and the receiver and the forwarder are alive                                              | receiver stop and start, keeping port and feed |
 
 `judgment` DOWN is not a process: it is reported (`componentRestarts` in `watchdog-report.json`) and never restarted. Executors and the planner are never restarted on evidence.
 
@@ -2538,14 +2550,14 @@ removable. The board supplies the inflight tasks, `gh pr list --head <branch> --
 supplies the PR state per branch (never a recent-200 list, which lost every older PR), and
 directory ages supply the grace and stale rules.
 
-| Disposition     | When                                                                                                                                            | Action  |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `keep-inflight` | Task id inflight on the board, or a `.active-task` sentinel under 24 h old; also a branch with no PR whose directory is inside the grace window | kept    |
-| `keep-open-pr`  | The branch has an OPEN PR whose head moved within the stale window                                                                              | kept    |
-| `remove-merged` | PR MERGED                                                                                                                                       | removed |
-| `remove-closed` | PR CLOSED, not merged                                                                                                                           | removed |
-| `remove-no-pr`  | No PR and the directory mtime is older than the grace window                                                                                    | removed |
-| `remove-stale`  | OPEN PR whose branch head commit is older than the stale window                                                                                 | removed |
+| Disposition     | When                                                                                                                                             | Action  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| `keep-inflight` | Task id inflight on the board, or a `.active-task` sentinel under 24 h old; also a branch with no PR whose directory is inside the grace window  | kept    |
+| `keep-open-pr`  | The branch has an OPEN PR whose head moved within the stale window                                                                               | kept    |
+| `remove-merged` | PR MERGED                                                                                                                                        | removed |
+| `remove-closed` | PR CLOSED, not merged                                                                                                                            | removed |
+| `remove-no-pr`  | No PR and the directory mtime is older than the grace window                                                                                     | removed |
+| `remove-stale`  | OPEN PR whose branch head commit is older than the stale window                                                                                  | removed |
 | `keep-unsaved`  | Any removal above except `remove-merged`, when the tree has uncommitted or untracked files or the branch has commits not on origin (AISDLC-1519) | kept    |
 
 A worktree is removed only when nothing is lost (AISDLC-1519). `remove-merged` removes even a
@@ -2832,6 +2844,7 @@ GitHub, classifies it (`pr-state.ts`) and then:
 
   A conflicted PR whose task a live executor still holds refuses a note; send it again when the
   round ends.
+
 - `resume.developerRound: true` on the manifest (set by a note or by `--developer-round`,
   AISDLC-1053) makes `next-step` bypass the `review-skipped: unchanged` shortcut, run the
   developer, then clear the flag from the inflight manifest and take the normal delta review on

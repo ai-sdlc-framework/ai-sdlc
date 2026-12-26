@@ -7,13 +7,15 @@
  * State is `<board-dir>/webhook-health.json`.
  */
 
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
   makeDecisionWithdrawnEvent,
+  resolveEventLogPath,
+  resolveEventsDir,
   withEventLogLock,
 } from '../decisions/event-log.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
@@ -59,6 +61,13 @@ export interface WebhookHealthTickDeps {
   escalate?: (input: WebhookEscalationInput) => string | undefined;
   /** Withdraws the open webhook-health decisions (the remembered id, if any, is a hint only). */
   closeEpisode?: (decisionId: string | undefined, note: string) => void;
+  /**
+   * Withdraws the open records whose episode started before `lastEventAt`, whatever the state
+   * file says, and returns how many stay open (AISDLC-1762).
+   */
+  closeStale?: (lastEventAt: string, note: string) => number;
+  /** Changes whenever the catalog does: the cheap check before `closeStale` reads it. */
+  catalogStamp?: () => string;
   /** The stall-notice channel (desktop notification and digest line). */
   notify?: (message: string) => void;
   /** Self-repair of the feed, tried before any decision is opened (AISDLC-1299). */
@@ -74,6 +83,8 @@ interface State {
   escalated?: boolean;
   /** Repair attempts of this episode inside the rate-limit window (AISDLC-1299). */
   attempts?: RepairAttempt[];
+  /** The catalog stamp at which no webhook-health record was open. */
+  checkedCatalog?: string;
 }
 
 export interface WebhookHealthTickResult {
@@ -143,7 +154,10 @@ export function runWebhookHealthTick(deps: WebhookHealthTickDeps): WebhookHealth
   if (h.class === 'unverified') return { health: h };
 
   if (h.class === 'healthy') {
-    if (h.class === state.class) return { health: h };
+    if (h.class === state.class) {
+      closeLeftoverRecords(deps, h, state, nowIso);
+      return { health: h };
+    }
     // Close only on proof: an event received after the episode started.
     const at = h.signals.lastEventAt ? Date.parse(h.signals.lastEventAt) : NaN;
     if (state.since && !(at > Date.parse(state.since))) return { health: h };
@@ -192,6 +206,9 @@ export function runWebhookHealthTick(deps: WebhookHealthTickDeps): WebhookHealth
   }
 
   const changed = h.class !== state.class;
+  // The episode start is saved before a decision is opened: a pass cut off in between still
+  // leaves a state that the next healthy pass closes (AISDLC-1762).
+  if (escalate) writeState(deps.boardDir, next);
   const reasonText = h.reasons.join('; ');
   const repoTag = h.repo ? ` (${h.repo})` : '';
   if (escalate) {
@@ -223,6 +240,23 @@ export function runWebhookHealthTick(deps: WebhookHealthTickDeps): WebhookHealth
   };
 }
 
+/** A record left open although the state file reads healthy (AISDLC-1762). */
+function closeLeftoverRecords(
+  deps: WebhookHealthTickDeps,
+  h: WebhookHealth,
+  state: State,
+  nowIso: string,
+): void {
+  const { lastEventAt } = h.signals;
+  if (!deps.closeStale || !lastEventAt) return;
+  const stamp = deps.catalogStamp?.();
+  if (stamp !== undefined && stamp === state.checkedCatalog) return;
+  const open = deps.closeStale(lastEventAt, `webhook health recovered at ${nowIso}`);
+  if (open === 0 && stamp !== undefined) {
+    writeState(deps.boardDir, { class: 'healthy', checkedCatalog: stamp });
+  }
+}
+
 function writeState(boardDir: string, state: State): void {
   mkdirSync(boardDir, { recursive: true });
   writeFileSync(path.join(boardDir, STATE_FILE), JSON.stringify(state) + '\n');
@@ -232,29 +266,49 @@ function writeState(boardDir: string, state: State): void {
 export const WEBHOOK_HEALTH_SCOPE = 'webhook-health';
 
 /** Open webhook-health decisions in the store (older records carry `webhook-health:<since>`). */
-function openWebhookDecisionIds(workDir: string): string[] {
-  const out: string[] = [];
+function openWebhookDecisions(workDir: string): { id: string; since: string }[] {
+  const out: { id: string; since: string }[] = [];
   for (const d of listDecisions({ workDir }).decisions) {
     const scope = d.metadata.scope ?? '';
     if (scope !== WEBHOOK_HEALTH_SCOPE && !scope.startsWith(`${WEBHOOK_HEALTH_SCOPE}:`)) continue;
     if (isClosedLifecycle(d.status.lifecycle)) continue;
-    out.push(d.metadata.id);
+    const since = /Episode since (\S+)\.\s*$/.exec(d.spec.body ?? '')?.[1];
+    out.push({ id: d.metadata.id, since: since ?? d.metadata.created });
   }
   return out;
+}
+
+function mtimeStamp(file: string): string {
+  try {
+    const s = statSync(file);
+    return `${s.mtimeMs}/${s.size}`;
+  } catch {
+    return '-';
+  }
 }
 
 /** File and close the operational escalation in the decision catalog (the `cli-decisions escalate --route operational` record). */
 export function catalogWebhookEscalation(
   workDir: string,
   boardDir?: string,
-): Pick<WebhookHealthTickDeps, 'escalate' | 'closeEpisode'> {
+): Pick<WebhookHealthTickDeps, 'escalate' | 'closeEpisode' | 'closeStale' | 'catalogStamp'> {
+  const withdraw = (ids: string[], note: string): void => {
+    for (const decisionId of ids) {
+      appendDecisionEvent(
+        // Nobody answered it: the condition cleared (AISDLC-1654).
+        makeDecisionWithdrawnEvent({ decisionId, reason: note, by: 'framework' }),
+        { workDir },
+      );
+    }
+    persistBoardDecisionLog({ workDir, ...(boardDir ? { boardDir } : {}) });
+  };
   return {
     escalate: (input) => {
       // Look up, allocate and append under one lock so two ticks cannot open two records
       // or take the same id (listDecisions takes no lock, so this is not reentrant-unsafe).
       const decisionId = withEventLogLock({ workDir }, () => {
-        const existing = openWebhookDecisionIds(workDir);
-        if (existing.length > 0) return existing[0];
+        const existing = openWebhookDecisions(workDir);
+        if (existing.length > 0) return existing[0]!.id;
         const id = nextDecisionIdDurable({ workDir });
         appendDecisionEvent(
           makeDecisionOpenedEvent({
@@ -284,15 +338,24 @@ export function catalogWebhookEscalation(
       return decisionId;
     },
     closeEpisode: (_decisionId, note) => {
-      for (const decisionId of openWebhookDecisionIds(workDir)) {
-        appendDecisionEvent(
-          // Nobody answered it: the condition cleared (AISDLC-1654).
-          makeDecisionWithdrawnEvent({ decisionId, reason: note, by: 'framework' }),
-          { workDir },
+      withdraw(
+        openWebhookDecisions(workDir).map((d) => d.id),
+        note,
+      );
+    },
+    closeStale: (lastEventAt, note) => {
+      const open = openWebhookDecisions(workDir);
+      const stale = open.filter((d) => Date.parse(lastEventAt) > Date.parse(d.since));
+      if (stale.length > 0) {
+        withdraw(
+          stale.map((d) => d.id),
+          note,
         );
       }
-      persistBoardDecisionLog({ workDir, ...(boardDir ? { boardDir } : {}) });
+      return open.length - stale.length;
     },
+    catalogStamp: () =>
+      `${mtimeStamp(resolveEventsDir(workDir))}:${mtimeStamp(resolveEventLogPath(workDir))}`,
   };
 }
 

@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1762
 title: 'fix(pipeline-cli): a slow health probe opens no webhook outage, and recovery closes any open record'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -36,16 +36,47 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A probe timeout with a live receiver process opens no decision (test).
-- [ ] #2 A refused connection, a dead process and another board's answer are each still reported as `down` (tests).
-- [ ] #3 Timeouts for 10 minutes without a received event are reported as `down` (test with a fake clock).
-- [ ] #4 A pass that stops after the decision is opened and before the final state write leaves a state from which the next healthy pass withdraws the record (test).
-- [ ] #5 With the state file at `healthy` and an open `webhook-health` record, a healthy pass with a later event withdraws the record once; without a later event it stays open (tests).
-- [ ] #6 `docs/operations/cli-hierarchy.md` describes the three probe results and when a record closes.
-- [ ] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A probe timeout with a live receiver process opens no decision (test).
+- [x] #2 A refused connection, a dead process and another board's answer are each still reported as `down` (tests).
+- [x] #3 Timeouts for 10 minutes without a received event are reported as `down` (test with a fake clock).
+- [x] #4 A pass that stops after the decision is opened and before the final state write leaves a state from which the next healthy pass withdraws the record (test).
+- [x] #5 With the state file at `healthy` and an open `webhook-health` record, a healthy pass with a later event withdraws the record once; without a later event it stays open (tests).
+- [x] #6 `docs/operations/cli-hierarchy.md` describes the three probe results and when a record closes.
+- [x] #7 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Decisions.** DEC-0660 is the false record; it is withdrawn separately.
 - **Related.** AISDLC-1157, AISDLC-1167, AISDLC-1345 (`unverified`), AISDLC-1516, AISDLC-1654 (a recovered record is withdrawn by the framework).
 - **Knowledge store.** `cli-context query "webhook health probe timeout under load"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+A slow /health probe now reads as unverified instead of down, and becomes down only after 10 minutes of timeouts with no received event. The episode start is saved before the decision is opened, and a healthy pass withdraws leftover webhook-health records even when the state file already says healthy.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/webhook.ts
+- pipeline-cli/src/hierarchy/webhook-health.ts
+- pipeline-cli/src/hierarchy/types.ts
+- pipeline-cli/src/hierarchy/webhook-health.test.ts
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+The PR is a draft. The pre-push patch-coverage gate passed at 100%. Two choices go beyond the task text and are listed in the PR body: `webhookStatus` treats a receiver that has timed out for under 10 minutes as running, so `webhook up` does not start a second one; a gap of more than 10 minutes between probes restarts the timeout count. The TCP port probe now reports a timeout too, since it had the same fault. The task file /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1762/backlog/tasks/AISDLC-1762 - a slow health probe does not open a webhook outage and recovery always closes one.md has an uncommitted status change (To Do to In Progress) that was there when I started; I left it out of the commit for the orchestrator to finalize.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (6226 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

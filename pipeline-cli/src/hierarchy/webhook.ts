@@ -13,7 +13,7 @@ import process from 'node:process';
 import { createReceiver, FOREIGN_FILE, REFUSED_FILE } from '../dispatch/webhook-receiver.js';
 import { DEFAULT_WEBHOOK_PORT, loadPrLifecycleConfig } from './pr-lifecycle-config.js';
 import { eventEntries } from './pr-snapshot.js';
-import type { HierarchyDeps } from './types.js';
+import type { HierarchyDeps, CommandResult } from './types.js';
 import {
   ForwarderPersistError,
   resolveRepo,
@@ -116,32 +116,71 @@ export interface WebhookIdentity {
   boardDir: string;
 }
 
-/** Ask 127.0.0.1:<port>/health who answers, through `deps.run`; undefined when nothing valid answers. */
-function defaultProbeIdentity(deps: HierarchyDeps, port: number): WebhookIdentity | undefined {
+/**
+ * Why a probe got no identity (AISDLC-1762). A `timeout` says only that the answer was late,
+ * which a loaded machine does; `refused` and `wrong-answer` say the receiver is not there.
+ */
+export type WebhookProbeFailure = { failure: 'refused' | 'timeout' | 'wrong-answer' };
+
+/** What a `/health` probe returns; `undefined` reads as `refused`. */
+export type WebhookProbeResult = WebhookIdentity | WebhookProbeFailure | undefined;
+
+/** Exit codes of the probe scripts; any other non-zero status is a refusal. */
+const PROBE_TIMEOUT_EXIT = 2;
+const PROBE_WRONG_EXIT = 4;
+
+/** The probe process was killed or never ran: nothing was learned about the listener. */
+const probeUnanswered = (r: CommandResult | undefined): boolean =>
+  !!r && (r.timedOut === true || r.status === null || r.status === PROBE_TIMEOUT_EXIT);
+
+/** Ask 127.0.0.1:<port>/health who answers, through `deps.run`. */
+function defaultProbeIdentity(deps: HierarchyDeps, port: number): WebhookProbeResult {
   const script =
     `require('http').get({host:'127.0.0.1',port:${port},path:'/health',timeout:1000},r=>{` +
     `let b='';r.on('data',c=>b+=c);r.on('end',()=>{process.stdout.write(b);process.exit(0)})})` +
-    `.on('error',()=>process.exit(1)).on('timeout',()=>process.exit(1));` +
-    `setTimeout(()=>process.exit(1),1500)`;
+    `.on('error',e=>process.exit(e.code==='ECONNREFUSED'?1:${PROBE_WRONG_EXIT}))` +
+    `.on('timeout',()=>process.exit(${PROBE_TIMEOUT_EXIT}));` +
+    `setTimeout(()=>process.exit(${PROBE_TIMEOUT_EXIT}),1500)`;
+  let r: CommandResult | undefined;
   try {
-    const r = deps.run(process.execPath, ['-e', script], { cwd: deps.cwd });
-    if (r?.status !== 0) return undefined;
+    r = deps.run(process.execPath, ['-e', script], { cwd: deps.cwd });
+  } catch {
+    return { failure: 'timeout' };
+  }
+  if (probeUnanswered(r)) return { failure: 'timeout' };
+  if (r?.status === PROBE_WRONG_EXIT) return { failure: 'wrong-answer' };
+  if (r?.status !== 0) return { failure: 'refused' };
+  try {
     const j = JSON.parse(r.stdout ?? '') as { repo?: unknown; boardDir?: unknown };
-    if (typeof j.boardDir !== 'string') return undefined;
+    if (typeof j.boardDir !== 'string') return { failure: 'wrong-answer' };
     return { repo: typeof j.repo === 'string' ? j.repo : null, boardDir: j.boardDir };
   } catch {
-    return undefined;
+    return { failure: 'wrong-answer' };
   }
 }
 
-/** Why the listener on `port` is not this board's receiver; undefined when it is. */
+interface ProbeProblem {
+  reason: string;
+  repo: string | null;
+  timeout?: boolean;
+}
+
+/** Why the listener on `port` is not known to be this board's receiver; undefined when it is. */
 function identityProblem(
   deps: HierarchyDeps,
   port: number,
-  probe?: (port: number) => WebhookIdentity | undefined,
-): { reason: string; repo: string | null } | undefined {
+  probe?: (port: number) => WebhookProbeResult,
+): ProbeProblem | undefined {
   const id = (probe ?? deps.probeWebhookIdentity ?? ((p) => defaultProbeIdentity(deps, p)))(port);
-  if (!id) return { reason: `port ${port} does not answer /health as a receiver`, repo: null };
+  if (!id || 'failure' in id) {
+    const failure = id?.failure ?? 'refused';
+    const how = failure === 'refused' ? 'connection refused' : failure.replace('-', ' ');
+    return {
+      reason: `port ${port} does not answer /health as a receiver (${how})`,
+      repo: null,
+      ...(failure === 'timeout' ? { timeout: true } : {}),
+    };
+  }
   if (path.resolve(id.boardDir) !== path.resolve(deps.boardDir)) {
     return {
       reason: `port ${port} answers as another board's receiver (repository ${id.repo ?? 'unknown'}, board ${id.boardDir})`,
@@ -149,6 +188,43 @@ function identityProblem(
     };
   }
   return undefined;
+}
+
+/** Timeouts lasting this long, with no event received, mean the receiver hangs (AISDLC-1762). */
+export const PROBE_TIMEOUT_DOWN_MIN = 10;
+const PROBE_TIMEOUT_FILE = 'webhook-probe-timeout.json';
+
+interface ProbeTimeouts {
+  since: number;
+  last: number;
+}
+
+/** The running series of timeouts; a gap as long as the limit ends it (nothing was observed). */
+function readProbeTimeouts(boardDir: string, nowMs: number): ProbeTimeouts | undefined {
+  try {
+    const t = JSON.parse(readFileSync(path.join(boardDir, PROBE_TIMEOUT_FILE), 'utf-8'));
+    return typeof t.since === 'number' &&
+      typeof t.last === 'number' &&
+      nowMs - t.last <= PROBE_TIMEOUT_DOWN_MIN * 60_000
+      ? { since: t.since, last: t.last }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const hung = (since: number, nowMs: number): boolean =>
+  nowMs - since >= PROBE_TIMEOUT_DOWN_MIN * 60_000;
+
+/** Record one timeout; true when the series has lasted the limit since the last received event. */
+function recordProbeTimeout(boardDir: string, nowMs: number, newestEventMs: number): boolean {
+  const since = Math.max(readProbeTimeouts(boardDir, nowMs)?.since ?? nowMs, newestEventMs);
+  mkdirSync(boardDir, { recursive: true });
+  writeFileSync(
+    path.join(boardDir, PROBE_TIMEOUT_FILE),
+    JSON.stringify({ since, last: nowMs }) + '\n',
+  );
+  return hung(since, nowMs);
 }
 
 /** Whether a live receiver of this board is recorded, and whether there is a secret. */
@@ -159,7 +235,11 @@ export function webhookStatus(deps: HierarchyDeps, feedKind?: string): WebhookSt
   const s = readState(deps.boardDir);
   if (s && (deps.isAlive ?? defaultIsAlive)(s.pid)) {
     const problem = identityProblem(deps, s.port);
-    if (!problem) return { state: 'up', port: s.port, pid: s.pid };
+    // A late answer is not an absent receiver: `up` must not start a second one (AISDLC-1762).
+    const nowMs = problem?.timeout ? deps.now().getTime() : 0;
+    const series = problem?.timeout ? readProbeTimeouts(deps.boardDir, nowMs) : undefined;
+    const late = problem?.timeout && !(series && hung(series.since, nowMs));
+    if (!problem || late) return { state: 'up', port: s.port, pid: s.pid };
     return { state: 'off', reason: 'foreign listener', detail: problem.reason };
   }
   const collision = readCollision(deps.boardDir);
@@ -352,21 +432,22 @@ export interface WebhookHealthOptions {
   staleAfterMinutes?: number;
   downAfterMinutes?: number;
   /** Answers who listens on the port (`/health`); default asks over HTTP through `deps.run`. */
-  probeIdentity?: (port: number) => WebhookIdentity | undefined;
+  probeIdentity?: (port: number) => WebhookProbeResult;
   /** Answers whether the port accepts a connection; default probes with a short-lived node process. */
-  probePort?: (port: number) => boolean;
+  probePort?: (port: number) => boolean | 'timeout';
 }
 
 /** Synchronous TCP probe of 127.0.0.1:<port> through `deps.run`. */
-function defaultProbePort(deps: HierarchyDeps, port: number): boolean {
+function defaultProbePort(deps: HierarchyDeps, port: number): boolean | 'timeout' {
   const script =
     `const s=require('net').connect(${port},'127.0.0.1');` +
     `s.on('connect',()=>process.exit(0));s.on('error',()=>process.exit(1));` +
-    `setTimeout(()=>process.exit(1),1000)`;
+    `setTimeout(()=>process.exit(${PROBE_TIMEOUT_EXIT}),1000)`;
   try {
-    return deps.run(process.execPath, ['-e', script], { cwd: deps.cwd })?.status === 0;
+    const r = deps.run(process.execPath, ['-e', script], { cwd: deps.cwd });
+    return probeUnanswered(r) ? 'timeout' : r?.status === 0;
   } catch {
-    return false;
+    return 'timeout';
   }
 }
 
@@ -418,8 +499,10 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
   const port =
     pidAlive && state ? (opts.probePort ?? ((p) => defaultProbePort(deps, p)))(state.port) : false;
   const problem =
-    pidAlive && state && port ? identityProblem(deps, state.port, opts.probeIdentity) : undefined;
-  const receiver = pidAlive && !problem;
+    pidAlive && state && port === true
+      ? identityProblem(deps, state.port, opts.probeIdentity)
+      : undefined;
+  const timedOut = port === 'timeout' || problem?.timeout === true;
   const repo = state?.repo;
 
   const events = (
@@ -427,6 +510,9 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
   ).filter((e) => !repo || e.repo === null || e.repo.toLowerCase() === repo.toLowerCase());
   const newest = events.reduce((m, e) => Math.max(m, e.mtimeMs), 0);
   const ageMin = newest > 0 ? Math.max(0, Math.floor((nowMs - newest) / 60_000)) : null;
+  if (!timedOut) rmSync(path.join(deps.boardDir, PROBE_TIMEOUT_FILE), { force: true });
+  const receiverHung = timedOut && recordProbeTimeout(deps.boardDir, nowMs, newest);
+  const receiver = pidAlive && (timedOut ? !receiverHung : !problem);
 
   const activity = readActivity(deps.boardDir);
   const changes = Object.entries(activity.heads).map(([n, h]) => ({
@@ -443,7 +529,7 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
   const forwarder = receiver ? forwarderSignal(deps, state?.feed) : 'unknown';
   const signals: WebhookSignals = {
     receiver,
-    port: receiver ? port : false,
+    port: receiver ? (timedOut ? null : port === true) : false,
     lastEventAgeMin: ageMin,
     ...(newest > 0 ? { lastEventAt: new Date(newest).toISOString() } : {}),
     ...(state ? { receiverPort: state.port } : {}),
@@ -457,7 +543,12 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
 
   const reasons: string[] = [];
   let cls: WebhookClass = 'healthy';
-  if (problem) {
+  if (receiverHung) {
+    cls = 'down';
+    reasons.push(
+      `port ${state?.port} has not answered /health for ${PROBE_TIMEOUT_DOWN_MIN} min (timeout) and no event arrived`,
+    );
+  } else if (problem && !timedOut) {
     cls = 'down';
     reasons.push(problem.reason);
   } else if (!receiver) {
@@ -484,6 +575,12 @@ export function webhookHealth(deps: HierarchyDeps, opts: WebhookHealthOptions = 
   if (cls === 'healthy' && newest === 0) {
     cls = 'unverified';
     reasons.push('no event has been delivered yet, so the feed is unverified');
+  }
+  if (cls === 'healthy' && timedOut) {
+    cls = 'unverified';
+    reasons.push(
+      `port ${state?.port} did not answer /health in time, so the receiver is unverified`,
+    );
   }
   if (receiver && forwarder !== 'none' && forwarderLogFailing(deps)) {
     signals.forwarderFailing = true;
