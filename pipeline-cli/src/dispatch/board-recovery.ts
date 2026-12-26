@@ -10,10 +10,12 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  closeSync,
   existsSync,
   mkdirSync,
-  readdirSync,
+  openSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -346,11 +348,18 @@ export function backupBoard(
   writeBackupState(backupDir, attempt);
   const tmp = `${file}.tmp-${process.pid}`;
   try {
-    execFileSync(
-      'tar',
-      ['-czf', tmp, ...BACKUP_EXCLUDES.map((p) => `--exclude=${p}`), '-C', boardDir, '.'],
-      { stdio: 'ignore', timeout: BACKUP_TIMEOUT_MS },
-    );
+    // tar writes to stdout: opening the archive by name calls creat(2) on x64, which the
+    // fork PR sandbox's seccomp profile refuses (AISDLC-1760).
+    const fd = openSync(tmp, 'w');
+    try {
+      execFileSync(
+        'tar',
+        ['-czf', '-', ...BACKUP_EXCLUDES.map((p) => `--exclude=${p}`), '-C', boardDir, '.'],
+        { stdio: ['ignore', fd, 'pipe'], timeout: BACKUP_TIMEOUT_MS },
+      );
+    } finally {
+      closeSync(fd);
+    }
     renameSync(tmp, file);
   } catch (err) {
     rmSync(tmp, { force: true });
