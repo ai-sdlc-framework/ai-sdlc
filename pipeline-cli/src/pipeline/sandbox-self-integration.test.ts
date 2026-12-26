@@ -1,9 +1,10 @@
 /**
  * AISDLC-1296 AC-6, AISDLC-1760 — gated integration test: the sandbox runs this
  * repository's own HEAD with the committed `.ai-sdlc/untrusted-pr-gate.yaml`
- * and a diff that adds one passing test to a package. The `orchestrator` and
- * `pipeline-cli` cases run in parallel, and each prints its duration, which
- * `wallClockSeconds` must stay above. Runs only when
+ * and a diff that adds one passing test to a package. CI runs the `orchestrator`
+ * and `pipeline-cli` cases as parallel matrix jobs, one per
+ * `AI_SDLC_SANDBOX_SELF_PACKAGE`; without it both run here in parallel. Each
+ * prints its duration, which `wallClockSeconds` must stay above. Runs only when
  * `AI_SDLC_SANDBOX_INTEGRATION_TESTS=1` and Docker is available (network is
  * needed by the fetch container).
  */
@@ -19,7 +20,8 @@ const ENABLED =
   process.env['AI_SDLC_SANDBOX_INTEGRATION_TESTS'] === '1' &&
   spawnSync('docker', ['version'], { stdio: 'ignore' }).status === 0;
 
-const PACKAGES = ['orchestrator', 'pipeline-cli'];
+const SELECTED = process.env['AI_SDLC_SANDBOX_SELF_PACKAGE'];
+const PACKAGES = SELECTED ? [SELECTED] : ['orchestrator', 'pipeline-cli'];
 
 /** A diff adding one passing test under `<pkg>/src/`. */
 function probeDiff(pkg: string): string {
@@ -33,7 +35,7 @@ function probeDiff(pkg: string): string {
 
 describe.skipIf(!ENABLED)('sandbox on this repository (AISDLC-1296 AC-6)', () => {
   it(
-    'passes the base suite and a new test for both packages, in parallel',
+    'passes the base suite and a new test for each selected package',
     { timeout: 2_400_000 },
     async () => {
       const repoRoot = resolve(
