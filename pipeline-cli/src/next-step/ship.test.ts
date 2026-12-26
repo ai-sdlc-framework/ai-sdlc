@@ -1158,3 +1158,68 @@ describe('shipTask: verdict ref on every approved push (AISDLC-1193)', () => {
     );
   });
 });
+
+describe('shipTask: build after the pre-sign rebase (AISDLC-1776)', () => {
+  beforeEach(() => {
+    giveKey();
+    writeCodeqlOnPr();
+    writeDemoTaskFile(state.worktreePath);
+    writeFileSync(join(state.worktreePath, '.active-task'), 'AISDLC-900\n');
+    h.present.add(join(state.worktreePath, 'node_modules'));
+    // A trusted run, also when the suite itself runs in GitHub Actions.
+    vi.stubEnv('AI_SDLC_UNTRUSTED_RUN', '');
+    vi.stubEnv('GITHUB_ACTIONS', '');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  /** HEAD reads `before` until the rebase ran, then `after`. */
+  function scriptRebase(behind: boolean): void {
+    let rebased = false;
+    if (behind) h.runner.on(/merge-base --is-ancestor/, fail('', 1));
+    h.runner.on(/^git rebase origin\/main/, () => {
+      rebased = true;
+      return ok('');
+    });
+    h.runner.on(/^git rev-parse HEAD$/, () => ok(rebased ? 'after\n' : 'before\n'));
+    scriptShip();
+  }
+
+  const BUILD = /^pnpm build$/;
+
+  it('builds before the push when the rebase moved the branch', async () => {
+    scriptRebase(true);
+    await preSignRebase(h.ctx, state);
+    expect(state.preRebaseSha).toBe('before');
+    const res = await shipTask(h.ctx, state);
+    expect(res.action).toBe('done');
+    expect(indexOfCall(BUILD)).toBeGreaterThan(indexOfCall(/^git rebase origin\/main/));
+    expect(indexOfCall(BUILD)).toBeLessThan(indexOfCall(/^git push/));
+  });
+
+  it('does not push when that build fails', async () => {
+    h.runner.on(BUILD, fail('TS2305 boom'));
+    scriptRebase(true);
+    await preSignRebase(h.ctx, state);
+    const res = await shipTask(h.ctx, state);
+    expect(res.action === 'stop' && res.reason).toContain('TS2305');
+    expect(indexOfCall(/^git push/)).toBe(-1);
+  });
+
+  it('runs no build when the branch was not rebased', async () => {
+    scriptRebase(false);
+    await preSignRebase(h.ctx, state);
+    const res = await shipTask(h.ctx, state);
+    expect(res.action).toBe('done');
+    expect(state.preRebaseSha).toBeUndefined();
+    expect(indexOfCall(BUILD)).toBe(-1);
+  });
+
+  it('runs no build for an untrusted run', async () => {
+    vi.stubEnv('AI_SDLC_UNTRUSTED_RUN', '1');
+    scriptRebase(true);
+    await preSignRebase(h.ctx, state);
+    const res = await shipTask(h.ctx, state);
+    expect(res.action).toBe('done');
+    expect(indexOfCall(BUILD)).toBe(-1);
+  });
+});

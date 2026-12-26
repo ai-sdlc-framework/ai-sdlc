@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1776
 title: 'fix(pipeline-cli): the push step rebuilds the workspace after the rebase that comes before it'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
