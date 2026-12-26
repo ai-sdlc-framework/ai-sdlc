@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner — Alexander Kline"
+        "quote": "- [ ] Product owner \u2014 Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -109,7 +109,7 @@
       "claim": "Verify commands run in the task worktree.",
       "source": {
         "file": "pipeline-cli/src/next-step/next-step.ts",
-        "line": 251,
+        "line": 266,
         "quote": "cwd: state.worktreePath,"
       },
       "id": "f10",
