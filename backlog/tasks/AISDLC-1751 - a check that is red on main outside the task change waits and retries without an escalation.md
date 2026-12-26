@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1751
 title: 'feat(pipeline-cli): a check that is red on main outside the task change waits for main and retries, without an escalation'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
