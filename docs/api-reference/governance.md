@@ -201,14 +201,24 @@ spec:
 
   **The approval is a person's act.** Agent sessions use the operator's GitHub
   login, so the plugin's PreToolUse hook refuses, from an agent session, an
-  approving PR review (`gh pr review` with the approve flag, the REST and GraphQL
-  forms, an MCP review tool) and the approval of a pending deployment. A comment
-  or a request for changes stays allowed. **The hook covers sessions with the
-  plugin loaded and nothing else**: any other process holding the login can
-  approve. A write to those endpoints whose body it cannot
-  read, or a GraphQL mutation that the shell writes, is refused. It reads
-  command text, so a request built inside another program
-  (`python -c`, `node -e`, a shell alias) is not seen.
+  approving PR review (`gh pr review`, the REST and GraphQL forms, an MCP review
+  tool) and the approval of a pending deployment. The rule fails closed. A command
+  that touches the approval surface passes only in a plainly readable form: a
+  read, `gh pr review` with a literal comment or request-changes flag, or an API
+  write with a literal `COMMENT` or `REQUEST_CHANGES` event, or a literal
+  `rejected` state. A `gh api` or HTTP client write to GitHub whose endpoint or
+  GraphQL query cannot be read is refused, and so is a command that names the
+  surface and also runs a shell, `eval`, `source` or `xargs`. A variable in the
+  owner, repository or number part of an endpoint stays readable. Text that only
+  mentions an approval is allowed as a quoted argument or a heredoc; where the
+  hook refuses it, pass the text in a file.
+
+  **The limit.** The hook covers sessions with this plugin loaded, and only what
+  is visible in the command. A script file that approves when it runs is not
+  covered, nor is a request built inside another program (`python -c`, `node -e`,
+  a shell alias), a body file that the same command rewrites before it is sent,
+  or any other process holding the login. It does not make a forged approval
+  impossible.
 - **`--source-kind release` (AISDLC-702)** is the sanctioned path for the rolling
   release-please PR (`chore: release main`), for example
   `node pipeline-cli/bin/cli-merge-if-eligible.mjs <pr> --source-kind release --arm`

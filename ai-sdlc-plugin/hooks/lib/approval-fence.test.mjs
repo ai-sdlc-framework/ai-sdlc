@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -168,6 +168,94 @@ describe('approval-fence', () => {
       'git commit -m "docs: gh pr review --approve is refused"',
     ]) {
       assert.equal(d(c), 'none', c);
+    }
+  });
+
+  it('denies the forms the review rounds found', () => {
+    for (const c of [
+      'gh pr review ${PR} --approve',
+      'gh pr review ${PR:-7} -a',
+      'gh pr review $(gh pr view --json number -q .number) --approve',
+      'gh pr review 7 2>&1 --approve',
+      'gh pr review 7',
+      '$GH pr review 7 --approve',
+      '{ gh pr review 7 -a; }',
+      '(gh pr review 7 -a)',
+      'gh pr review 7 \\\n  --approve',
+      'xargs -I{} gh pr review {} --approve',
+      'echo 7 | xargs -I{} gh pr review {} --approve',
+      'gh api repos/{owner}/{repo}/pulls/7/reviews -f event=APPROVE',
+      'gh api repos/o/r/pulls/${PR}/reviews -f event=APPROVE',
+      `curl https://api.github.com/repos/o/r/pulls/\${PR}/reviews -d @approve.json`,
+      "gh api repos/{owner}/{repo}/actions/runs/9/pending_deployments -f state=approved -F 'environment_ids[]=1'",
+      "bash <<'EOF'\ngh pr review 7 --approve\nEOF",
+      'bash <<EOF\ngh pr review 7 --approve\nEOF',
+      "echo 'gh pr review 7 --approve' | bash",
+      "cat <<'EOF' | sh\ngh pr review 7 --approve\nEOF",
+      'bash <<< "gh pr review 7 --approve"',
+      '/usr/bin/env gh pr review 7 --approve',
+      'stdbuf -oL gh pr review 7 --approve',
+      'gh pr -R o/r review 7 --approve',
+      'gh api "$URL" --input approve.json',
+      'gh api "$URL" --input approved.json',
+      'gh api "$URL" --input comment.json',
+      'gh api -X POST "repos/o/r/pulls/7/$X" -f event=COMMENT',
+      `gh api ${REVIEWS} -f body=x`,
+      `curl -X POST "$URL" -H "Authorization: Bearer $GH_TOKEN" -d '{"event":"APPROVE"}'`,
+      'gh api graphql "$ARGS" -f a=b',
+      `gh api graphql -f query='mutation($e:PullRequestReviewEvent!){addPullRequestReview(input:{event:$e}){clientMutationId}}' -f e=COMMENT`,
+      'curl https://api.github.com/graphql -d "{$BODY}"',
+      "gh pr review 7 --approve 'unbalanced",
+      `bash -c 'gh api "$BASE/reviews" -f event=APPROVE'`,
+    ]) {
+      assert.equal(d(c), 'deny', c);
+    }
+  });
+
+  it('allows ordinary commands that only sit near the approval surface', () => {
+    for (const c of [
+      'gh pr list --search "review" -a bob',
+      'ls .ai-sdlc/reviews | xargs wc -l',
+      'gh pr list --search review -a bob',
+      'gh pr view 7 --json reviews && ls -a',
+      'gh pr review ${PR} --comment -b "x"',
+      'gh pr review 7 -c -b x && ls -a',
+      'gh api repos/{owner}/{repo}/issues/7/comments -f body=hi',
+      'gh api "repos/$REPO/issues/${N}/labels" -f "labels[]=x"',
+      'gh api -X PATCH repos/$OWNER/$REPO -f description=x',
+      'gh api repos/{owner}/{repo}/pulls/${PR}/reviews -f event=COMMENT -f body=hi',
+      'gh api repos/{owner}/{repo}/pulls/${PR}/reviews',
+      'curl -X POST "$SLACK_WEBHOOK" -d "$PAYLOAD"',
+      'grep -rn "gh pr review --approve" docs',
+      "cat > notes.md <<'EOF'\ngh pr review 7 --approve\nEOF",
+      'gh pr create --draft --title t --body "gh pr review --approve is refused"',
+      "bash scripts/x.sh && echo 'unbalanced",
+    ]) {
+      assert.equal(d(c), 'none', c);
+    }
+  });
+
+  it('names the allowed form in the reason', () => {
+    const { reason } = evaluateApprovalCommand('gh pr review 7 --approve');
+    assert.match(reason, /--request-changes/);
+    assert.match(reason, /in a file/);
+  });
+
+  it('is registered for MCP review tools in both manifests', () => {
+    for (const manifest of ['plugin.json', '.claude-plugin/plugin.json']) {
+      const { hooks } = JSON.parse(readFileSync(join(here, '..', '..', manifest), 'utf-8'));
+      const entries = hooks.PreToolUse.filter((e) =>
+        e.hooks.some((h) => h.command.includes('enforce-blocked-actions')),
+      );
+      for (const tool of [
+        'mcp__github__pull_request_review_write',
+        'mcp__github__create_pull_request_review',
+      ]) {
+        assert.ok(
+          entries.some((e) => new RegExp(`^(?:${e.matcher})$`).test(tool)),
+          `${manifest}: ${tool}`,
+        );
+      }
     }
   });
 

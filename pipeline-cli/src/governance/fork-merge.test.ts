@@ -26,6 +26,7 @@ interface World {
   reviews: Array<Record<string, unknown>>;
   laterReviews?: Array<Record<string, unknown>>;
   files: string[];
+  renamedFrom?: string;
   prReady: string;
   principal: 'ci-clean-room' | 'pipeline-step-11';
   verdict: 'approved' | 'changes_requested';
@@ -126,7 +127,13 @@ function fake(w: World) {
       return lines(reviewReads++ > 0 && w.laterReviews ? w.laterReviews : w.reviews);
     }
     if (key.includes('/compare/')) {
-      return lines(w.files.map((filename) => ({ filename, status: 'modified' })));
+      return lines(
+        w.files.map((filename) => ({
+          filename,
+          status: w.renamedFrom ? 'renamed' : 'modified',
+          previous_filename: w.renamedFrom,
+        })),
+      );
     }
     if (key.startsWith('pr checks')) return '[]';
     if (key.includes('/check-runs')) {
@@ -196,6 +203,11 @@ describe('runForkMerge', () => {
     ['verdict of another repo', { recordRepo: 'x/y' }, 'for repository'],
     ['unreadable record', { fail: 'contents/record.json' }, 'could not be read'],
     ['protected path', { files: ['docs/a.md', 'pkg/package.json'] }, 'protected path'],
+    [
+      'file renamed out of a protected path',
+      { files: ['docs/a.md'], renamedFrom: '.github/workflows/ci.yml' },
+      'protected path',
+    ],
     [
       'RFC with review authorities',
       {
