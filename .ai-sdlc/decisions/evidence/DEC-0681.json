@@ -132,7 +132,7 @@
       "claim": "The merge command refuses unless mergeStateStatus is CLEAN.",
       "source": {
         "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
-        "line": 1156,
+        "line": 1168,
         "quote": "if (ctx.mergeStateStatus !== 'CLEAN') {"
       },
       "status": "checked"
@@ -143,7 +143,7 @@
       "claim": "The merge command refuses when a required check is not green.",
       "source": {
         "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
-        "line": 1194,
+        "line": 1206,
         "quote": "required check(s) not green"
       },
       "status": "checked"
