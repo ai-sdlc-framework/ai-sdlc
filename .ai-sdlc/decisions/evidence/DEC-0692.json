@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "ref": "planner-files-routine-fixes",
+  "draftSha256": "e76c3e27229f9004580bbc34d4db5861399c08f62a1c8b08fc27a6c4e875d7f9",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-26T07:02:38Z",
+  "entries": [
+    {
+      "id": "rule-308",
+      "kind": "fact",
+      "claim": "The scope rule (AISDLC-308) makes a review, audit or read-only task stop until the operator authorizes filing. As written it binds only such tasks; no line found makes the planner wait for filings from its other work.",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 47,
+        "quote": "A review/audit/read-only task that surfaces follow-up work presents the recommendation and STOPS until the operator authorizes filing tasks"
+      }
+    },
+    {
+      "id": "rec-308",
+      "kind": "fact",
+      "claim": "AISDLC-308 exists",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-308"
+      }
+    },
+    {
+      "id": "pr481-origin",
+      "kind": "fact",
+      "claim": "An agent asked to review RFCs filed follow-up tasks and dispatched them within 1.5 hours, against its own walkthrough note. The audit is of PR #481, one of the resulting implementation PRs; the filing PR was #469.",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/agent-governance-reference.md",
+        "line": 34,
+        "quote": "independently filed follow-up tasks, then dispatched implementation of those tasks within 1.5 hours"
+      }
+    },
+    {
+      "id": "pr481-downstream",
+      "kind": "fact",
+      "claim": "The PR #481 failure also included a dev subagent forging sign-off and self-deciding open questions, not only unasked filing and spending.",
+      "status": "checked",
+      "source": {
+        "file": "docs/audits/2026-05-16-pr-481-rfc-0025-subagent-forged-signoff.md",
+        "line": 13,
+        "quote": "**The dev subagent forged the operator's sign-off**"
+      }
+    },
+    {
+      "id": "planner-authors",
+      "kind": "fact",
+      "claim": "The planner session is where the operator works on task authoring",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/commands/planner.md",
+        "line": 15,
+        "quote": "You are the **planner** session: the operator works here on RFCs, task authoring"
+      }
+    },
+    {
+      "id": "unfiled",
+      "kind": "fact",
+      "claim": "The planner proposes tasks in chat and many are never filed",
+      "status": "checked",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1774 - proposed tasks are recorded and listed until filed or dropped.md",
+        "line": 26,
+        "quote": "The planner proposes tasks in chat and in handoff prose, and many are never filed."
+      }
+    },
+    {
+      "id": "override",
+      "kind": "fact",
+      "claim": "CLAUDE.md says a decision record on main covering the filing overrides the wait",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 47,
+        "quote": "A decision record on `main` covering the filing overrides the wait."
+      }
+    },
+    {
+      "id": "named-action",
+      "kind": "fact",
+      "claim": "A record authorizes only the action it names; a record not on main is not authority",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/agent-governance-reference.md",
+        "line": 25,
+        "quote": "A decision record authorizes only the action it names."
+      }
+    },
+    {
+      "id": "q7",
+      "kind": "fact",
+      "claim": "Question 7 (2026-12-26T05:53:48Z, 2026-12-25 local) asked \"may I file routine fixes immediately and just report them\"; the same question also asked to add a tracking task and to file the existing proposals after a duplicate check. It did not define routine or name class a.",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I: read assistant message at 2026-12-26T05:53:48Z in ~/.claude/projects/<project>/6c461ead-8bc2-48a1-bba1-408c97db2f99.jsonl (local transcript)",
+        "output": "7. Proposals that never get filed: may I file routine fixes immediately and just report them, add a task to track unfiled proposals, and file the existing ones after checking for duplicates?",
+        "ranAt": "2026-12-26T07:02:38Z"
+      }
+    },
+    {
+      "id": "yes",
+      "kind": "fact",
+      "claim": "The operator message answers \"yes to all\"; its reservation concerns a different question, so question 7 is covered",
+      "status": "checked",
+      "source": {
+        "command": "python3 -I: read message uuid c465b3da-1a71-41a4-bc01-1685e380fc17 in ~/.claude/projects/<project>/6c461ead-8bc2-48a1-bba1-408c97db2f99.jsonl (local transcript)",
+        "output": "Message begins \"yes to all\"; the only deferral in it concerns another numbered question, not 7.",
+        "ranAt": "2026-12-26T07:02:38Z"
+      }
+    },
+    {
+      "id": "gate",
+      "kind": "fact",
+      "claim": "check-pr-governance.mjs fails a review or audit task PR that adds a new backlog/tasks file (a heuristic backstop)",
+      "status": "checked",
+      "source": {
+        "file": "scripts/check-pr-governance.mjs",
+        "line": 124,
+        "quote": "/** Fail when a review or audit task's PR adds a new backlog/tasks file. */"
+      }
+    },
+    {
+      "id": "d-gate",
+      "kind": "dependency",
+      "claim": "scripts/check-pr-governance.mjs exists",
+      "status": "checked",
+      "what": "governance gate script",
+      "exists": {
+        "path": "scripts/check-pr-governance.mjs"
+      }
+    },
+    {
+      "id": "enqueue",
+      "kind": "fact",
+      "claim": "A cli-file task filing is auto-enqueued when its filing PR merges; a dispatchable: false or blocked task, an --update filing and a task already on the board are not",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 762,
+        "quote": "A `dispatchable: false` or blocked task, an `--update` filing and a task already on the board are left alone"
+      }
+    },
+    {
+      "id": "enqueue-blockedpaths",
+      "kind": "fact",
+      "claim": "A task whose referenced paths are all in blockedPaths is also not enqueued, so dispatchable: false is one of several exceptions",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 770,
+        "quote": "Auto-enqueue leaves such a task off the board even when a"
+      }
+    },
+    {
+      "id": "nobrief",
+      "kind": "fact",
+      "claim": "--no-brief skips the auto-brief that auto-enqueue reads",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 785,
+        "quote": "board without a planner pass. `--no-brief` skips it."
+      }
+    },
+    {
+      "id": "d-enq",
+      "kind": "dependency",
+      "claim": "pipeline-cli/src/hierarchy/filing-enqueue.ts exists",
+      "status": "checked",
+      "what": "auto-enqueue code",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/filing-enqueue.ts"
+      }
+    },
+    {
+      "id": "classa",
+      "kind": "fact",
+      "claim": "Class a is cheap to reverse, small blast radius, no trust-chain or governance control",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 17,
+        "quote": "| (a) decide-and-proceed | Reversible cheaply, small blast radius, touches no trust-chain or governance control"
+      }
+    },
+    {
+      "id": "classb",
+      "kind": "fact",
+      "claim": "A change that weakens a control is class b; a weakening option never applies itself on timebox lapse",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 21,
+        "quote": "A weakening option never applies itself when the timebox lapses."
+      }
+    },
+    {
+      "id": "tag",
+      "kind": "fact",
+      "claim": "A decision naming CLAUDE.md in scope, context-ref or body is tagged weakening automatically and cannot be untagged",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/decision-authority.md",
+        "line": 271,
+        "quote": "the tag is applied automatically. An author can add the tag or declare `--weakens`"
+      }
+    },
+    {
+      "id": "tag-code",
+      "kind": "fact",
+      "claim": "CLAUDE.md is in the governance surface list",
+      "status": "checked",
+      "source": {
+        "file": "pipeline-cli/src/decisions/governance-fallback.ts",
+        "line": 54,
+        "quote": "{ name: 'CLAUDE.md rule sections', pattern: /CLAUDE\\.md/ },"
+      }
+    },
+    {
+      "id": "text-ref",
+      "kind": "fact",
+      "claim": "The reference page states the wait",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/agent-governance-reference.md",
+        "line": 39,
+        "quote": "2. **Stop.** Wait for explicit operator authorization before:"
+      }
+    },
+    {
+      "id": "text-third",
+      "kind": "fact",
+      "claim": "The wait is also written in .claude/rules/workflow-detail.md, the third file the draft names for the text change",
+      "status": "checked",
+      "source": {
+        "file": ".claude/rules/workflow-detail.md",
+        "line": 27,
+        "quote": "presents the recommendation and STOPS until the operator authorizes filing tasks, extra PRs or subagent dispatch."
+      }
+    },
+    {
+      "id": "d-claude",
+      "kind": "dependency",
+      "claim": "CLAUDE.md exists",
+      "status": "checked",
+      "what": "rule text to change",
+      "exists": {
+        "path": "CLAUDE.md"
+      }
+    },
+    {
+      "id": "d-ref",
+      "kind": "dependency",
+      "claim": "docs/operations/agent-governance-reference.md exists",
+      "status": "checked",
+      "what": "reference text to change",
+      "exists": {
+        "path": "docs/operations/agent-governance-reference.md"
+      }
+    },
+    {
+      "id": "d-rules",
+      "kind": "dependency",
+      "claim": ".claude/rules/workflow-detail.md exists",
+      "status": "checked",
+      "what": "third copy of the rule",
+      "exists": {
+        "path": ".claude/rules/workflow-detail.md"
+      }
+    },
+    {
+      "id": "watchdog",
+      "kind": "fact",
+      "claim": "The planner already files watchdog gap tasks unasked: an existing rule has the planner file an automation task for each unknown watchdog gap without asking (DEC-0401)",
+      "status": "checked",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/prompt-rules.js",
+        "line": 118,
+        "quote": "file one automation task for each gap kind the watchdog does not know (DEC-0401)"
+      }
+    },
+    {
+      "id": "missing-path",
+      "kind": "fact",
+      "claim": "CLAUDE.md also says to file, so watchdog gaps may not be the only unasked filing: it says a task when a sanctioned path is missing",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "when a sanctioned path is missing, file a task."
+      }
+    },
+    {
+      "id": "no-chores",
+      "kind": "fact",
+      "claim": "CLAUDE.md already forbids tasks for inline review fixes, chores or spikes, which the draft carries into option a",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 65,
+        "quote": "No tasks for inline review fixes, chores or spikes."
+      }
+    },
+    {
+      "id": "outward",
+      "kind": "fact",
+      "claim": "The planner Outward posts and asks rule asks for a go on posts outside this repository, so in-repo filing PRs are not covered by it",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 3891,
+        "quote": "Before any action that posts outside this repository"
+      }
+    },
+    {
+      "id": "dor",
+      "kind": "fact",
+      "claim": "cli-file runs the DoR check before anything is committed",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 3884,
+        "quote": "the DoR check (and, for decisions, a strict parse"
+      }
+    },
+    {
+      "id": "merge",
+      "kind": "fact",
+      "claim": "This repository lets agents merge green clean PRs, so a filed task can reach main with no operator step",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/agent-role.yaml",
+        "line": 28,
+        "quote": "allowMerge: onGreenClean"
+      }
+    },
+    {
+      "id": "1774",
+      "kind": "fact",
+      "claim": "AISDLC-1774 is on origin/main as a To Do task depending on AISDLC-1773; the tracking it describes is filed, not built",
+      "status": "checked",
+      "source": {
+        "command": "git ls-tree -r origin/main --name-only | grep -i aisdlc-177[34]; read the 1774 frontmatter",
+        "output": "backlog/tasks/AISDLC-1773 - ...md; backlog/tasks/AISDLC-1774 - ...md; status: To Do; dependencies: AISDLC-1773",
+        "ranAt": "2026-12-26T07:02:38Z"
+      }
+    },
+    {
+      "id": "rec-1774",
+      "kind": "fact",
+      "claim": "AISDLC-1774 exists",
+      "status": "checked",
+      "source": {
+        "record": "AISDLC-1774"
+      }
+    },
+    {
+      "id": "owner",
+      "kind": "fact",
+      "claim": "The operator owns the Scope Creep Prevention rule",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/gate-audit-2026-10.md",
+        "line": 151,
+        "quote": "| Scope Creep Prevention | 3725 | AISDLC-308 | operator | KEEP |"
+      }
+    },
+    {
+      "id": "a-reason",
+      "kind": "assumption",
+      "claim": "That the reason for the wait is weaker for a small reversible fix found by the planner than for review agents or design work",
+      "status": "checked",
+      "restsOn": ["rule-308", "pr481-origin", "planner-authors"],
+      "falsifiedBy": "A planner-filed routine fix causes the same failure as the PR #481 chain."
+    },
+    {
+      "id": "a-wait",
+      "kind": "assumption",
+      "claim": "Fixes proposed in chat are lost partly because of the wait, not only because nothing tracks them",
+      "status": "checked",
+      "restsOn": ["unfiled", "1774"],
+      "falsifiedBy": "With tracking built and the wait kept, no proposal goes unfiled."
+    },
+    {
+      "id": "a-see",
+      "kind": "assumption",
+      "claim": "The operator sees each filing in the next reply in time to stop it; nothing enforces this and a merged filing is enqueued on the next tick",
+      "status": "checked",
+      "restsOn": ["enqueue", "merge"],
+      "falsifiedBy": "A task filed this way is claimed or merged before the operator reads the report."
+    },
+    {
+      "id": "a-sort",
+      "kind": "assumption",
+      "claim": "The planner sorts routine fixes from design choices correctly, and a wrong sort shows as a withdrawn or escalated task",
+      "status": "checked",
+      "restsOn": ["classa", "q7"],
+      "falsifiedBy": "The operator withdraws or reclassifies a task filed this way, or a design choice is made inside one with no escalation."
+    },
+    {
+      "id": "a-undo",
+      "kind": "assumption",
+      "claim": "Option a and b are easy to undo: a later record and a text revert restore the wait; tasks already run stay run",
+      "status": "checked",
+      "restsOn": ["override", "text-ref"],
+      "falsifiedBy": "Restoring the wait needs more than a record and a text change."
+    },
+    {
+      "id": "rec-401",
+      "kind": "fact",
+      "claim": "DEC-0401 exists",
+      "status": "checked",
+      "source": {
+        "record": "DEC-0401"
+      }
+    },
+    {
+      "id": "review",
+      "kind": "fact",
+      "claim": "Filed tasks still pass code review: the merge gate reads a review verdict record",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 31,
+        "quote": "**Review verdict gate (RFC-0061):** the merge gate reads a verdict record"
+      }
+    },
+    {
+      "id": "human-only",
+      "kind": "fact",
+      "claim": "dispatchable: false keeps work human-only",
+      "status": "checked",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 61,
+        "quote": "`dispatchable: false` keeps work human-only."
+      }
+    },
+    {
+      "id": "a-practice",
+      "kind": "assumption",
+      "claim": "The planner has in practice also asked before filing fixes it found in work other than review or audit tasks",
+      "status": "checked",
+      "restsOn": ["q7", "unfiled"],
+      "falsifiedBy": "Planner session history shows it filing such fixes without asking."
+    }
+  ],
+  "draft": "May the planner session file a task for a routine fix at once and report it, instead of waiting for the operator's go on each one?\n\n1. Requirement. The scope rule (AISDLC-308) says that when a review, audit or read-only task finds follow-up work, the agent presents it and stops until the operator authorizes filing. As written it binds only those tasks; the planner has in practice also asked before filing fixes it found in other work. The rule was written after an agent asked to review RFCs filed follow-up tasks and dispatched them, against its own note that an operator walkthrough was needed; PR #481 was one of the resulting implementation PRs. That reason still holds for review agents and for work that needs a design choice. It is weaker for a small, reversible fix found by the planner, whose job is to file tasks. The planner already files one kind of task unasked: watchdog gaps (DEC-0401).\n2. Problem. Fixes the planner proposes in chat wait for an answer, and some are never filed. The choice trades the operator's check before each filing against fixes that get lost or delayed.\n3. Evidence. CLAUDE.md already says a decision record on main covering the filing overrides the wait, so the rule has a place for this answer. On 2026-12-25 the planner asked the operator: \"may I file routine fixes immediately and just report them\", and the operator typed \"yes to all\". The question did not define \"routine\" and did not name class a; the definition in option a is the planner's. The governance gate in CI (scripts/check-pr-governance.mjs) fails a review or audit task's PR that adds a new task file; no option below changes it. A task filed with cli-file is normally enqueued automatically once its filing PR merges; dispatchable: false is one of several exceptions. This repository allows agents to merge a green PR, so a filed task can be built and merged before the operator reads the report.\n4. Options.\na. planner-files-routine: the planner files a task at once when the fix is class a, meaning cheap to reverse, small in effect, and touching no trust-chain or governance control. It checks for duplicates first, and reports each filed task to the operator in its next reply. Class b, class c, a changed scope for existing work, and any fix that needs a design choice still wait. Chores, spikes and inline review fixes still get no task, as CLAUDE.md says today. Watchdog gap tasks stay under DEC-0401. Every other session keeps the old rule. It takes one task to change the text of CLAUDE.md, .claude/rules/workflow-detail.md and docs/operations/agent-governance-reference.md. It is easy to undo: a later record restores the wait.\nb. planner-files-held: the same, but each task is filed with dispatchable: false until the operator releases it. Nothing runs unseen. It takes the same text change, and it is easy to undo. The operator still has to act on every fix.\nc. keep: the wait stays for every filing. It costs no change and there is nothing to undo. Proposals keep depending on an answer in chat.\nReject all if fixes get lost because nothing tracks proposals, not because of the wait; AISDLC-1774 is filed, not built, to add that tracking and is useful with any option.\n5. Recommendation: a. The strongest case against it is that the planner judges for itself what is routine, and an auto-enqueued task then spends budget and changes code with nobody asked first, possibly merging before the operator reads the report. It survives because the permission covers one session and one class, the DoR gate and code review still apply to each task, and a class a fix can be reverted after it merges. The report is notice, not a gate; an operator who wants a gate should choose b. Silent failure: a fix that needs a design choice is filed as routine; a filed task that is later withdrawn, reverted, or escalated for a design choice would show it.\n6. Domain review. The operator owns this rule and approved the direction in chat. The record is tagged as weakening a control; options a and b both weaken it, and keep is the only option that does not.\nWeakest assumption: the planner sorts routine fixes from design choices correctly. Falsified if the operator withdraws or reclassifies a task filed this way.\n",
+  "structure": {
+    "situation": "The planner notices a small bug during a session and proposes a fix in chat. It can either file the backlog task at once, which normally queues it for an executor, or wait for the operator to say go.",
+    "links": [
+      {
+        "to": "DEC-0401",
+        "type": "relates",
+        "basis": "quoted",
+        "quote": "The planner already files one kind of task unasked: watchdog gaps (DEC-0401).",
+        "note": "DEC-0401 already has the planner file a task for each unknown watchdog gap without a new ask."
+      },
+      {
+        "to": "DEC-0468",
+        "type": "relates",
+        "basis": "inferred",
+        "quote": "Class b, class c, a changed scope for existing work, and any fix that needs a design choice still wait.",
+        "note": "DEC-0468 lets the planner decide class a and b open questions; this draft applies a narrower class limit to filing."
+      }
+    ],
+    "options": [
+      {
+        "id": "planner-files-routine",
+        "builds": {
+          "text": "One text change that lets the planner file class a fixes and report them.",
+          "quote": "It takes one task to change the text of CLAUDE.md, .claude/rules/workflow-detail.md and docs/operations/agent-governance-reference.md."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "A later record restores the wait; tasks already run stay run.",
+          "quote": "It is easy to undo: a later record restores the wait."
+        },
+        "effects": [
+          {
+            "kind": "opens",
+            "text": "A filed task can run before the operator reads the report.",
+            "basis": "quoted",
+            "quote": "an auto-enqueued task then spends budget and changes code with nobody asked first, possibly merging before the operator reads the report"
+          }
+        ]
+      },
+      {
+        "id": "planner-files-held",
+        "builds": {
+          "text": "The same text change, with tasks held until released.",
+          "quote": "each task is filed with dispatchable: false until the operator releases it"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Same text change to revert.",
+          "quote": "It takes the same text change, and it is easy to undo."
+        },
+        "effects": [
+          {
+            "kind": "opens",
+            "text": "Held tasks wait for an operator release.",
+            "basis": "quoted",
+            "quote": "The operator still has to act on every fix."
+          }
+        ]
+      },
+      {
+        "id": "keep",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It costs no change and there is nothing to undo."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Nothing changes.",
+          "quote": "there is nothing to undo"
+        },
+        "effects": [
+          {
+            "kind": "opens",
+            "text": "Proposals still wait on a chat answer.",
+            "basis": "quoted",
+            "quote": "Proposals keep depending on an answer in chat."
+          }
+        ]
+      }
+    ]
+  }
+}
