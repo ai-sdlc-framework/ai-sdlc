@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner \u2014 Alexander Kline"
+        "quote": "- [ ] Product owner — Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -32,7 +32,7 @@
       "claim": "OQ 8 asks about a failureKind discriminant.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 193,
+        "line": 202,
         "quote": "8. **Distinguishing exit-code-1 vs exit-code-2 in audit trail**: how should the framework surface exit-code-1 (gate-fail, structured policy violation) vs exit-code-2 (plugin-internal error) distinctly in the verdict JSON and operator audit trail? Should the verdict `approved: false` carry a `failureKind: 'policy-gate' | 'plugin-error'` discriminant?"
       },
       "id": "f3",
@@ -43,7 +43,7 @@
       "claim": "Section 10.3 defines exit 1 as gate fail.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 245,
+        "line": 256,
         "quote": "| `1` | Gate fail (structured policy violation) | `beforeRun` throws with structured findings extracted from subprocess stderr/stdout |"
       },
       "id": "f4",
@@ -54,7 +54,7 @@
       "claim": "Section 10.3 defines exit 2 as plugin-internal error.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 246,
+        "line": 257,
         "quote": "| `2` | Plugin-internal error (non-policy) | `beforeRun` throws fail-closed; verdict captures error context |"
       },
       "id": "f5",
@@ -65,8 +65,8 @@
       "claim": "Section 10.3 says both failing exit codes block.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 248,
-        "quote": "Exit code `1` signals a **deterministic policy violation** \u2014 the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** \u2014 the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
+        "line": 259,
+        "quote": "Exit code `1` signals a **deterministic policy violation** — the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** — the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
       },
       "id": "f6",
       "status": "checked"
@@ -186,7 +186,7 @@
       "claim": "Section 10.2 says a throw is emitted as a verdict.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 226,
+        "line": 237,
         "quote": "> If `beforeRun` throws, the orchestrator MUST treat the exception as a hard gate. No developer-fleet agent spawn occurs. The exception message (or a structured `ReviewerGateError`) is emitted as a verdict:"
       },
       "id": "f17",

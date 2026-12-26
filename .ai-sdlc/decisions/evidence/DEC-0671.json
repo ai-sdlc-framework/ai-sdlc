@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner \u2014 Alexander Kline"
+        "quote": "- [ ] Product owner — Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -32,8 +32,8 @@
       "claim": "OQ 7 asks about a skipIf condition or a --skip-plugin flag.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 192,
-        "quote": "7. **Operator overrides \u2014 per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?"
+        "line": 201,
+        "quote": "7. **Operator overrides — per-plugin vs framework `--skip-plugin=` flag**: should the operator be able to skip a specific subprocess-plugin reviewer at dispatch time via a per-plugin `skipIf:` condition in `.ai-sdlc/reviewers.yaml`, or via a framework-level `--skip-plugin=<name>` flag passed to the dispatch command?"
       },
       "id": "f3",
       "status": "checked"
@@ -87,8 +87,8 @@
       "claim": "Section 10.3 says both failing exit codes block.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 248,
-        "quote": "Exit code `1` signals a **deterministic policy violation** \u2014 the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** \u2014 the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
+        "line": 259,
+        "quote": "Exit code `1` signals a **deterministic policy violation** — the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** — the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
       },
       "id": "f8",
       "status": "checked"
@@ -98,7 +98,7 @@
       "claim": "Section 10.3 makes a plugin error fail closed.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 246,
+        "line": 257,
         "quote": "| `2` | Plugin-internal error (non-policy) | `beforeRun` throws fail-closed; verdict captures error context |"
       },
       "id": "f9",
@@ -110,7 +110,7 @@
       "source": {
         "file": "pipeline-cli/src/steps/reviewer-set.ts",
         "line": 43,
-        "quote": "* ## Trust boundary \u2014 config is read from `origin/main`, NOT the PR worktree"
+        "quote": "* ## Trust boundary — config is read from `origin/main`, NOT the PR worktree"
       },
       "id": "f10",
       "status": "checked"
