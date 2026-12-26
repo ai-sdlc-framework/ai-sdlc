@@ -209,6 +209,10 @@ export interface DecisionSpec {
    * set (questions where the operator did not pick the recommendation).
    */
   recommendedOptionId?: string;
+  /** AISDLC-1765 — why the opening recommendation was made. Absent on older records. */
+  recommendationReason?: string;
+  /** AISDLC-1765 — the record has no options until research attaches them. */
+  awaitingResearch?: boolean;
   /** AISDLC-703 — governance-change tag (DEC-0053); see governance-fallback.ts. */
   governanceChange?: GovernanceChange;
   /**
@@ -353,6 +357,10 @@ export interface DecisionOpenedEvent extends DecisionEventEnvelope {
   autonomousFallbackOptionId?: string;
   /** AISDLC-1447 — recommended option id (see DecisionSpec). */
   recommendedOptionId?: string;
+  /** AISDLC-1765 — why the recommended option is recommended (see DecisionSpec). */
+  recommendationReason?: string;
+  /** AISDLC-1765 — no options until research (see DecisionSpec). */
+  awaitingResearch?: boolean;
   /** AISDLC-703 — governance-change tag (DEC-0053). */
   governanceChange?: GovernanceChange;
   /** AISDLC-463 — surfacing-context backlink (PR url / `pr:N` / task id). */
@@ -949,6 +957,22 @@ export interface ResearchRecommendationEvent extends DecisionEventEnvelope {
   type: 'research-recommendation';
   recommendedOptionId: string;
   reason: string;
+  /** AISDLC-1765 — the researched options; they replace the options of the decision. */
+  options?: DecisionOption[];
+}
+
+/** AISDLC-1765 — the two stand-in options `open-rfc-questions` used to write. */
+const STAND_IN_OPTION_IDS = ['opt-answer', 'opt-defer'];
+
+/** True when the record has no real options yet, so research must supply them. */
+export function awaitsRealOptions(decision: Decision): boolean {
+  if (decision.spec.awaitingResearch === true) return true;
+  const ids = decision.spec.options.map((o) => o.id);
+  return (
+    decision.metadata.source === 'rfc-open-question' &&
+    ids.length === STAND_IN_OPTION_IDS.length &&
+    STAND_IN_OPTION_IDS.every((id) => ids.includes(id))
+  );
 }
 
 // ── Validators ───────────────────────────────────────────────────────────────
@@ -958,6 +982,21 @@ const OPTION_ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
 export function isValidDecisionId(id: string): boolean {
   return typeof id === 'string' && ID_PATTERN.test(id);
+}
+
+function optionsProblem(options: unknown): string | null {
+  if (!Array.isArray(options) || options.length === 0) return 'options must be a non-empty array';
+  for (const opt of options as unknown[]) {
+    if (!opt || typeof opt !== 'object') return 'option not an object';
+    const o = opt as Record<string, unknown>;
+    if (typeof o.id !== 'string' || !OPTION_ID_PATTERN.test(o.id)) {
+      return `option id must match ${OPTION_ID_PATTERN}`;
+    }
+    if (typeof o.description !== 'string' || o.description.length === 0) {
+      return 'option description is required';
+    }
+  }
+  return null;
 }
 
 /**
@@ -1040,6 +1079,13 @@ export function validateDecisionEvent(raw: unknown): string | null {
     }
     if (typeof r.reason !== 'string' || r.reason.trim().length === 0) {
       return 'research-recommendation: reason is required';
+    }
+    if (r.options !== undefined) {
+      const problem = optionsProblem(r.options);
+      if (problem) return `research-recommendation: ${problem}`;
+      if (!(r.options as DecisionOption[]).some((o) => o.id === r.recommendedOptionId)) {
+        return 'research-recommendation: recommendedOptionId must be one of the options';
+      }
     }
   }
 
@@ -1173,18 +1219,10 @@ export function validateDecisionEvent(raw: unknown): string | null {
         return 'decision-opened: importedFrom must be {file, ref, importedAt} on a historical-import record';
       }
     }
-    if (!Array.isArray(r.options) || r.options.length === 0) {
-      return 'decision-opened: options must be a non-empty array';
-    }
-    for (const opt of r.options as unknown[]) {
-      if (!opt || typeof opt !== 'object') return 'decision-opened: option not an object';
-      const o = opt as Record<string, unknown>;
-      if (typeof o.id !== 'string' || !OPTION_ID_PATTERN.test(o.id)) {
-        return `decision-opened: option id must match ${OPTION_ID_PATTERN}`;
-      }
-      if (typeof o.description !== 'string' || o.description.length === 0) {
-        return 'decision-opened: option description is required';
-      }
+    const awaiting = r.awaitingResearch === true && r.source === 'rfc-open-question';
+    if (!(awaiting && Array.isArray(r.options) && r.options.length === 0)) {
+      const problem = optionsProblem(r.options);
+      if (problem) return `decision-opened: ${problem}`;
     }
   }
 

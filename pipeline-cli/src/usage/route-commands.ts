@@ -601,6 +601,8 @@ export async function runRoutePropose(
         body: decisionBody(changes, noLongerCheaper, margin, c.minTasks, c.repoId),
         reversible: true,
         options: proposalOptions(changes.length),
+        recommendedOptionId: 'approve-all',
+        recommendationReason: 'Every listed change met the evidence bar for a cheaper model.',
         by: 'framework:route-propose',
         now,
       }),

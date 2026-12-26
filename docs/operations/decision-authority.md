@@ -82,10 +82,15 @@ While a question is being prepared the draft and ledger live under `.ai-sdlc/art
 
 ```
 node pipeline-cli/bin/cli-decisions.mjs evidence attach DEC-NNNN <ledger> [--draft <draft.md>] \
+  [--option "<id>:<description>" --option "<id>:<description>"] \
   --recommend <optionId> --reason "<why>" --file --pr
 ```
 
-It refuses a decision that is missing or not open, a ledger that fails `evidence check`, and an option the decision does not have. It replaces an earlier ledger and says so, records no answer, and changes no lifecycle state. Without `--file` it writes the local copy only. A recommendation recorded by the opening event stands.
+**Every new decision names a recommendation (AISDLC-1765).** `add` and `escalate` require `--recommended <option-id>` and `--reason "<why>"` and write nothing without them. Two records are exempt: a historical import (the decision is already made) and `open-rfc-questions`, which opens a record that awaits research and has no options.
+
+`--option` (repeated) replaces the options of an open decision with the researched ones; it needs `--recommend` and `--reason`, and the earlier options stay in the event log. All three are required for a record that awaits research or still has the stand-in options `opt-answer` and `opt-defer`. A record with a timebox fallback or a governance-change tag keeps its options.
+
+It refuses a decision that is missing or not open, a ledger that fails `evidence check`, and an option that is neither on the decision nor given with `--option`. It replaces an earlier ledger and says so, records no answer, and changes no lifecycle state. Without `--file` it writes the local copy only. A recommendation recorded by the opening event stands.
 
 **Research requested from the desktop app (AISDLC-1662).** The Decisions screen records a request (one file per decision in `.ai-sdlc/dispatch/research/`); it starts no agent. The control service also queues one line for the running planner (`research requested: DEC-NNNN ...`, requests within 5 seconds share it, AISDLC-1665), which the dispatch session delivers with `$.session.send` on its next tick (default 30 s). Queued is not received. With no running planner or dispatch session nothing is queued, the screen says so and nothing is retried. `cli-hierarchy orient --role planner` lists the open requests. For each one the planner records the run, runs the decision-rubric research step and attaches the ledger with the command above, which clears the request (a `--file` attach is answered once the ledger lands on disk):
 
@@ -171,12 +176,14 @@ When no operator is present, the `decision-rubric` skill runs in its autonomous 
 ```bash
 # class (a): reversible, apply at once
 node pipeline-cli/bin/cli-decisions.mjs add --summary "<one line>" --scope <area> \
-  --option "opt-a:<description>" --option "opt-b:<description>"
+  --option "opt-a:<description>" --option "opt-b:<description>" \
+  --recommended opt-a --reason "<why that option>" --evidence <ledger>
 node pipeline-cli/bin/cli-decisions.mjs answer DEC-NNNN opt-a --rationale "<why, and the counter-argument>"
 
 # class (b): hard to reverse, applied when the timebox lapses
 node pipeline-cli/bin/cli-decisions.mjs add --summary "<one line>" --scope <area> \
   --option "opt-a:<description>" --option "opt-b:<description>" \
+  --recommended opt-a --reason "<why that option>" --evidence <ledger> \
   --timebox PT10H --autonomous-fallback opt-a
 ```
 
@@ -254,6 +261,7 @@ A decision that weakens a control (removes or loosens a hook, gate, required che
 ```bash
 node pipeline-cli/bin/cli-decisions.mjs add --summary "<one line>" --scope governance \
   --option "loosen:<what loosens>" --option "keep:<control stays>" \
+  --recommended keep --reason "<why that option>" --evidence <ledger> \
   --governance-change weakening --weakens loosen \
   --timebox PT10H --autonomous-fallback keep
 ```

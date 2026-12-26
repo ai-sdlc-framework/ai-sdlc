@@ -268,7 +268,8 @@ node pipeline-cli/bin/cli-decisions.mjs add \
   --summary "Promote Linear translator to first-party adapter" \
   --scope spec-kit-bridge \
   --option "promote:graduate the BYO Linear translator under pipeline-cli/src/import-spec/adapters/linear/" \
-  --option "defer:keep as BYO; revisit after N more adopter requests"
+  --option "defer:keep as BYO; revisit after N more adopter requests" \
+  --recommended defer --reason "<why that option>"
 ```
 
 The operator reviews the catalog in batch (the standard RFC-0035 cadence). When demand for a particular upstream accumulates — multiple adopters, mature translator implementations, no major API churn risk — the operator promotes the decision to `promote` and a follow-up backlog task ships the first-party adapter.

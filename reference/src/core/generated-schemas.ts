@@ -2517,6 +2517,8 @@ export const decisionV1Schema = {
       type: 'object',
       required: ['summary', 'options'],
       additionalProperties: false,
+      if: { not: { required: ['awaitingResearch'] } },
+      then: { properties: { options: { minItems: 1 } } },
       properties: {
         summary: {
           type: 'string',
@@ -2534,7 +2536,6 @@ export const decisionV1Schema = {
         },
         options: {
           type: 'array',
-          minItems: 1,
           items: {
             type: 'object',
             required: ['id', 'description'],
@@ -2595,6 +2596,14 @@ export const decisionV1Schema = {
           pattern: '^[a-z0-9][a-z0-9-]*$',
           description:
             'RFC-0035 AISDLC-463 — option id the framework auto-selects when the timebox expires unanswered (cli-decisions auto-expire).',
+        },
+        recommendationReason: {
+          type: 'string',
+          description: 'AISDLC-1765 — why the opening recommendation was made.',
+        },
+        awaitingResearch: {
+          type: 'boolean',
+          description: 'AISDLC-1765 — the record has no options until research attaches them.',
         },
         recommendedOptionId: {
           type: 'string',

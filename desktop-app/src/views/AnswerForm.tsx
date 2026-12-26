@@ -48,6 +48,8 @@ export function AnswerForm(
   props: ViewProps & {
     id: string;
     options: AnswerOption[];
+    /** The record has no options yet; only the free-text answer is offered (AISDLC-1765). */
+    needsResearch?: boolean;
     recommendedId: string | undefined;
     /** The reason the decision record carries for its recommendation, when it has one. */
     recommendationReason: string | null;
@@ -92,7 +94,8 @@ export function AnswerForm(
       </div>
     );
   }
-  if (options.length === 0) return <EmptyState>The decision has no options.</EmptyState>;
+  if (options.length === 0 && !props.needsResearch)
+    return <EmptyState>The decision has no options.</EmptyState>;
 
   const ledgerBlock = evidenceBlock(evidence, props.research);
   const whoBlock =
@@ -101,8 +104,14 @@ export function AnswerForm(
       : null;
   const blocked = ledgerBlock ?? whoBlock;
   const disabled = blocked !== null || pending;
-  // No option is promoted while the ledger has not passed.
-  const recommendedId = ledgerBlock === null ? props.recommendedId : undefined;
+  // The recommendation is marked unless a ledger failed or research is outstanding; a record
+  // with no ledger still shows what was recommended when it was filed.
+  const unresearched =
+    evidence.kind === 'ready' &&
+    evidence.value.status === 'no-ledger' &&
+    ledgerBlock === AFTER_PASS &&
+    (props.research.kind !== 'ready' || props.research.value.state === 'none');
+  const recommendedId = ledgerBlock === null || unresearched ? props.recommendedId : undefined;
   const reason = recommendedId ? props.recommendationReason : null;
   const ordered = recommendedId
     ? [
@@ -149,6 +158,12 @@ export function AnswerForm(
         aria-label={`Choices of ${id}`}
         aria-disabled={blocked !== null || undefined}
       >
+        {props.needsResearch && (
+          <p className={styles.description}>
+            Needs research: there are no options to choose from yet. Request research above, or
+            answer in your own words below.
+          </p>
+        )}
         <ul className={styles.options} aria-label={`Options of ${id}`}>
           {ordered.map((o) => {
             const recommended = o.id === recommendedId;
@@ -199,6 +214,8 @@ export function AnswerForm(
           options={options}
           proposal={props.proposal}
           blocked={blocked !== null}
+          // Words may always be sent for a record that has no options; confirming still waits.
+          sendBlocked={props.needsResearch ? false : blocked !== null}
           onChanged={props.onProposalChanged}
           onAnswered={answeredWith}
         />

@@ -12,7 +12,8 @@ import {
   formatEvidenceFailures,
   normalizeDraftText,
 } from './evidence-ledger.js';
-import { appendDecisionEvent, makeDecisionOpenedEvent } from './event-log.js';
+import { appendDecisionEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const SCHEMA_PATH = resolve(

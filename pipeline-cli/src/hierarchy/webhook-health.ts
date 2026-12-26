@@ -271,6 +271,8 @@ export function catalogWebhookEscalation(
               },
               { id: 'accept-poll-only', description: 'Stay poll-only and accept the gh call rate' },
             ],
+            recommendedOptionId: 'restart-feed',
+            recommendationReason: 'It restores event delivery without raising the gh call rate.',
             escalation: { route: 'operational', taskId: WEBHOOK_HEALTH_SCOPE, parked: false },
             by: 'operator-dispatch',
           }),

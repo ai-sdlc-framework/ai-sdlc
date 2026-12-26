@@ -653,6 +653,10 @@ export function emitDecision(failure, repoRoot) {
         'fix:Correct the contract field causing the assertion failure',
         '--option',
         'exempt:Document an RFC-approved exemption for this soul',
+        '--recommended',
+        'fix',
+        '--reason',
+        'The assertion failed against the declared contract, so the field is what to correct.',
       ],
       { cwd: repoRoot, stdio: 'pipe', timeout: 10_000 },
     );

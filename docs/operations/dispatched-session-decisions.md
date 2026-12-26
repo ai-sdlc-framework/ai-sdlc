@@ -47,9 +47,13 @@ node pipeline-cli/bin/cli-decisions.mjs escalate \
   --summary "Which storage backend to use?" \
   --option "opt-json:Use JSON file storage — simple, no dep" \
   --option "opt-sqlite:Use SQLite — better perf for large catalogs" \
+  --recommended opt-json \
+  --reason "The catalog is small and this adds no dependency." \
   --body "Context: task requires persistent state; see AISDLC-NNN §Implementation Notes." \
   --exit-code 1
 ```
+
+`add` and `escalate` require `--recommended <option-id>` (one of the `--option` ids) and `--reason "<why>"`; without them nothing is recorded (AISDLC-1765).
 
 The `--exit-code 1` flag causes the command to:
 
@@ -113,7 +117,8 @@ unanswered question never stops throughput: the executor parks the task and clai
 node pipeline-cli/bin/cli-decisions.mjs escalate --route operational --park \
   --task-id "AISDLC-NNN" --source-worktree "$(pwd)" \
   --summary "<one line: what is blocking>" \
-  --option "opt-a:<first option>" --option "opt-b:<second option>"
+  --option "opt-a:<first option>" --option "opt-b:<second option>" \
+  --recommended opt-a --reason "<why that option>"
 ```
 
 - **Recorded on the decision** (only when `--route` or `--park` is given): the route, the raising session's roster name and the task id. A

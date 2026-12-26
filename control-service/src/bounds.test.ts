@@ -90,6 +90,8 @@ beforeAll(async () => {
       summary: 'huge',
       body: 'x'.repeat(MAX_RESPONSE_BYTES + 1024),
       options: [{ id: 'a', description: 'A' }],
+      recommendedOptionId: 'a',
+      recommendationReason: 'test',
       by: 'test',
     } as Parameters<typeof makeDecisionOpenedEvent>[0]),
     { workDir: fx.root },

@@ -207,7 +207,8 @@ node pipeline-cli/bin/cli-decisions.mjs add \
   --summary "Tenant boundary enforcement layer (RFC-multi-tenancy-model OQ-1)" \
   --scope "rfc:multi-tenancy-model" \
   --option "db:Postgres row-level security" \
-  --option "app:Application-layer policy guards"
+  --option "app:Application-layer policy guards" \
+  --recommended db --reason "<why that option>"
 ```
 
 You can list which decisions are scoped to your RFC at any time with

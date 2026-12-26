@@ -62,6 +62,8 @@ export function fileStuckPrDecision(
       body: input.body,
       reversible: true,
       options: input.options,
+      recommendedOptionId: 'repair',
+      recommendationReason: 'The repair is scripted and verified before the PR is delivered.',
       contextRef: input.taskId,
       timebox: input.timebox,
       timeboxExpiresAt: computeTimeboxExpiresAt(parseTimebox(input.timebox).durationMs, now),

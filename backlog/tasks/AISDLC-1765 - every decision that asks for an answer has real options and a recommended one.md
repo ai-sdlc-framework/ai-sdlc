@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1765
 title: 'feat(pipeline-cli): every decision that asks for an answer has real options and a recommended one'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:

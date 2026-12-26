@@ -14,11 +14,8 @@ import {
   type JudgmentAnswer,
 } from '@ai-sdlc/reference';
 import type { Decision } from './decision-record.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
-} from './event-log.js';
+import { appendDecisionEvent, makeOperatorAnsweredEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { judgeOperatorQuestion, readAnsweredDecisionsAtRef } from './question-judgment.js';
 import { runJudgmentCli } from '../cli/judgment.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';

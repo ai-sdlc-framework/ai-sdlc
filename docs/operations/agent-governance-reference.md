@@ -132,7 +132,8 @@ Separately, the DoR decision point files a question under a task (scope `issue:<
 **Feature flag `AI_SDLC_DECISION_CATALOG` is default-ON (AISDLC-392, 2026-05-22).** File decisions with:
 
 ```bash
-node pipeline-cli/bin/cli-decisions.mjs add --summary "<one-line>" --scope <area> --option "<id>:<description>"
+node pipeline-cli/bin/cli-decisions.mjs add --summary "<one-line>" --scope <area> --option "<id>:<description>" \
+  --recommended <id> --reason "<why>"
 node pipeline-cli/bin/cli-decisions.mjs list
 ```
 

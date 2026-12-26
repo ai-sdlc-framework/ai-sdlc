@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { appendDecisionEvent, makeDecisionOpenedEvent } from '../decisions/event-log.js';
+import { appendDecisionEvent } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   DECISIONS_SYNC_BRANCH,
   defaultRunner,

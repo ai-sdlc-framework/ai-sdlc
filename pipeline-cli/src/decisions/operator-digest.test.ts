@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   resolveDecisionsDir,
 } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import type { DecisionEvent } from './decision-record.js';
 import { recordSpendEvent } from '../kpi/spend.js';
 import {

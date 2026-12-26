@@ -20,7 +20,7 @@ import { appendCorpusEntry, type CalibrationCorpusEntry } from '../classifier/su
 import { runCalibrationSweep, buildCorpusEntryToDecisionIdMap } from './calibration-sweep.js';
 import { readPendingExemplars } from './pending-exemplars.js';
 import { appendDecisionEvent } from './event-log.js';
-import { makeDecisionOpenedEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { makeStageCCompletedEvent } from './stage-c.js';
 import type { StageCOutput } from './decision-record.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';

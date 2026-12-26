@@ -19,7 +19,10 @@ import { answerDecision } from './decisions-answer.js';
 import { resolveEventsDir } from '../decisions/event-log.js';
 import type { ChainDeps } from '../decisions/escalation-chain.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { writePassingLedger } from '../__test-helpers/evidence-ledger-fixture.js';
+import {
+  writePassingLedger,
+  withRecommendation,
+} from '../__test-helpers/evidence-ledger-fixture.js';
 
 const stub = vi.hoisted(() => ({ escalated: false }));
 
@@ -69,7 +72,7 @@ afterEach(() => {
 });
 
 async function cli(root: string, ...args: string[]): Promise<void> {
-  process.argv = ['node', 'cli-decisions', '--work-dir', root, ...args];
+  process.argv = ['node', 'cli-decisions', '--work-dir', root, ...withRecommendation(args)];
   await buildDecisionsCli().parseAsync();
 }
 

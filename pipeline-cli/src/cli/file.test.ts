@@ -13,11 +13,8 @@ import Database from 'better-sqlite3';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  makeOperatorAnsweredEvent,
-} from '../decisions/event-log.js';
+import { appendDecisionEvent, makeOperatorAnsweredEvent } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   EVENT_LOG_REL,
   EVENTS_DIR_REL,
@@ -631,6 +628,42 @@ describe('cli-file', () => {
     const opened = (extra: object = {}) => ev('DEC-0001', 'decision-opened', extra) + '\n';
     const file = (events: Array<Record<string, unknown>>, id = 'DEC-0001') =>
       fileDecision(repo, id, { taskId: 'X-1', pr: false, events }, deps);
+
+    it('AISDLC-1765: a stand-in record needs options; new options become the valid ones', () => {
+      commitMain(
+        EVENT_LOG_REL,
+        opened({
+          source: 'rfc-open-question',
+          scope: 'rfc:RFC-9001',
+          summary: 's',
+          options: [
+            { id: 'opt-answer', description: 'A' },
+            { id: 'opt-defer', description: 'D' },
+          ],
+        }),
+      );
+      const research = (extra: object) => ({
+        eventVersion: 'v1',
+        type: 'research-recommendation',
+        ts: 't',
+        decisionId: 'DEC-0001',
+        reason: 'r',
+        ...extra,
+      });
+      const attach = (event: Record<string, unknown>) =>
+        fileDecision(
+          repo,
+          'DEC-0001',
+          { taskId: 'X-1', pr: false, events: [event], requireOpen: true },
+          deps,
+        );
+      expect(() => attach(research({ recommendedOptionId: 'opt-defer' }))).toThrow(
+        /no real options yet/,
+      );
+      const options = [{ id: 'x', description: 'X' }];
+      const r = attach(research({ recommendedOptionId: 'x', options }));
+      expect(sh(remote, 'show', `${r.branch}:${EVENT_LOG_REL}`)).toContain('"options"');
+    });
 
     it('AISDLC-1452: commits the evidence ledger in the same filing branch', () => {
       commitMain(EVENT_LOG_REL, opened({ options: [{ id: 'a' }] }));

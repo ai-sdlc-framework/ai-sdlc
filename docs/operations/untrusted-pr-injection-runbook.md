@@ -122,7 +122,8 @@ If you encounter an injection pattern not covered by the current corpus, or if a
 node pipeline-cli/bin/cli-decisions.mjs add \
   --summary "prompt-injection-corpus-extension-request" \
   --scope security \
-  --option "new-pattern:base64-encoded instructions embedded in diff comments"
+  --option "new-pattern:base64-encoded instructions embedded in diff comments" \
+  --recommended new-pattern --reason "<why>"
 ```
 
 The auto-promote threshold is **≥2 distinct requesters** (at least 2 different adopter organizations, regardless of how many different pattern descriptions any single adopter submits). Multiple requests from the same requester identity are deduplicated. When the threshold is reached, the Decision Catalog routes a follow-on RFC proposal to the operator for corpus extension.

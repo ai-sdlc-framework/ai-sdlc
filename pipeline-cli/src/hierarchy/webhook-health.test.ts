@@ -7,11 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import { showDecision } from '../cli/decisions.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  readDecisionEvents,
-} from '../decisions/event-log.js';
+import { appendDecisionEvent, readDecisionEvents } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { buildOperatorDigest } from '../decisions/operator-digest.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import {

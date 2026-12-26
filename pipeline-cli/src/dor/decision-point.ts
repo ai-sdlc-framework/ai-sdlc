@@ -172,6 +172,8 @@ export async function routeDecisionPoint(input: DecisionPointInput): Promise<Dec
               (f.citations.length ? ` (sources: ${f.citations.join(', ')})` : '') +
               '.',
             reversible: true,
+            recommendedOptionId: 'provide-answer',
+            recommendationReason: 'An answer settles the finding before the task builds on it.',
             options: decisionPointOptions(),
             contextRef,
             by: `dispatched-session:${input.taskId}`,

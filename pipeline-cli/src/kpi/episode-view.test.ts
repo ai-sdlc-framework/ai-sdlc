@@ -9,11 +9,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeKpiAcknowledgedEvent,
   makeOperatorAnsweredEvent,
   readDecisionEvents,
 } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   buildOperatorDigest,
   renderKpiEpisodesSection,

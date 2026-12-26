@@ -327,6 +327,9 @@ function openRecord(
           { id: 'recovered', description: 'The KPI is back within target' },
         ],
         ...(previous ? { contextRef: previous.metadata.id } : {}),
+        recommendedOptionId: 'mitigate',
+        recommendationReason:
+          'The KPI is past its target, so the owner records a cause and a mitigation.',
         escalation: { route: 'operational', taskId: `${KPI_SCOPE_PREFIX}${kpi}`, parked: false },
         by: BY,
         now,

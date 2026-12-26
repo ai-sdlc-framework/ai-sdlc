@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveCatalogRoot, resolveWriteRoot } from './catalog-root.js';
-import { appendDecisionEvent, makeDecisionOpenedEvent } from './event-log.js';
+import { appendDecisionEvent } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { projectDecision } from './projection.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 

@@ -710,7 +710,7 @@ const MATCHERS = Object.freeze({
   decisionMutation: Object.freeze({
     next:
       'run `cli-decisions escalate --task-id <your task id> --source-worktree "$(pwd)" --summary <one line> ' +
-      '--option <id>:<description>` ' +
+      '--option <id>:<description> --recommended <id> --reason <why>` ' +
       'directly (not through sh -c, eval or xargs, and in a shorter command if it was long), then stop; ' +
       'your dispatch session or the planner answers the decision',
     text:

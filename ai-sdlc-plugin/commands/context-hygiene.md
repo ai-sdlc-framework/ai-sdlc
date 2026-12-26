@@ -39,7 +39,9 @@ bash "$PLUGIN_SCRIPTS_DIR/write-cli-env.sh" || exit 1
      --source emergent-finding \
      --option "keep-a:Keep <entry A id>" \
      --option "keep-b:Keep <entry B id>" \
-     --option "neither:Supersede both with a corrected entry"
+     --option "neither:Supersede both with a corrected entry" \
+     --recommended <keep-a|keep-b|neither> \
+     --reason "<why that option>"
    ```
 5. **At most 3 contradictions are raised per run.** Rank by effective confidence (confidence x freshness), raise the top 3, and list the remainder in the report as "deferred to next run".
 6. Running code outranks every written entry: when one side of a contradiction can be checked against the tree, say so in the body.

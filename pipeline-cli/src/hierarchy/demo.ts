@@ -233,6 +233,11 @@ export async function runInner(
       '--by',
       scenario.author,
       ...d.options.flatMap((o) => ['--option', `${o.id}:${o.description}`]),
+      // The scripted answer is the demo session's recommendation.
+      '--recommended',
+      d.answer,
+      '--reason',
+      d.rationale,
       ...(d.evidence ? ['--evidence', d.evidence] : []),
     ]);
     const id = r && /DEC-\d{4,}/.exec(r.stdout)?.[0];

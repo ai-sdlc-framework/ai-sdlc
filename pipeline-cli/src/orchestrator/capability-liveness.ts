@@ -125,6 +125,9 @@ export function runCapabilityLiveness(opts: CapabilityLivenessOpts): CapabilityL
               body: decisionBody({ id, status, reason: row?.lastDegradedReason }),
               reversible: true,
               priority: 'low',
+              recommendedOptionId: 'wire-capability',
+              recommendationReason:
+                'The capability is listed as required, so it should run for real.',
               options: OPTIONS,
               by: 'framework:capability-liveness',
               now,

@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import {
   acquireEventLogLock,
   appendDecisionEvent,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   makeRoutingChangedEvent,
   nextDecisionId,
@@ -21,6 +20,7 @@ import {
   resolveEventsDir,
   withEventLogLock,
 } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 let workDir: string;

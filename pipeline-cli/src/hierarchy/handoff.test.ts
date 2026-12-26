@@ -21,11 +21,8 @@ import {
   readHandoff,
   writeHandoff,
 } from './handoff.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  makeSupersededEvent,
-} from '../decisions/event-log.js';
+import { appendDecisionEvent, makeSupersededEvent } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { writeRoster } from './roster.js';
 import type { RosterEntry } from './types.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';

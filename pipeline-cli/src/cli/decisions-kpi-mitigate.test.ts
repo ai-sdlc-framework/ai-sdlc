@@ -7,11 +7,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDecisionsCli } from './decisions.js';
-import {
-  appendDecisionEvent,
-  makeDecisionOpenedEvent,
-  readDecisionEvents,
-} from '../decisions/event-log.js';
+import { appendDecisionEvent, readDecisionEvents } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const savedArgv = process.argv;

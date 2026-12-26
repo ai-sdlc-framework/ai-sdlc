@@ -11,11 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDecisionsCli } from './decisions.js';
 import { validateDecisionEvent, type DecisionEvent } from '../decisions/decision-record.js';
 import {
-  makeDecisionOpenedEvent,
   makeDecisionWithdrawnEvent,
   makeOperatorAnsweredEvent,
   readDecisionEvents,
 } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { foldDecisionEvents } from '../decisions/projection.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 

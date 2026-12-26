@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDecisionsCli, listDecisionsPage } from './decisions.js';
 import { runHierarchyCli } from './hierarchy.js';
-import { makeDecisionOpenedEvent } from '../decisions/event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const LIFECYCLES = ['open', 'answered', 'superseded', 'archived', 'withdrawn'] as const;

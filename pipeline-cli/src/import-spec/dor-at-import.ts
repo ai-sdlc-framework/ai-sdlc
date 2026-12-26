@@ -336,6 +336,8 @@ function emitAutoResolvedDecision(args: EmitAutoResolvedDecisionArgs): string | 
       summary,
       by: 'framework:import-spec-dor',
       body,
+      recommendedOptionId: 'provide-answer',
+      recommendationReason: 'The upstream analyze metadata already covers this concern.',
       options: [
         {
           id: 'provide-answer',
@@ -419,6 +421,8 @@ function emitImportBlocked(args: EmitImportBlockedArgs): EmitImportBlockedResult
         summary,
         by: 'framework:import-spec-dor',
         body,
+        recommendedOptionId: 'opt-fix-upstream',
+        recommendationReason: 'It fixes the cause, so the next import passes the DoR gate.',
         options: [
           {
             id: 'opt-fix-upstream',

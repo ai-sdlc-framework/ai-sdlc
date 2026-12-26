@@ -2,6 +2,9 @@
  * Tests for the RFC-0035 Decision projection (events → materialized Decision).
  */
 
+import { foldDecisionEvents } from './projection.js';
+import { makeDecisionOpenedEvent as makeOpened } from './event-log.js';
+import { validateDecisionEvent } from './decision-record.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,11 +15,11 @@ import {
   eventFileName,
   resolveEventsDir,
   makeAutoExpiredEvent,
-  makeDecisionOpenedEvent,
   makeOperatorAnsweredEvent,
   makeSupersededEvent,
   makeTimeboxExtendedEvent,
 } from './event-log.js';
+import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/opened-event.js';
 import {
   computeRankScore,
   filterExpiredDecisions,
@@ -642,5 +645,64 @@ describe('superseded event (AISDLC-1162)', () => {
     expect(isUnattributedFallbackAnswer({ ...d, status: { ...d.status, answeredBy: null } })).toBe(
       false,
     );
+  });
+});
+
+describe('AISDLC-1765 — recommendation on new records', () => {
+  const base = {
+    decisionId: 'DEC-0001',
+    scope: 'workspace',
+    summary: 's',
+    options: [{ id: 'a', description: 'A' }],
+  };
+
+  it('projects an old record without a recommendation as before', () => {
+    const old = JSON.parse(
+      JSON.stringify({
+        eventVersion: 'v1',
+        type: 'decision-opened',
+        ts: '2026-12-01T00:00:00.000Z',
+        source: 'ad-hoc',
+        ...base,
+      }),
+    );
+    expect(validateDecisionEvent(old)).toBeNull();
+    const d = foldDecisionEvents([old]).get('DEC-0001')!;
+    expect(d.spec).toEqual({ summary: 's', options: base.options });
+    expect(d.status).toEqual({ lifecycle: 'open' });
+  });
+
+  it('refuses to build a record without a declared recommendation and a reason', () => {
+    const make = (extra: object) => () =>
+      makeOpened({ ...base, source: 'ad-hoc', ...extra } as Parameters<typeof makeOpened>[0]);
+    expect(make({})).toThrow(/recommendedOptionId/);
+    expect(make({ recommendedOptionId: 'z', recommendationReason: 'r' })).toThrow(/one of/);
+    expect(make({ recommendedOptionId: 'a', recommendationReason: ' ' })).toThrow(/Reason/);
+    expect(make({ awaitingResearch: true })).toThrow(/await research/);
+  });
+
+  it('keeps the opening reason on the spec and validates researched options', () => {
+    const event = makeOpened({
+      ...base,
+      source: 'ad-hoc',
+      recommendedOptionId: 'a',
+      recommendationReason: 'why',
+    });
+    expect(foldDecisionEvents([event]).get('DEC-0001')!.spec.recommendationReason).toBe('why');
+    const research = {
+      eventVersion: 'v1',
+      type: 'research-recommendation',
+      ts: '2026-12-02T00:00:00.000Z',
+      decisionId: 'DEC-0001',
+      recommendedOptionId: 'x',
+      reason: 'r',
+    };
+    expect(validateDecisionEvent({ ...research, options: [] })).toMatch(/non-empty/);
+    expect(
+      validateDecisionEvent({ ...research, options: [{ id: 'y', description: 'Y' }] }),
+    ).toMatch(/one of the options/);
+    expect(
+      validateDecisionEvent({ ...research, options: [{ id: 'x', description: 'X' }] }),
+    ).toBeNull();
   });
 });

@@ -68,15 +68,34 @@ export function openedAt(decision: {
  * recommended option. Null when the record has none.
  */
 export function recommendationReason(
-  decision: { status?: unknown },
+  decision: { status?: unknown; spec?: unknown },
   recommendedId: string | undefined,
 ): string | null {
   if (!recommendedId) return null;
   const researched = str(rec(decision.status).recommendationReason);
   if (researched) return researched;
+  const spec = rec(decision.spec);
+  const opening = str(spec.recommendationReason);
+  if (opening && spec.recommendedOptionId === recommendedId) return opening;
   const stageC = rec(rec(rec(decision.status).evaluation).stageC);
   const recommendation = rec(stageC.recommendation);
   return str(recommendation.optionId) === recommendedId ? str(recommendation.rationale) : null;
+}
+
+const STAND_IN_OPTION_IDS = ['opt-answer', 'opt-defer'];
+
+/**
+ * True when the record has no real options yet (AISDLC-1765): it says it awaits research, or it
+ * is an RFC question that still has the two stand-in options.
+ */
+export function needsResearch(decision: { metadata?: unknown; spec?: unknown }): boolean {
+  const spec = rec(decision.spec);
+  if (spec.awaitingResearch === true) return true;
+  if (rec(decision.metadata).source !== 'rfc-open-question') return false;
+  const ids = Array.isArray(spec.options) ? spec.options.map((o) => rec(o).id) : [];
+  return (
+    ids.length === STAND_IN_OPTION_IDS.length && STAND_IN_OPTION_IDS.every((id) => ids.includes(id))
+  );
 }
 
 /** Where the decision came from, as the record says it; null when it names no source. */
@@ -136,11 +155,11 @@ function useResearch({ api, project, id, version }: ViewProps & { id: string; ve
 }
 
 /** The research state of a decision in its list row: a dot and a word. */
-function ResearchState({ research }: { research: ResearchStatus }) {
+function ResearchState({ research, needed }: { research: ResearchStatus; needed: boolean }) {
   if (research.kind === 'loading') return <RowMeta>reading</RowMeta>;
   if (research.kind === 'failed') return <RowMeta>research unknown</RowMeta>;
   const v = research.value;
-  if (v.state === 'none') return <StateBadge word="no research" />;
+  if (v.state === 'none') return <StateBadge word={needed ? 'needs research' : 'no research'} />;
   if (v.state === 'requested') return <StatusBadge status="waiting">requested</StatusBadge>;
   if (v.state === 'running') return <StatusBadge status="running">researching</StatusBadge>;
   if (v.state === 'failed') return <StatusBadge status="failed">research failed</StatusBadge>;
@@ -379,6 +398,8 @@ function ResearchPanel(
     reason: string | null;
     against: string[];
     open: boolean;
+    /** The record has no options until research attaches them. */
+    needed: boolean;
     notice: PlannerNotice | null;
     onRequested: Requested;
   },
@@ -433,7 +454,9 @@ function ResearchPanel(
   if (state?.state === 'none')
     return (
       <>
-        <EmptyState>No research yet.</EmptyState>
+        <EmptyState>
+          {props.needed ? 'Needs research: this question has no options yet.' : 'No research yet.'}
+        </EmptyState>
         {button('Request research', `The planner starts a research agent for ${id}.`)}
       </>
     );
@@ -446,8 +469,9 @@ function ResearchPanel(
       against={props.against}
       action={
         state?.state === 'ledger' &&
-        !state.ok &&
-        button('Run research again', 'The new agent sees which claims failed.')
+        ((!state.ok && button('Run research again', 'The new agent sees which claims failed.')) ||
+          (props.needed &&
+            button('Run research again', 'Needs research: this question has no options yet.')))
       }
     />
   );
@@ -483,6 +507,7 @@ function DecisionDetail({
         const age = ageOf(opened);
         const reason = recommendationReason(shown.decision, shown.recommendedOptionId);
         const source = sourceOf(shown.decision);
+        const needed = status.lifecycle === 'open' && needsResearch(shown.decision);
         return (
           <div>
             <div className={styles.head}>
@@ -510,6 +535,7 @@ function DecisionDetail({
               reason={reason}
               against={counterArguments(shown.decision)}
               open={status.lifecycle === 'open'}
+              needed={needed}
               notice={notice}
               onRequested={(next) => {
                 setNotice(next);
@@ -527,11 +553,13 @@ function DecisionDetail({
                 api={api}
                 project={project}
                 id={id}
-                options={shown.options.map((o, i) => ({
+                // Stand-in options are not offered: they choose nothing.
+                options={(needed ? [] : shown.options).map((o, i) => ({
                   id: str(rec(o).id) ?? String(i),
                   description: str(rec(o).description) ?? '',
                 }))}
-                recommendedId={shown.recommendedOptionId}
+                needsResearch={needed}
+                recommendedId={needed ? undefined : shown.recommendedOptionId}
                 recommendationReason={reason}
                 evidence={ev}
                 research={research}
@@ -643,9 +671,15 @@ type Selection = ViewProps & {
 };
 
 /** The research state of an open row; a closed row never asks for it. */
-function RowResearch({ api, project, id, version }: ViewProps & { id: string; version: number }) {
+function RowResearch({
+  api,
+  project,
+  id,
+  version,
+  needed,
+}: ViewProps & { id: string; version: number; needed: boolean }) {
   const research = useResearch({ api, project, id, version });
-  return <ResearchState research={research} />;
+  return <ResearchState research={research} needed={needed} />;
 }
 
 function DecisionRow({ api, project, d, selected, onOpen, version }: Selection & { d: Item }) {
@@ -664,7 +698,15 @@ function DecisionRow({ api, project, d, selected, onOpen, version }: Selection &
         <span className={styles.meta}>
           <StateBadge word={d.status.lifecycle} />
           <span className={styles.mono}>{id}</span>
-          {!isClosed(d) && <RowResearch api={api} project={project} id={id} version={version} />}
+          {!isClosed(d) && (
+            <RowResearch
+              api={api}
+              project={project}
+              id={id}
+              version={version}
+              needed={needsResearch(d)}
+            />
+          )}
           {age && <RowMeta>{age}</RowMeta>}
         </span>
         <span className={styles.summary}>{str(rec(d.spec).summary) ?? '(no summary)'}</span>

@@ -3,6 +3,9 @@
  * in-process, as decisions.test.ts does.
  */
 
+import { appendDecisionEvent, makeDecisionOpenedEvent } from '../decisions/event-log.js';
+import { legacyOpenedEvent } from '../__test-helpers/opened-event.js';
+import { withRecommendation } from '../__test-helpers/evidence-ledger-fixture.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import {
@@ -81,7 +84,7 @@ afterEach(() => {
 });
 
 async function run(...args: string[]): Promise<void> {
-  process.argv = ['node', 'cli-decisions', '--work-dir', tmp, ...args];
+  process.argv = ['node', 'cli-decisions', '--work-dir', tmp, ...withRecommendation(args)];
   await buildDecisionsCli().parseAsync();
 }
 
@@ -378,8 +381,107 @@ describe('evidence attach (AISDLC-1661)', () => {
     expect(err.join('')).toMatch(/DEC-0002 is withdrawn, not open/);
   });
 
-  it('--recommend sets the projected option and reason; a later attach replaces it', async () => {
+  /** A record as written before AISDLC-1765: no recommendation, or the two stand-ins. */
+  const seed = (
+    source: 'ad-hoc' | 'rfc-open-question',
+    ids: string[],
+    extra: { autonomousFallbackOptionId?: string } = {},
+  ): void => {
+    appendDecisionEvent(
+      legacyOpenedEvent({
+        decisionId: 'DEC-0001',
+        source,
+        scope: 'workspace',
+        summary: 'Pick a store',
+        options: ids.map((id) => ({ id, description: id })),
+        by: 'op@test',
+        ...extra,
+      }),
+      { workDir: tmp },
+    );
+  };
+  const RESEARCHED = ['--option', 'x:Do X', '--option', 'y:Do Y'];
+  const WHY = ['--recommend', 'y', '--reason', 'Y is cheaper'];
+
+  it('AISDLC-1765 — --option replaces the options and keeps the earlier ones in the log', async () => {
+    await run(...ADD, '--recommended', 'a');
+    await attach(writeLedger('A = 1'), ...RESEARCHED, ...WHY);
+    expect(project().spec.options.map((o) => o.id)).toEqual(['x', 'y']);
+    expect(project().spec.recommendedOptionId).toBe('y');
+    expect(project().status.recommendationReason).toBe('Y is cheaper');
+    expect(project().decisionLog[0]).toMatchObject({
+      type: 'decision-opened',
+      options: [{ id: 'a' }, { id: 'b' }],
+    });
+    expect(out.join('')).toMatch(/recommended: y/);
+    // The new options are the ones an answer may choose.
+    await run('answer', 'DEC-0001', 'x', '--by', 'op@test', '--rationale', 'r');
+    expect(project().status.answeredOptionId).toBe('x');
+  });
+
+  it('AISDLC-1765 — works on a record with the two stand-in options', async () => {
+    seed('rfc-open-question', ['opt-answer', 'opt-defer']);
+    await attach(writeLedger('A = 1'), ...RESEARCHED, ...WHY);
+    expect(project().spec.options.map((o) => o.id)).toEqual(['x', 'y']);
+    expect(project().spec.recommendedOptionId).toBe('y');
+  });
+
+  it.each([
+    ['the stand-in options', ['opt-answer', 'opt-defer'], []],
+    [
+      'the stand-in options',
+      ['opt-answer', 'opt-defer'],
+      ['--recommend', 'opt-defer', '--reason', 'r'],
+    ],
+  ])('AISDLC-1765 — refuses an attach without --option for %s', async (_n, ids, extra) => {
+    seed('rfc-open-question', ids);
+    await expect(attach(writeLedger('A = 1'), ...extra)).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/no real options yet/);
+    expect(project().decisionLog).toHaveLength(1);
+    expect(existsSync(stored())).toBe(false);
+  });
+
+  it('AISDLC-1765 — refuses an attach without options for a record that awaits research', async () => {
+    appendDecisionEvent(
+      makeDecisionOpenedEvent({
+        decisionId: 'DEC-0001',
+        source: 'rfc-open-question',
+        awaitingResearch: true,
+        scope: 'workspace',
+        summary: 'Pick a store',
+        options: [],
+        by: 'op@test',
+      }),
+      { workDir: tmp },
+    );
+    await expect(attach(writeLedger('A = 1'))).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/no real options yet/);
+    expect(project().spec.awaitingResearch).toBe(true);
+  });
+
+  it('AISDLC-1765 — refuses bad options, and replacement on a record with a fallback', async () => {
+    seed('ad-hoc', ['a', 'b'], { autonomousFallbackOptionId: 'a' });
+    const refused = async (re: RegExp, ...extra: string[]): Promise<void> => {
+      await expect(attach(writeLedger('A = 1'), ...extra)).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(re);
+    };
+    await refused(/--option needs --recommend/, ...RESEARCHED);
+    await refused(/must be 'id:description'/, '--option', 'nocolon', ...WHY);
+    await refused(/must be unique/, '--option', 'y:1', '--option', 'y:2', ...WHY);
+    await refused(/cannot be replaced/, ...RESEARCHED, ...WHY);
+    expect(project().decisionLog).toHaveLength(1);
+  });
+
+  it('AISDLC-1765 — refuses a recommendation that is not among the new options', async () => {
     await run(...ADD);
+    await expect(attach(writeLedger('A = 1'), '--option', 'x:Do X', ...WHY)).rejects.toThrow(
+      /exit/,
+    );
+    expect(err.join('')).toMatch(/not declared/);
+  });
+
+  it('--recommend sets the projected option and reason; a later attach replaces it', async () => {
+    seed('ad-hoc', ['a', 'b']);
     const ledger = writeLedger('A = 1');
     await attach(ledger, '--recommend', 'b', '--reason', 'B is cheaper');
     expect(project().spec.recommendedOptionId).toBe('b');
@@ -691,6 +793,41 @@ describe('the structure block (AISDLC-1744)', () => {
       writeStructure(changed),
     );
     expect(read()).toMatchObject({ ok: true, structure: changed });
+  });
+
+  it('evidence attach takes --structure for the options --option puts on the record', async () => {
+    await escalate();
+    const ledger = writeDraftLedger();
+    const researched = block();
+    researched.options.forEach((o, i) => (o.id = ['x', 'y'][i]!));
+    const attach = (structure: unknown) =>
+      run(
+        'evidence',
+        'attach',
+        'DEC-0001',
+        ledger,
+        '--draft',
+        draft(),
+        '--structure',
+        writeStructure(structure),
+        '--option',
+        'x:Do X',
+        '--option',
+        'y:Do Y',
+        '--recommend',
+        'y',
+        '--reason',
+        'Y is cheaper',
+      );
+    // A block that still describes the replaced options is refused.
+    await expect(attach(block())).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/structure\.options\.a: the record has no such option/);
+    expect(existsSync(stored())).toBe(false);
+    await attach(researched);
+    expect(read()).toMatchObject({ ok: true, structure: researched });
+    const decision = projectDecision('DEC-0001', { workDir: tmp })!;
+    expect(decision.spec.options.map((o) => o.id)).toEqual(['x', 'y']);
+    expect(decision.spec.recommendedOptionId).toBe('y');
   });
 
   it('--structure without --draft is refused and says why', async () => {

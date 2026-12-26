@@ -188,7 +188,12 @@ export function recordAutoAnswer(input: AutoAnswerRecordInput): string {
           `${decisionId} <other option>\`.`,
         reversible: true,
         options,
-        ...(recIndex >= 0 ? { recommendedOptionId: recordOptionId(recIndex) } : {}),
+        // The session's own recommendation, else the option the judgment chose.
+        recommendedOptionId: recordOptionId(recIndex >= 0 ? recIndex : input.chosenIndex),
+        recommendationReason:
+          recIndex >= 0
+            ? 'The session that asked recommended it.'
+            : `The judgment chose it with probability ${input.probability.toFixed(4)}.`,
         contextRef: `${QUESTION_GATE_CONTEXT_PREFIX}${input.questionId}`,
         by: `judgment:${input.providerModelKey}`,
         now,
