@@ -469,11 +469,15 @@ export async function executePipeline(opts: PipelineOptions): Promise<PipelineRe
           commands: verifyCommands,
           cwd: branch.worktreePath,
           developerClaimed: initialDev.verifications,
-          boardDir: dispatchBoardDir(opts.workDir),
           ...(hostRunner ? { runner: hostRunner } : {}),
           ...(opts.verifyTimeoutMs !== undefined ? { timeoutMs: opts.verifyTimeoutMs } : {}),
         });
         firstVerify = false;
+        if (run.refused) {
+          aborted = run.refused.reason;
+          outcome = 'aborted';
+          return abort(opts, branch.branch, branch.worktreePath, null, aborted, 'aborted');
+        }
         writeVerifyRunState(routingArtifactsDir(opts.workDir), opts.taskId, run);
         if (run.ok) {
           initialDev = applyVerifyRun(initialDev, run);

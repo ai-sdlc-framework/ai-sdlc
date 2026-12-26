@@ -63,7 +63,7 @@
  */
 
 import { setTraceEnv } from '@ai-sdlc/reference/log';
-import { describeHolder, inspectVerifySlots } from '../runtime/verify-slots.js';
+import { describeHolder, inspectVerifySlots, verifySlotsRoot } from '../runtime/verify-slots.js';
 import {
   formatSlowSpans,
   formatTimingsReport,
@@ -977,7 +977,7 @@ export async function runHierarchyCli(
         // AISDLC-1503: PRs carrying `ai-sdlc/hold`, merged or closed ones flagged stale
         const heldPrs = listHeldPrs(extras.ghRun ?? deps.run, deps.cwd, deps.boardDir);
         // AISDLC-1413: every slot and the exclusive marker, flagging stale and reused pids
-        const slots = inspectVerifySlots(deps.boardDir, { now: () => deps.now().getTime() });
+        const slots = inspectVerifySlots(verifySlotsRoot(), { now: () => deps.now().getTime() });
         // AISDLC-1414: commands, gates and waits over the slow threshold in the last hour
         const threshold = slowSpanMs();
         const slow = recentSlowSpans(readSpans(timingsFiles()), deps.now(), threshold);

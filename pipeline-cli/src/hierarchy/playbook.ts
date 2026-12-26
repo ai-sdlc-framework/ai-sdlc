@@ -32,6 +32,7 @@ import path from 'node:path';
 
 import { TASK_ID_RE } from '../dispatch/board.js';
 import { WAITING_FOR_MAIN_CAUSE } from '../dispatch/red-main.js';
+import { VERIFY_SLOT_REFUSED_CAUSE } from '../runtime/verify-slots.js';
 import { dropAttestationChores } from '../attestation/drop-chores.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
 import {
@@ -80,6 +81,7 @@ export const REQUEUEABLE_CAUSES: readonly string[] = [
   'quota-exhausted',
   'transient',
   'parent-dirty',
+  VERIFY_SLOT_REFUSED_CAUSE,
 ];
 
 /** Steps that can be run by name; each needs the grants in {@link REQUIRED_GRANTS}. */

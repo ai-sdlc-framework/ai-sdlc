@@ -90,46 +90,39 @@ export function sessionScrubbedEnv(env = process.env) {
 }
 
 /**
- * How long the hook waits for a verify slot (AISDLC-1378, AISDLC-1413). Bounded: with a board
- * directory the coverage run never goes unslotted; it waits its turn, with the slot module
- * naming the holder every 30 s, and past this limit the push is refused with the holder named.
+ * How long the hook waits for a verify slot (AISDLC-1378, AISDLC-1413, AISDLC-1769). Bounded:
+ * the coverage run never goes unslotted; it waits its turn, with the slot module naming the
+ * holder every 30 s, and past this limit the push is refused with the holder named.
  */
 export const SLOT_WAIT_MS = 30 * 60 * 1000;
 const SLOTS_MODULE = join(ROOT, 'pipeline-cli', 'dist', 'runtime', 'verify-slots.js');
-
-/** Board directory for the verify slots, or null when there is none. */
-export function resolveBoardDir(env = process.env, exists = existsSync) {
-  const dir = env.AI_SDLC_DISPATCH_BOARD_DIR ?? join(ROOT, '.ai-sdlc', 'dispatch');
-  return exists(dir) ? dir : null;
-}
 
 async function loadSlotsModule() {
   return import(pathToFileURL(SLOTS_MODULE).href);
 }
 
 /**
- * Take a verify slot (shared with the machine verify run, AISDLC-1087) for the coverage run.
- * Returns { env, release }, null only when there is no board directory (one log line), or
- * { refused } when a board exists but no slot could be taken: it never runs unslotted then.
+ * Take a host-wide verify slot (shared with the machine verify run, AISDLC-1087) for the coverage
+ * run. Returns { env, release, heartbeat }, or { refused } when no slot could be taken: the suite
+ * never runs unslotted.
  */
-async function takeSlot({ boardDir, loadSlots, slotDeps, now, sleep, waitMs, log }) {
-  if (!boardDir) {
-    log('[patch-coverage] no board directory; running unslotted');
-    return null;
-  }
+async function takeSlot({ loadSlots, slotDeps, now, sleep, waitMs }) {
   let mod;
   try {
     mod = await loadSlots();
   } catch {
+    mod = null;
+  }
+  if (typeof mod?.verifySlotsRoot !== 'function') {
     return {
       refused:
-        'verify-slots module not built; run `pnpm build` so the coverage run can take a slot',
+        'verify-slots module not built or out of date; run `pnpm build` so the coverage run can take a slot',
     };
   }
   const started = now();
   const wait = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   try {
-    const slot = await mod.acquireVerifySlot(boardDir, {
+    const slot = await mod.acquireVerifySlot(mod.verifySlotsRoot(), {
       now,
       maxWaitMs: waitMs,
       // the module's wait lines name the holder; they must reach the pushing terminal
@@ -279,7 +272,6 @@ export async function main({
   run = spawnSync,
   changed = listChangedFiles,
   log = console.log,
-  boardDir = resolveBoardDir(),
   loadSlots = loadSlotsModule,
   slotDeps = {},
   now = Date.now,
@@ -315,16 +307,16 @@ export async function main({
     return runCoverage({ run, packages: [], env: baseEnv, base, head, log });
   }
   log(`[patch-coverage] no verify reuse: ${mismatch}`);
-  const taken = await takeSlot({ boardDir, loadSlots, slotDeps, now, sleep, waitMs, log });
-  if (taken?.refused) {
+  const taken = await takeSlot({ loadSlots, slotDeps, now, sleep, waitMs });
+  if (taken.refused) {
     log(`[patch-coverage] ${taken.refused}; refusing to run the coverage suite unslotted`);
     return 1;
   }
   const slot = taken;
-  const env = slot ? { ...baseEnv, ...slot.env } : baseEnv;
+  const env = { ...baseEnv, ...slot.env };
   let released = false;
   const release = () => {
-    if (released || !slot) return;
+    if (released) return;
     released = true;
     slot.release();
   };
@@ -333,9 +325,9 @@ export async function main({
     process.exit(sig === 'SIGINT' ? 130 : 143);
   };
   const handlers = ['SIGINT', 'SIGTERM'].map((sig) => [sig, onSignal(sig)]);
-  if (slot) for (const [sig, h] of handlers) process.on(sig, h);
+  for (const [sig, h] of handlers) process.on(sig, h);
   try {
-    return runCoverage({ run, packages, env, base, head, log, related, beat: slot?.heartbeat });
+    return runCoverage({ run, packages, env, base, head, log, related, beat: slot.heartbeat });
   } finally {
     release();
     for (const [sig, h] of handlers) process.off(sig, h);

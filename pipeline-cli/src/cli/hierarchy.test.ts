@@ -337,6 +337,8 @@ describe('runHierarchyCli', () => {
 
   it('status lists held verify slots and prints nothing extra when empty', async () => {
     const board = fs.mkdtempSync(path.join(tmpdir(), 'hier-slots-'));
+    // slots count per host (AISDLC-1769): this directory stands in for it, not the board's own
+    vi.stubEnv('AI_SDLC_VERIFY_SLOTS_ROOT', board);
     const slot = path.join(board, 'verify-slots', 'slot-0');
     fs.mkdirSync(slot, { recursive: true });
     fs.writeFileSync(path.join(slot, 'pid'), String(process.pid));
@@ -353,7 +355,7 @@ describe('runHierarchyCli', () => {
       heartbeatAt: Date.now(),
     };
     fs.writeFileSync(path.join(excl, 'holder.json'), JSON.stringify(rec));
-    expect(await runHierarchyCli(['status'], overrides({ boardDir: board }))).toBe(0);
+    expect(await runHierarchyCli(['status'], overrides())).toBe(0);
     const lines = logs.filter((l) => l.startsWith('verify '));
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(
@@ -365,10 +367,11 @@ describe('runHierarchyCli', () => {
       new RegExp(`^verify slot-0 pid ${process.pid}, started unknown, .*held for \\d+s at `),
     );
     logs.length = 0;
-    expect(await runHierarchyCli(['status', '--json'], overrides({ boardDir: board }))).toBe(0);
+    expect(await runHierarchyCli(['status', '--json'], overrides())).toBe(0);
     const json = JSON.parse(logs[0] as string).verifySlots;
     expect(json).toHaveLength(2);
     expect(json[0]).toMatchObject({ name: 'exclusive', state: 'reused', taskId: 'AISDLC-1392' });
+    vi.unstubAllEnvs();
   });
 
   it('status lists slow spans of the last hour and timings reports them (AISDLC-1414)', async () => {

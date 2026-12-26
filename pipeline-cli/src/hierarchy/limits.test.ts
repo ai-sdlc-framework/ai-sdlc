@@ -47,7 +47,14 @@ function project(files: Record<string, unknown> = {}) {
 function read(p: ReturnType<typeof project>, opts: LimitsOptions = {}) {
   const { rows } = readLimits(
     { projectRoot: p.root },
-    { env: {}, home: p.home, now: NOW, resources: roomy, ...opts },
+    {
+      home: p.home,
+      now: NOW,
+      resources: roomy,
+      ...opts,
+      // verify slots count per host; the project's own directory stands in for it
+      env: { AI_SDLC_VERIFY_SLOTS_ROOT: p.board, ...opts.env },
+    },
   );
   const by = new Map(rows.map((r) => [r.name, r]));
   return { rows, row: (name: string): LimitRow => by.get(name)! };

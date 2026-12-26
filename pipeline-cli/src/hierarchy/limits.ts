@@ -18,7 +18,7 @@ import { LOG_LIMITS, resolveLogDir } from '@ai-sdlc/reference/log';
 import { resolveMaxWorkers, VITEST_TEST_TIMEOUT_MS } from '../../shared/vitest-limits.mjs';
 import { now as clockNow } from '../clock.js';
 import { DEFAULT_AGENT_TIMEOUT_MS } from '../harness-defaults.js';
-import { listVerifySlots, VERIFY_SLOT_COUNT } from '../runtime/verify-slots.js';
+import { listVerifySlots, VERIFY_SLOT_COUNT, verifySlotsRoot } from '../runtime/verify-slots.js';
 import { DEFAULT_VERIFY_TIMEOUT_MS } from '../steps/verify-commands.js';
 import {
   budgetStatus,
@@ -316,9 +316,9 @@ function logRows(
   ];
 }
 
-function testRows(boardDir: string, vars: Record<string, string | undefined>): LimitRow[] {
+function testRows(vars: Record<string, string | undefined>): LimitRow[] {
   const workers = resolveMaxWorkers(vars);
-  const slots = attempt(() => listVerifySlots(boardDir).filter((s) => s.alive).length);
+  const slots = attempt(() => listVerifySlots(verifySlotsRoot(vars)).filter((s) => s.alive).length);
   const timeout = (name: string, ms: number, module: string, whenReached: string): LimitRow => ({
     name,
     value: ms,
@@ -458,7 +458,7 @@ export function readLimits(target: ReadTarget, opts: LimitsOptions = {}): Limits
       resourceGateRow(root),
       ...diskRows(boardDir),
       ...logRows(vars, opts.home ?? os.homedir(), now.getTime()),
-      ...testRows(boardDir, vars),
+      ...testRows(vars),
       ...budgetRows(boardDir, budget),
       quotaRow(boardDir, vars, now),
       ...warningRows(root, resources),

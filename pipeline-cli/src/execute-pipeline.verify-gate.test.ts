@@ -3,11 +3,12 @@
  */
 import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { claimNext, writeManifest } from './dispatch/board.js';
 import { executePipeline } from './execute-pipeline.js';
 import { cleanupTmpProject, makeTmpProject, writeTaskFile } from './__test-helpers/make-task.js';
 import { FakeRunner, fail, ok } from './__test-helpers/fake-runner.js';
+import { acquireVerifySlot, verifySlotsRoot } from './runtime/verify-slots.js';
 import { computeBranchName } from './steps/02-compute-branch.js';
 import { validateTask } from './steps/01-validate.js';
 import { MockSpawner } from './runtime/subagent-spawner.js';
@@ -145,5 +146,33 @@ describe('step 6 verify gate', () => {
       skipFinalizeCommit: true,
     });
     expect(result.outcome).toBe('approved');
+  });
+
+  it('stops as retryable, with no developer round, when the slot wait is refused', async () => {
+    await arrange(['pnpm test']);
+    vi.stubEnv('AI_SDLC_VERIFY_SLOTS_ROOT', join(tmp, 'host'));
+    vi.stubEnv('AI_SDLC_VERIFY_SLOT_MAX_WAIT_MS', '1');
+    const held = await acquireVerifySlot(verifySlotsRoot(), {}, { exclusive: true });
+    const spawner = new MockSpawner({
+      developer: { type: 'developer', output: '', parsed: green, status: 'success', durationMs: 0 },
+    });
+    try {
+      const result = await executePipeline({
+        taskId: 'AISDLC-100',
+        workDir: tmp,
+        spawner,
+        runner: runner().toRunner(),
+        skipFinalizeCommit: true,
+      });
+      expect(result.outcome).toBe('aborted');
+      expect(result.notes).toContain('retryable');
+      expect(spawner.getCallCount('developer')).toBe(1);
+      expect(existsSync(join(tmp, '.ai-sdlc', 'artifacts', 'verify-runs', 'AISDLC-100.json'))).toBe(
+        false,
+      );
+    } finally {
+      held.release();
+      vi.unstubAllEnvs();
+    }
   });
 });
