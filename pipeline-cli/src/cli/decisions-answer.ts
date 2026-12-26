@@ -29,6 +29,7 @@ import {
 import {
   formatEvidenceRefusal,
   checkLedgerText,
+  recordOptionsOf,
   EVIDENCE_CHECK_COMMAND,
   formatEvidenceFailures,
 } from '../decisions/evidence-ledger.js';
@@ -49,6 +50,8 @@ import {
   appendLocally,
   readDraft,
   ledgerWithDraft,
+  readStructure,
+  type RecordScope,
 } from './decisions-ledger.js';
 
 /**
@@ -61,11 +64,12 @@ export function checkRecordedLedger(
   decisionId: string,
   roots: string[],
   repoRoot: string,
+  record: RecordScope = { recordId: decisionId },
 ): string {
   const rel = decisionLedgerRel(decisionId);
   const local = [...new Set(roots.map((d) => joinPath(d, rel)))];
   const localPath = local.find((p) => existsSync(p));
-  if (localPath !== undefined) return checkPassingLedger(what, localPath, repoRoot);
+  if (localPath !== undefined) return checkPassingLedger(what, localPath, repoRoot, record);
   const remote = findRemoteLedger(repoRoot, decisionId, rel);
   if (remote.found === null) {
     const searched = [...local, ...remote.searched].join('; ');
@@ -76,7 +80,7 @@ export function checkRecordedLedger(
       )}\nOr pass one with --evidence <ledger>.`,
     );
   }
-  const r = checkLedgerText(remote.found.text, { repoRoot });
+  const r = checkLedgerText(remote.found.text, { ...record, repoRoot });
   if (!r.ok) {
     throw new AnswerRefused(
       `${what}: refused, no passing evidence ledger. evidence ledger ${remote.found.source} fails:\n${formatEvidenceFailures(r.failures)}\nPass a corrected ledger with --evidence <ledger>; check it first with: ${EVIDENCE_CHECK_COMMAND} <ledger>`,
@@ -101,6 +105,8 @@ export interface AnswerDecisionInput {
   evidence?: string;
   /** AISDLC-1664: path of the draft the ledger covers; stored in the ledger. */
   draft?: string;
+  /** AISDLC-1744: path of the `structure` block; needs `draft`. */
+  structure?: string;
   /** Root the event is written under; defaults to `projectRoot`. */
   writeRoot?: string;
   /** Accept a decision that has no local record (the `--file` path validates on origin/main). */
@@ -241,17 +247,28 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
   // AISDLC-1452 decision gate: no answer without a passing ledger, for every decision.
   const supplied = typeof input.evidence === 'string' && input.evidence.trim() !== '';
   let ledgerText: string;
+  // AISDLC-1744: the option coverage of a `structure` block is checked against this record.
+  const scope: RecordScope = { recordId: id };
+  if (decision) {
+    const options = recordOptionsOf(decision);
+    if (added !== undefined) options.added = [...(options.added ?? []), added.id];
+    scope.recordOptions = options;
+  }
   try {
+    const what = `answer ${id}`;
+    const structure =
+      input.structure === undefined ? undefined : readStructure(what, input.structure, input.draft);
     ledgerText = supplied
-      ? checkPassingLedger(`answer ${id}`, String(input.evidence), input.projectRoot)
-      : checkRecordedLedger(`answer ${id}`, id, [workDir, input.projectRoot], input.projectRoot);
+      ? checkPassingLedger(what, String(input.evidence), input.projectRoot, scope)
+      : checkRecordedLedger(what, id, [workDir, input.projectRoot], input.projectRoot, scope);
     if (input.draft !== undefined) {
-      const what = `answer ${id}`;
       ledgerText = ledgerWithDraft(
         what,
         ledgerText,
         readDraft(what, input.draft),
         input.projectRoot,
+        scope,
+        structure,
       );
     }
   } catch (e) {

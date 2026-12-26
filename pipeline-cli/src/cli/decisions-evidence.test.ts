@@ -17,6 +17,8 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { Ajv2020 } from 'ajv/dist/2020.js';
+
 import { buildDecisionsCli, showDecision, showDecisionEvidence } from './decisions.js';
 import { projectDecision } from '../decisions/projection.js';
 import { validateDecisionEvent } from '../decisions/decision-record.js';
@@ -499,5 +501,233 @@ describe('the stored draft (AISDLC-1664)', () => {
     await run(...ADD, '--evidence', writeLedger('A = 1'));
     await answer('--draft', draft());
     expect(read()).toMatchObject({ draft: 'Pick A.\n' });
+  });
+});
+
+describe('the structure block (AISDLC-1744)', () => {
+  const ADD = [
+    'add',
+    '--summary',
+    'Pick a store',
+    '--scope',
+    'workspace',
+    '--option',
+    'a:A',
+    '--option',
+    'b:B',
+  ];
+  const DRAFT = 'Pick A.\nA builds nothing and is\ncheap to undo.\nB builds a table.\n';
+  const draft = (): string => join(tmp, 'draft.md');
+  const stored = (id = 'DEC-0001'): string =>
+    join(tmp, '.ai-sdlc', 'decisions', 'evidence', `${id}.json`);
+  const read = () => showDecisionEvidence({ projectRoot: tmp, decisionId: 'DEC-0001' });
+  const escalate = () => run(...ADD, '--source', 'subagent-escalation');
+
+  type Block = ReturnType<typeof block>;
+
+  function block() {
+    const option = (id: string) => ({
+      id,
+      builds: { text: 'Nothing.', quote: 'A builds nothing' },
+      undo: { level: 'easy', text: 'Cheap.', quote: 'is cheap to undo' },
+      effects: [] as Array<Record<string, unknown>>,
+    });
+    return {
+      situation: 'Two runs write at once.',
+      links: [] as Array<Record<string, unknown>>,
+      options: [option('a'), option('b')],
+    };
+  }
+
+  function writeStructure(value: unknown): string {
+    const p = join(tmp, 'structure.json');
+    writeFileSync(p, JSON.stringify(value));
+    return p;
+  }
+
+  function writeDraftLedger(): string {
+    writeFileSync(draft(), DRAFT);
+    const p = writeLedger('A = 1');
+    const ledger = JSON.parse(readFileSync(p, 'utf8'));
+    writeFileSync(p, JSON.stringify({ ...ledger, draftSha256: draftSha256(DRAFT) }));
+    return p;
+  }
+
+  /** A filed DEC-0001 ledger carrying `structure`, checked with `evidence check`. */
+  async function check(structure: unknown): Promise<void> {
+    await escalate();
+    const ledger = JSON.parse(readFileSync(writeDraftLedger(), 'utf8'));
+    mkdirSync(dirname(stored()), { recursive: true });
+    writeFileSync(stored(), JSON.stringify({ ...ledger, draft: DRAFT, structure }));
+    await run('evidence', 'check', stored());
+  }
+
+  async function refused(edit: (b: Block) => void, message: RegExp): Promise<void> {
+    const b = block();
+    edit(b);
+    await expect(check(b)).rejects.toThrow(/exit\(1\)/);
+    expect(err.join('')).toMatch(message);
+  }
+
+  it('a valid block passes, and matches the schema', async () => {
+    const b = block();
+    b.links.push({
+      to: 'DEC-0001',
+      type: 'relates',
+      basis: 'inferred',
+      quote: 'Pick A.',
+      note: 'n',
+    });
+    b.options[0]!.effects.push(
+      { kind: 'moot', target: 'DEC-0001', text: 't', basis: 'quoted', quote: 'B builds a table.' },
+      { kind: 'opens', text: 't', basis: 'quoted', quote: 'Pick A.' },
+    );
+    await check(b);
+    expect(out.join('')).toMatch(/evidence ledger passes/);
+    const schema = JSON.parse(
+      readFileSync(
+        new URL('../../../spec/schemas/decision-evidence-ledger.v1.schema.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const validate = new Ajv2020({ strict: false, validateFormats: false }).compile(schema);
+    expect(validate(JSON.parse(readFileSync(stored(), 'utf8')))).toBe(true);
+  });
+
+  it('fails on a quote that is not in the draft', async () => {
+    await refused(
+      (b) => (b.options[0]!.builds.quote = 'nowhere'),
+      /structure\.options\.a\.builds: quote "nowhere" is not in the draft/,
+    );
+  });
+
+  it('fails on an unknown decision id', async () => {
+    await refused(
+      (b) => b.links.push({ to: 'DEC-9999', type: 'shapes', basis: 'quoted', quote: 'Pick A.' }),
+      /structure\.links\[0\]: to DEC-9999 names no decision/,
+    );
+  });
+
+  it('fails on an option without builds', async () => {
+    await refused(
+      (b) => delete (b.options[1] as { builds?: unknown }).builds,
+      /structure\.options\.b\.builds: is missing/,
+    );
+  });
+
+  it('fails on an option without undo', async () => {
+    await refused(
+      (b) => delete (b.options[1] as { undo?: unknown }).undo,
+      /structure\.options\.b\.undo: is missing/,
+    );
+  });
+
+  it('fails on an entry for an option the record lacks', async () => {
+    await refused(
+      (b) => b.options.push({ ...b.options[0]!, id: 'z' }),
+      /structure\.options\.z: the record has no such option/,
+    );
+  });
+
+  it('fails on a record option with no entry and on malformed fields', async () => {
+    await refused((b) => {
+      b.situation = ' ';
+      b.options.pop();
+      b.options[0]!.undo.level = 'never';
+      b.options[0]!.effects.push({ kind: 'changes', text: '', basis: 'guess', quote: '' });
+      b.links.push({ to: 'x', type: 'x', basis: 'inferred', quote: 'Pick A.' });
+    }, /structure\.options\.b: the record option has no entry/);
+    const all = err.join('');
+    expect(all).toMatch(/structure\.situation: is missing/);
+    expect(all).toMatch(/undo: level must be one of easy, hard, person/);
+    expect(all).toMatch(/effects\[0\]: target must be a decision id/);
+    expect(all).toMatch(/an inferred link needs a note/);
+  });
+
+  it('add --structure stores a prettier-clean ledger that showDecisionEvidence returns', async () => {
+    const prettier = linkPrettier();
+    const ledger = writeDraftLedger();
+    await run(
+      ...ADD,
+      '--evidence',
+      ledger,
+      '--draft',
+      draft(),
+      '--structure',
+      writeStructure(block()),
+    );
+    expect(spawnSync(prettier, ['--check', stored()]).status).toBe(0);
+    expect(read()).toMatchObject({ status: 'ledger', ok: true });
+    expect((read() as { structure?: unknown }).structure).toEqual(block());
+  });
+
+  it('answer --structure and evidence attach --structure store the block', async () => {
+    await escalate();
+    const ledger = writeDraftLedger();
+    const structure = writeStructure(block());
+    await run(
+      'evidence',
+      'attach',
+      'DEC-0001',
+      ledger,
+      '--draft',
+      draft(),
+      '--structure',
+      structure,
+    );
+    expect(read()).toMatchObject({ ok: true, structure: block() });
+    const changed = { ...block(), situation: 'Another case.' };
+    await run(
+      'answer',
+      'DEC-0001',
+      'a',
+      '--by',
+      'op@test',
+      '--rationale',
+      'r',
+      '--draft',
+      draft(),
+      '--structure',
+      writeStructure(changed),
+    );
+    expect(read()).toMatchObject({ ok: true, structure: changed });
+  });
+
+  it('--structure without --draft is refused and says why', async () => {
+    const ledger = writeDraftLedger();
+    const structure = writeStructure(block());
+    const why = /--structure needs --draft <draft\.md>: its quotes are checked against the draft/;
+    await expect(run(...ADD, '--evidence', ledger, '--structure', structure)).rejects.toThrow(
+      /exit/,
+    );
+    expect(err.join('')).toMatch(why);
+    await escalate();
+    for (const args of [
+      ['evidence', 'attach', 'DEC-0001', ledger],
+      ['answer', 'DEC-0001', 'a', '--by', 'op@test', '--rationale', 'r', '--evidence', ledger],
+    ]) {
+      err.length = 0;
+      await expect(run(...args, '--structure', structure)).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(why);
+    }
+    expect(existsSync(stored())).toBe(false);
+  });
+
+  it('refuses an unreadable or failing structure and stores nothing', async () => {
+    const ledger = writeDraftLedger();
+    await escalate();
+    const attach = (structure: string) =>
+      run('evidence', 'attach', 'DEC-0001', ledger, '--draft', draft(), '--structure', structure);
+    await expect(attach(join(tmp, 'none.json'))).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/cannot read structure/);
+    await expect(attach(writeStructure([]))).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/is not a JSON object/);
+    await expect(attach(writeStructure('x'))).rejects.toThrow(/exit/);
+    await expect(attach(writeStructure({}))).rejects.toThrow(/exit/);
+    expect(err.join('')).toMatch(/structure\.links: must be a list/);
+    await expect(
+      run(...ADD, '--evidence', ledger, '--draft', draft(), '--structure', join(tmp, 'none.json')),
+    ).rejects.toThrow(/exit/);
+    expect(existsSync(stored())).toBe(false);
   });
 });

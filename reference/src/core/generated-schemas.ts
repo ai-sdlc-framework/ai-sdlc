@@ -2191,6 +2191,147 @@ export const decisionEvidenceLedgerV1Schema = {
       description: 'The research subagent (not the author), e.g. `Explore (sonnet)`.',
     },
     researchedAt: { type: 'string', format: 'date-time' },
+    structure: {
+      description:
+        'AISDLC-1744. Links, option effects and undo cost as checked fields. Every quote is found word for word (white space normalised) in `draft`, every `to` and `target` names a decision in the catalog, and every option of the record has one entry.',
+      type: 'object',
+      required: ['situation', 'links', 'options'],
+      additionalProperties: false,
+      properties: {
+        situation: {
+          type: 'string',
+          minLength: 1,
+          description:
+            'One short paragraph in plain words, a concrete case in which the question comes up.',
+        },
+        links: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['to', 'type', 'basis', 'quote'],
+            additionalProperties: false,
+            properties: {
+              to: {
+                type: 'string',
+                pattern: '^DEC-[0-9]{4,}$',
+              },
+              type: {
+                enum: ['settles', 'shapes', 'relates', 'rests-on'],
+                description:
+                  'settles: an answer here can make that question fall away. shapes: an answer here changes that question. relates. rests-on: this question applies that settled decision.',
+              },
+              basis: {
+                enum: ['quoted', 'inferred'],
+              },
+              quote: {
+                type: 'string',
+                minLength: 1,
+              },
+              note: {
+                type: 'string',
+                minLength: 1,
+              },
+            },
+            if: {
+              properties: {
+                basis: {
+                  const: 'inferred',
+                },
+              },
+            },
+            then: {
+              required: ['note'],
+            },
+          },
+        },
+        options: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['id', 'builds', 'undo', 'effects'],
+            additionalProperties: false,
+            properties: {
+              id: {
+                type: 'string',
+                minLength: 1,
+              },
+              builds: {
+                type: 'object',
+                required: ['text', 'quote'],
+                additionalProperties: false,
+                properties: {
+                  text: {
+                    type: 'string',
+                    minLength: 1,
+                  },
+                  quote: {
+                    type: 'string',
+                    minLength: 1,
+                  },
+                },
+              },
+              undo: {
+                type: 'object',
+                required: ['level', 'text', 'quote'],
+                additionalProperties: false,
+                properties: {
+                  level: {
+                    enum: ['easy', 'hard', 'person'],
+                    description: 'person: only the operator may choose it.',
+                  },
+                  text: {
+                    type: 'string',
+                    minLength: 1,
+                  },
+                  quote: {
+                    type: 'string',
+                    minLength: 1,
+                  },
+                },
+              },
+              effects: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['kind', 'text', 'basis', 'quote'],
+                  additionalProperties: false,
+                  properties: {
+                    kind: {
+                      enum: ['moot', 'changes', 'opens'],
+                    },
+                    target: {
+                      type: 'string',
+                      pattern: '^DEC-[0-9]{4,}$',
+                    },
+                    text: {
+                      type: 'string',
+                      minLength: 1,
+                    },
+                    basis: {
+                      enum: ['quoted', 'inferred'],
+                    },
+                    quote: {
+                      type: 'string',
+                      minLength: 1,
+                    },
+                  },
+                  if: {
+                    properties: {
+                      kind: {
+                        enum: ['moot', 'changes'],
+                      },
+                    },
+                  },
+                  then: {
+                    required: ['target'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     entries: {
       type: 'array',
       minItems: 1,

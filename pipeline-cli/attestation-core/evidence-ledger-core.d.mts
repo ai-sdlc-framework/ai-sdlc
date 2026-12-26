@@ -21,6 +21,15 @@ export interface EvidenceCheckOptions {
   draftText?: string;
   /** Override for DEC existence; default looks for a decision-opened event under `repoRoot`. */
   decisionExists?: (id: string) => boolean;
+  /** AISDLC-1744: the record's option ids, for the `structure` coverage check. */
+  recordOptions?: RecordOptions;
+}
+
+export interface RecordOptions {
+  /** Every option that needs a `structure.options` entry. */
+  ids: string[];
+  /** Options added by an answer, after the research: an entry is allowed, not required. */
+  added?: string[];
 }
 
 export function normalizeDraftText(text: string): string;

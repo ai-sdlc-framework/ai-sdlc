@@ -216,7 +216,112 @@ export function checkEvidenceLedger(ledger, opts) {
     if (!nonEmpty(e.falsifiedBy)) fail(id, 'assumption has no falsifiedBy');
   }
 
+  if (ledger.structure !== undefined) {
+    const draft = typeof ledger.draft === 'string' ? ledger.draft : opts.draftText;
+    checkStructure(ledger.structure, draft, decisionExists, opts.recordOptions, fail);
+  }
+
   return { ok: failures.length === 0, failures };
+}
+
+const LINK_TYPES = ['settles', 'shapes', 'relates', 'rests-on'];
+const BASES = ['quoted', 'inferred'];
+const UNDO_LEVELS = ['easy', 'hard', 'person'];
+const EFFECT_KINDS = ['moot', 'changes', 'opens'];
+
+const collapseSpace = (text) => String(text).replace(/\s+/g, ' ').trim();
+
+/**
+ * AISDLC-1744: the optional `structure` block (links, option effects, undo cost). Each failure
+ * names the item. `recordOptions` are the option ids of the record the ledger is filed on;
+ * without them (the record does not exist yet) option coverage is not checked.
+ */
+function checkStructure(structure, draft, decisionExists, recordOptions, fail) {
+  if (!isObj(structure)) {
+    fail('structure', 'must be an object with situation, links and options');
+    return;
+  }
+  const haystack = typeof draft === 'string' ? collapseSpace(draft) : null;
+  if (haystack === null) {
+    fail('structure', 'its quotes are checked against the draft, and the ledger has none');
+  }
+  const checkQuote = (item, quote) => {
+    if (!nonEmpty(quote)) fail(item, 'has no quote');
+    else if (haystack !== null && !haystack.includes(collapseSpace(quote))) {
+      fail(item, `quote ${JSON.stringify(quote)} is not in the draft`);
+    }
+  };
+  const checkOneOf = (item, field, value, allowed) => {
+    if (!allowed.includes(value)) fail(item, `${field} must be one of ${allowed.join(', ')}`);
+  };
+  const checkDecision = (item, field, id) => {
+    if (!nonEmpty(id) || !DEC_ID.test(id)) fail(item, `${field} must be a decision id (DEC-NNNN)`);
+    else if (!decisionExists(id)) fail(item, `${field} ${id} names no decision in the catalog`);
+  };
+  const listOf = (item, value) => {
+    if (Array.isArray(value)) return value;
+    fail(item, 'must be a list');
+    return [];
+  };
+
+  if (!nonEmpty(structure.situation)) fail('structure.situation', 'is missing');
+
+  listOf('structure.links', structure.links).forEach((raw, i) => {
+    const link = isObj(raw) ? raw : {};
+    const item = `structure.links[${i}]`;
+    checkDecision(item, 'to', link.to);
+    checkOneOf(item, 'type', link.type, LINK_TYPES);
+    checkOneOf(item, 'basis', link.basis, BASES);
+    checkQuote(item, link.quote);
+    if (link.basis === 'inferred' && !nonEmpty(link.note)) {
+      fail(item, 'an inferred link needs a note saying what was inferred');
+    }
+  });
+
+  const seen = new Set();
+  listOf('structure.options', structure.options).forEach((raw, i) => {
+    const option = isObj(raw) ? raw : {};
+    const named = nonEmpty(option.id);
+    const item = `structure.options.${named ? option.id : `#${i + 1}`}`;
+    if (!named) fail(item, 'has no id');
+    else if (seen.has(option.id)) fail(item, 'duplicate option entry');
+    seen.add(option.id);
+    if (
+      named &&
+      recordOptions &&
+      !recordOptions.ids.includes(option.id) &&
+      !recordOptions.added?.includes(option.id)
+    ) {
+      fail(item, 'the record has no such option');
+    }
+
+    if (!isObj(option.builds)) fail(`${item}.builds`, 'is missing');
+    else {
+      if (!nonEmpty(option.builds.text)) fail(`${item}.builds`, 'has no text');
+      checkQuote(`${item}.builds`, option.builds.quote);
+    }
+    if (!isObj(option.undo)) fail(`${item}.undo`, 'is missing');
+    else {
+      checkOneOf(`${item}.undo`, 'level', option.undo.level, UNDO_LEVELS);
+      if (!nonEmpty(option.undo.text)) fail(`${item}.undo`, 'has no text');
+      checkQuote(`${item}.undo`, option.undo.quote);
+    }
+    listOf(`${item}.effects`, option.effects).forEach((rawEffect, j) => {
+      const effect = isObj(rawEffect) ? rawEffect : {};
+      const at = `${item}.effects[${j}]`;
+      checkOneOf(at, 'kind', effect.kind, EFFECT_KINDS);
+      if (effect.kind === 'moot' || effect.kind === 'changes' || effect.target !== undefined) {
+        checkDecision(at, 'target', effect.target);
+      }
+      if (!nonEmpty(effect.text)) fail(at, 'has no text');
+      checkOneOf(at, 'basis', effect.basis, BASES);
+      checkQuote(at, effect.quote);
+    });
+  });
+
+  for (const id of recordOptions?.ids ?? []) {
+    if (!seen.has(id)) fail(`structure.options.${id}`, 'the record option has no entry');
+  }
 }
 
 function checkFactSource(source, root, recordExists, fail) {
