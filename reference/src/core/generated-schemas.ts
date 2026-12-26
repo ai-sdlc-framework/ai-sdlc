@@ -4625,6 +4625,11 @@ export const dispatchManifestV1Schema = {
         resumeMode: { type: 'string', enum: ['push-only'] },
         plannerNote: { type: 'string', minLength: 1, maxLength: 4000 },
         developerRound: { type: 'boolean' },
+        resolveConflict: {
+          type: 'boolean',
+          description:
+            'The ordered developer round rebases the task branch and resolves the conflict the planner decided (AISDLC-1788).',
+        },
         rebaseOntoMain: {
           type: 'boolean',
           description:

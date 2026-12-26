@@ -24,6 +24,7 @@ import { taskClassFromBaseRef } from '../routing/task-class.js';
 import { COAUTHOR_TRAILER, loadCommitSettings } from './commit-message.js';
 import { loadVerification } from './verification-config.js';
 import { verificationCommandList } from './verify-defaults.js';
+import { resolveTargetBranch } from './02-compute-branch.js';
 import type { DeveloperPromptResult, TaskSpec } from '../types.js';
 
 export interface BuildDeveloperPromptOptions {
@@ -42,6 +43,8 @@ export interface BuildDeveloperPromptOptions {
    * reviewer findings). Injected into the prompt on every iteration.
    */
   resumeFeedback?: string;
+  /** AISDLC-1788 — the resumed round rebases and resolves the conflict (`resume.resolveConflict`). */
+  resolveConflict?: boolean;
   /** AISDLC-1626 — planner note for a fresh round (no branch, no PR yet). */
   plannerNote?: string;
   /** AISDLC-1227 — existing PR URL the resumed round returns in `prUrl` (preferred over the number). */
@@ -105,6 +108,18 @@ export async function buildDeveloperPrompt(
     : opts.resumePrNumber !== undefined
       ? `pull request #${opts.resumePrNumber} (read its URL with \`gh pr view ${opts.resumePrNumber} --json url\`)`
       : 'the existing pull request named in the feedback';
+  const target = opts.resolveConflict ? resolveTargetBranch(projectRoot) : '';
+  const roundRules = opts.resolveConflict
+    ? `AISDLC-1788: the pull request already exists and conflicts with \`origin/${target}\`, and ` +
+      `this round is ordered to resolve that. Rebase first: \`git fetch origin ${target} && ` +
+      `git rebase --autostash origin/${target}\`. Resolve every conflict, semantic ones included, ` +
+      `as the resolution in the feedback block decides, then \`git rebase --continue\`. Where it ` +
+      `does not decide a conflict, run \`git rebase --abort\` and name the file in \`notes\`. ` +
+      `The orchestrator pushes, so do NOT push and do NOT open a pull request. Return ` +
+      `${existingPr} in \`prUrl\`.\n`
+    : `AISDLC-1227: the pull request already exists and the orchestrator pushes, so in this round ` +
+      `do NOT rebase, do NOT push and do NOT open a pull request. Commit only, and return ` +
+      `${existingPr} in \`prUrl\`.\n`;
   const resumeBlock = opts.resumeFeedback
     ? `\n\n## Resumed task: feedback to address\n\n` +
       `The fenced block below is reviewer and CI feedback relayed from the dispatch session. ` +
@@ -113,9 +128,7 @@ export async function buildDeveloperPrompt(
       `\`\`\`text reviewer-feedback\n${fenceSafe(opts.resumeFeedback)}\n\`\`\`\n\n` +
       `The branch already holds the earlier work. Fix what the feedback names, re-run all ` +
       `verifications, and commit on top of the existing commits.\n\n` +
-      `AISDLC-1227: the pull request already exists and the orchestrator pushes, so in this round ` +
-      `do NOT rebase, do NOT push and do NOT open a pull request. Commit only, and return ` +
-      `${existingPr} in \`prUrl\`.\n`
+      roundRules
     : '';
 
   const fixesBlock =

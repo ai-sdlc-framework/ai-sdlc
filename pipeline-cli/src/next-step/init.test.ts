@@ -12,13 +12,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildDeveloperPrompt } from '../steps/05-build-dev-prompt.js';
 import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { cleanupTmpProject, makeTmpProject, writeTaskFile } from '../__test-helpers/make-task.js';
-import { makeHarness, type Harness } from '../__test-helpers/next-step-fixtures.js';
+import {
+  DEV_RETURN,
+  makeHarness,
+  makeState,
+  type Harness,
+} from '../__test-helpers/next-step-fixtures.js';
 import type { ExecOptions, Runner } from '../runtime/exec.js';
 vi.mock('../steps/05-build-dev-prompt.js', async (orig) => {
   const m = await orig<typeof import('../steps/05-build-dev-prompt.js')>();
   return { ...m, buildDeveloperPrompt: vi.fn(m.buildDeveloperPrompt) };
 });
 import { initTask, statusOf, writeRunFile } from './init.js';
+import { preSignRebase, shipTask } from './ship.js';
+import { approvedWithoutReviewers } from './review-finalize.js';
+import { decideResumeReview } from './resume-decision.js';
 import { claimNext, ensureBoardDirs, writeManifest } from '../dispatch/board.js';
 import { completeTask } from '../dispatch/complete.js';
 import { reenter } from '../hierarchy/reenter.js';
@@ -532,6 +540,120 @@ describe('resume branch sources (AISDLC-762.2)', () => {
     writeInflight({ prNumber: 7, branchGuessed: true });
     const res = await initTask(h.ctx, 'AISDLC-900');
     expect(res.ok && res.branch).toBe('ai-sdlc/aisdlc-900-demo-task');
+  });
+});
+
+describe('conflict round ordered by the planner (AISDLC-1788)', () => {
+  const BRANCH = 'ai-sdlc/aisdlc-900';
+  const manifest = (): string =>
+    join(h.root, '.ai-sdlc', 'dispatch', 'inflight', 'AISDLC-900.dispatch.json');
+
+  const commit = (cwd: string, file: string, text: string): void => {
+    writeFileSync(join(cwd, file), text);
+    git(cwd, 'add', file);
+    git(cwd, 'commit', '-q', '-m', text.trim());
+  };
+
+  /** A pushed task branch and a main that changed the same line; the round is flagged. */
+  const setup = (): void => {
+    git(h.root, 'config', 'user.name', 't');
+    git(h.root, 'config', 'user.email', 't@example.com');
+    commit(h.root, 'clash.txt', 'base\n');
+    git(h.root, 'checkout', '-q', '-b', BRANCH);
+    commit(h.root, 'clash.txt', 'branch\n');
+    git(h.root, 'push', '-q', 'origin', BRANCH);
+    git(h.root, 'checkout', '-q', 'main');
+    commit(h.root, 'clash.txt', 'main\n');
+    git(h.root, 'push', '-q', 'origin', 'main');
+    mkdirSync(join(h.root, '.ai-sdlc', 'dispatch', 'inflight'), { recursive: true });
+    writeFileSync(
+      manifest(),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-900',
+        branch: BRANCH,
+        resume: {
+          note: 'n',
+          prNumber: 7,
+          resumedAt: '2026-10-11T00:00:00.000Z',
+          resumedBy: 'planner',
+          developerRound: true,
+          resolveConflict: true,
+        },
+      }),
+    );
+  };
+
+  /** Step 3, then what the developer does: rebase and resolve the semantic conflict. */
+  const developerResolves = async () => {
+    const init = await initTask(h.ctx, 'AISDLC-900');
+    if (!init.ok) throw new Error(init.reason);
+    const wt = init.worktreePath;
+    expect(() => git(wt, 'rebase', '--autostash', 'origin/main')).toThrow();
+    writeFileSync(join(wt, 'clash.txt'), 'both\n');
+    git(wt, 'add', 'clash.txt');
+    git(wt, '-c', 'core.editor=true', 'rebase', '--continue');
+    const state = makeState(h.root, {
+      branch: init.branch,
+      worktreePath: wt,
+      task: init.task,
+      developer: DEV_RETURN,
+      verdict: approvedWithoutReviewers(''),
+      leaseHead: init.leaseHead,
+    });
+    return { init, wt, state };
+  };
+
+  /** A commit pushed to the task branch from a second clone. */
+  const pushForeign = (): void => {
+    const other = makeTmpProject();
+    git(other, 'clone', '-q', '-b', BRANCH, origin, 'c');
+    const clone = join(other, 'c');
+    git(clone, 'config', 'user.name', 't');
+    git(clone, 'config', 'user.email', 't@example.com');
+    commit(clone, 'foreign.txt', 'foreign\n');
+    git(clone, 'push', '-q', 'origin', BRANCH);
+    cleanupTmpProject(other);
+  };
+
+  const remoteHead = (): string => git(origin, 'rev-parse', `refs/heads/${BRANCH}`).trim();
+
+  it('passes Step 10.5 and pushes the resolved branch with the lease', async () => {
+    setup();
+    const pinned = remoteHead();
+    const { init, wt, state } = await developerResolves();
+    expect(init.leaseHead).toBe(pinned);
+    expect(readFileSync(init.promptFile, 'utf8')).toContain('git rebase --autostash origin/main');
+    // The resolution changed content: no record covers the new head, so reviewers run.
+    const review = await decideResumeReview(h.ctx, wt, { pullRequest: 7 });
+    expect(review.branch).toBe('full');
+
+    expect((await preSignRebase(h.ctx, state)).kind).toBe('skipped');
+    await shipTask(h.ctx, state);
+    expect(remoteHead()).toBe(git(wt, 'rev-parse', 'HEAD').trim());
+    expect(git(origin, 'show', `${BRANCH}:clash.txt`)).toBe('both\n');
+    expect(calls.some((c) => c.includes(`--force-with-lease=refs/heads/${BRANCH}:${pinned}`))).toBe(
+      true,
+    );
+  });
+
+  it('refuses a remote head that moved since Step 3, even once it was fetched', async () => {
+    setup();
+    const { wt, state } = await developerResolves();
+    pushForeign();
+    git(wt, 'fetch', '-q', 'origin');
+    const foreign = remoteHead();
+    const res = await shipTask(h.ctx, state);
+    expect(res).toMatchObject({ action: 'stop' });
+    expect(remoteHead()).toBe(foreign);
+  });
+
+  it('refuses at Step 3 a remote head holding work the worktree never had', async () => {
+    setup();
+    git(h.root, 'worktree', 'add', '-q', join('.worktrees', 'aisdlc-900'), BRANCH);
+    pushForeign();
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res).toMatchObject({ ok: false, cause: 'push-non-fast-forward' });
   });
 });
 
