@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -18,7 +18,8 @@ import {
   stallChannelNotifier,
   WEBHOOK_FIX_COMMAND,
 } from './webhook-health.js';
-import type { WebhookClass, WebhookHealth } from './webhook.js';
+import type { HierarchyDeps } from './types.js';
+import { webhookHealth, webhookStatus, type WebhookClass, type WebhookHealth } from './webhook.js';
 
 let dir: string;
 beforeEach(() => {
@@ -294,5 +295,174 @@ describe('webhook escalation dedup (AISDLC-1167)', () => {
     const digest = buildOperatorDigest(events, '2026-01-01T00:00:00Z');
     expect(digest.answered).toEqual([]);
     expect(digest.withdrawn?.map((w) => w.decisionId)).toEqual([id]);
+  });
+});
+
+describe('a slow probe and a cut-off pass (AISDLC-1762)', () => {
+  const START = Date.parse('2026-11-02T12:00:00.000Z');
+  const prev = process.env.AI_SDLC_DECISIONS_NO_REMOTE;
+  let nowMs = START;
+  beforeEach(() => {
+    nowMs = START;
+    process.env.AI_SDLC_DECISIONS_NO_REMOTE = '1';
+  });
+  afterEach(() => {
+    if (prev === undefined) delete process.env.AI_SDLC_DECISIONS_NO_REMOTE;
+    else process.env.AI_SDLC_DECISIONS_NO_REMOTE = prev;
+  });
+
+  const open = () =>
+    listDecisions({ workDir: dir }).decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle));
+  const at = (ms: number): void => {
+    nowMs = START + ms * 60_000;
+  };
+  const event = (minutes: number): void => {
+    const f = path.join(dir, 'events', encodeURIComponent('o/a#1@a:pull_request:d') + '.json');
+    mkdirSync(path.dirname(f), { recursive: true });
+    writeFileSync(f, '{}');
+    const t = new Date(START + minutes * 60_000);
+    utimesSync(f, t, t);
+  };
+  const hd = (identity: unknown, over: object = {}): HierarchyDeps => {
+    writeFileSync(path.join(dir, 'webhook.json'), JSON.stringify({ pid: 1, port: 9 }));
+    return {
+      boardDir: dir,
+      cwd: dir,
+      env: { AI_SDLC_WEBHOOK_SECRET: 'x' },
+      log: () => {},
+      now: () => new Date(nowMs),
+      isAlive: () => true,
+      run: () => ({ status: 0, stdout: '', stderr: '' }),
+      probeWebhookIdentity: () => identity,
+      ...over,
+    } as unknown as HierarchyDeps;
+  };
+  const timeout = { failure: 'timeout' };
+  const tick = (health: () => WebhookHealth, c = catalogWebhookEscalation(dir)) =>
+    runWebhookHealthTick({ boardDir: dir, now: () => new Date(nowMs), health, ...c });
+
+  it('a probe timeout with a live receiver opens no decision', () => {
+    event(-3);
+    const h = () => webhookHealth(hd(timeout));
+    expect(tick(h).health?.class).toBe('unverified');
+    expect(h().signals).toMatchObject({ receiver: true, port: null });
+    expect(open()).toEqual([]);
+    expect(webhookStatus(hd(timeout))).toMatchObject({ state: 'up' });
+  });
+
+  it('a refused connection, a wrong answer, another board and a dead process are down', () => {
+    event(-3);
+    for (const identity of [
+      { failure: 'refused' },
+      { failure: 'wrong-answer' },
+      { repo: 'o/b', boardDir: '/other' },
+    ]) {
+      expect(webhookHealth(hd(identity)).class).toBe('down');
+    }
+    expect(webhookHealth(hd(timeout, { isAlive: () => false })).class).toBe('down');
+  });
+
+  it('the default probes tell a timeout, a refusal and a wrong answer apart', () => {
+    event(-3);
+    const via = (port: object, identity: object): WebhookHealth => {
+      let call = 0;
+      return webhookHealth(
+        hd(undefined, {
+          probeWebhookIdentity: undefined,
+          run: () => ({ stdout: '', stderr: '', ...(call++ === 0 ? port : identity) }),
+        }),
+      );
+    };
+    const ok = { status: 0 };
+    expect(via({ status: 2 }, ok).class).toBe('unverified');
+    expect(via({ status: null }, ok).class).toBe('unverified');
+    expect(via({ status: 1 }, ok).class).toBe('down');
+    expect(via(ok, { status: 2 }).class).toBe('unverified');
+    expect(via(ok, { status: 1, timedOut: true }).class).toBe('unverified');
+    expect(via(ok, { status: 1 }).reasons[0]).toContain('connection refused');
+    expect(via(ok, { status: 4 }).reasons[0]).toContain('wrong answer');
+    expect(via(ok, { status: 0, stdout: '{}' }).reasons[0]).toContain('wrong answer');
+    const thrown = webhookHealth(
+      hd(undefined, {
+        probeWebhookIdentity: undefined,
+        run: () => {
+          throw new Error('spawn');
+        },
+      }),
+    );
+    expect(thrown.class).toBe('unverified');
+  });
+
+  it('timeouts for 10 minutes without a received event are down', () => {
+    event(-3);
+    const h = () => webhookHealth(hd(timeout));
+    expect(h().class).toBe('unverified');
+    at(5);
+    expect(h().class).toBe('unverified');
+    at(10);
+    const down = h();
+    expect(down.class).toBe('down');
+    expect(down.signals.receiver).toBe(false);
+    expect(down.reasons[0]).toMatch(/10 min \(timeout\)/);
+    expect(webhookStatus(hd(timeout))).toMatchObject({ state: 'off' });
+  });
+
+  it('an event, an answer or a gap in the probes restarts the count', () => {
+    const h = (identity: unknown = timeout) => webhookHealth(hd(identity)).class;
+    event(-3);
+    h();
+    at(8);
+    event(8);
+    h();
+    at(12);
+    expect(h()).toBe('unverified');
+    h({ repo: null, boardDir: dir });
+    at(19);
+    expect(h()).toBe('unverified');
+    at(40);
+    expect(h()).toBe('unverified');
+  });
+
+  it('a pass cut off after the decision is opened is closed by the next healthy pass', () => {
+    const c = catalogWebhookEscalation(dir);
+    expect(() =>
+      tick(() => reading('down'), {
+        ...c,
+        escalate: (input) => {
+          c.escalate!(input);
+          throw new Error('cut off');
+        },
+      }),
+    ).toThrow('cut off');
+    expect(open()).toHaveLength(1);
+    const healthy = reading('healthy');
+    healthy.signals.lastEventAt = '2026-11-02T12:05:00.000Z';
+    at(6);
+    tick(() => healthy, c);
+    expect(open()).toEqual([]);
+  });
+
+  it('a healthy state file with an open record: a later event withdraws it once', () => {
+    const c = catalogWebhookEscalation(dir);
+    c.escalate!({
+      since: '2026-11-02T12:00:00.000Z',
+      class: 'down',
+      summary: 's',
+      body: 'b',
+    });
+    const healthy = (lastEventAt: string) => () => {
+      const h = reading('healthy');
+      h.signals.lastEventAt = lastEventAt;
+      return h;
+    };
+    tick(healthy('2026-11-02T11:59:00.000Z'), c);
+    expect(open()).toHaveLength(1);
+    const closeStale = vi.fn(c.closeStale!);
+    for (let i = 0; i < 4; i++) tick(healthy('2026-11-02T12:01:00.000Z'), { ...c, closeStale });
+    expect(open()).toEqual([]);
+    // Once to withdraw, once to see the changed catalog; after that the stamp is enough.
+    expect(closeStale).toHaveBeenCalledTimes(2);
+    const { events } = readDecisionEvents({ workDir: dir });
+    expect(events.filter((e) => e.type === 'decision-withdrawn')).toHaveLength(1);
   });
 });
