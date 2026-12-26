@@ -28,6 +28,7 @@ import {
   runVerifyCommands,
   writeVerifyRunState,
 } from '../steps/verify-commands.js';
+import { VERIFY_SLOT_REFUSED_CAUSE } from '../runtime/verify-slots.js';
 import { checkRedOnMain } from '../steps/red-main-check.js';
 import {
   redMainNotes,
@@ -265,9 +266,16 @@ export async function runVerifyGate(
     cwd: state.worktreePath,
     runner: ctx.runner,
     developerClaimed: developer.verifications,
-    boardDir,
     slotDeps: { taskId: state.taskId },
   });
+  // AISDLC-1769: no suite ran, so no repair round; the cause lets the playbook re-queue it.
+  if (run.refused) {
+    await rollbackStatus(ctx, state);
+    const stop = await failRun(ctx, state, 'aborted', run.refused.reason, { developer });
+    stop.cause = VERIFY_SLOT_REFUSED_CAUSE;
+    if (state.result) writeState(ctx.statePath, state);
+    return { kind: 'halt', instruction: stop };
+  }
   state.verifyRan = true;
   writeVerifyRunState(artifactsDir, state.taskId, run);
   if (run.ok) return { kind: 'green', developer: applyVerifyRun(developer, run) };
@@ -279,7 +287,6 @@ export async function runVerifyGate(
         worktree: state.worktreePath,
         configured,
         runner: ctx.runner,
-        boardDir,
       })
     : null;
   if (red) {

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HIERARCHY_SESSION_ENV_VARS } from '../hierarchy/session-env.js';
@@ -243,7 +243,7 @@ describe('verify slots (AISDLC-1087)', () => {
         commands: ['pnpm lint'],
         cwd: '/x',
         runner,
-        boardDir: board,
+        slotsRoot: board,
         slotDeps: { pollMs: 5 },
       });
     const runs = await Promise.all([call(), call(), call()]);
@@ -273,7 +273,7 @@ describe('verify slots (AISDLC-1087)', () => {
         commands: ['pnpm test'],
         cwd: '/x',
         runner,
-        boardDir: board,
+        slotsRoot: board,
         slotDeps: { pollMs: 5 },
       });
     const runs = await Promise.all([call(), call(), call()]);
@@ -307,7 +307,7 @@ describe('verify slots (AISDLC-1087)', () => {
     rmSync(board, { recursive: true, force: true });
   });
 
-  it('heartbeats before each command and logs a refused wait naming the holder (AISDLC-1413)', async () => {
+  it('heartbeats before each command (AISDLC-1413)', async () => {
     const board = mkdtempSync(join(tmpdir(), 'verify-slots-'));
     let t = 1_000;
     const beats: number[] = [];
@@ -326,33 +326,88 @@ describe('verify slots (AISDLC-1087)', () => {
       commands: ['pnpm lint', 'pnpm format:check'],
       cwd: '/x',
       runner,
-      boardDir: board,
+      slotsRoot: board,
       slotDeps: { now: () => t, taskId: 'AISDLC-1' },
     });
     expect(run.ok).toBe(true);
     expect(beats).toEqual([1_000, 1_100]);
 
-    // a held exclusive marker past the wait limit: refused, logged, run goes unslotted
+    rmSync(board, { recursive: true, force: true });
+  });
+
+  it('a refused wait does not start the suite, names the holder and is retryable (AISDLC-1769)', async () => {
+    const board = mkdtempSync(join(tmpdir(), 'verify-slots-'));
     const held = await acquireVerifySlot(
       board,
       { pid: 444, isAlive: () => true, startTimeOf: () => null, taskId: 'AISDLC-9' },
       { exclusive: true },
     );
     const logs: string[] = [];
+    const commands: string[] = [];
     const refused = await runVerifyCommands({
       commands: ['pnpm lint'],
       cwd: '/x',
-      runner: async () => ({ stdout: 'ok', stderr: '', code: 0 }),
-      boardDir: board,
+      runner: async (c) => {
+        commands.push(c);
+        return { stdout: 'ok', stderr: '', code: 0 };
+      },
+      slotsRoot: board,
       slotDeps: { maxWaitMs: 0, log: (l) => logs.push(l), isAlive: () => true },
     });
-    expect(refused.ok).toBe(true);
-    expect(logs).toHaveLength(1);
-    expect(logs[0]).toMatch(
-      /timed out .*exclusive pid 444.*task AISDLC-9.*running this verify unslotted/,
+    expect(commands).not.toContain('sh');
+    expect(refused.ok).toBe(false);
+    expect(refused.results).toEqual([]);
+    expect(refused.failing).toBeUndefined();
+    expect(refused.refused?.reason).toMatch(
+      /timed out .*exclusive pid 444.*task AISDLC-9.*not started \(retryable\)/,
     );
+    expect(logs).toEqual([`[verify-slots] ${refused.refused?.reason}`]);
     held.release();
     rmSync(board, { recursive: true, force: true });
+  });
+
+  it('two callers with different boards wait for the same host slots (AISDLC-1769)', async () => {
+    const host = mkdtempSync(join(tmpdir(), 'verify-host-'));
+    vi.stubEnv('AI_SDLC_VERIFY_SLOTS_ROOT', host);
+    let active = 0;
+    let peak = 0;
+    const runner = async (c: string) => {
+      if (c !== 'sh') return { stdout: '', stderr: '', code: 0 };
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 40));
+      active--;
+      return { stdout: 'ok', stderr: '', code: 0 };
+    };
+    // no slot option: each project (its own cwd and board) resolves the host root itself
+    const call = (cwd: string) =>
+      runVerifyCommands({ commands: ['pnpm test'], cwd, runner, slotDeps: { pollMs: 5 } });
+    try {
+      const runs = await Promise.all([call('/project-a'), call('/project-b')]);
+      expect(runs.every((r) => r.ok)).toBe(true);
+      expect(peak).toBe(1);
+      expect(existsSync(join(host, 'verify-slots'))).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(host, { recursive: true, force: true });
+    }
+  });
+
+  it('runs unlimited, with a log line, when the slot directory cannot be made', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'verify-slots-'));
+    const file = join(dir, 'not-a-directory');
+    writeFileSync(file, '');
+    const logs: string[] = [];
+    const run = await runVerifyCommands({
+      commands: ['pnpm lint'],
+      cwd: '/x',
+      runner: async () => ({ stdout: 'ok', stderr: '', code: 0 }),
+      slotsRoot: file,
+      slotDeps: { log: (l) => logs.push(l) },
+    });
+    expect(run.ok).toBe(true);
+    expect(logs[0]).toContain('slot directory unusable');
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

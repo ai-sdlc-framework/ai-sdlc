@@ -18,6 +18,7 @@ import {
   type VerifySlot,
   type VerifySlotDeps,
   VerifySlotWaitError,
+  verifySlotsRoot,
 } from '../runtime/verify-slots.js';
 import { DEFAULT_VERIFY_COMMANDS } from './verify-defaults.js';
 import { parseFailingItems, rootsOf } from './red-main-check.js';
@@ -53,6 +54,11 @@ export interface TestCounts {
 }
 
 export interface VerifyRunResult {
+  /**
+   * AISDLC-1769: the slot wait was refused, so no command ran. Retryable: it says nothing about
+   * the code under test. The reason names the holder.
+   */
+  refused?: { reason: string };
   ok: boolean;
   /** HEAD commit the run started on (AISDLC-1185). */
   headSha?: string;
@@ -178,8 +184,8 @@ export interface RunVerifyOptions {
   runner?: Runner;
   timeoutMs?: number;
   developerClaimed?: DeveloperReturn['verifications'];
-  /** Board directory holding the shared verify slots; omitted = no cross-run limiting. */
-  boardDir?: string;
+  /** Root of the host-wide verify slots (default `verifySlotsRoot()`, AISDLC-1769). */
+  slotsRoot?: string;
   slotDeps?: VerifySlotDeps;
   /**
    * Path of the previous verify record for this task. Set only on rounds after the first
@@ -454,20 +460,20 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
       commands = expandVerifyCommands(commands, touched, before.headSha, affected, first);
     }
     // A full-scope run holds the machine alone; an affected-scope run shares (AISDLC-1378).
-    if (opts.boardDir) {
-      try {
-        slot = await acquireVerifySlot(opts.boardDir, opts.slotDeps, {
-          exclusive: !affected && opts.commands.includes('pnpm test'),
-        });
-      } catch (e) {
-        // best effort: an unwritable board or a refused wait (AISDLC-1413) runs unlimited rather
-        // than blocking the gate; a refusal names the holder so the operator can act on it
-        if (e instanceof VerifySlotWaitError) {
-          (opts.slotDeps?.log ?? ((l: string) => console.error(l)))(
-            `[verify-slots] ${e.message}; running this verify unslotted`,
-          );
-        }
+    try {
+      slot = await acquireVerifySlot(opts.slotsRoot ?? verifySlotsRoot(), opts.slotDeps, {
+        exclusive: !affected && opts.commands.includes('pnpm test'),
+      });
+    } catch (e) {
+      const log = opts.slotDeps?.log ?? ((l: string) => console.error(l));
+      // AISDLC-1769: a refused wait never starts the suite; the caller retries later.
+      if (e instanceof VerifySlotWaitError) {
+        const reason = `${e.message}; the suite was not started (retryable)`;
+        log(`[verify-slots] ${reason}`);
+        return { ok: false, results: [], verifications, refused: { reason }, ...base };
       }
+      // best effort: an unwritable slot directory never blocks the gate
+      log(`[verify-slots] slot directory unusable (${String(e)}); running this verify unlimited`);
     }
     const run = await runAll({ ...opts, commands }, runner, timeout, verifications, base, slot);
     const after = await snapshot(runner, opts.cwd);

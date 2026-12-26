@@ -7,7 +7,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -21,6 +21,7 @@ import {
   inspectVerifySlots,
   listVerifySlots,
   processStartTime,
+  verifySlotsRoot,
 } from './verify-slots.js';
 
 const alive = () => true;
@@ -603,5 +604,31 @@ describe('one wait span per acquisition (AISDLC-1414)', () => {
       else process.env.AI_SDLC_TIMINGS_FILE = prev;
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('the host-wide slot root (AISDLC-1769)', () => {
+  it('is under the home directory, or where the environment names it', () => {
+    expect(verifySlotsRoot({})).toBe(join(homedir(), '.ai-sdlc'));
+    expect(verifySlotsRoot({ AI_SDLC_VERIFY_SLOTS_ROOT: '/r' })).toBe('/r');
+  });
+
+  it('reclaims stale and pid-less slots there', async () => {
+    const host = mkdtempSync(join(tmpdir(), 'verify-host-'));
+    const root = verifySlotsRoot({ AI_SDLC_VERIFY_SLOTS_ROOT: host });
+    const dead = join(root, 'verify-slots', 'slot-0');
+    mkdirSync(dead, { recursive: true });
+    writeFileSync(join(dead, 'pid'), '999');
+    const pidless = join(root, 'verify-slots', 'slot-1');
+    mkdirSync(pidless);
+    const t = (Date.now() - PIDLESS_GRACE_MS - 5_000) / 1000;
+    utimesSync(pidless, t, t);
+    const deps = { isAlive: (p: number) => p !== 999, startTimeOf: () => null, pollMs: 1 };
+    const a = await acquireVerifySlot(root, { pid: 1, ...deps });
+    const b = await acquireVerifySlot(root, { pid: 2, ...deps });
+    expect([a.index, b.index]).toEqual([0, 1]);
+    a.release();
+    b.release();
+    rmSync(host, { recursive: true, force: true });
   });
 });

@@ -1,8 +1,9 @@
 /**
- * Board-wide slots for machine verify runs (AISDLC-1087).
+ * Host-wide slots for machine-run test suites (AISDLC-1087, AISDLC-1769).
  *
- * At most `VERIFY_SLOT_COUNT` executors run a verify suite at once; the rest wait. A slot is a
- * directory `<boardDir>/verify-slots/slot-<n>/` created with atomic mkdir and holding a `pid`
+ * At most `VERIFY_SLOT_COUNT` suites run at once on a computer, whatever project or board they
+ * belong to; the rest wait. A slot is a directory `<root>/verify-slots/slot-<n>/`, where the
+ * root is `verifySlotsRoot()` (`~/.ai-sdlc`), created with atomic mkdir and holding a `pid`
  * file plus a `holder.json` record (AISDLC-1413): pid, process start time, command, task id,
  * when it was taken and the last heartbeat.
  *
@@ -31,9 +32,20 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { formatDuration, startSpan, type SpanHandle } from '../telemetry/timings.js';
+
+/** Names another root for the slot directory (tests; default `~/.ai-sdlc`). */
+export const VERIFY_SLOTS_ROOT_ENV = 'AI_SDLC_VERIFY_SLOTS_ROOT';
+/** Cause code of a run stopped by a refused slot wait; the playbook re-queues it. */
+export const VERIFY_SLOT_REFUSED_CAUSE = 'verify-slot-refused';
+
+/** The host-wide root that holds `verify-slots/`: the same for every project on this computer. */
+export function verifySlotsRoot(env: NodeJS.ProcessEnv = process.env): string {
+  return env[VERIFY_SLOTS_ROOT_ENV] || join(homedir(), '.ai-sdlc');
+}
 
 export const VERIFY_SLOT_COUNT = 2;
 export const VERIFY_WORKERS_ALONE = 4;
@@ -146,12 +158,12 @@ interface HolderRecord {
   heartbeatAt: number;
 }
 
-function slotsDir(boardDir: string): string {
-  return join(boardDir, 'verify-slots');
+function slotsDir(root: string): string {
+  return join(root, 'verify-slots');
 }
 
-function exclusiveDir(boardDir: string): string {
-  return join(slotsDir(boardDir), 'exclusive');
+function exclusiveDir(root: string): string {
+  return join(slotsDir(root), 'exclusive');
 }
 
 function defaultAlive(pid: number): boolean {
@@ -262,26 +274,26 @@ function blocks(h: SlotHolder | null): h is SlotHolder {
 
 /** True while a live full-scope run holds the exclusive marker (a dead holder is reclaimed). */
 export function exclusiveHeld(
-  boardDir: string,
+  root: string,
   alive: (pid: number) => boolean,
   now: () => number = Date.now,
   startTimeOf: (pid: number) => string | null = processStartTime,
 ): boolean {
   const ctx = { alive, now, startTimeOf, staleMs: VERIFY_SLOT_STALE_MS };
-  return blocks(inspect(exclusiveDir(boardDir), 'exclusive', ctx));
+  return blocks(inspect(exclusiveDir(root), 'exclusive', ctx));
 }
 
-function slotHolders(boardDir: string, ctx: Ctx): SlotHolder[] {
+function slotHolders(root: string, ctx: Ctx): SlotHolder[] {
   let names: string[];
   try {
-    names = readdirSync(slotsDir(boardDir));
+    names = readdirSync(slotsDir(root));
   } catch {
     return [];
   }
   const out: SlotHolder[] = [];
   for (const name of names) {
     if (!/^slot-\d+$/.test(name)) continue;
-    const h = inspect(join(slotsDir(boardDir), name), name, ctx);
+    const h = inspect(join(slotsDir(root), name), name, ctx);
     if (h) out.push(h); // null: released between readdir and stat
   }
   return out.sort((a, b) => slotIndex(a) - slotIndex(b));
@@ -296,13 +308,13 @@ function slotIndex(h: SlotHolder): number {
  * slot counts as alive only inside the grace period). A dead or reused pid is not alive.
  */
 export function listVerifySlots(
-  boardDir: string,
+  root: string,
   isAlive: (pid: number) => boolean = defaultAlive,
   now: () => number = Date.now,
   startTimeOf: (pid: number) => string | null = processStartTime,
 ): { index: number; pid: number | null; alive: boolean }[] {
   const ctx = { alive: isAlive, now, startTimeOf, staleMs: VERIFY_SLOT_STALE_MS };
-  return slotHolders(boardDir, ctx).map((h) => ({
+  return slotHolders(root, ctx).map((h) => ({
     index: slotIndex(h),
     pid: h.pid,
     alive: blocks(h),
@@ -311,12 +323,12 @@ export function listVerifySlots(
 
 /** The exclusive marker (when present) and every slot directory, with its holder state. */
 export function inspectVerifySlots(
-  boardDir: string,
+  root: string,
   deps: Pick<VerifySlotDeps, 'isAlive' | 'startTimeOf' | 'now' | 'staleMs'> = {},
 ): SlotHolder[] {
   const ctx = context(deps);
-  const excl = inspect(exclusiveDir(boardDir), 'exclusive', ctx);
-  return [...(excl ? [excl] : []), ...slotHolders(boardDir, ctx)];
+  const excl = inspect(exclusiveDir(root), 'exclusive', ctx);
+  return [...(excl ? [excl] : []), ...slotHolders(root, ctx)];
 }
 
 export { formatDuration };
@@ -422,7 +434,7 @@ function waiter(ctx: Ctx, deps: VerifySlotDeps, span: Pick<SpanHandle, 'setDetai
  * only a stale holder blocks it, and a filesystem error when the slot directory cannot be made.
  */
 export async function acquireVerifySlot(
-  boardDir: string,
+  root: string,
   deps: VerifySlotDeps = {},
   options: VerifySlotOptions = {},
 ): Promise<VerifySlot> {
@@ -436,7 +448,7 @@ export async function acquireVerifySlot(
     takenAt: 0,
     heartbeatAt: 0,
   };
-  mkdirSync(slotsDir(boardDir), { recursive: true });
+  mkdirSync(slotsDir(root), { recursive: true });
   // One `wait` span per acquisition, naming what it waited on (`none` when a slot was free).
   const span = deps.startWaitSpan
     ? deps.startWaitSpan()
@@ -447,8 +459,8 @@ export async function acquireVerifySlot(
   const wait = waiter(ctx, deps, span);
   try {
     const slot = options.exclusive
-      ? await acquireExclusive(boardDir, me, ctx, wait)
-      : await acquireShared(boardDir, me, ctx, wait, pid);
+      ? await acquireExclusive(root, me, ctx, wait)
+      : await acquireShared(root, me, ctx, wait, pid);
     span.end(0);
     return slot;
   } catch (e) {
@@ -458,37 +470,37 @@ export async function acquireVerifySlot(
 }
 
 async function acquireShared(
-  boardDir: string,
+  root: string,
   me: Me,
   ctx: Ctx,
   wait: (what: string, blockers: SlotHolder[], stuckWhen: 'all' | 'any') => Promise<void>,
   pid: number,
 ): Promise<VerifySlot> {
   for (;;) {
-    const excl = inspect(exclusiveDir(boardDir), 'exclusive', ctx);
+    const excl = inspect(exclusiveDir(root), 'exclusive', ctx);
     if (blocks(excl)) {
       await wait('the exclusive full-scope marker', [excl], 'any');
       continue;
     }
     for (let i = 0; i < VERIFY_SLOT_COUNT; i++) {
-      const dir = join(slotsDir(boardDir), `slot-${i}`);
+      const dir = join(slotsDir(root), `slot-${i}`);
       if (take(dir, me, ctx)) {
-        const held = slotHolders(boardDir, ctx).filter(blocks).length;
+        const held = slotHolders(root, ctx).filter(blocks).length;
         return handle(dir, me, ctx, i, held > 1 ? VERIFY_WORKERS_SHARED : VERIFY_WORKERS_ALONE);
       }
     }
-    const others = slotHolders(boardDir, ctx).filter((h) => blocks(h) && h.pid !== pid);
+    const others = slotHolders(root, ctx).filter((h) => blocks(h) && h.pid !== pid);
     await wait('a free slot', others, 'all');
   }
 }
 
 async function acquireExclusive(
-  boardDir: string,
+  root: string,
   me: Me,
   ctx: Ctx,
   wait: (what: string, blockers: SlotHolder[], stuckWhen: 'all' | 'any') => Promise<void>,
 ): Promise<VerifySlot> {
-  const dir = exclusiveDir(boardDir);
+  const dir = exclusiveDir(root);
   // Phase 1: take the marker (atomic mkdir); from here new acquirers wait.
   while (!take(dir, me, ctx)) {
     const holder = inspect(dir, 'exclusive', ctx);
@@ -498,7 +510,7 @@ async function acquireExclusive(
   // Phase 2: wait for every verify that already holds a slot to finish.
   try {
     for (;;) {
-      const others = slotHolders(boardDir, ctx).filter((h) => blocks(h) && h.pid !== me.pid);
+      const others = slotHolders(root, ctx).filter((h) => blocks(h) && h.pid !== me.pid);
       if (others.length === 0) return slot;
       // The marker is held while waiting; beat so acquirers queued on it see a live holder.
       slot.heartbeat();

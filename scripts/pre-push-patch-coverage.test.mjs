@@ -1,7 +1,16 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
@@ -9,7 +18,6 @@ import {
   relatedFilesByPackage,
   coverageArgs,
   main,
-  resolveBoardDir,
   gitSafeEnv,
   sessionScrubbedEnv,
   GIT_REPO_ENV_VARS,
@@ -27,6 +35,12 @@ const pkgs = {
   'no-cov': { scripts: {} },
 };
 const readPkg = (d) => pkgs[d] ?? null;
+
+/** A slot module that always has a free slot: tests never take a real one. */
+const freeSlots = async () => ({
+  verifySlotsRoot: () => '/host',
+  acquireVerifySlot: async () => ({ workers: 4, release() {} }),
+});
 
 describe('packagesToCover', () => {
   it('maps code files to their package only', () => {
@@ -69,7 +83,7 @@ describe('main', () => {
     const logs = [];
     const calls = [];
     const code = await main({
-      boardDir: null,
+      loadSlots: freeSlots,
       reuseFacts: () => null,
       run: (...a) => (calls.push(a), ok),
       changed: () => ['docs/a.md', 'pipeline-cli/src/a.test.ts'],
@@ -82,7 +96,7 @@ describe('main', () => {
   it('runs coverage in the touched package only, then the gate', async () => {
     const calls = [];
     const code = await main({
-      boardDir: null,
+      loadSlots: freeSlots,
       reuseFacts: () => null,
       run: (cmd, args) => (calls.push([cmd, ...args]), ok),
       changed: () => ['pipeline-cli/src/a.ts'],
@@ -97,7 +111,7 @@ describe('main', () => {
   it('fails when coverage run fails or the gate fails', async () => {
     assert.equal(
       await main({
-        boardDir: null,
+        loadSlots: freeSlots,
         reuseFacts: () => null,
         run: () => ({ status: 1 }),
         changed: () => ['pipeline-cli/src/a.ts'],
@@ -108,7 +122,7 @@ describe('main', () => {
     let n = 0;
     assert.equal(
       await main({
-        boardDir: null,
+        loadSlots: freeSlots,
         reuseFacts: () => null,
         run: () => ({ status: n++ === 0 ? 0 : 1 }),
         changed: () => ['pipeline-cli/src/a.ts'],
@@ -122,7 +136,7 @@ describe('main', () => {
     try {
       assert.equal(
         await main({
-          boardDir: null,
+          loadSlots: freeSlots,
           reuseFacts: () => null,
           run: () => assert.fail('no run'),
           log: () => {},
@@ -140,7 +154,7 @@ describe('main', () => {
     const envs = [];
     try {
       await main({
-        boardDir: null,
+        loadSlots: freeSlots,
         reuseFacts: () => null,
         run: (_cmd, _args, opts) => (envs.push(opts.env), ok),
         changed: () => ['pipeline-cli/src/a.ts'],
@@ -166,7 +180,7 @@ describe('main verify slot (AISDLC-1186)', () => {
   const changed = () => ['pipeline-cli/src/a.ts'];
   function fakeSlots(events, workers = 3) {
     return async () => ({
-      VERIFY_WORKERS_SHARED: 2,
+      verifySlotsRoot: () => '/host',
       acquireVerifySlot: async (dir) => {
         events.push(`acquire:${dir}`);
         return { workers, release: () => events.push('release') };
@@ -177,7 +191,6 @@ describe('main verify slot (AISDLC-1186)', () => {
     const events = [];
     const envs = [];
     const code = await main({
-      boardDir: '/board',
       reuseFacts: () => null,
       loadSlots: fakeSlots(events),
       run: (_c, _a, o) => (events.push('run'), envs.push(o.env), ok),
@@ -185,13 +198,12 @@ describe('main verify slot (AISDLC-1186)', () => {
       log: () => {},
     });
     assert.equal(code, 0);
-    assert.deepEqual(events, ['acquire:/board', 'run', 'run', 'release']);
+    assert.deepEqual(events, ['acquire:/host', 'run', 'run', 'release']);
     for (const e of envs) assert.equal(e.AI_SDLC_VITEST_MAX_WORKERS, '3');
   });
   it('releases after a failing package', async () => {
     const events = [];
     const code = await main({
-      boardDir: '/b',
       reuseFacts: () => null,
       loadSlots: fakeSlots(events),
       run: () => ({ status: 1 }),
@@ -205,7 +217,6 @@ describe('main verify slot (AISDLC-1186)', () => {
     const events = [];
     let n = 0;
     const code = await main({
-      boardDir: '/b',
       reuseFacts: () => null,
       loadSlots: fakeSlots(events),
       run: () => ({ status: n++ === 0 ? 0 : 1 }),
@@ -225,7 +236,6 @@ describe('main verify slot (AISDLC-1186)', () => {
       process.exit = (c) => events.push(`exit:${c}`);
       try {
         await main({
-          boardDir: '/b',
           reuseFacts: () => null,
           loadSlots: fakeSlots(events),
           run: () => {
@@ -242,24 +252,76 @@ describe('main verify slot (AISDLC-1186)', () => {
       assert.equal(events.filter((e) => e === 'release').length, 1);
     }
   });
-  it('runs unslotted with one line when there is no board directory', async () => {
-    const logs = [];
-    const envs = [];
-    await main({
-      boardDir: null,
-      reuseFacts: () => null,
-      run: (_c, _a, o) => (envs.push(o.env), ok),
-      changed,
-      log: (m) => logs.push(m),
-    });
-    assert.equal(logs.filter((l) => /unslotted/.test(l)).length, 1);
-    assert.equal(envs.length, 2);
+  it('takes a slot in a linked worktree that has no board directory (AISDLC-1769)', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'prepush-slot-'));
+    const main_ = join(base, 'main');
+    const wt = join(base, 'wt');
+    const git = (cwd, ...args) =>
+      execFileSync('git', args, { cwd, env: gitSafeEnv(), stdio: 'pipe' });
+    try {
+      mkdirSync(join(main_, 'scripts'), { recursive: true });
+      mkdirSync(join(main_, 'pipeline-cli', 'dist', 'runtime'), { recursive: true });
+      for (const f of ['pre-push-patch-coverage.mjs', 'check-pr-patch-coverage.mjs']) {
+        copyFileSync(join(REPO_ROOT, 'scripts', f), join(main_, 'scripts', f));
+      }
+      writeFileSync(
+        join(main_, 'pipeline-cli', 'package.json'),
+        JSON.stringify({ type: 'module', scripts: { 'test:coverage': 'x' } }),
+      );
+      writeFileSync(
+        join(main_, 'pipeline-cli', 'dist', 'runtime', 'verify-slots.js'),
+        `export const verifySlotsRoot = () => '/host';
+export const taken = [];
+export async function acquireVerifySlot(root) {
+  taken.push(root);
+  return { workers: 2, release: () => taken.push('released') };
+}
+`,
+      );
+      git(base, 'init', '-q', main_);
+      git(main_, 'add', '-A');
+      git(main_, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'i');
+      git(main_, 'worktree', 'add', '-q', wt);
+      // the built module is untracked in a real checkout; here it is committed with the fixture
+      assert.ok(!existsSync(join(wt, '.ai-sdlc', 'dispatch')));
+      const hook = await import(
+        pathToFileURL(join(wt, 'scripts', 'pre-push-patch-coverage.mjs')).href
+      );
+      const slots = await import(
+        pathToFileURL(join(wt, 'pipeline-cli', 'dist', 'runtime', 'verify-slots.js')).href
+      );
+      let heldDuringRun;
+      const code = await hook.main({
+        reuseFacts: () => null,
+        changed: () => ['pipeline-cli/src/a.ts'],
+        run: () => ((heldDuringRun ??= [...slots.taken]), ok),
+        log: () => {},
+      });
+      assert.equal(code, 0);
+      assert.deepEqual(heldDuringRun, ['/host']);
+      assert.deepEqual(slots.taken, ['/host', 'released']);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
-  it('refuses to run unslotted when the module cannot load and a board exists', async () => {
+  it('refuses when the built slot module predates the host-wide root', async () => {
     const logs = [];
     let ran = 0;
     const code = await main({
-      boardDir: '/b',
+      reuseFacts: () => null,
+      loadSlots: async () => ({ acquireVerifySlot: async () => assert.fail('not taken') }),
+      run: () => (ran++, ok),
+      changed,
+      log: (m) => logs.push(m),
+    });
+    assert.equal(code, 1);
+    assert.equal(ran, 0);
+    assert.ok(logs.some((l) => /out of date/.test(l)));
+  });
+  it('refuses to run unslotted when the module cannot load', async () => {
+    const logs = [];
+    let ran = 0;
+    const code = await main({
       reuseFacts: () => null,
       loadSlots: async () => {
         throw new Error('nope');
@@ -275,9 +337,9 @@ describe('main verify slot (AISDLC-1186)', () => {
   it('refuses when acquiring throws for another reason', async () => {
     let ran = 0;
     const code = await main({
-      boardDir: '/b',
       reuseFacts: () => null,
       loadSlots: async () => ({
+        verifySlotsRoot: () => '/host',
         acquireVerifySlot: async () => {
           throw new Error('mkdir failed');
         },
@@ -297,9 +359,9 @@ describe('main verify slot (AISDLC-1186)', () => {
     let seenMax;
     const logs = [];
     const code = await main({
-      boardDir: '/b',
       reuseFacts: () => null,
       loadSlots: async () => ({
+        verifySlotsRoot: () => '/host',
         acquireVerifySlot: async (_d, deps) => {
           seenMax = deps.maxWaitMs;
           for (let i = 0; i < 5; i++) (polls++, await deps.sleep(500));
@@ -326,9 +388,9 @@ describe('main verify slot (AISDLC-1186)', () => {
     const logs = [];
     let ran = 0;
     const code = await main({
-      boardDir: '/b',
       reuseFacts: () => null,
       loadSlots: async () => ({
+        verifySlotsRoot: () => '/host',
         acquireVerifySlot: async () => {
           const e = new Error('verify slot wait timed out after 30m 0s; held by: slot-1 pid 90586');
           e.name = 'VerifySlotWaitError';
@@ -350,9 +412,9 @@ describe('main verify slot (AISDLC-1186)', () => {
     let seenNow;
     try {
       const code = await main({
-        boardDir: '/b',
         reuseFacts: () => null,
         loadSlots: async () => ({
+          verifySlotsRoot: () => '/host',
           acquireVerifySlot: async (_d, deps) => {
             seenNow = deps.now;
             deps.log('[verify-slots] waited 60s+ for /b/verify-slots/exclusive (pid 7)');
@@ -375,9 +437,9 @@ describe('main verify slot (AISDLC-1186)', () => {
     let t = 0;
     let ran = 0;
     const code = await main({
-      boardDir: '/b',
       reuseFacts: () => null,
       loadSlots: async () => ({
+        verifySlotsRoot: () => '/host',
         acquireVerifySlot: async (_d, deps) => {
           for (;;) await deps.sleep(500);
         },
@@ -393,20 +455,6 @@ describe('main verify slot (AISDLC-1186)', () => {
     });
     assert.equal(code, 1);
     assert.equal(ran, 0);
-  });
-  it('resolveBoardDir honours the env var and existence', () => {
-    assert.equal(
-      resolveBoardDir({ AI_SDLC_DISPATCH_BOARD_DIR: '/x' }, () => true),
-      '/x',
-    );
-    assert.equal(
-      resolveBoardDir({ AI_SDLC_DISPATCH_BOARD_DIR: '/x' }, () => false),
-      null,
-    );
-    assert.match(
-      resolveBoardDir({}, () => true),
-      /\.ai-sdlc.dispatch$/,
-    );
   });
 });
 
@@ -435,7 +483,7 @@ describe('gitSafeEnv', () => {
     const envs = [];
     try {
       await main({
-        boardDir: null,
+        loadSlots: freeSlots,
         reuseFacts: () => null,
         run: (_c, _a, opts) => (envs.push(opts.env), { status: 0 }),
         changed: () => ['pipeline-cli/src/a.ts'],
@@ -589,7 +637,7 @@ describe('verify-record reuse (AISDLC-1187, DEC-0371)', () => {
   const run = async (reuseFacts, status = 0) => {
     const calls = [];
     const code = await main({
-      boardDir: null,
+      loadSlots: freeSlots,
       reuseFacts,
       run: (cmd, args) => (calls.push([cmd, ...args]), { status: calls.length === 1 ? status : 0 }),
       changed: () => ['pipeline-cli/src/a.ts'],
@@ -665,7 +713,7 @@ describe('pre-push narrows to related files (AISDLC-1377, DEC-0423)', () => {
   it('passes related files to vitest and still runs the patch gate', async () => {
     const calls = [];
     const code = await main({
-      boardDir: null,
+      loadSlots: freeSlots,
       reuseFacts: () => null,
       run: (cmd, args) => (calls.push([cmd, ...args]), ok),
       changed: () => ['pipeline-cli/src/steps/verify-commands.ts'],
@@ -708,7 +756,7 @@ describe('pre-push narrows to related files (AISDLC-1377, DEC-0423)', () => {
   });
   it('still fails when the gate finds an uncovered changed line', async () => {
     const code = await main({
-      boardDir: null,
+      loadSlots: freeSlots,
       reuseFacts: () => null,
       run: (cmd, args) => (/check-pr-patch-coverage/.test(args[0] ?? '') ? { status: 1 } : ok),
       changed: () => ['pipeline-cli/src/a.ts'],

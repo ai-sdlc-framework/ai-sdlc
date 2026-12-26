@@ -657,6 +657,30 @@ describe('red on main (AISDLC-1751)', () => {
   });
 });
 
+describe('a refused verify slot wait (AISDLC-1769)', () => {
+  beforeEach(() => writeDemoTaskFile(worktree));
+
+  it('stops as retryable, without a fix round or a look at main', async () => {
+    const { instructions, last } = await drive({
+      ...deps(),
+      runVerify: async () => ({
+        ok: false,
+        results: [],
+        verifications: { build: 'skipped', test: 'skipped', lint: 'skipped', format: 'skipped' },
+        refused: { reason: 'held by: slot-0 pid 7; the suite was not started (retryable)' },
+      }),
+      redMain: async () => {
+        throw new Error('not asked');
+      },
+    });
+    expect(instructions.map((i) => i.action)).toEqual(['spawn-developer', 'stop']);
+    expect(last).toMatchObject({ action: 'stop', cause: 'verify-slot-refused' });
+    expect(last.action === 'stop' && last.reason).toContain('slot-0 pid 7');
+    expect(persisted().verifyRounds).toBeUndefined();
+    expect(counters.devPrompts).toEqual([]);
+  });
+});
+
 describe('developer failures roll back and stop', () => {
   beforeEach(() => {
     writeDemoTaskFile(worktree);

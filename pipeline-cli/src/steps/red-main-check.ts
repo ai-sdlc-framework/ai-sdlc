@@ -171,7 +171,6 @@ export interface MainRunOptions {
   command: string;
   sha: string;
   runner: Runner;
-  boardDir?: string;
 }
 
 /**
@@ -197,7 +196,6 @@ export async function runOnMain(o: MainRunOptions): Promise<MainRun | undefined>
       cwd: tree,
       runner: o.runner,
       exact: true,
-      ...(o.boardDir ? { boardDir: o.boardDir } : {}),
     });
     if (run.ok) return { passed: true };
     const failing = run.failing;
@@ -251,7 +249,6 @@ export interface RedOnMainInput {
   worktree: string;
   configured: readonly string[];
   runner: Runner;
-  boardDir?: string;
   /** Test seam. */
   onMain?: typeof runOnMain;
 }
@@ -282,7 +279,6 @@ export async function checkRedOnMain(o: RedOnMainInput): Promise<RedOnMain | nul
       command,
       sha: mainSha,
       runner: o.runner,
-      ...(o.boardDir ? { boardDir: o.boardDir } : {}),
     });
     if (!run || run.passed) return null;
     const seen = new Set(run.items);

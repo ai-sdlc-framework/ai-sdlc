@@ -38,7 +38,6 @@ export async function checkParkedOnMain(o: RecheckOptions): Promise<RedMainCheck
       command,
       sha,
       runner: o.runner,
-      boardDir: o.boardDir,
     });
     out.push({ command, sha, passed: run?.passed === true, startedAt });
   }
