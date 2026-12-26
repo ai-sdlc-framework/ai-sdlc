@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1744
 title: 'feat(pipeline-cli): decision research records links, option effects and undo cost as checked fields'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
