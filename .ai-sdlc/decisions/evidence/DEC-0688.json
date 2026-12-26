@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0688",
+  "draftSha256": "7744ca7d430204ec4bc5cf6210c057e809b93b4edc229a932949ca46eeddd189",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-26T06:33:33Z",
+  "entries": [
+    {
+      "id": "alarm",
+      "kind": "fact",
+      "claim": "DEC-0688: PR #4094 late-pr alarm, options mitigate and dismiss, lifecycle open",
+      "status": "checked",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0688",
+        "output": "opened 2026-12-25T20:17:20Z; age 4.13h, target 4.07h; DIRTY 0h, BEHIND 0h, CI 0h, REVIEW 0h; created 2026-12-26T00:24:58Z; lifecycle open",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "target",
+      "kind": "fact",
+      "claim": "time-to-land target is 4.07 h",
+      "status": "checked",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 9,
+        "quote": "target: 4.07"
+      }
+    },
+    {
+      "id": "rule",
+      "kind": "fact",
+      "claim": "late-pr is raised for an open task PR older than the time-to-land target",
+      "status": "checked",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 127,
+        "quote": "| `late-pr` | an open task PR is older than the `time-to-land` target"
+      }
+    },
+    {
+      "id": "d-pralarms",
+      "kind": "dependency",
+      "claim": "pipeline-cli/src/kpi/pr-alarms.ts exists",
+      "status": "checked",
+      "what": "late-pr emitter",
+      "exists": {
+        "path": "pipeline-cli/src/kpi/pr-alarms.ts"
+      }
+    },
+    {
+      "id": "d-kpi",
+      "kind": "dependency",
+      "claim": "docs/operations/kpi.md exists",
+      "status": "checked",
+      "what": "KPI doc",
+      "exists": {
+        "path": "docs/operations/kpi.md"
+      }
+    },
+    {
+      "id": "pr",
+      "kind": "fact",
+      "claim": "#4094 is an open draft, created 20:17:20Z",
+      "status": "checked",
+      "source": {
+        "command": "gh pr view 4094 --json state,isDraft,createdAt",
+        "output": "OPEN, isDraft true, createdAt 2026-12-25T20:17:20Z",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "reviews",
+      "kind": "fact",
+      "claim": "Reviews rejected at 21:38Z, 22:39Z, 01:57Z and 03:33Z",
+      "status": "checked",
+      "source": {
+        "command": "jq '[.timestamp,.role,.verdict]' .worktrees/aisdlc-1758/.ai-sdlc/reviews/aisdlc-1758.jsonl",
+        "output": "21:38Z code/test/security rejected (47d6f6fb); 22:39Z code+security rejected, test approved (58842802); 01:57Z security rejected (a7dafa12); 03:33Z security rejected (acf7501f)",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "held",
+      "kind": "fact",
+      "claim": "PR was routed to the planner at 22:45Z and held lines were sent 22:45Z, 23:46Z, 00:46Z",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/landing/4094.json; grep pr-4094 watchdog.jsonl",
+        "output": "route-to-planner 22:45:17Z; pr-held-for-planner/pr-4094 at 22:45:53Z, 23:46:22Z, 00:46:58Z, 03:40:43Z",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "reenter",
+      "kind": "fact",
+      "claim": "Planner re-entered the PR at 00:57Z and again at 03:42Z",
+      "status": "checked",
+      "source": {
+        "command": "grep reenter in planner session transcripts 7388dad0, 55b6412d",
+        "output": "00:57:26Z reenter 4094 --developer-round; 03:42:46Z reenter 4094 --developer-round (retry, ran)",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "claim",
+      "kind": "fact",
+      "claim": "Dispatched 03:42:50Z, claimed 06:06:08Z",
+      "status": "checked",
+      "source": {
+        "command": "cat .ai-sdlc/dispatch/inflight/AISDLC-1758.dispatch.json AISDLC-1758.state.json",
+        "output": "resumedAt 2026-12-26T03:42:50Z; startedAt 2026-12-26T06:06:08Z; currentStep 05-dev-running",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "refused",
+      "kind": "fact",
+      "claim": "The planner's 00:57Z answer on DEC-0688 was refused",
+      "status": "checked",
+      "source": {
+        "command": "session transcript 7388dad0, result of cli-decisions answer DEC-0688 mitigate --file --pr",
+        "output": "refused, no passing evidence ledger (00:57:36Z)",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "cap",
+      "kind": "fact",
+      "claim": "The executor limit was 0 because of machine load in watchdog reports between 01:53Z and 06:11Z",
+      "status": "checked",
+      "source": {
+        "command": "python3 scan of session transcripts under ~/.claude/projects for watchdog 'executor-cap' messages",
+        "output": "01:53:34Z cap 0, load 35.01; 02:10Z load 17.73; 02:54Z load 33.07; 03:30Z load 63.25; 04:09Z cap 0 with 10 claimable of 12 queued; 04:13Z load 18.42; 06:00Z load 22.02; 06:11Z load 28.82",
+        "ranAt": "2026-12-26T06:33:33Z"
+      }
+    },
+    {
+      "id": "nofix",
+      "kind": "assumption",
+      "claim": "No fix for the planner missing held lines is on main",
+      "status": "checked",
+      "restsOn": ["held"],
+      "falsifiedBy": "a merged task or hook on main that wakes the planner for a held PR"
+    },
+    {
+      "id": "causes",
+      "kind": "assumption",
+      "claim": "Review rounds and the planner wait are the main causes before the alarm",
+      "status": "checked",
+      "restsOn": ["reviews", "held", "reenter"],
+      "falsifiedBy": "executor logs showing a long idle or load wait between 20:17Z and 22:45Z"
+    }
+  ],
+  "draft": "DEC-0688: PR #4094 (task AISDLC-1758) has been open longer than the time-to-land target of 4.07 hours. What do we record for this alarm?\n\n1. Requirement. The dispatch loop raises a `late-pr` alarm when an open task PR is older than the time-to-land target (docs/operations/kpi.md), and its owner records a cause and a mitigation, or that the condition is expected or resolved. The alarm is how a stuck PR gets noticed; deleting it is not proposed.\n2. Problem. PR #4094 was opened on 2026-12-25 at 20:17Z and is still a draft. At 22:45Z the task had used its two review rounds with findings still open, and the PR was held for the planner. The planner sent it back to a developer at 00:57Z, after the alarm (00:24Z).\n3. Evidence. Reviews rejected the head at 21:38Z (all three reviewers) and at 22:39Z (code and security). Security rejected again at 01:57Z and 03:33Z, each time on a bypass of the approval fence. So the PR has a cause of its own. It was re-entered at 03:42Z, but no executor started it until 06:06Z; watchdog reports in that time show an executor limit of 0 because of load. The planner tried to record this alarm at 00:57Z and was refused for lack of an evidence ledger, so it is still open. Cause: security findings on the approval fence over four review runs, a wait of about 2 hours 12 minutes for the planner (22:45Z to 00:57Z), then about 2 hours 23 minutes in the queue under load. Mitigation: developer round in progress since 06:06Z with a narrow note for the last bypass. For the missed held line and for the load limit, no fix on main was found.\n4. Options.\na. mitigate: record the cause and the mitigation above.\nb. dismiss: record that the condition is expected or already resolved.\nReject both if the 4.07 hour target is wrong for PRs of this kind; then the target, not this PR, is the question.\n5. Recommendation: a. The PR is still open, so it is not resolved. Strongest case against: review rounds on a security fence are expected work, so dismiss. It does not survive, because part of the time was a held PR nobody picked up. Silent failure: the developer round leaves another bypass and the PR waits again; the next review verdict would show it.\n6. Domain review. The owner named on the record is the dispatch session. Class a.\nWeakest assumption: most of the time before the alarm went to review rounds and to waiting for the planner, not to machine load.\n"
+}

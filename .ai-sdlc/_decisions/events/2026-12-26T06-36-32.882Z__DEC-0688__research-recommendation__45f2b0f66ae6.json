@@ -1,0 +1,1 @@
+{"eventVersion":"v1","type":"research-recommendation","ts":"2026-12-26T06:36:32.882Z","decisionId":"DEC-0688","recommendedOptionId":"mitigate","reason":"The PR has not landed and part of the delay was a held PR nobody picked up, so the cause should be on record."}
