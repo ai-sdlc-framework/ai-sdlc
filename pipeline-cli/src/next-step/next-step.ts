@@ -28,6 +28,14 @@ import {
   runVerifyCommands,
   writeVerifyRunState,
 } from '../steps/verify-commands.js';
+import { checkRedOnMain } from '../steps/red-main-check.js';
+import {
+  redMainNotes,
+  removeRedMain,
+  WAITING_FOR_MAIN_CAUSE,
+  writeRedMain,
+  type RedMainRecord,
+} from '../dispatch/red-main.js';
 import { loadVerification } from '../steps/verification-config.js';
 import { verificationCommandList } from '../steps/verify-defaults.js';
 import { buildDeveloperPrompt } from '../steps/05-build-dev-prompt.js';
@@ -99,6 +107,8 @@ export interface NextStepDeps {
   buildDeveloperPrompt: typeof buildDeveloperPrompt;
   /** AISDLC-1086: the machine verify run that replaces the developer's self-report. */
   runVerify: typeof runVerifyCommands;
+  /** AISDLC-1751: is a red command red on main, outside the task's change? */
+  redMain: typeof checkRedOnMain;
   ghIssue: GhIssueDeps;
 }
 
@@ -111,6 +121,7 @@ export const defaultNextStepDeps: NextStepDeps = {
   ship: shipTask,
   buildDeveloperPrompt,
   runVerify: runVerifyCommands,
+  redMain: checkRedOnMain,
   ghIssue: defaultGhIssueDeps,
 };
 
@@ -245,19 +256,46 @@ export async function runVerifyGate(
   const artifactsDir =
     ctx.env.ARTIFACTS_DIR || defaultArtifactsDir(resolveProjectRoot(state.worktreePath));
   const recordFile = join(artifactsDir, 'verify-runs', `${state.taskId}.json`);
+  const boardDir = join(state.workDir, '.ai-sdlc', 'dispatch');
+  const configured = verificationCommandList(loadVerification(state.workDir));
+  removeRedMain(boardDir, state.taskId);
   const run = await deps.runVerify({
     ...(state.verifyRan ? { narrowFrom: recordFile } : {}),
-    commands: verificationCommandList(loadVerification(state.workDir)),
+    commands: configured,
     cwd: state.worktreePath,
     runner: ctx.runner,
     developerClaimed: developer.verifications,
-    boardDir: join(state.workDir, '.ai-sdlc', 'dispatch'),
+    boardDir,
     slotDeps: { taskId: state.taskId },
   });
   state.verifyRan = true;
   writeVerifyRunState(artifactsDir, state.taskId, run);
   if (run.ok) return { kind: 'green', developer: applyVerifyRun(developer, run) };
   if (claimedGreenButRed(run)) recordDeveloperHonestyEvent(state.workDir, state.taskId, run);
+  // AISDLC-1751: a failure that is main's costs no repair round and opens no decision.
+  const red = run.failing
+    ? await deps.redMain({
+        failing: run.failing,
+        worktree: state.worktreePath,
+        configured,
+        runner: ctx.runner,
+        boardDir,
+      })
+    : null;
+  if (red) {
+    const record: RedMainRecord = {
+      schemaVersion: 'v1',
+      taskId: state.taskId,
+      ...red,
+      detectedAt: ctx.now().toISOString(),
+    };
+    writeRedMain(boardDir, record);
+    await rollbackStatus(ctx, state);
+    const stop = await failRun(ctx, state, 'aborted', redMainNotes(record), { developer });
+    stop.cause = WAITING_FOR_MAIN_CAUSE;
+    if (state.result) writeState(ctx.statePath, state);
+    return { kind: 'halt', instruction: stop };
+  }
   const spent = state.verifyRounds ?? 0;
   if (spent >= state.maxIterations) {
     await rollbackStatus(ctx, state);

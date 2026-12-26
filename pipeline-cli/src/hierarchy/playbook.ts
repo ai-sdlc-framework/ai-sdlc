@@ -31,6 +31,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import { TASK_ID_RE } from '../dispatch/board.js';
+import { WAITING_FOR_MAIN_CAUSE } from '../dispatch/red-main.js';
 import { dropAttestationChores } from '../attestation/drop-chores.js';
 import type { DispatchVerdict } from '../dispatch/types.js';
 import {
@@ -366,6 +367,13 @@ export async function runPlaybook(
     const reason = `waiting on decision ${parkedOn.join(', ')}; routed by the decisions step`;
     record('escalate', 'escalated', reason);
     return { taskId, action: 'escalate', result: 'escalated', reason };
+  }
+
+  // AISDLC-1751: parked until main is green; the tick re-enters it, nobody is asked anything.
+  if (verdict.outcome === 'blocked' && verdict.cause === WAITING_FOR_MAIN_CAUSE) {
+    const reason = 'waiting for main; re-entered by the tick when main passes';
+    record('escalate', 'done', reason);
+    return { taskId, action: 'escalate', result: 'done', reason };
   }
 
   /**

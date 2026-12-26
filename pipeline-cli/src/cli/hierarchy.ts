@@ -159,6 +159,7 @@ import type { RestartAllResult } from '../hierarchy/restart.js';
 import { clearModelMarker, writeModelMarker } from '../routing/model-unavailable.js';
 import { defaultRunner } from '../runtime/exec.js';
 import { appendUpkeepNote, createTickTimer, runningTickStep } from '../hierarchy/tick-log.js';
+import type { RedMainCheck } from '../dispatch/red-main.js';
 import type { TickJobName, TickJobSpawn } from '../hierarchy/tick-jobs.js';
 import {
   closeStaleTickFiles,
@@ -1862,6 +1863,7 @@ export async function runHierarchyCli(
         const { desktopNotice } = await import('../hierarchy/stall-notice.js');
         const { readRosterChecked } = await import('../hierarchy/roster.js');
         const { settleMessageRequests } = await import('../hierarchy/message-request.js');
+        const { runRedMainTick } = await import('../dispatch/red-main.js');
         const { readParentHead, runDispatchTick } = await import('../hierarchy/dispatch-loop.js');
         const { hostTickStale } = await import('../hierarchy/host-liveness.js');
         const { paneHasLiveNextStep, findOpenPrNumber } = await import('../hierarchy/stall.js');
@@ -2167,6 +2169,22 @@ export async function runHierarchyCli(
                   }
                 : (extras.parentUpkeep ?? (() => tickParentUpkeep(repoRoot, wakeGh, timer.note))),
             ),
+            // AISDLC-1751: apply the last check of main, then start the next one.
+            redMain: () => {
+              const report = runRedMainTick({
+                boardDir: deps.boardDir,
+                now: deps.now,
+                checks: takeTickJobResult<RedMainCheck[]>(deps.boardDir, 'red-main') ?? [],
+                notifyPlanner: createPlannerNotifier(
+                  deps.boardDir,
+                  deps.run,
+                  extras.sendBrief,
+                  extras.sendSocket,
+                ),
+              });
+              if (report.waiting && extras.detachTickJobs) startJob('red-main');
+              return report;
+            },
             // AISDLC-1440: the ledger's latest reading; the tick never polls `gh api rate_limit`.
             quota: () => ledgerQuota(readGhCallsTail(ghCallsPath(deps.boardDir)), deps.now()),
             quotaFloor: parseQuotaFloor(process.env.AI_SDLC_GH_QUOTA_FLOOR),
@@ -2384,6 +2402,7 @@ export async function runHierarchyCli(
           process.stderr.write(`cli-hierarchy tick-job: unknown job '${argv[1] ?? ''}'\n`);
           return 2;
         }
+        const { checkParkedOnMain } = await import('../hierarchy/red-main-recheck.js');
         const caller = await dispatchCaller('tick', true);
         if (!caller.ok) {
           process.stderr.write(`${caller.reason}\n`);
@@ -2401,7 +2420,13 @@ export async function runHierarchyCli(
         const note = (msg: string): void => appendUpkeepNote(deps.boardDir, msg, startedAt);
         let result: unknown;
         try {
-          if (name === 'parent-upkeep') {
+          if (name === 'red-main') {
+            result = await checkParkedOnMain({
+              boardDir: deps.boardDir,
+              repoRoot,
+              runner: defaultRunner,
+            });
+          } else if (name === 'parent-upkeep') {
             try {
               result = await (extras.parentUpkeep?.() ?? tickParentUpkeep(repoRoot, wakeGh, note));
             } catch (err) {

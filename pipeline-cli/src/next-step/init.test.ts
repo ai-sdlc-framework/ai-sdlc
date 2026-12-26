@@ -371,6 +371,57 @@ describe('resume branch sources (AISDLC-762.2)', () => {
     expect(readFileSync(res.promptFile, 'utf-8')).toContain('raise the next-step timeout');
   });
 
+  it('rebases onto the repaired main before the round (AISDLC-1751)', async () => {
+    pushShortBranch('ai-sdlc/aisdlc-900');
+    writeFileSync(join(h.root, 'repair.txt'), 'x');
+    git(h.root, 'add', 'repair.txt');
+    git(h.root, 'commit', '-q', '-m', 'repair');
+    git(h.root, 'push', '-q', 'origin', 'main');
+    writeInflight({ rebaseOntoMain: true });
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(existsSync(join(res.worktreePath, 'repair.txt'))).toBe(true);
+    // Done once: a later resume does not rebase reviewed work again.
+    const file = join(h.root, '.ai-sdlc', 'dispatch', 'inflight', 'AISDLC-900.dispatch.json');
+    const manifest = JSON.parse(readFileSync(file, 'utf-8')) as { resume: object };
+    expect(manifest.resume).not.toHaveProperty('rebaseOntoMain');
+  });
+
+  it('stops with rebase-conflict when the autostash does not re-apply (AISDLC-1751)', async () => {
+    const commitMain = (text: string): void => {
+      writeFileSync(join(h.root, 'clash.txt'), text);
+      git(h.root, 'add', 'clash.txt');
+      git(h.root, 'commit', '-q', '-m', text);
+      git(h.root, 'push', '-q', 'origin', 'main');
+    };
+    commitMain('base');
+    const first = await initTask(h.ctx, 'AISDLC-900');
+    if (!first.ok) throw new Error('init failed');
+    writeFileSync(join(first.worktreePath, 'clash.txt'), 'uncommitted');
+    commitMain('main');
+    writeInflight({ rebaseOntoMain: true }, first.branch);
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res).toMatchObject({ ok: false, cause: 'rebase-conflict' });
+    if (res.ok) return;
+    expect(res.reason).toContain('clash.txt');
+  });
+
+  it('stops with rebase-conflict when that rebase does not apply (AISDLC-1751)', async () => {
+    writeInflight({ rebaseOntoMain: true });
+    git(h.root, 'checkout', '-q', '-b', 'ai-sdlc/aisdlc-900');
+    writeFileSync(join(h.root, 'clash.txt'), 'task');
+    git(h.root, 'add', 'clash.txt');
+    git(h.root, 'commit', '-q', '-m', 'task');
+    git(h.root, 'checkout', '-q', 'main');
+    writeFileSync(join(h.root, 'clash.txt'), 'main');
+    git(h.root, 'add', 'clash.txt');
+    git(h.root, 'commit', '-q', '-m', 'main');
+    git(h.root, 'push', '-q', 'origin', 'main');
+    const res = await initTask(h.ctx, 'AISDLC-900');
+    expect(res).toMatchObject({ ok: false, cause: 'rebase-conflict' });
+  });
+
   it('gives the developer the resume feedback without the developer-round flag (AISDLC-1715)', async () => {
     pushShortBranch('ai-sdlc/aisdlc-900');
     writeInflight({ note: 'close the open hole', prNumber: 5, resumeMode: 'push-only' });

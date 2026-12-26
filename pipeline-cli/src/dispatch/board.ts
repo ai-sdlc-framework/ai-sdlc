@@ -996,11 +996,24 @@ export function readInflightManifest(
  * Returns true when a flag was cleared.
  */
 export function consumeDeveloperRound(boardDir: string, taskId: string): boolean {
+  return consumeResumeFlag(boardDir, taskId, 'developerRound');
+}
+
+/** Clear `resume.rebaseOntoMain` once the rebase succeeded (AISDLC-1751). */
+export function consumeRebaseOntoMain(boardDir: string, taskId: string): boolean {
+  return consumeResumeFlag(boardDir, taskId, 'rebaseOntoMain');
+}
+
+function consumeResumeFlag(
+  boardDir: string,
+  taskId: string,
+  flag: 'developerRound' | 'rebaseOntoMain',
+): boolean {
   const p = manifestPathIn(boardDir, 'inflight', taskId);
   const current = existsSync(p) ? readManifest(p) : undefined;
-  if (!current?.resume?.developerRound) return false;
+  if (!current?.resume?.[flag]) return false;
   const resume = { ...current.resume };
-  delete resume.developerRound;
+  delete resume[flag];
   const tmp = `${p}.tmp-${process.pid}`;
   writeFileSync(tmp, JSON.stringify({ ...current, resume }, null, 2) + '\n', 'utf-8');
   renameSync(tmp, p);

@@ -1550,6 +1550,14 @@ describe('hold (AISDLC-899)', () => {
     );
   });
 
+  it('does not escalate a waiting-for-main verdict while held (AISDLC-1751)', async () => {
+    hold();
+    verdict('AISDLC-3', { outcome: 'blocked', cause: 'waiting-for-main' });
+    const result = await runDispatchTick(deps());
+    expect(result.verdicts).toHaveLength(1);
+    expect(result.escalations).toEqual([]);
+  });
+
   it('processes a verdict that arrived during a hold on the first tick after resume', async () => {
     hold();
     verdict('AISDLC-3', {

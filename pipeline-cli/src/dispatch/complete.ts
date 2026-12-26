@@ -28,6 +28,13 @@ import { assertClaimOwner } from '../hierarchy/caller-identity.js';
 import { snapshotFailedManifest } from './requeue.js';
 import { snapshotDoneManifest } from './resume.js';
 import { markSessionOutcome } from './sessions.js';
+import {
+  parkWaitingForMain,
+  readRedMain,
+  redMainNotes,
+  removeRedMain,
+  WAITING_FOR_MAIN_CAUSE,
+} from './red-main.js';
 import type { DispatchVerdict, VerdictOutcome } from './types.js';
 import { isValidCause, isValidDecisionId, MAX_DECISION_IDS, oneLine } from './verdict-fields.js';
 import { now as clockNow } from '../clock.js';
@@ -263,6 +270,22 @@ export function completeTask(boardDir: string, opts: CompleteOptions): CompleteR
     updateQueuedManifest(boardDir, opts.taskId, { noClaimBefore: resumeAfter });
     return { verdictPath: file, state: 'queue', verdict };
   }
+  // AISDLC-1751: the verify gate found the failure on main. Park the task; no escalation.
+  const red = readRedMain(boardDir, opts.taskId);
+  if (red && opts.outcome !== 'success' && opts.outcome !== 'iterate-needed') {
+    verdict.outcome = 'blocked';
+    verdict.cause = WAITING_FOR_MAIN_CAUSE;
+    verdict.notes = redMainNotes(red);
+    delete verdict.decisionIds;
+    const file = writeVerdict(boardDir, verdict);
+    parkWaitingForMain(boardDir, inflight, workerId, now());
+    markSessionOutcome(boardDir, opts.taskId, 'failed', opts.prUrl);
+    return { verdictPath: file, state: 'failed', verdict };
+  }
+  if (opts.cause === WAITING_FOR_MAIN_CAUSE) {
+    throw new Error(`${opts.taskId}: no red-main record; the cause '${opts.cause}' is not yours`);
+  }
+  if (red) removeRedMain(boardDir, opts.taskId);
   const state = opts.outcome === 'success' || opts.outcome === 'iterate-needed' ? 'done' : 'failed';
   const blockerIds =
     state === 'failed' && opts.cause === DEPENDENCY_BLOCKED_CAUSE

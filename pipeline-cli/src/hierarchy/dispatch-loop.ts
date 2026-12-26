@@ -26,6 +26,7 @@
 
 import { deliverPlannerRequests } from '../kpi/mitigations.js';
 import { retireFailedLanded } from '../dispatch/retire-landed.js';
+import { WAITING_FOR_MAIN_CAUSE, type RedMainTickReport } from '../dispatch/red-main.js';
 import type { TickTimer } from './tick-log.js';
 import { DEFAULT_QUOTA_FLOOR, lowestRemaining, type Quota } from './gh-calls.js';
 import {
@@ -552,6 +553,8 @@ export interface LoopDeps {
   listPrs?: () => HumanAttentionPr[] | undefined;
   /** Parent `HEAD`; a rejected brief is retried when it moves (AISDLC-952). */
   parentHead?: () => string | undefined;
+  /** AISDLC-1751: re-enters tasks that waited for main and reports each red-main cause once. */
+  redMain?: () => RedMainTickReport;
   /** Token budget pacer inputs (AISDLC-1072); absent means no sampling. */
   usage?: UsageDeps;
   /** Live remaining quota (AISDLC-963); below `quotaFloor` the tick skips its GitHub reads. */
@@ -751,7 +754,11 @@ async function watchVerdicts(
     } else if (held) {
       report.clear = { status: 'skipped', reason: `the board is held: ${held.reason}` };
       // AISDLC-1382: the verdict is seen again on every held tick; the planner hears of it once.
-      if (verdictState === 'failed' && !(state.heldEscalated ?? []).includes(heldKey)) {
+      if (
+        verdictState === 'failed' &&
+        raw.cause !== WAITING_FOR_MAIN_CAUSE &&
+        !(state.heldEscalated ?? []).includes(heldKey)
+      ) {
         state.heldEscalated = [...(state.heldEscalated ?? []), heldKey];
         saveLoopState(deps.boardDir, state);
         // The playbook re-queues and relaunches; held, the planner decides instead.
@@ -1401,6 +1408,15 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   }
   const githubFresh = part('githubFresh', () => githubReadFresh(deps, state));
   const readGithub = !quotaSkip && !githubFresh;
+  // AISDLC-1751: before any spawn, so a task main has released is claimed this tick.
+  let redMain: RedMainTickReport | undefined;
+  if (deps.redMain) {
+    try {
+      redMain = part('redMain', deps.redMain);
+    } catch {
+      /* a failed re-entry is retried next tick and must not stop the dispatch loop */
+    }
+  }
   log.start('verdicts');
   // `seen` holds the raw verdict files: they feed teardown only and never reach the tick result.
   const { seen, ...watch } = await part('verdicts', () => watchVerdicts(deps, state, held));
@@ -1593,6 +1609,9 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
     if (text && text !== state.lastUpkeepReport) reports.push({ kind: 'progress', text });
     if (text) state.lastUpkeepReport = text;
     else delete state.lastUpkeepReport;
+  }
+  for (const id of redMain?.reentered ?? []) {
+    reports.push({ kind: 'progress', text: `${id}: main passes again; re-entered to rebase` });
   }
   for (const s of stalled) reports.push({ kind: 'progress', text: formatStall(s) });
   for (const r of restarts) {

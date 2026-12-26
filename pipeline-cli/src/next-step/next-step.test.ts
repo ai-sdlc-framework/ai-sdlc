@@ -628,6 +628,35 @@ describe('machine verification (AISDLC-1086)', () => {
   });
 });
 
+describe('red on main (AISDLC-1751)', () => {
+  beforeEach(() => writeDemoTaskFile(worktree));
+
+  it('parks without a fix round and records what failed', async () => {
+    const { instructions, last } = await drive({
+      ...deps({ verifyExits: [1] }),
+      redMain: async () => ({ command: 'pnpm test', items: ['x.test.ts > a'], mainSha: 'abc' }),
+    });
+    expect(instructions.map((i) => i.action)).toEqual(['spawn-developer', 'stop']);
+    expect(last).toMatchObject({ action: 'stop', cause: 'waiting-for-main' });
+    expect(last.action === 'stop' && last.reason).toContain('waiting for main');
+    expect(counters.devPrompts).toEqual([]);
+    expect(persisted().verifyRounds).toBeUndefined();
+    const record = join(h.root, '.ai-sdlc', 'dispatch', 'red-main', 'AISDLC-900.json');
+    expect(JSON.parse(readFileSync(record, 'utf8'))).toMatchObject({ mainSha: 'abc' });
+  });
+
+  it('spends a fix round as before when the failure is not red on main', async () => {
+    const { instructions } = await drive({
+      ...deps({ verifyExits: [1, 0] }),
+      redMain: async () => null,
+    });
+    expect(instructions.map((i) => i.action).slice(0, 2)).toEqual([
+      'spawn-developer',
+      'spawn-developer',
+    ]);
+  });
+});
+
 describe('developer failures roll back and stop', () => {
   beforeEach(() => {
     writeDemoTaskFile(worktree);

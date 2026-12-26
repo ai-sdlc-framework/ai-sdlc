@@ -137,6 +137,8 @@ Return a JSON object as your final message (no other text):
 
 The pipeline re-runs `pnpm build`, `pnpm test`, `pnpm lint` and `pnpm format:check` in your worktree after you return and records that result; `verifications` is only your claim and may be omitted. A red run is sent back to you with the failing command's output. Run the full suite yourself before you return and fix every failure.
 
+A check that fails only in files your change does not touch is not yours: do not fix it or raise a decision for it; commit and return. The pipeline compares it with `origin/main` and, when main fails the same way, parks the task until main passes (AISDLC-1751).
+
 ### Required fields
 
 `prUrl` is **REQUIRED** for any successful run. The orchestrator treats `prUrl: null` as a failed run regardless of how many ACs you met or whether the commit landed cleanly. A local-only commit is irrelevant if no one can review or merge it.

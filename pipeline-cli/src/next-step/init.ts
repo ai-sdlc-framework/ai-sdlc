@@ -13,7 +13,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { computeBranchName } from '../steps/02-compute-branch.js';
-import { readInflightManifest } from '../dispatch/board.js';
+import { consumeRebaseOntoMain, readInflightManifest } from '../dispatch/board.js';
 import { DEPENDENCY_BLOCKED_CAUSE } from '../dispatch/complete.js';
 import { formatResumeFeedback } from '../dispatch/resume.js';
 import { resolveResumeBranch } from './resume-branch.js';
@@ -199,6 +199,33 @@ export async function initTask(
   if (fixesPr !== undefined) {
     const behind = await syncFixWorktree(ctx, taskId, branch.branch, branch.worktreePath);
     if (behind) return { ok: false, reason: behind };
+  }
+  // AISDLC-1751: main is green again. Rebase here, so the round verifies on the repaired main;
+  // the developer of a resumed round does not rebase (AISDLC-1227).
+  if (resume && inflightManifest?.resume?.rebaseOntoMain === true) {
+    const git = (args: string[]) =>
+      runner('git', args, { cwd: branch.worktreePath, allowFailure: true, timeout: 120_000 });
+    const fetched = await git(['fetch', 'origin', 'main']);
+    const rebased =
+      fetched.code === 0 ? await git(['rebase', '--autostash', 'origin/main']) : fetched;
+    if (rebased.code !== 0) {
+      await git(['rebase', '--abort']);
+      return {
+        ok: false,
+        cause: 'rebase-conflict',
+        reason: `${taskId}: rebasing ${branch.branch} onto origin/main failed: ${(rebased.stderr || rebased.stdout).trim()}`,
+      };
+    }
+    // `--autostash` exits 0 when re-applying the stash conflicts.
+    const unmerged = await git(['diff', '--name-only', '--diff-filter=U']);
+    if (unmerged.code !== 0 || unmerged.stdout.trim()) {
+      return {
+        ok: false,
+        cause: 'rebase-conflict',
+        reason: `${taskId}: uncommitted changes of ${branch.branch} conflict with origin/main (they are kept in the stash): ${(unmerged.stdout || unmerged.stderr).trim()}`,
+      };
+    }
+    consumeRebaseOntoMain(join(workDir, '.ai-sdlc', 'dispatch'), taskId);
   }
   // The target branch may predate the task file; Step 4 copies it into the worktree then.
   const parentTaskFile = fixesPr !== undefined ? findTaskFile(taskId, workDir) : null;

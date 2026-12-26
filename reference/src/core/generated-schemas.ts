@@ -4614,6 +4614,12 @@ export const dispatchManifestV1Schema = {
         branchGuessed: { type: 'boolean' },
         resumeMode: { type: 'string', enum: ['push-only'] },
         plannerNote: { type: 'string', minLength: 1, maxLength: 4000 },
+        developerRound: { type: 'boolean' },
+        rebaseOntoMain: {
+          type: 'boolean',
+          description:
+            'Rebase the task branch onto origin/main before the developer runs (AISDLC-1751).',
+        },
       },
       additionalProperties: false,
     },

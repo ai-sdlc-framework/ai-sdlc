@@ -45,6 +45,7 @@ reads the real `--help` output and fails when this page omits a command or optio
 - [VS Code users](#vs-code-users)
 - [Restarting after a plugin upgrade](#restarting-after-a-plugin-upgrade)
 - [Troubleshooting](#troubleshooting)
+- [A check that is red on main](#a-check-that-is-red-on-main-aisdlc-1751)
 - [Quota and cost events](#quota-and-cost-events)
 - [HC_design three-state diagnostic (AISDLC-171)](#hc_design-three-state-diagnostic-aisdlc-171)
 - [Fork-PR workflow safety pattern (AISDLC-381)](#fork-pr-workflow-safety-pattern-aisdlc-381)
@@ -2875,6 +2876,23 @@ Work an executor finished locally but could not push is never hand-pushed. The n
 - A `push-only-check` refusal (exit 1) is not terminal: the executor continues into a normal resume (review round, sign, lease push) in the same run.
 - `reenter` with the task worktree HEAD ahead of the PR head is not blocked by the loop guard. The guard keys on the local HEAD, and the manifest note says the local commits are pending a push and must be reviewed, signed and lease-pushed.
 - No session other than an executor pushes. The lease-push hook refuses dispatch and planner sessions by design.
+
+## A check that is red on main (AISDLC-1751)
+
+A task whose verification fails on something main broke waits for main. Nobody is asked anything.
+
+**The test**, run by the `next-step` verify gate after a red command. Both must hold:
+
+- every failing file or test is outside the files the task changed (diff against its base);
+- the same command fails the same way on `origin/main` at its current head: every file (format, lint, build) or test name (test) the task saw also fails there. Tests run twice on main, so a failure main shows only some of the time is not red.
+
+The command runs in a throwaway checkout of main after install (and build, for tests and lint). A `pnpm test` step expanded by the gate is compared with the package's `test` script, or `pnpm test`. Anything that cannot be read (no failing item, a coverage threshold, the patch gate, a timeout, a failed setup) is not red on main and is handled as before.
+
+**Red on main.** The gate writes `<board>/red-main/<task-id>.json` and stops with cause `waiting-for-main`, using no developer fix round. `cli-dispatch complete` writes a `blocked` verdict with the command, the failing items and main's sha, and moves the manifest to `blocked/` with the reason `waiting for main`. No decision is opened, and the playbook and the PR reconciler leave the task alone.
+
+**The tick.** It sends the planner one line per cause (the command plus its failing items), however many tasks wait on it. While a task waits, the detached job `red-main` re-runs the command each time `origin/main` moves. Each sha is tried once: a run that cannot be read (failed install or build, timeout, unreadable output) counts as not passed. When it passes, the tick returns the task to the queue once, with a note to rebase and rerun: Step 3 rebases the branch onto `origin/main` before the developer runs. The verdict moves to `red-main/history/`. A rebase that does not apply stops the run with cause `rebase-conflict`.
+
+To stop waiting by hand, delete the task's record and `cli-dispatch unblock --task-id <id>`.
 
 ## Quota and cost events
 

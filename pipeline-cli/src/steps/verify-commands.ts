@@ -20,6 +20,7 @@ import {
   VerifySlotWaitError,
 } from '../runtime/verify-slots.js';
 import { DEFAULT_VERIFY_COMMANDS } from './verify-defaults.js';
+import { parseFailingItems, rootsOf } from './red-main-check.js';
 import type { DeveloperReturn, VerificationStatus } from '../types.js';
 
 export { DEFAULT_VERIFY_COMMANDS };
@@ -42,6 +43,8 @@ export interface VerifyCommandResult {
   testCounts?: TestCounts;
   /** Failing test file paths or names parsed from a failing `pnpm test` / `node --test` run. */
   failures: string[];
+  /** AISDLC-1751: every failing file or test of the whole output; absent when not attributable. */
+  failingItems?: string[];
 }
 
 export interface TestCounts {
@@ -183,6 +186,8 @@ export interface RunVerifyOptions {
    * (AISDLC-1188, DEC-0372); omitted means a full run.
    */
   narrowFrom?: string;
+  /** Run `commands` as given, without expanding `pnpm test` (AISDLC-1751: the run on main). */
+  exact?: boolean;
 }
 
 const ROOT_TEST_CHAIN_REST =
@@ -435,7 +440,7 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
     const before = await snapshot(runner, opts.cwd);
     let commands = opts.commands;
     let affected: string[] | undefined;
-    if (before.headSha && commands.includes('pnpm test')) {
+    if (!opts.exact && before.headSha && commands.includes('pnpm test')) {
       // Only a repo with the framework's own script gets the chain and patch gate (AISDLC-1360).
       const hasFrameworkScripts = existsSync(join(opts.cwd, 'scripts/list-coverage-packages.mjs'));
       const touched = await coveragePackages(runner, opts.cwd);
@@ -504,6 +509,8 @@ async function runAll(
     const output = `${r.stdout}${r.stderr ? '\n' + r.stderr : ''}`;
     const tail = tailOf(output, VERIFY_TAIL_LINES);
     const testCounts = isTestCommand(command) ? parseTestCounts(output) : undefined;
+    const failingItems =
+      r.code !== 0 ? parseFailingItems(command, output, rootsOf(opts.cwd)) : undefined;
     const res: VerifyCommandResult = {
       command,
       exitCode: r.code,
@@ -511,6 +518,7 @@ async function runAll(
       tail,
       summary: summaryOf(r.code === 0 ? 'passed' : 'failed', testCounts),
       ...(testCounts ? { testCounts } : {}),
+      ...(failingItems ? { failingItems } : {}),
       failures: r.code !== 0 && isTestCommand(command) ? parseTestFailures(output) : [],
     };
     results.push(res);

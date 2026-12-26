@@ -1,5 +1,5 @@
 /** Detached tick jobs (AISDLC-1681.1): the tick waits for none of the slow parts. */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -24,6 +24,7 @@ import {
 } from '../hierarchy/tick-jobs.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { runHierarchyCli } from './hierarchy.js';
+import { writeRedMain } from '../dispatch/red-main.js';
 
 vi.mock('../orchestrator/capability-liveness.js', () => ({
   runCapabilityLiveness: vi.fn(() => ({ degraded: [], filed: [] })),
@@ -309,4 +310,37 @@ describe('tick job record', () => {
     expect(start({ isAlive: undefined, spawn: () => process.pid })).toBe(true);
     expect(start({ isAlive: undefined })).toBe(false);
   }, 30_000);
+});
+
+describe('red on main (AISDLC-1751)', () => {
+  it('re-enters a parked task after the detached check finds main green', async () => {
+    const at = '2026-12-25T00:00:00.000Z';
+    mkdirSync(path.join(board, 'blocked'), { recursive: true });
+    writeFileSync(
+      path.join(board, 'blocked', 'AISDLC-1.dispatch.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-1',
+        block: { blockedAt: at, blockedBy: 'executor-a', reason: 'waiting for main' },
+      }),
+    );
+    writeRedMain(board, {
+      schemaVersion: 'v1',
+      taskId: 'AISDLC-1',
+      command: 'pnpm lint',
+      items: ['a.ts'],
+      mainSha: 'a'.repeat(40),
+      detectedAt: at,
+      parkedAt: at,
+    });
+    await tick();
+    expect(spawned.map((a) => a[1])).toContain('red-main');
+    // No origin here, so the job can prove nothing and the task stays parked.
+    expect(await job('red-main', ticketOf('red-main'))).toBe(0);
+    expect(takeTickJobResult(board, 'red-main')).toEqual([]);
+    finishTickJob(board, 'red-main', [{ command: 'pnpm lint', sha: 'b'.repeat(40), passed: true }]);
+    const second = await tick();
+    expect(JSON.stringify(second)).toContain('AISDLC-1: main passes again');
+    expect(existsSync(path.join(board, 'queue', 'AISDLC-1.dispatch.json'))).toBe(true);
+  });
 });
