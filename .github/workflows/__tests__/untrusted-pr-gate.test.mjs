@@ -1506,4 +1506,11 @@ describe('AISDLC-1760 — the sandbox job outlives the sandbox time limit', () =
       /process\.env\.SANDBOX_STOP/,
     );
   });
+
+  it('the status comment job reads the report that carries the sandbox stop reason', () => {
+    const run = loadYaml(WORKFLOW_PATH).jobs['status-comment'].steps.find(
+      (s) => s.name === 'Write the status comment',
+    ).run;
+    assert.match(run, /status-comment[\s\S]*--from-run --report-path "ucvg-report\//);
+  });
 });

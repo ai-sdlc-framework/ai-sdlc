@@ -189,6 +189,27 @@ describe('the state of an ended run', () => {
     ).toEqual({ state: 'blocked-on-us' });
   });
 
+  it('tells the contributor why the sandbox stopped, as inert text', () => {
+    const message = 'Sandbox stopped after 1210s: wall-clock limit of 1200 seconds reached.';
+    const stopped = (sandboxStop: object) =>
+      stateOfRun({
+        ...run,
+        signResult: 'failure',
+        report: {
+          consensus: { approved: false },
+          differentialTest: { sandboxError: true },
+          sandboxStop,
+          reviewers: report.reviewers,
+        },
+      });
+    const outcome = stopped({ outcome: 'resource-breach', message });
+    expect(outcome).toEqual({ state: 'blocked-on-us', items: [{ message }] });
+    const body = renderStatusComment({ ...outcome, headSha: HEAD });
+    expect(body).toContain(SENTENCES['blocked-on-us']);
+    expect(body).toContain(`- \`${message}\``);
+    expect(stopped({ message: 7 })).toEqual({ state: 'findings', items: expect.any(Array) });
+  });
+
   it('lists the minor findings of a reviewer that refused when nothing else did', () => {
     const items = blockingFindings({
       consensus: { approved: false },
