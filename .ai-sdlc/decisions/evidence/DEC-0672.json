@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner — Alexander Kline"
+        "quote": "- [ ] Product owner \u2014 Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -66,7 +66,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 248,
-        "quote": "Exit code `1` signals a **deterministic policy violation** — the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** — the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
+        "quote": "Exit code `1` signals a **deterministic policy violation** \u2014 the subprocess found specific, actionable findings (e.g., unlabeled tickets, disallowed licenses). Exit code `2` signals an **operational error** \u2014 the subprocess could not complete its check (misconfiguration, missing dependency, I/O failure). The framework MUST treat both as blocking, but the operator-facing error message SHOULD distinguish them so operators can route to the right remediation path (fix the PR vs fix the plugin)."
       },
       "id": "f6",
       "status": "checked"
@@ -120,7 +120,7 @@
       "claim": "The run record is written to one local file per task under verify-runs.",
       "source": {
         "file": "pipeline-cli/src/steps/verify-commands.ts",
-        "line": 571,
+        "line": 585,
         "quote": "const file = join(artifactsDir, 'verify-runs', `${taskId}.json`);"
       },
       "id": "f11",
@@ -208,7 +208,7 @@
       "claim": "The developer feedback shows the exit code or timeout.",
       "source": {
         "file": "pipeline-cli/src/steps/verify-commands.ts",
-        "line": 555,
+        "line": 569,
         "quote": "f.timedOut ? 'timed out' : `exited ${f.exitCode}`"
       },
       "id": "f19",
