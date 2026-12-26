@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.4.0...desktop-app-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* preview decision options and drill into linked decisions (AISDLC-1745) ([#4121](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4121)) ([6c661c9](https://github.com/ai-sdlc-framework/ai-sdlc/commit/6c661c9162372081846437db26c3a67996b58313))
+* rebuild and restart the control service and desktop app when main changes (AISDLC-1768) ([#4150](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4150)) ([afaedcb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afaedcb45fde2960da4b383295dc93c19f7e74b6))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+
 ## [0.4.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/desktop-app-v0.3.2...desktop-app-v0.4.0) (2026-12-26)
 
 
