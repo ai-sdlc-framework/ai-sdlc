@@ -45,6 +45,7 @@ import {
   checkMarketplaceCatalogDrift,
   checkNpmDistTagReachability,
   checkUsageIngest,
+  checkContextRetrieval,
   checkIdleSessions,
   idlePollingMinutes,
   checkOrphanedVitestWorkers,
@@ -3457,5 +3458,79 @@ describe('checkMemoryDirectory (AISDLC-1395)', () => {
     const r = checkMemoryDirectory(makeCtx(makeAdapters()));
     expect(r.severity).toBe('pass');
     expect(DOCTOR_CHECKS.map((c) => c.id)).toContain('memory-directory');
+  });
+});
+
+// ── checkContextRetrieval (AISDLC-1766) ─────────────────────────────────
+
+describe('checkContextRetrieval', () => {
+  const DAY = 24 * 60 * 60_000;
+  const rows = (n: number, outcome: string, ageDays = 1) =>
+    Array.from({ length: n }, () =>
+      JSON.stringify({
+        kind: 'load',
+        id: '',
+        at: new Date(Date.now() - ageDays * DAY).toISOString(),
+        outcome,
+      }),
+    );
+  const write = (lines: string[]) => {
+    const dir = join(tmpDir, '.ai-sdlc', 'context', 'sessions');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 's1.jsonl'), lines.join('\n') + '\n');
+    writeFileSync(join(dir, 's1.turns.json'), '{}');
+  };
+  const run = (env: NodeJS.ProcessEnv = {}) =>
+    checkContextRetrieval(
+      makeCtx(makeAdapters({ env, listFiles: (p) => (existsSync(p) ? readdirSync(p) : []) })),
+    );
+
+  it('warns on 20 recent failed rows, with counts and that no CLI was found', () => {
+    write([...rows(15, 'error'), ...rows(5, 'timeout'), 'not json', 'null']);
+    const r = run();
+    expect(r.severity).toBe('warn');
+    expect(r.title).toContain('all 20 load rows');
+    expect(r.title).toContain('15 error, 5 timeout');
+    expect(r.remediation).toContain('No cli-context was found');
+  });
+
+  it('names the resolved cli-context path: env, plugin copy, PIPELINE_CLI_BIN', () => {
+    write(rows(20, 'error'));
+    expect(run({ AI_SDLC_CONTEXT_CLI: '/x/cli-context' }).remediation).toContain('/x/cli-context');
+    const plugin = join(tmpDir, 'ai-sdlc-plugin');
+    writePluginManifests(plugin);
+    const bin = join(plugin, 'node_modules', '@ai-sdlc', 'pipeline-cli', 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'cli-context.mjs'), '');
+    expect(run().remediation).toContain(join(bin, 'cli-context.mjs'));
+    const other = join(tmpDir, 'other-bin');
+    mkdirSync(other);
+    writeFileSync(join(other, 'cli-context.mjs'), '');
+    expect(run({ PIPELINE_CLI_BIN: other }).remediation).toContain(other);
+  });
+
+  it.each(['empty', 'hits'])('passes when one row is %s', (outcome) => {
+    write([...rows(30, 'error'), ...rows(1, outcome)]);
+    expect(run().severity).toBe('pass');
+  });
+
+  it('passes with fewer than 20 rows, ignoring skip and premark rows', () => {
+    write([
+      ...rows(19, 'error'),
+      JSON.stringify({ kind: 'skip', at: new Date().toISOString() }),
+      JSON.stringify({ kind: 'premark', at: new Date().toISOString() }),
+    ]);
+    expect(run().severity).toBe('pass');
+  });
+
+  it('passes when all rows are older than 7 days, or there is no directory', () => {
+    expect(run().severity).toBe('pass');
+    write(rows(40, 'error', 8));
+    expect(run().severity).toBe('pass');
+    expect(checkContextRetrieval(makeCtx(makeAdapters())).severity).toBe('pass');
+  });
+
+  it('is registered in the check registry', () => {
+    expect(DOCTOR_CHECKS.map((c) => c.id)).toContain('context-retrieval');
   });
 });

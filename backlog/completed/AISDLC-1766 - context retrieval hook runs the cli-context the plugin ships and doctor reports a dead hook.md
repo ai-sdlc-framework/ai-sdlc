@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1766
 title: 'fix(plugin): the context retrieval hook runs the cli-context the plugin ships, and doctor reports a hook that only fails'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -38,17 +38,49 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 With no `AI_SDLC_CONTEXT_CLI`, a project without `pipeline-cli/` and no `cli-context` on PATH, the hook runs the copy in the plugin's `node_modules` and surfaces a hit (test with a stub plugin directory).
-- [ ] #2 `AI_SDLC_CONTEXT_CLI` still wins when set (test).
-- [ ] #3 A `pipeline-cli/bin/cli-context.mjs` inside the project directory is not run because of its place in the project (test).
-- [ ] #4 In this monorepo the hook still resolves a working `cli-context` when the plugin has no `node_modules` copy (test).
-- [ ] #5 When no CLI is found, the hook exits 0 and writes one load row with outcome `error` (test).
-- [ ] #6 Doctor warns on 20 or more recent load rows that all failed, and does not warn when one row is `empty` or a hit, when there are fewer than 20 rows, or when all rows are older than 7 days (tests).
-- [ ] #7 `docs/operations/doctor.md` lists the check.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 With no `AI_SDLC_CONTEXT_CLI`, a project without `pipeline-cli/` and no `cli-context` on PATH, the hook runs the copy in the plugin's `node_modules` and surfaces a hit (test with a stub plugin directory).
+- [x] #2 `AI_SDLC_CONTEXT_CLI` still wins when set (test).
+- [x] #3 A `pipeline-cli/bin/cli-context.mjs` inside the project directory is not run because of its place in the project (test).
+- [x] #4 In this monorepo the hook still resolves a working `cli-context` when the plugin has no `node_modules` copy (test).
+- [x] #5 When no CLI is found, the hook exits 0 and writes one load row with outcome `error` (test).
+- [x] #6 Doctor warns on 20 or more recent load rows that all failed, and does not warn when one row is `empty` or a hit, when there are fewer than 20 rows, or when all rows are older than 7 days (tests).
+- [x] #7 `docs/operations/doctor.md` lists the check.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Reported by an adopter's planner session on 2026-12-26; the lookup order was confirmed on main at 1ae574073.
 - **Related.** AISDLC-1494 added the `error` and `timeout` load rows that the doctor check reads.
 - **Knowledge store.** `cli-context query "context retrieval hook"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+The context retrieval hook now runs `AI_SDLC_CONTEXT_CLI` or else the `cli-context` shipped with the plugin, no longer the project copy or PATH. A new `context-retrieval` doctor check warns when at least 20 load rows from the last 7 days all failed.
+
+## Changes
+
+- ai-sdlc-plugin/hooks/context-surface.test.mjs
+- ai-sdlc-plugin/hooks/lib/context-surface.js
+- ai-sdlc-plugin/hooks/lib/knowledge-sync.js
+- docs/operations/doctor.md
+- orchestrator/src/cli/commands/doctor-checks.test.ts
+- orchestrator/src/cli/commands/doctor-checks.ts
+
+## Design decisions
+
+Draft PR opened. Behaviour change, as the task asks: a `cli-context` installed only on PATH is no longer used; set `AI_SDLC_CONTEXT_CLI` for that. When no CLI is found and the knowledge backend is not `files`, session start now reports the sync status as unavailable. The full build, lint, format check and tests ran before the rebase onto c72b1b21e and were not re-run in full afterwards; the pre-push checks, including patch coverage, passed on the rebased commit. The task file in the worktree has an uncommitted status change (To Do to In Progress) that was there before I started; I left it for finalize.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (28751 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 3 reviews approved (harness: code-reviewer=claude-code, test-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
