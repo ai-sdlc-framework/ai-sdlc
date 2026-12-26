@@ -53,7 +53,8 @@ const deps = {
   now: () => NOW,
   resources: () => ({ availableBytes: null, loadAvg1: 0.5, cpus: 8 }),
   isAlive: () => true,
-  env: {},
+  // the failed-verdict reader must not scan this host's own logs: slow enough under load to time out
+  env: { AI_SDLC_TIMINGS_FILE: 'off', AI_SDLC_LOG_DIR: 'off', AI_SDLC_DESKTOP_LOG_DIR: 'off' },
 };
 
 let root: string;
