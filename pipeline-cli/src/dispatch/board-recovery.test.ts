@@ -241,6 +241,14 @@ describe('backup size, launch and failure record (AISDLC-1644)', () => {
     for (const f of excluded) expect(listed).not.toContain(`./${f}`);
   });
 
+  it('never has tar open a compressed archive by name (creat is refused in the sandbox)', () => {
+    for (const f of ['./board-recovery.ts', '../hierarchy/worktree-triage.ts']) {
+      const source = readFileSync(new URL(f, import.meta.url), 'utf8');
+      expect(source).toMatch(/-czf/);
+      expect(source).not.toMatch(/-czf(?! - |', '-')/);
+    }
+  });
+
   it('removes temp files of dead processes only', () => {
     const dir = tmp();
     const dead = `2026-09-30.tar.gz.tmp-${DEAD_PID}`;
