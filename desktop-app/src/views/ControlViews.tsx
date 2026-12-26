@@ -19,6 +19,7 @@ import {
 import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
 import { HierarchyControls } from './HierarchyControls.js';
+import { LoadoutSection } from './LoadoutSection.js';
 import { callWrite } from './write.js';
 import { ATTACH_ATTRIBUTE, AttachedTerminal, useAttachedTerminal } from './attached-terminal.js';
 import type { CreateTerm } from './xterm-term.js';
@@ -38,13 +39,13 @@ export const SESSIONS_POLL_MS = 10_000;
  * (or after a gap in the events). A failed read keeps what was shown and says so. With `pollMs` it
  * also reads at that interval while mounted, unless the window is hidden or a read is in flight.
  */
-function useRead<T>(
+export function useRead<T>(
   api: ViewApi,
   project: string,
   read: () => Promise<T>,
   sources: readonly EventSource[],
   pollMs?: number,
-): { load: Load<T>; stale: string | null } {
+): { load: Load<T>; stale: string | null; reload: () => void } {
   const [load, setLoad] = useState<Load<T>>({ kind: 'loading' });
   const [stale, setStale] = useState<string | null>(null);
   const readRef = useRef(read);
@@ -91,10 +92,10 @@ function useRead<T>(
     }, pollMs);
     return () => clearInterval(timer);
   }, [pollMs, run]);
-  return { load, stale };
+  return { load, stale, reload: run };
 }
 
-function Frame<T>(props: {
+export function Frame<T>(props: {
   title: string;
   state: { load: Load<T>; stale: string | null };
   isEmpty: (v: T) => boolean;
@@ -426,8 +427,17 @@ export function WorktreesView({ api, project }: ViewProps) {
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
-/** The configuration files of the project, as text. There is no control that changes a value. */
-export function SettingsView({ api, project }: ViewProps) {
+/** The loadout switches, then the project's configuration files as text, which nothing changes. */
+export function SettingsView(props: ViewProps) {
+  return (
+    <>
+      <LoadoutSection key={props.project} {...props} />
+      <ConfigFiles {...props} />
+    </>
+  );
+}
+
+function ConfigFiles({ api, project }: ViewProps) {
   const state = useRead(api, project, () => api.call('config.files', {}, project), [
     'board',
     'decisions',

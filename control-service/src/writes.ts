@@ -14,6 +14,8 @@ import {
   hold,
   resume,
   restart,
+  restartLoadout,
+  setLoadout,
   up,
   writeDeps,
   readRoster,
@@ -43,6 +45,8 @@ export interface WriteSeam {
   up: typeof up;
   down: typeof down;
   restart: typeof restart;
+  restartLoadout: typeof restartLoadout;
+  setLoadout: typeof setLoadout;
   hold: typeof hold;
   resume: typeof resume;
   registerProject: typeof registerProject;
@@ -58,6 +62,8 @@ export const defaultSeam: WriteSeam = {
   up,
   down,
   restart,
+  restartLoadout,
+  setLoadout,
   hold,
   resume,
   registerProject,
@@ -351,11 +357,20 @@ export const writeHandlers: {
 
   'hierarchy.restart': (p, ctx) =>
     guarded(async () => {
-      if (!p.all && !p.session) return refuse('name a session, or ask for all');
+      if (!p.all && !p.session && !p.loadout) return refuse('name a session, or ask for all');
       const seam = ctx.seam ?? defaultSeam;
       const deps = seam.writeDeps({ projectRoot: ctx.projectRoot }, ctx.run);
+      if (p.loadout) return { ok: true as const, ...seam.restartLoadout(deps) };
       const r = await seam.restart(deps, p.all ? { all: true } : { session: p.session });
       return { ok: true as const, ...r };
+    }),
+
+  'hierarchy.setLoadout': (p, ctx) =>
+    guarded(() => {
+      const seam = ctx.seam ?? defaultSeam;
+      const deps = seam.writeDeps({ projectRoot: ctx.projectRoot }, ctx.run);
+      seam.setLoadout(deps, p, ctx.operator);
+      return { ok: true as const };
     }),
 
   'hierarchy.hold': (p, ctx) =>

@@ -13,6 +13,14 @@ import { backupMemory, backupRepoMemory, memoryBackupHint } from '../memory-drea
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
 import { hierarchyDown, type DownResult } from './down.js';
 import { clearHold, writeHold } from './hold.js';
+import {
+  changedSettings,
+  loadoutDeps,
+  readSessionsSection,
+  writeRoleLoadout,
+  type LoadoutChange,
+} from './loadout.js';
+export { restartLoadout } from './loadout-restart.js';
 import { markCanaryDue } from './loop-canary.js';
 import { resolvePlannerModel } from './model-fallback.js';
 import { readDeps, type ReadTarget } from './read.js';
@@ -23,7 +31,7 @@ import {
   type RestartResult,
 } from './restart.js';
 import { createSystemRunner } from './system-runner.js';
-import type { CommandRunner, HierarchyDeps } from './types.js';
+import type { CommandRunner, HierarchyDeps, HierarchyRole } from './types.js';
 import { hierarchyUp, type UpOptions, type UpResult } from './up.js';
 
 /** Deps for a write: a read's paths with the real runner (`gh` included), a real clock and polling. */
@@ -171,4 +179,32 @@ export function resume(
   const at = (target.now ?? now)().toISOString();
   const lifted = clearHold(target.boardDir, input.by, at);
   return { ok: true, resumed: lifted !== null };
+}
+
+/** One switch of the loadout, as `cli-hierarchy loadout set` takes it. */
+export interface LoadoutSwitch {
+  role: HierarchyRole;
+  kind: 'server' | 'plugin' | 'connectors';
+  /** Server or plugin name; not used for connectors. */
+  name?: string;
+  on: boolean;
+}
+
+/**
+ * Switch one item for one role (`cli-hierarchy loadout set`): the same checks, file and record.
+ * @throws with the reason when the change is refused; nothing is written then.
+ */
+export function setLoadout(deps: HierarchyDeps, req: LoadoutSwitch, by: string): void {
+  let change: LoadoutChange;
+  if (req.kind === 'connectors') change = { kind: 'connectors', on: req.on };
+  else if (req.name) {
+    change = { kind: req.kind === 'server' ? 'mcp' : 'plugin', name: req.name, on: req.on };
+  } else throw new Error(`loadout: a ${req.kind} switch needs a name`);
+  const current = readSessionsSection(deps.boardDir)[req.role] ?? {};
+  const { next } = changedSettings(loadoutDeps(deps), req.role, current, [change]);
+  writeRoleLoadout(deps.boardDir, req.role, next, {
+    at: deps.now().toISOString(),
+    by,
+    changes: [change],
+  });
 }

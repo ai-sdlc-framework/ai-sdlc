@@ -484,6 +484,40 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     cursor: null,
     total: 2,
   }),
+  'hierarchy.loadout': () => {
+    const cells = (planner: boolean, dispatch: boolean, executor: boolean) => ({
+      planner: { on: planner },
+      'operator-dispatch': { on: dispatch },
+      executor: { on: executor },
+    });
+    const locked = 'Always on: it holds the safety checks.';
+    const row = (kind: string, name: string, origin: string, roles: object, more = {}) => ({
+      kind,
+      name,
+      origin,
+      roles,
+      ...more,
+    });
+    return {
+      ok: true,
+      rows: [
+        row('plugin', 'ai-sdlc@ai-sdlc', 'user', cells(true, true, true), { locked }),
+        row('plugin', 'slack@claude-plugins-official', 'user', cells(true, false, false)),
+        row('server', 'backlog', 'project', cells(true, true, true)),
+        row('server', 'plugin:ai-sdlc:ai-sdlc', 'plugin', cells(true, true, true), {
+          plugin: 'ai-sdlc@ai-sdlc',
+          locked,
+        }),
+        row('server', 'browser', 'user', cells(true, false, false)),
+        row('connectors', 'Account connectors', 'user', cells(true, false, false)),
+      ],
+      old: [
+        { name: 'ai-sdlc-executor-alpha', role: 'executor', busy: true, pending: false },
+        { name: 'ai-sdlc-executor-beta', role: 'executor', busy: false, pending: false },
+      ],
+      problems: [],
+    };
+  },
   'config.files': () => ({
     ok: true,
     maxBytes: 16384,
