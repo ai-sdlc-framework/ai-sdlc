@@ -216,6 +216,19 @@ jobs:
         run: |
           echo "[stage-0] author is TRUSTED — UCVG not engaged; existing review path applies"
 
+      # AISDLC-1759: the PR has one status comment, written by cli-ucvg. A comment
+      # that cannot be written never changes the gate's outcome.
+      - name: 'Status comment — checks running'
+        if: steps.flag-check.outputs.enabled == 'true' && steps.classify.outputs.trust != 'trusted'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node pipeline-cli/bin/cli-ucvg.mjs status-comment --pr-number "$PR_NUMBER" \
+            --head-sha "$PR_HEAD_SHA" --repo "$GITHUB_REPOSITORY" --state checks-running
+
       - name: Stage 1 — Deterministic Diff/AST Gate (zero LLM, zero sandbox)
         id: ast-gate
         if: steps.flag-check.outputs.enabled == 'true' && steps.classify.outputs.trust != 'trusted'
@@ -258,14 +271,11 @@ jobs:
           GATE_OUTCOME=$(echo "$AST_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('outcome','abort-protected-path'))" 2>/dev/null || echo "abort-protected-path")
           OFFENDING=$(echo "$AST_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(' '.join(d.get('offendingPaths',[])))" 2>/dev/null || echo "")
 
-          # The comment text is rendered by cli-ucvg (one function, one wording);
-          # the next step posts the file untouched.
-          COMMENT_FILE="${RUNNER_TEMP:-/tmp}/stage1-block-comment.md"
-          echo "$AST_OUTPUT" | python3 -c "import sys,json; d=json.load(sys.stdin); sys.stdout.write(d.get('comment',''))" > "$COMMENT_FILE" 2>/dev/null || : > "$COMMENT_FILE"
+          # The status comment step reads the offending paths from this file.
+          printf '%s' "$AST_OUTPUT" > "${RUNNER_TEMP:-/tmp}/ast-gate.json"
 
           echo "outcome=$GATE_OUTCOME" >> "$GITHUB_OUTPUT"
           echo "offending_paths=$OFFENDING" >> "$GITHUB_OUTPUT"
-          echo "comment_file=$COMMENT_FILE" >> "$GITHUB_OUTPUT"
           echo "[stage-1] outcome=$GATE_OUTCOME offending_paths=$OFFENDING"
 
           if [[ "$GATE_OUTCOME" == "abort-protected-path" || $AST_CODE -ne 0 ]]; then
@@ -273,37 +283,30 @@ jobs:
             exit 0  # We post the block action in the next step; don't fail the step itself
           fi
 
-      - name: Stage 1 — Post block comment + label (protected-path abort)
+      - name: 'Status comment — protected path'
+        if: >
+          steps.flag-check.outputs.enabled == 'true' &&
+          steps.classify.outputs.trust != 'trusted' &&
+          steps.ast-gate.outputs.outcome == 'abort-protected-path'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node pipeline-cli/bin/cli-ucvg.mjs status-comment --pr-number "$PR_NUMBER" \
+            --head-sha "$PR_HEAD_SHA" --repo "$GITHUB_REPOSITORY" \
+            --state protected-path --gate-file "${RUNNER_TEMP:-/tmp}/ast-gate.json"
+
+      - name: Stage 1 — Label and block (protected-path abort)
         if: >
           steps.flag-check.outputs.enabled == 'true' &&
           steps.classify.outputs.trust != 'trusted' &&
           steps.ast-gate.outputs.outcome == 'abort-protected-path'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          COMMENT_FILE: ${{ steps.ast-gate.outputs.comment_file }}
         with:
           github-token: ${{ github.token }}
           script: |
-            // Post the comment text rendered by cli-ucvg and apply the
-            // needs-maintainer-review label. No comment wording lives here.
-            const fs = require('fs');
-            let body = '';
-            try {
-              body = fs.readFileSync(process.env.COMMENT_FILE, 'utf8');
-            } catch (e) {
-              console.log(`Warning: could not read block comment file: ${e.message}`);
-            }
-            if (!body.trim()) {
-              body = 'This PR was blocked by the untrusted PR gate. See the workflow logs.';
-            }
-
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body,
-            });
-
             try {
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,
@@ -324,6 +327,39 @@ jobs:
               context: 'ai-sdlc/untrusted-pr-gate',
               description: 'Blocked: protected-path mutation by untrusted contributor',
             });
+
+      # AISDLC-1759: waiting for the review is pending, not failed.
+      - name: 'Gate status — waiting for the review'
+        if: >
+          steps.flag-check.outputs.enabled == 'true' &&
+          steps.classify.outputs.trust != 'trusted' &&
+          steps.ast-gate.outputs.outcome == 'pass'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: context.payload.pull_request.head.sha,
+              state: 'pending',
+              context: 'ai-sdlc/untrusted-pr-gate',
+              description: 'Waiting for the review to start or finish',
+            });
+
+      - name: 'Status comment — review running'
+        if: >
+          steps.flag-check.outputs.enabled == 'true' &&
+          steps.classify.outputs.trust != 'trusted' &&
+          steps.ast-gate.outputs.outcome == 'pass'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node pipeline-cli/bin/cli-ucvg.mjs status-comment --pr-number "$PR_NUMBER" \
+            --head-sha "$PR_HEAD_SHA" --repo "$GITHUB_REPOSITORY" --state review-running
 
   # ────────────────────────────────────────────────────────────────────────────
   # Stage 2/3: OpenShell Sandbox + Hardened Reviewer Matrix
@@ -777,7 +813,7 @@ jobs:
               sha: context.payload.pull_request.head.sha,
               state: 'success',
               context: 'ai-sdlc/untrusted-pr-gate',
-              description: 'Passed: all verification stages completed',
+              description: "Passed: a maintainer's approval is next",
             });
 
       - name: Post gate failure status
@@ -858,6 +894,8 @@ jobs:
             // Post a failure status and apply needs-maintainer-review so operators
             // are aware the gate did not complete successfully.
             //
+            // The contributor is told by the status-comment job (AISDLC-1759).
+            //
             // AISDLC-592: distinguish an INFRASTRUCTURE CRASH (a stage job errored
             // or was cancelled before it could produce a trust/gate result — e.g.
             // a checkout regression, a `pnpm install` failure, an unhandled
@@ -888,32 +926,6 @@ jobs:
               ? 'Failed: UCVG infrastructure error (not a gate rejection) — maintainer review required'
               : 'Failed: UCVG verification stage did not complete — maintainer review required';
 
-            const commentBody = isInfraCrash
-              ? [
-                  '## UCVG pipeline infrastructure failure',
-                  '',
-                  'This is **not** a rejection of your changes. The deterministic',
-                  'trust-classification / diff-gate stage crashed before it could',
-                  'evaluate this PR — that is a bug or outage in our CI, not a',
-                  'finding against your code.',
-                  '',
-                  'A maintainer will investigate and re-run the check once the',
-                  'underlying CI issue is fixed.',
-                ].join('\n')
-              : [
-                  '## UCVG pipeline did not complete',
-                  '',
-                  'The sandboxed verification / attestation stage did not finish ' +
-                    `(classify=\`${classifyResult}\`, sandbox=\`${sandboxResult}\`, sign=\`${signResult}\`).`,
-                  '',
-                  'This can be either an infrastructure failure on our side, or a',
-                  'fail-closed safety rejection (for example the sandbox runtime',
-                  'being temporarily unavailable). Either way, this is not',
-                  'necessarily a finding against your changes.',
-                  '',
-                  'A maintainer will review this PR manually before it proceeds.',
-                ].join('\n');
-
             try {
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,
@@ -925,44 +937,6 @@ jobs:
               console.log(`Warning: could not add label needs-maintainer-review: ${e.message}`);
             }
 
-            // AISDLC-592 (review nit): idempotent upsert. Re-runs of a failed
-            // job (or repeated fork pushes that keep crashing the stage) must
-            // NOT accumulate one near-duplicate comment each. Tag the comment
-            // with a hidden marker, find a prior one, and update it in place.
-            const WATCHDOG_MARKER = '<!-- ai-sdlc:ucvg-watchdog-comment -->';
-            const markedBody = `${WATCHDOG_MARKER}\n${commentBody}`;
-            try {
-              const existing = await github.paginate(github.rest.issues.listComments, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: prNumber,
-                per_page: 100,
-              });
-              const prior = existing.find(
-                (c) =>
-                  typeof c.body === 'string' &&
-                  c.body.includes(WATCHDOG_MARKER) &&
-                  c.user?.type === 'Bot',
-              );
-              if (prior) {
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: prior.id,
-                  body: markedBody,
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: prNumber,
-                  body: markedBody,
-                });
-              }
-            } catch (e) {
-              console.log(`Warning: could not post failure comment: ${e.message}`);
-            }
-
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -971,6 +945,76 @@ jobs:
               context: 'ai-sdlc/untrusted-pr-gate',
               description,
             });
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # AISDLC-1759: the fork PR's one status comment once the review jobs have ended.
+  # Main's code only; the review report is read as data.
+  # ────────────────────────────────────────────────────────────────────────────
+  status-comment:
+    name: 'UCVG: status comment'
+    # A comment that cannot be written never fails the run: verdict-writer.yml
+    # records the verdict only for a run that concluded success.
+    continue-on-error: true
+    needs: [classify-and-gate, sandbox-and-review, clean-room-sign]
+    if: >
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      !cancelled() &&
+      (
+        needs.classify-and-gate.result == 'failure' ||
+        (
+          needs.classify-and-gate.outputs.flag_on == 'true' &&
+          needs.classify-and-gate.outputs.trust != 'trusted' &&
+          needs.classify-and-gate.outputs.gate_outcome == 'pass'
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: 'Checkout target main (workflow logic from main — fork-PR safety guard #1)'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies (from main checkout only — fork-PR safety guard #3)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build pipeline-cli
+        run: pnpm --filter @ai-sdlc/pipeline-cli build
+
+      # Absent when the review never ran.
+      - name: Download the review report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ucvg-unsigned-report-${{ github.event.pull_request.number }}
+          path: ucvg-report/
+
+      - name: Write the status comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CLASSIFY_RESULT: ${{ needs.classify-and-gate.result }}
+          BUDGET_ALLOWED: ${{ needs.sandbox-and-review.outputs.budget_allowed }}
+          DEGRADED: ${{ needs.sandbox-and-review.outputs.degraded }}
+          SIGN_RESULT: ${{ needs.clean-room-sign.result }}
+        run: |
+          node pipeline-cli/bin/cli-ucvg.mjs status-comment --pr-number "$PR_NUMBER" \
+            --head-sha "$PR_HEAD_SHA" --repo "$GITHUB_REPOSITORY" \
+            --from-run --report-path "ucvg-report/${PR_NUMBER}.unsigned.json"
 
   # ────────────────────────────────────────────────────────────────────────────
   # Flag-off: post a skipped status when flag is OFF so the check is visible.

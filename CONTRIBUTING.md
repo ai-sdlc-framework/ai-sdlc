@@ -56,6 +56,30 @@ The bypass label `ci:no-issue-required` is intended for:
 
 That's okay — add `Closes #N` (GitHub-issue path) or `References AISDLC-N` (backlog-task path) to your PR body and re-sync your PR. The check will re-run on the next push.
 
+## How your pull request lands
+
+This is for a pull request from a fork. One comment on your pull request says
+where it stands and who acts next; it is updated in place.
+
+1. **Open it.** Branch from `main` and open the pull request against `main`.
+2. **Automatic checks and review.** The checks start on their own. A maintainer
+   starts the automatic review. Until the review has finished, the
+   `ai-sdlc/pr-ready` check shows red; that is expected. If the review finds
+   problems that need a change, the comment lists them: fix them and push again.
+3. **One maintainer approval.** An approval counts for the commit it was given
+   on, so a new push needs a new approval.
+4. **Automatic merge.** Once approved and green, it is merged for you.
+
+**What a pull request from a fork may not change:** anything under `.github/` or
+`.ai-sdlc/`, any `package.json` or lockfile, and `ai-sdlc-plugin/agents/`. It may
+only change the file types listed in `allowedMutationGlobs` in
+[`.ai-sdlc/untrusted-pr-gate.yaml`](.ai-sdlc/untrusted-pr-gate.yaml) (source and
+Markdown files), and it may not add a new `uses:` action or a package install
+script. If your change needs one of these, open an issue first.
+
+**Who fixes a conflict:** you do. Rebase your branch onto `main` and push; the
+checks and review run again and the approval is needed again.
+
 ## Types of Contributions
 
 ### Spec Edits (Normative)

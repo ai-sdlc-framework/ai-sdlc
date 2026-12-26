@@ -418,6 +418,7 @@ export async function runDispatchCli(
       const { readBlockedPaths } = await import('../hierarchy/auto-brief.js');
       const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
       const { createForkLander, landForkPrs } = await import('../hierarchy/land-forks.js');
+      const { watchForkPrs } = await import('../hierarchy/fork-watch.js');
       const { annotateSnapshot, appendReconcileLog, rowsForOpen } =
         await import('../hierarchy/pr-rows.js');
       const { loadPrLifecycleConfig } = await import('../hierarchy/pr-lifecycle-config.js');
@@ -541,18 +542,32 @@ export async function runDispatchCli(
       let forks: { number: number; headSha?: string; isDraft?: boolean }[] = [];
       const landForks = async (): Promise<void> => {
         const prs = only === undefined ? forks : forks.filter((f) => f.number === only);
-        if (prs.length === 0) return;
-        const done = await landForkPrs({
-          boardDir,
-          prs,
-          land: deps.landFork ?? createForkLander({ repoRoot: cwd }),
-          notifyPlanner,
-        });
+        const done =
+          prs.length === 0
+            ? []
+            : await landForkPrs({
+                boardDir,
+                prs,
+                land: deps.landFork ?? createForkLander({ repoRoot: cwd }),
+                notifyPlanner,
+              });
         for (const f of done) {
           process.stderr.write(
             `[reconcile] fork PR #${f.pr} ${f.merged ? 'merged' : 'not merged'}: ${f.reason}\n`,
           );
         }
+        // AISDLC-1759: an approval, a conflict and a merge start no workflow.
+        watchForkPrs({
+          boardDir,
+          cwd,
+          run: systemRun(),
+          forks: prs,
+          merged: new Set(done.filter((f) => f.merged).map((f) => f.pr)),
+          complete: only === undefined && !flags['facts'],
+          now: clockNow(),
+          notifyPlanner,
+          log: (line) => process.stderr.write(`[reconcile] ${line}\n`),
+        });
       };
       const pass = (): ReconcilePr[] | undefined => {
         forks = [];

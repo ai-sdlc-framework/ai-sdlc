@@ -112,6 +112,8 @@ export const UntrustedPrReportSchema = z
         upstreamSuitePassed: z.boolean(),
         newTestsPassed: z.boolean(),
         newCodeCoveragePct: z.number().min(0).max(100),
+        /** The sandbox produced no test result; both flags are false (AISDLC-1759). */
+        sandboxError: z.boolean().optional(),
       })
       .strict(),
     /** Stage 3 hardened 3-reviewer matrix verdicts. */
