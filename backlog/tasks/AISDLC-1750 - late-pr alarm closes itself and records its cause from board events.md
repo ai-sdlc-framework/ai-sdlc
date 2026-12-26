@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1750
 title: 'feat(pipeline-cli): a late-pr alarm records its cause from board events and closes when the PR merges'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
