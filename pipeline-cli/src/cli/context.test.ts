@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,10 +39,12 @@ describe('cli-context ingest-sections', () => {
       '--observed',
       '2026-10-23',
     ]).parseAsync();
-    expect(existsSync(join(dir, '.ai-sdlc/knowledge/process/why-it-exists.md'))).toBe(true);
+    expect(
+      existsSync(join(dir, '.ai-sdlc/knowledge/process/section-notes-md-why-it-exists.md')),
+    ).toBe(true);
     await buildContextCli(['validate', '--project-dir', dir]).parseAsync();
     expect(process.exitCode ?? 0).toBe(0);
-    // a second run re-ingests the existing entry instead of creating it again
+    // a second run finds the existing entry and leaves it as it is
     const out: string[] = [];
     vi.spyOn(process.stdout, 'write').mockImplementation((c) => !!out.push(String(c)));
     try {
@@ -43,7 +52,7 @@ describe('cli-context ingest-sections', () => {
     } finally {
       vi.restoreAllMocks();
     }
-    expect(out).toEqual(['0 created, 1 updated\n']);
+    expect(out).toEqual(['0 created, 0 updated, 1 unchanged\n']);
   });
 });
 
@@ -55,8 +64,12 @@ describe('cli-context ingest-sections directory (AISDLC-1496)', () => {
     writeFileSync(join(dir, 'docs/sub/a.md'), '# T\n\n## Alpha topic\n\nA body.\n');
     writeFileSync(join(dir, 'docs/skip.txt'), 'x');
     await buildContextCli(['ingest-sections', 'docs/', '--project-dir', dir]).parseAsync();
-    expect(existsSync(join(dir, '.ai-sdlc/knowledge/process/beta-topic.md'))).toBe(true);
-    expect(existsSync(join(dir, '.ai-sdlc/knowledge/process/alpha-topic.md'))).toBe(true);
+    expect(
+      existsSync(join(dir, '.ai-sdlc/knowledge/process/section-docs-b-md-beta-topic.md')),
+    ).toBe(true);
+    expect(
+      existsSync(join(dir, '.ai-sdlc/knowledge/process/section-docs-sub-a-md-alpha-topic.md')),
+    ).toBe(true);
     const out: string[] = [];
     vi.spyOn(process.stdout, 'write').mockImplementation((c) => !!out.push(String(c)));
     try {
@@ -64,7 +77,57 @@ describe('cli-context ingest-sections directory (AISDLC-1496)', () => {
     } finally {
       vi.restoreAllMocks();
     }
-    expect(out).toEqual(['0 created, 2 updated\n']);
+    expect(out).toEqual(['0 created, 0 updated, 2 unchanged\n']);
+  });
+});
+
+describe('cli-context ingest-sections repeated headings (AISDLC-1772)', () => {
+  const ingest = async (target: string): Promise<string> => {
+    const out: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((c) => !!out.push(String(c)));
+    try {
+      await buildContextCli(['ingest-sections', target, '--project-dir', dir]).parseAsync();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    return out.join('');
+  };
+  const entry = (name: string): string =>
+    readFileSync(join(dir, '.ai-sdlc/knowledge/process', `${name}.md`), 'utf-8');
+
+  it('keeps both sections of one document', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'cli-context-'));
+    writeFileSync(join(dir, 'N.md'), '## Context\n\nFirst.\n\n## Context\n\nSecond.\n');
+    expect(await ingest('N.md')).toBe('2 created, 0 updated, 0 unchanged\n');
+    expect(entry('section-n-md-context')).toContain('First.');
+    expect(entry('section-n-md-context-2')).toContain('Second.');
+    expect(await ingest('N.md')).toBe('0 created, 0 updated, 2 unchanged\n');
+  });
+
+  it('stores equal headings of two documents and exits 0', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'cli-context-'));
+    mkdirSync(join(dir, 'docs'));
+    writeFileSync(join(dir, 'docs/a.md'), '## Context\n\nFrom a.\n');
+    writeFileSync(join(dir, 'docs/b.md'), '## Context\n\nFrom b.\n');
+    expect(await ingest('docs')).toBe('2 created, 0 updated, 0 unchanged\n');
+    expect(process.exitCode ?? 0).toBe(0);
+    expect(entry('section-docs-a-md-context')).toContain('From a.');
+    expect(entry('section-docs-b-md-context')).toContain('From b.');
+  });
+
+  it('re-ingests an entry stored under the old path where it is', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'cli-context-'));
+    writeFileSync(join(dir, 'N.md'), '## Context\n\nFirst.\n');
+    await ingest('N.md');
+    const root = join(dir, '.ai-sdlc/knowledge/process');
+    renameSync(join(root, 'section-n-md-context.md'), join(root, 'context.md'));
+    const before = entry('context');
+    expect(await ingest('N.md')).toBe('0 created, 0 updated, 1 unchanged\n');
+    expect(entry('context')).toBe(before);
+    writeFileSync(join(dir, 'N.md'), '## Context\n\nChanged.\n');
+    expect(await ingest('N.md')).toBe('0 created, 1 updated, 0 unchanged\n');
+    expect(entry('context')).toContain('Changed.');
+    expect(existsSync(join(root, 'section-n-md-context.md'))).toBe(false);
   });
 });
 
@@ -131,10 +194,10 @@ exports.registerKnowledgeBackends = (r) =>
     vi.spyOn(process.stderr, 'write').mockImplementation((c) => !!err.push(String(c)));
     try {
       await run(['ingest-sections', 'NOTES.md']);
-      expect(out).toEqual(['0 created, 0 updated, 1 queued as a proposal\n']);
+      expect(out).toEqual(['0 created, 0 updated, 0 unchanged, 1 queued as a proposal\n']);
       expect(process.exitCode ?? 0).toBe(0);
       await run(['ingest-sections', 'REJECT.md']);
-      expect(out[1]).toBe('0 created, 0 updated, 1 rejected\n');
+      expect(out[1]).toBe('0 created, 0 updated, 0 unchanged, 1 rejected\n');
       expect(process.exitCode).toBe(1);
       process.exitCode = 0;
       await run(['capture', 'fact-1', '--value', 'v', '--source-doc', 'doc.pdf']);
@@ -150,7 +213,9 @@ exports.registerKnowledgeBackends = (r) =>
     }
     const calls = (globalThis as { __recordingCalls?: string[] }).__recordingCalls;
     expect(calls?.map((c) => c.replace(/:(human|agent)$/, ':<role>'))).toEqual([
+      'list',
       'create:tracked:<role>',
+      'list',
       'create:tracked:<role>',
       'create:protected:<role>',
       'list',
@@ -372,7 +437,7 @@ describe('cli-context export filters and markdown (AISDLC-1539.7)', () => {
 
   it('never exports a protected entry, whatever the filter', async () => {
     await setup();
-    const file = join(dir, '.ai-sdlc/knowledge/process/beta-topic.md');
+    const file = join(dir, '.ai-sdlc/knowledge/process/section-n-md-beta-topic.md');
     writeFileSync(file, readFileSync(file, 'utf8').replace(/^scope: .*$/m, 'scope: protected'));
     expect(readFileSync(file, 'utf8')).toContain('scope: protected');
     for (const f of [[], ['--trunk', 'process'], ['--query', 'Banana']]) {

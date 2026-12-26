@@ -27,8 +27,8 @@ describe('sectionsToEntries (AISDLC-782)', () => {
       observed: '2026-10-23',
     });
     expect(entries.map((e) => e.path)).toEqual([
-      'process/why-the-lockstep-exists.md',
-      'process/other-section.md',
+      'process/section-docs-x-md-why-the-lockstep-exists.md',
+      'process/section-docs-x-md-other-section.md',
     ]);
     const parsed = parseEntryFile(entries[0].text);
     if (!('fields' in parsed)) throw new Error('unparseable');
@@ -49,7 +49,7 @@ describe('sectionsToEntries (AISDLC-782)', () => {
       decay: 'volatile',
     });
     expect(entries).toHaveLength(1);
-    expect(entries[0].path).toBe('systems/other-section.md');
+    expect(entries[0].path).toBe('systems/section-docs-x-md-other-section.md');
     expect(entries[0].text).toContain('decay: volatile');
   });
 
@@ -57,6 +57,29 @@ describe('sectionsToEntries (AISDLC-782)', () => {
     expect(() =>
       sectionsToEntries(MD, DEFAULT_ONTOLOGY, { source: 's.md', observed: 'd', trunk: 'nope' }),
     ).toThrow(/unknown trunk/);
+  });
+
+  it('numbers repeated headings in reading order, whatever the heading filter', () => {
+    const md = '## Context\n\nOne.\n\n## Context\n\nTwo.\n\n## Context 2\n\nThree.\n';
+    const opts = { source: 'd.md', observed: '2026-10-23' };
+    const entries = sectionsToEntries(md, DEFAULT_ONTOLOGY, opts);
+    expect(entries.map((e) => [e.fields.source, e.fields.value])).toEqual([
+      ['d.md#context', 'One.'],
+      ['d.md#context-2', 'Two.'],
+      ['d.md#context-2-2', 'Three.'],
+    ]);
+    expect(new Set(entries.map((e) => e.path)).size).toBe(3);
+    const only = sectionsToEntries(md, DEFAULT_ONTOLOGY, { ...opts, headings: ['Context 2'] });
+    expect(only.map((e) => e.fields.source)).toEqual(['d.md#context-2-2']);
+  });
+
+  it('keeps the file name of a long heading within the file system limit', () => {
+    const md = (tail: string) => `## ${'long '.repeat(60)}${tail}\n\nBody.\n`;
+    const opts = { source: 'd.md', observed: '2026-10-23' };
+    const [a] = sectionsToEntries(md('a'), DEFAULT_ONTOLOGY, opts);
+    const [b] = sectionsToEntries(md('b'), DEFAULT_ONTOLOGY, opts);
+    expect(a.path.length).toBeLessThanOrEqual('process/'.length + 203);
+    expect(a.path).not.toBe(b.path);
   });
 
   it('slugifies and splits', () => {

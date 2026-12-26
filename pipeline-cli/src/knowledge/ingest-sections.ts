@@ -19,7 +19,7 @@ export interface IngestOptions {
 }
 
 export interface IngestedEntry {
-  /** Path under the tracked knowledge root: `<trunk>/<slug>.md`. */
+  /** Path under the tracked knowledge root: `<trunk>/<id>.md`, shortened when too long. */
   path: string;
   text: string;
   /** Frontmatter fields and the body after the closing `---`, as written through the store. */
@@ -32,6 +32,14 @@ export function slugify(heading: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+/** Longest id used whole as a file name; file systems stop at 255 bytes. */
+const MAX_NAME = 200;
+
+function fileName(id: string): string {
+  if (id.length <= MAX_NAME) return `${id}.md`;
+  return `${id.slice(0, MAX_NAME - 13)}-${hashValue(id).slice(0, 12)}.md`;
 }
 
 /** Split markdown into `##` sections (heading text and body). */
@@ -59,10 +67,16 @@ export function sectionsToEntries(
   const trunk = opts.trunk ?? 'process';
   const decay = opts.decay ?? 'durable';
   const entries: IngestedEntry[] = [];
+  const used = new Set<string>();
   for (const s of splitSections(markdown)) {
-    if (opts.headings && !opts.headings.includes(s.heading)) continue;
     if (!s.body) continue;
-    const slug = slugify(s.heading);
+    // Repeated headings are numbered in reading order, before the heading filter, so a
+    // section keeps its name whatever is selected.
+    const base = slugify(s.heading);
+    let slug = base;
+    for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+    used.add(slug);
+    if (opts.headings && !opts.headings.includes(s.heading)) continue;
     const value = s.body
       .split(/\n\s*\n/)[0]
       .replace(/\s+/g, ' ')
@@ -87,7 +101,7 @@ export function sectionsToEntries(
     const text = `---\n${dump(fields)}---\n${body}`;
     // Round-trip guard: what we write must parse back as an entry.
     if (!('fields' in parseEntryFile(text))) throw new Error(`section '${s.heading}': unparseable`);
-    entries.push({ path: `${trunk}/${slug}.md`, text, fields, body });
+    entries.push({ path: `${trunk}/${fileName(fields.id)}`, text, fields, body });
   }
   return entries;
 }

@@ -1068,11 +1068,17 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           }),
         );
         const { principal } = resolveActor(projectDir);
-        const counts = emptyIngestCounts();
+        const counts = { ...emptyIngestCounts(), unchanged: 0 };
         const report = (line: string): boolean => process.stderr.write(`${line}\n`);
+        // Found by id, so an entry stored under an earlier path is re-ingested where it is.
+        const stored = new Map(store.list('tracked').map((s) => [s.fields.id, s]));
         for (const e of entries) {
-          const exists =
-            store.get(String(e.fields.id), { scope: 'tracked', path: e.path }) !== null;
+          const prior = stored.get(e.fields.id);
+          if (prior?.fields.contentHash === e.fields.contentHash && prior?.body === e.body) {
+            counts.unchanged++;
+            continue;
+          }
+          const exists = prior !== undefined;
           const r = await ingestEntry(
             store,
             { fields: e.fields, body: e.body },
@@ -1080,7 +1086,7 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           );
           countIngestWrite(counts, r, report);
         }
-        reportIngest(counts, ['created', 'updated']);
+        reportIngest(counts, ['created', 'updated', 'unchanged']);
       },
     )
     .command(
