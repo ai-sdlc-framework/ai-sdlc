@@ -22,7 +22,7 @@
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
         "line": 29,
-        "quote": "- [ ] Product owner \u2014 Alexander Kline"
+        "quote": "- [ ] Product owner — Alexander Kline"
       },
       "id": "f2",
       "status": "checked"
@@ -32,7 +32,7 @@
       "claim": "OQ 6 asks about cli-deps snapshot path versus a PluginContext extension.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 191,
+        "line": 200,
         "quote": "6. **Frontier discovery via cli-deps vs PluginContext extension**: when a subprocess-plugin reviewer needs access to the framework's dependency graph (e.g., to enforce shard/lane label constraints against known task topology), should it receive this via a cli-deps snapshot path injected by the harness, or via an explicit `PluginContext` extension (e.g., `context.frontier`)?"
       },
       "id": "f3",

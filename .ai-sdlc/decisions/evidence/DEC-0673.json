@@ -32,7 +32,7 @@
       "claim": "OQ 9 asks about a typed ReviewerPlugin interface with classifierKey, fanOutWeight and verdictShape.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 194,
+        "line": 203,
         "quote": "9. **Optional `ReviewerPlugin extends OrchestratorPlugin` typed interface**: should the framework ship a typed `ReviewerPlugin` interface that extends `OrchestratorPlugin` with reviewer-specific metadata (e.g., `classifierKey`, `fanOutWeight`, `verdictShape`)? Or is the untyped `OrchestratorPlugin` + runtime duck-typing sufficient for v1?"
       },
       "id": "f3",
@@ -131,7 +131,7 @@
       "claim": "Section 10.6 marks classifierKey on plugins as deferred.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 351,
+        "line": 362,
         "quote": "| Classifier integration | Via `classifierKey` field | Optional `classifierKey` on plugin (deferred) |"
       },
       "id": "f12",
@@ -142,7 +142,7 @@
       "claim": "Section 10.5 gives a shim that throws on failure.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 312,
+        "line": 323,
         "quote": "throw new Error(`[label-policy-reviewer] plugin-internal error: ${detail}`);"
       },
       "id": "f13",
@@ -164,7 +164,7 @@
       "claim": "Section 10.1 tells adopters to register the shim in a plugins.yaml file.",
       "source": {
         "file": "spec/rfcs/RFC-0038-adopter-defined-reviewer-extension-point.md",
-        "line": 218,
+        "line": 229,
         "quote": "Expressing Class B concerns as LLM agents is wasteful and non-reproducible. Expressing them as GitHub Actions CI lints fires too late (post-dispatch). The subprocess-plugin path fills this gap: adopters author their policy in Python/Go/Rust/shell, wrap it in a thin TypeScript shim that implements `OrchestratorPlugin`, and register the shim in `.ai-sdlc/plugins.yaml`. The framework calls `beforeRun`; the shim calls `spawnSync` on the policy binary; the exit code determines gate outcome."
       },
       "id": "f15",
