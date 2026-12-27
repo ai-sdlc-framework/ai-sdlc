@@ -5,7 +5,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { claimNext, ensureBoardDirs, listBoard, peekQueueOrder, writeManifest } from './board.js';
-import { filingOverlapWarnings, openTaskFacts, parseTaskFileFacts } from './file-overlap.js';
+import {
+  filingOverlapWarnings,
+  inflightFileSet,
+  openTaskFacts,
+  parseTaskFileFacts,
+} from './file-overlap.js';
 import type { DispatchManifest } from './types.js';
 import { overlapWarnings } from '../cli/file.js';
 
@@ -134,6 +139,84 @@ describe('file-overlap hold (AISDLC-1596)', () => {
         .filter((e) => e.state === 'queue')
         .map((e) => e.eligible),
     ).toEqual([true, true]);
+  });
+});
+
+describe('inflight worktree diff base (AISDLC-1809)', () => {
+  const wt = () => path.join(root, '.worktrees/aisdlc-1');
+  const g = (...a: string[]) =>
+    execFileSync('git', ['-C', wt(), ...a], { stdio: 'pipe', encoding: 'utf8' }).trim();
+
+  function commit(file: string): string {
+    writeFileSync(path.join(wt(), file), file);
+    g('add', file);
+    g('commit', '-q', '-m', file);
+    return g('rev-parse', 'HEAD');
+  }
+
+  /** A repository on `trunk` whose stored `baseSha` predates a file landed on it. */
+  function repo(trunk = 'main'): string {
+    mkdirSync(wt(), { recursive: true });
+    g('init', '-q');
+    g('symbolic-ref', 'HEAD', `refs/heads/${trunk}`);
+    g('config', 'user.email', 'a@b.c');
+    g('config', 'user.name', 'n');
+    g('config', 'commit.gpgsign', 'false');
+    const baseSha = commit('seed.txt');
+    commit('landed.ts');
+    addTask('AISDLC-1', ['front/matter.ts']);
+    return baseSha;
+  }
+
+  const files = (baseSha: string) =>
+    inflightFileSet(boardDir, root, {
+      taskId: 'AISDLC-1',
+      worktree: '.worktrees/aisdlc-1',
+      baseSha,
+    }).sort();
+
+  function work(): void {
+    g('checkout', '-q', '-b', 'task');
+    commit('committed.ts');
+    writeFileSync(path.join(wt(), 'seed.txt'), 'edited');
+  }
+
+  it('yields the frontmatter files at the tip of the default branch with no changes', () => {
+    const baseSha = repo();
+    g('checkout', '-q', '-b', 'task');
+    expect(files(baseSha)).toEqual(['front/matter.ts']);
+  });
+
+  it('yields only the committed and uncommitted files of the branch', () => {
+    const baseSha = repo();
+    work();
+    expect(files(baseSha)).toEqual(['committed.ts', 'seed.txt']);
+  });
+
+  it('yields only those files after the default branch moves ahead', () => {
+    const baseSha = repo();
+    work();
+    g('stash', 'push', '-q');
+    g('checkout', '-q', 'main');
+    commit('later.ts');
+    g('checkout', '-q', 'task');
+    g('stash', 'apply', '-q');
+    expect(files(baseSha)).toEqual(['committed.ts', 'seed.txt']);
+  });
+
+  it('prefers the remote default branch named by origin/HEAD over a stale local one', () => {
+    const baseSha = repo();
+    g('update-ref', 'refs/remotes/origin/develop', 'HEAD');
+    g('symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop');
+    g('checkout', '-q', '-b', 'task');
+    g('branch', '-f', 'main', baseSha);
+    commit('committed.ts');
+    expect(files(baseSha)).toEqual(['committed.ts']);
+  });
+
+  it('diffs against baseSha when there is no merge base', () => {
+    const baseSha = repo('trunk');
+    expect(files(baseSha)).toEqual(['landed.ts']);
   });
 });
 
