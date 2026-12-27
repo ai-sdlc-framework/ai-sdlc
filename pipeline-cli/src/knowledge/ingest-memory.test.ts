@@ -127,7 +127,7 @@ describe('ingestMemoryForProject', () => {
 describe('two notes with one id (AISDLC-1797)', () => {
   const ingest = () => ingestMemoryForProject(dir, mem, '2026-12-27');
   let err: ReturnType<typeof vi.spyOn>;
-  const reported = (): string => err.mock.calls.map((c) => String(c[0])).join('');
+  const reported = (): string => err.mock.calls.map((c: unknown[]) => String(c[0])).join('');
   beforeEach(() => {
     err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
   });
