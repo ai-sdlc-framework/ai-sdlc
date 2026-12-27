@@ -1622,6 +1622,8 @@ describe('clear, tick and route-decision', () => {
       .map((l) => JSON.parse(l));
     const tickLine = lines.find((l) => l.event === 'tick');
     expect(tickLine).toMatchObject({ exitCode: 0 });
+    // AISDLC-1779: the fixture machine has no CPU reading, so the load headroom is the limit.
+    expect(tickLine).toMatchObject({ cap: 0, limitedBy: 'load headroom' });
     expect(Object.keys(tickLine.steps)).toEqual(
       expect.arrayContaining(['parentUpkeep', 'listPrs', 'listAllPrs', 'reconcileNow']),
     );
