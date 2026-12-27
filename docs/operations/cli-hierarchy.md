@@ -1860,6 +1860,9 @@ Adding or removing the label by hand on GitHub has the same effect. While the la
   landed. A held PR that is still armed (labelled by hand, or re-armed) gets the action `disarm-held`,
   which turns auto-merge off; the next pass records `held`.
 
+- The mark-ready sweep leaves a held draft a draft and reports `held (label ai-sdlc/hold)`, and the
+  auto-arm workflow that `init` writes skips a held PR (AISDLC-1821).
+
 Converting the PR to draft does not hold it; use the label. `hold` pauses the whole board instead.
 
 ### `block` and `unblock`
@@ -2431,6 +2434,11 @@ moves to `backlog/completed/` in that push and the verdict's PR is the fixed PR.
 then `backlog/completed/` and accepts `<id> - <title>.md` and `<id>-<slug>.md`, any case. A task that
 resolves to `backlog/completed/` enqueues only with `fixesPr` (so a bot PR on a finished task is
 repairable); without it the enqueue fails with `task <id> is completed; fix-on-PR entries need fixesPr`.
+
+**One task file (AISDLC-1821).** A target branch older than the commit that added the task file to
+main lands with the file in both `backlog/tasks` and `backlog/completed`. The reconcile pass finds
+this once PR `fixesPr` has landed, and files a pull request from `ai-sdlc/close-<id>-leftover` that
+removes the `backlog/tasks` copy. Nothing is removed unless the completed copy names the same id.
 
 In the `next-step` engine (`/ai-sdlc execute`, AISDLC-1717) a `fixesPr` task starts from the current
 head of the target branch, always asks `gh pr view` about it, and pushes to it. It never runs

@@ -655,7 +655,7 @@ jobs:
         if: steps.discover.outputs.pr == ''
         run: echo "[auto-enable] no open PR for this event — nothing to arm."
 
-      - name: Skip drafts, fork PRs, release-please PRs, and non-merge-author PRs
+      - name: Skip drafts, held PRs, fork PRs, release-please PRs, and non-merge-author PRs
         id: guard
         if: steps.discover.outputs.pr != ''
         env:
@@ -665,14 +665,18 @@ jobs:
           REPO: \${{ github.repository }}
         run: |
           set -euo pipefail
-          PR_INFO=$(gh pr view "$PR" --json isDraft,headRepositoryOwner,headRepository,headRefName,baseRefName,author \\
-            -q '{isDraft: .isDraft, headRefName: .headRefName, baseRefName: (.baseRefName // ""), author: (.author.login // ""), headFull: (((.headRepositoryOwner.login // "") + "/" + (.headRepository.name // "")) // "")}')
+          PR_INFO=$(gh pr view "$PR" --json isDraft,labels,headRepositoryOwner,headRepository,headRefName,baseRefName,author \\
+            -q '{isDraft: .isDraft, held: ([(.labels // [])[].name] | index("ai-sdlc/hold") != null), headRefName: .headRefName, baseRefName: (.baseRefName // ""), author: (.author.login // ""), headFull: (((.headRepositoryOwner.login // "") + "/" + (.headRepository.name // "")) // "")}')
           IS_DRAFT=$(echo "$PR_INFO" | jq -r '.isDraft')
+          IS_HELD=$(echo "$PR_INFO" | jq -r '.held')
           HEAD_FULL=$(echo "$PR_INFO" | jq -r '.headFull')
           HEAD_REF=$(echo "$PR_INFO" | jq -r '.headRefName')
           BASE_REF=$(echo "$PR_INFO" | jq -r '.baseRefName')
           AUTHOR=$(echo "$PR_INFO" | jq -r '.author')
-          if [ "$IS_DRAFT" = "true" ]; then
+          if [ "$IS_HELD" = "true" ]; then
+            echo "[auto-enable] PR #$PR is held (label ai-sdlc/hold) — skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif [ "$IS_DRAFT" = "true" ]; then
             echo "[auto-enable] PR #$PR is draft — skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           elif [ "$HEAD_FULL" = "/" ] || [ -z "$HEAD_FULL" ]; then

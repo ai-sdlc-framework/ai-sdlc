@@ -418,6 +418,8 @@ export async function runDispatchCli(
       } = await import('../hierarchy/reconcile.js');
       const { autoEnqueueFiled, readTaskOnMain } = await import('../hierarchy/filing-enqueue.js');
       const { backfillFixesPr } = await import('../hierarchy/backfill-fixes-pr.js');
+      const { landedFixTaskIds } = await import('../hierarchy/leftover-task.js');
+      const { removeLeftoverTasks } = await import('./file.js');
       const { readBlockedPaths } = await import('../hierarchy/auto-brief.js');
       const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
       const { createForkLander, landForkPrs } = await import('../hierarchy/land-forks.js');
@@ -533,6 +535,16 @@ export async function runDispatchCli(
                 }),
             }),
         });
+        // AISDLC-1821: a landed `fixesPr` task leaves one task file.
+        try {
+          for (const line of removeLeftoverTasks(cwd, landedFixTaskIds(boardDir))) {
+            process.stderr.write(`[reconcile] ${line}\n`);
+          }
+        } catch (err) {
+          process.stderr.write(
+            `[reconcile] second task file not removed: ${(err as Error).message}\n`,
+          );
+        }
         for (const st of report.stalls) {
           try {
             desktopNotice(
