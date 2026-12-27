@@ -64,12 +64,16 @@ Restate the decision in two sentences in your own words and name the trade-off a
 
 Every fact, assumption and dependency path the decision rests on is checked at its source **before** the question is asked or answered (DEC-0442). The author does not check its own claims: a separate research subagent does, and a checker re-verifies what it can, so a check cannot simply be claimed.
 
+**Look facts up with the command; do not type them.** For every PR, task, decision record, file line, board state and workflow run the draft cites, run `node pipeline-cli/bin/cli-decisions.mjs evidence facts --out .ai-sdlc/artifacts/_evidence/<ref>/facts <item>...` before you write the Evidence step. The item kinds are `pr:<number>`, `task:<id>`, `dec:<id>`, `file:<path>#<text in one line>`, `board:<task id>` and `run:<workflow run id>`. Paste `facts/facts.md` into the Evidence step; `facts/ledger.json` holds the checked entries for those sentences. By hand you write only the problem, the options, the argument and the assumptions. An item whose source cannot be read fails the command and nothing is written: fix the item, never write the fact from memory.
+
 1. **Draft the full question**: problem, options, recommendation, counter-argument and trace (steps 1-5), as the exact text the operator will see: it becomes the AskUserQuestion `question` text word for word, because the question gate hashes that text. Write it to `.ai-sdlc/artifacts/_evidence/<ref>/draft.md` (`<ref>` is `DEC-NNNN`, `rfc-RFC-NNNN-OQ-N` or a slug).
 2. **Send the research subagent**: one `Agent` call with `subagent_type: general-purpose` (it writes the ledger file, which the read-only `Explore` agent cannot) and `model: sonnet`, never the author. Run it in the background while you work on step 6 and the AskUserQuestion labels. It gets the exact draft text, not a summary, and this prompt:
 
    > You are checking a decision draft before it is asked. The exact draft is between the markers below. Pull out EVERY factual claim and EVERY dependency path in it: records (DEC, RFC, task ids), data sources, emitters, schemas, config fields, hooks, CLIs, and standards with their status and version. Check each one at its source: grep and read the file (quote the line), run the command, or fetch the primary URL (quote it). Do not answer from memory. Write the ledger to `.ai-sdlc/artifacts/_evidence/<ref>/ledger.json` in the shape below, with `draftSha256` from `cli-decisions evidence hash <draft>`. Every entry has `status: "checked"`. A claim no source can confirm (a forecast, an operator preference) is an `assumption` that rests on checked facts and names what would falsify it. A claim you could not check that is not an assumption does not go in the ledger: list it under GAPS in your reply. Return the ledger path and the GAPS list.
    >
    > `----- DRAFT -----` (the exact draft text) `----- END DRAFT -----`
+
+   When you ran `evidence facts`, add to the prompt: "Copy the entries of `.ai-sdlc/artifacts/_evidence/<ref>/facts/ledger.json` into your ledger as they are. Add entries for every claim they do not cover, record the assumptions, and check the reasoning." The research agent still gets the whole draft.
 
 3. **The ledger** (`spec/schemas/decision-evidence-ledger.v1.schema.json`):
 

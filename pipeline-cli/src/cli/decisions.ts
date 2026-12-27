@@ -12,6 +12,7 @@
  *   kpi-mitigate <id>    — record a mitigation action on a KPI episode (AISDLC-1534)
  *   kpi-request <id>     — ask the planner to split, re-prioritise or pause (AISDLC-1534)
  *   evidence check|hash  — validate a decision evidence ledger / hash its draft (AISDLC-1451)
+ *   evidence facts       — generate facts and their ledger entries from their sources (AISDLC-1752)
  *
  * Storage: `.ai-sdlc/_decisions/events/` (one file per event; legacy events.jsonl still read).
  *
@@ -49,7 +50,7 @@ import {
   rerunFailedCheck,
 } from '../kpi/mitigations.js';
 import { resolveCatalogRoot, resolveWriteRoot } from '../decisions/catalog-root.js';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join as joinPath, relative } from 'node:path';
 import { createInterface, type Interface as ReadlineInterface } from 'node:readline';
 import yargs, { type Argv } from 'yargs';
@@ -4051,7 +4052,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
     )
     .command(
       'evidence',
-      'AISDLC-1451 (DEC-0442) — the evidence ledger a research subagent writes before a decision question is asked: check it, hash the draft it covers, or attach it to an open decision.',
+      'AISDLC-1451 (DEC-0442) — the evidence ledger a research subagent writes before a decision question is asked: check it, generate facts from their sources, hash the draft it covers, or attach it to an open decision.',
       (sub) =>
         sub
           .command(
@@ -4101,6 +4102,47 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
                 );
                 process.exit(1);
               }
+            },
+          )
+          .command(
+            'facts <items..>',
+            'AISDLC-1752 — read each item at its source and write facts.md (one sentence each, to paste into the draft) and ledger.json (their checked entries). Items: pr:<n>, task:<id>, dec:<id>, file:<path>#<text>, board:<id>, run:<id>. Any unreadable item fails the command and nothing is written.',
+            (y) =>
+              y
+                .positional('items', {
+                  type: 'string',
+                  array: true,
+                  demandOption: true,
+                  describe: 'pr:<n> task:<id> dec:<id> file:<path>#<text> board:<id> run:<id>',
+                })
+                .option('out', {
+                  type: 'string',
+                  demandOption: true,
+                  describe: 'Directory for facts.md and ledger.json.',
+                }),
+            async (argv) => {
+              const { collectFacts, formatFactsBlock } =
+                await import('../decisions/evidence-facts.js');
+              const { now } = await import('../clock.js');
+              const { entries, failures } = collectFacts((argv.items as string[]).map(String), {
+                repoRoot: String(argv['work-dir']),
+                runner: cliDeps.runner ?? createSystemRunner(),
+                now,
+              });
+              if (failures.length > 0) {
+                return fail(
+                  `evidence facts: nothing written\n${failures.map((f) => `  ${f.item}: ${f.reason}`).join('\n')}`,
+                );
+              }
+              const dir = String(argv.out);
+              const block = formatFactsBlock(entries);
+              mkdirSync(dir, { recursive: true });
+              writeFileSync(joinPath(dir, 'facts.md'), block);
+              writeFileSync(
+                joinPath(dir, 'ledger.json'),
+                `${JSON.stringify({ schemaVersion: 1, entries }, null, 2)}\n`,
+              );
+              emitText(block);
             },
           )
           .command(
@@ -4328,7 +4370,7 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
               }
             },
           )
-          .demandCommand(1, 'An evidence subcommand is required (check | hash | attach).')
+          .demandCommand(1, 'An evidence subcommand is required (check | facts | hash | attach).')
           .strict(),
     )
     .command(
