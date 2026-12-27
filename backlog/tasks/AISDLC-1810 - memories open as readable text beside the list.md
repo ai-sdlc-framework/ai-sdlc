@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1810
 title: 'feat(desktop-app): memories open as readable text beside the list'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
