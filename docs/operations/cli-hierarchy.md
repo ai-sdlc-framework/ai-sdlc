@@ -948,7 +948,7 @@ write; no other entry, window or inflight manifest is touched. Restarting
 re-registers the reconcile scheduler and, when there is a webhook secret, the webhook
 receiver. A window that is already gone (a crash) is simply started.
 
-Sessions start in the project root of the board (AISDLC-1552): when `--board-dir` names a board under a project and the command runs outside that project (a launchd job runs in `/`), the project root is the working directory the session is launched in. A command run inside the project (a subdirectory or a linked worktree) keeps its own directory. The watchdog's host restart does the same, and its plist carries `WorkingDirectory` with the project root; `cli-hierarchy up` rewrites an installed job that lacks it.
+Sessions start in the project root of the board (AISDLC-1552): when `--board-dir` names a board under a project and the command runs outside that project (a launchd job runs in `/`), the project root is the working directory the session is launched in. `up`, `spawn` and `restart` run inside the project, from a subdirectory or a linked worktree, start the session in the main checkout root (AISDLC-1805). The watchdog's host restart does the same, and its plist carries `WorkingDirectory` with the project root; `cli-hierarchy up` rewrites an installed job that lacks it.
 
 Before the new session starts, `restart` (and `restart --all`) records the directory of the CLI it runs from in
 `<board-dir>/handoff/cli-bin.json`, as `up` does, so after a plugin upgrade the new session's hooks module calls the
