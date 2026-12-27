@@ -29,6 +29,16 @@ describe('deriveForkState', () => {
     [{ ...open, gate: gate('pending', 'Waiting') }, null, 'review-running'],
     [{ ...open, gate: gate('pending', 'Not started: limit x') }, null, 'limit-reached'],
     [{ ...open, gate: gate('success'), approval: 'approved' }, null, 'approved'],
+    [
+      { ...open, gate: gate('success'), approval: 'approved', rollup: 'failure', others: 'failed' },
+      null,
+      'checks-failed',
+    ],
+    [
+      { ...open, gate: gate('success'), approval: 'approved', rollup: 'failure', others: 'passed' },
+      null,
+      'approved',
+    ],
     [{ ...open, gate: gate('success'), rollup: 'success' }, null, 'waiting-approval'],
     [{ ...open, rollup: 'failure' }, null, 'checks-failed'],
     [{ ...open, gate: gate('success'), rollup: 'failure' }, null, 'waiting-approval'],
@@ -128,6 +138,17 @@ describe('watchForkPrs', () => {
     expect(comments).toHaveLength(1);
     watch('2026-01-01T03:00:00Z', { forks: [] });
     expect(writes).toBe(3);
+  });
+
+  it('does not count an approved PR with a failed check as waiting on maintainers', () => {
+    reviews = [{ login: 'maint', state: 'APPROVED', commitId: HEAD, submittedAt: '1', id: 1 }];
+    view['statusCheckRollup'] = [
+      { name: 'Build & Test', status: 'COMPLETED', conclusion: 'FAILURE' },
+    ];
+    watch('2026-01-01T00:00:00Z');
+    says('checks-failed');
+    watch('2026-01-03T00:00:00Z');
+    expect(sent).toEqual([]);
   });
 
   it('keeps waiting for approval while only the verdict check holds the rollup', () => {

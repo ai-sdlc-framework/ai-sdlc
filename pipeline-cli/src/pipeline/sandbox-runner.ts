@@ -720,13 +720,14 @@ export function buildResourceBreachEvent(
  * One line saying why a sandbox run stopped without a test result (AISDLC-1760).
  * It goes to the log, the report and the commit status (at most 140 characters
  * there), so it names the limit and the elapsed time and makes no claim about
- * the tests themselves. An `error` keeps its detail in the Stage 2 log only.
+ * the tests themselves. The contributor reads it, so it points at no log: the
+ * detail of an `error` is in the Stage 2 log only, and the caller says so there.
  */
 export function describeSandboxStop(
   result: Exclude<SandboxResult, { outcome: 'success' }>,
 ): string {
   if (result.outcome === 'error') {
-    return 'Sandbox error: the test run produced no result; no review ran. See the Stage 2 log.';
+    return 'Sandbox error: the test run produced no result; no review ran.';
   }
   const { breachType, limit, limitUnit, observedValue } = result.breach;
   const after = observedValue === undefined ? '' : ` after ${String(observedValue)}s`;

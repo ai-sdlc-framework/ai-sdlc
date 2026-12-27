@@ -134,6 +134,13 @@ lists the findings or the files a fork may not change. The findings are failed
 tests and critical or major review findings, or, without either, the findings of
 a reviewer that did not approve. A sandbox that gave no test result is not a
 finding.
+
+A sandbox stop (the time limit, another resource limit or a sandbox error) is
+still reported to the contributor. No review runs, the comment says that our
+automation could not finish and lists the reason, and the gate status is
+`failure` with the same reason. A limit stop names the limit and, when known,
+the elapsed time. The reason of a sandbox error points at no log; its detail is
+in the Stage 2 log, for maintainers.
 Text from the PR or a reviewer is inserted as inline code, so no mention or link
 in it becomes active. `pipeline-cli/src/governance/fork-status.ts` holds every
 sentence.
@@ -158,7 +165,8 @@ The gate status `ai-sdlc/untrusted-pr-gate`:
 - `pending` while the PR waits for the review to start or finish, and when the
   review was refused by a budget limit;
 - `success` after a passing review ("a maintainer's approval is next");
-- `failure` for protected files, findings, or a stage that could not finish.
+- `failure` for protected files, findings, a sandbox stop, or a stage that could
+  not finish.
 
 `ai-sdlc/pr-ready` stays red until the verdict exists (a job result cannot be
 pending); the comment says so. After a passing review it stays red until the
