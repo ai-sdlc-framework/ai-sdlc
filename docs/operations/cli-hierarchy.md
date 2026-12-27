@@ -583,9 +583,11 @@ a websocket drop (`close 1006`) leaves its hook on GitHub and every launchd rest
 `HTTP 422 Hook already exists`. When the forwarder log shows that loop, the repair pings each `cli` hook on the
 forwarder url and deletes it unless its own ping delivery (the first `ping` in `hooks/<id>/deliveries` that was not listed before the ping, polled for a bounded 3 x 2 s) was answered with 2xx, before the restart. No new delivery in that time, or an unreadable delivery list, keeps the hook (AISDLC-1713); `webhook up` and `webhook down` judge the same way, and a per-board lock keeps two repairs from running at once. Without the loop it
 sends no ping and no delete, so a live forwarder on another machine is not removed for a quiet repository. Each attempt
-records why a hook was kept or the cleanup failed, and the decision says a hook was removed only when one was. A record with feed `none` (or a `gh-forward` record with no `agent`) is repaired too when
-this board's own agent plist exists and the log shows one of those failures; a successful repair records `gh-forward`
-with the agent label. The repair never asks the operator to restart the service: the escalation point is the decision
+records why a hook was kept or the cleanup failed, and the decision says a hook was removed only when one was. A record with feed `none` is repaired too when
+this board's own agent plist exists and the log shows one of those failures; a `gh-forward` record with no `agent` (and no
+`--feed-pid`) is also repaired when its forwarder reads as dead. A successful repair records `gh-forward`
+with the agent label. When that job is already running, its plist is current and the log shows no 422 loop, a `gh-forward`
+record only gets the label: the job is not restarted (AISDLC-1802). The repair never asks the operator to restart the service: the escalation point is the decision
 opened after 3 attempts in 60 minutes did not restore deliveries, or when the repair is blocked (no recorded port, or
 an out-of-date agent file with no secret).
 A named tunnel (for example Cloudflare Tunnel) pointing at
@@ -595,7 +597,7 @@ A named tunnel (for example Cloudflare Tunnel) pointing at
 
 1. The plist runs the real `gh` by absolute path as its first program argument (no `/usr/bin/env`), and its `PATH` is the session `PATH` without the board's `bin/` directory, which holds the `gh` call-counting wrapper that launchd cannot read inside a repository under `~/Documents` (`Operation not permitted`, exit 126). When the only `gh` is that wrapper, or none is installed, `webhook up --feed gh-forward` exits non-zero naming the missing `gh`.
 2. "Alive" means launchd has the job running (`state = running` in `launchctl print`), not merely loaded. A job in `state = spawn scheduled` is not alive: the forwarder signal is `dead`, the health class is `degraded`, and a health episode stays open (no `operator-answered` event is written).
-3. After the bootstrap `webhook up` checks the job is running. If not, it exits non-zero, prints the tail of `webhook-forward.log` and the last exit code, and does not print `forwarder agent <label> loaded`. `webhook status` prints `persisted: no (<label> loaded but not running: state = ..., last exit code = ...)`, never `persisted: launchd`, for such a job.
+3. After the bootstrap `webhook up` checks the job is running. If not, it exits non-zero, prints the tail of `webhook-forward.log` and the last exit code, and does not print `forwarder agent <label> loaded`. `webhook status` prints `persisted: no (<label> loaded but not running: state = ..., last exit code = ...)`, never `persisted: launchd`, for such a job. The label of a bootstrapped job is still recorded, so health reads `healthy` once launchd starts it and events arrive, with no second command (AISDLC-1802).
 4. The receiver records deliveries refused for a bad signature in `<board-dir>/webhook-refused.json`. While one is newer than the newest accepted event the health class is `degraded` and the reason names the secret mismatch; an accepted event clears it.
 
 **Health (AISDLC-1157).** A live receiver pid does not prove events arrive: the forwarder is a separate

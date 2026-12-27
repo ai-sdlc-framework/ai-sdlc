@@ -523,7 +523,7 @@ describe('supervised gh forwarder (AISDLC-1207)', () => {
     expect(line).not.toContain('persisted: launchd');
   });
 
-  it('a forwarder that is not running is logged with the log tail and recorded without an agent (AC-6)', async () => {
+  it('a forwarder that is not running is logged with the log tail and recorded with its label (AC-6)', async () => {
     const deps = crashing();
     writeFileSync(path.join(dir, 'webhook-forward.log'), 'sh: gh: Operation not permitted\n');
     await serveFwd(deps);
@@ -537,6 +537,50 @@ describe('supervised gh forwarder (AISDLC-1207)', () => {
     expect(msg).toContain('last exit code = 126');
     expect(msg).toContain('Operation not permitted');
     expect(lines.join('\n')).not.toContain('loaded for');
+  });
+
+  /** A job launchd has not started yet; `start()` is launchd starting it later. */
+  const late = (): { deps: HierarchyDeps; start: () => void } => {
+    const base = mkd({ HOME: home, AI_SDLC_WEBHOOK_SECRET: 's3' });
+    let started = false;
+    const deps = {
+      ...base,
+      run: (f: string, a: readonly string[]) =>
+        f === 'launchctl' && a[0] === 'print' && !started ? crashLoop : base.run(f, a),
+    } as HierarchyDeps;
+    return { deps, start: () => (started = true) };
+  };
+  const recordedFeed = (): unknown =>
+    JSON.parse(readFileSync(path.join(dir, 'webhook.json'), 'utf-8')).feed;
+
+  it('webhook up fails for a late job, records its label and reads healthy once it runs (AISDLC-1802)', () => {
+    const { deps, start } = late();
+    ensureWebhookSecretFile(deps);
+    writeFileSync(path.join(dir, 'webhook.json'), JSON.stringify({ pid: 99, port: 8765 }));
+    const up = { ...deps, probeWebhookIdentity: () => ({ repo: 'o/r', boardDir: dir }) };
+    expect(() =>
+      webhookUp(up as HierarchyDeps, undefined, vi.fn(), { kind: 'gh-forward' }, 'darwin'),
+    ).toThrow(/not running/);
+    expect(recordedFeed()).toEqual({ kind: 'gh-forward', agent: forwarderLabel(deps) });
+
+    start();
+    mkdirSync(path.join(dir, 'events'), { recursive: true });
+    writeFileSync(path.join(dir, 'events', '1-pull_request-pr1.json'), '{}');
+    const h = webhookHealth(up as HierarchyDeps, {
+      probePort: () => true,
+      probeIdentity: up.probeWebhookIdentity,
+    });
+    expect(h.signals.forwarder).toBe('alive');
+    expect(h.class).toBe('healthy');
+  });
+
+  it('webhook serve records the label of a late job (AISDLC-1802)', async () => {
+    const { deps } = late();
+    const done = webhookServe(deps, '0', { kind: 'gh-forward' }, { platform: 'darwin' });
+    await vi.waitFor(() => expect(existsSync(path.join(dir, 'webhook.json'))).toBe(true));
+    expect(recordedFeed()).toEqual({ kind: 'gh-forward', agent: forwarderLabel(deps) });
+    process.emit('SIGTERM');
+    await done;
   });
 
   it('prints the command off macOS and loads nothing', async () => {
