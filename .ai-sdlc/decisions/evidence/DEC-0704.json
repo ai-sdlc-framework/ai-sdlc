@@ -1,0 +1,686 @@
+{
+  "schemaVersion": 1,
+  "ref": "settings-editor-pr",
+  "draftSha256": "a772c8b226a60c01acb1fe81df37d31442adb7eacab39595c606726cdd218825",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-27T20:14:15Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0482 (\"RFC-0066 OQ-5: the first version's write actions are a closed set (answer a decision, up, down, restart, hold, resume, two local launches); an answer keeps the CLI's evidence check, and a hook rule refuses executor calls to the write routes\") is answered: option opt-a was chosen by ai-sdlc-planner on 2026-12-12 22:52:19 UTC. Its options are opt-a, opt-b, opt-c, opt-d.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0482",
+        "output": "{\"summary\":\"RFC-0066 OQ-5: the first version's write actions are a closed set (answer a decision, up, down, restart, hold, resume, two local launches); an answer keeps the CLI's evidence check, and a hook rule refuses executor calls to the write routes\",\"lifecycle\":\"answered\",\"options\":[\"opt-a\",\"opt-b\",\"opt-c\",\"opt-d\"],\"answeredOptionId\":\"opt-a\",\"answeredBy\":\"ai-sdlc-planner\",\"answeredAt\":\"2026-12-12T22:52:19.421Z\"}",
+        "ranAt": "2026-12-27T20:06:44.716Z"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1815 (\"feat(desktop-app): transcript retention is set in the app and its disk use is watched\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1815 - transcript retention and disk use in the app settings.md'",
+        "output": "{\"title\":\"feat(desktop-app): transcript retention is set in the app and its disk use is watched\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2026-12-27T20:06:44.722Z"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1717 (\"A fixes-pr task runs on the target PR branch in the next-step engine, and its chain continues\") has status Done and sits in backlog/completed.",
+      "source": {
+        "command": "cat 'backlog/completed/AISDLC-1717 - a fixes-pr task runs on the target PR branch in the next-step engine.md'",
+        "output": "{\"title\":\"A fixes-pr task runs on the target PR branch in the next-step engine, and its chain continues\",\"status\":\"Done\",\"folder\":\"backlog/completed\"}",
+        "ranAt": "2026-12-27T20:06:44.724Z"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "pipeline-cli/src/governance/merge-if-eligible.ts line 558 reads \"export const PR_HOLD_LABEL = 'ai-sdlc/hold';\".",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 558,
+        "quote": "export const PR_HOLD_LABEL = 'ai-sdlc/hold';"
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": ".github/workflows/ai-sdlc-gate.yml line 843 reads \"name: Review verdict (code PRs)\".",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 843,
+        "quote": "name: Review verdict (code PRs)"
+      }
+    },
+    {
+      "id": "op-quote",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The operator typed the quoted choice on 2026-12-27",
+      "source": {
+        "command": "jq -r 'select(.type==\"user\" and .promptSource==\"typed\" and .message.content==\"1. settings editor yes PR\") | .message.content' ~/.claude/projects/*/a521f31d-8fd3-45e5-b458-e125d59a6ccc.jsonl",
+        "output": "1. settings editor yes PR",
+        "ranAt": "2026-12-27T20:04:42Z"
+      }
+    },
+    {
+      "id": "dec0482-out",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0482 did not decide settings edits from the app",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0482 | grep \"Not decided here\"",
+        "output": "Not decided here: PR re-entry, settings edits and task edits from the app.\nNot decided here: PR re-entry, settings edits and task edits from the app.",
+        "ranAt": "2026-12-27T20:04:42Z"
+      }
+    },
+    {
+      "id": "ui-ro",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The Settings screen shows configuration files read-only",
+      "source": {
+        "file": "desktop-app/src/views/ControlViews.tsx",
+        "line": 463,
+        "quote": "{ key: 'access', label: 'Access', value: 'read-only' },"
+      }
+    },
+    {
+      "id": "ui-list",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The shown files are a fixed list",
+      "source": {
+        "file": "control-service/src/config-files.ts",
+        "line": 8,
+        "quote": "export const CONFIG_FILE_NAMES = ["
+      }
+    },
+    {
+      "id": "vc-skip",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "verdict-check skips drafts, docs-only, records-only, dependabot and release PRs",
+      "source": {
+        "file": ".github/workflows/ai-sdlc-gate.yml",
+        "line": 840,
+        "quote": "# Docs-only, records-only, draft, dependabot and same-repo release-please PRs skip the job (alls-green treats `skipped`"
+      }
+    },
+    {
+      "id": "cls",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Every .ai-sdlc/*.yaml classifies as code",
+      "source": {
+        "command": "for f in .ai-sdlc/*.yaml; do echo \"$f $(echo $f | node scripts/is-docs-only-changeset.mjs --class)\"; done",
+        "output": ".ai-sdlc/adapter-binding-backlog.yaml code\n.ai-sdlc/adapter-binding.yaml code\n.ai-sdlc/agent-role-triage.yaml code\n.ai-sdlc/agent-role.yaml code\n.ai-sdlc/autonomy-policy.yaml code\n.ai-sdlc/capabilities.yaml code\n.ai-sdlc/config-version.yaml code\n.ai-sdlc/context-profiles.yaml code\n.ai-sdlc/decision-exemplars.yaml code\n.ai-sdlc/design-review-exemplars.yaml code\n.ai-sdlc/dor-config.yaml code\n.ai-sdlc/gates.yaml code\n.ai-sdlc/judgment-config.yaml code\n.ai-sdlc/kpi.yaml code\n.ai-sdlc/lifecycle-approvers.yaml code\n.ai-sdlc/model-routing.yaml code\n.ai-sdlc/orchestrator-failure-patterns.yaml code\n.ai-sdlc/patch-coverage.yaml code\n.ai-sdlc/pipeline-backlog.yaml code\n.ai-sdlc/pipeline.yaml code\n.ai-sdlc/pr-lifecycle.yaml code\n.ai-sdlc/quality-gate.yaml code\n.ai-sdlc/review-config.yaml code\n.ai-sdlc/review-exemplars.yaml code\n.ai-sdlc/trusted-reviewers.yaml code\n.ai-sdlc/untrusted-pr-gate.yaml code\n.ai-sdlc/untrusted-pr.openshell.yaml code",
+        "ranAt": "2026-12-27T20:04:42Z"
+      }
+    },
+    {
+      "id": "hold-gate",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The merge command refuses and disarms a held PR",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 1903,
+        "quote": "if (isHeld(snapshot)) {"
+      }
+    },
+    {
+      "id": "hold-rec",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The reconciler takes no arm, flip, merge or re-entry on a held PR",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 346,
+        "quote": "return { ...base, action: 'held', ruling: `label ${PR_HOLD_LABEL}` };"
+      }
+    },
+    {
+      "id": "hold-who",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The planner, the operator and anyone with label rights can remove the label",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1849,
+        "quote": "| `ai-sdlc/hold` label (`cli-hierarchy pr-hold`) | Landing of one PR (arm, flip, merge)              | Every checkout, the merge gate | Planner or operator via `pr-hold`; anyone with label rights on GitHub    |"
+      }
+    },
+    {
+      "id": "hold-guard",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Today pr-hold refuses roster sessions other than the planner",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 1588,
+        "quote": "`cli-hierarchy pr-hold: only the planner or the operator may hold a PR; this session is '${who.name}' (${who.role}). Message the planner instead.\\n`,"
+      }
+    },
+    {
+      "id": "val-skip",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "validateConfigFiles skips files without apiVersion and kind",
+      "source": {
+        "file": "orchestrator/src/validate-config.ts",
+        "line": 65,
+        "quote": "if (!doc || typeof doc !== 'object' || !('apiVersion' in doc) || !('kind' in doc)) {"
+      }
+    },
+    {
+      "id": "val-which",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Settings files without apiVersion",
+      "source": {
+        "command": "cd .ai-sdlc && for f in *.yaml; do grep -q \"^apiVersion\" $f || echo $f; done",
+        "output": "config-version.yaml\ncontext-profiles.yaml\ndecision-exemplars.yaml\ndesign-review-exemplars.yaml\ngates.yaml\nlifecycle-approvers.yaml\norchestrator-failure-patterns.yaml\npatch-coverage.yaml\npr-lifecycle.yaml\nreview-config.yaml\nreview-exemplars.yaml\ntrusted-reviewers.yaml\nuntrusted-pr-gate.yaml\nuntrusted-pr.openshell.yaml",
+        "ranAt": "2026-12-27T20:04:42Z"
+      }
+    },
+    {
+      "id": "preflight",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "After Step 1, next-step runs a dependency preflight against the main checkout",
+      "source": {
+        "file": "pipeline-cli/src/next-step/init.ts",
+        "line": 141,
+        "quote": "[join(ctx.cliBinDir, 'cli-deps.mjs'), 'preflight', taskId, '--work-dir', workDir],"
+      }
+    },
+    {
+      "id": "sweep-cap",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The sweep cap evicts clean open-PR worktrees",
+      "source": {
+        "file": "pipeline-cli/src/steps/00-sweep.ts",
+        "line": 848,
+        "quote": "// Cap (RFC-0062): above the ceiling, evict open-PR worktrees oldest branch head"
+      }
+    },
+    {
+      "id": "rec-dirty",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The reconciler queues a re-entry for an unheld DIRTY task PR even as a draft",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 407,
+        "quote": "return guardSameHead({ ...base, action: QUEUE_REENTRY_ACTION }, f, record, maxSameHeadActions);"
+      }
+    },
+    {
+      "id": "cfg-ver",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "config-version.yaml is the path the config manifest owns",
+      "source": {
+        "file": "pipeline-cli/src/config-manifest/manifest.ts",
+        "line": 31,
+        "quote": "export const CONFIG_VERSION_PATH = '.ai-sdlc/config-version.yaml';"
+      }
+    },
+    {
+      "id": "hook-exec",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "control-service-access is an executor default rule",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 916,
+        "quote": "id: 'control-service-access',"
+      }
+    },
+    {
+      "id": "hook-disp",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Dispatch has no default blocked tools",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 921,
+        "quote": "'operator-dispatch': Object.freeze([]),"
+      }
+    },
+    {
+      "id": "hook-plan",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The planner has no default blocked tools",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 922,
+        "quote": "planner: Object.freeze([]),"
+      }
+    },
+    {
+      "id": "t1815",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1815 changes two values only",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1815 - transcript retention and disk use in the app settings.md",
+        "line": 58,
+        "quote": "- **Write set.** DEC-0482 left settings edits out of the first version. This instruction covers these two values only. A general settings editor is a separate decision."
+      }
+    },
+    {
+      "id": "ctx",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No knowledge entries matched",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-context.mjs query \"settings editor\"",
+        "output": "{\n  \"results\": []\n}",
+        "ranAt": "2026-12-27T20:04:42Z"
+      }
+    },
+    {
+      "id": "line-readers",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Some readers parse these files line by line",
+      "source": {
+        "file": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js",
+        "line": 925,
+        "quote": "// ── YAML parsing (hand-rolled, like the rest of governance) ──────────"
+      }
+    },
+    {
+      "id": "loaders-repo",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Loaders read these files from the repository",
+      "source": {
+        "file": "pipeline-cli/src/review-plan/config.ts",
+        "line": 4,
+        "quote": "* `.ai-sdlc/review-config.yaml` is read with `git show <baseRef>:<path>`, never"
+      }
+    },
+    {
+      "id": "d-file",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/cli/file.ts exists",
+      "what": "filing",
+      "exists": {
+        "path": "pipeline-cli/src/cli/file.ts"
+      }
+    },
+    {
+      "id": "d-merge",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/governance/merge-if-eligible.ts exists",
+      "what": "hold, kinds",
+      "exists": {
+        "path": "pipeline-cli/src/governance/merge-if-eligible.ts"
+      }
+    },
+    {
+      "id": "d-hold",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/pr-hold.ts exists",
+      "what": "label",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/pr-hold.ts"
+      }
+    },
+    {
+      "id": "d-calls",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "control-contract/src/calls.ts exists",
+      "what": "calls",
+      "exists": {
+        "path": "control-contract/src/calls.ts"
+      }
+    },
+    {
+      "id": "d-cfg",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "control-service/src/config-files.ts exists",
+      "what": "shown files",
+      "exists": {
+        "path": "control-service/src/config-files.ts"
+      }
+    },
+    {
+      "id": "d-hook",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js exists",
+      "what": "hook",
+      "exists": {
+        "path": "ai-sdlc-plugin/hooks/lib/role-tool-policy.js"
+      }
+    },
+    {
+      "id": "d-schema",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "reference/src/core/validation.ts exists",
+      "what": "validation",
+      "exists": {
+        "path": "reference/src/core/validation.ts"
+      }
+    },
+    {
+      "id": "d-ver",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": ".ai-sdlc/config-version.yaml exists",
+      "what": "read-only file",
+      "exists": {
+        "path": ".ai-sdlc/config-version.yaml"
+      }
+    },
+    {
+      "id": "counts",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "76 commits in 90 days changed a YAML file directly under .ai-sdlc/; 5 changed otherwise only backlog, docs and .ai-sdlc files",
+      "source": {
+        "command": "git log origin/main --since='90 days ago' --name-only --format=@@%h, then per commit: has ^.ai-sdlc/[^/]+\\.ya?ml$; all other paths under backlog/, docs/, .ai-sdlc/",
+        "output": "76 5 0 (origin/main 1b2e6485f)",
+        "ranAt": "2026-12-27T20:10:08Z"
+      }
+    },
+    {
+      "id": "fix-brief",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "cli-file task --fixes-pr records the target PR and its head branch in the dispatch brief",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/auto-brief.ts",
+        "line": 142,
+        "quote": "...(fixes ? { fixesPr: fixes.fixesPr, prHeadRef: fixes.prHeadRef } : {}),"
+      }
+    },
+    {
+      "id": "fix-init",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A fixesPr task runs on the target PR head branch",
+      "source": {
+        "file": "pipeline-cli/src/next-step/init.ts",
+        "line": 189,
+        "quote": "ctx.logger.info(`[Step 3] fixing PR #${fixesPr} on its branch ${branch.branch}`);"
+      }
+    },
+    {
+      "id": "fix-nopr",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The round pushes to the target and creates no PR",
+      "source": {
+        "file": "pipeline-cli/src/next-step/ship.ts",
+        "line": 703,
+        "quote": "// AISDLC-1717: the push landed on the target PR; no PR is created."
+      }
+    },
+    {
+      "id": "fix-draft",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The round leaves the target draft state as it was",
+      "source": {
+        "file": "pipeline-cli/src/next-step/ship.ts",
+        "line": 710,
+        "quote": "notes.push(fixed.reason ?? `pushed to PR #${fixesPr}; its draft state is left as it was`);"
+      }
+    },
+    {
+      "id": "mark-ready",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The dispatch tick mark-ready sweep flips ai-sdlc/ draft PRs with a verdict ref and does not read the hold label",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/mark-ready.ts",
+        "line": 262,
+        "quote": "const ready = run('gh', ['pr', 'ready', String(pr.number)], { cwd });"
+      }
+    },
+    {
+      "id": "mark-ready-on",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "That sweep is granted in this repository",
+      "source": {
+        "file": ".ai-sdlc/agent-role.yaml",
+        "line": 41,
+        "quote": "- mark-ready-after-codeql"
+      }
+    },
+    {
+      "id": "adopter-arm",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The adopter auto-arm workflow arms without reading the label",
+      "source": {
+        "file": "orchestrator/src/cli/commands/init-templates.ts",
+        "line": 725,
+        "quote": "gh pr merge --auto \"$PR\""
+      }
+    },
+    {
+      "id": "d-fix",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/next-step/fixes-pr.ts exists",
+      "what": "target branch round",
+      "exists": {
+        "path": "pipeline-cli/src/next-step/fixes-pr.ts"
+      }
+    },
+    {
+      "id": "d-ship",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/next-step/ship.ts exists",
+      "what": "push",
+      "exists": {
+        "path": "pipeline-cli/src/next-step/ship.ts"
+      }
+    },
+    {
+      "id": "d-rec",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/reconcile.ts exists",
+      "what": "held",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/reconcile.ts"
+      }
+    },
+    {
+      "id": "d-init",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "orchestrator/src/cli/commands/init-templates.ts exists",
+      "what": "auto-arm",
+      "exists": {
+        "path": "orchestrator/src/cli/commands/init-templates.ts"
+      }
+    },
+    {
+      "id": "a-rate",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "People save settings from the app seldom enough that one review round per save is acceptable",
+      "restsOn": ["counts", "ui-ro"],
+      "falsifiedBy": "Settings pull requests regularly wait longer than a day or people go back to editing the files by hand"
+    },
+    {
+      "id": "sweep-branch",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The ready sweep considers only ai-sdlc/ drafts",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/mark-ready.ts",
+        "line": 69,
+        "quote": "const TASK_BRANCH_RE = /^ai-sdlc\\//;"
+      }
+    },
+    {
+      "id": "derive-branch",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The merge command derives the task id from the head branch or title",
+      "source": {
+        "file": "pipeline-cli/src/governance/merge-if-eligible.ts",
+        "line": 798,
+        "quote": "const fromBranch = shape(names.taskBranchPattern).exec(headRefName)?.[1];"
+      }
+    },
+    {
+      "id": "derive-rec",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The reconciler derives the task id from an ai-sdlc/<id> branch or the title",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 273,
+        "quote": "const fromBranch = /^ai-sdlc\\/([a-z][a-z0-9]*-\\d+(?:\\.\\d+)*)/i.exec(branch ?? '');"
+      }
+    },
+    {
+      "id": "rec-arm",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The reconciler arms a green, clean, unarmed ready task PR",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/reconcile.ts",
+        "line": 426,
+        "quote": "if (c.state === 'no-match' && f.draft !== true && isGreenCleanUnarmed(f)) action = 'arm';"
+      }
+    },
+    {
+      "id": "prune-local",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The existing stale-task pruning acts on untracked parent files only",
+      "source": {
+        "file": "pipeline-cli/src/steps/00-5-sync-parent.ts",
+        "line": 34,
+        "quote": "* files whose same-ID counterpart already exists in `origin/main:backlog/completed/`."
+      }
+    },
+    {
+      "id": "verify-manual",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "backlog-verify reports a duplicate and leaves the deletion to a person",
+      "source": {
+        "file": "pipeline-cli/src/cli/backlog-verify.ts",
+        "line": 186,
+        "quote": "'To fix: delete the backlog/tasks/ copy and ensure only backlog/completed/ has the file.',"
+      }
+    },
+    {
+      "id": "two-copies",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A branch older than the commit that adds the task file to main leaves both copies after squash, merge or rebase",
+      "source": {
+        "command": "throwaway repository: branch adds backlog/completed/x, main then adds backlog/tasks/x; squash, merge and rebase; git ls-files backlog",
+        "output": "all three: backlog/completed/x - t.md and backlog/tasks/x - t.md",
+        "ranAt": "2026-12-27T20:14:15Z"
+      }
+    },
+    {
+      "id": "d-sweep",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "pipeline-cli/src/hierarchy/mark-ready.ts exists",
+      "what": "ready sweep",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/mark-ready.ts"
+      }
+    }
+  ],
+  "draft": "Settings editor in the desktop app: how does a saved change get reviewed and merged?\n\nPick: A. A save opens a held draft pull request with the exact edit, and files a small task that targets that pull request. The existing fix-on-pull-request round then reviews it, and a person releases it.\nCosts: every saved change waits for one review round and for a person to release it, and each save also makes a second, small pull request for the task file.\nCheck this: the assumption that people will save settings from the app seldom enough that one review round per save is acceptable. It is falsified when settings pull requests regularly wait longer than a day or people go back to editing the files by hand.\nYour call: none now. The operator chose the pull request on 2026-12-27 (\"1. settings editor yes PR\"); this record settles what that choice needs to work.\n\n1. Requirement. The app needs a way to change settings that ends in a pull request. DEC-0482 left settings edits out of the first version of the app, so nothing decides this yet. Deleting the requirement means settings stay a terminal job (option D).\n\n2. Problem. A settings pull request that is ready for merge needs a review verdict, and one opened by the app has none. Decide where the verdict comes from and who may merge, trading speed against keeping the controls that settings files hold.\n\n3. Evidence. The Settings screen is read-only today and shows a fixed list of files. The job `verdict-check` skips drafts, documents-only, records-only, dependabot and release pull requests; a settings pull request is none of these once it is ready. A task filed with `cli-file task --pr --fixes-pr <n>` runs on the head branch of pull request `<n>`, goes through the normal developer and reviewer steps, pushes to that branch, and leaves the draft state of the pull request as it was. The label `ai-sdlc/hold` stops the merge command and the pull request reconciler from arming, readying or merging a pull request. The sweep that marks drafts ready after the code scan does not read the label, so a held draft can turn ready after its review, but the merge command still refuses it. The planner session, the operator and anyone with label rights on GitHub can remove it. The auto-arm workflow that `init` writes for adopters does not read that label. `validateConfigFiles` skips files without `apiVersion` and `kind`, so several settings files are not checked by it at all. On main, 76 commits in the last 90 days changed a YAML file directly under `.ai-sdlc/`; 5 of them changed nothing else except backlog, docs and other `.ai-sdlc` files.\nLooked up by command:\n- DEC-0482 (\"RFC-0066 OQ-5: the first version's write actions are a closed set (answer a decision, up, down, restart, hold, resume, two local launches); an answer keeps the CLI's evidence check, and a hook rule refuses executor calls to the write routes\") is answered: option opt-a was chosen by ai-sdlc-planner on 2026-12-12 22:52:19 UTC. Its options are opt-a, opt-b, opt-c, opt-d.\n- Task AISDLC-1815 (\"feat(desktop-app): transcript retention is set in the app and its disk use is watched\") has status To Do and sits in backlog/tasks.\n- Task AISDLC-1717 (\"A fixes-pr task runs on the target PR branch in the next-step engine, and its chain continues\") has status Done and sits in backlog/completed.\n- pipeline-cli/src/governance/merge-if-eligible.ts line 558 reads \"export const PR_HOLD_LABEL = 'ai-sdlc/hold';\".\n- .github/workflows/ai-sdlc-gate.yml line 843 reads \"name: Review verdict (code PRs)\".\n\n4. Options.\nA. Held draft plus a task that targets it. A save builds a branch from main with the edited file, opens a draft pull request with the hold label, and files a task with `--fixes-pr`. It builds a filing function, one validator, one service call and the editor screen, and needs two small fixes in dispatch. Undo is easy: remove the service call and the screen, and the files stay as they are.\nB. No verdict for settings. The merge check skips pull requests that change only settings, and a person merges them. It builds a new exception in the merge check. Undo is easy in code, but changes merged without review stay merged. This loosens a control.\nC. A review-only round. The task file travels in the settings pull request and a new kind of round runs the reviewers and no developer. It builds everything in A plus the new round, and changes the dependency check, the worktree sweep and the reconciler. Undo is hard, because dispatch would depend on the new round.\nD. No editor. The screen stays read-only. It builds nothing, and undo is easy because it can be reopened.\nWhat would reject all four: a settings store outside the repository, so that no pull request is needed. Ruled out, because the operator chose the pull request and the loaders read these files from the repository.\n\n5. Recommendation: A. The strongest case against it is that a developer step runs on a change that is already finished, which costs model budget and could alter the edit of the person; C avoids both. A survives because it reuses the round that dispatch already has and needs only two small fixes there, and because every settings pull request is held, so a person sees the final change before it can merge.\nRules that go with A. The shown and edited text is the version on main, not the local copy. Every save is validated first: by the schema where one is used, otherwise by the loader that reads the file; a file with neither stays read-only until it has a check. `config-version.yaml` stays read-only, because the migration owns it. An edit keeps the comments and the layout of the file, because some readers match lines.\nThe filing function takes the task id first and names the branch `ai-sdlc/<task-id>-settings`, because the reconciler and the merge command find the task by the branch name. After the release the reconciler arms and lands the pull request.\nThe two fixes in dispatch: the sweep that marks drafts ready reads the hold label, and a task file that is left in `backlog/tasks` after its pull request landed with a copy in `backlog/completed` is removed. The settings branch is older than the commit that adds the task file to main, so without the second fix both copies stay.\nThe generated task says that the edit is finished: the developer step checks it and changes it only when a reviewer finding requires it, and then says so in the pull request.\nEvery settings pull request gets the hold label in the same command that opens it, without exceptions. When the task cannot be filed, the pull request stays a held draft and the app says that the review has not started. `pr-hold --clear` refuses a roster session on a settings pull request, so the sanctioned command leaves the release to a person. A session that removes the label through the GitHub API is not stopped by this, and that limit is accepted. The auto-arm workflow for adopters must read the label before the editor ships to them.\nAgent sessions may not use the save call: the hook rule for the service covers executors today and must also cover the planner and dispatch for this call. A session outside the roster has no role rule; its save would still be a held draft that needs a review.\nTrace. Exists: `pipeline-cli/src/cli/file.ts` (worktree from main, commit, push, pull request, `--fixes-pr`), `pipeline-cli/src/next-step/fixes-pr.ts` (the round on the target branch), `pipeline-cli/src/next-step/ship.ts` (pushes to the target and leaves its draft state), `pipeline-cli/src/governance/merge-if-eligible.ts` (hold label), `pipeline-cli/src/hierarchy/pr-hold.ts` (sets and clears the label), `pipeline-cli/src/hierarchy/reconcile.ts` (leaves held pull requests alone), `pipeline-cli/src/hierarchy/mark-ready.ts` (the ready sweep), `control-contract/src/calls.ts` (the list of calls), `control-service/src/config-files.ts` (the shown files), `ai-sdlc-plugin/hooks/lib/role-tool-policy.js` (the hook rule), `orchestrator/src/cli/commands/init-templates.ts` (the auto-arm workflow), `reference/src/core/validation.ts` (schema validation). Defined by this record, no code yet: the shared validator, the function that files a settings change as a held draft and its task, the refusal in `pr-hold --clear`, the label check in the auto-arm workflow and in the ready sweep, the removal of the leftover task file, the `settings.propose` call and the editor screen.\nSilent failure: a file that no validator knows is saved unchecked. The save refuses such a file, and a test compares the list of settings files with the list of validators.\n\n6. Domain review. Security: the service call, the hold rules and the hook rule go through the security reviewer on their pull requests. Design: the operator approves a mockup of the screen before it is built.\n\n## Context\n\nNo knowledge entries matched (`cli-context query`, 2026-12-27). DEC-0482 limits the first version's write actions; this record adds one. AISDLC-1815 changes two values on the same screen and is not affected.\n",
+  "structure": {
+    "situation": "A person changes one number in a settings file on the app's Settings screen and saves; the save becomes a pull request, which needs a review verdict that nothing produces yet.",
+    "links": [
+      {
+        "to": "DEC-0482",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "DEC-0482 limits the first version's write actions; this record adds one."
+      }
+    ],
+    "options": [
+      {
+        "id": "a",
+        "builds": {
+          "text": "Filing function, validator, service call, screen; two small dispatch fixes",
+          "quote": "It builds a filing function, one validator, one service call and the editor screen, and needs two small fixes in dispatch."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove the call and the screen",
+          "quote": "Undo is easy: remove the service call and the screen, and the files stay as they are."
+        },
+        "effects": []
+      },
+      {
+        "id": "b",
+        "builds": {
+          "text": "A new exception in the merge check",
+          "quote": "It builds a new exception in the merge check."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Unreviewed merges stay",
+          "quote": "Undo is easy in code, but changes merged without review stay merged."
+        },
+        "effects": []
+      },
+      {
+        "id": "c",
+        "builds": {
+          "text": "Everything in A plus a review-only round and changes to three parts of dispatch",
+          "quote": "It builds everything in A plus the new round, and changes the dependency check, the worktree sweep and the reconciler."
+        },
+        "undo": {
+          "level": "hard",
+          "text": "Dispatch would depend on the new round",
+          "quote": "Undo is hard, because dispatch would depend on the new round."
+        },
+        "effects": []
+      },
+      {
+        "id": "d",
+        "builds": {
+          "text": "Nothing",
+          "quote": "It builds nothing"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Can be reopened",
+          "quote": "undo is easy because it can be reopened."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
