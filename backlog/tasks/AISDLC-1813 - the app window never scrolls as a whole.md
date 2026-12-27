@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1813
 title: 'fix(desktop-app): the app window never scrolls as a whole'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
