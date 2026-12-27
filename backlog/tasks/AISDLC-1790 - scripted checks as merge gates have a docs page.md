@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1790
 title: 'docs: scripted checks as merge gates have a docs page'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
