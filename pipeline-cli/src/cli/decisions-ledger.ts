@@ -40,8 +40,11 @@ export function attributionRefusal(by: unknown, rationale: unknown): string | nu
 
 export { decisionLedgerRel };
 
-/** Which record a ledger is checked for, for its `structure` block (AISDLC-1744). */
-export type RecordScope = Pick<LedgerCheckOptions, 'recordId' | 'recordOptions'>;
+/**
+ * Which record a ledger is checked for, for its `structure` block (AISDLC-1744), and the draft
+ * its quotes are checked against when the ledger stores none (AISDLC-1791).
+ */
+export type RecordScope = Pick<LedgerCheckOptions, 'recordId' | 'recordOptions' | 'draftText'>;
 
 /**
  * AISDLC-1744: the `structure` block in the file at `path`. Refused without a draft, because

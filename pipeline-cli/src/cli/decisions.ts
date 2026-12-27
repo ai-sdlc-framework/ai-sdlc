@@ -1469,21 +1469,33 @@ export function buildDecisionsCli(cliDeps: DecisionsCliDeps = {}): Argv {
           }
         }
         const scope: RecordScope = { recordOptions: { ids: inputs.options.map((o) => o.id) } };
+        let draftText: string | undefined;
+        if (typeof argv.draft === 'string') {
+          try {
+            draftText = readDraft('add', argv.draft);
+          } catch (e) {
+            if (!(e instanceof AnswerRefused)) throw e;
+            fail(e.message);
+          }
+        }
         if (inputs.source !== 'subagent-escalation') {
           if (typeof argv.evidence !== 'string' || argv.evidence.trim() === '') {
             fail(
               'add: refused, --evidence <ledger> is required (a passing evidence ledger from the decision-rubric research step; only --source subagent-escalation is exempt). Check one with: node pipeline-cli/bin/cli-decisions.mjs evidence check <ledger>',
             );
           }
-          ledgerText = requirePassingLedger('add', argv.evidence, String(argv['work-dir']), scope);
+          ledgerText = requirePassingLedger('add', argv.evidence, String(argv['work-dir']), {
+            ...scope,
+            draftText,
+          });
         }
-        if (typeof argv.draft === 'string') {
+        if (draftText !== undefined) {
           if (ledgerText === null) fail('add: --draft needs --evidence <ledger>');
           try {
             ledgerText = ledgerWithDraft(
               'add',
               ledgerText,
-              readDraft('add', argv.draft),
+              draftText,
               String(argv['work-dir']),
               scope,
               structure,
