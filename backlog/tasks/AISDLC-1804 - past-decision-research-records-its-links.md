@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1804
 title: 'feat(decisions): past decision research records its links for the decision map'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
