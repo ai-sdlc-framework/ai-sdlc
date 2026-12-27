@@ -19,6 +19,7 @@ import {
   rotationLogPath,
   rotationScope,
   withdrawGoneRotations,
+  escalateUnclearedRotation,
 } from './handoff-proof.js';
 import { writeRoster } from './roster.js';
 import { readRotateRequest, writeRotateRequest } from './rotate-request.js';
@@ -269,6 +270,29 @@ describe('withdrawGoneRotations (AISDLC-1770)', () => {
     const written = events(gone);
     expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
     expect(events(gone)).toBe(written);
+  });
+
+  it('withdraws once when the session is under its threshold again (AISDLC-1793)', () => {
+    const under = escalateUnprovenRotation(tmp, 'executor-alpha', 'unchanged', T0);
+    const over = escalateUnclearedRotation(tmp, 'executor-beta', T0);
+    roster(entry('executor-alpha'), entry('executor-beta'));
+    const measured = () => new Set(['executor-alpha']);
+
+    expect(withdrawGoneRotations(tmp, boardDir, T0, measured)).toEqual([under]);
+    expect(lifecycle(over)).toBe('open');
+    const written = events(under);
+    expect(withdrawGoneRotations(tmp, boardDir, T0, measured)).toEqual([]);
+    expect(events(under)).toBe(written);
+  });
+
+  it('does not measure the sessions when no rotation decision is open', () => {
+    roster(entry('executor-alpha'));
+    let reads = 0;
+    withdrawGoneRotations(tmp, boardDir, T0, () => {
+      reads++;
+      return new Set();
+    });
+    expect(reads).toBe(0);
   });
 
   it('withdraws when the task of the session has a success verdict', () => {

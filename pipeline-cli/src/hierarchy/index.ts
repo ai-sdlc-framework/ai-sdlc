@@ -128,6 +128,7 @@ export {
 export {
   appendRotationLog,
   checkHandoffProof,
+  escalateUnclearedRotation,
   newerResumeElsewhere,
   escalateUnprovenRotation,
   handoffWrittenSince,

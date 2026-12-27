@@ -1922,6 +1922,41 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     expect(escalated).toEqual(['planner']);
   });
 
+  it('gives a written handoff one more grace before it escalates (AISDLC-1793)', async () => {
+    const calls: boolean[] = [];
+    const d = () =>
+      deps({
+        sessions: () => health,
+        restartSession: async (name) => {
+          restarted.push(name);
+          return { ok: true };
+        },
+        requestRotate: async () => ({ ok: true }),
+        escalateRotation: (_name, handoffWasProven) => {
+          calls.push(handoffWasProven);
+          return handoffWasProven ? 'DEC-9003' : undefined;
+        },
+      });
+    health = [{ name: 'planner', role: 'planner', state: 'idle', overThreshold: true }];
+    const reports = [];
+    // two ticks of streak and request, then the first grace
+    for (let i = 0; i < ROTATE_GRACE_TICKS + 2; i++) reports.push(await runDispatchTick(d()));
+    expect(calls).toEqual([false]);
+    expect(reports.flatMap((r) => r.restarts ?? []).map((r) => r.status)).toEqual([
+      'requested-rotate',
+    ]);
+    expect(readLoopState(board).rotateProven).toEqual(['planner']);
+    for (let i = 0; i < ROTATE_GRACE_TICKS * 3; i++) reports.push(await runDispatchTick(d()));
+    expect(calls).toEqual([false, true]);
+    const esc = reports.flatMap((r) => r.restarts ?? []).filter((r) => r.status === 'escalated');
+    expect(esc).toHaveLength(1);
+    expect(esc[0]?.reason).toContain('escalated DEC-9003');
+    expect(restarted).toEqual([]);
+    health = [{ name: 'planner', role: 'planner', state: 'idle' }];
+    await runDispatchTick(d());
+    expect(readLoopState(board).rotateProven).toBeUndefined();
+  });
+
   it('closes rotation alarms on every tick and survives a failure (AISDLC-1770)', async () => {
     let calls = 0;
     const d = () =>

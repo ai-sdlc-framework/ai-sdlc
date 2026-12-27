@@ -2075,8 +2075,20 @@ export async function runHierarchyCli(
                 return { ok: false, reason: (err as Error).message };
               }
             },
-            escalateRotation: (name) => escalateRotation(deps, repoRoot, name),
-            closeRotationAlarms: () => withdrawGoneRotations(repoRoot, deps.boardDir, deps.now()),
+            escalateRotation: (name, handoffWasProven) =>
+              escalateRotation(deps, repoRoot, name, handoffWasProven),
+            closeRotationAlarms: () =>
+              withdrawGoneRotations(
+                repoRoot,
+                deps.boardDir,
+                deps.now(),
+                () =>
+                  new Set(
+                    tickRows()
+                      .filter((r) => r.overThreshold === false)
+                      .map((r) => r.entry.name),
+                  ),
+              ),
             idleExecutors: () =>
               tickRows()
                 .filter(

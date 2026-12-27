@@ -283,16 +283,20 @@ export function appendRotationLog(boardDir: string, now: Date, line: string): vo
 /** Decision scope of a rotation that never got its proof. */
 export const rotationScope = (name: string): string => `session-rotation:${name}`;
 
+/** What a rotation escalation says. */
+interface RotationAlarm {
+  summary: string;
+  body: string;
+  options: { id: string; description: string }[];
+  recommendedOptionId: string;
+  recommendationReason: string;
+}
+
 /**
  * File one `session-rotation:<name>` escalation in the decision catalog (the
  * `cli-decisions escalate --route operational` record), reusing an open one. Returns its id.
  */
-export function escalateUnprovenRotation(
-  workDir: string,
-  name: string,
-  reason: string,
-  now: Date,
-): string {
+function fileRotationAlarm(workDir: string, name: string, alarm: RotationAlarm, now: Date): string {
   const scope = rotationScope(name);
   const id = withEventLogLock({ workDir }, () => {
     const open = listDecisions({ workDir }).decisions.find(
@@ -305,21 +309,8 @@ export function escalateUnprovenRotation(
         decisionId,
         source: 'ad-hoc',
         scope,
-        summary: `${name} is over its context threshold but its handoff is unproven; it was not restarted`,
-        body:
-          `The rotation grace lapsed without a new RESUME HERE block (${reason}). ` +
-          'Ask the session to write its handoff, or restart it with cli-hierarchy restart --force, which loses its unrecorded state.',
+        ...alarm,
         reversible: true,
-        options: [
-          {
-            id: 'write-handoff',
-            description: 'Have the session write its RESUME HERE block, then let it rotate',
-          },
-          { id: 'force-restart', description: `Run cli-hierarchy restart ${name} --force` },
-        ],
-        recommendedOptionId: 'write-handoff',
-        recommendationReason:
-          'It keeps the unrecorded state of the session, which a forced restart loses.',
         escalation: { route: 'operational', taskId: scope, parked: false },
         by: 'operator-dispatch',
         now,
@@ -332,35 +323,109 @@ export function escalateUnprovenRotation(
   return id;
 }
 
+const forceRestart = (name: string) => ({
+  id: 'force-restart',
+  description: `Run cli-hierarchy restart ${name} --force`,
+});
+
+/** The escalation of a rotation whose handoff never got its proof. */
+export function escalateUnprovenRotation(
+  workDir: string,
+  name: string,
+  reason: string,
+  now: Date,
+): string {
+  return fileRotationAlarm(
+    workDir,
+    name,
+    {
+      summary: `${name} is over its context threshold but its handoff is unproven; it was not restarted`,
+      body:
+        `The rotation grace lapsed without a new RESUME HERE block (${reason}). ` +
+        'Ask the session to write its handoff, or restart it with cli-hierarchy restart --force, which loses its unrecorded state.',
+      options: [
+        {
+          id: 'write-handoff',
+          description: 'Have the session write its RESUME HERE block, then let it rotate',
+        },
+        forceRestart(name),
+      ],
+      recommendedOptionId: 'write-handoff',
+      recommendationReason:
+        'It keeps the unrecorded state of the session, which a forced restart loses.',
+    },
+    now,
+  );
+}
+
+/** AISDLC-1793: the escalation of a session that wrote its handoff and was still not cleared. */
+export function escalateUnclearedRotation(workDir: string, name: string, now: Date): string {
+  return fileRotationAlarm(
+    workDir,
+    name,
+    {
+      summary: `${name} wrote its handoff but was not cleared; it is still over its context threshold`,
+      body:
+        'The handoff is written (a new RESUME HERE block followed the rotation request), and one more grace period lapsed without the session being cleared. ' +
+        'Clear the session so it resumes from that handoff.',
+      options: [
+        {
+          id: 'clear-session',
+          description: `Type /clear in ${name}; it resumes from the written handoff`,
+        },
+        forceRestart(name),
+      ],
+      recommendedOptionId: 'clear-session',
+      recommendationReason: 'The handoff is written, so a clear loses nothing recorded in it.',
+    },
+    now,
+  );
+}
+
 /**
  * AISDLC-1770: withdraw every open `session-rotation:` decision nobody can act on any more: its
- * session has left the roster, or the task it runs has a success verdict no older than the session. Returns the withdrawn ids.
+ * session has left the roster, or the task it runs has a success verdict no older than the session,
+ * or (AISDLC-1793) it is measured under its threshold again. Returns the withdrawn ids.
+ * `underThreshold` names the sessions measured under it (an unmeasured one is not listed); it is
+ * read only when a rotation decision is open.
  * A missing roster, or one with a rejected entry, proves no session is gone, so nothing is written.
  * @throws when the roster cannot be parsed.
  */
-export function withdrawGoneRotations(workDir: string, boardDir: string, now: Date): string[] {
+export function withdrawGoneRotations(
+  workDir: string,
+  boardDir: string,
+  now: Date,
+  underThreshold?: () => ReadonlySet<string>,
+): string[] {
   if (!existsSync(rosterPath(boardDir))) return [];
   const { roster, rejected } = readRosterChecked(boardDir);
   if (rejected.length > 0) return [];
   const prefix = rotationScope('');
-  const withdrawn = withEventLogLock({ workDir }, () => {
-    const open = listDecisions({ workDir }).decisions.filter(
+  const openAlarms = () =>
+    listDecisions({ workDir }).decisions.filter(
       (d) => d.metadata.scope.startsWith(prefix) && !isClosedLifecycle(d.status.lifecycle),
     );
-    if (open.length === 0) return [];
+  if (openAlarms().length === 0) return [];
+  // Measuring the sessions is slow, so it runs before the event-log lock is taken.
+  const under = underThreshold?.();
+  const withdrawn = withEventLogLock({ workDir }, () => {
+    const open = openAlarms();
     const successes = collectVerdicts(boardDir).filter((v) => v.outcome === 'success');
     const ids: string[] = [];
     for (const d of open) {
       const name = d.metadata.scope.slice(prefix.length);
       const session = roster.sessions.find((s) => s.name === name);
-      if (session && finishedAt(session, successes) === undefined) continue;
+      const finished = session && finishedAt(session, successes) !== undefined;
+      if (session && !finished && !under?.has(name)) continue;
       appendDecisionEvent(
         // Nobody answered it: the condition cleared.
         makeDecisionWithdrawnEvent({
           decisionId: d.metadata.id,
-          reason: session
-            ? `the task of ${name} (${session.taskId}) has a success verdict`
-            : `${name} has left the roster`,
+          reason: !session
+            ? `${name} has left the roster`
+            : finished
+              ? `the task of ${name} (${session.taskId}) has a success verdict`
+              : `${name} is under its context threshold again`,
           by: 'framework',
           now,
         }),

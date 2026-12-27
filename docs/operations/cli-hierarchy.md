@@ -1059,7 +1059,11 @@ request (step 4); the module no longer calls `handoff mark` or `verify`.
    session's own threshold check rotates it. `status` shows
    `rotate requested of <name> <N> s ago` while it waits on a long turn.
 3. When the session is still over threshold after `ROTATE_GRACE_TICKS` (6) ticks and is not
-   `busy` (an unanswered `AskUserQuestion` counts as busy), the tick files ONE
+   `busy` (an unanswered `AskUserQuestion` counts as busy), the tick checks the handoff proof. A
+   proven handoff files no decision: one line goes to `rotation.log` and one more grace period runs.
+   A session still over threshold after that gets one decision saying the handoff is written and the
+   session was not cleared (AISDLC-1793). An open `session-rotation:` decision is withdrawn when its
+   session is measured under threshold again. With an unproven handoff the tick files ONE
    `session-rotation:<name>` escalation in the decision catalog, appends it to `rotation.log`, raises
    the desktop notification and reports `restart <name> (over-context): escalated` to the planner.
    It never restarts an over-context session (AISDLC-1465): the restart types `/exit` into the pane,
