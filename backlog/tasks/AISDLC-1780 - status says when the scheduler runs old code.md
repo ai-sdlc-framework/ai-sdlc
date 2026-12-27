@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1780
 title: 'fix(pipeline-cli): status says when the scheduler runs old code'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
