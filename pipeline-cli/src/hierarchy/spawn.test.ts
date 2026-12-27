@@ -1,6 +1,14 @@
 /** Hermetic tests for `cli-hierarchy spawn` (AISDLC-1073): fake tmux runner, temp board. */
 
-import { existsSync, mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -9,6 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { manifestPathIn, writeHeartbeat } from '../dispatch/board.js';
 import { enqueueTasks } from '../dispatch/enqueue.js';
 import { downGoneExecutors, type EphemeralReport } from './ephemeral-tick.js';
+import { stripGitRedirects } from './git-env.js';
+import { hierarchyRestart } from './restart.js';
 import { readRoster, readRosterChecked, writeRoster } from './roster.js';
 import { hierarchyDown } from './down.js';
 import {
@@ -59,6 +69,7 @@ beforeEach(() => {
     },
     boardDir: path.join(tmp, '.ai-sdlc', 'dispatch'),
     cwd: tmp,
+    resolveRoot: (c) => c,
     registryDir: path.join(tmp, 'sessions'),
     settingsFiles: [],
     userSettingsFile: path.join(tmp, 'settings.json'),
@@ -274,6 +285,78 @@ describe('hierarchySpawn', () => {
     const r = readRosterChecked(deps.boardDir);
     expect(r.roster.sessions).toEqual([]);
     expect(r.rejected[0]).toMatch(/derived from task/);
+  });
+});
+
+describe('launch directory (AISDLC-1805)', () => {
+  let repo: string;
+  let sub: string;
+
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', args, { cwd, stdio: 'ignore', env: stripGitRedirects(process.env) });
+  /** The `-c` directory of every `tmux new-session` call. */
+  const launchDirs = () =>
+    calls.filter((c) => c[1] === 'new-session').map((c) => c[c.indexOf('-c') + 1]);
+  /** Deps that resolve the root with real git, as the CLI does. */
+  const from = (cwd: string): HierarchyDeps => ({ ...deps, cwd, resolveRoot: undefined });
+
+  beforeEach(() => {
+    repo = path.join(realpathSync(tmp), 'repo');
+    sub = path.join(repo, 'src', 'deep');
+    mkdirSync(sub, { recursive: true });
+    git(repo, 'init', '-q');
+    git(
+      repo,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-q',
+      '--allow-empty',
+      '-m',
+      'i',
+    );
+  });
+
+  it('spawns at the repository root from a subfolder', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-1' }, from(sub));
+    expect(launchDirs()).toEqual([repo]);
+  });
+
+  it('spawns at the main checkout root from a linked worktree', async () => {
+    const worktree = path.join(repo, '.worktrees', 'w');
+    git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+    await hierarchySpawn({ taskId: 'AISDLC-1' }, from(worktree));
+    expect(launchDirs()).toEqual([repo]);
+  });
+
+  it('starts nothing outside a repository and names the folder', async () => {
+    const outside = path.join(tmp, 'outside');
+    mkdirSync(outside);
+    await expect(hierarchySpawn({ taskId: 'AISDLC-1' }, from(outside))).rejects.toThrow(
+      `'${outside}' is not inside a repository`,
+    );
+    expect(launchDirs()).toEqual([]);
+    expect(readRoster(deps.boardDir).sessions).toEqual([]);
+  });
+
+  it('restarts at the repository root from a subfolder', async () => {
+    await hierarchySpawn({ taskId: 'AISDLC-1' }, from(repo));
+    const name = 'ai-sdlc-executor-aisdlc-1';
+    calls = [];
+    const restarting = from(sub);
+    const run = restarting.run;
+    restarting.run = (file, args, opts) => {
+      if (args[0] === 'kill-window' || args[0] === 'kill-session') live.delete(name);
+      if (args[0] === 'list-windows')
+        return { status: 0, stdout: live.has(name) ? `${name}\n` : '', stderr: '' };
+      if (args[0] === 'show-options') return { status: 0, stdout: '1\n', stderr: '' };
+      if (args[0] === 'display-message') return { status: 0, stdout: '%1 4242\n', stderr: '' };
+      return run(file, args, opts);
+    };
+    await hierarchyRestart({ session: name }, restarting);
+    expect(launchDirs()).toEqual([repo]);
   });
 });
 

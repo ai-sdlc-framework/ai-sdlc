@@ -493,19 +493,29 @@ export function recordCliBin(deps: HierarchyDeps): void {
 }
 
 /**
+ * AISDLC-664.6, AISDLC-1805: `deps` with `cwd` set to the main checkout root, so a session
+ * launched from a subfolder or a linked worktree resolves the real policy. Every path that
+ * launches a session goes through here before it starts or stops anything.
+ * @throws when `deps.cwd` is not inside a repository.
+ */
+export function atRepositoryRoot(deps: HierarchyDeps, verb: string): HierarchyDeps {
+  const root = (deps.resolveRoot ?? ((c: string) => verifiedMainRoot(c)))(deps.cwd);
+  if (!root) {
+    throw new Error(
+      `'${deps.cwd}' is not inside a repository; run cli-hierarchy ${verb} from the repository root (or one of its worktrees). Launched elsewhere, the governance hook fails closed to allowForcePush: never and every executor's lease push is blocked`,
+    );
+  }
+  return { ...deps, cwd: root };
+}
+
+/**
  * Start whatever part of the hierarchy is not already running.
  * @throws before starting anything when validation, the settings check or the
  *   resource gate refuses; after a partial start when a window cannot be created.
  */
 export async function hierarchyUp(opts: UpOptions, launchDeps: HierarchyDeps): Promise<UpResult> {
-  // AISDLC-664.6: sessions launch at the repository root so the hook resolves the real policy.
-  const root = (launchDeps.resolveRoot ?? ((c: string) => verifiedMainRoot(c)))(launchDeps.cwd);
-  if (!root) {
-    throw new Error(
-      `'${launchDeps.cwd}' is not inside a repository; run cli-hierarchy up from the repository root (or one of its worktrees). Launched elsewhere, the governance hook fails closed to allowForcePush: never and every executor's lease push is blocked`,
-    );
-  }
-  const deps: HierarchyDeps = { ...launchDeps, cwd: root };
+  const deps = atRepositoryRoot(launchDeps, 'up');
+  const root = deps.cwd;
   const policy = (deps.loadPolicy ?? ((r: string) => loadOperationalPolicy(r, r)))(root);
   deps.log(
     `policy (${root}): allowForcePush=${policy.forcePushMode} operational=[${[...policy.operational].join(', ')}]`,

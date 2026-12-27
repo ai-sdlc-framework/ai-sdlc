@@ -17,7 +17,7 @@ import { listInflight } from './inflight.js';
 import { loadoutDeps, resolveLoadout } from './loadout.js';
 import { hasSession, killSession, listSessionNames, sessionBoardTag, tmuxRun } from './tmux.js';
 import type { HierarchyDeps, RosterEntry } from './types.js';
-import { launchSession, resolveProfile, ROLE_PROMPT, withProfile } from './up.js';
+import { atRepositoryRoot, launchSession, resolveProfile, ROLE_PROMPT, withProfile } from './up.js';
 import {
   assertModel,
   assertProject,
@@ -46,7 +46,8 @@ export interface SpawnResult {
 
 /**
  * @throws before any tmux or shell call when the task id or derived name is invalid; before
- *   creating anything when the task is already inflight or the roster is unusable.
+ *   creating anything when the task is already inflight, the roster is unusable or the caller
+ *   is outside a repository.
  */
 export async function hierarchySpawn(
   opts: SpawnOptions,
@@ -92,11 +93,13 @@ export async function hierarchySpawn(
     warnings.push(`reclaimed orphaned tmux session '${name}'`);
   }
 
+  // AISDLC-1805: asked only once a session is about to start, so a refused spawn costs no git call.
+  const rooted = atRepositoryRoot(deps, 'spawn');
   const known = rosterProject(roster.sessions);
   const project = known.ok
     ? known.project
     : roster.sessions.length === 0
-      ? sanitizeProject(path.basename(path.resolve(deps.cwd)))
+      ? sanitizeProject(path.basename(path.resolve(rooted.cwd)))
       : '';
   if (!project) throw new Error(known.ok ? 'cannot derive a project name' : known.reason);
   assertProject(project);
@@ -110,13 +113,13 @@ export async function hierarchySpawn(
       permissionMode: 'bypassPermissions',
       prompt: ROLE_PROMPT.executor,
       taskId,
-      ...withProfile(resolveProfile(deps, 'executor')),
+      ...withProfile(resolveProfile(rooted, 'executor')),
     },
     project,
-    deps,
+    rooted,
     new Set(roster.sessions.map((s) => s.name)),
     warnings,
-    readNvmrc(deps.cwd),
+    readNvmrc(rooted.cwd),
   );
   if ('failure' in launched) throw new Error(launched.failure);
 
