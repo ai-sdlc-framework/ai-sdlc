@@ -632,6 +632,8 @@ export interface LoopDeps {
   requestRotate?: (name: string) => Promise<{ ok: boolean; reason?: string }>;
   /** Files the one `session-rotation:<name>` escalation and alerts the operator; returns its id. */
   escalateRotation?: (name: string) => string | Promise<string>;
+  /** Withdraws rotation alarms whose session is gone (AISDLC-1770); its failure never fails the tick. */
+  closeRotationAlarms?: () => unknown;
   /** Records the tick marker; its failure never fails the tick. */
   recordTick?: (marker: DispatchTickMarker) => void;
   /** Checks the turns-per-tick budget and files a Decision on an overrun; its failure never fails the tick. */
@@ -1470,6 +1472,11 @@ export async function runDispatchTick(deps: LoopDeps): Promise<TickResult> {
   const stalled = ephemeral.stalled;
   const restarts = await part('restarts', () => runRestarts(deps, state, held));
   part('rotations', () => trackRotations(deps, state));
+  try {
+    part('rotationAlarms', () => deps.closeRotationAlarms?.());
+  } catch {
+    /* an unreadable roster or catalog is retried next tick */
+  }
   state.drainStartedAt ??= deps.now().toISOString();
   let closedUnmerged: ClosedUnmergedReport | undefined;
   let lastListed: ListedClosedPr[] | undefined;

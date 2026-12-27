@@ -1922,6 +1922,20 @@ describe('deterministic restarts (AISDLC-1110)', () => {
     expect(escalated).toEqual(['planner']);
   });
 
+  it('closes rotation alarms on every tick and survives a failure (AISDLC-1770)', async () => {
+    let calls = 0;
+    const d = () =>
+      deps({
+        closeRotationAlarms: () => {
+          calls++;
+          throw new Error('unreadable roster');
+        },
+      });
+    await runDispatchTick(d());
+    await runDispatchTick(d());
+    expect(calls).toBe(2);
+  });
+
   it('reports a failed escalation without restarting (AISDLC-1448)', async () => {
     const d = () =>
       deps({

@@ -18,7 +18,9 @@ import {
   resumeHash,
   rotationLogPath,
   rotationScope,
+  withdrawGoneRotations,
 } from './handoff-proof.js';
+import { writeRoster } from './roster.js';
 import { readRotateRequest, writeRotateRequest } from './rotate-request.js';
 import {
   pendingOperatorQuestion,
@@ -232,6 +234,72 @@ describe('unproven rotation alerts (AISDLC-1448)', () => {
       (d) => d.metadata.scope === rotationScope('proj-planner'),
     );
     expect(open).toHaveLength(1);
+  });
+});
+
+describe('withdrawGoneRotations (AISDLC-1770)', () => {
+  const entry = (name: string, taskId?: string) => ({
+    name,
+    role: 'executor' as const,
+    tmuxSession: name,
+    tmuxWindow: name,
+    paneId: '',
+    pid: 1,
+    model: 'sonnet',
+    permissionMode: 'default',
+    startedAt: T0.toISOString(),
+    status: 'running' as const,
+    ...(taskId ? { taskId } : {}),
+  });
+  const roster = (...sessions: ReturnType<typeof entry>[]) =>
+    writeRoster(boardDir, { schemaVersion: 'v1', sessions });
+  const lifecycle = (id: string) =>
+    listDecisions({ workDir: tmp }).decisions.find((d) => d.metadata.id === id)?.status.lifecycle;
+  const events = (id: string) =>
+    listDecisions({ workDir: tmp }).decisions.find((d) => d.metadata.id === id)?.decisionLog.length;
+
+  it('withdraws once when the session has left the roster, and keeps a live one', () => {
+    const gone = escalateUnprovenRotation(tmp, 'executor-alpha', 'unchanged', T0);
+    const alive = escalateUnprovenRotation(tmp, 'executor-beta', 'unchanged', T0);
+    roster(entry('executor-beta'));
+
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([gone]);
+    expect(lifecycle(gone)).toBe('withdrawn');
+    expect(lifecycle(alive)).toBe('open');
+    const written = events(gone);
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
+    expect(events(gone)).toBe(written);
+  });
+
+  it('withdraws when the task of the session has a success verdict', () => {
+    const name = 'ai-sdlc-executor-aisdlc-7';
+    const id = escalateUnprovenRotation(tmp, name, 'unchanged', T0);
+    roster(entry(name, 'AISDLC-7'));
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
+
+    mkdirSync(path.join(boardDir, 'done'), { recursive: true });
+    writeFileSync(
+      path.join(boardDir, 'done', 'AISDLC-7.verdict.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-7',
+        outcome: 'success',
+        workerId: name,
+        completedAt: T0.toISOString(),
+      }),
+    );
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([id]);
+  });
+
+  it('keeps every decision when the roster is missing or has a rejected entry', () => {
+    const id = escalateUnprovenRotation(tmp, 'executor-alpha', 'unchanged', T0);
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
+    writeFileSync(
+      path.join(boardDir, 'hierarchy.json'),
+      JSON.stringify({ schemaVersion: 'v1', sessions: [{}] }),
+    );
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
+    expect(lifecycle(id)).toBe('open');
   });
 });
 

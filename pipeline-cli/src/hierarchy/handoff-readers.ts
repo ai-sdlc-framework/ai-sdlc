@@ -44,7 +44,7 @@ import { readRoster } from './roster.js';
 import type { PrLifecycleConfig } from './pr-lifecycle-config.js';
 import { SWEEP_STATUS_FILE } from '../steps/00-sweep.js';
 import { tierEnteredAt } from '../decisions/escalation-chain.js';
-import { listDecisions } from '../decisions/projection.js';
+import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { isClassCScope } from '../decisions/escalation-precheck.js';
 import { decisionLedgerRel } from '../decisions/evidence-ledger.js';
 import { readResearchRecord } from '../decisions/research-request.js';
@@ -183,6 +183,19 @@ interface EscalationFile {
   answeredAt?: string;
 }
 
+/** Closed decisions of the catalog, by id, with their lifecycle; empty when it cannot be read. */
+function closedDecisions(root: string): Map<string, string> {
+  try {
+    return new Map(
+      listDecisions({ workDir: root })
+        .decisions.filter((d) => isClosedLifecycle(d.status.lifecycle))
+        .map((d) => [d.metadata.id, d.status.lifecycle]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
 /** Unanswered escalation files: no `answeredAt` and no `<name>.answered` marker beside them. */
 function openEscalations(
   boardDir: string,
@@ -193,19 +206,30 @@ function openEscalations(
   const out: { name: string; taskId: string; since: string | null }[] = [];
   const all = names(dir);
   const present = new Set(all);
+  // AISDLC-1770: read once, and only when a file names a decision.
+  let closed: Map<string, string> | undefined;
   for (const f of all.filter((n) => n.endsWith('.json') && !n.startsWith('.'))) {
     // AISDLC-1697: the marker is checked first; answered files pile up and reading them is slow.
     if (present.has(`${f.slice(0, -'.json'.length)}.answered`)) continue;
     const body = readJson<EscalationFile>(path.join(dir, f)) ?? {};
     if (body.answeredAt) continue;
     const taskId = body.taskId ?? f.replace(/-\d+\.json$/, '');
-    if (root && isValidTaskId(taskId.toUpperCase()) && completedOnDisk(root, taskId)) {
-      // AISDLC-1551: the task is completed on main, so the escalation is moot; record why.
+    let moot: string | undefined;
+    const id = taskId.toUpperCase();
+    if (root && /^DEC-\d+$/.test(id)) {
+      const lifecycle = (closed ??= closedDecisions(root)).get(id);
+      if (lifecycle) moot = `decision ${id} is closed (${lifecycle})`;
+    } else if (root && isValidTaskId(id) && completedOnDisk(root, taskId)) {
+      // AISDLC-1551: the task is completed on main.
+      moot = `task ${taskId} is completed on main (backlog/completed)`;
+    }
+    if (moot) {
+      // The escalation is moot; record why.
       if (markAnswered) {
         try {
           writeFileSync(
             path.join(dir, `${f.slice(0, -'.json'.length)}.answered`),
-            `task ${taskId} is completed on main (backlog/completed)\n`,
+            `${moot}\n`,
             'utf-8',
           );
         } catch {
@@ -528,7 +552,8 @@ export function readControlLine(ctx: WatchdogContext): PendingItem[] {
 
 /** Escalation to answer. */
 export function readEscalationToAnswer(ctx: WatchdogContext): PendingItem[] {
-  // AISDLC-1551: the one reader that writes: it marks escalations of completed tasks answered.
+  // AISDLC-1551: the one reader that writes: it marks escalations of completed tasks and closed
+  // decisions (AISDLC-1770) answered.
   return openEscalations(ctx.boardDir, ctx.repoRoot, true).map((e) => ({
     id: e.name,
     since: e.since,
