@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1802
 title: 'fix(pipeline-cli): a webhook forwarder that starts late is not recorded as dead'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-26'
 labels:
