@@ -2438,6 +2438,18 @@ task and `X` carry the same `fixesPr`, a success verdict for `X` is enough: the 
 PR, which may be waiting for the second task. `cli-deps preflight` applies the same rule to the
 claimed task. An `X` with another `fixesPr`, or none, holds the task as before.
 
+**Backfill for older verdicts (AISDLC-1761).** A success verdict written by an older version has no
+`fixesPr`, so its followers would wait for the target PR to merge. Each reconcile pass adds the
+field to an unlanded verdict in `done/` when the manifest kept beside it has `fixesPr` and either:
+
+- the verdict's `prNumber` equals that `fixesPr`; or
+- `gh pr view <prNumber>` reports the PR merged into the manifest's `prHeadRef` (a stacked PR).
+
+A stacked PR that is open, closed without a merge or merged into another branch leaves the verdict
+as it is, because the target branch lacks the work. So do a missing `prNumber`, a missing or
+unreadable manifest and a failed GitHub read. The backfill writes only `fixesPr`: it sets no
+`landed` value and completes no task.
+
 **Scheduler** (`pipeline-cli/src/hierarchy/scheduler.ts`, `reconcile --watch`): a reconcile
 runs at start (session start or machine wake), within a 2 s debounce after the webhook
 receiver touches `<board>/.reconcile-wake`, and on a timer of 60 s (`BUSY_INTERVAL_MS`, `scheduler.ts:10`) while any task or docs PR

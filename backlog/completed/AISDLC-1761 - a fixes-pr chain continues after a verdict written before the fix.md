@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1761
 title: 'fix(pipeline-cli): a fixes-pr chain continues after a verdict that has no fixesPr'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -46,16 +46,48 @@ Out of scope: merging a stacked PR (the merge gate still refuses a base other th
 
 ## Acceptance Criteria
 
-- [ ] #1 A verdict without `fixesPr` whose `prNumber` equals the manifest's `fixesPr` gets the field in one reconcile pass, and a follower with the same `fixesPr` becomes eligible (test).
-- [ ] #2 A verdict whose stacked PR is merged into the manifest's `prHeadRef` gets the field, and the follower becomes eligible while the target PR is still open (test).
-- [ ] #3 The follower stays held while the stacked PR is open, closed without a merge, or merged into another branch (a test for each).
-- [ ] #4 A missing `prNumber`, a missing or unreadable manifest, or a failed GitHub read leaves the verdict unchanged and does not fail the pass (tests).
-- [ ] #5 The backfill sets no `landed` value and does not complete the task (test).
-- [ ] #6 A board with no matching verdict makes no extra GitHub call, and a second pass changes nothing (test).
-- [ ] #7 `docs/operations/cli-hierarchy.md` describes the backfill next to the chain rule.
-- [ ] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A verdict without `fixesPr` whose `prNumber` equals the manifest's `fixesPr` gets the field in one reconcile pass, and a follower with the same `fixesPr` becomes eligible (test).
+- [x] #2 A verdict whose stacked PR is merged into the manifest's `prHeadRef` gets the field, and the follower becomes eligible while the target PR is still open (test).
+- [x] #3 The follower stays held while the stacked PR is open, closed without a merge, or merged into another branch (a test for each).
+- [x] #4 A missing `prNumber`, a missing or unreadable manifest, or a failed GitHub read leaves the verdict unchanged and does not fail the pass (tests).
+- [x] #5 The backfill sets no `landed` value and does not complete the task (test).
+- [x] #6 A board with no matching verdict makes no extra GitHub call, and a second pass changes nothing (test).
+- [x] #7 `docs/operations/cli-hierarchy.md` describes the backfill next to the chain rule.
+- [x] #8 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Related.** AISDLC-1717 added the chain rule and the `fixesPr` field on verdicts.
 - **Knowledge store.** `cli-context query "stacked pull request fixesPr delivered task releases follower"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+Fixed the round 1 finding from both reviewers: the backfill's GitHub cache key now includes the PR number, so each stacked PR is read separately. Added a test with one merged and one open stacked PR in the same pass, in both orders.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/backfill-fixes-pr.ts
+- pipeline-cli/src/hierarchy/backfill-fixes-pr.test.ts
+- pipeline-cli/src/hierarchy/backfill-fixes-pr.test.ts
+- pipeline-cli/src/cli/dispatch.ts
+- pipeline-cli/src/dispatch/board.ts
+- docs/operations/cli-hierarchy.md
+
+## Design decisions
+
+Resumed round: committed and not pushed, so the orchestrator must push. The branch was rebased onto origin/main, which changed the first commit's SHA to 106efc94b, so the push needs --force-with-lease. Two items in /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1761 are left uncommitted because this round did not create them: the task file's status change to In Progress and the untracked .ai-sdlc/reviews/aisdlc-1761.jsonl.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (29184 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
