@@ -443,4 +443,5 @@ function evaluateApprovalTool(toolName, toolInput) {
   return event === 'APPROVE' ? deny(WHAT_REVIEW) : { decision: 'none' };
 }
 
-module.exports = { evaluateApprovalCommand, evaluateApprovalTool };
+// segments and splitHeredocs are the shared command reader (lib/pr-create-guard.js).
+module.exports = { evaluateApprovalCommand, evaluateApprovalTool, segments, splitHeredocs };
