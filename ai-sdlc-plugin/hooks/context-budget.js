@@ -22,7 +22,7 @@ try {
   // never fails the hook
 }
 
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const {
   analyzeTranscriptLines,
@@ -60,9 +60,12 @@ function contextBudgetNotice(input, options = {}) {
 
     let role = null;
     try {
+      const boardDir = env.AI_SDLC_DISPATCH_BOARD_DIR || join(projectDir, '.ai-sdlc', 'dispatch');
+      // The process tree is read only when there is a roster to match it against.
+      const hasRoster = existsSync(join(boardDir, 'hierarchy.json'));
       const resolved = resolveSessionRole({
-        boardDir: env.AI_SDLC_DISPATCH_BOARD_DIR || join(projectDir, '.ai-sdlc', 'dispatch'),
-        pids: options.pids || ancestorPids(),
+        boardDir,
+        pids: options.pids || (hasRoster ? ancestorPids() : []),
         ...(options.commOf ? { commOf: options.commOf } : {}),
       });
       role = resolved ? resolved.role : null;

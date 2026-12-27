@@ -20,7 +20,7 @@
 
 const { existsSync, readdirSync, readFileSync } = require('fs');
 const { spawnSync } = require('child_process');
-const { join, resolve } = require('path');
+const { join, resolve, win32 } = require('path');
 
 /** Skill each roster role runs for its whole life. */
 const ROLE_SKILL = {
@@ -35,22 +35,101 @@ const RESET_SOURCES = ['clear', 'compact'];
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /**
- * Command name of a process, or '' when it cannot be read. Injectable so tests
- * never look up the real process tree.
- * @param {number} pid
- * @returns {string}
+ * One line per process: `pid,parentPid,creationFileTime,imageName`. The name is
+ * last because it may contain commas. No double quotes: Windows argument passing
+ * mangles them.
  */
-function commOfPid(pid) {
+const WINDOWS_PROCESS_SCRIPT =
+  "Get-CimInstance Win32_Process | ForEach-Object { '{0},{1},{2},{3}' -f " +
+  '$_.ProcessId, $_.ParentProcessId, ' +
+  '$(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() }), $_.Name }';
+
+/** The Windows process table as text, or null when it cannot be read. */
+function readWindowsProcessTable() {
+  // An absolute path: a bare name would be searched for in the working directory first.
+  const powershell = win32.join(
+    process.env.SystemRoot || 'C:\\Windows',
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  );
+  const res = spawnSync(
+    powershell,
+    ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_PROCESS_SCRIPT],
+    { encoding: 'utf-8', timeout: 10000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+  );
+  return res.status === 0 ? String(res.stdout || '') : null;
+}
+
+function psField(field, pid) {
   try {
-    const res = spawnSync('ps', ['-o', 'comm=', '-p', String(pid)], {
+    const res = spawnSync('ps', ['-o', `${field}=`, '-p', String(pid)], {
       encoding: 'utf-8',
       timeout: 2000,
     });
-    return res.status === 0 ? String(res.stdout || '').trim() : '';
+    return res.status === 0 ? String(res.stdout || '').trim() : null;
   } catch {
-    return '';
+    return null;
   }
 }
+
+/**
+ * Process lookups for one platform. `commOf` gives the command name of a process
+ * or '', `parentOf` its parent pid or null. On Windows both read one snapshot,
+ * taken on the first lookup.
+ * @param {object} [opts]
+ * @param {string} [opts.platform] defaults to this process's platform.
+ * @param {() => string | null} [opts.processTable] the Windows process table.
+ * @returns {{ commOf: (pid: number) => string, parentOf: (pid: number) => number | null }}
+ */
+function createProcessLookup({
+  platform = process.platform,
+  processTable = readWindowsProcessTable,
+} = {}) {
+  if (platform !== 'win32') {
+    return {
+      commOf: (pid) => psField('comm', pid) || '',
+      parentOf: (pid) => {
+        const next = Number.parseInt(psField('ppid', pid), 10);
+        return Number.isInteger(next) ? next : null;
+      },
+    };
+  }
+  let rows;
+  const table = () => {
+    if (rows) return rows;
+    rows = new Map();
+    let text;
+    try {
+      text = processTable();
+    } catch {
+      text = null;
+    }
+    for (const line of String(text || '').split(/\r?\n/)) {
+      const match = /^(\d+),(\d+),(\d+),(.+)$/.exec(line.trim());
+      if (!match) continue;
+      rows.set(Number(match[1]), {
+        parent: Number(match[2]),
+        created: BigInt(match[3]),
+        name: match[4],
+      });
+    }
+    return rows;
+  };
+  return {
+    commOf: (pid) => (table().get(pid)?.name || '').replace(/\.exe$/i, ''),
+    // Windows reuses process ids: a parent younger than its child is not its parent.
+    parentOf: (pid) => {
+      const child = table().get(pid);
+      const parent = child && table().get(child.parent);
+      return parent && parent.created <= child.created ? child.parent : null;
+    },
+  };
+}
+
+/** Lookups of this machine. A hook process is short-lived, so one snapshot serves it. */
+const { commOf: commOfPid, parentOf: parentPidOf } = createProcessLookup();
 
 /** True when a process command (path or bare name) is a claude process. */
 function isClaudeCommand(comm) {
@@ -86,38 +165,25 @@ function readRosterSessions(boardDir) {
 }
 
 /**
- * Parent pid of a process, or null when it cannot be read. Injectable so tests
- * never look up the real process tree.
- * @param {number} pid
- * @returns {number | null}
- */
-function parentPidOf(pid) {
-  try {
-    const res = spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], {
-      encoding: 'utf-8',
-      timeout: 2000,
-    });
-    if (res.status !== 0) return null;
-    const next = Number.parseInt(String(res.stdout || '').trim(), 10);
-    return Number.isInteger(next) ? next : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
  * This process and its ancestors, nearest first. A hook runs as a descendant of
  * the Claude Code process, whose pid is what the hierarchy roster records.
  * Bounded depth; stops quietly on any failure.
  * @param {object} [opts]
  * @param {number} [opts.pid] defaults to this process.
  * @param {number} [opts.ppid] defaults to this process's parent.
- * @param {(pid: number) => number | null} [opts.parentOf] defaults to `ps`.
+ * @param {(pid: number) => number | null} [opts.parentOf] defaults to the system lookup.
+ * @param {string} [opts.platform] on `win32` the first parent comes from `parentOf`
+ *   too, so it is under the age check.
  * @returns {number[]}
  */
-function ancestorPids({ pid = process.pid, ppid = process.ppid, parentOf = parentPidOf } = {}) {
+function ancestorPids({
+  pid = process.pid,
+  ppid = process.ppid,
+  parentOf = parentPidOf,
+  platform = process.platform,
+} = {}) {
   const pids = [pid];
-  let current = ppid;
+  let current = platform === 'win32' ? parentOf(pid) : ppid;
   for (let depth = 0; depth < 16 && Number.isInteger(current) && current > 1; depth += 1) {
     if (pids.includes(current)) break;
     pids.push(current);
@@ -142,7 +208,7 @@ function ancestorPids({ pid = process.pid, ppid = process.ppid, parentOf = paren
  * @param {object} args
  * @param {string} args.boardDir directory holding `hierarchy.json`.
  * @param {number[]} args.pids this process and its ancestors, nearest first.
- * @param {(pid: number) => string} [args.commOf] process command lookup; defaults to `ps`.
+ * @param {(pid: number) => string} [args.commOf] process command lookup; defaults to the system lookup.
  * @param {(info: { pid: number, role: string, name: string, comm: string }) => void} [args.onMismatch]
  *   called when a RUNNING roster entry matches an ancestor pid whose process is not claude, so a
  *   no-op enforcer can be made visible. It never changes the result.
@@ -230,7 +296,7 @@ function plannerHandoffPath(boardDir, now = new Date()) {
  * @param {string | undefined} args.source SessionStart source (`startup`, `resume`, `clear`, `compact`).
  * @param {string} args.boardDir directory holding `hierarchy.json`.
  * @param {number[]} args.pids this process and its ancestors, nearest first; see {@link resolveSessionSelf}.
- * @param {(pid: number) => string} [args.commOf] process command lookup; defaults to `ps`.
+ * @param {(pid: number) => string} [args.commOf] process command lookup; defaults to the system lookup.
  * @param {(self: object, maxBytes: number) => string | null} [args.readHandoff] handoff text for
  *   the session, at most `maxBytes` long.
  * @param {number} [args.maxBytes] byte budget of the whole block; only the handoff is cut to fit it.
@@ -375,6 +441,7 @@ module.exports = {
   readRosterSessions,
   isClaudeCommand,
   commOfPid,
+  createProcessLookup,
   ROLE_SKILL,
   SAFE_NAME,
 };

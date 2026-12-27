@@ -29,6 +29,15 @@ const cjs = require('../../../ai-sdlc-plugin/hooks/lib/hierarchy-role.js') as {
     pids: number[];
     commOf: (pid: number) => string;
   }) => { role: string } | null;
+  createProcessLookup: (o: { platform: string; processTable: () => string | null }) => {
+    commOf: (pid: number) => string;
+    parentOf: (pid: number) => number | null;
+  };
+  ancestorPids: (o: {
+    pid: number;
+    platform: string;
+    parentOf: (pid: number) => number | null;
+  }) => number[];
 };
 
 const dirs: string[] = [];
@@ -149,6 +158,42 @@ describe('every role-resolution entry point agrees', () => {
       // requireDispatchCaller accepts exactly the dispatch role.
       const check = requireDispatchCaller(createSystemIdentity(dir, lk), undefined, 'cmd');
       expect(check.ok).toBe(fx.expected === 'operator-dispatch');
+    });
+  }
+});
+
+describe('the Windows lookup agrees between the two copies', () => {
+  const me = process.pid;
+  const rows = (dispatch: { image?: string; created?: number } = {}) =>
+    [
+      `${me},600,500,node.exe`,
+      '600,700,400,bash.exe',
+      `700,800,${dispatch.created ?? 300},${dispatch.image ?? 'claude.exe'}`,
+      '800,0,100,explorer.exe',
+      '',
+    ].join('\r\n');
+  const dispatch = named('operator-dispatch', 700, 'operator-dispatch');
+  const cases: [string, unknown, string | null, string | null][] = [
+    ['dispatch session', dispatch, rows(), 'operator-dispatch'],
+    ['upper-case extension', dispatch, rows({ image: 'Claude.EXE' }), 'operator-dispatch'],
+    ['unrelated caller', { ...dispatch, pid: 999 }, rows(), null],
+    ['executor', named('executor', 700, 'executor-a'), rows(), 'executor'],
+    ['wrong image name', dispatch, rows({ image: 'node.exe' }), null],
+    ['younger parent', dispatch, rows({ created: 450 }), null],
+    ['failed lookup', dispatch, null, null],
+  ];
+  for (const [label, entry, text, expected] of cases) {
+    it(label, () => {
+      const dir = boardFor({ sessions: [entry], pids: [], expected });
+      const table = { platform: 'win32' as const, processTable: () => text };
+      const hook = cjs.createProcessLookup(table);
+      const pids = cjs.ancestorPids({ pid: me, platform: 'win32', parentOf: hook.parentOf });
+      expect(resolveCallerRole(dir, table)).toBe(expected);
+      expect(
+        cjs.resolveSessionRole({ boardDir: dir, pids, commOf: hook.commOf })?.role ?? null,
+      ).toBe(expected);
+      const check = requireDispatchCaller(createSystemIdentity(dir, table), undefined, 'cmd');
+      expect(check.ok).toBe(expected === 'operator-dispatch');
     });
   }
 });
