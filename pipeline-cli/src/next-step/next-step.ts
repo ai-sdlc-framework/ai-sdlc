@@ -55,6 +55,7 @@ import { runGhIssue, type GhIssueDeps, defaultGhIssueDeps } from './gh-issue.js'
 import { initTask, writeRunFile, type InitFailure, type InitSuccess } from './init.js';
 import { defaultArtifactsDir, resolveProjectRoot } from '../routing/artifacts-dir.js';
 import { decideResumeReview } from './resume-decision.js';
+import { restoreRejectedPush } from './rejected-push.js';
 import { bootstrapPromptFor, prepareReview, type ReviewPrepareResult } from './review-prepare.js';
 import {
   aggregateRound,
@@ -568,6 +569,7 @@ class Machine {
     if (init.resumed) {
       // AISDLC-947: an unchanged patch id needs no developer and no reviewer.
       const decision = await decideResumeReview(ctx, init.worktreePath, {
+        taskId: state.taskId,
         ...(init.developerRound ? { developerRound: true } : {}),
       });
       ctx.logger.info(`[resume] ${decision.note}`);
@@ -577,6 +579,12 @@ class Machine {
         state.developerRoundPending = true;
       } else {
         state.resumeReview = decision;
+      }
+      if (decision.branch === 'push-retry') {
+        // AISDLC-1777: the approved round is restored; only the push step's gates run again.
+        if (init.resume) state.unreadResume = init.resume;
+        restoreRejectedPush(state, decision.record);
+        return this.afterVerdict(state);
       }
       if (decision.branch === 'unchanged' || decision.branch === 'top-up') {
         if (init.resume) state.unreadResume = init.resume;
