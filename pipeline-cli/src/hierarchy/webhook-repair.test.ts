@@ -556,6 +556,70 @@ describe('webhook self-repair (AISDLC-1299)', () => {
     });
   });
 
+  const feedNow = (): unknown =>
+    JSON.parse(readFileSync(path.join(dir, 'webhook.json'), 'utf-8')).feed;
+  const dead = (): WebhookHealth => reading({ forwarder: 'dead' });
+
+  it('adopts a running job for a gh-forward record with no agent, with no kickstart (AISDLC-1802)', () => {
+    const s = setup({ feed: { kind: 'gh-forward' }, plist: 'current' });
+    const repair = makeWebhookRepair(s.deps, 'darwin');
+    expect(repair.eligible(dead())).toBe(true);
+    expect(repair.run()).toMatchObject({ action: 'adopt', ok: true });
+    expect(kicks(s.calls)).toHaveLength(0);
+    expect(s.calls.some(([, a]) => a[0] === 'bootstrap')).toBe(false);
+    expect(feedNow()).toEqual({ kind: 'gh-forward', agent: s.label });
+  });
+
+  it('kickstarts a job that is not running and records the label (AISDLC-1802)', () => {
+    const s = setup({
+      feed: { kind: 'gh-forward' },
+      plist: 'current',
+      printOut: 'state = spawn scheduled\n',
+    });
+    expect(makeWebhookRepair(s.deps, 'darwin').run()).toMatchObject({ action: 'kickstart' });
+    expect(kicks(s.calls)).toHaveLength(1);
+    expect(feedNow()).toEqual({ kind: 'gh-forward', agent: s.label });
+  });
+
+  it('records the label when the reinstalled job is not running yet (AISDLC-1802)', () => {
+    const s = setup({ feed: { kind: 'gh-forward' }, plist: 'old', printOut: 'state = waiting\n' });
+    expect(makeWebhookRepair(s.deps, 'darwin').run()).toMatchObject({
+      action: 'reinstall',
+      ok: false,
+    });
+    expect(feedNow()).toEqual({ kind: 'gh-forward', agent: s.label });
+  });
+
+  it('counts a 422 followed by the gh usage text as failing in the adopt path (AISDLC-1802)', () => {
+    const s = setup({ feed: { kind: 'none' }, plist: 'current' });
+    const usage = Array.from({ length: 20 }, (_, i) => `      --flag-${i}   usage`).join('\n');
+    writeFileSync(
+      path.join(dir, 'webhook-forward.log'),
+      `Error: HTTP 422: Hook already exists\nUsage:\n${usage}\n`,
+    );
+    const h = reading({ feed: 'none', forwarder: 'unknown' });
+    expect(makeWebhookRepair(s.deps, 'darwin').eligible(h)).toBe(true);
+  });
+
+  it('leaves a tunnel, a pid feed, a board without a plist and no-launchd alone (AISDLC-1802)', () => {
+    const eligible = (
+      feed: unknown,
+      plist: 'current' | 'none',
+      platform: NodeJS.Platform = 'darwin',
+    ): boolean => {
+      const s = setup({ feed, plist });
+      const kind = (feed as { kind: 'tunnel' | 'gh-forward' }).kind;
+      const h = reading({ feed: kind, forwarder: 'dead' });
+      const result = makeWebhookRepair(s.deps, platform).eligible(h);
+      rmSync(s.plistPath, { force: true });
+      return result;
+    };
+    expect(eligible({ kind: 'tunnel' }, 'current')).toBe(false);
+    expect(eligible({ kind: 'gh-forward', pid: 42 }, 'current')).toBe(false);
+    expect(eligible({ kind: 'gh-forward' }, 'none')).toBe(false);
+    expect(eligible({ kind: 'gh-forward' }, 'current', 'linux')).toBe(false);
+  });
+
   it('a feed none record with no agent plist is not eligible', () => {
     const s = setup({ feed: { kind: 'none' }, plist: 'none' });
     expect(makeWebhookRepair(s.deps, 'darwin').eligible(reading({ feed: 'none' }))).toBe(false);

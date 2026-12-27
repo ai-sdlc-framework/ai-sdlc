@@ -799,6 +799,10 @@ export function webhookUp(
       } catch (e) {
         if (!(e instanceof ForwarderPersistError)) throw e;
         persistError = e;
+        if (e.agent) {
+          feed = { kind: 'gh-forward', agent: e.agent };
+          if (legacy) removeLegacyForwarder(deps);
+        }
       }
     }
     if (feed) recordFeed(deps.boardDir, feed);
@@ -941,9 +945,11 @@ export async function webhookServe(
         await receiver.stop();
         throw e;
       }
-      // The receiver keeps running; the feed is recorded without an agent, so status says not persisted.
-      deps.log((e as Error).message);
-      recordedFeed = { kind: 'gh-forward' };
+      // The receiver keeps running. A bootstrapped job keeps its label, so health reads it once
+      // launchd starts it (AISDLC-1802); a refused one is recorded without an agent.
+      deps.log(e.message);
+      recordedFeed = { kind: 'gh-forward', ...(e.agent ? { agent: e.agent } : {}) };
+      if (e.agent && feed.agent === LEGACY_FORWARDER_LABEL) removeLegacyForwarder(deps);
     }
   }
   writeFileSync(

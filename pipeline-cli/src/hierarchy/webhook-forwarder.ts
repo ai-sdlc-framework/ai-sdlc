@@ -74,8 +74,16 @@ export function forwarderPlistPath(deps: HierarchyDeps, label = forwarderLabel(d
   return path.join(home, 'Library', 'LaunchAgents', `${label}.plist`);
 }
 
-/** Raised when launchd refuses the agent: the feed is not persisted. */
-export class ForwarderPersistError extends Error {}
+/** Raised when launchd refuses the agent or does not have it running yet. */
+export class ForwarderPersistError extends Error {
+  constructor(
+    message: string,
+    /** Label of a bootstrapped job: launchd may still start it, so it is recorded (AISDLC-1802). */
+    readonly agent?: string,
+  ) {
+    super(message);
+  }
+}
 
 const xml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -436,7 +444,8 @@ export function forwarderPersistence(
 /**
  * Install and load the agent. Returns true when launchd manages it; false (command printed)
  * on a platform without launchd. Throws when the secret is missing
- * and a ForwarderPersistError when launchd refuses the agent twice.
+ * and a ForwarderPersistError when launchd refuses the agent twice or the job is not running
+ * after the bootstrap (that error names the agent).
  */
 export function installForwarder(
   deps: HierarchyDeps,
@@ -506,6 +515,7 @@ export function installForwarder(
     throw new ForwarderPersistError(
       `forwarder agent ${label} is loaded but not running (${describeNotRunning(st)}), the forwarder is NOT persisted.\n` +
         `tail of ${logFile}:\n${redactWebhookSecrets(deps, tail) || '(empty)'}\nplist: ${plist}`,
+      label,
     );
   }
   deps.log(`forwarder agent ${label} loaded for ${repo}`);

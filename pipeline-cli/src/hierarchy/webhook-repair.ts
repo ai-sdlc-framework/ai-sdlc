@@ -15,6 +15,8 @@ import {
   forwarderLabel,
   forwarderPlistPath,
   installForwarder,
+  ForwarderPersistError,
+  forwarderAgentAlive,
   agentDomain,
   deleteStaleCliHooks,
   describeFailure,
@@ -29,7 +31,7 @@ import { readState, recordFeed, type WebhookHealth } from './webhook.js';
 /** One recorded repair attempt (kept in the health state file; never carries a secret). */
 export interface RepairAttempt {
   at: string;
-  action: 'kickstart' | 'reinstall' | 'blocked';
+  action: 'kickstart' | 'reinstall' | 'adopt' | 'blocked';
   ok: boolean;
   detail?: string;
   /** Stale `cli` hooks this attempt deleted. */
@@ -112,15 +114,20 @@ export function makeWebhookRepair(
     const f = readState(deps.boardDir)?.feed;
     return f?.kind === 'gh-forward' ? f.agent : undefined;
   };
-  /** This board's own agent plist, when the record lost it (feed `none` or no `agent`). */
+  /**
+   * This board's own agent plist, when the record lost it (feed `none` or no `agent`). A record
+   * with a pid names a forwarder that something else supervises.
+   */
   const adoptableAgent = (): string | undefined => {
     const f = readState(deps.boardDir)?.feed;
-    if (f?.kind === 'tunnel' || (f?.kind === 'gh-forward' && f.agent)) return undefined;
+    if (f?.kind === 'tunnel') return undefined;
+    if (f?.kind === 'gh-forward' && (f.agent || f.pid !== undefined)) return undefined;
     const label = forwarderLabel(deps);
     return existsSync(forwarderPlistPath(deps, label)) ? label : undefined;
   };
+  /** `gh` prints its usage text after a 422, so that one is read over a longer tail. */
   const failingLog = (): boolean =>
-    /Hook already exists|websocket: close 1006/.test(readLogTail(deps, undefined, 5));
+    forwarderLogFailing(deps) || /websocket: close 1006/.test(readLogTail(deps, undefined, 5));
   return {
     eligible: (h) => {
       if (platform !== 'darwin') return false;
@@ -134,7 +141,7 @@ export function makeWebhookRepair(
       )
         return false;
       if (adopt) {
-        if (h.signals.feed !== 'none' && h.signals.feed !== undefined) return false;
+        if (h.signals.feed === 'tunnel') return false;
         return failingLog() || h.signals.forwarder === 'dead';
       }
       if (h.signals.feed !== 'gh-forward') return false;
@@ -212,6 +219,16 @@ export function makeWebhookRepair(
             ...hooks,
           };
         }
+        // A job that launchd started late only needs its label back; a restart would drop events.
+        if (
+          adopt &&
+          readState(deps.boardDir)?.feed?.kind === 'gh-forward' &&
+          forwarderAgentAlive(deps, label) &&
+          !forwarderLogFailing(deps)
+        ) {
+          recordFeed(deps.boardDir, { kind: 'gh-forward', agent: label });
+          return { at, action: 'adopt', ok: true, detail: `recorded the running agent ${label}` };
+        }
         // A dropped websocket leaves its `cli` hook behind; a restart into it fails with HTTP 422.
         cleanHooks();
         const r = deps.run('launchctl', ['kickstart', '-k', agentDomain(label)], {
@@ -231,6 +248,9 @@ export function makeWebhookRepair(
           ...hooks,
         };
       } catch (e) {
+        if (adopt && e instanceof ForwarderPersistError && e.agent) {
+          recordFeed(deps.boardDir, { kind: 'gh-forward', agent: e.agent });
+        }
         return {
           at,
           action: 'reinstall',
