@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1771
 title: 'fix(pipeline-cli): git ignores the decision log lock file'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
