@@ -33,7 +33,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
 
 type Block =
   | { kind: 'p'; text: string }
-  | { kind: 'h'; text: string }
+  | { kind: 'h'; level: number; text: string }
   | { kind: 'ul' | 'ol'; items: string[] }
   | { kind: 'code'; text: string };
 
@@ -54,12 +54,12 @@ function blocks(src: string): Block[] {
       out.push({ kind: 'code', text: code.join('\n') });
       continue;
     }
-    const h = /^#{1,6}\s+(.*)$/.exec(line);
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
     const li = /^\s*([-*]|\d+\.)\s+(.*)$/.exec(line);
     if (!line.trim()) flush();
     else if (h) {
       flush();
-      out.push({ kind: 'h', text: h[1]! });
+      out.push({ kind: 'h', level: h[1]!.length, text: h[2]! });
     } else if (li) {
       flush();
       const kind = /\d/.test(li[1]!) ? 'ol' : 'ul';
@@ -83,7 +83,13 @@ export function Markdown({ text }: { text: string }) {
         switch (b.kind) {
           case 'h':
             return (
-              <p key={key} className={styles.subheading}>
+              <p
+                key={key}
+                role="heading"
+                // Below the title of the pane that holds the text.
+                aria-level={Math.min(b.level + 2, 6)}
+                className={styles.subheading}
+              >
                 {inline(b.text, key)}
               </p>
             );

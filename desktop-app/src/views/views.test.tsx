@@ -7,6 +7,8 @@ import { DecisionsView } from './DecisionsView.js';
 import { GRAPH_MAX_NODES, KnowledgeView } from './KnowledgeView.js';
 import { IssuesView } from './IssuesView.js';
 import { MemoriesView } from './MemoriesView.js';
+import { yieldsToScrollRegion } from '../keys/bindings.js';
+import { moveRow, navItems } from '../keys/panes.js';
 import { PLAN_LIMIT, RfcsView, stageWord, taskChip } from './RfcsView.js';
 import { NavContext } from '../nav.js';
 import { ProjectView } from './index.js';
@@ -698,7 +700,7 @@ describe('MemoriesView', () => {
     expect(text(el)).toContain('name a.md');
     await click(el, 'Load more');
     expect(text(el)).toContain('name b.md');
-    await click(el, 'Read a.md');
+    await click(el, /name a\.md/);
     expect(text(el)).toContain('body of a');
   });
 
@@ -721,7 +723,7 @@ describe('MemoriesView', () => {
       handlers({ 'memory.show': () => ({ ok: false, error: 'not-found', file: 'a.md' }) }),
     );
     const el = await mount(<MemoriesView api={s.api} project={P} />);
-    await click(el, 'Read a.md');
+    await click(el, /name a\.md/);
     expect(text(el)).toContain('a.md was not found');
     const failing = createStubApi({ 'memory.list': () => Promise.reject(new Error('down')) });
     expect(text(await mount(<MemoriesView api={failing.api} project={P} />))).toContain('down');
@@ -742,6 +744,123 @@ describe('MemoriesView', () => {
     await click(el, 'Load more');
     expect(text(el)).toContain('Could not load more memory files: later');
     expect(text(el)).toContain('name a.md');
+  });
+});
+
+describe('MemoriesView reading pane', () => {
+  const list = () => ({
+    items: [
+      { file: 'a.md', name: 'A', description: 'first', type: 'feedback', bytes: 4 },
+      { file: 'b.md', name: 'B', description: 'second', type: 'user', bytes: 4 },
+    ],
+    total: 2,
+    offset: 0,
+    limit: PAGE_SIZE,
+    nextOffset: null,
+  });
+  const whole = (text: string) => ({
+    ok: true,
+    file: 'a.md',
+    name: 'A',
+    type: 'feedback',
+    text,
+    offset: 0,
+    bytes: text.length,
+    totalBytes: text.length,
+    nextOffset: null,
+  });
+  const open = async (show: (p: Record<string, unknown>) => unknown) => {
+    const s = createStubApi({ 'memory.list': list, 'memory.show': show });
+    const el = await mount(<MemoriesView api={s.api} project={P} />);
+    await click(el, /first/);
+    return { s, el, pane: () => el.querySelector<HTMLElement>('[data-pane="detail"]')! };
+  };
+  const file = [
+    '---',
+    'name: "Routing races"',
+    'description: >',
+    '  Edit worktree',
+    '  files directly',
+    'metadata:',
+    '  type: feedback',
+    '---',
+    '',
+    '## Why it happens',
+    '',
+    '- **Cause:** two `sessions`',
+    '',
+    'A paragraph.',
+  ].join('\n');
+
+  it('renders the body and shows the metadata as a header', async () => {
+    const { pane } = await open(() => whole(file));
+    const body = pane().querySelector('[data-testid="markdown"]')!;
+    expect(body.querySelector('[role="heading"][aria-level="4"]')!.textContent).toBe(
+      'Why it happens',
+    );
+    expect(body.querySelector('ul li strong')!.textContent).toBe('Cause:');
+    expect(body.querySelector('ul li code')!.textContent).toBe('sessions');
+    expect(text(pane())).not.toContain('---');
+    expect(body.textContent).not.toContain('name:');
+    const header = pane().querySelector('header')!;
+    expect(header.querySelector('h2')!.textContent).toBe('Routing races');
+    expect([...header.querySelectorAll('dt')].map((d) => d.textContent)).toEqual([
+      'description',
+      'type',
+      'file',
+    ]);
+    expect([...header.querySelectorAll('dd')].map((d) => d.textContent)).toEqual([
+      'Edit worktree files directly',
+      'feedback',
+      'a.md',
+    ]);
+  });
+
+  it('shows a memory longer than one read whole', async () => {
+    const parts = ['---\nname: Long\n---\nfirst part, ', 'middle part, ', 'last part'];
+    const { s, pane } = await open((p) => {
+      const i = Number(p.offset ?? 0);
+      return { ...whole(parts[i]!), nextOffset: i + 1 < parts.length ? i + 1 : null };
+    });
+    expect(text(pane())).toContain('first part, middle part, last part');
+    expect(s.calls.filter((c) => c.name === 'memory.show')).toHaveLength(3);
+  });
+
+  it('shows HTML and a script tag as plain text', async () => {
+    const html = '<script>alert(1)</script>\n\n<img src=x onerror=alert(2)> **<b>x</b>**';
+    const { pane } = await open(() => whole(`---\nname: <i>n</i>\n---\n${html}`));
+    expect(pane().querySelector('script, img, b, i')).toBeNull();
+    expect(text(pane())).toContain('<script>alert(1)</script>');
+    expect(text(pane())).toContain('<img src=x onerror=alert(2)>');
+    expect(pane().querySelector('h2')!.textContent).toBe('<i>n</i>');
+  });
+
+  it('is walked and opened from the keyboard', async () => {
+    const s = createStubApi({ 'memory.list': list, 'memory.show': () => whole('body of it') });
+    const el = await mount(
+      <div data-pane="list">
+        <MemoriesView api={s.api} project={P} />
+      </div>,
+    );
+    const rows = [...el.querySelectorAll<HTMLButtonElement>('button[data-nav]')];
+    expect(navItems(el.firstElementChild!)).toEqual(rows);
+    rows[0]!.focus();
+    moveRow('next');
+    expect(document.activeElement).toBe(rows[1]);
+    // A native button: Enter activates it, and focus stays in the list.
+    await act(async () => rows[1]!.click());
+    expect(rows[1]!.closest('li')!.getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement).toBe(rows[1]);
+    const pane = el.querySelector('[data-pane="detail"]')!;
+    expect(pane.textContent).toContain('body of it');
+    expect(yieldsToScrollRegion('ArrowDown', pane)).toBe(true);
+  });
+
+  it('takes focus on the text when opened from elsewhere, and states an empty file', async () => {
+    const s = createStubApi({ 'memory.list': list, 'memory.show': () => whole('') });
+    const el = await mount(<MemoriesView api={s.api} project={P} focusId="a.md" />);
+    expect(document.activeElement).toBe(el.querySelector('[data-pane="detail"]'));
+    expect(text(el)).toContain('This memory file has no text.');
   });
 });
 
@@ -1398,7 +1517,7 @@ describe('untrusted repository text', () => {
       }),
     });
     const el = await mount(<MemoriesView api={s.api} project={P} />);
-    await click(el, 'Read a.md');
+    await click(el, /^nt/);
     assertInert(el, spies);
   });
 
