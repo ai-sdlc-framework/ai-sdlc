@@ -183,6 +183,8 @@ export interface LoopState {
   rotateAsked?: Record<string, number>;
   /** Over-context sessions whose grace lapsed with no rotation and were escalated once (AISDLC-1448). */
   rotateEscalated?: string[];
+  /** Over-context sessions whose first grace ended with a written handoff; one more runs (AISDLC-1793). */
+  rotateProven?: string[];
   /**
    * AISDLC-1465: when the tick first saw each session over its context threshold; dropped once it is
    * under. `status` alerts when no rotation was logged within one tick interval of it.
@@ -275,6 +277,9 @@ export function readLoopState(boardDir: string): LoopState {
         : {}),
       ...(Array.isArray(parsed.rotateEscalated) && parsed.rotateEscalated.length > 0
         ? { rotateEscalated: parsed.rotateEscalated }
+        : {}),
+      ...(Array.isArray(parsed.rotateProven) && parsed.rotateProven.length > 0
+        ? { rotateProven: parsed.rotateProven }
         : {}),
       ...(Array.isArray(parsed.heldEscalated) && parsed.heldEscalated.length > 0
         ? { heldEscalated: parsed.heldEscalated }
@@ -630,9 +635,19 @@ export interface LoopDeps {
    * (AISDLC-1465): an over-context session is never restarted; a lapsed grace is escalated.
    */
   requestRotate?: (name: string) => Promise<{ ok: boolean; reason?: string }>;
-  /** Files the one `session-rotation:<name>` escalation and alerts the operator; returns its id. */
-  escalateRotation?: (name: string) => string | Promise<string>;
-  /** Withdraws rotation alarms whose session is gone (AISDLC-1770); its failure never fails the tick. */
+  /**
+   * Files the one `session-rotation:<name>` escalation and alerts the operator; returns its id, or
+   * undefined when the handoff is written and nothing was filed (AISDLC-1793). `handoffWasProven`
+   * marks the end of the second grace of such a session.
+   */
+  escalateRotation?: (
+    name: string,
+    handoffWasProven: boolean,
+  ) => string | undefined | Promise<string | undefined>;
+  /**
+   * Withdraws rotation alarms whose session is gone (AISDLC-1770) or under its threshold again
+   * (AISDLC-1793); its failure never fails the tick.
+   */
   closeRotationAlarms?: () => unknown;
   /** Records the tick marker; its failure never fails the tick. */
   recordTick?: (marker: DispatchTickMarker) => void;
@@ -1215,6 +1230,7 @@ async function runRestarts(
   const next: Record<string, number> = {};
   const askRotate = deps.requestRotate;
   const escalated = new Set(state.rotateEscalated ?? []);
+  const proven = new Set(state.rotateProven ?? []);
   for (const s of sessions) {
     if (s.name === deps.workerId || s.role === 'operator-dispatch' || done.has(s.name)) continue;
     let cause: RestartReport['cause'] | undefined;
@@ -1230,7 +1246,8 @@ async function runRestarts(
       continue;
     }
     // Over-context: the module's rotation is the only one (AISDLC-1465). Dispatch asks once; a lapsed
-    // grace is escalated once and never restarted, so nothing types into the pane.
+    // grace is escalated once and never restarted, so nothing types into the pane. A grace that ends
+    // with a written handoff files nothing and starts one more (AISDLC-1793).
     if (cause === 'over-context') {
       next[s.name] = streak;
       if (!askRotate || (s.role !== 'planner' && s.role !== 'executor')) continue;
@@ -1260,7 +1277,16 @@ async function runRestarts(
         escalated.add(s.name);
         let reason = 'grace lapsed with no module rotation; not restarted';
         try {
-          if (deps.escalateRotation) reason += `; escalated ${await deps.escalateRotation(s.name)}`;
+          if (deps.escalateRotation) {
+            const id = await deps.escalateRotation(s.name, proven.has(s.name));
+            if (id === undefined) {
+              escalated.delete(s.name);
+              proven.add(s.name);
+              nextAsked[s.name] = 0;
+              continue;
+            }
+            reason += `; escalated ${id}`;
+          }
         } catch (err) {
           reason += `; escalation failed: ${err instanceof Error ? err.message : String(err)}`;
         }
@@ -1282,6 +1308,9 @@ async function runRestarts(
   const stillEscalated = [...escalated].filter((n) => nextAsked[n] !== undefined);
   if (stillEscalated.length > 0) state.rotateEscalated = stillEscalated;
   else delete state.rotateEscalated;
+  const stillProven = [...proven].filter((n) => nextAsked[n] !== undefined);
+  if (stillProven.length > 0) state.rotateProven = stillProven;
+  else delete state.rotateProven;
   state.restartStreak = next;
   return out;
 }

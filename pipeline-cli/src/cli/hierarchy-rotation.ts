@@ -15,6 +15,7 @@ import {
   type HierarchyDeps,
   appendRotationLog,
   checkHandoffProof,
+  escalateUnclearedRotation,
   escalateUnprovenRotation,
   markRotation,
   readRotateRequest,
@@ -61,17 +62,44 @@ export function requestRotate(deps: HierarchyDeps, name: string): void {
   } else writeRotateRequest(deps.boardDir, name, deps.now());
 }
 
-/** File the one escalation for an unproven rotation, log it and raise a desktop notification (AISDLC-1448). */
-export function escalateRotation(deps: HierarchyDeps, repoRoot: string, name: string): string {
-  const request = readRotateRequest(deps.boardDir, name);
-  const entry = readRosterChecked(deps.boardDir).roster.sessions.find((e) => e.name === name);
-  const reason =
-    request && entry && entry.role !== 'operator-dispatch'
-      ? checkHandoffProof(entry.role, name, request.at, { boardDir: deps.boardDir, now: deps.now })
-          .reason
-      : 'no rotation request is recorded';
-  const id = escalateUnprovenRotation(repoRoot, name, reason, deps.now());
-  const line = `handoff unproven; not restarting ${name} (${reason}); escalated ${id}`;
+/**
+ * The end of a rotation grace (AISDLC-1448). An unproven handoff is escalated. A proven one only
+ * gets a log line (AISDLC-1793); when the session is still over its threshold one grace later
+ * (`handoffWasProven`), the escalation says it was not cleared. Returns the decision id, or
+ * undefined when none was filed.
+ */
+export function escalateRotation(
+  deps: HierarchyDeps,
+  repoRoot: string,
+  name: string,
+  handoffWasProven = false,
+): string | undefined {
+  let id: string;
+  let line: string;
+  if (handoffWasProven) {
+    id = escalateUnclearedRotation(repoRoot, name, deps.now());
+    line = `handoff written but ${name} was not cleared; escalated ${id}`;
+  } else {
+    const request = readRotateRequest(deps.boardDir, name);
+    const entry = readRosterChecked(deps.boardDir).roster.sessions.find((e) => e.name === name);
+    const proof =
+      request && entry && entry.role !== 'operator-dispatch'
+        ? checkHandoffProof(entry.role, name, request.at, {
+            boardDir: deps.boardDir,
+            now: deps.now,
+          })
+        : { proven: false, reason: 'no rotation request is recorded' };
+    if (proof.proven) {
+      appendRotationLog(
+        deps.boardDir,
+        deps.now(),
+        `handoff written; not restarting ${name} (${proof.reason}); not escalated`,
+      );
+      return undefined;
+    }
+    id = escalateUnprovenRotation(repoRoot, name, proof.reason, deps.now());
+    line = `handoff unproven; not restarting ${name} (${proof.reason}); escalated ${id}`;
+  }
   appendRotationLog(deps.boardDir, deps.now(), line);
   try {
     desktopNotice(deps.run, `${name}: ${line}`);
