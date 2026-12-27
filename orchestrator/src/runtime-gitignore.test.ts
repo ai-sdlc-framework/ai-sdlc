@@ -41,6 +41,7 @@ describe('runtime gitignore list', () => {
       '.worktrees/',
       'artifacts/_dor/',
       'artifacts/_capabilities/',
+      '.ai-sdlc/_decisions/events.jsonl.lock',
     ]);
     expect(ARTIFACTS_GITIGNORE_ENTRY).toBe('.ai-sdlc/artifacts/');
   });
