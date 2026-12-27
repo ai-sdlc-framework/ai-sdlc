@@ -210,6 +210,88 @@ describe('Worktrees view', () => {
     expect(text(el)).not.toContain('The diff is cut');
   });
 
+  const changed = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      path: `f${i}.ts`,
+      binary: false,
+      added: 1,
+      removed: 0,
+    }));
+  const fileButtons = (el: HTMLElement) => [
+    ...el.querySelectorAll<HTMLButtonElement>('[aria-label="Changed files"] button'),
+  ];
+  const openChanges = async (fake: FakeService) => {
+    const el = await open(fake, 'Worktrees');
+    await vi.waitFor(() =>
+      expect(el.querySelector('[aria-label="Worktrees"] button')).not.toBeNull(),
+    );
+    await click(el.querySelector('[aria-label="Worktrees"] button'));
+    await vi.waitFor(() => expect(fileButtons(el).length).toBeGreaterThan(0));
+    return el;
+  };
+  const escape = (on: Element) =>
+    act(async () => {
+      on.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+  it('opens the diff inside the row of the clicked file; a click and Escape close it', async () => {
+    const fake = new FakeService();
+    fake.projects = [{ ...base, worktrees: [wt], summary, fileDiff: diff() }];
+    const el = await openChanges(fake);
+    const [first, second] = fileButtons(el);
+    const shown = () => el.querySelectorAll('[data-testid="diff"]');
+
+    await click(second!);
+    await vi.waitFor(() => expect(shown()).toHaveLength(1));
+    expect(second!.closest('li')!.contains(shown()[0]!)).toBe(true);
+    expect(first!.closest('li')!.querySelector('[data-testid="diff"]')).toBeNull();
+    expect(second!.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(second);
+
+    await click(second!);
+    expect(shown()).toHaveLength(0);
+    expect(document.activeElement).toBe(second);
+
+    // Escape on the row, and from inside the open diff.
+    for (const from of [() => second!, () => shown()[0]!]) {
+      await click(second!);
+      await vi.waitFor(() => expect(shown()).toHaveLength(1));
+      await escape(from());
+      expect(shown()).toHaveLength(0);
+      expect(document.activeElement).toBe(second);
+      // The worktree stays open: the file's row took the key.
+      expect(fileButtons(el)).toHaveLength(2);
+    }
+  });
+
+  it('lists every one of 552 changed files', async () => {
+    const fake = new FakeService();
+    const files = changed(552);
+    fake.projects = [{ ...base, worktrees: [wt], summary: { ...summary, files, totalFiles: 552 } }];
+    const handle = vi.spyOn(fake, 'handle');
+    const el = await openChanges(fake);
+    expect(fileButtons(el)).toHaveLength(552);
+    expect(text(el)).not.toContain('The list is cut');
+    const sent = handle.mock.calls.map(([, raw]) => JSON.parse(raw) as Record<string, unknown>);
+    expect(sent.find((r) => r.call === 'worktrees.diffSummary')!.params).toEqual({
+      worktree: wt.path,
+      maxFiles: 1000,
+    });
+  });
+
+  it('states how many of more than 1000 files are shown', async () => {
+    const fake = new FakeService();
+    fake.projects = [
+      {
+        ...base,
+        worktrees: [wt],
+        summary: { ...summary, files: changed(1000), totalFiles: 1234, omitted: 234 },
+      },
+    ];
+    const el = await openChanges(fake);
+    expect(text(el)).toContain('The list is cut: 1000 of 1234 files are shown.');
+  });
+
   it('marks a cut summary and a cut diff', async () => {
     const fake = new FakeService();
     fake.projects = [
