@@ -79,7 +79,14 @@ export interface WatchdogReport {
   durationMs: number;
   boardDir: string;
   rows: ReportRow[];
-  cap: { cap: number; limitedBy: string; queued: number; inflight: number };
+  cap: {
+    cap: number;
+    limitedBy: string;
+    queued: number;
+    inflight: number;
+    /** Idle CPU over the last 5 minutes (AISDLC-1808); null when not measured. */
+    idlePercent?: number | null;
+  };
   load: ResourceSnapshot;
   usage: string;
   heldPrs: { pr: number; taskId: string | null; reason: string; holdDate: string | null }[];
@@ -253,7 +260,13 @@ export function runWatchdog(boardDir: string, deps: WatchdogDeps = {}): Watchdog
   let held: WatchdogReport['heldPrs'] = [];
   try {
     const c = capAndUsage(ctx);
-    cap = { cap: c.cap.cap, limitedBy: c.cap.winner, queued: c.queued, inflight: c.inflight };
+    cap = {
+      cap: c.cap.cap,
+      limitedBy: c.cap.winner,
+      queued: c.queued,
+      inflight: c.inflight,
+      idlePercent: c.cap.idle?.percent ?? null,
+    };
     load = c.load;
     usage = c.usage;
   } catch {

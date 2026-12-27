@@ -1,6 +1,8 @@
 /**
  * The ephemeral-executor spawn cap (RFC-0059, AISDLC-1076): `min(executors.max, board ceiling, pacer allowance, load headroom)`.
  *
+ * Load headroom follows the idle CPU of the last 5 minutes (AISDLC-1808, DEC-0696).
+ *
  * `executors.max` comes from the environment (`AI_SDLC_EXECUTORS_MAX`), else `<board>/config.json`
  * `{ "executors": { "max": N } }`, else {@link DEFAULT_EXECUTORS_MAX}. The pacer allowance reads the
  * weekly pace of AISDLC-1072: over the line means 0, inside the hysteresis band (neither clearly
@@ -11,6 +13,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 import { EXECUTOR_LIMIT_FILENAME } from '../kpi/late-pr-events.js';
 import { budgetStatus, type BudgetStatus } from './budget.js';
+import { describeIdleCpu, MIN_IDLE_PERCENT, readIdleCpu, type IdleCpu } from './cpu-idle.js';
 import { noteInterval } from './interval-log.js';
 import { MIN_AVAILABLE_BYTES } from './preflight.js';
 import { readScaleCeiling } from './scale.js';
@@ -64,6 +67,8 @@ export interface ExecutorCap {
   allowance: number;
   /** Total executors the machine load leaves room for; Infinity when it was not measured. */
   headroom: number;
+  /** The idle CPU the headroom used; absent when the machine was not measured. */
+  idle?: IdleCpu;
   cap: number;
   /** The input that set the cap (the first of the four holding the minimum). */
   winner: 'executors.max' | 'board ceiling' | 'pacer allowance' | 'load headroom';
@@ -84,15 +89,18 @@ export function computeCap(
 }
 
 /**
- * Executors the machine has room for in total: 0 at saturation (memory under 4 GiB, or the
- * one-minute load average at or above the core count), else the running count plus the cores
- * not yet loaded. Infinity without a snapshot.
+ * Executors the machine has room for in total: 0 when memory is under 4 GiB, else the running
+ * count, plus one when the CPU was at least {@link MIN_IDLE_PERCENT} percent idle over the last
+ * window. Infinity without a snapshot.
  */
-export function loadHeadroom(snapshot: ResourceSnapshot | undefined, live: number): number {
+export function loadHeadroom(
+  snapshot: ResourceSnapshot | undefined,
+  live: number,
+  idle: IdleCpu = { percent: null },
+): number {
   if (!snapshot) return Number.POSITIVE_INFINITY;
   if (snapshot.availableBytes !== null && snapshot.availableBytes < MIN_AVAILABLE_BYTES) return 0;
-  const free = Math.floor(snapshot.cpus - snapshot.loadAvg1);
-  return free <= 0 ? 0 : live + free;
+  return idle.percent !== null && idle.percent >= MIN_IDLE_PERCENT ? live + 1 : live;
 }
 
 export interface CapInputs {
@@ -120,7 +128,8 @@ export function executorCap(
     }
   }
   const allowance = pacerAllowance(b);
-  const headroom = loadHeadroom(inputs.resources, inputs.live ?? 0);
+  const idle = inputs.resources ? readIdleCpu(boardDir, nowMs) : undefined;
+  const headroom = loadHeadroom(inputs.resources, inputs.live ?? 0, idle);
   const cap = computeCap(max, allowance, ceiling, headroom);
   const named: [ExecutorCap['winner'], number][] = [
     ['executors.max', max],
@@ -129,7 +138,15 @@ export function executorCap(
     ['load headroom', headroom],
   ];
   const winner = (named.find(([, v]) => v <= 0) ?? named.find(([, v]) => v <= cap) ?? named[0])[0];
-  return { max, ...(ceiling === undefined ? {} : { ceiling }), allowance, headroom, cap, winner };
+  return {
+    max,
+    ...(ceiling === undefined ? {} : { ceiling }),
+    allowance,
+    headroom,
+    ...(idle ? { idle } : {}),
+    cap,
+    winner,
+  };
 }
 
 /** Record when the limit reaches 0 and why, and when it lifts (AISDLC-1750). */
@@ -144,5 +161,5 @@ export function noteExecutorLimit(boardDir: string, c: ExecutorCap, at: Date): v
 /** The `EXECUTOR CAP` line of `status`: the cap, all four inputs and the winner. */
 export function formatExecutorCap(c: ExecutorCap): string {
   const show = (n: number): string => (Number.isFinite(n) ? String(n) : 'unlimited');
-  return `EXECUTOR CAP ${c.cap} (executors.max ${c.max}, board ceiling ${c.ceiling ?? 'none'}, pacer allowance ${show(c.allowance)}, load headroom ${show(c.headroom)}; limited by ${c.winner})`;
+  return `EXECUTOR CAP ${c.cap} (executors.max ${c.max}, board ceiling ${c.ceiling ?? 'none'}, pacer allowance ${show(c.allowance)}, load headroom ${show(c.headroom)}${c.idle ? `, ${describeIdleCpu(c.idle)}` : ''}; limited by ${c.winner})`;
 }

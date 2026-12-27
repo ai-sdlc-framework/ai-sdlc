@@ -36,7 +36,13 @@ function project(files: Record<string, unknown> = {}) {
   dirs.push(root);
   const board = path.join(root, '.ai-sdlc', 'dispatch');
   mkdirSync(board, { recursive: true });
-  for (const [name, content] of Object.entries(files)) {
+  // 5 minutes of half idle CPU: one executor above the running ones may start
+  const readings = [0, 300_000].map((ms) => ({
+    at: NOW.getTime() - 300_000 + ms,
+    idle: ms / 2,
+    total: ms,
+  }));
+  for (const [name, content] of Object.entries({ 'cpu-readings.json': { readings }, ...files })) {
     const file = path.join(board, name);
     mkdirSync(path.dirname(file), { recursive: true });
     writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
@@ -66,6 +72,7 @@ const NAMES = [
   'pacer allowance',
   'load headroom',
   'executor cap',
+  'idle CPU',
   'load against cores',
   'available memory floor',
   'resourceGate',
@@ -150,7 +157,9 @@ describe('the limits of a project that uses the defaults', () => {
       expect(row(name).measured, name).toBe(false);
     }
     expect(row('verify slots')).toMatchObject({ measured: true, current: 0 });
-    expect(row('executor cap')).toMatchObject({ value: 3, limitedBy: 'executors.max' });
+    expect(row('executor cap')).toMatchObject({ value: 1, limitedBy: 'load headroom' });
+    expect(row('idle CPU')).toMatchObject({ value: 15, current: 50, measured: true });
+    expect(row('load headroom').detail).toBe('idle CPU 50.0% over 5 min, 15% needed');
   });
 });
 
@@ -205,7 +214,7 @@ describe('the limits of a project that overrides them', () => {
     });
     expect(row('executors.max')).toMatchObject({ value: 5, source: 'file', default: 3 });
     expect(row('board ceiling')).toMatchObject({ value: 2, source: 'file', detail: 'quiet night' });
-    expect(row('executor cap')).toMatchObject({ value: 2, limitedBy: 'board ceiling' });
+    expect(row('executor cap')).toMatchObject({ value: 1, limitedBy: 'load headroom' });
     expect(row('budget pacer 7d')).toMatchObject({ value: 4, source: 'file', measured: true });
     expect(row('budget pacer 5h')).toMatchObject({ value: 20, source: 'file' });
     expect(row('vitest workers')).toMatchObject({ value: 7, source: 'env' });
@@ -231,9 +240,10 @@ describe('the limits of a project that overrides them', () => {
 describe('a cap of 0', () => {
   it.each([
     ['the memory floor', { availableBytes: GIB, loadAvg1: 0, cpus: 8 }, 'memory'],
-    ['the load', { availableBytes: null, loadAvg1: 9, cpus: 8 }, 'load average'],
+    ['an unmeasured CPU', { availableBytes: null, loadAvg1: 0, cpus: 8 }, '15% needed'],
   ])('names the load headroom for %s', (_what, resources, detail) => {
-    const { row } = read(project(), { resources: () => resources });
+    const p = project({ 'cpu-readings.json': { readings: [] } });
+    const { row } = read(p, { resources: () => resources });
     expect(row('executor cap')).toMatchObject({ value: 0, limitedBy: 'load headroom' });
     expect(row('load headroom').value).toBe(0);
     expect(row('load headroom').detail).toContain(detail);

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { enqueueTasks } from '../dispatch/enqueue.js';
 import { writeHeartbeat } from '../dispatch/board.js';
 import type { BudgetStatus } from './budget.js';
+import { recordCpuReading } from './cpu-idle.js';
 import { runDispatchTick, type LoopDeps } from './dispatch-loop.js';
 import { executorCap, formatExecutorCap, loadHeadroom } from './executor-cap.js';
 import { readRosterChecked, writeRoster } from './roster.js';
@@ -24,7 +25,7 @@ import { spawnedExecutorName } from './validate.js';
 
 const GIB = 1024 ** 3;
 const calm: ResourceSnapshot = { availableBytes: 16 * GIB, loadAvg1: 0, cpus: 8 };
-const saturated: ResourceSnapshot = { availableBytes: 16 * GIB, loadAvg1: 8, cpus: 8 };
+const lowMemory: ResourceSnapshot = { availableBytes: GIB, loadAvg1: 0, cpus: 8 };
 const behind: BudgetStatus = { at: 'x', overridden: true };
 const inBand: BudgetStatus = {
   at: 'x',
@@ -97,6 +98,12 @@ function roster(...ids: string[]): void {
   writeRoster(board, { schemaVersion: 'v1', sessions: ids.map(entry) } as never);
 }
 
+/** A full 5 minute window of readings ending at the test clock. */
+function measured(idlePercent: number): void {
+  recordCpuReading(board, new Date(clock - 300_000), { idle: 0, total: 0 });
+  recordCpuReading(board, new Date(clock), { idle: idlePercent, total: 100 });
+}
+
 function deps(idle: () => string[] = () => []): LoopDeps {
   return {
     boardDir: board,
@@ -158,12 +165,12 @@ describe('cap winner', () => {
       cap: 1,
       winner: 'pacer allowance',
     });
-    const low: ResourceSnapshot = { ...calm, loadAvg1: 6 };
-    expect(executorCap(board, clock, env, behind, { resources: low, live: 1 })).toMatchObject({
-      cap: 3,
+    measured(50);
+    expect(executorCap(board, clock, env, behind, { resources: calm, live: 1 })).toMatchObject({
+      cap: 2,
       winner: 'load headroom',
     });
-    expect(executorCap(board, clock, env, behind, { resources: saturated })).toMatchObject({
+    expect(executorCap(board, clock, env, behind, { resources: lowMemory })).toMatchObject({
       cap: 0,
       winner: 'load headroom',
     });
@@ -171,47 +178,51 @@ describe('cap winner', () => {
 
   it('treats low memory as saturation and prints all four inputs', () => {
     expect(loadHeadroom({ ...calm, availableBytes: GIB }, 0)).toBe(0);
-    expect(loadHeadroom({ ...calm, availableBytes: null }, 0)).toBe(8);
+    expect(loadHeadroom({ ...calm, availableBytes: null }, 2, { percent: 50 })).toBe(3);
     expect(loadHeadroom(undefined, 0)).toBe(Infinity);
     writeScaleCeiling(board, { max: 1, reason: 'x', since: 's', by: 'p' });
+    measured(50);
     expect(formatExecutorCap(executorCap(board, clock, env, behind, { resources: calm }))).toBe(
-      'EXECUTOR CAP 1 (executors.max 4, board ceiling 1, pacer allowance unlimited, load headroom 8; limited by board ceiling)',
+      'EXECUTOR CAP 1 (executors.max 4, board ceiling 1, pacer allowance unlimited, load headroom 1, idle CPU 50.0% over 5 min, 15% needed; limited by board ceiling)',
     );
   });
 });
 
 describe('the tick never spawns above the four-input minimum', () => {
-  const run = async (): Promise<void> => {
+  const run = async (running: number): Promise<number> => {
+    spawns = [];
+    roster(...Array.from({ length: running }, (_, i) => `AISDLC-${10 + i}`));
     await runDispatchTick(deps());
+    return spawns.length;
   };
   beforeEach(() => {
     queue('AISDLC-1', 'AISDLC-2', 'AISDLC-3', 'AISDLC-4', 'AISDLC-5');
     writeFileSync(path.join(board, 'config.json'), JSON.stringify({ executors: { max: 4 } }));
+    measured(50);
   });
 
+  it('starts one per tick', async () => {
+    expect(await run(0)).toBe(1);
+  });
   it('executors.max is the minimum', async () => {
-    await run();
-    expect(spawns).toHaveLength(4);
+    expect(await run(4)).toBe(0);
   });
   it('the board ceiling is the minimum', async () => {
     writeScaleCeiling(board, { max: 2, reason: 'x', since: 's', by: 'p' });
-    await run();
-    expect(spawns).toHaveLength(2);
+    expect(await run(2)).toBe(0);
   });
   it('the pacer allowance is the minimum', async () => {
     pacer = inBand;
-    await run();
-    expect(spawns).toHaveLength(1);
+    expect(await run(1)).toBe(0);
   });
-  it('the load headroom is the minimum', async () => {
-    snapshot = { ...calm, loadAvg1: 6 };
-    await run();
-    expect(spawns).toHaveLength(2);
+  it('a busy CPU spawns nothing', async () => {
+    measured(5);
+    recordCpuReading(board, new Date(clock + 1), { idle: 50, total: 1000 });
+    expect(await run(0)).toBe(0);
   });
-  it('a saturated machine spawns nothing', async () => {
-    snapshot = saturated;
-    await run();
-    expect(spawns).toEqual([]);
+  it('low memory spawns nothing', async () => {
+    snapshot = lowMemory;
+    expect(await run(0)).toBe(0);
   });
 });
 
@@ -219,7 +230,7 @@ describe('shrinking under saturation', () => {
   it('downs only idle executors, and only after two ticks', async () => {
     roster('AISDLC-1', 'AISDLC-2');
     inflight('AISDLC-1', spawnedExecutorName('AISDLC-1'));
-    snapshot = saturated;
+    snapshot = lowMemory;
     const idle = () => [spawnedExecutorName('AISDLC-2')];
     await runDispatchTick(deps(idle));
     expect(downs).toEqual([]);
@@ -230,12 +241,12 @@ describe('shrinking under saturation', () => {
 
   it('a recovered cap resets the streak', async () => {
     roster('AISDLC-2');
-    snapshot = saturated;
+    snapshot = lowMemory;
     const idle = () => [spawnedExecutorName('AISDLC-2')];
     await runDispatchTick(deps(idle));
     snapshot = calm;
     await runDispatchTick(deps(idle));
-    snapshot = saturated;
+    snapshot = lowMemory;
     await runDispatchTick(deps(idle));
     expect(downs).toEqual([]);
   });

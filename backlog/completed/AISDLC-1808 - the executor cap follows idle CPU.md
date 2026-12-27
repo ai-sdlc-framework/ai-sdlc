@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1808
 title: 'feat(pipeline-cli): the executor cap follows idle CPU instead of load average'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-26'
 labels:
@@ -44,15 +44,15 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 With load above the core count and 15 percent or more idle over 5 minutes, one more executor may start (test).
-- [ ] #2 Under 15 percent idle nothing new starts and the running executors stay (test).
-- [ ] #3 After a start, no second start happens until a new 5 minute window is measured (test).
-- [ ] #4 `executors.max`, the board ceiling, the pacer allowance and the 4 GiB memory floor still limit the cap (test for each).
-- [ ] #5 A missing, short or broken reading starts nothing new and does not throw (test).
-- [ ] #6 `status`, the limits list and the watchdog report show the idle percent, and waiting tasks are reported while this limit holds them (test).
-- [ ] #7 The `up` resource gate behaves as before (existing tests unchanged).
-- [ ] #8 `docs/operations/cli-hierarchy.md` describes the new rule.
-- [ ] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 With load above the core count and 15 percent or more idle over 5 minutes, one more executor may start (test).
+- [x] #2 Under 15 percent idle nothing new starts and the running executors stay (test).
+- [x] #3 After a start, no second start happens until a new 5 minute window is measured (test).
+- [x] #4 `executors.max`, the board ceiling, the pacer allowance and the 4 GiB memory floor still limit the cap (test for each).
+- [x] #5 A missing, short or broken reading starts nothing new and does not throw (test).
+- [x] #6 `status`, the limits list and the watchdog report show the idle percent, and waiting tasks are reported while this limit holds them (test).
+- [x] #7 The `up` resource gate behaves as before (existing tests unchanged).
+- [x] #8 `docs/operations/cli-hierarchy.md` describes the new rule.
+- [x] #9 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

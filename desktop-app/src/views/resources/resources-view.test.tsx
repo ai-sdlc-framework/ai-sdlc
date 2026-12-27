@@ -93,6 +93,7 @@ function service(state: { age?: number; down?: boolean; queued?: number; broken?
       rows: [
         limit('executor cap', 0, 0, { limitedBy: 'load headroom', unit: 'executors' }),
         limit('load against cores', 12, 45),
+        limit('idle CPU', 15, 8),
         limit('test timeout', 30_000, null, { unit: 'ms', source: 'code' }),
         limit('executors.max', 1, 0, {
           unit: 'executors',
@@ -149,7 +150,7 @@ describe('Resources view: now', () => {
       expect(now).toContain(words);
     }
     expect(card(el, 'Now').querySelector('[aria-label="Held work"]')!.textContent).toBe(
-      '! New tasks are waiting: load is 45 and the limit is 12',
+      '! New tasks are waiting: idle CPU is 8% and 15% is needed',
     );
   });
 
@@ -282,6 +283,7 @@ describe('Resources view: history and limits', () => {
     expect(cells).toEqual([
       ['executor cap', '0 executors', '0 executors', '0 executors', 'env: SOURCE_OF executor cap'],
       ['load against cores', '12', '45', '12', 'env: SOURCE_OF load against cores'],
+      ['idle CPU', '15', '8', '15', 'env: SOURCE_OF idle CPU'],
       ['test timeout', '30 s', 'not measured', '30 s', 'code: SOURCE_OF test timeout'],
       [
         'executors.max',

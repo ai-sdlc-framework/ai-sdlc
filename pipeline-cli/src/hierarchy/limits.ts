@@ -28,6 +28,7 @@ import {
   type BudgetStatus,
   type WindowName,
 } from './budget.js';
+import { describeIdleCpu, MIN_IDLE_PERCENT } from './cpu-idle.js';
 import { DISK_LIMITS, DISK_UNITS, readDiskReport } from './disk-report.js';
 import { dynamicExecutors } from './ephemeral-tick.js';
 import { HOST_WARNING_THRESHOLDS } from './host-warnings.js';
@@ -194,9 +195,7 @@ function executorRows(
         ? 'unlimited: the machine was not measured'
         : lowMemory
           ? 'available memory is under the floor'
-          : cap.headroom <= 0
-            ? 'the load average leaves no core free'
-            : 'the running executors plus the cores not loaded',
+          : describeIdleCpu(cap.idle ?? { percent: null }),
     },
     {
       name: 'executor cap',
@@ -209,13 +208,22 @@ function executorRows(
       limitedBy: cap.winner,
     },
     {
+      name: 'idle CPU',
+      value: MIN_IDLE_PERCENT,
+      unit: '% idle over 5 min, at least',
+      ...use(typeof cap.idle?.percent === 'number' ? Math.round(cap.idle.percent) : null),
+      default: MIN_IDLE_PERCENT,
+      ...code('hierarchy/cpu-idle'),
+      whenReached: 'under it, no new executor is started',
+    },
+    {
       name: 'load against cores',
       value: resources?.cpus ?? os.cpus().length,
       unit: 'load',
       ...use(resources?.loadAvg1),
       default: null,
-      ...code('hierarchy/executor-cap'),
-      whenReached: 'load headroom is 0; with resourceGate on, `up` is refused',
+      ...code('hierarchy/preflight'),
+      whenReached: 'with resourceGate on, `up` is refused',
     },
     {
       name: 'available memory floor',

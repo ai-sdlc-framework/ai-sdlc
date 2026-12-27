@@ -108,6 +108,14 @@ export interface ResourceSnapshot {
   availableBytes: number | null;
   loadAvg1: number;
   cpus: number;
+  /** Summed CPU time counters, for the idle CPU readings of the tick (AISDLC-1808). */
+  cpuTimes?: CpuTimes;
+}
+
+/** `os.cpus()` times summed over all cores, in milliseconds since boot. */
+export interface CpuTimes {
+  idle: number;
+  total: number;
 }
 
 /** Everything the bootstrap needs from the outside world, injected for tests. */

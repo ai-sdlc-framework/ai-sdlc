@@ -31,30 +31,29 @@ describe('holdSentences', () => {
   const one = (rows: LimitRow[], queued: number) =>
     holdSentences([{ project: 'alpha', root: '', rows, queued }]);
 
-  it('names the load and its limit', () => {
-    const rows = [cap(0, 0, 'load headroom'), row('load against cores', 12, 45)];
-    expect(one(rows, 2)).toEqual(['New tasks are waiting: load is 45 and the limit is 12']);
-    expect(one(rows, 0)).toEqual(['A new task would wait: load is 45 and the limit is 12']);
+  it('names the idle CPU and what is needed', () => {
+    const rows = [cap(0, 0, 'load headroom'), row('idle CPU', 15, 8)];
+    expect(one(rows, 2)).toEqual(['New tasks are waiting: idle CPU is 8% and 15% is needed']);
+    expect(one(rows, 0)).toEqual(['A new task would wait: idle CPU is 8% and 15% is needed']);
   });
 
-  it('says why a load just under the limit holds', () => {
-    const rows = [cap(0, 0, 'load headroom'), row('load against cores', 12, 11.3)];
-    expect(one(rows, 1)).toEqual([
-      'New tasks are waiting: load is 11.3 and the limit is 12, which leaves no whole core free',
+  it('says when the idle CPU is not measured yet', () => {
+    expect(one([cap(0, 0, 'load headroom'), row('idle CPU', 15, null)], 1)).toEqual([
+      'New tasks are waiting: idle CPU is not measured over 5 minutes yet',
     ]);
   });
 
-  it('names low memory before load', () => {
+  it('names low memory before the CPU', () => {
     const rows = [
       cap(0, 0, 'load headroom'),
       row('available memory floor', 4 * 1024 ** 3, 2 * 1024 ** 3),
-      row('load against cores', 12, 3),
+      row('idle CPU', 15, 3),
     ];
     expect(one(rows, 1)).toEqual([
       'New tasks are waiting: available memory is 2 GB and the floor is 4 GB',
     ]);
     expect(one([cap(0, 0, 'load headroom')], 1)).toEqual([
-      'New tasks are waiting: the load leaves no core free',
+      'New tasks are waiting: the machine leaves no room',
     ]);
   });
 

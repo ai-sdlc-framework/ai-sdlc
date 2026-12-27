@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 
+import { systemCpuTimes } from './cpu-idle.js';
 import type { CommandRunner, ResourceSnapshot } from './types.js';
 
 /** Minimum available memory before another session may start: 4 GiB. */
@@ -135,7 +136,12 @@ export function systemResourceSnapshot(run: CommandRunner): ResourceSnapshot {
   } else if (existsSync('/proc/meminfo')) {
     availableBytes = parseMemInfo(readFileSync('/proc/meminfo', 'utf-8'));
   }
-  return { availableBytes, loadAvg1: os.loadavg()[0] ?? 0, cpus: os.cpus().length || 1 };
+  return {
+    availableBytes,
+    loadAvg1: os.loadavg()[0] ?? 0,
+    cpus: os.cpus().length || 1,
+    cpuTimes: systemCpuTimes(),
+  };
 }
 
 /**

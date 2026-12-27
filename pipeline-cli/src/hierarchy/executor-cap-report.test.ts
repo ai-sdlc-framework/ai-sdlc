@@ -83,7 +83,8 @@ describe('executor-cap report', () => {
   it('raises it with the claimable count when one task is eligible, and again once a hold clears', () => {
     writeManifest(board, manifest('AISDLC-4'));
     writeManifest(board, manifest('AISDLC-5', { after: ['AISDLC-999'] } as never));
-    const detail = 'cap 0 with 1 claimable of 2 queued (limited by load headroom)';
+    const detail =
+      'cap 0 with 1 claimable of 2 queued (limited by load headroom: idle CPU not measured over 5 min yet, 15% needed)';
     expect(capItems().map((i) => i.detail)).toEqual([detail]);
     writeHold(board, { reason: 'planner hold', since: NOW.toISOString(), by: 'planner' });
     expect(capItems()).toEqual([]);

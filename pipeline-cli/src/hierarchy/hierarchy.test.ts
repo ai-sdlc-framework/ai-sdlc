@@ -1451,7 +1451,7 @@ describe('hierarchy status', () => {
       'last tick: never',
       'context clear thresholds (tokens): planner 150000, operator-dispatch 120000, executor 120000',
       'judgment: DOWN since unknown (no judgment records)',
-      'EXECUTOR CAP 3 (executors.max 3, board ceiling none, pacer allowance unlimited, load headroom 7; limited by executors.max)',
+      'EXECUTOR CAP 0 (executors.max 3, board ceiling none, pacer allowance unlimited, load headroom 0, idle CPU not measured over 5 min yet, 15% needed; limited by load headroom)',
       'unowned PRs: 0',
     ]);
   });

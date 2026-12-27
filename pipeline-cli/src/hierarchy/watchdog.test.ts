@@ -29,6 +29,7 @@ import {
   readMergeToLanded,
   type WatchdogContext,
 } from './handoff-readers.js';
+import { recordCpuReading } from './cpu-idle.js';
 
 vi.mock('node:child_process', async (orig) => {
   const real = await orig<typeof import('node:child_process')>();
@@ -439,6 +440,9 @@ describe('a run', () => {
   });
 
   it('reports queued work with free cap, a requeueable failure, a merged PR not yet completed and eligible worktrees', () => {
+    // idle CPU measured: one more executor may start
+    recordCpuReading(board, new Date(NOW.getTime() - 300_000), { idle: 0, total: 0 });
+    recordCpuReading(board, NOW, { idle: 50, total: 100 });
     write('queue/AISDLC-9010.dispatch.json', {
       taskId: 'AISDLC-9010',
       dispatchedAt: OLD,

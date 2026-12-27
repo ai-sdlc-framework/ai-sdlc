@@ -1897,7 +1897,13 @@ cli-hierarchy scale --clear
 
 Every set and clear is appended to `<board>/scale-events.jsonl` with the caller's roster name. **Tighten-only:** a `--max` above `executors.max` is refused with a message naming the config key (`AI_SDLC_EXECUTORS_MAX`, or `"executors": { "max" }` in `<board>/config.json`); the ceiling can lower the cap, never raise it. Executors may not scale.
 
-**Cap formula.** The spawn cap is `min(executors.max, board ceiling, pacer allowance, load headroom)`, recomputed every tick. Load headroom is 0 when available memory is under 4 GiB or the one-minute load average is at or above the core count, else the running executors plus the cores not yet loaded. At saturation the tick spawns nothing. When the cap has stayed below the running count for two ticks in a row, the tick downs the surplus, choosing only executors with no inflight task; an executor holding a task is never downed for scale. `status` prints the `EXECUTOR CAP` line with all four inputs and the one that limits.
+**Cap formula.** The spawn cap is `min(executors.max, board ceiling, pacer allowance, load headroom)`, recomputed every tick. Load headroom follows measured idle CPU, not the load average (DEC-0696, AISDLC-1808):
+
+- It is 0 when available memory is under 4 GiB.
+- It is the running executors plus one when the CPU was at least 15 percent idle on average over the last 5 minutes.
+- Otherwise it is the running executors: nothing new starts and nothing running is stopped.
+
+Every `tick` stores a reading of the summed `os.cpus()` times in `<board>/cpu-readings.json`; idle percent is the idle difference divided by the total difference. Only the tick writes readings; `status`, `limits` and the watchdog read them. The window begins again at each executor start, so there is at most one start per window. With no full window (first tick, more than 10 minutes between readings, counters that went backwards after a restart, a missing or broken file) nothing new starts until 5 minutes are measured. The watchdog reports claimable tasks that wait on this limit, and names the idle percent. The `up` resource gate is separate and still reads the load average. When the cap has stayed below the running count for two ticks in a row, the tick downs the surplus, choosing only executors with no inflight task; an executor holding a task is never downed for scale. `status` prints the `EXECUTOR CAP` line with all four inputs and the one that limits.
 
 ### `tick`
 
