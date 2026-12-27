@@ -274,6 +274,34 @@ describe('CI round bound (AISDLC-1231)', () => {
     expect(decide(red, rec).action).toBe('reenter');
   });
 
+  describe('a queued round (AISDLC-1792)', () => {
+    // A round ordered on HNEW, then a later pass recorded another action on the same head.
+    const ordered = record([
+      ...hist(1, () => 'HNEW'),
+      { ts: 't', state: 'pending' as const, action: 'none', headSha: 'HNEW' },
+    ]);
+    const queued: ReconcilePr = { ...red, manifestState: 'queue' };
+
+    it('is not routed while no executor has started it', () => {
+      expect(decide(queued, ordered)).toMatchObject({ action: 'none' });
+      expect(decide(queued, ordered).note).toBeUndefined();
+    });
+
+    it('is routed once it was claimed and ended with no new head', () => {
+      expect(decide(red, ordered)).toMatchObject({
+        action: 'route-to-planner',
+        note: 'ci-rounds@2',
+      });
+    });
+
+    it('does not allow a fourth round on a new head', () => {
+      expect(decide(queued, record(hist(3)))).toMatchObject({
+        action: 'route-to-planner',
+        note: 'ci-rounds@4',
+      });
+    });
+  });
+
   it('a green head resets the count', () => {
     const h = [
       ...hist(3),

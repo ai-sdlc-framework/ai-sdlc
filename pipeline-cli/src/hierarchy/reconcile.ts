@@ -510,7 +510,8 @@ export function ciRoundsOf(record: LandingRecord | undefined): number {
 /**
  * AISDLC-1231: a task PR with a red check gets a developer round automatically, bounded by
  * `maxCiRounds`. A fourth round, or a round on the head the previous round started from
- * (the executor pushed nothing), goes to the planner as `ci-rounds@<n>`.
+ * (the executor pushed nothing), goes to the planner as `ci-rounds@<n>`. A round on this head
+ * whose manifest is still queued has not started, so it is waited for.
  */
 function guardCiRounds(
   d: Decision,
@@ -521,6 +522,13 @@ function guardCiRounds(
   if (!record || !f.headSha) return undefined;
   // The round for this head is already ordered; the pass is the idempotent no-op.
   if (record.action === 'reenter' && record.headSha === f.headSha) return undefined;
+  const lastRound = [...record.history]
+    .reverse()
+    .find((h) => h.action === 'reenter' && h.state === 'real-failure');
+  const sameHead = lastRound !== undefined && lastRound.headSha === f.headSha;
+  // AISDLC-1792: a later pass may have recorded another action; the queued round is still the
+  // one ordered for this head.
+  if (sameHead && f.manifestState === 'queue') return { ...d, action: 'none' };
   // AISDLC-1238: a head that differs from the last round's only by chore commits is no progress.
   if (f.choreOnlySince) {
     return {
@@ -530,10 +538,6 @@ function guardCiRounds(
     };
   }
   const n = ciRoundsOf(record);
-  const lastRound = [...record.history]
-    .reverse()
-    .find((h) => h.action === 'reenter' && h.state === 'real-failure');
-  const sameHead = lastRound !== undefined && lastRound.headSha === f.headSha;
   if (n < maxCiRounds && !sameHead) return undefined;
   return { ...d, action: 'route-to-planner', note: `ci-rounds@${n + 1}` };
 }

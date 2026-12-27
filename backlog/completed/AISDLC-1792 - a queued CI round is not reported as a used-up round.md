@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1792
 title: 'fix(pipeline-cli): a queued CI round is not reported as a used-up round'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-26'
 labels:
@@ -33,13 +33,41 @@ A round that waits too long in the queue is the job of the existing queue alarms
 
 ## Acceptance Criteria
 
-- [ ] #1 A red PR with a queued round and another action recorded in between is not routed (test with the history above).
-- [ ] #2 After the round was claimed and ended with no new head, the PR is still routed with `ci-rounds@2` (test).
-- [ ] #3 A fourth round is still refused (test).
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A red PR with a queued round and another action recorded in between is not routed (test with the history above).
+- [x] #2 After the round was claimed and ended with no new head, the PR is still routed with `ci-rounds@2` (test).
+- [x] #3 A fourth round is still refused (test).
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Seen by the planner and listed for filing on 2026-12-26. The operator asked on 2026-12-26 that recommended fixes are filed without waiting for a reply.
 - **Related.** AISDLC-1231, AISDLC-1238, AISDLC-1382.
 - **Control.** The round limit is unchanged. Only a round that has not started stops counting as finished.
+
+## Final Summary
+
+## Summary
+
+A CI round that was ordered for the current head and is still queued is now waited for, even if a later pass recorded another action. The PR is no longer held for the planner with ci-rounds@2 in that case. Draft PR opened.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/reconcile.ts
+- pipeline-cli/src/hierarchy/ci-round.test.ts
+
+## Design decisions
+
+The tests are in ci-round.test.ts, where the existing round-bound tests are, not in reconcile.test.ts. The full verification ran before the rebase, which brought in one desktop-app commit (#4220); the pre-push checks then passed, with 100% patch coverage on reconcile.ts. The task file under backlog/tasks has an uncommitted status change (To Do to In Progress) that I did not make; I left it out of the commit, and it has not been moved to backlog/completed.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (4558 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
