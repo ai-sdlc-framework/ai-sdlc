@@ -2585,6 +2585,19 @@ and never counted as swept. A failed PR lookup keeps the worktree. Branches (loc
 origin) are never deleted, so a resume recreates the directory from the branch. Review ledgers
 stranded in a worktree are made recoverable before any sweep (AISDLC-966).
 
+**When the sweep skips a worktree (AISDLC-1796).** A kept worktree of delivered, merged or
+completed work loses `node_modules` and ignored build output only when it is idle. The sweep
+leaves them when any of these holds, and tries again on the next sweep:
+
+- the task is inflight on the board, or its `.active-task` sentinel is under `sentinelMs` old;
+- the worktree has a detached HEAD, as during a rebase (such a worktree is skipped altogether);
+- a rebase or merge is in progress;
+- it has uncommitted or untracked files, or commits not reachable from `origin`;
+- a process has its working directory inside it (`lsof -d cwd`);
+- git or `lsof` cannot answer. A host without `lsof` therefore prunes nothing.
+
+These checks guard the output of kept worktrees. Removals follow the table above.
+
 **Removal log.** Every removal attempt appends one JSON line to `<board-dir>/worktree-sweep.jsonl`
 (`at`, `path`, `taskId`, `branch`, `disposition`, `unsaved`, `result`). The file is append-only
 and later sweeps never rewrite it.
