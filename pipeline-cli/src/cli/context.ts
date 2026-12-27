@@ -55,12 +55,7 @@ import {
   toEntries,
   type WriteResult,
 } from '../knowledge/knowledge-store.js';
-import {
-  countIngestWrite,
-  emptyIngestCounts,
-  ingestEntry,
-  type IngestWriteCounts,
-} from '../knowledge/ingest-write.js';
+import type { IngestWriteCounts } from '../knowledge/ingest-write.js';
 import { captureFactForProject, exportableEntries } from '../knowledge/data-room.js';
 import {
   checkKnowledgeBackend,
@@ -72,7 +67,7 @@ import { importDecisions } from '../knowledge/import-decisions.js';
 import { projectAll } from '../decisions/projection.js';
 import { ingestMemoryForProject } from '../knowledge/ingest-memory.js';
 import { resolveMemoryDir } from '../memory-dream/resolve-dir.js';
-import { sectionsToEntries } from '../knowledge/ingest-sections.js';
+import { ingestSectionEntries, sectionsToEntries } from '../knowledge/ingest-sections.js';
 import { VOCAB_KINDS, type VocabKind, type VocabTarget } from '../knowledge/ontology.js';
 import { auditLines, readKnowledgeLog } from '../knowledge/log.js';
 import { citationRate, renderCitationRate, sessionIds } from '../knowledge/eval/citation.js';
@@ -1068,24 +1063,11 @@ export function buildContextCli(argv: string[] = hideBin(process.argv)): Argv {
           }),
         );
         const { principal } = resolveActor(projectDir);
-        const counts = { ...emptyIngestCounts(), unchanged: 0 };
-        const report = (line: string): boolean => process.stderr.write(`${line}\n`);
-        // Found by id, so an entry stored under an earlier path is re-ingested where it is.
-        const stored = new Map(store.list('tracked').map((s) => [s.fields.id, s]));
-        for (const e of entries) {
-          const prior = stored.get(e.fields.id);
-          if (prior?.fields.contentHash === e.fields.contentHash && prior?.body === e.body) {
-            counts.unchanged++;
-            continue;
-          }
-          const exists = prior !== undefined;
-          const r = await ingestEntry(
-            store,
-            { fields: e.fields, body: e.body },
-            { scope: 'tracked', path: e.path, principal, exists },
-          );
-          countIngestWrite(counts, r, report);
-        }
+        const counts = await ingestSectionEntries(store, entries, {
+          projectDir,
+          principal,
+          report: (line) => process.stderr.write(`${line}\n`),
+        });
         reportIngest(counts, ['created', 'updated', 'unchanged']);
       },
     )

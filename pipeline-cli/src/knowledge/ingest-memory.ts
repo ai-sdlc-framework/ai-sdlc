@@ -27,6 +27,8 @@ import {
   countIngestWrite,
   emptyIngestCounts,
   ingestEntry,
+  refuseSharedId,
+  sourceOwner,
   type IngestWriteCounts,
 } from './ingest-write.js';
 import { resolveKnowledgePrincipal, systemPrincipalDeps } from './principal.js';
@@ -146,6 +148,7 @@ export async function ingestMemoryTrunk(
       o.projectDir,
     );
   const live = new Set<string>();
+  const written = new Map<string, string>();
   for (const n of readMemoryFolder(o.memoryDir).notes) {
     if (n.problems.length > 0) {
       result.skipped++;
@@ -156,16 +159,24 @@ export async function ingestMemoryTrunk(
     if (errors.length > 0) throw new Error(`${String(fields.id)}: ${errors.join('; ')}`);
     live.add(`${String(fields.id)}.md`);
     const path = join(MEMORY_TRUNK, `${String(fields.id)}.md`);
-    const prior = store.get(String(fields.id), { scope: 'protected', path });
-    if (
-      prior &&
-      prior.fields.contentHash === fields.contentHash &&
-      prior.fields.status !== 'superseded'
-    ) {
+    const id = String(fields.id);
+    const file = String(fields.source);
+    const prior = store.get(id, { scope: 'protected', path });
+    // Never overwrite the entry of another note that still exists (AISDLC-1797).
+    const priorFile = written.get(id) ?? String(prior?.fields.source ?? '');
+    const owner = priorFile ? sourceOwner(o.projectDir, priorFile, file) : 'same';
+    if (owner === 'other') {
+      refuseSharedId(result, id, file, priorFile, report);
+      continue;
+    }
+    written.set(id, file);
+    const sameHash = prior?.fields.contentHash === fields.contentHash;
+    if (owner === 'same' && prior && sameHash && prior.fields.status !== 'superseded') {
       result.unchanged++;
       continue;
     }
-    if (prior) {
+    // A moved note with unchanged text only gets its new source; it supersedes nothing.
+    if (prior && !(owner === 'gone' && sameHash)) {
       fields.supersedes = `${String(fields.id)}@${String(prior.fields.contentHash)}`;
     }
     const r = await writeEntry(store, path, fields, n.body.trim(), {

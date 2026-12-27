@@ -124,6 +124,57 @@ describe('ingestMemoryForProject', () => {
   });
 });
 
+describe('two notes with one id (AISDLC-1797)', () => {
+  const ingest = () => ingestMemoryForProject(dir, mem, '2026-12-27');
+  let err: ReturnType<typeof vi.spyOn>;
+  const reported = (): string => err.mock.calls.map((c) => String(c[0])).join('');
+  beforeEach(() => {
+    err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  });
+  afterEach(() => err.mockRestore());
+
+  it('leaves the entry of the first note and reports the id and both files', async () => {
+    note('a-b.md', 'user', 'first');
+    await ingest();
+    const before = entry('a-b.md');
+    note('a_b.md', 'user', 'second');
+    const r = await ingest();
+    expect([r.rejected, r.updated, r.created]).toEqual([1, 0, 0]);
+    expect(entry('a-b.md')).toEqual(before);
+    expect(reported()).toContain('memory-a-b: .claude/memory/a_b.md and .claude/memory/a-b.md');
+  });
+
+  it('writes the first of two new notes in one run and reports the second', async () => {
+    note('a-b.md', 'user', 'first');
+    note('a_b.md', 'user', 'second');
+    const r = await ingest();
+    expect([r.created, r.rejected]).toEqual([5, 1]);
+    expect(entry('a-b.md').source).toBe('.claude/memory/a-b.md');
+  });
+
+  it.each(['first', 'changed'])(
+    'updates the entry from the new note when its source note is gone (%s)',
+    async (body) => {
+      note('a-b.md', 'user', 'first');
+      await ingest();
+      const before = entry('a-b.md');
+      rmSync(join(mem, 'a-b.md'));
+      // Same name and description, so `first` is a move with unchanged text.
+      writeFileSync(
+        join(mem, 'a_b.md'),
+        serializeNote({ name: 'a-b', description: 'about a-b.md', type: 'user', body }),
+      );
+      const r = await ingest();
+      expect([r.updated, r.rejected, r.superseded]).toEqual([1, 0, 0]);
+      const after = entry('a-b.md');
+      expect(after.source).toBe('.claude/memory/a_b.md');
+      expect(after.supersedes).toBe(
+        body === 'first' ? undefined : `memory-a-b@${String(before.contentHash)}`,
+      );
+    },
+  );
+});
+
 describe('ledger and scope', () => {
   it('marks harness-recalled notes loaded so the engine does not inject them again', async () => {
     await ingestMemoryForProject(dir, mem, '2026-10-29');
