@@ -22,7 +22,7 @@ vi.mock('../pipeline/sandbox-runner.js', async (importOriginal) => {
 import { MockSandboxDriver } from '../pipeline/sandbox-runner.js';
 import { runCleanRoomSigner, unsignedReportPath } from '../pipeline/clean-room-signer.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
-import { stateOfRun } from '../governance/fork-status.js';
+import { renderStatusComment, stateOfRun } from '../governance/fork-status.js';
 import { _ucvgSeams, runUcvgCli } from './ucvg.js';
 
 const HEAD = 'a'.repeat(40);
@@ -137,6 +137,22 @@ describe('sandbox stop (AISDLC-1760)', () => {
     expect(report.consensus.approved).toBe(false);
     expect(report.sandboxStop.outcome).toBe('error');
     expect(log).toContain('error=docker: boom');
+    expect(log).toContain('See the Stage 2 log.');
+    expect(readFileSync(summary, 'utf8')).toContain('See the Stage 2 log.');
+    // The gate status is this message; the status comment is rendered from the report.
+    expect(report.sandboxStop.message).not.toMatch(/\blog\b/i);
+    const comment = renderStatusComment({
+      ...stateOfRun({
+        classifyResult: 'success',
+        budgetAllowed: 'true',
+        degraded: 'false',
+        signResult: 'failure',
+        report,
+      }),
+      headSha: HEAD,
+    });
+    expect(comment).toContain(report.sandboxStop.message);
+    expect(comment).not.toMatch(/\blog\b/i);
     const signed = runStage4();
     expect(signed.success).toBe(false);
     expect(signed.success ? '' : signed.error).toContain('Sandbox error');

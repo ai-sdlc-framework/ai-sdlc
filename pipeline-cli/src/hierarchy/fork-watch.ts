@@ -58,7 +58,10 @@ export function deriveForkState(facts: ForkFacts, prior: ForkState | null): Fork
   if (gate === 'pending') {
     return facts.gate!.description.startsWith('Not started') ? 'limit-reached' : 'review-running';
   }
-  if (facts.approval === 'approved') return 'approved';
+  // The verdict check is not in `others`, so a rollup it alone holds keeps the PR `approved`.
+  if (facts.approval === 'approved') {
+    return facts.others === 'failed' ? 'checks-failed' : 'approved';
+  }
   // After a passing review the rollup stays red, or runs again, until the verdict is consumed.
   if (gate === 'success' && (facts.rollup === 'failure' || facts.rollup === 'pending')) {
     if (facts.others === 'failed') return 'checks-failed';

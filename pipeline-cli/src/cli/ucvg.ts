@@ -510,14 +510,16 @@ async function runSandboxAndReview(args: {
     if (differentialTest.sandboxError) {
       const stop = describeStop(sandboxResult);
       const sr = sandboxResult as { error?: string };
+      // For maintainers only: the report's message goes to the contributor.
+      const where = stop.outcome === 'error' ? ' See the Stage 2 log.' : '';
       process.stderr.write(
-        `[stage-2] ${stop.message}${sr.error ? ` error=${sr.error.slice(0, 8000)}` : ''}\n`,
+        `[stage-2] ${stop.message}${where}${sr.error ? ` error=${sr.error.slice(0, 8000)}` : ''}\n`,
       );
       const reportPath = writeReport(args.workDir, args.prNumber, {
         ...buildUnsignedReport(args.prNumber, args.headSha, args.baseSha, differentialTest),
         sandboxStop: stop,
       });
-      appendJobSummary(`### UCVG sandbox stopped\n\n${stop.message}\n`);
+      appendJobSummary(`### UCVG sandbox stopped\n\n${stop.message}${where}\n`);
       emit({ ok: true, reportPath });
       return;
     }
