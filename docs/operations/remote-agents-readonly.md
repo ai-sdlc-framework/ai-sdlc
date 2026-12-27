@@ -106,7 +106,7 @@ The guard runs before any other step (before even path resolution). It checks th
 
 1. **`CLAUDE_CODE_ENV=ccr`** — canonical env var injected by Claude Code in CCR sessions. Exact, case-sensitive match.
 2. **`CLAUDE_REMOTE_EXECUTION=1`** — alternative injection used in some operator configurations.
-3. **`CLAUDE_CODE_ENV` set (any value) + `~/.ai-sdlc/signing-key.pem` absent** — conservative fallback. Fires only when BOTH hold, to avoid false-positives on local sessions that haven't run `/ai-sdlc init-signing-key` yet.
+3. **`CLAUDE_CODE_ENV` set (any value) + `~/.ai-sdlc/signing-key.pem` absent** — conservative fallback. Fires only when BOTH hold. No command creates this key file now that attestation signing is removed (DEC-0284), so a local session that sets `CLAUDE_CODE_ENV` and has no such file also matches.
 
 ### Override for test environments
 
@@ -132,7 +132,7 @@ For the architectural paths that WOULD enable `/ai-sdlc execute` from CCR (signi
 
 - `CLAUDE.md` — "Remote agents (`/schedule`) — read-only by design" section
 - `ai-sdlc-plugin/commands/execute.md` — "Remote-sandbox guard (AISDLC-442)" section
-- `docs/operations/init.md` — how to run `/ai-sdlc init-signing-key` on a local session
+- `docs/operations/init.md` — bootstrapping a repo from a local session
 - RFC-0042 — v6 attestation schema (Merkle-transcript model, operator-local signing)
 
 ## Reference moved from CLAUDE.md (AISDLC-651.2)

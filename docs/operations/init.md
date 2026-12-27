@@ -51,7 +51,7 @@ accepts the prescriptive default ratified in Q1 of the
 | # | Prompt | If yes, scaffolds |
 |---|---|---|
 | 1 | "Will this repo use Definition-of-Ready gates?" | `.ai-sdlc/dor-config.yaml`, `.github/workflows/dor-ingress.yml` |
-| 2 | "Do you want attestation infrastructure (audit-only)?" | `.ai-sdlc/trusted-reviewers.yaml`, `.github/workflows/verify-attestation.yml`, `.husky/pre-push` (sign block appended) |
+| 2 | "Do you want attestation infrastructure (audit-only)?" | `.ai-sdlc/trusted-reviewers.yaml` (empty stub), `.ai-sdlc/verdicts/.gitkeep`, a no-op block in the pre-push hook (`.husky/pre-push` or `.git/hooks/pre-push`) |
 | 3 | "Add review classifier for cost-optimized reviews?" | `.ai-sdlc/review-classifier.yaml` (stub; runtime ships in AISDLC-141) |
 | 4 | "Apply recommended branch protection?" | PUT `/repos/{owner}/{repo}/branches/main/protection` via `gh api` (required checks: `ai-sdlc/pr-ready`, `codecov/patch`) |
 | 5 | "Scaffold GitHub Actions workflows (gate, review, attestation, auto-merge)?" | `.github/workflows/ai-sdlc-gate.yml`, `.github/workflows/verify-attestation.yml`, `.github/workflows/ai-sdlc-review.yml`, `.github/workflows/auto-enable-auto-merge.yml` (AISDLC-261) |
@@ -138,10 +138,15 @@ git commit -m "chore: bootstrap AI-SDLC config"
 
 ```bash
 ai-sdlc init --add attestation
-# Then:
-/ai-sdlc init-signing-key            # one-time: generate your key
-# open a PR appending the printed YAML block to .ai-sdlc/trusted-reviewers.yaml
 ```
+
+This writes three things and leaves existing files untouched:
+
+- `.ai-sdlc/trusted-reviewers.yaml`, a stub with an empty `reviewers: []` list.
+- `.ai-sdlc/verdicts/.gitkeep`.
+- A no-op `ai-sdlc:attestation-sign-block` in `.husky/pre-push`, or in `.git/hooks/pre-push` when the repo does not use husky. It is not installed when the hook path leads outside the project.
+
+No key is needed: attestation envelopes are no longer signed or verified, and the merge gate reads the review verdict record (`cli-attestation verdict-check`).
 
 ### Adopting branch protection later (with a dry-run preview)
 
@@ -241,8 +246,7 @@ covers the prompts) to bypass interactive input.
 
 Delete the scaffolded files. The features are file-presence-driven —
 remove `.ai-sdlc/dor-config.yaml` + `.github/workflows/dor-ingress.yml`
-to disable DoR; remove `.github/workflows/verify-attestation.yml` to
-disable attestation verification; etc.
+to disable DoR; etc.
 
 ## Design notes
 
@@ -250,11 +254,9 @@ disable attestation verification; etc.
   scaffolded UNCONDITIONALLY because every adopter benefits from the
   single rollup `ai-sdlc/pr-ready` check. There's no `--without-gate`
   flag — operators who want to opt out can delete the file.
-- **Q3 (attestation = audit-only).** The scaffolded
-  `verify-attestation.yml` is the audit-only variant. It logs verification
-  results to the workflow run log but does NOT post a required commit
-  status. Promoting attestation to a hard gate is an explicit operator
-  action documented in [`quality-gate.md`](./quality-gate.md).
+- **Q3 (attestation).** `init` scaffolds no attestation
+  verifier workflow. The gate workflow's `verdict-check` job reads the review
+  verdict record; see [`quality-gate.md`](./quality-gate.md).
 - **Q4(b) (interactive default + `--yes` escape hatch).** The wizard is
   the default to give first-time adopters a guided bootstrap; `--yes`
   exists for CI/scripted use. `--with-X` flags are for operators who

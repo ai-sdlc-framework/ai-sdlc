@@ -41,10 +41,6 @@ const EXCLUDED_DIRS = new Set(['audits', 'upstream-bug-reports', 'whitepapers'])
 export const ALLOWLIST = {
   'docs/operations/attestation-troubleshooting.md':
     'still names init-signing-key or .v6.dsse.json as current (AISDLC-1313 left it out of the 15-file budget); fix the page, then delete this entry',
-  'docs/operations/init.md':
-    'still names init-signing-key or .v6.dsse.json as current (AISDLC-1313 left it out of the 15-file budget); fix the page, then delete this entry',
-  'docs/operations/remote-agents-readonly.md':
-    'still names init-signing-key or .v6.dsse.json as current (AISDLC-1313 left it out of the 15-file budget); fix the page, then delete this entry',
   'docs/operations/review-policy.md':
     'still names init-signing-key or .v6.dsse.json as current (AISDLC-1313 left it out of the 15-file budget); fix the page, then delete this entry',
   'docs/operations/transcript-leaves-migration.md':
