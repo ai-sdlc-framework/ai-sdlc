@@ -545,6 +545,7 @@ export function mapBacklogTaskToAdmissionInput(
     authorLogin: snap.createdBy,
     backlogContext: {
       priority: normalizeBacklogPriority(snap.priority),
+      priorityField: snap.priority ?? undefined,
       dependencyCount: snap.dependencies.length,
       referenceCount: snap.references.length,
       acceptanceCriteriaCount: snap.acceptanceCriteria.length,

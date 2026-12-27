@@ -199,6 +199,23 @@ scorer.
 the score into Product / Design / Engineering signals and surfacing
 cross-pillar `tensions[]` (e.g. `PRODUCT_HIGH_DESIGN_LOW`).
 
+### Explicit priority in the admission score
+
+The explicit-priority part of `HC` runs from -1 to 1, with 0 neutral. One rule
+covers GitHub and Backlog.md and ignores case. There is nothing to configure.
+
+| Label or priority field value | Score |
+|---|---|
+| `p0`, `priority:p0`, `priority/p0`, `critical`, `high` | 1 |
+| `p1`, `priority:p1`, `priority/p1` | 0.5 |
+| `p2`, `priority:p2`, `priority/p2`, `medium` | 0 |
+| `p3`, `priority:p3`, `priority/p3` | -0.5 |
+| `low`, `backlog` | -1 |
+
+- With several priority labels, the highest score wins.
+- The task priority field counts only when no label above is present.
+- An item with neither scores 0.
+
 See [Design Intent & Soul Alignment](design-intent) for the full API
 surface (admission enrichment, three-layer scorer, feedback flywheel,
 drift monitor, pattern-test CLI).

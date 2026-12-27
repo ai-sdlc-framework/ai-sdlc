@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1775
 title: 'fix(orchestrator): priority labels score by one shared rule that ignores case'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
