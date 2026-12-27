@@ -227,9 +227,18 @@ export interface DecisionPage {
   skipped: number;
 }
 
+/** Settled decisions: last change first, then the highest id number. */
+function byLastChange(a: Decision, b: Decision): number {
+  return (
+    Date.parse(b.metadata.updated) - Date.parse(a.metadata.updated) ||
+    b.metadata.id.localeCompare(a.metadata.id, 'en', { numeric: true })
+  );
+}
+
 /**
  * One page of decisions: those still waiting for an answer first (ranked as
- * `rankDecisions` orders them), settled ones after. The cursor is an opaque offset.
+ * `rankDecisions` orders them), settled ones after, most recently changed first
+ * (AISDLC-1764). The cursor is an opaque offset.
  * `state` keeps only one of the two halves; `total` and the cursor then follow it.
  */
 export function listDecisionsPage(opts: {
@@ -243,7 +252,7 @@ export function listDecisionsPage(opts: {
   const settled = decisions.filter((d) => isClosedLifecycle(d.status.lifecycle));
   const ordered = [
     ...(opts.state === 'closed' ? [] : rankDecisions(open)),
-    ...(opts.state === 'open' ? [] : rankDecisions(settled)),
+    ...(opts.state === 'open' ? [] : settled.sort(byLastChange)),
   ];
   const requested =
     opts.limit !== undefined && Number.isFinite(opts.limit)
