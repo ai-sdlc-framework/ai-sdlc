@@ -18,10 +18,18 @@ import type { CommandRunner, RosterEntry } from './types.js';
 /** Delivers one line to a roster session. Injected in tests. */
 export type BriefSender = (entry: RosterEntry, message: string) => void;
 
-/** The one-line message that names the brief. */
-export function briefMessage(briefFile: string, cwd: string): string {
-  const rel = path.relative(cwd, briefFile);
-  const shown = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : briefFile;
+/** The one-line message that names the brief. `paths` sets the path rules (injected in tests). */
+export function briefMessage(
+  briefFile: string,
+  cwd: string,
+  paths: typeof path.posix = path,
+): string {
+  const rel = paths.relative(cwd, briefFile);
+  // Only the platform's separator becomes "/": on POSIX a backslash is part of a name.
+  const shown =
+    rel && !rel.startsWith('..') && !paths.isAbsolute(rel)
+      ? rel.split(paths.sep).join('/')
+      : briefFile;
   // The text is typed into a terminal: only plain path characters, never a sanitised guess.
   if (!/^[A-Za-z0-9._/-]+$/.test(shown)) {
     throw new Error(

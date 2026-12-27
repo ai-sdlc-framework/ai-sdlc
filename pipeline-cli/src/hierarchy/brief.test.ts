@@ -465,6 +465,24 @@ describe('notify', () => {
     expect(briefMessage('/elsewhere/b.md', '/repo')).toContain('/elsewhere/b.md');
   });
 
+  it('accepts a safe path inside the checkout under Windows path rules', () => {
+    expect(briefMessage('C:/repo/briefs/demo.md', 'C:/repo', path.win32)).toContain(
+      'ready: briefs/demo.md.',
+    );
+  });
+
+  it('refuses another drive or an unsafe character under Windows path rules', () => {
+    for (const bad of ['D:/repo/briefs/demo.md', 'C:/repo/briefs/de;mo.md']) {
+      expect(() => briefMessage(bad, 'C:/repo', path.win32)).toThrow(/refusing to announce/);
+    }
+  });
+
+  it('refuses a file name that contains a backslash on POSIX', () => {
+    expect(() => briefMessage('/repo/briefs\\demo.md', '/repo', path.posix)).toThrow(
+      /refusing to announce/,
+    );
+  });
+
   it('refuses to announce a path with characters outside the whitelist', () => {
     for (const bad of [
       '/repo/a\nb.md',
