@@ -2,7 +2,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defaultRunner } from '../runtime/exec.js';
 import { stripGitRedirects } from '../hierarchy/git-env.js';
@@ -24,6 +24,13 @@ function git(dir: string, ...args: string[]): void {
     env: stripGitRedirects(process.env),
     stdio: 'ignore',
   });
+}
+
+function gitOutput(dir: string, ...args: string[]): string {
+  return execFileSync('git', ['-C', dir, ...args], {
+    env: stripGitRedirects(process.env),
+    encoding: 'utf8',
+  }).trim();
 }
 
 /** A repository with one clean, pushed worktree holding reinstallable output. */
@@ -145,6 +152,15 @@ describe('kept worktree output (AISDLC-1646)', () => {
         expect(() => git(wt, 'rebase', '--keep-empty', '--exec', 'false', 'HEAD~1')).toThrow();
       },
     ],
+    // The stopped rebase above detaches HEAD, which pass 1 skips. These leave the branch
+    // checked out, so only the in-progress check can keep the output.
+    ...['rebase-merge', 'rebase-apply'].map(
+      (name) =>
+        [
+          `a ${name} directory and the branch checked out`,
+          (wt: string) => mkdirSync(resolve(wt, gitOutput(wt, 'rev-parse', '--git-path', name))),
+        ] as [string, (wt: string) => void],
+    ),
   ])('keeps output of a delivered worktree with %s', async (_name, arrange) => {
     const { root, wt } = repo();
     deliver(root);
