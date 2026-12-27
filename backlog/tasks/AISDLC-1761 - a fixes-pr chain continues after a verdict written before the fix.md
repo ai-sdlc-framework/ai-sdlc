@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1761
 title: 'fix(pipeline-cli): a fixes-pr chain continues after a verdict that has no fixesPr'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
