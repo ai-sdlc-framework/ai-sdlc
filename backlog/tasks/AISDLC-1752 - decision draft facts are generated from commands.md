@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1752
 title: 'feat(pipeline-cli): the facts of a decision draft are generated from commands, with their ledger entries'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
