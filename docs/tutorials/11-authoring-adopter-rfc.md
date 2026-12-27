@@ -316,6 +316,10 @@ adopter-authoring:
                                       # Multi-repo adopters override:
                                       # rfcDir: ../company-rfcs/
 
+  plans:                              # optional, off unless set
+    docsDir: backlog/docs             # also list `doc-N - Title.md` documents as plans
+                                      # in the desktop app; must stay inside the project
+
   rfc-templates:                      # OQ-5 — one template in v1
     defaultTemplate: framework-rfc.md
 ```
@@ -323,6 +327,13 @@ adopter-authoring:
 All fields are optional and default to the values shown. A repo with
 no `adopter-authoring.yaml` works against these defaults; create the
 file only when you need to override.
+
+`plans.docsDir` has no default. With it set, the desktop app's Plans screen also lists the
+Backlog.md documents of that folder. The stage is the frontmatter `status` (`no status` when
+absent), and `superseded` or `archived` documents are listed last. The detail shows the first
+paragraph under a Goal, Goals, Objective or Outcome heading, and the tasks whose `references:` or
+`documentation:` name the `doc-N` id. A path that leaves the project root, also through a symlink,
+is refused. `cli-rfc index` does not read this folder.
 
 ---
 

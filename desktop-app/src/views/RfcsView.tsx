@@ -31,7 +31,10 @@ export const PLAN_LIMIT = 200;
 /** The template is not an RFC. */
 const isTemplate = (id: string, title: string) => /^RFC-NNNN\b/i.test(`${id} ${title}`.trim());
 
-/** The text of one RFC, a range at a time. */
+/** A Backlog.md document used as a plan (AISDLC-1801). */
+const isDoc = (id: string) => /^doc-/i.test(id);
+
+/** The text of one plan, a range at a time. */
 function RfcText({ api, project, id }: ViewProps & { id: string }) {
   const version = useRefreshOn(api, project, ['board']);
   const paged = usePaged(
@@ -48,7 +51,11 @@ function RfcText({ api, project, id }: ViewProps & { id: string }) {
     version,
   );
   return (
-    <PagedBody paged={paged} what={id} empty="This RFC has no text.">
+    <PagedBody
+      paged={paged}
+      what={id}
+      empty={isDoc(id) ? 'This document has no text.' : 'This RFC has no text.'}
+    >
       {(parts) => <SafeText text={parts.join('')} label={`Text of ${id}`} />}
     </PagedBody>
   );
@@ -92,6 +99,12 @@ async function boardById(api: ViewProps['api'], project: string) {
   return byId;
 }
 
+/** The goal line of a document, or that it has no goal section. */
+function goalLine(goal: string | null): string {
+  if (goal === null) return 'No goal section';
+  return `Goal: ${goal || '(the section is empty)'}`;
+}
+
 /** Stage, landed count, summary, open questions and linked tasks of one plan (AISDLC-1608). */
 function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title: string }) {
   const version = useRefreshOn(api, project, ['board']);
@@ -132,8 +145,9 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
         )}
       </p>
       {d.summary && <p>{d.summary}</p>}
-      <h3>Open questions</h3>
-      {open.length === 0 ? (
+      {d.goal !== undefined && <p>{goalLine(d.goal)}</p>}
+      {(!isDoc(d.id) || d.questions.length > 0) && <h3>Open questions</h3>}
+      {isDoc(d.id) && d.questions.length === 0 ? null : open.length === 0 ? (
         <p>None. Every question is resolved.</p>
       ) : (
         <List aria-label="Open questions">
@@ -146,7 +160,11 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
       )}
       <h3>Tasks</h3>
       {d.tasks.length === 0 ? (
-        <p>No tasks yet. They are filed once the open questions are resolved.</p>
+        <p>
+          {isDoc(d.id)
+            ? 'No task links to this document.'
+            : 'No tasks yet. They are filed once the open questions are resolved.'}
+        </p>
       ) : (
         <List aria-label="Tasks">
           {d.tasks.map((t) => {
@@ -185,7 +203,7 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
             setTextOpen(!textOpen);
           }}
         >
-          Read the full RFC
+          {isDoc(id) ? 'Read the full document' : 'Read the full RFC'}
         </summary>
         {textOpen && <RfcText api={api} project={project} id={id} />}
       </details>
@@ -196,10 +214,12 @@ function PlanDetail({ api, project, id, title }: ViewProps & { id: string; title
 export function RfcsView({ api, project, focusId }: ViewProps) {
   const version = useRefreshOn(api, project, ['board']);
   const [open, setOpen] = useState<string | null>(focusId ?? null);
+  const [retired, setRetired] = useState(0);
   const paged = usePaged(
     async () => {
       const r = await api.call('rfcs.list', { limit: PLAN_LIMIT }, project);
       const items = r.items.filter((x) => !isTemplate(x.id, x.title));
+      setRetired(r.retired ?? 0);
       return { items, next: null, total: r.total - (r.items.length - items.length) };
     },
     [api, project],
@@ -218,6 +238,12 @@ export function RfcsView({ api, project, focusId }: ViewProps) {
               {(paged.total ?? 0) > items.length && (
                 <p role="status">
                   The list is cut: showing {items.length} of {paged.total} plans.
+                </p>
+              )}
+              {retired > 0 && (
+                <p>
+                  {retired} superseded or archived {retired === 1 ? 'document' : 'documents'},
+                  listed last.
                 </p>
               )}
               <List aria-label="RFCs">

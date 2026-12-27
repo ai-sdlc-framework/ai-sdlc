@@ -75,10 +75,21 @@ export interface DriftHandlingConfig {
   semanticScope: DriftSeverityAction;
 }
 
+/** The `plans:` slice (AISDLC-1801): a second source of plans beside the RFC directory. */
+export interface PlansConfig {
+  /**
+   * Folder of Backlog.md documents (`doc-N - Title.md`), relative to `workDir`. A path that leaves
+   * the project root is refused by the reader.
+   */
+  docsDir: string;
+}
+
 export interface AdopterAuthoringConfig {
   import: ImportConfig;
   driftHandling: DriftHandlingConfig;
   rfcScaffold: RfcScaffoldConfig;
+  /** Absent unless `plans.docsDir` is set. */
+  plans?: PlansConfig;
 }
 
 const DEFAULTS: AdopterAuthoringConfig = {
@@ -155,7 +166,14 @@ export function loadAdopterAuthoringConfig(
       ? mergeRfcScaffold(rfcScaffoldSlice as Record<string, unknown>)
       : { ...DEFAULTS.rfcScaffold };
 
-  return { import: importCfg, driftHandling: driftCfg, rfcScaffold: rfcCfg };
+  const plans = parsePlans(source.plans);
+
+  return {
+    import: importCfg,
+    driftHandling: driftCfg,
+    rfcScaffold: rfcCfg,
+    ...(plans ? { plans } : {}),
+  };
 }
 
 function cloneDefaults(): AdopterAuthoringConfig {
@@ -202,6 +220,12 @@ function parseDriftAction(value: unknown, fallback: DriftSeverityAction): DriftS
   return value === 'auto-sync' || value === 'defer-24h-window'
     ? (value as DriftSeverityAction)
     : fallback;
+}
+
+function parsePlans(slice: unknown): PlansConfig | undefined {
+  if (!slice || typeof slice !== 'object') return undefined;
+  const raw = (slice as Record<string, unknown>).docsDir;
+  return typeof raw === 'string' && raw.trim().length > 0 ? { docsDir: raw.trim() } : undefined;
 }
 
 function mergeRfcScaffold(slice: Record<string, unknown>): RfcScaffoldConfig {

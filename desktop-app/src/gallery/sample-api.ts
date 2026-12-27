@@ -351,6 +351,19 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
         landedCount: 1,
       },
     };
+    plans['doc-12'] = {
+      ok: true,
+      id: 'doc-12',
+      title: 'Payments rollout plan',
+      lifecycle: 'no status',
+      summary: '',
+      goal: 'Move every customer to the new payment flow without a failed charge.',
+      questions: [],
+      questionTotal: 0,
+      tasks: [],
+      taskTotal: 0,
+      landedCount: 0,
+    };
     return (
       plans[String(p.id)] ?? {
         ok: true,
@@ -409,6 +422,7 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
       },
       { id: 'RFC-0061', title: 'Review verdict gate', lifecycle: 'accepted', openQuestions: 0 },
       { id: 'RFC-0051', title: 'Autonomous drain', lifecycle: 'accepted', openQuestions: 1 },
+      { id: 'doc-12', title: 'Payments rollout plan', lifecycle: 'no status', openQuestions: 0 },
     ]),
   'hierarchy.boardItems': (p) => {
     const hoursAgo = (h: number) => new Date(now().getTime() - h * 3600_000).toISOString();
