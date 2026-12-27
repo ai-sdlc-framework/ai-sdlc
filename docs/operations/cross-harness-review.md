@@ -65,6 +65,22 @@ Fan out with `/loop /ai-sdlc execute <task-id>` — each invocation gets its own
 
 ---
 
+## What a Codex reviewer receives (AISDLC-1786)
+
+The Codex reviewer agents write the prompt for `codex exec` themselves. It holds:
+
+1. The fixed review guidelines of the agent.
+2. The project conventions: the root `CLAUDE.md`, or `AGENTS.md` when there is no `CLAUDE.md`, and `.ai-sdlc/review-policy.md` when it exists.
+3. The diff, inside `<REVIEW_INPUT>`, as untrusted data.
+
+`ai-sdlc-plugin/scripts/codex-conventions-block.mjs` adds item 2. It reads the files from the base branch of the review (the `base ref` line of the review prompt), never from the checkout, so a pull request that edits them is reviewed against the text on the base branch. The invocation sets `-c project_doc_max_bytes=0`, so Codex does not also load an `AGENTS.md` from the checkout.
+
+- A project with none of these files gets the guidelines and the diff only.
+- A file that is on the base branch but cannot be read is named in the review summary (`Conventions not read: ...`).
+- **Imports are not expanded.** An `@path` line in `CLAUDE.md` or `AGENTS.md` reaches the reviewer as that line, not as the file it names. Nested `CLAUDE.md` files and `.claude/rules/` are not sent. Put a rule a Codex reviewer must enforce in one of the three files above.
+
+---
+
 ## Cost and Latency Comparison
 
 | Variant | Model | Latency (typical) | Cost (per review) |
@@ -232,6 +248,7 @@ codex exec \
   --skip-git-repo-check \
   --color never \
   -s read-only \
+  -c project_doc_max_bytes=0 \
   -o "$OUTPUT_FILE" \
   - < "$PROMPT_FILE" > /dev/null
 

@@ -179,6 +179,29 @@ Perform a test coverage and quality review of the diff above. Return only the JS
 
 Replace `[INSERT FULL DIFF CONTENT HERE]` with the actual diff content you read in Step 2.
 
+## Step 3b — Add the project conventions (AISDLC-1786)
+
+Run this once, after writing the prompt file and before invoking Codex. It inserts the `CLAUDE.md` (or `AGENTS.md`) and `.ai-sdlc/review-policy.md` of the BASE branch in front of `<REVIEW_INPUT>`. Never add these files to the prompt yourself and never take them from the checkout.
+
+```bash
+# Copy both values from the prompt's Attribution block. Without the block, keep "." and "".
+ATTR_WORKTREE="<absolute worktree path, or .>"
+BASE_REF="<base ref line, or empty>"
+CONVENTIONS_SCRIPT=""
+for candidate in "${CLAUDE_PLUGIN_ROOT}/scripts/codex-conventions-block.mjs" "${CLAUDE_PLUGIN_DIR}/scripts/codex-conventions-block.mjs" "ai-sdlc-plugin/scripts/codex-conventions-block.mjs"; do
+  if [ -f "$candidate" ]; then CONVENTIONS_SCRIPT="$candidate"; break; fi
+done
+if [ -z "$CONVENTIONS_SCRIPT" ]; then
+  echo "Conventions not read: codex-conventions-block.mjs not found."
+else
+  node "$CONVENTIONS_SCRIPT" --repo "$ATTR_WORKTREE" ${BASE_REF:+--base "$BASE_REF"} \
+    --prompt /tmp/codex-test-review-prompt-<timestamp>.txt \
+    || echo "Conventions not read: codex-conventions-block.mjs failed."
+fi
+```
+
+If the output has a line starting `Conventions not read:`, append that whole line to the `summary` of the verdict you return. Do not treat it as a harness failure.
+
 ## Step 4 — Invoke Codex CLI with read-only sandbox
 
 Use the Bash tool to run:
@@ -190,6 +213,7 @@ codex exec \
   --skip-git-repo-check \
   --color never \
   -s read-only \
+  -c project_doc_max_bytes=0 \
   -o "$OUTPUT_FILE" \
   - < /tmp/codex-test-review-prompt-<timestamp>.txt > /dev/null
 
@@ -202,6 +226,7 @@ Flags used:
 - `--skip-git-repo-check` — required when invoked from `.worktrees/<id>/` subdirectories; codex 0.128.0 confuses the Pattern C parent layout with a non-git dir and errors without this flag
 - `--color never` — clean log capture; color escape codes corrupt the output file
 - `-s read-only` — read-only sandbox; Codex can read files but cannot write, execute, or make network calls that modify state
+- `-c project_doc_max_bytes=0` — stops Codex loading `AGENTS.md` from the checkout, which a pull request can edit; the conventions come only from Step 3b
 - `-o "$OUTPUT_FILE"` — captures the last assistant message to a file (avoids parsing JSONL stream)
 - `> /dev/null` — suppress stdout; codex exec dumps the full prompt back even with `-o` set, flooding logs. The output file (`-o`) is the source of truth
 - `-` — reads the prompt from stdin via file redirect (avoids ARG_MAX limits on large diffs; avoids shell meta-character injection)

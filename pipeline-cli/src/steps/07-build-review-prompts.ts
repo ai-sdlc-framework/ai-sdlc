@@ -405,6 +405,7 @@ export async function buildReviewPrompts(
       prompt: buildPrompt(reviewer, {
         taskId: opts.taskId,
         worktreePath: opts.worktreePath,
+        baseRef,
         title: opts.task.title,
         description: opts.task.description,
         acList,
@@ -595,6 +596,8 @@ interface PromptInputs {
   taskId: string;
   /** Absolute task worktree path; reviewers start in the parent checkout and write only here (AISDLC-1334). */
   worktreePath: string;
+  /** The ref the diff is taken against; the Codex bridges read the conventions from it. */
+  baseRef: string;
   title: string;
   description: string;
   acList: string;
@@ -624,6 +627,7 @@ function buildPrompt(reviewer: ReviewerType, inputs: PromptInputs): string {
     `## Attribution\n` +
     `task id: ${inputs.taskId}\n` +
     `worktree: ${resolvePath(inputs.worktreePath)}\n` +
+    `base ref: ${inputs.baseRef}\n` +
     `You start in the parent checkout, not this worktree. Write only under the worktree above, by absolute path; never write into your working directory.\n\n` +
     `## Task\n${inputs.title}\n\n` +
     `## Description\n${inputs.description}\n\n` +
