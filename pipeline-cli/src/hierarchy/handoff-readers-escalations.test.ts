@@ -3,6 +3,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  appendDecisionEvent,
+  makeDecisionOpenedEvent,
+  makeDecisionWithdrawnEvent,
+} from '../decisions/event-log.js';
 import { readEscalationToAnswer, type WatchdogContext } from './handoff-readers.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
@@ -70,5 +75,50 @@ describe('escalation files with an answered marker (AISDLC-1697)', () => {
       expect(readFileSync(path.join(dir, name), 'utf8')).toBe(body);
     }
     expect(existsSync(path.join(dir, 'AISDLC-4-1.answered'))).toBe(false);
+  });
+
+  const decide = (decisionId: string) =>
+    appendDecisionEvent(
+      makeDecisionOpenedEvent({
+        decisionId,
+        source: 'ad-hoc',
+        by: 'test',
+        scope: 'task:AISDLC-1',
+        summary: decisionId,
+        options: [{ id: 'a', description: 'a' }],
+        recommendedOptionId: 'a',
+        recommendationReason: 'the only option',
+      }),
+      { workDir: root },
+    );
+
+  it('marks a file of a closed decision once and drops it (AISDLC-1770)', () => {
+    decide('DEC-0001');
+    appendDecisionEvent(
+      makeDecisionWithdrawnEvent({ decisionId: 'DEC-0001', reason: 'moot', by: 'framework' }),
+      { workDir: root },
+    );
+    put('DEC-0001-1.json', esc('DEC-0001'));
+    const marker = path.join(dir, 'DEC-0001-1.answered');
+
+    expect(read()).toEqual([]);
+    expect(readFileSync(marker, 'utf8')).toBe('decision DEC-0001 is closed (withdrawn)\n');
+    writeFileSync(marker, 'untouched');
+    expect(read()).toEqual([]);
+    expect(readFileSync(marker, 'utf8')).toBe('untouched');
+  });
+
+  it('keeps a file that names an open or unknown decision (AISDLC-1770)', () => {
+    decide('DEC-0002');
+    put('DEC-0002-1.json', esc('DEC-0002'));
+    put('DEC-9999-1.json', esc('DEC-9999'));
+
+    expect(
+      read()
+        .map((i) => i.id)
+        .sort(),
+    ).toEqual(['DEC-0002-1.json', 'DEC-9999-1.json']);
+    expect(existsSync(path.join(dir, 'DEC-0002-1.answered'))).toBe(false);
+    expect(existsSync(path.join(dir, 'DEC-9999-1.answered'))).toBe(false);
   });
 });

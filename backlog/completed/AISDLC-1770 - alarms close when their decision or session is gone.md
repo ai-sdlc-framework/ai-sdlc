@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1770
 title: 'fix(pipeline-cli): an escalation file and a rotation alarm close when their decision or session is gone'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -35,11 +35,11 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A file that names a closed decision gets the marker with the reason and leaves the watchdog report (test).
-- [ ] #2 A file that names an open or unknown decision stays in the report (test).
-- [ ] #3 An open rotation decision is withdrawn when its session has left the roster, and is kept while the session is alive (tests).
-- [ ] #4 Each alarm is closed once; a second tick writes nothing (test).
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A file that names a closed decision gets the marker with the reason and leaves the watchdog report (test).
+- [x] #2 A file that names an open or unknown decision stays in the report (test).
+- [x] #3 An open rotation decision is withdrawn when its session has left the roster, and is kept while the session is alive (tests).
+- [x] #4 Each alarm is closed once; a second tick writes nothing (test).
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 

@@ -25,12 +25,15 @@ import {
 import path from 'node:path';
 
 import { now as clockNow } from '../clock.js';
+import { collectVerdicts } from '../dispatch/board.js';
 
 import {
   appendDecisionEvent,
   makeDecisionOpenedEvent,
+  makeDecisionWithdrawnEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
+import { finishedAt } from './ephemeral-tick.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
 import { persistBoardDecisionLog } from './decision-sync.js';
@@ -41,6 +44,7 @@ import {
   stripHandoffMarkers,
 } from './handoff.js';
 import { readRotateRequest, writeRotateRequest } from './rotate-request.js';
+import { readRosterChecked, rosterPath } from './roster.js';
 import type { HierarchyRole } from './types.js';
 
 const PLANNER_HANDOFF_FILE = /^project_planner_handoff_[0-9_]+\.md$/;
@@ -326,6 +330,48 @@ export function escalateUnprovenRotation(
   });
   persistBoardDecisionLog({ workDir });
   return id;
+}
+
+/**
+ * AISDLC-1770: withdraw every open `session-rotation:` decision nobody can act on any more: its
+ * session has left the roster, or the task it runs has a success verdict no older than the session. Returns the withdrawn ids.
+ * A missing roster, or one with a rejected entry, proves no session is gone, so nothing is written.
+ * @throws when the roster cannot be parsed.
+ */
+export function withdrawGoneRotations(workDir: string, boardDir: string, now: Date): string[] {
+  if (!existsSync(rosterPath(boardDir))) return [];
+  const { roster, rejected } = readRosterChecked(boardDir);
+  if (rejected.length > 0) return [];
+  const prefix = rotationScope('');
+  const withdrawn = withEventLogLock({ workDir }, () => {
+    const open = listDecisions({ workDir }).decisions.filter(
+      (d) => d.metadata.scope.startsWith(prefix) && !isClosedLifecycle(d.status.lifecycle),
+    );
+    if (open.length === 0) return [];
+    const successes = collectVerdicts(boardDir).filter((v) => v.outcome === 'success');
+    const ids: string[] = [];
+    for (const d of open) {
+      const name = d.metadata.scope.slice(prefix.length);
+      const session = roster.sessions.find((s) => s.name === name);
+      if (session && finishedAt(session, successes) === undefined) continue;
+      appendDecisionEvent(
+        // Nobody answered it: the condition cleared.
+        makeDecisionWithdrawnEvent({
+          decisionId: d.metadata.id,
+          reason: session
+            ? `the task of ${name} (${session.taskId}) has a success verdict`
+            : `${name} has left the roster`,
+          by: 'framework',
+          now,
+        }),
+        { workDir },
+      );
+      ids.push(d.metadata.id);
+    }
+    return ids;
+  });
+  if (withdrawn.length > 0) persistBoardDecisionLog({ workDir, boardDir });
+  return withdrawn;
 }
 
 /**

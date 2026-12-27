@@ -1895,6 +1895,7 @@ export async function runHierarchyCli(
         const { loadUsageConfig } = await import('../usage/usage-config.js');
         const { busyBeyondPane, dispatchHandoff, escalateRotation, requestRotate } =
           await import('./hierarchy-rotation.js');
+        const { withdrawGoneRotations } = await import('../hierarchy/handoff-proof.js');
 
         // AISDLC-1096: the watch scheduler stands in for a silent host; it ticks only when the
         // host has missed three intervals, checked here, and runs as the roster's dispatch name.
@@ -2075,6 +2076,7 @@ export async function runHierarchyCli(
               }
             },
             escalateRotation: (name) => escalateRotation(deps, repoRoot, name),
+            closeRotationAlarms: () => withdrawGoneRotations(repoRoot, deps.boardDir, deps.now()),
             idleExecutors: () =>
               tickRows()
                 .filter(
