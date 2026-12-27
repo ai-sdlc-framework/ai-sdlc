@@ -106,11 +106,23 @@ budget.
 
 ## Codex reviewers
 
-By default, `/ai-sdlc:execute` sends code review and test review to the Codex
-reviewers (`code-reviewer-codex` and `test-reviewer-codex`). Today they see less
-than the Claude agents:
+Most pull requests are reviewed by Claude agents only. A Codex reviewer
+(`code-reviewer-codex` or `test-reviewer-codex`) runs in `/ai-sdlc:execute` when
+both of these are true:
 
-- The prompt they send to Codex holds fixed review guidelines and the diff. It
+1. **The change gets the three-reviewer set** (code, test and security). That is
+   the case when it touches a
+   [trust-chain path](../operations/reviewer-set-flag.md), such as `CLAUDE.md`,
+   `.ai-sdlc/` or `.github/`, or when your project sets `reviewerSet: three`.
+   Otherwise the Claude `correctness-reviewer` reviews code and tests.
+2. **The reviewer harness is `codex`.** The `AI_SDLC_REVIEWER_HARNESS`
+   environment variable decides when it is set. If not, the `harness:` key in
+   `.ai-sdlc/model-routing.yaml` decides, and without that key the harness is
+   `codex`.
+
+A Codex reviewer sees less than the Claude agents today:
+
+- The prompt it sends to Codex holds fixed review guidelines and the diff. It
   does **not** hold your `CLAUDE.md` or your `.ai-sdlc/review-policy.md`.
 - The Codex CLI reads
   [`AGENTS.md` files on its own](https://learn.chatgpt.com/docs/agent-configuration/agents-md),
@@ -120,6 +132,6 @@ than the Claude agents:
 
 So if a Codex reviewer must know a convention, write it in `AGENTS.md` and import
 that file from `CLAUDE.md` with `@AGENTS.md`. Claude agents and Codex then read
-the same text. To run code and test review on Claude agents instead, set
-`AI_SDLC_REVIEWER_HARNESS=claude`. The security reviewer is always a Claude
-agent.
+the same text. To run code and test review on Claude agents in every case, set
+`AI_SDLC_REVIEWER_HARNESS=claude`, or `harness: claude` in
+`.ai-sdlc/model-routing.yaml`. The security reviewer is always a Claude agent.
