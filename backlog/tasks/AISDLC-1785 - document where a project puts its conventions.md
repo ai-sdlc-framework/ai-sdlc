@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1785
 title: 'docs: say where a project puts the conventions its agents must follow'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
