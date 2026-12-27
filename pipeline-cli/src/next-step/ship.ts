@@ -63,6 +63,7 @@ import { attachVerdictRecordDraft } from './review-finalize.js';
 import { runTrustedPush } from '../runtime/trusted-push.js';
 import { buildVerdictRefspec } from './verdict-ref-push.js';
 import { markTaskDone } from './task-done.js';
+import { clearRejectedPush, saveRejectedPush } from './rejected-push.js';
 import { recordSessionPr, updateSessionState } from './session.js';
 import type { DoneInstruction, NextStepContext, NextStepState, StopInstruction } from './types.js';
 
@@ -583,6 +584,8 @@ async function shipInner(
   if (!needsHuman && verdict.approved && !verdict.verdictRecordDraft) {
     await attachVerdictRecordDraft(ctx, state, verdict);
   }
+  // AISDLC-1777: if this push does not land, the next run retries it without a new round.
+  await saveRejectedPush(ctx, state, seenBeforeFetch);
   // AISDLC-1197: the verdict record names the PR when it already exists (resumed rounds).
   for (let attempt = 0; attempt < PUSH_ATTEMPTS; attempt += 1) {
     // RFC-0061: branch and verdict ref in one atomic push (built per attempt: a pre-push fixup
@@ -684,6 +687,8 @@ async function shipInner(
       { cause: diverged ? PUSH_NON_FAST_FORWARD_CAUSE : PUSH_FAILED_CAUSE },
     );
   }
+
+  clearRejectedPush(ctx, state);
 
   // Step 11b — DRAFT PR (CI must not fire until Step 13).
   const existing =

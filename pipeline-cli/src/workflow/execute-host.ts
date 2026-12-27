@@ -18,6 +18,7 @@ import { ccrRefusalMessage, detectCcr, parseExecuteArg } from '../next-step/args
 import { runGhIssue } from '../next-step/gh-issue.js';
 import { writeRunFile } from '../next-step/init.js';
 import { decideResumeReview } from '../next-step/resume-decision.js';
+import { restoreRejectedPush } from '../next-step/rejected-push.js';
 import {
   buildSpawnDeveloper,
   buildSpawnReviewers,
@@ -284,6 +285,7 @@ class ExecuteHost implements EngineHost {
     if (init.resumed) {
       // AISDLC-947: an unchanged patch id needs no developer and no reviewer.
       const decision = await decideResumeReview(ctx, init.worktreePath, {
+        taskId: state.taskId,
         ...(init.developerRound ? { developerRound: true } : {}),
       });
       ctx.logger.info(`[resume] ${decision.note}`);
@@ -292,6 +294,13 @@ class ExecuteHost implements EngineHost {
         state.developerRoundPending = true;
       } else {
         state.resumeReview = decision;
+      }
+      if (decision.branch === 'push-retry') {
+        // AISDLC-1777: the approved round is restored; `plan` spawns no reviewer for it.
+        if (init.resume) state.unreadResume = init.resume;
+        restoreRejectedPush(state, decision.record);
+        run.scratch.pushRetry = true;
+        return { kind: 'ok', covers: [...INIT_COVERS, 'develop', 'parse-dev-return'] };
       }
       if (decision.branch === 'unchanged' || decision.branch === 'top-up') {
         if (init.resume) state.unreadResume = init.resume;
@@ -357,6 +366,12 @@ class ExecuteHost implements EngineHost {
   private async plan(run: WorkflowRunState): Promise<StepOutcome> {
     const { ctx, deps } = this;
     const state = this.s;
+    if (run.scratch.pushRetry === true) {
+      // Once only: a post-rebase re-review of changed content reviews as usual.
+      delete run.scratch.pushRetry;
+      run.scratch.nothingToSpawn = true;
+      return { kind: 'ok', output: { reviewers: [] } };
+    }
     state.reviewRound += 1;
     // `with.lenses` on the plan node is the document knob: without `staged` the staged review is off.
     const lenses = this.prepared.nodes.plan?.with?.lenses;

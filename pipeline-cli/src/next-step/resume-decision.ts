@@ -12,6 +12,8 @@
  *   - `delta`: no record for the head, but an earlier approved head is reachable. The reviewer
  *     set is chosen from the diff between that head and the current head, not the whole PR.
  *   - `full`: no usable earlier record; today's behaviour ("carried forward, else review").
+ *   - `push-retry` (AISDLC-1777): the last run's push did not land and the branch content still
+ *     matches what was approved. No developer and no reviewer runs; the push step runs again.
  *   - `developer-round` (AISDLC-1053): `reenter --developer-round` set the manifest flag; the
  *     developer runs with the resume note, then the delta review takes the new head.
  *
@@ -33,6 +35,7 @@ import {
 } from '../attestation/verdict-record.js';
 import { readReviewChangedFiles, reviewBaseRef } from '../steps/07-build-review-prompts.js';
 import { checkHeadVerdict, type HeadVerdictStatus } from './head-envelope.js';
+import { matchRejectedPush, type RejectedPush } from './rejected-push.js';
 import { resolveTargetBranch } from '../steps/02-compute-branch.js';
 import { explicitReviewerSetMode } from '../steps/reviewer-set.js';
 import type { ReviewerType } from '../types.js';
@@ -57,6 +60,7 @@ export type ResumeReviewDecision =
       deltaPaths: string[];
     }
   | { branch: 'full'; note: 'review-full' }
+  | { branch: 'push-retry'; note: string; record: RejectedPush }
   /** AISDLC-1053: the reenter ordered a developer round; the unchanged shortcut is bypassed. */
   | { branch: 'developer-round'; note: string };
 
@@ -69,6 +73,8 @@ export type ResumeDecisionCtx = Pick<NextStepContext, 'workDir' | 'runner'> &
 export interface ResumeDecisionOpts {
   /** `resume.developerRound` of the inflight manifest: force the developer branch (AISDLC-1053). */
   developerRound?: boolean;
+  /** AISDLC-1777: the task whose rejected push this run may retry. */
+  taskId?: string;
   /** Test injection: true when the repository requires the three-reviewer set. */
   requireThree?: boolean;
   /** Test injection: the head's verdict status (default: remote ref, else clean-replay carry). */
@@ -165,6 +171,14 @@ async function decide(
     return r.code === 0 ? r.stdout : null;
   };
   const target = `origin/${resolveTargetBranch(ctx.workDir)}`;
+  if (opts.taskId) {
+    // Before the verdict ref: a rejected atomic push published none.
+    const record = await matchRejectedPush(ctx, cwd, opts.taskId);
+    if (record) {
+      const note = `push-retry: content unchanged since the push of ${record.headSha} did not land`;
+      return { branch: 'push-retry', note, record };
+    }
+  }
   const verdict = await (opts.headVerdict ?? checkHeadVerdict)(ctx, cwd);
   if (verdict.status === 'present') {
     return decideFromRecord(ctx, cwd, opts, verdict.headSha, 'verdict record present');

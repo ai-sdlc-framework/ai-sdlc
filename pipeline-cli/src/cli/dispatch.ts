@@ -256,6 +256,8 @@ async function predictResumePath(
   const d = await decideResumeReview({ workDir, runner: defaultRunner }, worktree);
   if (d.branch === 'developer-round') return 'full';
   // AISDLC-1674: a top-up reviews with part of the set, like a delta.
+  // `push-retry` needs a task id, which is not passed here; it would review nothing.
+  if (d.branch === 'push-retry') return 'unchanged';
   return d.branch === 'top-up' ? 'delta' : d.branch;
 }
 
