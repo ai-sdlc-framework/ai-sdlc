@@ -47,6 +47,8 @@
   overflow-y: auto;
   background: var(--color-surface);
   border-right: var(--border-width) solid var(--color-border);
+  /* A scroll container clips an absolute child (.visually-hidden) only when it is positioned. */
+  position: relative;
 }
 
 .menu {
@@ -58,6 +60,8 @@
   min-width: 0;
   padding: var(--space-4) var(--space-5);
   overflow: auto;
+  /* Positioned for the same reason as .sidebar: the window itself never scrolls. */
+  position: relative;
 }
 
 .heading {
