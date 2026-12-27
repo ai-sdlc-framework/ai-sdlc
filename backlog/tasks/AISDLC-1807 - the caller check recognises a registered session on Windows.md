@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1807
 title: 'fix(pipeline-cli): the caller check recognises a registered session on Windows'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
