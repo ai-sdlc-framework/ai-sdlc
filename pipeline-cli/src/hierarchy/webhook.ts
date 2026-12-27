@@ -11,6 +11,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { createReceiver, FOREIGN_FILE, REFUSED_FILE } from '../dispatch/webhook-receiver.js';
+import { codeNote, codeState, startedFrom, type CodeState } from './code-build.js';
 import { DEFAULT_WEBHOOK_PORT, loadPrLifecycleConfig } from './pr-lifecycle-config.js';
 import { eventEntries } from './pr-snapshot.js';
 import type { HierarchyDeps, CommandResult } from './types.js';
@@ -40,7 +41,7 @@ const STATE_FILE = 'webhook.json';
 
 /** What `status` reports about the receiver. */
 export type WebhookStatus =
-  | { state: 'up'; port: number; pid: number }
+  | { state: 'up'; port: number; pid: number; code?: CodeState }
   | {
       state: 'off';
       reason:
@@ -64,6 +65,9 @@ interface WebhookState {
   /** `owner/repo` the receiver serves; absent when it could not be resolved. */
   repo?: string;
   feed?: WebhookFeed;
+  /** The CLI path and build the receiver started from (AISDLC-1780). */
+  cli?: string;
+  build?: string;
 }
 
 /** Parse `--feed <kind>` (and `--feed-pid`); throws on an unknown kind. */
@@ -104,6 +108,8 @@ export function readState(boardDir: string): WebhookState | undefined {
           port: s.port,
           ...(typeof s.repo === 'string' && s.repo ? { repo: s.repo } : {}),
           ...(s.feed && FEED_KINDS.includes(s.feed.kind) ? { feed: s.feed } : {}),
+          ...(typeof s.cli === 'string' ? { cli: s.cli } : {}),
+          ...(typeof s.build === 'string' ? { build: s.build } : {}),
         }
       : undefined;
   } catch {
@@ -239,7 +245,9 @@ export function webhookStatus(deps: HierarchyDeps, feedKind?: string): WebhookSt
     const nowMs = problem?.timeout ? deps.now().getTime() : 0;
     const series = problem?.timeout ? readProbeTimeouts(deps.boardDir, nowMs) : undefined;
     const late = problem?.timeout && !(series && hung(series.since, nowMs));
-    if (!problem || late) return { state: 'up', port: s.port, pid: s.pid };
+    if (!problem || late) {
+      return { state: 'up', port: s.port, pid: s.pid, ...codeState(deps, s.build) };
+    }
     return { state: 'off', reason: 'foreign listener', detail: problem.reason };
   }
   const collision = readCollision(deps.boardDir);
@@ -645,9 +653,10 @@ export function formatWebhookStatus(w: WebhookStatus, health?: WebhookHealth): s
       : `webhook: off (${w.reason})`;
   }
   const h = health;
-  return h
+  const line = h
     ? `webhook: ${h.class}${h.signals.forwarderFailing ? ' [forwarder failing]' : ''} (port ${w.port}, repo ${h.repo ?? 'unknown'}, last event ${ageText(h.signals.lastEventAgeMin)}, feed ${h.signals.feed}, target ${webhookTargetUrl(w.port)})`
     : `webhook: running (port ${w.port}, target ${webhookTargetUrl(w.port)}, health not read)`;
+  return line + codeNote(w.code);
 }
 
 /** The refused-foreign-delivery line; empty when there are none (AISDLC-1349). */
@@ -900,6 +909,8 @@ export async function webhookServe(
   const { secret, refusal } = resolveWebhookSecret(deps, feed?.kind);
   if (refusal) throw new Error(refusal);
   if (!secret) throw new Error(`no webhook secret file and ${WEBHOOK_SECRET_ENV} is not set`);
+  // Read before the slow parts: a rebuild during the start must show as old code.
+  const started = startedFrom(deps, deps.binPath ?? process.argv[1] ?? '');
   let repo: string | undefined;
   try {
     repo = resolveRepo(deps);
@@ -959,6 +970,7 @@ export async function webhookServe(
       port: receiver.port,
       ...(repo ? { repo } : {}),
       ...(recordedFeed ? { feed: recordedFeed } : {}),
+      ...started,
     }) + '\n',
   );
   rmSync(path.join(deps.boardDir, STARTING_FILE), { force: true });

@@ -3794,7 +3794,8 @@ describe('reconcile scheduler ownership (AISDLC-932)', () => {
     deps.isAlive = () => true;
     expect(hierarchyStatus(deps).scheduler).toMatchObject({ state: 'up', stalled: {} });
     deps.isAlive = (p) => p === 4242;
-    expect(hierarchyStatus(deps).scheduler).toEqual({ state: 'up', pid: 4242 });
+    // the hand-written state has no build record (AISDLC-1780)
+    expect(hierarchyStatus(deps).scheduler).toEqual({ state: 'up', pid: 4242, code: 'unknown' });
   });
 
   it('down stops it, a role-limited down leaves it', async () => {

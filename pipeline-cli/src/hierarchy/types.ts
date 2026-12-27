@@ -171,6 +171,8 @@ export interface HierarchyDeps {
   /** Blocks for `ms` (forwarder start settle). Absent: `Atomics.wait`. */
   sleepMs?: (ms: number) => void;
   isAlive?: (pid: number) => boolean;
+  /** Identifier of the build this CLI runs (AISDLC-1780). Absent: a hash of the loaded code. */
+  buildId?: () => string | undefined;
   /** Asks the listener on a port who it is (`/health`); undefined when it does not answer (AISDLC-1349). */
   probeWebhookIdentity?: (
     port: number,

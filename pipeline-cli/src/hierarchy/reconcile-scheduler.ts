@@ -1,7 +1,8 @@
 /**
  * Lifecycle of the detached reconcile scheduler (`cli-dispatch reconcile --watch`,
  * RFC-0054, AISDLC-932): `cli-hierarchy up` starts it, `down` stops it, `status`
- * reports it. The pid lives in `<board>/reconcile-scheduler.json`.
+ * reports it. The pid, the CLI path and the build it started from (AISDLC-1780) live in
+ * `<board>/reconcile-scheduler.json`.
  */
 
 import { spawn } from 'node:child_process';
@@ -9,6 +10,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } f
 import path from 'node:path';
 import process from 'node:process';
 
+import { codeNote, codeState, startedFrom, type CodeState } from './code-build.js';
 import { hostStallMs, lastTickInfo, schedulerLateMs } from './host-liveness.js';
 import { peekQueue } from '../dispatch/board.js';
 import { reconcileLogPath } from './pr-rows.js';
@@ -19,7 +21,7 @@ const STATE_FILE = 'reconcile-scheduler.json';
 
 /** What `status` reports about the scheduler. */
 export type SchedulerStatus =
-  { state: 'up'; pid: number; stalled?: { ageSec: number } } | { state: 'off' };
+  { state: 'up'; pid: number; stalled?: { ageSec: number }; code?: CodeState } | { state: 'off' };
 
 /** Starts a detached process and returns its pid (undefined when it has none). */
 export type PidSpawner = (
@@ -65,10 +67,19 @@ export function readPid(boardDir: string): number | undefined {
   }
 }
 
+function readBuild(boardDir: string): unknown {
+  try {
+    return (JSON.parse(readFileSync(stateFile(boardDir), 'utf-8')) as { build?: unknown }).build;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether a live scheduler is recorded. */
 export function schedulerStatus(deps: HierarchyDeps): SchedulerStatus {
   const pid = readPid(deps.boardDir);
   if (pid === undefined || !(deps.isAlive ?? defaultIsAlive)(pid)) return { state: 'off' };
+  const code = codeState(deps, readBuild(deps.boardDir));
   // AISDLC-1255: stuck = a live tick running past the stall limit, or work queued while the last
   // tick is older than the limit. An idle scheduler with an empty queue is healthy.
   const limitMs = hostStallMs(undefined, deps.env);
@@ -83,17 +94,18 @@ export function schedulerStatus(deps: HierarchyDeps): SchedulerStatus {
     peekQueue(deps.boardDir).queued > 0;
   if (running || queuedStale) {
     const ageSec = last?.ageSec ?? Math.round((now - (rec?.startedAt ?? now)) / 1000);
-    return { state: 'up', pid, stalled: { ageSec } };
+    return { state: 'up', pid, stalled: { ageSec }, ...code };
   }
-  return { state: 'up', pid };
+  return { state: 'up', pid, ...code };
 }
 
 /** The status line, `scheduler: up (pid N)` or `scheduler: off`. */
 export function formatSchedulerStatus(s: SchedulerStatus): string {
   if (s.state === 'off') return 'scheduler: off';
-  return s.stalled
+  const line = s.stalled
     ? `scheduler: STALLED (last tick ${s.stalled.ageSec}s ago, pid ${s.pid})`
     : `scheduler: up (pid ${s.pid})`;
+  return line + codeNote(s.code);
 }
 
 /** Start the scheduler detached and record its pid; a live one is left alone. */
@@ -107,20 +119,17 @@ export function schedulerUp(
     return before;
   }
   const hierarchyBin = deps.binPath ?? process.argv[1] ?? '';
+  const cli = path.join(path.dirname(hierarchyBin), 'cli-dispatch.mjs');
+  // Read before the spawn: a rebuild during the start must show as old code, not as current.
+  const started = startedFrom(deps, cli);
   const pid = spawner(
     process.execPath,
-    [
-      path.join(path.dirname(hierarchyBin), 'cli-dispatch.mjs'),
-      'reconcile',
-      '--watch',
-      '--board-dir',
-      deps.boardDir,
-    ],
+    [cli, 'reconcile', '--watch', '--board-dir', deps.boardDir],
     reconcileLogPath(deps.boardDir),
   );
   if (pid === undefined) throw new Error('could not start the reconcile scheduler');
   mkdirSync(deps.boardDir, { recursive: true });
-  writeFileSync(stateFile(deps.boardDir), JSON.stringify({ pid }) + '\n');
+  writeFileSync(stateFile(deps.boardDir), JSON.stringify({ pid, ...started }) + '\n');
   deps.log(`scheduler starting (pid ${pid})`);
   return { state: 'up', pid };
 }
