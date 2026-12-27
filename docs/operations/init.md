@@ -208,6 +208,7 @@ verification:
 - An omitted key is skipped; Step 10 and the PR body print `skipped (not configured)` for it.
 - `ai-sdlc init` writes the file with detected defaults: `package.json` gives the commands of the package manager it uses (lockfile first: `pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lockb` or `bun.lock`; then the `packageManager` field; pnpm when neither says), `pyproject.toml` gives the `uv` commands above. It never overwrites an existing file, and writes nothing when neither manifest exists.
 - The resolver is `resolveVerification` in `pipeline-cli/src/steps/verify-defaults.ts`.
+- To make your own script block a merge, and for what happens with a broken file, see [Scripted checks as merge gates](./scripted-checks.md).
 
 ## Verifying the install
 
