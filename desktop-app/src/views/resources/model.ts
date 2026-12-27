@@ -159,14 +159,12 @@ function capReason(rows: LimitRow[]): string | null {
       if (floor !== null && memory?.current != null && memory.current < floor) {
         return `available memory is ${fmtBytes(memory.current)} and the floor is ${fmtBytes(floor)}`;
       }
-      const load = find(rows, 'load against cores');
-      const cores = numberOf(load);
-      if (load?.current != null && cores !== null) {
-        const said = `load is ${fmt(load.current)} and the limit is ${fmt(cores)}`;
-        // The cap counts whole free cores, so it holds from one core under the limit.
-        return load.current < cores ? `${said}, which leaves no whole core free` : said;
-      }
-      return 'the load leaves no core free';
+      const idle = find(rows, 'idle CPU');
+      const needed = numberOf(idle);
+      if (needed === null) return 'the machine leaves no room';
+      return idle?.current != null
+        ? `idle CPU is ${fmt(idle.current)}% and ${fmt(needed)}% is needed`
+        : 'idle CPU is not measured over 5 minutes yet';
     }
     case 'pacer allowance':
       // With nothing allowed, the pace clause says why.

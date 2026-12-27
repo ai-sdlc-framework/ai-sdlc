@@ -232,6 +232,7 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     rows: [
       limit('executor cap', 0, 'executors', 2, { limitedBy: 'load headroom' }),
       limit('load against cores', 12, 'load', 13.2),
+      limit('idle CPU', 15, '% idle over 5 min, at least', 8),
       limit('available memory floor', 4 * 1024 ** 3, 'bytes', 22_000 * 1024 ** 2),
     ],
   }),

@@ -23,6 +23,7 @@ import {
 import { VERSION_BEHIND_MS, readUpdateState, versionGap } from './self-update-state.js';
 import { HOST_WARNINGS_FILE, hostWarningDetail, readOpenHostWarnings } from './host-warnings.js';
 import { readPermissionBlocked } from './permission-blocked.js';
+import { describeIdleCpu } from './cpu-idle.js';
 import { executorCap, pacerAllowance } from './executor-cap.js';
 import { hostTickStale } from './host-liveness.js';
 import { judgmentLiveness } from './judgment-liveness.js';
@@ -703,13 +704,23 @@ export function readComponentLiveness(ctx: WatchdogContext): PendingItem[] {
   // A held board, a queue that waits on dependencies, or a filled ceiling would not run more at a
   // higher cap: no report.
   const slots = Math.min(cap.max, cap.ceiling ?? Number.POSITIVE_INFINITY);
-  if (cap.cap === 0 && queued > 0 && inflight < slots && readHold(ctx.boardDir) === null) {
+  // AISDLC-1808: the CPU limit holds at the running count, so the cap need not be 0.
+  const cpuHeld = cap.winner === 'load headroom' && cap.cap <= inflight;
+  if (
+    (cap.cap === 0 || cpuHeld) &&
+    queued > 0 &&
+    inflight < slots &&
+    readHold(ctx.boardDir) === null
+  ) {
     const claimable = claimableQueue(ctx).length;
     if (claimable > 0) {
       out.push({
         id: 'executor-cap',
-        since: null,
-        detail: `cap 0 with ${claimable} claimable of ${queued} queued (limited by ${cap.winner})`,
+        // While the window after a start fills, the item ages from when it is due to be full.
+        since: cap.idle?.fullAt === undefined ? null : new Date(cap.idle.fullAt).toISOString(),
+        detail:
+          `cap ${cap.cap} with ${claimable} claimable of ${queued} queued (limited by ${cap.winner}` +
+          `${cap.winner === 'load headroom' && cap.idle ? `: ${describeIdleCpu(cap.idle)}` : ''})`,
       });
     }
   }

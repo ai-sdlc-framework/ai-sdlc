@@ -1840,6 +1840,7 @@ export async function runHierarchyCli(
       }
       case 'tick': {
         const { fetchClosedUnmergedPrs } = await import('../kpi/closed-unmerged.js');
+        const { recordCpuReading, restartCpuWindow } = await import('../hierarchy/cpu-idle.js');
         const { createQueueSender, promoteExpiredDecisions } =
           await import('../decisions/escalation-chain.js');
         const { queueUnreadTierNotices } = await import('../decisions/tier-notices.js');
@@ -1938,6 +1939,12 @@ export async function runHierarchyCli(
           return 2;
         }
         const repoRoot = path.resolve(flags['work-dir'] ?? deps.cwd);
+        // AISDLC-1808: the tick alone writes the CPU readings the executor cap reads.
+        try {
+          recordCpuReading(deps.boardDir, deps.now(), deps.resources().cpuTimes);
+        } catch {
+          /* no reading: nothing new starts */
+        }
         const { operational, emit, playbookDeps } = await playbookSetup(repoRoot, worker);
         // One PR snapshot per wake, shared by every consumer below (AISDLC-959).
         const wakeGh = createSnapshotRunner(extras.ghRun ?? deps.run, { boardDir: deps.boardDir });
@@ -2101,6 +2108,12 @@ export async function runHierarchyCli(
                     },
                     spawn: async (taskId: string) => {
                       await hierarchySpawn({ taskId }, deps);
+                      // AISDLC-1808: one start per window.
+                      try {
+                        restartCpuWindow(deps.boardDir, deps.now(), deps.resources().cpuTimes);
+                      } catch {
+                        /* the executor runs; an unwritable board stops the readings too */
+                      }
                     },
                     reapOrphans: () => reapOrphanExecutorSessions(deps),
                     // AISDLC-1487: an entry whose session is gone is downed, freeing its slot.

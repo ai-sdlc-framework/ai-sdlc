@@ -22,6 +22,7 @@ import {
 import path from 'node:path';
 import process from 'node:process';
 
+import { describeIdleCpu } from './cpu-idle.js';
 import { MESSAGE_REQUEST_DIR, writeMessageRequest } from './message-request.js';
 import { readRosterChecked } from './roster.js';
 import type { ReportRow, WatchdogReport } from './watchdog.js';
@@ -157,7 +158,7 @@ function messageText(
   if (covered.length > named.length) parts.push(`and ${covered.length - named.length} more`);
   if (covered.some((g) => g.item.id === 'executor-cap')) {
     parts.push(
-      `cap ${report.cap.cap} limited by ${report.cap.limitedBy}, load ${report.load.loadAvg1.toFixed(2)} on ${report.load.cpus} cpus, usage ${report.usage}`,
+      `cap ${report.cap.cap} limited by ${report.cap.limitedBy}, ${describeIdleCpu({ percent: report.cap.idlePercent ?? null })}, load ${report.load.loadAvg1.toFixed(2)} on ${report.load.cpus} cpus, usage ${report.usage}`,
     );
   }
   parts.push(`list all: cli-hierarchy status --board-dir ${boardDir}`);

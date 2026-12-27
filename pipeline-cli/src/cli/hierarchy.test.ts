@@ -327,7 +327,7 @@ describe('runHierarchyCli', () => {
       'last tick: never',
       'context clear thresholds (tokens): planner 150000, operator-dispatch 120000, executor 120000',
       'judgment: DOWN since unknown (no judgment records)',
-      'EXECUTOR CAP 3 (executors.max 3, board ceiling none, pacer allowance unlimited, load headroom 4; limited by executors.max)',
+      'EXECUTOR CAP 0 (executors.max 3, board ceiling none, pacer allowance unlimited, load headroom 0, idle CPU not measured over 5 min yet, 15% needed; limited by load headroom)',
       'unowned PRs: 0',
     ]);
     logs.length = 0;
@@ -1058,6 +1058,29 @@ describe('clear, tick and route-decision', () => {
       expect(code).toBe(0);
       const out = JSON.parse(logs.at(-1) as string);
       expect(Object.keys(out.rotateRequests)).toEqual(['planner']);
+    });
+
+    it('the tick records a CPU reading (AISDLC-1808)', async () => {
+      seedBoardWithBrief();
+      vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      const resources = () => ({
+        availableBytes: null,
+        loadAvg1: 0,
+        cpus: 4,
+        cpuTimes: { idle: 1, total: 2 },
+      });
+      await runHierarchyCli(
+        ['tick', '--worker', 'operator-dispatch', '--work-dir', tmp],
+        overrides({ env: {}, resources }),
+        {
+          identity: asCaller('operator-dispatch'),
+          lease,
+          operational: new Set<string>(),
+          enqueue: () => [],
+        },
+      );
+      const stored = fs.readFileSync(path.join(tmp, 'dispatch', 'cpu-readings.json'), 'utf-8');
+      expect(JSON.parse(stored).readings).toMatchObject([{ idle: 1, total: 2 }]);
     });
 
     it('an empty board answers nextWakeSec 1800', async () => {
