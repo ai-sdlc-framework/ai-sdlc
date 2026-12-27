@@ -15,6 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_SANDBOX_CONFIG,
+  DIFFERENTIAL_RESULT_SENTINEL,
   GVisorSandboxDriver,
   checkDriverAvailability,
   parseDifferentialTestOutput,
@@ -133,9 +134,13 @@ describe('GVisorSandboxDriver differential test (integration)', () => {
         }
         expect(result.outcome, JSON.stringify(result)).toBe('success');
         if (result.outcome === 'success') {
-          expect(Object.keys(result.differentialTest).sort()).toEqual(
-            Object.keys(parseDifferentialTestOutput('')).sort(),
+          // The docker driver runs the same script, which always reports the skip counts.
+          const shape = parseDifferentialTestOutput(
+            `${DIFFERENTIAL_RESULT_SENTINEL}\n` +
+              '{"upstreamPassed":true,"upstreamOutput":"","headPassed":true,"headOutput":"",' +
+              '"coveragePct":0,"upstreamSkipped":0,"headSkipped":0}',
           );
+          expect(Object.keys(result.differentialTest).sort()).toEqual(Object.keys(shape).sort());
         }
       } finally {
         removeFixtureDir(tmpDir);

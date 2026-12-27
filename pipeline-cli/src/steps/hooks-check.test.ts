@@ -12,6 +12,7 @@ import {
 } from './hooks-check.js';
 import { FakeRunner, fail, ok } from '../__test-helpers/fake-runner.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 let root: string;
 let main: string;
@@ -51,43 +52,49 @@ const pnpmCalls = (fake: FakeRunner) =>
   fake.calls.filter((c) => c.command === 'pnpm').map((c) => c.args.join(' '));
 
 describe('ensureWorktreeHooks', () => {
-  it('runs prepare once and passes when the hooks directory appears', async () => {
-    writeHook(main);
-    mkdirSync(join(wt, 'node_modules'));
-    const fake = gitRunner().on(
-      (cmd, args) => cmd === 'pnpm' && args.join(' ') === 'run prepare',
-      () => {
-        writeHook(wt);
-        return ok();
-      },
-    );
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-    });
-    expect(r.status).toBe('repaired');
-    expect(r.prepareRuns).toBe(1);
-    expect(pnpmCalls(fake)).toEqual(['run prepare']);
-    expect(fake.calls.find((c) => c.command === 'pnpm')?.opts?.cwd).toBe(wt);
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'runs prepare once and passes when the hooks directory appears',
+    async () => {
+      writeHook(main);
+      mkdirSync(join(wt, 'node_modules'));
+      const fake = gitRunner().on(
+        (cmd, args) => cmd === 'pnpm' && args.join(' ') === 'run prepare',
+        () => {
+          writeHook(wt);
+          return ok();
+        },
+      );
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+      });
+      expect(r.status).toBe('repaired');
+      expect(r.prepareRuns).toBe(1);
+      expect(pnpmCalls(fake)).toEqual(['run prepare']);
+      expect(fake.calls.find((c) => c.command === 'pnpm')?.opts?.cwd).toBe(wt);
+    },
+  );
 
-  it('fails naming the directory and the command when prepare does not produce it', async () => {
-    writeHook(main);
-    mkdirSync(join(wt, 'node_modules'));
-    const fake = gitRunner();
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-    });
-    expect(r.status).toBe('missing');
-    expect(r.prepareRuns).toBe(1);
-    expect(r.message).toContain(join(wt, HOOKS_REL));
-    expect(r.message).toContain(`cd ${wt} && ${HOOKS_FIX_COMMAND}`);
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'fails naming the directory and the command when prepare does not produce it',
+    async () => {
+      writeHook(main);
+      mkdirSync(join(wt, 'node_modules'));
+      const fake = gitRunner();
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+      });
+      expect(r.status).toBe('missing');
+      expect(r.prepareRuns).toBe(1);
+      expect(r.message).toContain(join(wt, HOOKS_REL));
+      expect(r.message).toContain(`cd ${wt} && ${HOOKS_FIX_COMMAND}`);
+    },
+  );
 
-  it('reports the failing prepare output', async () => {
+  it.skipIf(!CAN_EXEC_TMP)('reports the failing prepare output', async () => {
     writeHook(main);
     mkdirSync(join(wt, 'node_modules'));
     const fake = gitRunner().on(
@@ -127,90 +134,102 @@ describe('ensureWorktreeHooks', () => {
     expect(pnpmCalls(fake)).toEqual([]);
   });
 
-  it('passes without running anything when the worktree already has its hook', async () => {
-    writeHook(main);
-    writeHook(wt);
-    const fake = gitRunner();
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-    });
-    expect(r.status).toBe('present');
-    expect(pnpmCalls(fake)).toEqual([]);
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'passes without running anything when the worktree already has its hook',
+    async () => {
+      writeHook(main);
+      writeHook(wt);
+      const fake = gitRunner();
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+      });
+      expect(r.status).toBe('present');
+      expect(pnpmCalls(fake)).toEqual([]);
+    },
+  );
 
-  it('with no node_modules installs once with scripts enabled and passes when install generates the hooks', async () => {
-    writeHook(main);
-    const fake = gitRunner().on(
-      (cmd, args) => cmd === 'pnpm' && args.join(' ') === 'install --frozen-lockfile',
-      () => {
-        mkdirSync(join(wt, 'node_modules'));
-        writeHook(wt);
-        return ok();
-      },
-    );
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-    });
-    expect(r.status).toBe('repaired');
-    expect(r.installRuns).toBe(1);
-    expect(r.prepareRuns).toBe(0);
-    expect(pnpmCalls(fake)).toEqual(['install --frozen-lockfile']);
-    expect(fake.calls.find((c) => c.command === 'pnpm')?.opts?.cwd).toBe(wt);
-  });
-
-  it('after an install that leaves the hooks missing, runs prepare exactly once', async () => {
-    writeHook(main);
-    const fake = gitRunner()
-      .on(
-        (cmd, args) => cmd === 'pnpm' && args[0] === 'install',
+  it.skipIf(!CAN_EXEC_TMP)(
+    'with no node_modules installs once with scripts enabled and passes when install generates the hooks',
+    async () => {
+      writeHook(main);
+      const fake = gitRunner().on(
+        (cmd, args) => cmd === 'pnpm' && args.join(' ') === 'install --frozen-lockfile',
         () => {
           mkdirSync(join(wt, 'node_modules'));
-          return ok();
-        },
-      )
-      .on(
-        (cmd, args) => cmd === 'pnpm' && args.join(' ') === 'run prepare',
-        () => {
           writeHook(wt);
           return ok();
         },
       );
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-    });
-    expect(r.status).toBe('repaired');
-    expect(pnpmCalls(fake)).toEqual(['install --frozen-lockfile', 'run prepare']);
-  });
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+      });
+      expect(r.status).toBe('repaired');
+      expect(r.installRuns).toBe(1);
+      expect(r.prepareRuns).toBe(0);
+      expect(pnpmCalls(fake)).toEqual(['install --frozen-lockfile']);
+      expect(fake.calls.find((c) => c.command === 'pnpm')?.opts?.cwd).toBe(wt);
+    },
+  );
 
-  it('an install that fails on an engine check names the active Node, the required range and the fix', async () => {
-    writeHook(main);
-    writeFileSync(join(main, 'package.json'), JSON.stringify({ engines: { node: '>=22.22.1' } }));
-    const fake = gitRunner().on(
-      (cmd, args) => cmd === 'pnpm' && args[0] === 'install',
-      fail('ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment', 1),
-    );
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-      activeNodeVersion: 'v22.19.0',
-    });
-    expect(r.status).toBe('missing');
-    expect(r.installRuns).toBe(1);
-    expect(r.prepareRuns).toBe(0);
-    expect(r.message).toContain('ERR_PNPM_UNSUPPORTED_ENGINE');
-    expect(r.message).toContain(join(wt, HOOKS_REL));
-    expect(r.message).toContain(HOOKS_FIX_COMMAND);
-    expect(r.message).toContain('>=22.22.1');
-    expect(r.message).toContain('v22.19.0');
-    expect(r.message).toContain('nvm install && nvm use');
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'after an install that leaves the hooks missing, runs prepare exactly once',
+    async () => {
+      writeHook(main);
+      const fake = gitRunner()
+        .on(
+          (cmd, args) => cmd === 'pnpm' && args[0] === 'install',
+          () => {
+            mkdirSync(join(wt, 'node_modules'));
+            return ok();
+          },
+        )
+        .on(
+          (cmd, args) => cmd === 'pnpm' && args.join(' ') === 'run prepare',
+          () => {
+            writeHook(wt);
+            return ok();
+          },
+        );
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+      });
+      expect(r.status).toBe('repaired');
+      expect(pnpmCalls(fake)).toEqual(['install --frozen-lockfile', 'run prepare']);
+    },
+  );
+
+  it.skipIf(!CAN_EXEC_TMP)(
+    'an install that fails on an engine check names the active Node, the required range and the fix',
+    async () => {
+      writeHook(main);
+      writeFileSync(join(main, 'package.json'), JSON.stringify({ engines: { node: '>=22.22.1' } }));
+      const fake = gitRunner().on(
+        (cmd, args) => cmd === 'pnpm' && args[0] === 'install',
+        fail('ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment', 1),
+      );
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+        activeNodeVersion: 'v22.19.0',
+      });
+      expect(r.status).toBe('missing');
+      expect(r.installRuns).toBe(1);
+      expect(r.prepareRuns).toBe(0);
+      expect(r.message).toContain('ERR_PNPM_UNSUPPORTED_ENGINE');
+      expect(r.message).toContain(join(wt, HOOKS_REL));
+      expect(r.message).toContain(HOOKS_FIX_COMMAND);
+      expect(r.message).toContain('>=22.22.1');
+      expect(r.message).toContain('v22.19.0');
+      expect(r.message).toContain('nvm install && nvm use');
+    },
+  );
 
   it('never disables install scripts in any branch', async () => {
     writeHook(main);
@@ -224,37 +243,43 @@ describe('ensureWorktreeHooks', () => {
     }
   });
 
-  it('names Node minimum, active version and the fix command when prepare leaves it missing', async () => {
-    writeHook(main);
-    writeFileSync(join(main, 'package.json'), JSON.stringify({ engines: { node: '>=22.22.1' } }));
-    mkdirSync(join(wt, 'node_modules'));
-    const r = await ensureWorktreeHooks({
-      runner: gitRunner().toRunner(),
-      workDir: main,
-      worktreePath: wt,
-      activeNodeVersion: 'v22.19.0',
-    });
-    expect(r.message).toContain(HOOKS_FIX_COMMAND);
-    expect(r.message).toContain('>=22.22.1');
-    expect(r.message).toContain('v22.19.0');
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'names Node minimum, active version and the fix command when prepare leaves it missing',
+    async () => {
+      writeHook(main);
+      writeFileSync(join(main, 'package.json'), JSON.stringify({ engines: { node: '>=22.22.1' } }));
+      mkdirSync(join(wt, 'node_modules'));
+      const r = await ensureWorktreeHooks({
+        runner: gitRunner().toRunner(),
+        workDir: main,
+        worktreePath: wt,
+        activeNodeVersion: 'v22.19.0',
+      });
+      expect(r.message).toContain(HOOKS_FIX_COMMAND);
+      expect(r.message).toContain('>=22.22.1');
+      expect(r.message).toContain('v22.19.0');
+    },
+  );
 
-  it('fails when git cannot resolve the worktree hooks directory', async () => {
-    writeHook(main);
-    mkdirSync(join(wt, 'node_modules'));
-    const fake = new FakeRunner().on(
-      (cmd, args) => cmd === 'git' && args[1] === wt,
-      fail('fatal: not a git repository', 128),
-    );
-    fake.on((cmd, args) => cmd === 'git' && args[1] === main, ok(`${HOOKS_REL}\n`));
-    const r = await ensureWorktreeHooks({
-      runner: fake.toRunner(),
-      workDir: main,
-      worktreePath: wt,
-    });
-    expect(r.status).toBe('missing');
-    expect(r.message).toContain('git could not resolve it');
-  });
+  it.skipIf(!CAN_EXEC_TMP)(
+    'fails when git cannot resolve the worktree hooks directory',
+    async () => {
+      writeHook(main);
+      mkdirSync(join(wt, 'node_modules'));
+      const fake = new FakeRunner().on(
+        (cmd, args) => cmd === 'git' && args[1] === wt,
+        fail('fatal: not a git repository', 128),
+      );
+      fake.on((cmd, args) => cmd === 'git' && args[1] === main, ok(`${HOOKS_REL}\n`));
+      const r = await ensureWorktreeHooks({
+        runner: fake.toRunner(),
+        workDir: main,
+        worktreePath: wt,
+      });
+      expect(r.status).toBe('missing');
+      expect(r.message).toContain('git could not resolve it');
+    },
+  );
 });
 
 describe('resolveHooksDir', () => {

@@ -131,6 +131,19 @@ export const UntrustedPrReportSchema = z
         blockingFindings: z.number().int().min(0),
       })
       .strict(),
+    /** Skipped tests of the base and head run. Information only; no gate reads it. */
+    skippedTests: z
+      .object({ base: z.number().int().min(0), head: z.number().int().min(0) })
+      .strict()
+      .optional(),
+    /** Set when Stage 2 stopped without a test result; such a report is never approved. */
+    sandboxStop: z
+      .object({
+        outcome: z.enum(['resource-breach', 'error']),
+        message: z.string().min(1),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

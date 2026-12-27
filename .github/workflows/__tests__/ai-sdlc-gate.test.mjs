@@ -571,6 +571,17 @@ describe('ai-sdlc-gate.yml — workflow structure (AC #1, #4)', () => {
     }
   });
 
+  it('AISDLC-1760: the sandbox self-test runs one package per integration matrix entry', () => {
+    const job = workflow.jobs.integration;
+    assert.deepEqual(job.strategy.matrix.package, ['orchestrator', 'pipeline-cli']);
+    const gate = loadYaml(resolve(dirname(WORKFLOW_PATH), '../../.ai-sdlc/untrusted-pr-gate.yaml'));
+    const limit = gate.differentialTest.resourceLimits.wallClockSeconds;
+    assert.ok(job['timeout-minutes'] * 60 > limit, 'job timeout must be above wallClockSeconds');
+    const selfTest = job.steps.find((x) => x.name === 'Sandbox self-test (this repository)');
+    assert.equal(selfTest.env.AI_SDLC_SANDBOX_SELF_PACKAGE, '${{ matrix.package }}');
+    assert.doesNotMatch(selfTest.if, /matrix\./);
+  });
+
   it('AC #3 (code/mixed): build-test runs on Node 22 (Node 20 dropped — EOL + deps require >=22.12)', () => {
     const bt = workflow.jobs['build-test'];
     assert.deepEqual(

@@ -13,6 +13,7 @@ import { buildDecisionsCli } from './decisions.js';
 import { DECISIONS_SYNC_BRANCH } from '../decisions/remote-persist.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import { withEvidence } from '../__test-helpers/evidence-ledger-fixture.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 // AISDLC-1576: answering checks the caller's verified authority; the test process must read as
 // an operator terminal, not as a descendant of a live roster session.
@@ -141,7 +142,7 @@ const ADD = [
 ];
 
 describe('cli-decisions remote persistence (AISDLC-546)', () => {
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'add, escalate and answer each persist to origin',
     async () => {
       await run(...ADD);
@@ -180,7 +181,7 @@ describe('cli-decisions remote persistence (AISDLC-546)', () => {
     LOAD_TIMEOUT_MS,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'refuses an explicit --id already consumed on origin',
     async () => {
       await run(...ADD);

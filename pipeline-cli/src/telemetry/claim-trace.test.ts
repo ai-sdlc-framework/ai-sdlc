@@ -21,6 +21,7 @@ import { readRecentEvents, writeEvent } from '../orchestrator/events.js';
 import { composeBody } from '../steps/11-push-and-pr.js';
 import { applyClaimTrace, claimedTraceId } from './claim-trace.js';
 import { appendSpan, readSpans, startSpan } from './timings.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const hook = createRequire(import.meta.url)('../../../ai-sdlc-plugin/hooks/lib/trace-env.js') as {
   applyTraceEnv(env: NodeJS.ProcessEnv, cwd: string): void;
@@ -161,7 +162,7 @@ describe('records', () => {
     expect(readSpans([file])[0]).not.toHaveProperty('traceId');
   });
 
-  it('reach the gh shim from the session claim', () => {
+  it.skipIf(!CAN_EXEC_TMP)('reach the gh shim from the session claim', () => {
     enqueue('AISDLC-1');
     const { traceId } = claim('AISDLC-1');
     const real = path.join(root, 'real');

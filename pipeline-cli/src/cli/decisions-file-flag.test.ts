@@ -28,6 +28,7 @@ import { legacyOpenedEvent as makeDecisionOpenedEvent } from '../__test-helpers/
 import { foldDecisionEvents } from '../decisions/projection.js';
 import { buildOperatorDigest } from '../decisions/operator-digest.js';
 import type { DecisionEvent } from '../decisions/decision-record.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 import {
   PASSING_LEDGER,
@@ -236,7 +237,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-1: add --file --pr files the event on a cli-file branch and opens its PR, parent store unchanged',
     async () => {
       await run(...ADD, '--file', '--pr');
@@ -279,7 +280,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1388 AC-2: answer --file while the add PR is open appends to the add branch',
     async () => {
       await run(...ADD, '--file', '--pr');
@@ -316,7 +317,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-2: answer --file works when decision-opened is only on origin/main',
     async () => {
       const other = join(root, 'other');
@@ -369,7 +370,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1165: supersede --file routes through cli-file like answer --file',
     async () => {
       for (const decisionId of ['DEC-0001', 'DEC-0002']) {
@@ -422,7 +423,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     '--pr',
   ];
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1501 AC-3: withdraw --file --pr files the event on a -withdrawn- branch',
     async () => {
       appendDecisionEvent(
@@ -451,7 +452,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1501 AC-3: withdraw --file appends to the open add PR branch, once',
     async () => {
       await run(...ADD, '--file', '--pr');
@@ -470,7 +471,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1501 AC-2: withdraw --file refuses a decision answered on the add branch, and an unknown id',
     async () => {
       await run(...ADD, '--file', '--pr');
@@ -535,7 +536,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     git(other, 'push', 'origin', `HEAD:refs/heads/${branch}`);
   }
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500 AC-1: answer reads the ledger from the open add filing branch',
     async () => {
       const branch = await fileAdd();
@@ -547,7 +548,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500 AC-1: answer reads the ledger from origin/main once the add PR merged',
     async () => {
       const branch = await fileAdd();
@@ -566,7 +567,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500 AC-2: an explicit --evidence wins over a local and a remote ledger',
     async () => {
       await fileAdd();
@@ -577,7 +578,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500 AC-2: a local ledger wins over the remote ones',
     async () => {
       await fileAdd();
@@ -589,7 +590,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500: a remote ledger is checked like any other and its source is named',
     async () => {
       const branch = await fileAdd();
@@ -601,7 +602,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500 AC-3: the refusal lists every place searched',
     async () => {
       const branch = await fileAdd();
@@ -615,7 +616,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1500 AC-3: with no add PR, or a failing gh or fetch, the refusal says so',
     async () => {
       await expect(runBare(...ANSWER)).rejects.toThrow('process.exit(1)');
@@ -682,7 +683,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     git(parent, 'push', 'origin', 'HEAD:main');
   }
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1661 AC-5: evidence attach --file --pr files the ledger and writes no local copy',
     async () => {
       openOnMain();
@@ -698,7 +699,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1661: attach appends to the open add PR and says it replaced the ledger; a later one replaces the recommendation',
     async () => {
       const branch = await fileAdd();
@@ -733,7 +734,7 @@ describe('decisions CLI --file from the Pattern-C parent (AISDLC-1161)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AISDLC-1661: attach --file refuses a ledger main already has, an unknown id and an answered decision',
     async () => {
       openOnMain();
@@ -836,7 +837,7 @@ describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
     '--pr',
   ];
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-1: an operator answer with another option reverses a planner answer',
     async () => {
       seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);
@@ -879,7 +880,7 @@ describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-4: an operator answer a, then b, then a again is accepted',
     async () => {
       seedMain([
@@ -895,7 +896,7 @@ describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-5: supersede of a planner-answered target needs an answered record of at least its authority',
     async () => {
       seedMain([
@@ -937,7 +938,7 @@ describe('reversing and superseding an answered decision (AISDLC-1576)', () => {
     T,
   );
 
-  it(
+  it.skipIf(!CAN_EXEC_TMP)(
     'AC-7: the reverse command the digest prints for a planner decision is accepted',
     async () => {
       seedMain([['DEC-0001', 'opt-a', 'planner', 50]]);

@@ -35,6 +35,7 @@ import {
   type FileDeps,
 } from './file.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { CAN_EXEC_TMP } from '../__test-helpers/can-exec-tmp.js';
 
 const sh = (cwd: string, ...args: string[]) =>
   execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -1114,23 +1115,26 @@ describe('cli-file', () => {
       expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
     });
 
-    it('a prettier error keeps the file as written, warns and still files', () => {
-      const bad = join(root, 'bad-prettier.sh');
-      writeFileSync(bad, '#!/bin/sh\necho boom >&2\nexit 2\n');
-      chmodSync(bad, 0o755);
-      installPrettier(bad);
-      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-      mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
-      const p = 'backlog/tasks/aisdlc-900 - thing.md';
-      writeFileSync(join(repo, p), ugly);
-      const r = fileTask(repo, p, { pr: true, brief: false }, deps);
-      expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
-      expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
-      expect(err.mock.calls.flat().join('\n')).toMatch(
-        /warning: prettier could not format backlog\/tasks\/aisdlc-900 - thing\.md.*boom/,
-      );
-      err.mockRestore();
-    });
+    it.skipIf(!CAN_EXEC_TMP)(
+      'a prettier error keeps the file as written, warns and still files',
+      () => {
+        const bad = join(root, 'bad-prettier.sh');
+        writeFileSync(bad, '#!/bin/sh\necho boom >&2\nexit 2\n');
+        chmodSync(bad, 0o755);
+        installPrettier(bad);
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        mkdirSync(join(repo, 'backlog/tasks'), { recursive: true });
+        const p = 'backlog/tasks/aisdlc-900 - thing.md';
+        writeFileSync(join(repo, p), ugly);
+        const r = fileTask(repo, p, { pr: true, brief: false }, deps);
+        expect(r.prUrl).toBe('https://github.com/o/r/pull/1');
+        expect(sh(remote, 'show', `${r.branch}:${p}`) + '\n').toBe(ugly);
+        expect(err.mock.calls.flat().join('\n')).toMatch(
+          /warning: prettier could not format backlog\/tasks\/aisdlc-900 - thing\.md.*boom/,
+        );
+        err.mockRestore();
+      },
+    );
 
     it('formats the completed file written by task --close', () => {
       installPrettier();
@@ -1826,7 +1830,7 @@ describe('cli-file', () => {
     }
   });
 
-  it('default validators report failures', () => {
+  it.skipIf(!CAN_EXEC_TMP)('default validators report failures', () => {
     expect(defaultDeps.dor(join(root, 'nope.md'), root)).toMatch(/^DoR:/);
     // non-git temp dir: backlog-drift cannot pass, so a failure string is returned
     const d = defaultDeps.drift('AISDLC-1', root);
