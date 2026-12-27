@@ -115,6 +115,15 @@ Total wall-clock time: ~5-10 min (CI time) vs ~15-25 min with the queue (CI + qu
 
 ---
 
+### Refused at open time (AISDLC-1799)
+
+The plugin's PreToolUse hook refuses `gh pr create` in an agent session when:
+
+- the head branch is under `ai-sdlc/` and no lane accepts it (not `ai-sdlc/<task-id>-*`, `file-*`, `update-*`, `close-*`, `issue-<n>`, `decisions-sync` or `mcp-envelope-<semver>`, and the title does not end in a task id). Branches outside `ai-sdlc/` are not name-checked;
+- the head shares commits beyond its base with an open pull request. To stack on one, pass `--base <its branch>`.
+
+The hook and the merge gate read the names from `pipeline-cli/shared/landing-branches.json`. If GitHub cannot be read, the command runs and one line says it was not checked.
+
 ## RFCs with declared review authorities (AISDLC-1449, DEC-0440)
 
 An RFC can declare `reviewAuthorities` in its frontmatter (see `spec/rfcs/README.md`). `cli-merge-if-eligible` refuses, for every source kind, a PR that changes, renames or deletes an RFC whose copy on main declares a non-empty list, in merge mode and in `--arm` mode, and turns off auto-merge on such a PR when it finds it armed. The copy is read from main, never the PR head; a copy that cannot be read or parsed is refused as well. The refusal names the RFC, each role and login, and ends "merge by hand after they reply (DEC-0440)".

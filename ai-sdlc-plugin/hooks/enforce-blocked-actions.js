@@ -29,6 +29,8 @@
  * 4. **Own-branch lease push** (AISDLC-1005, lib/lease-push-guard.js).
  * 5. **Forged approval** (AISDLC-1758, lib/approval-fence.js): no approving PR review and no
  *    deployment approval from an agent session, by Bash or by an MCP review tool.
+ * 6. **Second pull request** (AISDLC-1799, lib/pr-create-guard.js): `gh pr create` is refused for
+ *    an `ai-sdlc/*` name no merge lane accepts, and for commits an open pull request holds.
  *
  * AISDLC-731: for an UNTRUSTED run `.git/hooks/**` and `.git/config` are refused for
  * Write/Edit (UNTRUSTED_PROTECTED); trusted runs are unaffected. The hook itself is run
@@ -75,6 +77,7 @@ const { cliCommand } = require('./lib/cli-command');
 const { evaluateLeasePush, hasForcePushOption } = require('./lib/lease-push-guard');
 const { evaluateTmuxCommand } = require('./lib/tmux-server-guard');
 const { evaluateApprovalCommand, evaluateApprovalTool } = require('./lib/approval-fence');
+const { evaluatePrCreate } = require('./lib/pr-create-guard');
 const { readFixPrHead } = require('./lib/fix-pr-head');
 const { evaluateVerdictFence } = require('./lib/verdict-ref-fence');
 const { evaluateResumedRoundPush } = require('./lib/resumed-round-fence');
@@ -562,6 +565,15 @@ function enforceBash(command) {
 
   // AISDLC-720: untrusted runs may not write governance config / workflows via shell.
   enforceUntrustedShellWrites(trimmed);
+
+  // AISDLC-1799: no pull request the merge lanes cannot land, and no second one for the same work.
+  const prCreate = evaluatePrCreate(trimmed, { cwd: toolCwd || projectDir });
+  if (prCreate.notice) process.stderr.write(`[ai-sdlc] ${prCreate.notice}\n`);
+  if (prCreate.decision === 'deny') {
+    deny(
+      `${prCreate.reason} If that does not fit, record the need with '${cliCommand('cli-decisions.mjs')} escalate'.`,
+    );
+  }
 
   // RFC-0051 §10: own-branch force-with-lease. Only active when the TRUSTED
   // policy resolved to `leaseOnOwnBranch`; under `never` (default, absent,

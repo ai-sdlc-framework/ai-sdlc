@@ -51,6 +51,7 @@ import {
   UPDATE_BRANCH_PREFIX,
 } from '../hierarchy/filing-branches.js';
 import { DOCS_ONLY_PATTERN } from '../../attestation-core/docs-only-paths.mjs';
+import { LANDING_NAMES as names } from '../hierarchy/landing-names.js';
 import { now } from '../clock.js';
 import { localDiffChangedFiles } from './local-pr-diff.js';
 import type { Runner } from '../runtime/exec.js';
@@ -350,7 +351,7 @@ export type SourceKind =
  * AISDLC-1548 (DEC-0475): the MCP envelope lane. `release.yml` opens
  * `ai-sdlc/mcp-envelope-<semver>` carrying exactly one file, the signed tarball envelope.
  */
-export const ENVELOPE_HEAD_RE = /^ai-sdlc\/mcp-envelope-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/;
+export const ENVELOPE_HEAD_RE = new RegExp(names.envelopeHeadPattern);
 
 /**
  * AISDLC-1548: refusal for an envelope PR whose diff is not exactly one added or modified
@@ -465,12 +466,12 @@ async function depsFollowUpRefusal(args: {
 }
 
 /** AISDLC-1091: the dependabot lane: a `dependabot/*` head opened and committed by the bot. */
-export const DEPS_HEAD_PREFIX = 'dependabot/';
+export const DEPS_HEAD_PREFIX = names.depsPrefix;
 const DEPS_LOGINS = ['dependabot[bot]', 'app/dependabot', 'dependabot'];
 const isDepsLogin = (login: string): boolean => DEPS_LOGINS.includes(login.toLowerCase());
 
 /** AISDLC-895: the dedicated Decision Catalog sync branch (mirrors remote-persist.ts). */
-export const DECISIONS_SYNC_HEAD = 'ai-sdlc/decisions-sync';
+export const DECISIONS_SYNC_HEAD = names.decisionsSyncHead;
 const DECISIONS_EVENTS_PREFIX = '.ai-sdlc/_decisions/events/';
 
 /**
@@ -499,7 +500,7 @@ export const DOCS_LANE_HEAD_PREFIXES: readonly string[] = [
   FILE_BRANCH_PREFIX,
   UPDATE_BRANCH_PREFIX,
   CLOSE_BRANCH_PREFIX,
-  'docs/',
+  names.docsPrefix,
 ];
 
 /**
@@ -789,9 +790,13 @@ export function deriveTaskId(
   title: string,
   prefix = 'AISDLC',
 ): { taskId: string | null; conflict?: string } {
-  const body = `${escapeRegExp(prefix)}-\\d+(?:\\.\\d+)*`;
-  const fromBranch = new RegExp(`^ai-sdlc/(${body})(?:-|$)`, 'i').exec(headRefName)?.[1];
-  const fromTitle = new RegExp(`\\((${body})\\)\\s*$`, 'i').exec(title.trim())?.[1];
+  const shape = (pattern: string) =>
+    new RegExp(
+      pattern.replace('<prefix>', () => escapeRegExp(prefix)),
+      'i',
+    );
+  const fromBranch = shape(names.taskBranchPattern).exec(headRefName)?.[1];
+  const fromTitle = shape(names.taskTitlePattern).exec(title.trim())?.[1];
   if (fromBranch && fromTitle && fromBranch.toLowerCase() !== fromTitle.toLowerCase()) {
     return {
       taskId: null,

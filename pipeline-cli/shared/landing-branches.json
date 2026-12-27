@@ -1,0 +1,13 @@
+{
+  "$comment": "Head branch names the merge lanes accept. The one definition: the merge gate and the plugin's pull request guard both read it (AISDLC-1799). <prefix> is the backlog task_prefix.",
+  "filePrefix": "ai-sdlc/file-",
+  "updatePrefix": "ai-sdlc/update-",
+  "closePrefix": "ai-sdlc/close-",
+  "docsPrefix": "docs/",
+  "depsPrefix": "dependabot/",
+  "decisionsSyncHead": "ai-sdlc/decisions-sync",
+  "envelopeHeadPattern": "^ai-sdlc/mcp-envelope-(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)$",
+  "issueBranchPattern": "^ai-sdlc/issue-\\d+(?:-|$)",
+  "taskBranchPattern": "^ai-sdlc/(<prefix>-\\d+(?:\\.\\d+)*)(?:-|$)",
+  "taskTitlePattern": "\\((<prefix>-\\d+(?:\\.\\d+)*)\\)\\s*$"
+}
