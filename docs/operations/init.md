@@ -140,11 +140,17 @@ git commit -m "chore: bootstrap AI-SDLC config"
 ai-sdlc init --add attestation
 ```
 
-This writes three things and leaves existing files untouched:
+This adds three things:
 
-- `.ai-sdlc/trusted-reviewers.yaml`, a stub with an empty `reviewers: []` list.
-- `.ai-sdlc/verdicts/.gitkeep`.
-- A no-op `ai-sdlc:attestation-sign-block` in `.husky/pre-push`, or in `.git/hooks/pre-push` when the repo does not use husky. It is not installed when the hook path leads outside the project.
+- `.ai-sdlc/trusted-reviewers.yaml`, a stub with an empty `reviewers: []` list. An existing file is not overwritten.
+- `.ai-sdlc/verdicts/.gitkeep`. An existing file is not overwritten.
+- A no-op `ai-sdlc:attestation-sign-block` in `.husky/pre-push`, or in the git hooks directory when the repo does not use husky. A missing hook is created. An existing hook is changed: the block is appended unless one is already there, an older block that runs the removed signer script is removed first, and the file is made executable. The hook is not installed when `core.hooksPath` leads outside the project (`AI_SDLC_ALLOW_GLOBAL_HOOKS=1` overrides this) or a symlink redirects it outside.
+
+The command also changes other files:
+
+- `.gitignore` gains any missing AI-SDLC runtime entries.
+- `.vscode/settings.json` gains missing excludes for `.worktrees` and `node_modules`, and is created if absent. A file that is not plain JSON is left alone.
+- An unedited legacy `.github/workflows/verify-attestation.yml` is deleted and an unedited old `.github/workflows/ai-sdlc-gate.yml` is rewritten. Edited copies are left unchanged and reported.
 
 No key is needed: attestation envelopes are no longer signed or verified, and the merge gate reads the review verdict record (`cli-attestation verdict-check`).
 
