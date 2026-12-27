@@ -23,6 +23,11 @@ export interface EvidenceCheckOptions {
   decisionExists?: (id: string) => boolean;
   /** AISDLC-1744: the record's option ids, for the `structure` coverage check. */
   recordOptions?: RecordOptions;
+  /**
+   * AISDLC-1804: the decision the ledger is filed on is settled, so its `structure` block may
+   * hold `links` alone. Omitted means open.
+   */
+  settled?: boolean;
 }
 
 export interface RecordOptions {

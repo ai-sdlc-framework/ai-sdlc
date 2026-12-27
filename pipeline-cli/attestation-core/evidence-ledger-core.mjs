@@ -221,7 +221,7 @@ export function checkEvidenceLedger(ledger, opts) {
 
   if (ledger.structure !== undefined) {
     const draft = typeof ledger.draft === 'string' ? ledger.draft : opts.draftText;
-    checkStructure(ledger.structure, draft, decisionExists, opts.recordOptions, fail);
+    checkStructure(ledger.structure, draft, decisionExists, opts, fail);
   }
 
   return { ok: failures.length === 0, failures };
@@ -237,9 +237,10 @@ const collapseSpace = (text) => String(text).replace(/\s+/g, ' ').trim();
 /**
  * AISDLC-1744: the optional `structure` block (links, option effects, undo cost). Each failure
  * names the item. `recordOptions` are the option ids of the record the ledger is filed on;
- * without them (the record does not exist yet) option coverage is not checked.
+ * without them (the record does not exist yet) option coverage is not checked. A `settled`
+ * record's block may hold `links` alone (AISDLC-1804): nobody chooses its options any more.
  */
-function checkStructure(structure, draft, decisionExists, recordOptions, fail) {
+function checkStructure(structure, draft, decisionExists, { recordOptions, settled }, fail) {
   if (!isObj(structure)) {
     fail('structure', 'must be an object with situation, links and options');
     return;
@@ -267,7 +268,10 @@ function checkStructure(structure, draft, decisionExists, recordOptions, fail) {
     return [];
   };
 
-  if (!nonEmpty(structure.situation)) fail('structure.situation', 'is missing');
+  const linksOnly = settled === true && structure.options === undefined;
+  if (!nonEmpty(structure.situation) && !(linksOnly && structure.situation === undefined)) {
+    fail('structure.situation', 'is missing');
+  }
 
   listOf('structure.links', structure.links).forEach((raw, i) => {
     const link = isObj(raw) ? raw : {};
@@ -280,6 +284,8 @@ function checkStructure(structure, draft, decisionExists, recordOptions, fail) {
       fail(item, 'an inferred link needs a note saying what was inferred');
     }
   });
+
+  if (linksOnly) return;
 
   const seen = new Set();
   listOf('structure.options', structure.options).forEach((raw, i) => {
