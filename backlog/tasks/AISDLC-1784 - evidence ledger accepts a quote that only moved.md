@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1784
 title: 'fix(pipeline-cli): an evidence ledger stays valid when the quoted code only moves'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
