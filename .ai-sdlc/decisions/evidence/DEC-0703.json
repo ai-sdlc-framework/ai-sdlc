@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0703",
+  "draftSha256": "e4c230aa301276961981e120283b8162f4c77b37d4fb7f1c661446799104f113",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-27T20:11:03Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1818 (\"fix(pipeline-cli): the empty roster status test does not read live KPI episodes\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1818 - the empty roster status test does not read live KPI episodes.md'",
+        "output": "{\"title\":\"fix(pipeline-cli): the empty roster status test does not read live KPI episodes\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2026-12-27T20:07:11.428Z"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1779 (\"feat(pipeline-cli): the tick log names the limit that set the executor cap\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1779 - the tick log names the limit that set the executor cap.md'",
+        "output": "{\"title\":\"feat(pipeline-cli): the tick log names the limit that set the executor cap\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2026-12-27T20:07:11.433Z"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0703 (\"pre-push refuses AISDLC-1779: hierarchy.test.ts 'status prints an empty roster' fails on main while a KPI episode is open\") is open and has no answer. Its options are fix-first, fix-in-1779, wait.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0703",
+        "output": "{\"summary\":\"pre-push refuses AISDLC-1779: hierarchy.test.ts 'status prints an empty roster' fails on main while a KPI episode is open\",\"lifecycle\":\"open\",\"options\":[\"fix-first\",\"fix-in-1779\",\"wait\"]}",
+        "ranAt": "2026-12-27T20:07:12.287Z"
+      }
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The test exists in hierarchy.test.ts",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.test.ts",
+        "line": 316,
+        "quote": "it('status prints an empty roster as text and json'"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The test calls status with overrides(), which sets no project directory",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.test.ts",
+        "line": 319,
+        "quote": "expect(await runHierarchyCli(['status'], overrides())).toBe(0);"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "status reads the decision catalog of the project root resolved from its working directory, when the catalog flag is enabled",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/status.ts",
+        "line": 704,
+        "quote": "kpiBreaches = kpiStatusLines(resolveProjectRoot(deps.cwd), deps.boardDir, deps.now());"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The catalog flag is on by default",
+      "source": {
+        "file": "pipeline-cli/src/decisions/feature-flag.ts",
+        "line": 25,
+        "quote": "// Default-on: unset OR empty OR any non-falsy value"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A KPI line is printed for each open episode",
+      "source": {
+        "file": "pipeline-cli/src/kpi/status-lines.ts",
+        "line": 31,
+        "quote": "(v) => v.state === 'open',"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0702 is an open KPI episode",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0702",
+        "output": "DEC-0702 — KPI time-to-land past target; lifecycle: open; scope: kpi:time-to-land",
+        "ranAt": "2026-12-27T20:09:30Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "status on this repository prints a KPI line now",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-hierarchy.mjs status | grep KPI",
+        "output": "KPI time-to-land: breached, episode DEC-0702 open 1h 9m, ...",
+        "ranAt": "2026-12-27T20:09:30Z"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1818 records that the test fails on main while an episode is open (the test suite was not run in this research)",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1818 - the empty roster status test does not read live KPI episodes.md",
+        "line": 17,
+        "quote": "The test then fails on `main` itself, and any push whose gate runs this file is refused."
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1818 asks to check the other tests in the same file",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1818 - the empty roster status test does not read live KPI episodes.md",
+        "line": 26,
+        "quote": "Check the other tests in the same file that compare the full output of `status`"
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Both latest review roles of AISDLC-1779 approved; its local commits are not on PR 4246",
+      "source": {
+        "command": "tail .worktrees/aisdlc-1779/.ai-sdlc/reviews/aisdlc-1779.jsonl; gh pr view 4246 --json state,isDraft,headRefOid",
+        "output": "correctness approved, security approved at 00bff4a51; PR 4246 OPEN draft at ffc923de2",
+        "ranAt": "2026-12-27T20:09:30Z"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1779 changes only tick-log assertions in hierarchy.test.ts, not the failing test",
+      "source": {
+        "command": "git -C .worktrees/aisdlc-1779 diff origin/main...HEAD -- pipeline-cli/src/cli/hierarchy.test.ts",
+        "output": "one hunk at line 1599: +expect(tickLine).toMatchObject({ cap: 0, limitedBy: 'load headroom' })",
+        "ranAt": "2026-12-27T20:09:30Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The pre-push gate runs package tests under coverage, narrowed to related files",
+      "source": {
+        "file": "scripts/pre-push-patch-coverage.mjs",
+        "line": 235,
+        "quote": "export function relatedFilesByPackage(packages, files, exists = (f) => existsSync(join(ROOT, f))) {"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The tick closes an episode as recovered after a full window within target",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 86,
+        "quote": "Within target for `window`, the record is answered with option `recovered`"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The time-to-land window is 7d",
+      "source": {
+        "file": ".ai-sdlc/kpi.yaml",
+        "line": 10,
+        "quote": "window: 7d"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Bypassing hooks is not allowed",
+      "source": {
+        "file": "CLAUDE.md",
+        "line": 39,
+        "quote": "Hooks are never bypassed"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The failing test is in hierarchy.test.ts",
+      "what": "the test",
+      "exists": {
+        "path": "pipeline-cli/src/cli/hierarchy.test.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The fix is AISDLC-1818, filed and not yet built",
+      "what": "the test fix",
+      "prerequisite": "AISDLC-1818"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "AISDLC-1818 lands sooner than the KPI episode closes",
+      "restsOn": ["g1", "f13", "f14", "f15"],
+      "falsifiedBy": "AISDLC-1818 is still open after DEC-0702 has closed"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Any answer by hand also closes the episode record, without ending the breach",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 88,
+        "quote": "Closing a record by hand (any answer, including `mitigate`, a supersede or a withdrawal) does not end the breach."
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "After a hand closure a new episode opens only after the KPI read within target and then breached again",
+      "source": {
+        "file": "docs/operations/kpi.md",
+        "line": 88,
+        "quote": "No new record opens until the checkout has read the KPI within target after that closure"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "On resume an earlier approval carries over a rebase by the clean-replay rule, with no reviewer run when the record holds every required reviewer",
+      "source": {
+        "file": "pipeline-cli/src/next-step/resume-decision.ts",
+        "line": 8,
+        "quote": "by the clean-replay rule (AISDLC-1170), and that record holds every required reviewer. No"
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Clean replay means the three-way replay of the reviewed change onto the new base gives the same tree",
+      "source": {
+        "file": "pipeline-cli/src/attestation/clean-replay.ts",
+        "line": 90,
+        "quote": "return tree === candidateTree;"
+      }
+    }
+  ],
+  "draft": "The push of AISDLC-1779 is refused by a test that fails on main: where is that test fixed?\n\nPick: fix-first. The test is fixed in its own task (AISDLC-1818), then AISDLC-1779 is rebased onto main and pushed, with a new review only if its approval does not carry over the rebase.\nCosts: AISDLC-1779 waits until AISDLC-1818 has landed.\nCheck this: the assumption that AISDLC-1818 lands sooner than the KPI episode closes. It is falsified when AISDLC-1818 is still open after DEC-0702 has closed.\nYour call: none; the planner decides this.\n\n1. Requirement. The push gate must keep refusing a branch whose tests fail. The test must not depend on live data of this repository. Dropping the requirement would mean pushing past a red gate, which is not allowed.\n\n2. Problem. AISDLC-1779 is approved but cannot be pushed, because a test it did not break fails while a KPI episode is open.\n\n3. Evidence. The test `status prints an empty roster as text and json` in `pipeline-cli/src/cli/hierarchy.test.ts` calls `status` without its own project directory, so it reads the decision catalog of the real repository. DEC-0702 is an open KPI episode there, and `status` then prints a KPI line that the test does not expect.\n- Task AISDLC-1818 (\"fix(pipeline-cli): the empty roster status test does not read live KPI episodes\") has status To Do and sits in backlog/tasks.\n- Task AISDLC-1779 (\"feat(pipeline-cli): the tick log names the limit that set the executor cap\") has status To Do and sits in backlog/tasks.\n- DEC-0703 (\"pre-push refuses AISDLC-1779: hierarchy.test.ts 'status prints an empty roster' fails on main while a KPI episode is open\") is open and has no answer. Its options are fix-first, fix-in-1779, wait.\n\n4. Options.\nfix-first. Fix the test in its own task, then resume AISDLC-1779. It builds one small test change in AISDLC-1818. Undo is easy, because it is a test change.\nfix-in-1779. Add the test change to the branch of AISDLC-1779. It builds the same test change inside an approved branch, which then needs a new review. Undo is easy, because it is a test change.\nwait. Resume AISDLC-1779 when DEC-0702 closes. It builds nothing, and undo is easy because the task can be resumed at any time. DEC-0702 closes by itself only after 7 days within target; an answer given by hand also closes it, but closing a KPI episode only to unblock a push would hide the breach, and the next episode would break the test again.\nWhat would reject all three: a gate that knows which failures already exist on main. That is a larger change and is not needed for one test.\n\n5. Recommendation: fix-first. The strongest case against it is that fix-in-1779 needs one task less. It survives because the fault can refuse the push of any task that runs this test, so it should land by itself and not wait on the review of another change.\nTrace. Exists: `pipeline-cli/src/cli/hierarchy.test.ts` (the test), AISDLC-1818 (the fix).\nSilent failure: another test reads live data in the same way. AISDLC-1818 asks to check the other tests in that file.\n\n6. Domain review. None needed; it is a test change.\n",
+  "structure": {
+    "situation": "An approved branch cannot be pushed because a test it did not break fails while a KPI episode is open.",
+    "links": [
+      {
+        "to": "DEC-0702",
+        "type": "relates",
+        "basis": "quoted",
+        "quote": "DEC-0702 is an open KPI episode there"
+      }
+    ],
+    "options": [
+      {
+        "id": "fix-first",
+        "builds": {
+          "text": "One small test change in AISDLC-1818.",
+          "quote": "It builds one small test change in AISDLC-1818."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "A test change can be reverted.",
+          "quote": "Undo is easy, because it is a test change."
+        },
+        "effects": []
+      },
+      {
+        "id": "fix-in-1779",
+        "builds": {
+          "text": "The same test change inside the approved branch, which needs a new review.",
+          "quote": "It builds the same test change inside an approved branch, which then needs a new review."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "A test change can be reverted.",
+          "quote": "Undo is easy, because it is a test change."
+        },
+        "effects": []
+      },
+      {
+        "id": "wait",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "It builds nothing"
+        },
+        "undo": {
+          "level": "easy",
+          "text": "The task can be resumed at any time.",
+          "quote": "undo is easy because the task can be resumed at any time"
+        },
+        "effects": []
+      }
+    ]
+  }
+}
