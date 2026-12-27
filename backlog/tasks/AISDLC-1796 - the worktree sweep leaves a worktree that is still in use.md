@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1796
 title: 'fix(pipeline-cli): the worktree sweep leaves a worktree that is still in use'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
