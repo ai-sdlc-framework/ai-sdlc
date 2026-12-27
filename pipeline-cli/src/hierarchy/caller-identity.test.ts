@@ -200,3 +200,80 @@ describe('createSystemIdentity', () => {
     expect(deps.startPid).toBe(process.ppid);
   });
 });
+
+describe('createSystemIdentity on Windows', () => {
+  let tmp: string;
+  beforeEach(() => {
+    tmp = mkdtempSync(path.join(tmpdir(), 'identity-win-'));
+  });
+  afterEach(() => removeFixtureDir(tmp));
+
+  const me = process.pid;
+  /** `pid,parent,created,image`: this process under two shells under claude.exe (700). */
+  const table = [
+    `${me},600,134000000000000500,node.exe`,
+    '600,650,134000000000000400,cmd.exe',
+    '650,700,134000000000000400,bash.exe',
+    '700,800,134000000000000300,claude.exe',
+    '800,0,134000000000000100,explorer.exe',
+    '0,0,,System Idle Process',
+  ].join('\r\n');
+
+  function identity(entry: CallerSession, processTable: () => string | null = () => table) {
+    writeFileSync(
+      path.join(tmp, 'hierarchy.json'),
+      JSON.stringify({ schemaVersion: 'v1', sessions: [entry] }),
+    );
+    return createSystemIdentity(tmp, { platform: 'win32', processTable });
+  }
+  const check = (deps: IdentityDeps) => requireDispatchCaller(deps, undefined, 'cmd').ok;
+  const dispatch = session('operator-dispatch', 'operator-dispatch', 700);
+
+  it('accepts a caller below the dispatch process from one snapshot', () => {
+    let reads = 0;
+    const deps = identity(dispatch, () => {
+      reads += 1;
+      return table;
+    });
+    expect(reads).toBe(0);
+    expect(check(deps)).toBe(true);
+    expect(reads).toBe(1);
+  });
+
+  it('refuses an unrelated caller, an executor and a wrong image name', () => {
+    expect(check(identity({ ...dispatch, pid: 999 }))).toBe(false);
+    expect(check(identity(session('executor-a', 'executor', 700)))).toBe(false);
+    expect(check(identity(dispatch, () => table.replace('claude.exe', 'node.exe')))).toBe(false);
+  });
+
+  it('refuses a parent younger than its child, including the first link', () => {
+    for (const [from, to] of [
+      ['000300,claude', '000450,claude'],
+      ['000400,cmd', '000600,cmd'],
+    ] as const) {
+      expect(check(identity(dispatch, () => table.replace(from, to))), to).toBe(false);
+    }
+  });
+
+  it('refuses when the lookup fails', () => {
+    const failures = [
+      () => null,
+      () => '',
+      () => {
+        throw new Error('powershell failed');
+      },
+    ];
+    for (const fail of failures) expect(check(identity(dispatch, fail))).toBe(false);
+  });
+
+  it('removes .exe on Windows only', () => {
+    expect(identity(dispatch).comm(700)).toBe('claude');
+    expect(isClaudeCommand('claude.exe')).toBe(false);
+  });
+
+  it('refuses when the default PowerShell lookup cannot run', () => {
+    const deps = createSystemIdentity(tmp, { platform: 'win32' });
+    if (process.platform !== 'win32') expect(deps.parentPid(process.pid)).toBeNull();
+    expect(deps.startPid).toBe(process.pid);
+  });
+});

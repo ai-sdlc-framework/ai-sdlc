@@ -15,6 +15,9 @@
  *
  * The roster reader and the process lookups are injected, so tests never read the
  * real process table.
+ *
+ * Only the process lookup differs per platform: POSIX asks `ps` per process, and
+ * native Windows reads one snapshot of `Win32_Process`. The rules are shared.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -166,11 +169,101 @@ function psField(field: string, pid: number): string | null {
   }
 }
 
-/** Production dependencies: the roster file on the board and `ps`. */
-export function createSystemIdentity(
-  boardDir: string,
-  lookup: Partial<Pick<IdentityDeps, 'parentPid' | 'comm' | 'startPid'>> = {},
-): IdentityDeps {
+/**
+ * One line per process: `pid,parentPid,creationFileTime,imageName`. The name is
+ * last because it may contain commas. No double quotes: Windows argument passing
+ * mangles them.
+ */
+const WINDOWS_PROCESS_SCRIPT =
+  "Get-CimInstance Win32_Process | ForEach-Object { '{0},{1},{2},{3}' -f " +
+  '$_.ProcessId, $_.ParentProcessId, ' +
+  '$(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() }), $_.Name }';
+
+/** The Windows process table as text, or null when it cannot be read. */
+function readWindowsProcessTable(): string | null {
+  // An absolute path: a bare name would be searched for in the working directory first.
+  const powershell = path.win32.join(
+    process.env.SystemRoot ?? 'C:\\Windows',
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  );
+  const res = spawnSync(
+    powershell,
+    ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_PROCESS_SCRIPT],
+    { encoding: 'utf-8', timeout: 10_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+  );
+  return res.status === 0 ? String(res.stdout ?? '') : null;
+}
+
+/** Process lookups over one snapshot, taken on the first lookup. */
+function windowsLookups(readTable: () => string | null): Pick<IdentityDeps, 'parentPid' | 'comm'> {
+  interface Row {
+    parent: number;
+    created: bigint;
+    name: string;
+  }
+  let rows: Map<number, Row> | undefined;
+  const table = (): Map<number, Row> => {
+    if (rows) return rows;
+    rows = new Map();
+    let text: string | null;
+    try {
+      text = readTable();
+    } catch {
+      text = null;
+    }
+    for (const line of (text ?? '').split(/\r?\n/)) {
+      const match = /^(\d+),(\d+),(\d+),(.+)$/.exec(line.trim());
+      if (!match) continue;
+      rows.set(Number(match[1]), {
+        parent: Number(match[2]),
+        created: BigInt(match[3]!),
+        name: match[4]!,
+      });
+    }
+    return rows;
+  };
+  return {
+    // Windows reuses process ids: a parent younger than its child is not its parent.
+    parentPid: (pid) => {
+      const child = table().get(pid);
+      const parent = child && table().get(child.parent);
+      return child && parent && parent.created <= child.created ? child.parent : null;
+    },
+    comm: (pid) => (table().get(pid)?.name ?? '').replace(/\.exe$/i, ''),
+  };
+}
+
+/** Overrides of the system process lookups. */
+export type SystemLookup = Partial<Pick<IdentityDeps, 'parentPid' | 'comm' | 'startPid'>> & {
+  /** Defaults to this process's platform. */
+  platform?: NodeJS.Platform;
+  /** The Windows process table; see {@link readWindowsProcessTable}. */
+  processTable?: () => string | null;
+};
+
+/** Production dependencies: the roster file on the board and the system process table. */
+export function createSystemIdentity(boardDir: string, lookup: SystemLookup = {}): IdentityDeps {
+  const {
+    platform = process.platform,
+    processTable = readWindowsProcessTable,
+    ...overrides
+  } = lookup;
+  const windows = platform === 'win32';
+  const system: Pick<IdentityDeps, 'parentPid' | 'comm' | 'startPid'> = windows
+    ? // Starting at this process puts the first parent link under the age check too.
+      { ...windowsLookups(processTable), startPid: process.pid }
+    : {
+        parentPid: (pid) => {
+          const out = psField('ppid', pid);
+          if (out === null || !/^[0-9]+$/.test(out)) return null;
+          return Number.parseInt(out, 10);
+        },
+        comm: (pid) => psField('comm', pid) ?? '',
+        startPid: process.ppid,
+      };
   return {
     readSessions: () => {
       const file = path.join(boardDir, ROSTER_FILENAME);
@@ -182,14 +275,8 @@ export function createSystemIdentity(
       if (doc?.schemaVersion !== 'v1' || !Array.isArray(doc.sessions)) return [];
       return doc.sessions as CallerSession[];
     },
-    parentPid: (pid) => {
-      const out = psField('ppid', pid);
-      if (out === null || !/^[0-9]+$/.test(out)) return null;
-      return Number.parseInt(out, 10);
-    },
-    comm: (pid) => psField('comm', pid) ?? '',
-    startPid: process.ppid,
-    ...lookup,
+    ...system,
+    ...overrides,
   };
 }
 
@@ -199,7 +286,7 @@ export function createSystemIdentity(
  */
 export function resolveCallerRole(
   boardDir: string,
-  lookup: Partial<Pick<IdentityDeps, 'parentPid' | 'comm' | 'startPid'>> = {},
+  lookup: SystemLookup = {},
 ): HierarchyRole | null {
   try {
     const caller = resolveCaller(createSystemIdentity(boardDir, lookup));
