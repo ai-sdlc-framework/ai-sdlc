@@ -1026,6 +1026,62 @@ describe('the structure block (AISDLC-1744)', () => {
     expect(existsSync(stored())).toBe(false);
   });
 
+  describe('a ledger that already holds its structure (AISDLC-1791)', () => {
+    const noDraft = /quotes are checked against the draft, and the ledger has none/;
+    const ANSWER = ['answer', 'DEC-0001', 'a', '--by', 'op@test', '--rationale', 'r'];
+
+    /** A ledger with an embedded `structure` block and no stored draft. */
+    function writeStructuredLedger(path?: string): string {
+      const p = writeDraftLedger();
+      const ledger = JSON.parse(readFileSync(p, 'utf8'));
+      const dest = path ?? p;
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, JSON.stringify({ ...ledger, structure: block() }));
+      return dest;
+    }
+
+    it('add --draft accepts it', async () => {
+      await run(...ADD, '--evidence', writeStructuredLedger(), '--draft', draft());
+      expect(read()).toMatchObject({ ok: true, draft: DRAFT, structure: block() });
+    });
+
+    it('answer --draft accepts it, supplied or recorded', async () => {
+      await escalate();
+      await run(...ANSWER, '--evidence', writeStructuredLedger(), '--draft', draft());
+      expect(read()).toMatchObject({ ok: true, draft: DRAFT, structure: block() });
+      writeStructuredLedger(stored());
+      // Another option: the same answer twice is refused as a duplicate.
+      await run(...ANSWER.map((v) => (v === 'a' ? 'b' : v)), '--draft', draft());
+      expect(read()).toMatchObject({ ok: true, draft: DRAFT, structure: block() });
+    });
+
+    it('is still refused without a draft', async () => {
+      const ledger = writeStructuredLedger();
+      await expect(run(...ADD, '--evidence', ledger)).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(noDraft);
+      expect(existsSync(stored())).toBe(false);
+      await escalate();
+      err.length = 0;
+      await expect(run(...ANSWER, '--evidence', ledger)).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(noDraft);
+      expect(existsSync(stored())).toBe(false);
+    });
+
+    it('is refused with a draft that does not match it', async () => {
+      const ledger = writeStructuredLedger();
+      writeFileSync(draft(), `${DRAFT}Changed.\n`);
+      await expect(run(...ADD, '--evidence', ledger, '--draft', draft())).rejects.toThrow(/exit/);
+      expect(err.join('')).toMatch(/draftSha256 does not match/);
+      await escalate();
+      err.length = 0;
+      await expect(run(...ANSWER, '--evidence', ledger, '--draft', draft())).rejects.toThrow(
+        /exit/,
+      );
+      expect(err.join('')).toMatch(/draftSha256 does not match/);
+      expect(existsSync(stored())).toBe(false);
+    });
+  });
+
   it('refuses an unreadable or failing structure and stores nothing', async () => {
     const ledger = writeDraftLedger();
     await escalate();

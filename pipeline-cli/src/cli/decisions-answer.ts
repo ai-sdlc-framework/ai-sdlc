@@ -258,14 +258,16 @@ export function answerDecision(input: AnswerDecisionInput): AnswerDecisionResult
     const what = `answer ${id}`;
     const structure =
       input.structure === undefined ? undefined : readStructure(what, input.structure, input.draft);
+    const draftText = input.draft === undefined ? undefined : readDraft(what, input.draft);
+    const checkScope: RecordScope = { ...scope, draftText };
     ledgerText = supplied
-      ? checkPassingLedger(what, String(input.evidence), input.projectRoot, scope)
-      : checkRecordedLedger(what, id, [workDir, input.projectRoot], input.projectRoot, scope);
-    if (input.draft !== undefined) {
+      ? checkPassingLedger(what, String(input.evidence), input.projectRoot, checkScope)
+      : checkRecordedLedger(what, id, [workDir, input.projectRoot], input.projectRoot, checkScope);
+    if (draftText !== undefined) {
       ledgerText = ledgerWithDraft(
         what,
         ledgerText,
-        readDraft(what, input.draft),
+        draftText,
         input.projectRoot,
         scope,
         structure,
