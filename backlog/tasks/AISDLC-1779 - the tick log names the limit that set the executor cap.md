@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1779
 title: 'feat(pipeline-cli): the tick log names the limit that set the executor cap'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-25'
 labels:
