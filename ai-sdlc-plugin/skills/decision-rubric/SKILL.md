@@ -98,8 +98,8 @@ Every fact, assumption and dependency path the decision rests on is checked at i
    }
    ```
 
-   A file quote must sit within 5 lines of `line`; a `record` (DEC, RFC or task id) must exist on `main`; an `exists.path` must exist; a `prerequisite` must be a filed task.
-4. **Run the checker**: `node pipeline-cli/bin/cli-decisions.mjs evidence check .ai-sdlc/artifacts/_evidence/<ref>/ledger.json --draft .ai-sdlc/artifacts/_evidence/<ref>/draft.md`. It fails on a missing source, any status other than `checked`, a drifted quote, a record, task or path that does not exist, an assumption without a passing `restsOn`, an empty ledger, or a `draftSha256` that does not match the draft, and lists each failing entry. **No question goes out, and no decision is recorded, until the checker passes.**
+   A file quote must be in the named file; when it occurs more than once, a copy must sit within 5 lines of `line`; a `record` (DEC, RFC or task id) must exist on `main`; an `exists.path` must exist; a `prerequisite` must be a filed task.
+4. **Run the checker**: `node pipeline-cli/bin/cli-decisions.mjs evidence check .ai-sdlc/artifacts/_evidence/<ref>/ledger.json --draft .ai-sdlc/artifacts/_evidence/<ref>/draft.md`. It fails on a missing source, any status other than `checked`, a quote that is gone (or repeated with no copy near its `line`), a record, task or path that does not exist, an assumption without a passing `restsOn`, an empty ledger, or a `draftSha256` that does not match the draft, and lists each failing entry. **No question goes out, and no decision is recorded, until the checker passes.**
 5. **Close every gap first.** There is no unchecked or unverifiable final state. Anything the subagent could not check is either an assumption resting on checked facts (shown in the question with what would falsify it) or a gap to close before asking: research it further, or file the prerequisite task and cite it as a dependency entry. Editing the draft after research changes its hash: send the research subagent the new draft.
 
 Rules for the research:

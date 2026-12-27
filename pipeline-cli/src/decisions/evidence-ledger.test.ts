@@ -182,31 +182,58 @@ describe('checkEvidenceLedger', () => {
     const r = check(l);
     expect(r.failures).toContainEqual({
       entry: 'f1',
-      reason: 'quote not found in src/store.ts within 5 lines of line 2',
+      reason: 'quote not found in src/store.ts',
     });
     // the assumption resting on it fails too
     expect(r.failures.map((f) => f.entry)).toContain('a1');
   });
 
-  it('accepts a quote within 5 lines and refuses one further away', () => {
-    const body = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n');
+  const longFileFact = (line: number, quote: string) => ({
+    ...passingLedger(),
+    entries: [
+      {
+        id: 'f',
+        kind: 'fact',
+        claim: 'c',
+        status: 'checked',
+        source: { file: 'src/long.ts', line, quote },
+      },
+    ],
+  });
+  const writeLongFile = (repeatAt: number[] = []) => {
+    const body = Array.from({ length: 60 }, (_, i) =>
+      repeatAt.includes(i + 1) ? 'repeated' : `line ${i + 1};`,
+    ).join('\r\n');
     writeFileSync(join(root, 'src', 'long.ts'), body);
-    const fact = (line: number) => ({
-      ...passingLedger(),
-      entries: [
+  };
+
+  it('accepts a unique quote that moved more than 5 lines', () => {
+    writeLongFile();
+    for (const line of [1, 14, 26, 500]) {
+      expect(check(longFileFact(line, 'line 20;'))).toEqual({ ok: true, failures: [] });
+    }
+  });
+
+  it('accepts a repeated quote only when a copy is within 5 lines', () => {
+    writeLongFile([20, 40]);
+    for (const line of [15, 25, 35, 45]) {
+      expect(check(longFileFact(line, 'repeated')).ok).toBe(true);
+    }
+    for (const line of [14, 26, 34, 46]) {
+      expect(check(longFileFact(line, 'repeated')).failures).toEqual([
         {
-          id: 'f',
-          kind: 'fact',
-          claim: 'c',
-          status: 'checked',
-          source: { file: 'src/long.ts', line, quote: 'line 20' },
+          entry: 'f',
+          reason: `quote found 2 times in src/long.ts, none within 5 lines of line ${line}`,
         },
-      ],
-    });
-    expect(check(fact(15)).ok).toBe(true);
-    expect(check(fact(25)).ok).toBe(true);
-    expect(check(fact(14)).ok).toBe(false);
-    expect(check(fact(26)).ok).toBe(false);
+      ]);
+    }
+  });
+
+  it('refuses a removed quote with its own message', () => {
+    writeLongFile();
+    expect(check(longFileFact(20, 'gone')).failures).toEqual([
+      { entry: 'f', reason: 'quote not found in src/long.ts' },
+    ]);
   });
 
   it('fails a file that does not exist or escapes the root', () => {

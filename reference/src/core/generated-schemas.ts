@@ -2377,7 +2377,8 @@ export const decisionEvidenceLedgerV1Schema = {
     },
     fileSource: {
       type: 'object',
-      description: 'Re-verified: the quote must appear in the file within 5 lines of `line`.',
+      description:
+        'Re-verified: the quote must appear in the file. A quote that occurs once passes at any line; a repeated quote needs a copy within 5 lines of `line`.',
       required: ['file', 'line', 'quote'],
       additionalProperties: false,
       properties: {

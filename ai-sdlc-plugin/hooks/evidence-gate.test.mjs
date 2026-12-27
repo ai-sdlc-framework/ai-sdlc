@@ -77,7 +77,7 @@ describe('evidence gate', () => {
       check: () => ({
         ok: false,
         failures: [
-          { entry: 'f1', reason: 'quote not found in src/a.ts within 5 lines of line 3' },
+          { entry: 'f1', reason: 'quote not found in src/a.ts' },
           { entry: 'a1', reason: 'assumption has no falsifiedBy' },
         ],
       }),
