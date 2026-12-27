@@ -29,6 +29,12 @@ describe('runtime-gitignore (AISDLC-1407)', () => {
     expect(RUNTIME_GITIGNORE_PATHS).toContain('.ai-sdlc/knowledge-protected/');
   });
 
+  it('lists the decision log lock file, not the decision log (AISDLC-1771)', () => {
+    expect(RUNTIME_GITIGNORE_PATHS).toContain('.ai-sdlc/_decisions/events.jsonl.lock');
+    const list = RUNTIME_GITIGNORE_PATHS.join('\n');
+    expect(gitignoreCovers(list, '.ai-sdlc/_decisions/events.jsonl')).toBe(false);
+  });
+
   it('matches `*` and `?` glob segments', () => {
     expect(gitignoreCovers('.ai-sdlc/*.db\n', '.ai-sdlc/state.db')).toBe(true);
     expect(gitignoreCovers('.ai-sdlc/stat?.db\n', '.ai-sdlc/state.db')).toBe(true);

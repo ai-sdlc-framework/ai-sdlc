@@ -54,6 +54,8 @@ export const RUNTIME_GITIGNORE_PATHS: readonly string[] = [
   // calibration log keeps issue titles and body previews, so it must never be committed.
   'artifacts/_dor/', // pipeline-cli/src/dor/calibration-log.ts
   'artifacts/_capabilities/', // capability state recorded by pipeline-cli/src/dor/composite.ts
+  // AISDLC-1771: held only while the decision log is written; the log itself is committed.
+  '.ai-sdlc/_decisions/events.jsonl.lock', // pipeline-cli/src/decisions/event-log.ts
 ];
 
 /** Strips leading and trailing slashes by index, never by a backtracking regex. */
