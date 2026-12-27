@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1782
 title: 'docs(governance): project rules say the planner files routine fixes at once'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
