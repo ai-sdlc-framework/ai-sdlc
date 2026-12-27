@@ -131,6 +131,38 @@ describe('backfillFixesPr', () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['merged first', STACKED],
+    ['open first', STACKED + 1],
+  ])('reads each stacked PR separately with the %s', (_name, mergedPr) => {
+    seed();
+    writeFileSync(
+      path.join(board, 'done', 'AISDLC-4.verdict.json'),
+      JSON.stringify({
+        schemaVersion: 'v1',
+        taskId: 'AISDLC-4',
+        outcome: 'success',
+        completedAt: '2026-12-25T00:00:01.000Z',
+        prNumber: STACKED + 1,
+      }),
+    );
+    writeFileSync(
+      path.join(board, 'done', 'AISDLC-4.manifest.json'),
+      JSON.stringify({ fixesPr: TARGET, prHeadRef: HEAD }),
+    );
+    const run = vi.fn<CommandRunner>((_cmd, args) => ({
+      status: 0,
+      stdout: JSON.stringify({
+        state: args[2] === String(mergedPr) ? 'MERGED' : 'OPEN',
+        baseRefName: HEAD,
+      }),
+      stderr: '',
+    }));
+    const expected = mergedPr === STACKED ? 'AISDLC-2' : 'AISDLC-4';
+    expect(backfillFixesPr(board, run, board)).toEqual([expected]);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
   it('runs in one `cli-dispatch reconcile` pass', async () => {
     seed({ prNumber: TARGET });
     const facts = path.join(board, 'facts.json');

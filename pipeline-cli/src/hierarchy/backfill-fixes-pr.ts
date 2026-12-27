@@ -27,7 +27,7 @@ function workIsOnTarget(
   if (!manifest.prHeadRef) return false;
   const viewed = cachedGh(
     run,
-    `fixes-pr-backfill|${cwd}`,
+    `fixes-pr-backfill|${cwd}|${prNumber}`,
     ['pr', 'view', String(prNumber), '--json', 'state,baseRefName'],
     { cwd, events: true },
     GH_READ_TTL_MS,
