@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1812
 title: 'fix(desktop-app): a file diff opens under its own row in Worktrees'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
