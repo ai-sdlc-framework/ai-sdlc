@@ -199,6 +199,8 @@ describe('Step 7 — buildReviewPrompts', () => {
       expect(block).toContain('task id: AISDLC-1');
       expect(block).toContain(`worktree: ${resolve(tmp)}`);
       expect(isAbsolute(resolve(tmp))).toBe(true);
+      // AISDLC-1786: the Codex bridges read the project conventions from this ref.
+      expect(block).toContain('base ref: refs/remotes/origin/main\n');
     }
   });
 
