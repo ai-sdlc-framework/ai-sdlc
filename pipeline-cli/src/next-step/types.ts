@@ -161,7 +161,10 @@ export interface NextStepState {
   developerRoundPending?: boolean;
   /** AISDLC-1715: resume feedback no developer has read yet (the resume ran none). */
   unreadResume?: { resumeFeedback: string; resumePrNumber?: number };
-  /** AISDLC-1788: remote branch head at Step 3 of a conflict round; the lease is pinned to it. */
+  /**
+   * AISDLC-1788: remote branch head at Step 3 of a conflict round; the lease is pinned to it.
+   * AISDLC-1777: a push retry sets the head the first push saw.
+   */
   leaseHead?: string;
   /** AISDLC-1717: the open PR this task fixes; ship pushes to it and creates no PR. */
   fixesPr?: number;

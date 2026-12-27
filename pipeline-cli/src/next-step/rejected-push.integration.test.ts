@@ -125,15 +125,19 @@ const review: ReviewRoundState = {
 
 function deps(resumed: boolean): Partial<NextStepDeps> {
   return {
-    initTask: async () => ({
-      ok: true,
-      branch: BRANCH,
-      worktreePath: wt,
-      task: makeTask(),
-      fromStatus: 'To Do',
-      promptFile: '/files/developer-prompt-1.md',
-      ...(resumed ? { resumed: true } : {}),
-    }),
+    initTask: async () => {
+      // Step 3 of a resumed run fetches the task branch.
+      if (resumed) await defaultRunner('git', ['fetch', '-q', 'origin'], { cwd: wt });
+      return {
+        ok: true,
+        branch: BRANCH,
+        worktreePath: wt,
+        task: makeTask(),
+        fromStatus: 'To Do',
+        promptFile: '/files/developer-prompt-1.md',
+        ...(resumed ? { resumed: true } : {}),
+      };
+    },
     leasePreflight: () => ({ status: 'skipped', blocking: false, failing: [], message: '' }),
     runVerify: async () =>
       ({ ok: true, results: [], verifications: DEV_RETURN.verifications }) as never,
@@ -216,6 +220,39 @@ describe.skipIf(!CAN_EXEC_TMP).each(HOSTS)('rejected push, %s (AISDLC-1777)', (_
     expect(creates()).toEqual([]);
   });
 
+  it.each([
+    ['the branch was not on the remote', false],
+    ['the branch already held this run', true],
+  ])('a foreign commit is never overwritten by the retry when %s', async (_case, pushedBefore) => {
+    // A verified main checkout whose policy permits the lease fallback, as this repository's does.
+    git(h.root, 'init', '-q');
+    mkdirSync(join(h.root, '.ai-sdlc'), { recursive: true });
+    writeFileSync(
+      join(h.root, '.ai-sdlc', 'agent-role.yaml'),
+      'spec:\n  governance:\n    allowForcePush: lease\n',
+    );
+    if (pushedBefore) git(wt, 'push', '-q', 'origin', BRANCH);
+    const other = join(h.root, 'other-clone');
+    git(h.root, 'clone', '-q', bare, other);
+    git(other, 'config', 'user.email', 'o@o');
+    git(other, 'config', 'user.name', 'o');
+    git(other, 'config', 'commit.gpgsign', 'false');
+    git(other, 'checkout', '-q', ...(pushedBefore ? [BRANCH] : ['-b', BRANCH]));
+    writeFileSync(join(other, 'foreign.md'), 'f\n');
+    git(other, 'add', 'foreign.md');
+    git(other, 'commit', '-q', '-m', 'foreign');
+    git(other, 'push', '-q', 'origin', BRANCH);
+    const foreign = git(other, 'rev-parse', 'HEAD');
+
+    expect(await firstRun()).toMatchObject({ action: 'stop', outcome: 'aborted' });
+    for (let i = 0; i < 2; i += 1) {
+      expect(await newRun()).toMatchObject({ action: 'stop', outcome: 'aborted' });
+      expect(prepared).toBe(0);
+      expect(remoteHead()).toBe(foreign);
+    }
+    expect(creates()).toEqual([]);
+  });
+
   it('a failing push gate stops the retry as it stops a first push', async () => {
     writeFileSync(gateRed(), '');
     const first = await firstRun();
@@ -255,22 +292,29 @@ describe('rejected-push record (AISDLC-1777)', () => {
 
   it('matches only for its own task', async () => {
     git(wt, 'fetch', '-q', 'origin');
-    await saveRejectedPush(ctx, state());
+    await saveRejectedPush(ctx, state(), '');
     expect(await matchRejectedPush(ctx, wt, 'AISDLC-900')).not.toBeNull();
     expect(await matchRejectedPush(ctx, wt, 'AISDLC-901')).toBeNull();
   });
 
   it('is not written for an unapproved or needs-human round', async () => {
-    await saveRejectedPush(ctx, state({ needsHumanAttention: true }));
-    await saveRejectedPush(ctx, state({ verdict: null }));
+    await saveRejectedPush(ctx, state({ needsHumanAttention: true }), '');
+    await saveRejectedPush(ctx, state({ verdict: null }), '');
     expect(existsSync(rejectedPushFile(ctx, wt, 'AISDLC-900'))).toBe(false);
+  });
+
+  it('a later unapproved round drops the approved record', async () => {
+    git(wt, 'fetch', '-q', 'origin');
+    await saveRejectedPush(ctx, state(), '');
+    await saveRejectedPush(ctx, state({ needsHumanAttention: true }), '');
+    expect(await matchRejectedPush(ctx, wt, 'AISDLC-900')).toBeNull();
   });
 
   it('a write failure only warns, and an unreadable record is no match', async () => {
     git(wt, 'fetch', '-q', 'origin');
     const blocked = join(h.root, 'a-file');
     writeFileSync(blocked, '');
-    await saveRejectedPush({ ...ctx, env: { ARTIFACTS_DIR: blocked } }, state());
+    await saveRejectedPush({ ...ctx, env: { ARTIFACTS_DIR: blocked } }, state(), '');
     expect(h.logs.join('\n')).toContain('rejected-push record not written');
 
     const file = rejectedPushFile(ctx, wt, 'AISDLC-900');

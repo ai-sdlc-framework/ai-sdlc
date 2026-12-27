@@ -585,7 +585,7 @@ async function shipInner(
     await attachVerdictRecordDraft(ctx, state, verdict);
   }
   // AISDLC-1777: if this push does not land, the next run retries it without a new round.
-  await saveRejectedPush(ctx, state);
+  await saveRejectedPush(ctx, state, seenBeforeFetch);
   // AISDLC-1197: the verdict record names the PR when it already exists (resumed rounds).
   for (let attempt = 0; attempt < PUSH_ATTEMPTS; attempt += 1) {
     // RFC-0061: branch and verdict ref in one atomic push (built per attempt: a pre-push fixup

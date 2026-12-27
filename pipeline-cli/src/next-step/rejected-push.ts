@@ -30,6 +30,11 @@ export interface RejectedPush extends ReplaySubject {
   reviewRound: number;
   classifierLine: string;
   preRebaseSha?: string;
+  /**
+   * The remote branch head the first push saw, '' when there was none. The retry's lease stays
+   * pinned to it: its own Step 3 fetch would otherwise read a foreign push as already seen.
+   */
+  remoteHead: string;
 }
 
 const SHA = /^[0-9a-f]{40,64}$/;
@@ -50,10 +55,20 @@ async function subjectOf(ctx: Ctx, worktree: string): Promise<ReplaySubject | nu
   return SHA.test(headSha) && SHA.test(baseSha) ? { headSha, baseSha } : null;
 }
 
-/** Called before the push. Never throws: without a record the next run is a full round. */
-export async function saveRejectedPush(ctx: NextStepContext, state: NextStepState): Promise<void> {
+/**
+ * Called before the push. Never throws: without a record the next run is a full round. A round
+ * that is not approved drops any earlier record.
+ */
+export async function saveRejectedPush(
+  ctx: NextStepContext,
+  state: NextStepState,
+  remoteHead: string,
+): Promise<void> {
   const { developer, verdict } = state;
-  if (state.needsHumanAttention || !developer || !verdict?.approved) return;
+  if (state.needsHumanAttention || !developer || !verdict?.approved) {
+    clearRejectedPush(ctx, state);
+    return;
+  }
   try {
     const subject = await subjectOf(ctx, state.worktreePath);
     if (!subject) return;
@@ -67,6 +82,7 @@ export async function saveRejectedPush(ctx: NextStepContext, state: NextStepStat
       iteration: state.iteration,
       reviewRound: state.reviewRound,
       classifierLine: state.classifierLine,
+      remoteHead,
       ...(state.preRebaseSha ? { preRebaseSha: state.preRebaseSha } : {}),
     };
     const file = rejectedPushFile(ctx, state.worktreePath, state.taskId);
@@ -77,7 +93,7 @@ export async function saveRejectedPush(ctx: NextStepContext, state: NextStepStat
   }
 }
 
-/** Called once the push landed. */
+/** Called once the push landed, or when the round to be pushed is not an approved one. */
 export function clearRejectedPush(ctx: NextStepContext, state: NextStepState): void {
   try {
     rmSync(rejectedPushFile(ctx, state.worktreePath, state.taskId), { force: true });
@@ -103,6 +119,7 @@ export async function matchRejectedPush(
       record.schemaVersion !== 1 ||
       record.taskId.toLowerCase() !== taskId.toLowerCase() ||
       record.verdict.approved !== true ||
+      typeof record.remoteHead !== 'string' ||
       !SHA.test(record.headSha) ||
       !SHA.test(record.baseSha)
     ) {
@@ -126,5 +143,6 @@ export function restoreRejectedPush(state: NextStepState, record: RejectedPush):
   state.iteration = record.iteration;
   state.reviewRound = record.reviewRound;
   state.classifierLine = record.classifierLine;
+  state.leaseHead = record.remoteHead;
   if (record.preRebaseSha) state.preRebaseSha = record.preRebaseSha;
 }
