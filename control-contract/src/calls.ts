@@ -926,7 +926,8 @@ export const calls = {
   // ./rfcs
   'rfcs.list': {
     request: z.object(offsetRequest),
-    response: offsetPage(rfcSummary),
+    // `retired` (contract 1.19.0): superseded and archived documents of `plans.docsDir`.
+    response: offsetPage(rfcSummary).extend({ retired: count.optional() }),
   },
   'rfcs.show': {
     request: z.object({ id: nonEmpty, ...rangeRequest }),
@@ -967,6 +968,8 @@ export const calls = {
           .max(200),
         taskTotal: count,
         landedCount: count,
+        /** Documents only (contract 1.19.0): null when the document has no goal section. */
+        goal: z.string().max(600).nullable().optional(),
       }),
       z.object({ ok: z.literal(false), error: z.literal('not-found'), id: z.string() }),
     ]),

@@ -1454,3 +1454,45 @@ describe('ProjectView', () => {
     }
   });
 });
+
+describe('RfcsView backlog documents', () => {
+  const list = () => ({
+    items: [
+      { id: 'doc-2', title: 'Plain', lifecycle: 'no status', openQuestions: 0 },
+      { id: 'doc-1', title: 'Old', lifecycle: 'superseded', openQuestions: 0 },
+    ],
+    total: 2,
+    offset: 0,
+    limit: PAGE_SIZE,
+    nextOffset: null,
+    retired: 1,
+  });
+  const detail = (goal: string | null) => () => ({
+    ok: true,
+    id: 'doc-2',
+    title: 'Plain',
+    lifecycle: 'no status',
+    summary: '',
+    goal,
+    questions: [],
+    questionTotal: 0,
+    tasks: [],
+    taskTotal: 0,
+    landedCount: 0,
+  });
+
+  it.each([
+    ['Ship it.', 'Goal: Ship it.'],
+    [null, 'No goal section'],
+    ['', 'Goal: (the section is empty)'],
+  ])('shows the documents and the goal line for %s', async (goal, line) => {
+    const s = createStubApi({ 'rfcs.list': list, 'rfcs.detail': detail(goal) });
+    const el = await mount(<RfcsView api={s.api} project={P} focusId="doc-2" />);
+    expect(text(el)).toContain('doc-2Plain');
+    expect(text(el)).toContain('1 superseded or archived document, listed last.');
+    expect(text(el)).toContain(line);
+    expect(text(el)).toContain('No task links to this document.');
+    expect(text(el)).toContain('Read the full document');
+    expect(text(el)).not.toContain('Open questions');
+  });
+});

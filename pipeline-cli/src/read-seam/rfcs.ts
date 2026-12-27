@@ -10,6 +10,13 @@ import { findOqEntries, findUnresolvedOqEntries } from '../dor/upstream-oq-gate.
 import { readBacklogTasks } from '../backlog/reader.js';
 import { paginate, textRange, type Page, type PageRequest, type RangeRequest } from './range.js';
 import type { TextRange } from './range.js';
+import {
+  docGoalText,
+  isRetired,
+  readPlanDocs,
+  resolvePlanDocsDir,
+  taskLinksDoc,
+} from './plan-docs.js';
 
 export interface RfcSummary {
   id: string;
@@ -18,43 +25,66 @@ export interface RfcSummary {
   openQuestions: number;
 }
 
+export type RfcListResult = Page<RfcSummary> & {
+  /** Superseded and archived documents in the whole list; absent without `plans.docsDir`. */
+  retired?: number;
+};
+
 export type RfcShowResult =
   | ({ ok: true; id: string; title: string; lifecycle: string } & TextRange)
   | { ok: false; error: 'not-found'; id: string };
 
-function summaries(projectRoot: string): Array<RfcSummary & { filePath: string }> {
-  const { rfcDir } = resolveRfcDir(projectRoot);
-  return buildRfcIndex({ rfcDir, decisions: [] }).map((e) => {
-    let openQuestions = 0;
-    try {
-      openQuestions = findUnresolvedOqEntries(readFileSync(e.filePath, 'utf-8')).length;
-    } catch {
-      /* unreadable: count stays 0 */
-    }
-    return {
-      id: e.rfcId,
-      title: e.title,
-      lifecycle: e.lifecycle,
-      openQuestions,
-      filePath: e.filePath,
-    };
-  });
+type Plan = RfcSummary & { filePath: string; isDoc: boolean };
+
+function openCount(filePath: string): number {
+  try {
+    return findUnresolvedOqEntries(readFileSync(filePath, 'utf-8')).length;
+  } catch {
+    return 0; /* unreadable: count stays 0 */
+  }
 }
 
-/** The number of an RFC id; the template (`RFC-NNNN`) has none and sorts last. */
-const rfcNumber = (id: string): number => Number(/\d+/.exec(id)?.[0] ?? -1);
+/** The RFCs, then the documents of `plans.docsDir` when it is set. */
+function summaries(projectRoot: string): Plan[] {
+  const { rfcDir } = resolveRfcDir(projectRoot);
+  const rfcs = buildRfcIndex({ rfcDir, decisions: [] }).map((e) => ({
+    id: e.rfcId,
+    title: e.title,
+    lifecycle: e.lifecycle,
+    openQuestions: openCount(e.filePath),
+    filePath: e.filePath,
+    isDoc: false,
+  }));
+  const docs = readPlanDocs(projectRoot).map((d) => ({
+    ...d,
+    openQuestions: openCount(d.filePath),
+    isDoc: true,
+  }));
+  return [...rfcs, ...docs];
+}
 
-/** One page of the RFC registry: plans with open questions first, then newest first. */
-export function listRfcs(projectRoot: string, page: PageRequest = {}): Page<RfcSummary> {
+/** The number of a plan id; the template (`RFC-NNNN`) has none and sorts last. */
+const planNumber = (id: string): number => Number(/\d+/.exec(id)?.[0] ?? -1);
+
+const retired = (p: Plan): boolean => p.isDoc && isRetired(p.lifecycle);
+
+/**
+ * One page of the plans: superseded and archived documents last, then plans with open questions
+ * first, then RFCs before documents, then newest first.
+ */
+export function listRfcs(projectRoot: string, page: PageRequest = {}): RfcListResult {
   const sorted = summaries(projectRoot).sort(
     (a, b) =>
+      Number(retired(a)) - Number(retired(b)) ||
       Number(b.openQuestions > 0) - Number(a.openQuestions > 0) ||
-      rfcNumber(b.id) - rfcNumber(a.id),
+      Number(a.isDoc) - Number(b.isDoc) ||
+      planNumber(b.id) - planNumber(a.id),
   );
   const p = paginate(sorted, page);
   return {
     ...p,
-    items: p.items.map(({ filePath: _f, ...s }) => s),
+    items: p.items.map(({ filePath: _f, isDoc: _d, ...s }) => s),
+    ...(resolvePlanDocsDir(projectRoot) === null ? {} : { retired: sorted.filter(retired).length }),
   };
 }
 
@@ -108,6 +138,8 @@ export type RfcDetailResult =
       tasks: RfcTask[];
       taskTotal: number;
       landedCount: number;
+      /** Documents only: the goal text, or null when there is no goal section. */
+      goal?: string | null;
     }
   | { ok: false; error: 'not-found'; id: string };
 
@@ -154,7 +186,7 @@ export function rfcDetail(projectRoot: string, id: string): RfcDetailResult {
   }
   const oqs = findOqEntries(content);
   const linked = readBacklogTasks({ workDir: projectRoot }).tasks.filter((t) =>
-    taskLinksRfc(t, hit.id),
+    hit.isDoc ? taskLinksDoc(t, hit.id) : taskLinksRfc(t, hit.id),
   );
   const tasks = linked.map((t) => ({
     id: t.id,
@@ -167,7 +199,8 @@ export function rfcDetail(projectRoot: string, id: string): RfcDetailResult {
     id: hit.id,
     title: hit.title,
     lifecycle: hit.lifecycle,
-    summary: rfcSummaryText(content),
+    summary: hit.isDoc ? '' : rfcSummaryText(content),
+    ...(hit.isDoc ? { goal: docGoalText(content, MAX_SUMMARY_CHARS) } : {}),
     questions: oqs.slice(0, MAX_DETAIL_QUESTIONS).map((q, i) => ({
       id: q.text.match(/\b(OQ-\d+|Q\d+)\b/i)?.[1]?.toUpperCase() ?? `Q${i + 1}`,
       title: q.text
