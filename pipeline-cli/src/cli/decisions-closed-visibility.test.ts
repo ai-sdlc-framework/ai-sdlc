@@ -14,6 +14,11 @@ import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
 
 const LIFECYCLES = ['open', 'answered', 'superseded', 'archived', 'withdrawn'] as const;
 
+/** When set, the listed decisions, in place of one per lifecycle. */
+const stub = vi.hoisted(() => ({
+  rows: null as null | { n: number; lifecycle: string; updated: number; timebox?: boolean }[],
+}));
+
 vi.mock('../decisions/projection.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../decisions/projection.js')>();
   return {
@@ -21,8 +26,11 @@ vi.mock('../decisions/projection.js', async (importOriginal) => {
     listDecisions: () => ({
       skipped: 0,
       skippedFiles: [],
-      decisions: LIFECYCLES.map((lifecycle, i) => {
-        const id = `DEC-000${i + 1}`;
+      decisions: (
+        stub.rows ??
+        LIFECYCLES.map((lifecycle, i) => ({ n: i + 1, lifecycle, updated: i + 1, timebox: false }))
+      ).map(({ n, lifecycle, updated, timebox }) => {
+        const id = `DEC-${String(n).padStart(4, '0')}`;
         const d = real
           .foldDecisionEvents([
             makeDecisionOpenedEvent({
@@ -31,11 +39,19 @@ vi.mock('../decisions/projection.js', async (importOriginal) => {
               scope: 'workspace',
               summary: `is ${lifecycle}`,
               options: [{ id: 'a', description: 'a' }],
-              now: new Date(Date.UTC(2026, 0, i + 1)),
+              now: new Date(Date.UTC(2026, 0, n)),
             }),
           ])
           .get(id)!;
-        return { ...d, status: { ...d.status, lifecycle } };
+        return {
+          ...d,
+          metadata: { ...d.metadata, updated: new Date(Date.UTC(2026, 1, updated)).toISOString() },
+          status: {
+            ...d.status,
+            lifecycle: lifecycle as typeof d.status.lifecycle,
+            ...(timebox ? { timeboxExpiresAt: '2026-01-01T00:00:00.000Z' } : {}),
+          },
+        };
       }),
     }),
   };
@@ -58,6 +74,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  stub.rows = null;
   process.argv = savedArgv;
   if (savedFlag === undefined) delete process.env.AI_SDLC_DECISION_CATALOG;
   else process.env.AI_SDLC_DECISION_CATALOG = savedFlag;
@@ -137,5 +154,48 @@ describe('closed decisions are not shown as open (AISDLC-1701)', () => {
     for (const id of ['DEC-0002', 'DEC-0003', 'DEC-0004', 'DEC-0005']) {
       expect(text).not.toContain(id);
     }
+  });
+});
+
+describe('closed decisions are listed by last change (AISDLC-1764)', () => {
+  const ids = (page: { items: { metadata: { id: string } }[] }) =>
+    page.items.map((d) => d.metadata.id);
+
+  it('puts the newest change first, also when an older one has a timebox', () => {
+    stub.rows = [
+      { n: 1, lifecycle: 'answered', updated: 1, timebox: true },
+      { n: 2, lifecycle: 'answered', updated: 3 },
+      { n: 3, lifecycle: 'withdrawn', updated: 2 },
+    ];
+    expect(ids(listDecisionsPage({ projectRoot: tmp, state: 'closed' }))).toEqual([
+      'DEC-0002',
+      'DEC-0003',
+      'DEC-0001',
+    ]);
+  });
+
+  it('breaks a tie by the highest id number, and pages return each decision once', () => {
+    stub.rows = [9999, 2, 10000, 10].map((n) => ({ n, lifecycle: 'answered', updated: 1 }));
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = listDecisionsPage({ projectRoot: tmp, state: 'closed', limit: 1, cursor });
+      seen.push(...ids(page));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    expect(seen).toEqual(['DEC-10000', 'DEC-9999', 'DEC-0010', 'DEC-0002']);
+  });
+
+  it('keeps the urgency order of open decisions, ahead of the closed ones', () => {
+    stub.rows = [
+      { n: 1, lifecycle: 'open', updated: 1 },
+      { n: 2, lifecycle: 'answered', updated: 9 },
+      { n: 3, lifecycle: 'open', updated: 5 },
+      { n: 4, lifecycle: 'open', updated: 2, timebox: true },
+    ];
+    // Urgency first, then oldest opened; the last change does not move an open one.
+    const open = ['DEC-0004', 'DEC-0001', 'DEC-0003'];
+    expect(ids(listDecisionsPage({ projectRoot: tmp, state: 'open' }))).toEqual(open);
+    expect(ids(listDecisionsPage({ projectRoot: tmp }))).toEqual([...open, 'DEC-0002']);
   });
 });

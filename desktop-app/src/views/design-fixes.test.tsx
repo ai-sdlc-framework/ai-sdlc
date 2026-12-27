@@ -149,6 +149,40 @@ describe('decision detail', () => {
     });
   }
 
+  it('shows the age since opening on an open row, and of the last change on a closed one', async () => {
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    const item = (id: string, lifecycle: string, created: string, updated: string) => ({
+      metadata: { id, created, updated },
+      spec: { summary: id, options: [] },
+      status: { lifecycle },
+    });
+    const s = createStubApi({
+      'decisions.list': (p: Record<string, unknown>) => {
+        const items =
+          p.state === 'closed'
+            ? [
+                item('D-2', 'answered', ago(9), ago(2)),
+                item('D-3', 'answered', ago(9), ago(0)),
+                item('D-4', 'answered', ago(9), 'unreadable'),
+              ]
+            : [item('D-1', 'open', ago(5), ago(1))];
+        return { items, total: items.length, nextCursor: null, skipped: 0 };
+      },
+    });
+    const el = await mount(<DecisionsView api={s.api} project={P} />);
+    await vi.waitFor(() => expect(text(el)).toContain('Closed 3'));
+    await act(async () =>
+      el.querySelector<HTMLButtonElement>('[aria-label="Closed decisions"] h3 button')!.click(),
+    );
+    const row = (id: string) =>
+      text([...el.querySelectorAll('li')].find((li) => text(li).includes(id))!);
+    await vi.waitFor(() => expect(row('D-2')).toContain('changed 2d ago'));
+    expect(row('D-1')).toContain('5d');
+    expect(row('D-1')).not.toContain('changed');
+    expect(row('D-3')).toContain('changed just now');
+    expect(row('D-4')).not.toContain('changed');
+  });
+
   it('groups decisions under Open and Closed headings and focuses the opened row', async () => {
     const s = show(true);
     const el = await mount(<DecisionsView api={s.api} project={P} focusId="D-1" />);
@@ -168,6 +202,9 @@ describe('decision detail', () => {
     expect(sourceParts({ k: 'v', n: 1 }).where).toBe('k: v, n: 1');
     expect(sourceParts({})).toEqual({ where: 'none', quote: null });
     expect(sourceParts('x').where).toBe('x');
+    // The shape the projection writes (AISDLC-1764).
+    expect(openedAt({ metadata: { created: 'c', updated: 'z' } })).toBe('c');
+    expect(openedAt({ metadata: { createdAt: 's' } })).toBe('s');
     expect(openedAt({ metadata: { creationTimestamp: 't' } })).toBe('t');
     expect(openedAt({ status: { openedAt: 'u' } })).toBe('u');
     expect(openedAt({ spec: { createdAt: 'v' } })).toBe('v');

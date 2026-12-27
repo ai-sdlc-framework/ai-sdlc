@@ -66,12 +66,21 @@ export function openedAt(decision: {
   const m = rec(decision.metadata);
   const s = rec(decision.status);
   return (
+    str(m.created) ??
     str(m.createdAt) ??
     str(m.creationTimestamp) ??
     str(s.openedAt) ??
     str(rec(decision.spec).createdAt) ??
     undefined
   );
+}
+
+/** The age on a list row: since opening while open, since the last change once closed. */
+function rowAge(d: Item): string | null {
+  if (!isClosed(d)) return ageOf(openedAt(d));
+  const age = ageOf(str(rec(d.metadata).updated));
+  if (!age) return null;
+  return age === 'now' ? 'changed just now' : `changed ${age} ago`;
 }
 
 /**
@@ -794,7 +803,7 @@ function DecisionRow({
   const id = d.metadata.id;
   const reason = why?.(id) ?? null;
   const reasonId = useId();
-  const age = ageOf(openedAt(d));
+  const age = rowAge(d);
   const tried = marks(id);
   return (
     <li data-lifecycle={d.status.lifecycle}>
