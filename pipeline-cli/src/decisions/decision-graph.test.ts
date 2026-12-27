@@ -141,6 +141,83 @@ describe('buildDecisionGraph nodes and links', () => {
   });
 });
 
+describe('buildDecisionGraph settled decisions and alarms (AISDLC-1803)', () => {
+  const answered = (id: string) => dec(id, { lifecycle: 'answered' });
+
+  it('returns two settled decisions with their link, and not one without a link', () => {
+    const g = graph([answered('DEC-0001'), answered('DEC-0002'), answered('DEC-0003')], {
+      'DEC-0001': block([link('DEC-0002', 'shapes'), link('DEC-7777', 'relates')]),
+      'DEC-0003': block(),
+    });
+    expect(g.nodes).toEqual([]);
+    expect(g.links).toEqual([]);
+    expect(g.settled.nodes.map((n) => [n.id, n.open, n.hasBlock])).toEqual([
+      ['DEC-0001', false, false],
+      ['DEC-0002', false, false],
+    ]);
+    expect(g.settled.links).toEqual([
+      { from: 'DEC-0001', to: 'DEC-0002', type: 'shapes', basis: 'quoted' },
+    ]);
+    expect(g.missingLinks).toBe(0);
+  });
+
+  it('leaves the map of open decisions and its order as they were, and adds the rest', () => {
+    const decisions = [
+      dec('DEC-0001'),
+      dec('DEC-0002'),
+      answered('DEC-0008'),
+      answered('DEC-0009'),
+    ];
+    const g = graph(decisions, {
+      'DEC-0001': block([
+        link('DEC-0009', 'rests-on'),
+        link('DEC-0008', 'relates'),
+        link('DEC-0002', 'shapes', 'inferred'),
+      ]),
+      'DEC-0008': block([link('DEC-0001', 'settles')]),
+      // The same link, quoted by a settled block.
+      'DEC-0009': block([{ ...link('DEC-0001', 'rests-on'), to: 'DEC-0001' }]),
+    });
+    expect(g.nodes.map((n) => n.id)).toEqual(['DEC-0001', 'DEC-0002', 'DEC-0009']);
+    expect(g.links.map((l) => `${l.from} ${l.to} ${l.type}`)).toEqual([
+      'DEC-0009 DEC-0001 rests-on',
+      'DEC-0001 DEC-0002 shapes',
+    ]);
+    expect(g.settled.nodes.map((n) => n.id)).toEqual(['DEC-0008']);
+    expect(g.settled.links.map((l) => `${l.from} ${l.to} ${l.type}`)).toEqual([
+      'DEC-0001 DEC-0008 relates',
+      'DEC-0008 DEC-0001 settles',
+      'DEC-0001 DEC-0009 rests-on',
+    ]);
+    expect(g.order).toEqual(['DEC-0001', 'DEC-0002']);
+  });
+
+  it('sends a link again when a settled block quotes what an open one inferred', () => {
+    const g = graph([dec('DEC-0001'), answered('DEC-0009')], {
+      'DEC-0001': block([link('DEC-0009', 'rests-on', 'inferred')]),
+      'DEC-0009': block([link('DEC-0001', 'relates')]),
+    });
+    expect(g.links[0]!.basis).toBe('inferred');
+    const q = graph([dec('DEC-0001'), dec('DEC-0002'), answered('DEC-0009')], {
+      'DEC-0001': block([link('DEC-0002', 'shapes', 'inferred')]),
+      'DEC-0009': block([link('DEC-0001', 'relates')]),
+    });
+    expect(q.links).toHaveLength(1);
+    expect(q.settled.links).toEqual([
+      { from: 'DEC-0009', to: 'DEC-0001', type: 'relates', basis: 'quoted' },
+    ]);
+  });
+
+  it.each(['kpi-alarm:late-pr', 'webhook-health', 'webhook-health:2026', 'session-rotation:x'])(
+    'marks a decision of scope %s as an alarm and keeps it in the order',
+    (scope) => {
+      const g = graph([dec('DEC-0001', { scope }), dec('DEC-0002')], {});
+      expect(g.nodes.map((n) => n.alarm)).toEqual([true, undefined]);
+      expect(g.order).toEqual(['DEC-0001', 'DEC-0002']);
+    },
+  );
+});
+
 describe('the decision map mockup', () => {
   interface Fixture {
     order: string[];

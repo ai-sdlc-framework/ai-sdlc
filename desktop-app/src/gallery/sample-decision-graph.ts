@@ -70,10 +70,36 @@ const LINKS: [string, string, 'settles' | 'shapes' | 'relates' | 'rests-on', boo
   ['DEC-0423', 'DEC-0623', 'rests-on'],
 ];
 
+/** Settled decisions nothing open rests on that have a link; only "Everything" draws them. */
+const PAST: [string, string][] = [
+  ['DEC-0264', 'Which branches may take a force push'],
+  ['DEC-0266', 'When a duplicate PR may be closed'],
+  ['DEC-0282', 'Pre-push runs the coverage gate early'],
+];
+
+const PAST_LINKS: [string, string, 'settles' | 'shapes' | 'relates' | 'rests-on'][] = [
+  ['DEC-0264', 'DEC-0266', 'shapes'],
+  ['DEC-0282', 'DEC-0423', 'relates'],
+  ['DEC-0487', 'DEC-0488', 'rests-on'],
+  ['DEC-0496', 'DEC-0497', 'shapes'],
+  ['DEC-0483', 'DEC-0488', 'relates'],
+];
+
+const past = (id: string, summary: string) => ({
+  id,
+  summary,
+  open: false,
+  needsPerson: false,
+  hasBlock: false,
+  settles: 0,
+  affects: 0,
+  options: [],
+});
+
 const moot = (target: string, basis: 'quoted' | 'inferred') => ({ kind: 'moot', target, basis });
 
 export const SAMPLE_OPEN_DECISIONS = OPEN.map(([id, summary]) => [id, summary] as const);
-export const SAMPLE_SETTLED_DECISIONS = SETTLED;
+export const SAMPLE_SETTLED_DECISIONS = [...SETTLED, ...PAST];
 
 export const sampleDecisionGraph = {
   nodes: [
@@ -90,16 +116,7 @@ export const sampleDecisionGraph = {
           ? [{ id: 'opt-a', effects: [moot('DEC-0616', 'quoted'), moot('DEC-0617', 'inferred')] }]
           : [],
     })),
-    ...SETTLED.map(([id, summary]) => ({
-      id,
-      summary,
-      open: false,
-      needsPerson: false,
-      hasBlock: false,
-      settles: 0,
-      affects: 0,
-      options: [],
-    })),
+    ...SETTLED.map(([id, summary]) => past(id, summary)),
   ],
   links: LINKS.map(([from, to, type, inferred]) => ({
     from,
@@ -110,4 +127,8 @@ export const sampleDecisionGraph = {
   order: OPEN.map(([id]) => id),
   withoutBlock: 0,
   missingLinks: 0,
+  settled: {
+    nodes: PAST.map(([id, summary]) => past(id, summary)),
+    links: PAST_LINKS.map(([from, to, type]) => ({ from, to, type, basis: 'quoted' })),
+  },
 };

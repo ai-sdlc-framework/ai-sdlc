@@ -30,8 +30,29 @@
 
 .bar {
   display: flex;
+  gap: var(--space-2);
+  align-items: center;
   justify-content: flex-end;
   padding: var(--space-2) var(--space-5) 0;
+}
+
+/* No link to draw: the list has the whole width, under the sentence that says so. */
+.split[data-wide='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.split[data-wide='true'] > .side {
+  grid-row: 1;
+}
+
+.split[data-wide='true'] > [role='separator'] {
+  display: none;
+}
+
+/* It holds only the hint then, at its own height. */
+.split[data-wide='true'] .right {
+  flex: none;
 }
 
 .map {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Button,
+  ButtonGroup,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -30,7 +31,7 @@ import {
   type Trial,
 } from './DecisionStructure.js';
 import { DecisionMap } from './DecisionMap.js';
-import { whyLine, type DecisionGraph } from './decision-map-layout.js';
+import { shownGraph, whyLine, type DecisionGraph } from './decision-map-layout.js';
 import styles from './DecisionsView.module.css';
 import {
   LoadedBody,
@@ -723,6 +724,31 @@ function useMapSwitch(): [boolean, () => void] {
   ];
 }
 
+/** Where the choice between open decisions only and everything is kept. */
+const SCOPE_KEY = 'ai-sdlc.decisions.map.scope';
+
+/** Everything is drawn unless "Open only" was chosen. */
+function useMapScope(): [boolean, (everything: boolean) => void] {
+  const [everything, setEverything] = useState(() => {
+    try {
+      return localStorage.getItem(SCOPE_KEY) !== 'open';
+    } catch {
+      return true;
+    }
+  });
+  return [
+    everything,
+    (next) => {
+      try {
+        localStorage.setItem(SCOPE_KEY, next ? 'everything' : 'open');
+      } catch {
+        // The choice then lasts only while the screen is open.
+      }
+      setEverything(next);
+    },
+  ];
+}
+
 /**
  * The open decisions in the order the service computed. One it does not name, and all of them when
  * the order cannot be read, keep the order of the list.
@@ -918,6 +944,7 @@ export function DecisionsView(props: ViewProps) {
   };
   const split = useSplitWidth(SPLIT);
   const [mapOn, toggleMap] = useMapSwitch();
+  const [everything, setEverything] = useMapScope();
   const loadedGraph = useLoaded(
     () => api.call('decisions.graph', {}, project),
     [api, project, researchVersion],
@@ -976,8 +1003,14 @@ export function DecisionsView(props: ViewProps) {
     setTrying({ project, byId });
   };
   const trialCount = Object.keys(trials).length;
+  const toDraw =
+    loadedGraph.kind === 'ready'
+      ? { ...loadedGraph, value: shownGraph(loadedGraph.value, everything) }
+      : loadedGraph;
+  // With no map to show and nothing open, the list takes the whole width.
+  const wide = mapOn && open === null && toDraw.kind === 'ready' && toDraw.value.links.length === 0;
   return (
-    <div className={styles.split} ref={split.ref}>
+    <div className={styles.split} ref={split.ref} data-wide={wide ? 'true' : undefined}>
       <section className={styles.left} aria-label="Decision list">
         {trialCount > 0 && (
           <div className={styles.request}>
@@ -1019,13 +1052,24 @@ export function DecisionsView(props: ViewProps) {
       <Splitter label="Width of the decision list" split={split} />
       <div className={styles.side}>
         <div className={styles.bar}>
+          {/* A service older than contract 1.18.0 has no settled decisions to add. */}
+          {mapOn && graph?.settled && (
+            <ButtonGroup label="Decisions on the map">
+              <Button aria-pressed={!everything} onClick={() => setEverything(false)}>
+                Open only
+              </Button>
+              <Button aria-pressed={everything} onClick={() => setEverything(true)}>
+                Everything
+              </Button>
+            </ButtonGroup>
+          )}
           <Button aria-pressed={mapOn} onClick={toggleMap}>
             Map
           </Button>
         </div>
         {mapOn && (
           <div className={styles.map}>
-            <DecisionMap graph={loadedGraph} selected={open} onOpen={row.onOpen} marks={marks} />
+            <DecisionMap graph={toDraw} selected={open} onOpen={row.onOpen} marks={marks} />
           </div>
         )}
         <section

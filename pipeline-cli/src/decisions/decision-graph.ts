@@ -1,7 +1,8 @@
 /**
  * The decision map (AISDLC-1746): from the catalog and the `structure` blocks of the evidence
  * ledgers (AISDLC-1744), the open decisions, the closed ones they rest on, the links between them
- * and the best order to answer the open ones. Nothing here writes anything.
+ * and the best order to answer the open ones; apart from those, the other settled decisions that
+ * have a link (AISDLC-1803). Nothing here writes anything.
  *
  * @module decisions/decision-graph
  */
@@ -37,6 +38,8 @@ export interface GraphNode {
   affects: number;
   /** The option effects of an open decision; empty for a closed one. */
   options: { id: string; effects: GraphEffect[] }[];
+  /** Set for a decision an automatic alarm opened; the map does not draw it. */
+  alarm?: boolean;
 }
 
 /**
@@ -59,6 +62,8 @@ export interface DecisionGraph {
   withoutBlock: number;
   /** Links left out because their decision is not in the catalog. */
   missingLinks: number;
+  /** What the map of everything adds to `nodes` and `links`: settled decisions with a link. */
+  settled: { nodes: GraphNode[]; links: GraphLink[] };
 }
 
 export interface GraphLedger {
@@ -66,6 +71,10 @@ export interface GraphLedger {
   /** The draft the research covered; it names the class of the decision. */
   draft?: string;
 }
+
+/** Whether the scope is one an automatic alarm opens decisions under. */
+const isAlarmScope = (scope: string): boolean =>
+  /^(kpi-alarm:|session-rotation:|webhook-health(:|$))/.test(scope);
 
 const needsPerson = (d: Decision, draft: string | undefined): boolean =>
   d.status.escalationTier === 'operator' ||
@@ -107,30 +116,39 @@ export function buildDecisionGraph(
   const byId = new Map(decisions.map((d) => [d.metadata.id, d]));
   const openDecisions = decisions.filter((d) => !isClosedLifecycle(d.status.lifecycle));
   const open = new Set(openDecisions.map((d) => d.metadata.id));
-  const ledgers = new Map([...open].map((id) => [id, ledgerOf(id)]));
+  const ledgers = new Map(decisions.map((d) => [d.metadata.id, ledgerOf(d.metadata.id)]));
 
   let missingLinks = 0;
+  // `found` holds the links open decisions record, `past` those settled ones record.
   const found = new Map<string, GraphLink>();
+  const past = new Map<string, GraphLink>();
   const restedOn = new Set<string>();
+  const keyOf = (l: GraphLink) => `${l.from} ${l.to} ${l.type}`;
+  // The same link twice is one; a quoted statement of it wins.
+  const keep = (into: Map<string, GraphLink>, link: GraphLink) => {
+    if (into.get(keyOf(link))?.basis !== 'quoted') into.set(keyOf(link), link);
+  };
   for (const [id, { structure }] of ledgers)
     for (const l of structure?.links ?? []) {
       if (l.to === id) continue;
       if (!byId.has(l.to)) {
-        missingLinks += 1;
+        if (open.has(id)) missingLinks += 1;
         continue;
       }
       const rests = l.type === 'rests-on';
-      if (rests && !open.has(l.to)) restedOn.add(l.to);
-      const link = { from: rests ? l.to : id, to: rests ? id : l.to, type: l.type, basis: l.basis };
-      const key = `${link.from} ${link.to} ${link.type}`;
-      // The same link twice is one; a quoted statement of it wins.
-      if (found.get(key)?.basis !== 'quoted') found.set(key, link);
+      if (rests && open.has(id) && !open.has(l.to)) restedOn.add(l.to);
+      keep(open.has(id) ? found : past, {
+        from: rests ? l.to : id,
+        to: rests ? id : l.to,
+        type: l.type,
+        basis: l.basis,
+      });
     }
 
-  const shown = decisions.filter((d) => open.has(d.metadata.id) || restedOn.has(d.metadata.id));
-  const nodes = shown.map((d): GraphNode => {
+  const toNode = (d: Decision): GraphNode => {
     const id = d.metadata.id;
-    const ledger = ledgers.get(id) ?? {};
+    // A settled decision's block gives the map its links only.
+    const ledger: GraphLedger = open.has(id) ? ledgers.get(id)! : {};
     return {
       id,
       summary: d.spec.summary.slice(0, MAX_GRAPH_SUMMARY),
@@ -147,11 +165,24 @@ export function buildDecisionGraph(
           basis: e.basis,
         })),
       })),
+      ...(isAlarmScope(d.metadata.scope) ? { alarm: true } : {}),
     };
-  });
+  };
 
+  const isShown = (d: Decision) => open.has(d.metadata.id) || restedOn.has(d.metadata.id);
+  const nodes = decisions.filter(isShown).map(toNode);
   const drawn = new Set(nodes.map((n) => n.id));
   const links = [...found.values()].filter((l) => drawn.has(l.from) && drawn.has(l.to));
+
+  const every = new Map(found);
+  for (const l of past.values()) keep(every, l);
+  const linked = new Set([...every.values()].flatMap((l) => [l.from, l.to]));
+  const base = new Map(links.map((l) => [keyOf(l), l]));
+  const settled = {
+    nodes: decisions.filter((d) => !isShown(d) && linked.has(d.metadata.id)).map(toNode),
+    links: [...every.values()].filter((l) => base.get(keyOf(l))?.basis !== l.basis),
+  };
+
   const next = new Map<string, string[]>();
   for (const l of links)
     if ((l.type === 'settles' || l.type === 'shapes') && open.has(l.from) && open.has(l.to))
@@ -179,5 +210,6 @@ export function buildDecisionGraph(
     order: [...ranked, ...unranked].map((n) => n.id),
     withoutBlock: unranked.length,
     missingLinks,
+    settled,
   };
 }
