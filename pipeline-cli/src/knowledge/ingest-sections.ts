@@ -6,6 +6,15 @@
  */
 import { dump } from '../util/yaml.js';
 import { hashValue, parseEntryFile, validateEntryFields } from './entry.js';
+import {
+  countIngestWrite,
+  emptyIngestCounts,
+  ingestEntry,
+  refuseSharedId,
+  sourceOwner,
+  type IngestWriteCounts,
+} from './ingest-write.js';
+import type { KnowledgeStore } from './knowledge-store.js';
 import type { Ontology } from './ontology.js';
 
 export interface IngestOptions {
@@ -104,4 +113,54 @@ export function sectionsToEntries(
     entries.push({ path: `${trunk}/${fileName(fields.id)}`, text, fields, body });
   }
   return entries;
+}
+
+/** The markdown file of a section entry source (`file#anchor`). */
+function sourceFile(source: string): string {
+  const hash = source.lastIndexOf('#');
+  return hash < 0 ? source : source.slice(0, hash);
+}
+
+/**
+ * Write section entries to the tracked root. An entry is never overwritten from another file
+ * that still exists, nor twice by two files in one run (AISDLC-1797).
+ */
+export async function ingestSectionEntries(
+  store: KnowledgeStore,
+  entries: IngestedEntry[],
+  o: { projectDir: string; principal: string; report: (line: string) => void },
+): Promise<IngestWriteCounts & { unchanged: number }> {
+  const counts = { ...emptyIngestCounts(), unchanged: 0 };
+  // Found by id, so an entry stored under an earlier path is re-ingested where it is.
+  const stored = new Map(store.list('tracked').map((s) => [s.fields.id, s]));
+  const written = new Map<string, string>();
+  for (const e of entries) {
+    const id = String(e.fields.id);
+    const file = sourceFile(String(e.fields.source));
+    const prior = stored.get(id);
+    const first = written.get(id);
+    const priorFile = first ?? (prior ? sourceFile(String(prior.fields.source ?? '')) : '');
+    const owner = priorFile ? sourceOwner(o.projectDir, priorFile, file) : 'same';
+    if (owner === 'other') {
+      refuseSharedId(counts, id, file, priorFile, o.report);
+      continue;
+    }
+    written.set(id, file);
+    // A moved file is rewritten even when its text is unchanged, so the source follows it.
+    if (
+      owner === 'same' &&
+      prior?.fields.contentHash === e.fields.contentHash &&
+      prior?.body === e.body
+    ) {
+      counts.unchanged++;
+      continue;
+    }
+    const r = await ingestEntry(
+      store,
+      { fields: e.fields, body: e.body },
+      { scope: 'tracked', path: e.path, principal: o.principal, exists: prior !== undefined },
+    );
+    countIngestWrite(counts, r, o.report);
+  }
+  return counts;
 }
