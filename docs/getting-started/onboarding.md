@@ -218,6 +218,10 @@ git commit -m "chore: bootstrap AI-SDLC config"
 git push -u origin main
 ```
 
+Now write down the conventions your agents must follow. See
+[Where to put your project's conventions](project-conventions.md) for what goes in
+`CLAUDE.md`, `AGENTS.md`, the review policy and `.claude/rules/`.
+
 ---
 
 ## Step 4 — No signing key needed

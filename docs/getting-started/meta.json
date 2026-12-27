@@ -1,4 +1,10 @@
 {
   "title": "Getting Started",
-  "pages": ["index", "onboarding", "mcp-advisor-setup", "install-agent-brief"]
+  "pages": [
+    "index",
+    "onboarding",
+    "project-conventions",
+    "mcp-advisor-setup",
+    "install-agent-brief"
+  ]
 }
