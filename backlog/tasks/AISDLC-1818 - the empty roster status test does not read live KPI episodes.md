@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1818
 title: 'fix(pipeline-cli): the empty roster status test does not read live KPI episodes'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
