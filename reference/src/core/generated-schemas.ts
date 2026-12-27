@@ -2193,9 +2193,10 @@ export const decisionEvidenceLedgerV1Schema = {
     researchedAt: { type: 'string', format: 'date-time' },
     structure: {
       description:
-        'AISDLC-1744. Links, option effects and undo cost as checked fields. Every quote is found word for word (white space normalised) in `draft`, every `to` and `target` names a decision in the catalog, and every option of the record has one entry.',
+        'AISDLC-1744. Links, option effects and undo cost as checked fields. Every quote is found word for word (white space normalised) in `draft`, every `to` and `target` names a decision in the catalog, and every option of the record has one entry. AISDLC-1804: on a settled decision the block may hold `links` alone; the checker requires `situation` and `options` for an open one.',
       type: 'object',
-      required: ['situation', 'links', 'options'],
+      required: ['links'],
+      dependentRequired: { options: ['situation'] },
       additionalProperties: false,
       properties: {
         situation: {

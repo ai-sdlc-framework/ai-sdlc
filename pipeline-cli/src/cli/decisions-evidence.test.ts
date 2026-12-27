@@ -783,6 +783,68 @@ describe('the structure block (AISDLC-1744)', () => {
     expect(err.join('')).toMatch(message);
   }
 
+  describe('on a settled decision (AISDLC-1804)', () => {
+    const link = { to: 'DEC-0001', type: 'relates', basis: 'quoted', quote: 'Pick A.' };
+
+    async function checkSettled(structure: unknown): Promise<void> {
+      await escalate();
+      await run(
+        'answer',
+        'DEC-0001',
+        'a',
+        '--by',
+        'op@test',
+        '--rationale',
+        'r',
+        '--evidence',
+        writeDraftLedger(),
+      );
+      const ledger = JSON.parse(readFileSync(stored(), 'utf8'));
+      writeFileSync(stored(), JSON.stringify({ ...ledger, draft: DRAFT, structure }));
+      await run('evidence', 'check', stored());
+    }
+
+    it('passes with links and no options, and matches the schema', async () => {
+      await checkSettled({ links: [link] });
+      expect(out.join('')).toMatch(/evidence ledger passes/);
+      const schema = JSON.parse(
+        readFileSync(
+          new URL('../../../spec/schemas/decision-evidence-ledger.v1.schema.json', import.meta.url),
+          'utf8',
+        ),
+      );
+      const validate = new Ajv2020({ strict: false, validateFormats: false }).compile(schema);
+      expect(validate(JSON.parse(readFileSync(stored(), 'utf8')))).toBe(true);
+      expect(read()).toMatchObject({ structure: { links: [link], options: [] } });
+    });
+
+    it('fails on the same block while the decision is open, naming the options', async () => {
+      await expect(check({ links: [link] })).rejects.toThrow(/exit\(1\)/);
+      const all = err.join('');
+      expect(all).toMatch(/structure\.options\.a: the record option has no entry/);
+      expect(all).toMatch(/structure\.options\.b: the record option has no entry/);
+      expect(all).toMatch(/structure\.situation: is missing/);
+    });
+
+    it('still fails on a quote outside the draft and an unknown target', async () => {
+      await expect(
+        checkSettled({ links: [{ ...link, to: 'DEC-9999', quote: 'nowhere' }] }),
+      ).rejects.toThrow(/exit\(1\)/);
+      const all = err.join('');
+      expect(all).toMatch(/structure\.links\[0\]: quote "nowhere" is not in the draft/);
+      expect(all).toMatch(/structure\.links\[0\]: to DEC-9999 names no decision/);
+    });
+
+    it('still wants every option once the block carries options, and no empty situation', async () => {
+      await expect(
+        checkSettled({ situation: ' ', links: [], options: [block().options[0]] }),
+      ).rejects.toThrow(/exit\(1\)/);
+      const all = err.join('');
+      expect(all).toMatch(/structure\.options\.b: the record option has no entry/);
+      expect(all).toMatch(/structure\.situation: is missing/);
+    });
+  });
+
   it('a valid block passes, and matches the schema', async () => {
     const b = block();
     b.links.push({

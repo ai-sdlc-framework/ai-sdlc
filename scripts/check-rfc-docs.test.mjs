@@ -9,6 +9,7 @@
  * with Node >=22 which we already require.
  */
 
+import { createHash } from 'node:crypto';
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync } from 'node:fs';
@@ -1729,6 +1730,20 @@ describe('AISDLC-764: OQ-resolution marker scan', () => {
     }
 
     describe('AISDLC-1452: evidence ledger on a new resolution marker', () => {
+      it('passes a cited ledger with a links-only structure block (AISDLC-1804)', () => {
+        const draft = 'OQ-1 a';
+        const d = mkResolution(
+          EVIDENCED,
+          JSON.stringify({
+            ...JSON.parse(ledger()),
+            draft,
+            draftSha256: createHash('sha256').update(draft).digest('hex'),
+            structure: { links: [] },
+          }),
+        );
+        assert.deepEqual(scanOk(d).failures, []);
+      });
+
       it('passes an approved marker whose cited ledger is in the diff and passes', () => {
         const d = mkResolution(EVIDENCED, ledger());
         const r = scanOk(d);

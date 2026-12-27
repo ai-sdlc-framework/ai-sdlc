@@ -201,5 +201,34 @@
       "falsifiedBy": "an adopter asks for it"
     }
   ],
-  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-7: when a worker dies, is its task retried, how often, and who decides?\n\n1. Requirement. Set by RFC-0060. It holds: executors do die. If deleted, a dead worker would keep its task forever.\n2. Problem. Two different failures are mixed together: a session dying on a live machine, and a whole machine disappearing. The axes are recovering quickly against running one task twice.\n3. Evidence.\n(1) The first is solved here. A task goes back to the queue when its pane dies or its run ends without a verdict (pipeline-cli/src/hierarchy/stall.ts:4-9, following DEC-0392).\n(2) Retries are capped: `DEFAULT_REQUEUE_RETRY_LIMIT = 2` (pipeline-cli/src/dispatch/session-reaper.ts:273). DEC-0152 lets a task stopped for purely mechanical reasons, with approved reviews, start afresh.\n(3) The dispatch tick does not use time without a heartbeat as a sign of death. DEC-0392 deleted that rule after it reaped a task mid-round.\n(4) The second cannot be seen from one machine: claims are file renames on \"the same filesystem\" (dispatch/board.ts:15-18).\n(5) Cross-machine coordination is placed in the enterprise tier by RFC-0060 (RFC-0060:62-65), and DEC-0487 puts team features there.\n(6) Kubernetes works the same way for machines: \"every kubelet heartbeat is an update request to this `Lease` object\" (kubernetes.io/docs/concepts/architecture/leases, read 2026-12-23).\n4. Options.\na. Keep the local rules as they are; losing a whole machine is out of open source scope. Nothing new in open source.\nb. Add leases to the open source board too.\nc. Never retry automatically; the operator restarts each task.\nd. Retry without a limit.\nReject all if tasks become safe to run twice, which would make strict claims unnecessary.\n5. Recommendation: a. Cost: open source alone never recovers a task from a lost machine. Strongest case against: one person with two machines is not a team, yet gets no recovery. It survives because open source shares no claim between machines, so there is nothing for a second machine to take over.\nTrace: retry cap, stall.ts, pane-exit signal (exist); a shared claim with a lease (does not exist in this repository; out of open source scope). Silent failure: two machines given the same task by hand both finish it, and the second pull request looks like normal work.\n6. Domain review. None. Class: a. It records shipped rules and applies DEC-0487.\nWeakest assumption: no open source user needs one task recovered across two machines. Falsified by an adopter who asks for it.\n"
+  "draft": "RFC-0060 (scheduler for work spread over several machines) OQ-7: when a worker dies, is its task retried, how often, and who decides?\n\n1. Requirement. Set by RFC-0060. It holds: executors do die. If deleted, a dead worker would keep its task forever.\n2. Problem. Two different failures are mixed together: a session dying on a live machine, and a whole machine disappearing. The axes are recovering quickly against running one task twice.\n3. Evidence.\n(1) The first is solved here. A task goes back to the queue when its pane dies or its run ends without a verdict (pipeline-cli/src/hierarchy/stall.ts:4-9, following DEC-0392).\n(2) Retries are capped: `DEFAULT_REQUEUE_RETRY_LIMIT = 2` (pipeline-cli/src/dispatch/session-reaper.ts:273). DEC-0152 lets a task stopped for purely mechanical reasons, with approved reviews, start afresh.\n(3) The dispatch tick does not use time without a heartbeat as a sign of death. DEC-0392 deleted that rule after it reaped a task mid-round.\n(4) The second cannot be seen from one machine: claims are file renames on \"the same filesystem\" (dispatch/board.ts:15-18).\n(5) Cross-machine coordination is placed in the enterprise tier by RFC-0060 (RFC-0060:62-65), and DEC-0487 puts team features there.\n(6) Kubernetes works the same way for machines: \"every kubelet heartbeat is an update request to this `Lease` object\" (kubernetes.io/docs/concepts/architecture/leases, read 2026-12-23).\n4. Options.\na. Keep the local rules as they are; losing a whole machine is out of open source scope. Nothing new in open source.\nb. Add leases to the open source board too.\nc. Never retry automatically; the operator restarts each task.\nd. Retry without a limit.\nReject all if tasks become safe to run twice, which would make strict claims unnecessary.\n5. Recommendation: a. Cost: open source alone never recovers a task from a lost machine. Strongest case against: one person with two machines is not a team, yet gets no recovery. It survives because open source shares no claim between machines, so there is nothing for a second machine to take over.\nTrace: retry cap, stall.ts, pane-exit signal (exist); a shared claim with a lease (does not exist in this repository; out of open source scope). Silent failure: two machines given the same task by hand both finish it, and the second pull request looks like normal work.\n6. Domain review. None. Class: a. It records shipped rules and applies DEC-0487.\nWeakest assumption: no open source user needs one task recovered across two machines. Falsified by an adopter who asks for it.\n",
+  "structure": {
+    "links": [
+      {
+        "to": "DEC-0623",
+        "type": "rests-on",
+        "basis": "inferred",
+        "quote": "a shared claim with a lease (does not exist in this repository; out of open source scope)",
+        "note": "Another machine can only take over a task if claims are shared. The sentence is in this decision's draft, so the link is stated from this side: DEC-0623 shapes DEC-0629."
+      },
+      {
+        "to": "DEC-0487",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "It records shipped rules and applies DEC-0487."
+      },
+      {
+        "to": "DEC-0392",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "following DEC-0392"
+      },
+      {
+        "to": "DEC-0152",
+        "type": "rests-on",
+        "basis": "quoted",
+        "quote": "DEC-0152 lets a task stopped for purely mechanical reasons, with approved reviews, start afresh."
+      }
+    ]
+  }
 }

@@ -1272,7 +1272,8 @@ export function checkOqMarkerEvidence({ marker, git, baseRef, headRef, repoRoot 
   const parsed = parseEvidenceLedger(text);
   const result = parsed.failures
     ? { ok: false, failures: parsed.failures }
-    : checkEvidenceLedger(parsed.ledger, { repoRoot });
+    : // A resolution marker settles the question, so a links-only block passes (AISDLC-1804).
+      checkEvidenceLedger(parsed.ledger, { repoRoot, settled: true });
   return result.ok ? [] : [`${where}: ${formatEvidenceRefusal(ledgerPath, result.failures)}`];
 }
 

@@ -22,7 +22,7 @@ import {
   type RecordOptions,
 } from '../../attestation-core/evidence-ledger-core.mjs';
 import type { Decision } from './decision-record.js';
-import { listDecisions } from './projection.js';
+import { isClosedLifecycle, listDecisions } from './projection.js';
 
 export { boundStructure } from './structure-view.js';
 export {
@@ -81,15 +81,20 @@ export function checkEvidenceLedger(
   const decisionExists = opts.decisionExists ?? ((id: string): boolean => decisions().has(id));
   const block = ledger as { structure?: unknown; ref?: unknown } | null;
   let recordOptions = opts.recordOptions;
+  let settled = opts.settled;
   if (!recordOptions && block?.structure !== undefined) {
     const id = opts.recordId ?? String(block.ref);
     const record = decisions().get(id);
-    if (record) recordOptions = recordOptionsOf(record);
+    if (record) {
+      recordOptions = recordOptionsOf(record);
+      settled ??= isClosedLifecycle(record.status.lifecycle);
+    }
   }
   return checkCore(ledger, {
     ...opts,
     decisionExists,
     ...(recordOptions ? { recordOptions } : {}),
+    ...(settled ? { settled } : {}),
   });
 }
 
