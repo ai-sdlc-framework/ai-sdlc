@@ -40,6 +40,8 @@ import {
   runHierarchyCli,
 } from './hierarchy.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
+import { legacyOpenedEvent } from '../__test-helpers/opened-event.js';
+import { appendDecisionEvent } from '../decisions/event-log.js';
 import { makeGitEnv } from '../__test-helpers/git-env.js';
 import { runCapabilityLiveness } from '../orchestrator/capability-liveness.js';
 
@@ -316,7 +318,8 @@ describe('runHierarchyCli', () => {
   it('status prints an empty roster as text and json', async () => {
     // AISDLC-1442: the judgment line reads the artifacts dir; keep it off the real repo's log.
     vi.stubEnv('ARTIFACTS_DIR', path.join(tmp, 'artifacts'));
-    expect(await runHierarchyCli(['status'], overrides())).toBe(0);
+    // AISDLC-1818: the KPI lines read the decision catalog of the cwd; keep it off the real one.
+    expect(await runHierarchyCli(['status'], overrides({ cwd: tmp }))).toBe(0);
     expect(logs).toEqual([
       'no sessions in the roster',
       'webhook: off (no secret)',
@@ -331,8 +334,28 @@ describe('runHierarchyCli', () => {
       'unowned PRs: 0',
     ]);
     logs.length = 0;
-    expect(await runHierarchyCli(['status', '--json'], overrides())).toBe(0);
+    expect(await runHierarchyCli(['status', '--json'], overrides({ cwd: tmp }))).toBe(0);
     expect(JSON.parse(logs[0] as string).rows).toEqual([]);
+  });
+
+  it('status shows the KPI line of an open episode in the project of the cwd', async () => {
+    vi.stubEnv('ARTIFACTS_DIR', path.join(tmp, 'artifacts'));
+    appendDecisionEvent(
+      legacyOpenedEvent({
+        decisionId: 'DEC-0001',
+        source: 'ad-hoc',
+        scope: 'kpi:time-to-land',
+        summary: 'KPI time-to-land past target',
+        body: 'Target: 1; owner operator-dispatch; closes after 4h within target.',
+        options: [{ id: 'recovered', description: 'r' }],
+        by: 'operator-dispatch',
+      }),
+      { workDir: tmp },
+    );
+    expect(await runHierarchyCli(['status'], overrides({ cwd: tmp }))).toBe(0);
+    expect(logs).toContainEqual(
+      expect.stringMatching(/^KPI time-to-land: breached, episode DEC-0001 open /),
+    );
   });
 
   it('status lists held verify slots and prints nothing extra when empty', async () => {
