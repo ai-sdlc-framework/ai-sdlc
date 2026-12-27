@@ -105,7 +105,7 @@ export function healthLines(s: StatusResult): string[] {
   const out: string[] = [];
   // `off` is abnormal: a planner session only exists while the scheduler runs, so a missing
   // scheduler means nothing reconciles PRs or relaunches executors until it is restarted.
-  if (s.scheduler.state === 'off' || s.scheduler.stalled) {
+  if (s.scheduler.state === 'off' || s.scheduler.stalled || s.scheduler.code === 'old') {
     out.push(formatSchedulerStatus(s.scheduler));
   }
   for (const r of s.rows) {
@@ -116,6 +116,7 @@ export function healthLines(s: StatusResult): string[] {
   const wh = s.webhookHealth;
   if (
     (wh && wh.class !== 'healthy') ||
+    (s.webhook.state === 'up' && s.webhook.code === 'old') ||
     (s.webhook.state !== 'up' &&
       (s.webhook.reason === 'port collision' || s.webhook.reason === 'foreign listener'))
   ) {
