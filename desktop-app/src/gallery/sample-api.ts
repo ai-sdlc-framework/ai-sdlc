@@ -584,6 +584,18 @@ const handlers: Record<string, (params: Record<string, unknown>, project: string
     cursor: null,
     total: 2,
   }),
+  'transcripts.read': () => ({
+    days: 180,
+    daysIsDefault: false,
+    settingsError: null,
+    limitGb: 60,
+    measuredAt: now().toISOString(),
+    bytes: 6_657_199_309,
+    files: 4120,
+    oldestAt: '2026-11-27T08:00:00.000Z',
+    growthBytesPerDay: 225 * 1024 ** 2,
+    expectedBytes: 40 * 1024 ** 3,
+  }),
   'hierarchy.loadout': () => {
     const cells = (planner: boolean, dispatch: boolean, executor: boolean) => ({
       planner: { on: planner },

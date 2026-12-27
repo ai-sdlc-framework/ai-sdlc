@@ -33,7 +33,7 @@ export const HOST_WARNING_THRESHOLDS = {
   jobExitCode: 78,
 } as const;
 
-export type HostWarningKind = 'disk' | 'memory' | 'load' | 'launches' | 'launchd';
+export type HostWarningKind = 'disk' | 'memory' | 'load' | 'launches' | 'launchd' | 'transcripts';
 
 export interface HostWarning {
   /** One open warning per id; the id is the kind. */

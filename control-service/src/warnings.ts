@@ -11,10 +11,13 @@ import {
   HOST_WARNING_THRESHOLDS as LIMITS,
   MIN_AVAILABLE_BYTES,
   readHostWarningsFile,
+  TRANSCRIPT_GB,
+  TRANSCRIPT_WARN_PERCENT,
   watchdogLastRun,
   writeHostWarningsFile,
   type HostWarning,
   type HostWarningKind,
+  type TranscriptStatus,
 } from '@ai-sdlc/pipeline-cli/hierarchy';
 import type { FileLog } from '@ai-sdlc/reference/log';
 import { now as clockNow } from './clock.js';
@@ -212,7 +215,32 @@ async function launchdReading(
   };
 }
 
+const gb = (bytes: number): string => `${(bytes / TRANSCRIPT_GB).toFixed(1)} GB`;
+
+/** The stored figures against the stored limit (AISDLC-1815). The warning deletes nothing. */
+function transcriptReading(status: TranscriptStatus | undefined): Reading | undefined {
+  if (!status || status.bytes === null) return undefined;
+  const limit = status.limitGb * TRANSCRIPT_GB;
+  const near = status.bytes >= (limit * TRANSCRIPT_WARN_PERCENT) / 100;
+  const expected = status.expectedBytes;
+  if (!near && (expected === null || expected <= limit)) return { holds: false };
+  return {
+    holds: true,
+    forMs: 0,
+    text: {
+      what: near
+        ? 'agent transcripts are near their size limit'
+        : 'agent transcripts are expected to pass their size limit',
+      value: `${gb(status.bytes)} now${expected === null ? '' : `, ${gb(expected)} expected at ${status.days} days`}`,
+      limit: `${status.limitGb} GB (warns from ${TRANSCRIPT_WARN_PERCENT}%)`,
+      next: 'In Settings, keep fewer days or raise the limit; nothing is deleted by the limit.',
+    },
+  };
+}
+
 export interface WarningMonitorOptions {
+  /** The figures of the transcripts of this machine. */
+  transcripts?: () => TranscriptStatus;
   /** Where the open warnings are kept; the gap watchdog reads it. */
   file: string;
   log: FileLog;
@@ -281,6 +309,7 @@ export function createWarningMonitor(opts: WarningMonitorOptions): WarningMonito
           ...hostReadings(sample, [...open.values()], at),
           disk,
           launchd,
+          transcripts: transcriptReading(opts.transcripts?.()),
         };
         let changed = false;
         for (const [id, reading] of Object.entries(readings) as [HostWarningKind, Reading?][]) {

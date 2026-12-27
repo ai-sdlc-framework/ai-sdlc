@@ -20,6 +20,7 @@ import type { ViewApi } from '../service.js';
 import type { ViewProps } from './use-view.js';
 import { HierarchyControls } from './HierarchyControls.js';
 import { LoadoutSection } from './LoadoutSection.js';
+import { TranscriptsSection } from './TranscriptsSection.js';
 import { callWrite } from './write.js';
 import { ATTACH_ATTRIBUTE, AttachedTerminal, useAttachedTerminal } from './attached-terminal.js';
 import type { CreateTerm } from './xterm-term.js';
@@ -427,10 +428,11 @@ export function WorktreesView({ api, project }: ViewProps) {
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
-/** The loadout switches, then the project's configuration files as text, which nothing changes. */
+/** The transcripts of the machine, the loadout switches, then the project's configuration files as text, which nothing changes. */
 export function SettingsView(props: ViewProps) {
   return (
     <>
+      <TranscriptsSection key={`transcripts:${props.project}`} {...props} />
       <LoadoutSection key={props.project} {...props} />
       <ConfigFiles {...props} />
     </>

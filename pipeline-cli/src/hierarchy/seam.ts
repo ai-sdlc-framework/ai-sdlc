@@ -5,6 +5,19 @@
 export * from './read.js';
 export * from './write.js';
 export * from './loadout-view.js';
+export {
+  readTranscriptStatus,
+  refreshTranscriptSize,
+  TRANSCRIPT_GB,
+  TRANSCRIPT_MEASURE_INTERVAL_MS,
+  TRANSCRIPT_WARN_PERCENT,
+  type TranscriptStatus,
+} from './transcripts.js';
+export {
+  setTranscriptSettings,
+  type TranscriptChange,
+  type TranscriptWriteResult,
+} from './transcripts-write.js';
 export { writeMessageRequest } from './message-request.js';
 export { readRosterChecked } from './roster.js';
 export { readLimits, type LimitRow, type LimitsOptions, type LimitsRead } from './limits.js';

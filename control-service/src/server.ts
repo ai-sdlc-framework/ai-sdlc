@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { createHash } from 'node:crypto';
+import os from 'node:os';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,13 @@ import {
   writeServiceState,
 } from '@ai-sdlc/pipeline-cli/control-registry';
 import { readBuildInfo, updateView } from '@ai-sdlc/pipeline-cli/self-update-state';
-import { HOST_WARNINGS_FILE, hostWarningText } from '@ai-sdlc/pipeline-cli/hierarchy';
+import {
+  HOST_WARNINGS_FILE,
+  hostWarningText,
+  readTranscriptStatus,
+  refreshTranscriptSize,
+  TRANSCRIPT_MEASURE_INTERVAL_MS,
+} from '@ai-sdlc/pipeline-cli/hierarchy';
 import {
   CONTRACT_VERSION,
   DEFAULT_PORT,
@@ -40,7 +47,7 @@ import { createFileLog, type FileLog } from '@ai-sdlc/reference/log';
 import { now } from './clock.js';
 import { authorize, chooseProtocol } from './auth.js';
 import { handlers, type HandlerContext, type ProjectCallName } from './handlers.js';
-import { addProject, operatorIdentity } from './writes.js';
+import { addProject, operatorIdentity, setTranscripts } from './writes.js';
 import { createResearchNotifier, type ResearchNotifierOptions } from './research-notify.js';
 import { generateToken, defaultTokenFile, writeTokenFile } from './token.js';
 import { startWatcher, type WatchDirectory, type Watcher } from './watcher.js';
@@ -168,6 +175,7 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
   const token = generateToken();
   const version = serviceVersion();
   const operator = opts.operator ?? operatorIdentity();
+  const home = opts.home ?? os.homedir();
   const researchNotifier = createResearchNotifier(opts.researchNotify);
   const maxBuffered = opts.maxBufferedBytes ?? 1024 * 1024;
   let boundPort = 0;
@@ -424,6 +432,14 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
               .open()
               .map((w) => ({ id: w.id, since: w.since, text: hostWarningText(w) })),
           };
+        } else if (call === 'transcripts.read') {
+          result = readTranscriptStatus(home);
+        } else if (call === 'transcripts.set') {
+          result = setTranscripts(parsed.data as Parameters<typeof setTranscripts>[0], {
+            seam: opts.seam,
+            operator,
+            home,
+          });
         } else if (call === 'update.status') {
           result = updateView(path.dirname(tokenFile), running);
         } else if (call === 'projects.add') {
@@ -568,14 +584,32 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
     projects: current,
     system: opts.warnings,
     now: opts.sampler?.now,
+    transcripts: () => readTranscriptStatus(home),
     // A client re-reads what waits for a person on any change event.
     onChange: () => {
       for (const p of served.values()) emit(p, 'board');
     },
   });
+  // Away from the request path: a sample starts it, and it measures once the figures are an hour old.
+  let measuring = false;
+  let failedAt = -Infinity;
+  const measureTranscripts = (): void => {
+    const at = (opts.sampler?.now ?? now)();
+    if (measuring || at.getTime() - failedAt < TRANSCRIPT_MEASURE_INTERVAL_MS) return;
+    measuring = true;
+    void refreshTranscriptSize(home, at)
+      .catch((err: unknown) => {
+        failedAt = at.getTime();
+        log.warn('transcript measurement failed', { err });
+      })
+      .finally(() => (measuring = false));
+  };
   const sampler = startSampler(log, current, {
     ...opts.sampler,
-    onSample: (sample) => void monitor.check(sample),
+    onSample: (sample) => {
+      measureTranscripts();
+      void monitor.check(sample);
+    },
   });
 
   return {

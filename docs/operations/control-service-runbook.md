@@ -45,7 +45,7 @@ At each start the service generates a new token and writes it to `control-servic
 
 ## 6. The closed write set and the executor hook rule
 
-The contract marks eighteen calls `write: true`, and a test compares the set with a fixed list: `decisions.answer`; `hierarchy.up`, `hierarchy.down`, `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `hierarchy.setLoadout`; the four decision proposal and research calls (`decisions.requestResearch`, `decisions.requestProposal`, `decisions.acceptProposal`, `decisions.discardProposal`); `projects.add`; `worktrees.openInEditor` and `hierarchy.openTerminal` (they start a fixed program and change no state); and the four terminal calls (`terminal.open`, `terminal.input`, `terminal.resize`, `terminal.close`). Each runs the function the CLI runs and adds no path the CLI lacks. The service records who made a write: `$AI_SDLC_OPERATOR`, else `operator:<account name>`.
+The contract marks nineteen calls `write: true`, and a test compares the set with a fixed list: `decisions.answer`; `hierarchy.up`, `hierarchy.down`, `hierarchy.restart`, `hierarchy.hold`, `hierarchy.resume`, `hierarchy.setLoadout`; `transcripts.set` (section 15); the four decision proposal and research calls (`decisions.requestResearch`, `decisions.requestProposal`, `decisions.acceptProposal`, `decisions.discardProposal`); `projects.add`; `worktrees.openInEditor` and `hierarchy.openTerminal` (they start a fixed program and change no state); and the four terminal calls (`terminal.open`, `terminal.input`, `terminal.resize`, `terminal.close`). Each runs the function the CLI runs and adds no path the CLI lacks. The service records who made a write: `$AI_SDLC_OPERATOR`, else `operator:<account name>`.
 
 The token is the only credential, so an executor session is kept from it by the hook rule `control-service-access` (`ai-sdlc-plugin/hooks/lib/role-tool-policy.js`, enforced by `enforce-role-tools.js`). For an executor it refuses a `Bash`, `Read`, `Grep` or `Glob` call that names `control-service.token` or `control-service.json`, the default port 47821 after a loopback host, a `ws://` or `wss://` loopback address, or the `ai-sdlc-control` subprotocol.
 
@@ -149,3 +149,16 @@ This applies to a checkout of this repository only, where the control service wa
 **Off switch.** `node pipeline-cli/bin/cli-self-update.mjs off` (and `on` again). It writes `update/settings.json`.
 
 **First time.** A service or app that runs from before this update does not know how to follow main. Run `pnpm install && pnpm build` once, then `cli-hierarchy service install`, run `pnpm --filter @ai-sdlc/desktop-app tauri:build`, and restart the app.
+
+## 15. Transcript retention and disk use (contract 1.20.0)
+
+The transcripts of agent sessions under `~/.claude/projects` are the full record of what an agent did. Settings in the desktop app has a Transcripts section for the whole machine: days kept, size, oldest transcript, growth per day over the last 7 days, the size expected when the full period is reached (growth per day times days kept) and the size limit.
+
+**Days kept** is `cleanupPeriodDays` in `~/.claude/settings.json`, the one value; Claude Code does the deleting, for every project on this machine. An absent key reads as 30 (the default). `transcripts.set` changes this key only and keeps every other one, replaces the file in one step, and refuses a file that is not valid JSON without touching it. It accepts whole numbers from 7 to 365. The file is rewritten with two-space indentation. A lower number is first answered with the files and GB that are that old or older, and is saved only when the person confirms. The figures are those of the last measurement, so they can be up to an hour old.
+
+**The size limit** (default 60 GB, 1 GB = 1024^3 bytes) is kept in `~/.ai-sdlc/transcripts/limit.json`. It never deletes anything. Each change of either value is appended to `changes.jsonl` beside it with the operator's name. An executor session cannot make the change: the hook rule of section 6 keeps it from the service.
+
+**Warning.** The host warning `transcripts` is open while the size is 80% of the limit or more, or the expected size is over the limit, and closes when neither holds. It shows with the other warnings in the app and reaches the watchdog's `host-warning` row.
+
+**Measurement.** The service measures the folder at most once an hour, started by the resource sampler and never by a request, and stores the result in `~/.ai-sdlc/transcripts/size.json`. A project's `memory` folder counts in the size and not in the files a lower number deletes. The same figures are the row `disk.transcriptBytes` of `resources.limits` and the `agent transcripts` line of the disk report (`ai-sdlc doctor --only disk-machine`), which measures for itself when the stored figures are older than an hour.
+

@@ -165,6 +165,7 @@ describe('the resource calls of the service', () => {
       registryFile,
       port: 0,
       tokenFile: fx.tokenFile,
+      home: fx.home,
       log: createFileLog('control-service', { projectRoot: null }),
       sampler: { intervalMs: 200 },
     });

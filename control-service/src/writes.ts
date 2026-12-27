@@ -19,6 +19,7 @@ import {
   up,
   writeDeps,
   readRoster,
+  setTranscriptSettings,
 } from '@ai-sdlc/pipeline-cli/hierarchy';
 import { listWorktrees } from '@ai-sdlc/pipeline-cli/worktrees';
 import type { TerminalCallName, WriteCallName, calls } from '@ai-sdlc/control-contract';
@@ -50,6 +51,7 @@ export interface WriteSeam {
   hold: typeof hold;
   resume: typeof resume;
   registerProject: typeof registerProject;
+  setTranscriptSettings: typeof setTranscriptSettings;
 }
 
 export const defaultSeam: WriteSeam = {
@@ -67,6 +69,7 @@ export const defaultSeam: WriteSeam = {
   hold,
   resume,
   registerProject,
+  setTranscriptSettings,
 };
 
 /** What a write call needs beyond the project: who the writes are recorded for, and the seams. */
@@ -236,8 +239,16 @@ export function addProject(
   });
 }
 
+/** `transcripts.set`: of the machine, so it needs no project. */
+export function setTranscripts(
+  p: Params<'transcripts.set'>,
+  ctx: Pick<WriteContext, 'seam' | 'operator'> & { home: string },
+): unknown {
+  return guarded(() => (ctx.seam ?? defaultSeam).setTranscriptSettings(ctx.home, p, ctx.operator));
+}
+
 export const writeHandlers: {
-  [N in Exclude<ProjectWriteCallName, 'projects.add'>]: (
+  [N in Exclude<ProjectWriteCallName, 'projects.add' | 'transcripts.set'>]: (
     p: Params<N>,
     ctx: WriteContext,
   ) => unknown;

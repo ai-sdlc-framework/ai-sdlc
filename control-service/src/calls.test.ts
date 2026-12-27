@@ -51,7 +51,7 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
 
   it('serves the content of the fixture, not an empty shape', async () => {
     expect(await client.call('meta', {})).toMatchObject({
-      contractVersion: '1.19.0',
+      contractVersion: '1.20.0',
       project: service.projectId,
     });
     expect((await client.call('hierarchy.roster', {})).total).toBe(2);
@@ -153,6 +153,7 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
       projectRoot: broken,
       port: 0,
       tokenFile: path.join(broken, 'cfg-token'),
+      home: broken,
     });
     const o = await open(other);
     await expect(o.client.call('hierarchy.roster', {})).rejects.toMatchObject({
@@ -177,6 +178,7 @@ describe('every read call of the seven seams, over one WebSocket connection (AC2
       projectRoot: bare,
       port: 0,
       tokenFile: path.join(bare, 'cfg-token'),
+      home: bare,
     });
     const o = await open(s);
     await expect(o.client.call('knowledge.query', { text: 'a' })).rejects.toMatchObject({

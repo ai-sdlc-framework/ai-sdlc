@@ -316,6 +316,7 @@ describe('the running service', () => {
       projectId: 'proj',
       port: 0,
       tokenFile: fx.tokenFile,
+      home: fx.home,
       sampler: { intervalMs: 300 },
     });
     await vi.waitFor(() => expect(written(dir).length).toBeGreaterThanOrEqual(3), {
