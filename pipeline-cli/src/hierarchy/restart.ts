@@ -50,6 +50,7 @@ import type { HierarchyDeps, HierarchyRole, Roster, RosterEntry } from './types.
 import {
   defaultIsAlive,
   hasLaunchEnv,
+  atRepositoryRoot,
   launchSession,
   recordCliBin,
   resolveProfile,
@@ -249,8 +250,10 @@ async function waitForTaskBoundary(
  */
 export async function hierarchyRestart(
   opts: RestartOptions,
-  deps: HierarchyDeps,
+  callerDeps: HierarchyDeps,
 ): Promise<RestartResult> {
+  // AISDLC-1805: resolved before anything is stopped.
+  const deps = atRepositoryRoot(callerDeps, 'restart');
   const { roster } = readRosterChecked(deps.boardDir);
   const entry = selectExecutor(roster, opts.session, 'restart', true);
   assertModel(entry.model, 'the roster model');
