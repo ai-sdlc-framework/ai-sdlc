@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1791
 title: 'fix(pipeline-cli): decisions add and answer accept a ledger that already holds its structure'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
