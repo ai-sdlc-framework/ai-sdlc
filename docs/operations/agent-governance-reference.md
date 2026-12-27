@@ -44,6 +44,28 @@ When a review / audit / read-only task surfaces work that would be useful to do 
 
 Every scope expansion is a decision that belongs in the [Decision Catalog (RFC-0035)](../../spec/rfcs/RFC-0035-decision-catalog-operator-routing.md). Surface it there for operator routing — do not self-authorize.
 
+### Planner filing of routine fixes (DEC-0692)
+
+The planner session, and no other, files a task for a routine fix at once, without asking first. A routine fix is class (a): cheap to reverse, small in effect, and touching no trust-chain or governance control. The planner checks for a duplicate first and reports each filed task in its next reply. The report is notice, not a gate: the task may be built and merged before the operator reads it.
+
+The limits of the record:
+
+- Class (b), a changed scope of existing work and any design choice are not filed at once. They go through the timebox below.
+- Class (c) waits for the operator.
+- Chores, spikes and inline review fixes get no task.
+- Watchdog gap tasks stay under DEC-0401.
+- Every other session keeps the wait above.
+
+**No reply.** A planner recommendation that gets no answer does not wait for one. Silence is not a no.
+
+| Class | With no reply |
+|---|---|
+| (a) | Filed or done at once |
+| (b), including a design choice or a changed scope of existing work | Recorded with a timebox; goes ahead with the recommended option when it ends. A weakening option never applies itself: the non-weakening fallback applies, or the decision stays open |
+| (c), and posts to other people | Waits for the operator |
+
+An explicit no or hold from the operator stands.
+
 ### Reviewer gate (AISDLC-308)
 
 The `code-reviewer` and `test-reviewer` subagents check for scope-creep candidates in every PR: if the PR BOTH (a) implements a "review" or "audit" task AND (b) creates new files under `backlog/tasks/`, it is flagged as **critical** with the message "scope-creep candidate — verify operator authorized task creation."

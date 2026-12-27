@@ -2,7 +2,7 @@
 
 `ai-sdlc-plugin/` = Claude Code plugin, `pipeline-cli/` = Step 0-13 runtime, `orchestrator/` = CLI + agent runner.
 
-Only rules that change behaviour in every session live here (budget 9k chars, `scripts/check-claude-md-size.test.mjs`). Reference material is in `docs/operations/`; path-bound rules in `.claude/rules/*.md` load when a matching file is opened (`pre-push-hooks.md`, `review-attestations.md`, `rfcs.md`, `releases.md`, `decision-authority.md`, `workflow-detail.md`; AISDLC-782).
+Only rules that change behaviour in every session live here (budget 9k chars, `scripts/check-claude-md-size.test.mjs`). Reference material is in `docs/operations/`; path-bound rules in `.claude/rules/*.md` load when a matching file is opened (AISDLC-782).
 
 ## Git Flow
 
@@ -44,7 +44,7 @@ TypeScript strict, ESM. Prettier + ESLint. No premature abstractions: three simi
 
 ## Subagent governance
 
-- **Scope creep (AISDLC-308):** do not expand scope beyond the ask. A review/audit/read-only task that surfaces follow-up work presents the recommendation and STOPS until the operator authorizes filing tasks, extra PRs or dispatch. "Pre-work required", "Pre-conditions" or "OQ walkthrough needed" prose is a HARD precondition. A decision record on `main` covering the filing overrides the wait.
+- **Scope creep (AISDLC-308):** do not expand scope beyond the ask. A review/audit/read-only task that surfaces follow-up work presents the recommendation and STOPS until the operator authorizes filing tasks, extra PRs or dispatch. "Pre-work required", "Pre-conditions" or "OQ walkthrough needed" prose is a HARD precondition. A decision record on `main` covering the filing overrides the wait. The planner files a class (a) fix at once after a duplicate check and reports it in its next reply (DEC-0692).
 - **OQ resolution prohibition (AISDLC-298):** dev subagents MUST NOT resolve RFC Open Questions inline: no `**Resolution:**` / `RESOLVED:` marker, no replacing an OQ with a design decision, no code that implicitly resolves one. When an OQ blocks the work: stop, `cli-decisions escalate --task-id ... --scope rfc:RFC-XXXX --option ...`, return `prUrl: null` with `notes` naming the RFC, OQ and options. A non-blocking OQ gets a PR-body assumption. Resolution is the planner's (class a/b, DEC-0468) or the operator's (class c).
 - **Gates (AISDLC-764):** `governance-gate` fails a review/audit task adding `backlog/tasks/` files, a new `**Resolution:**` marker, a CHANGELOG edit, or a code PR missing reviewers.
 - **Models and prompt rules:** every agent and command pins `model:` (never `inherit`); "never do X" rules are defined once in `ai-sdlc-plugin/hooks/lib/prompt-rules.js` and rendered one line per prompt; do not restate them in prose ([`docs/operations/prompt-rules.md`](docs/operations/prompt-rules.md), [`docs/operations/agent-governance-reference.md`](docs/operations/agent-governance-reference.md)).
