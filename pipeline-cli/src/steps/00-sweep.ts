@@ -37,7 +37,10 @@
  * ## Kept worktrees of delivered work hold source only (AISDLC-1646)
  *
  * A worktree the sweep keeps, whose task is delivered or landed and which no
- * executor holds, has `node_modules` and git-ignored build output removed.
+ * executor holds, has `node_modules` and git-ignored build output removed. A
+ * worktree still in use keeps them (AISDLC-1796, {@link inUseReason}): unsaved
+ * work, a rebase or merge in progress, or a process whose working directory is
+ * inside it. A check that cannot answer counts as in use.
  *
  * ## Only registered worktrees are touched (AISDLC-1412)
  *
@@ -63,7 +66,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import type { KeptWorktree, SweepResult } from '../types.js';
 import { isFilingBranch } from '../hierarchy/filing-branches.js';
@@ -393,6 +396,58 @@ async function hasUnsaved(wt: string, runner: Runner): Promise<boolean> {
   } catch {
     return true;
   }
+}
+
+/** Whether a rebase or merge is in progress; true when git cannot say. */
+async function rebaseOrMergeInProgress(wt: string, runner: Runner): Promise<boolean> {
+  const names = ['rebase-merge', 'rebase-apply', 'MERGE_HEAD'];
+  try {
+    const r = await runner(
+      'git',
+      ['-C', wt, 'rev-parse', ...names.flatMap((n) => ['--git-path', n])],
+      { allowFailure: true },
+    );
+    const paths = r.stdout.split('\n').filter((l) => l !== '');
+    if (r.code !== 0 || paths.length !== names.length) return true;
+    return paths.some((p) => existsSync(resolve(wt, p)));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Whether a process has its working directory inside `wt`, from `lsof`; `unknown`
+ * when lsof fails or lists no directory at all (it always has its own to list).
+ */
+async function processInside(
+  wt: string,
+  workDir: string,
+  runner: Runner,
+): Promise<boolean | 'unknown'> {
+  try {
+    const r = await runner('lsof', ['-w', '-d', 'cwd', '-Fn'], {
+      cwd: workDir,
+      allowFailure: true,
+    });
+    const dirs = r.stdout.split('\n').filter((l) => l.startsWith('n/'));
+    if (r.code !== 0 || dirs.length === 0) return 'unknown';
+    const root = canonical(wt);
+    return dirs.some((l) => {
+      const dir = l.slice(1);
+      return dir === root || dir.startsWith(root + sep);
+    });
+  } catch {
+    return 'unknown';
+  }
+}
+
+/** Why a kept worktree counts as in use (AISDLC-1796); null when it is idle. */
+async function inUseReason(wt: string, workDir: string, runner: Runner): Promise<string | null> {
+  if (await rebaseOrMergeInProgress(wt, runner)) return 'a rebase or merge may be in progress';
+  if (await hasUnsaved(wt, runner)) return 'it may hold uncommitted or unpushed work';
+  const running = await processInside(wt, workDir, runner);
+  if (running === 'unknown') return 'the process check failed';
+  return running ? 'a process is running inside it' : null;
 }
 
 /** Age in ms of the branch head commit; null when git cannot say. */
@@ -814,7 +869,13 @@ export async function sweepMergedWorktrees(opts: SweepOptions): Promise<SweepRes
         resolved.get(f.branch)?.state === 'MERGED' ||
         taskLanded(opts.workDir, f.entry);
       if (!done) continue;
-      const pruned = await pruneWorktreeOutput(f.wt, runner);
+      const pruned = await pruneWorktreeOutput(f.wt, runner, async () => {
+        const reason = await inUseReason(f.wt, opts.workDir, runner);
+        if (reason !== null) {
+          log.info(`[step-0-sweep] ${f.branch}: output kept at ${f.wt}: ${reason}`);
+        }
+        return reason === null;
+      });
       if (pruned.length > 0) {
         log.info(
           `[step-0-sweep] ${f.branch}: removed reinstallable output from kept worktree ${f.wt}: ${pruned.join(', ')}`,
