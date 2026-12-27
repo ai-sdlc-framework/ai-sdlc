@@ -25,7 +25,7 @@ import path from 'node:path';
 import { resolveCatalogRoot } from '../decisions/catalog-root.js';
 import { now as clockNow } from '../clock.js';
 import { collectVerdicts, TASK_ID_RE } from '../dispatch/board.js';
-import { resumeDone, stripControl } from '../dispatch/resume.js';
+import { prConflicts, resumeDone, stripControl } from '../dispatch/resume.js';
 import type { DispatchManifest, ResumeFeedback } from '../dispatch/types.js';
 import type { Decision } from '../decisions/decision-record.js';
 import { projectDecision } from '../decisions/projection.js';
@@ -77,6 +77,11 @@ export interface ReenterInput {
   note?: string;
   /** Order a developer round even when the patch id is unchanged (AISDLC-1053). */
   developerRound?: boolean;
+  /**
+   * AISDLC-1788: the note was sent by a session, not composed by the reconciler. With it, a
+   * conflicting PR gets a round that resolves the rebase.
+   */
+  plannerOrdered?: boolean;
   /** AISDLC-1139: resume without a developer or reviewer round (the verdict is approved). */
   pushOnly?: boolean;
   /** An answered catalog record scoped to the task; releases the same-head loop guard. */
@@ -136,6 +141,7 @@ interface PrView {
   headRefOid?: string;
   isDraft?: boolean;
   mergeStateStatus?: string;
+  mergeable?: string;
   autoMergeRequest?: unknown;
   statusCheckRollup?: Parameters<typeof normaliseCheck>[0][];
 }
@@ -283,7 +289,7 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
       'view',
       String(pr),
       '--json',
-      'number,title,state,headRefName,headRefOid,isDraft,mergeStateStatus,autoMergeRequest,statusCheckRollup',
+      'number,title,state,headRefName,headRefOid,isDraft,mergeStateStatus,mergeable,autoMergeRequest,statusCheckRollup',
     ],
     { cwd: deps.cwd },
   );
@@ -458,6 +464,7 @@ export function reenter(input: ReenterInput, deps: ReenterDeps): ReenterResult {
       failingChecks: failedChecks.map((k) => `${k.name}${k.summary ? `: ${k.summary}` : ''}`),
       pushOnly: input.pushOnly === true,
       developerRound,
+      resolveConflict: input.plannerOrdered === true && senderNote && prConflicts(view),
     },
     {
       resumedBy: deps.reenteredBy,

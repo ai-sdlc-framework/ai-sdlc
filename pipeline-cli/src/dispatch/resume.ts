@@ -129,6 +129,8 @@ export interface ResumeInput {
   pushOnly?: boolean;
   /** Order a developer round despite an unchanged patch id (AISDLC-1053). */
   developerRound?: boolean;
+  /** AISDLC-1788: the developer of the ordered round resolves a rebase conflict. */
+  resolveConflict?: boolean;
   /** Head commit of the pull request when the round was ordered (`reenter`, AISDLC-882). */
   headSha?: string;
   /** The failing check line the round must fix (`reenter`). */
@@ -196,6 +198,8 @@ export function correctManifestBranch(boardDir: string, taskId: string, branch: 
  * on the queued manifest's resume block and orders a developer round, so the executor that
  * claims the task applies it in the task worktree and pushes from there under the existing
  * lease control. The planner pushes nothing. A later note replaces an earlier one.
+ * When `conflicts` says the pull request of the re-entry conflicts, the round also resolves
+ * the rebase (`resume.resolveConflict`, AISDLC-1788); the note's text never sets that flag.
  * @throws, writing nothing, when the id is malformed, the note is empty, too long or reads
  *   like a command, or the task has no queued re-entry (a queue manifest with a resume block).
  */
@@ -203,6 +207,7 @@ export function attachPlannerNote(
   boardDir: string,
   taskId: string,
   raw: string,
+  opts: { conflicts?: (prNumber: number) => boolean } = {},
 ): { taskId: string; queuePath: string; resume: ResumeFeedback } {
   assertId(taskId);
   const note = stripControl(raw ?? '').trim();
@@ -224,11 +229,26 @@ export function attachPlannerNote(
     );
   }
   // A resolution needs the developer: a push-only mode is dropped.
-  const { resumeMode: _pushOnly, ...rest } = manifest.resume;
-  const resume: ResumeFeedback = { ...rest, plannerNote: note, developerRound: true };
+  const { resumeMode: _pushOnly, resolveConflict: _earlier, ...rest } = manifest.resume;
+  // AISDLC-1717: a fix task's branch is the target PR's history and is never rebased.
+  const conflicting =
+    manifest.fixesPr === undefined &&
+    rest.prNumber !== undefined &&
+    opts.conflicts?.(rest.prNumber) === true;
+  const resume: ResumeFeedback = {
+    ...rest,
+    plannerNote: note,
+    developerRound: true,
+    ...(conflicting ? { resolveConflict: true as const } : {}),
+  };
   // Same in-place rewrite as reprioritize: refused once the task is claimed (inflight).
   updateQueuedManifest(boardDir, taskId, { resume });
   return { taskId, queuePath, resume };
+}
+
+/** True when GitHub reports that the pull request does not merge onto its base. */
+export function prConflicts(view: { mergeStateStatus?: string; mergeable?: string }): boolean {
+  return view.mergeStateStatus === 'DIRTY' || view.mergeable === 'CONFLICTING';
 }
 
 /** Strip control sequences, then require prose, so validation and rendering see the same text. */
@@ -384,6 +404,9 @@ export function resumeDone(
     ...(branchGuessed && !prHeadRef ? { branchGuessed: true } : {}),
     ...(input.pushOnly ? { resumeMode: 'push-only' as const } : {}),
     ...(input.developerRound && !input.pushOnly ? { developerRound: true as const } : {}),
+    ...(input.resolveConflict && input.developerRound && !input.pushOnly
+      ? { resolveConflict: true as const }
+      : {}),
   };
   // A resume has no wave: it sorts by the priority it carries ahead of wave-less
   // entries, and its retry count is explicit (AISDLC-800).

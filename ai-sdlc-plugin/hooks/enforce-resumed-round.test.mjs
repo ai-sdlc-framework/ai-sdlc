@@ -81,6 +81,10 @@ describe('resumed developer round push guard (AISDLC-1227)', () => {
     mark({ developerRound: true });
     assert.match(reason(run(PUSH)) ?? '', /AISDLC-1227/);
   });
+  it('denies the push in a conflict round too (AISDLC-1788)', () => {
+    mark({ developerRound: true, resolveConflict: true });
+    assert.match(reason(run(PUSH)) ?? '', /AISDLC-1227/);
+  });
   it('does not apply the resumed-round rule to a verdict refspec push', () => {
     const ctx = { projectDir: root, taskId: TASK };
     assert.equal(evaluateResumedRoundPush(VERDICT_PUSH, ctx).decision, 'none');

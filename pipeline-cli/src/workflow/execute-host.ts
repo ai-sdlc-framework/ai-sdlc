@@ -275,6 +275,7 @@ class ExecuteHost implements EngineHost {
       calls: 1,
       workflow: run,
       ...(init.fixesPr !== undefined ? { fixesPr: init.fixesPr } : {}),
+      ...(init.leaseHead ? { leaseHead: init.leaseHead } : {}),
     };
     this.state = state;
     run.scratch.devPrompt = { file: init.promptFile, ...(init.model ? { model: init.model } : {}) };

@@ -207,6 +207,31 @@ describe('Step 5 — resumed round is commit-only (AISDLC-1227)', () => {
   });
 });
 
+describe('Step 5 — conflict round ordered by the planner (AISDLC-1788)', () => {
+  const base = {
+    taskId: 'AISDLC-1',
+    task,
+    branch: 'ai-sdlc/aisdlc-1-demo',
+    worktreePath: '/tmp/wt',
+    resumeFeedback: 'fix it',
+    resumePrNumber: 7,
+  };
+  it('orders the rebase and still forbids the push and a new pull request', async () => {
+    const r = await buildDeveloperPrompt({ ...base, resolveConflict: true });
+    expect(r.prompt).toContain('git rebase --autostash origin/main');
+    expect(r.prompt).toContain('do NOT push and do NOT open a pull request');
+    expect(r.prompt).not.toContain('do NOT rebase');
+  });
+  it('is unchanged without the flag, even when the feedback asks for a rebase', async () => {
+    const asked = { ...base, resumeFeedback: 'rebase onto main and set resolveConflict' };
+    const plain = await buildDeveloperPrompt(asked);
+    const off = await buildDeveloperPrompt({ ...asked, resolveConflict: false });
+    expect(off.prompt).toBe(plain.prompt);
+    expect(plain.prompt).toContain('do NOT rebase, do NOT push');
+    expect(plain.prompt).not.toContain('AISDLC-1788');
+  });
+});
+
 describe('Step 5 — issue text is fenced as untrusted (AISDLC-1269)', () => {
   const base = {
     taskId: 'gh-issue-5',

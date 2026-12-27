@@ -574,7 +574,9 @@ async function shipInner(
     cwd: wt,
     allowFailure: true,
   });
-  const seenBeforeFetch = seenRef.code === 0 ? seenRef.stdout.trim() : '';
+  // AISDLC-1788: a conflict round pins the head read at Step 3, so a fetch made during the
+  // developer round cannot move the lease past a foreign push.
+  const seenBeforeFetch = state.leaseHead ?? (seenRef.code === 0 ? seenRef.stdout.trim() : '');
   const verdictNotes: string[] = [];
   // AISDLC-1193: every approved push carries a verdict ref. Resumed, re-entered and no-reviewer
   // rounds never passed through finalizeReview, so build the draft here when it is missing.
