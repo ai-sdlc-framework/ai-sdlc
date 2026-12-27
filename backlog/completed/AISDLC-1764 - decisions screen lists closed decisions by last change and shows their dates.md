@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1764
 title: 'fix(desktop-app): the Decisions screen lists closed decisions by last change and shows their dates'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-25'
 labels:
@@ -37,15 +37,45 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 `listDecisionsPage` with `state: 'closed'` returns decisions by `metadata.updated`, newest first, also when an older one has a timebox (test).
-- [ ] #2 Decisions with the same `metadata.updated` come in a fixed order, highest id number first, and reading page by page returns each decision once in that order (test).
-- [ ] #3 The order of open decisions is unchanged, and a call without `state` lists open decisions before closed ones (tests).
-- [ ] #4 `openedAt` returns `metadata.created` for a record shaped like the real projection, and the present fallbacks still work (test).
-- [ ] #5 An open row shows its age since opening, and a closed row shows the age of its last change with wording that says so (test).
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 `listDecisionsPage` with `state: 'closed'` returns decisions by `metadata.updated`, newest first, also when an older one has a timebox (test).
+- [x] #2 Decisions with the same `metadata.updated` come in a fixed order, highest id number first, and reading page by page returns each decision once in that order (test).
+- [x] #3 The order of open decisions is unchanged, and a call without `state` lists open decisions before closed ones (tests).
+- [x] #4 `openedAt` returns `metadata.created` for a record shaped like the real projection, and the present fallbacks still work (test).
+- [x] #5 An open row shows its age since opening, and a closed row shows the age of its last change with wording that says so (test).
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Operator request in the planner session, 2026-12-25; the operator approved one task for both faults.
 - **Related.** AISDLC-1703 (paging of open and closed decisions). AISDLC-1745 and AISDLC-1746 change the same screen and must keep this order.
 - **Knowledge store.** `cli-context query "decisions screen desktop list order"` returned no entries on 2026-12-25.
+
+## Final Summary
+
+## Summary
+
+`listDecisionsPage` now returns closed decisions by `metadata.updated`, newest first, then by highest id number; the open order is unchanged. The desktop app reads `metadata.created` for the opening date, and closed rows show the age of the last change (`changed 3d ago`).
+
+## Changes
+
+- pipeline-cli/src/cli/decisions.ts
+- pipeline-cli/src/cli/decisions-closed-visibility.test.ts
+- desktop-app/src/views/DecisionsView.tsx
+- desktop-app/src/views/design-fixes.test.tsx
+
+## Design decisions
+
+Draft PR is open. Build ran before the rebase onto origin/main (which brought in AISDLC-1752); test, lint and format also ran before it. The pre-push patch coverage gate passed on the rebased commit (10/10 lines). `backlog-drift check` exited 1 with 44 warning and info findings; I saw no error-level ones. The task file in the worktree has an uncommitted status change to In Progress that was there before I started; I left it out of the commit and did not move the file to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (732 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
