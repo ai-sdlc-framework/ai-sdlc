@@ -1,0 +1,553 @@
+{
+  "schemaVersion": 1,
+  "ref": "executor-cap-idle-cpu",
+  "draftSha256": "cdef491d5ac66f4954bd265e807054d34a1ccab5507f6709c01a17e8e11eea0e",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-27T05:53:11Z",
+  "entries": [
+    {
+      "id": "f1",
+      "kind": "fact",
+      "claim": "The dispatch tick starts one executor per eligible queued claim, up to the cap on live executors",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/ephemeral-tick.ts",
+        "line": 195,
+        "quote": "/** Spawn one executor per eligible queued claim, up to the cap on live dynamic executors. */"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "claim": "The cap is the smallest of four inputs: the configured maximum, a board ceiling, the pacer allowance and the load headroom",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 83,
+        "quote": "return Math.max(1, Math.min(max, ceiling, allowance, headroom));"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "claim": "The load headroom is the whole number of cores left after the one-minute load average",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 94,
+        "quote": "const free = Math.floor(snapshot.cpus - snapshot.loadAvg1);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "claim": "No free whole core means a headroom of 0",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 95,
+        "quote": "return free <= 0 ? 0 : live + free;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "claim": "On 12 cores the headroom rule allows a start at a load of 11.00 and allows none at 11.01: it stops above cores minus one, below the core count",
+      "source": {
+        "command": "node -e 'for (const l of [11,11.01,11.9,12]) console.log(l, Math.floor(12-l) <= 0 ? \"headroom 0\" : \"headroom above 0\")'",
+        "output": "11 headroom above 0\n11.01 headroom 0\n11.9 headroom 0\n12 headroom 0",
+        "ranAt": "2026-12-27T05:50:34Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "claim": "Available memory under the floor also gives a headroom of 0",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 93,
+        "quote": "if (snapshot.availableBytes !== null && snapshot.availableBytes < MIN_AVAILABLE_BYTES) return 0;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "claim": "The memory floor is 4 GiB",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 12,
+        "quote": "export const MIN_AVAILABLE_BYTES = 4 * 1024 * 1024 * 1024;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "claim": "macOS defines the load average as the number of processes in the run queue, averaged over 1, 5 and 15 minutes",
+      "source": {
+        "command": "man getloadavg | col -b | sed -n \"/^DESCRIPTION/,/^DIAGNOSTICS/p\"",
+        "output": "DESCRIPTION\n     The getloadavg() function returns the number of processes in the system\n     run queue averaged over various periods of time.  Up to nelem samples are\n     retrieved and assigned to successive elements of loadavg[].  The system\n     imposes a maximum of 3 samples, representing averages over the last 1, 5,\n     and 15 minutes, respectively.\n\nDIAGNOSTICS",
+        "ranAt": "2026-12-27T05:50:34Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "claim": "The macOS kernel feeds the load average from the count of runnable threads",
+      "source": {
+        "url": "https://raw.githubusercontent.com/apple-oss-distributions/xnu/main/osfmk/kern/sched_average.c",
+        "readAt": "2026-12-27T05:50:35Z",
+        "quote": "uint32_t nthreads = os_atomic_load(&sched_run_buckets[TH_BUCKET_RUN], relaxed) - 1;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "claim": "The machine has 12 cores",
+      "source": {
+        "command": "sysctl -n hw.ncpu",
+        "output": "12",
+        "ranAt": "2026-12-27T05:50:35Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "claim": "In the CPU log, most samples with a one-minute load above 11 had at least 15 percent idle CPU",
+      "source": {
+        "command": "python3 -I -c 'import csv;r=list(csv.DictReader(open(\".ai-sdlc/artifacts/_evidence/executor-cap-idle-cpu/cpu-idle.csv\")));h=[x for x in r if float(x[\"load1\"])>11];print(len(r),\"samples\",r[0][\"utc\"],\"to\",r[-1][\"utc\"]);print(len(h),\"with load1 above 11\");print(sum(float(x[\"idle_pct\"])>=15 for x in h),\"of those with idle at least 15 percent\");print(sum(float(x[\"idle_pct\"])<5 for x in r),\"sample(s) with idle under 5 percent\")'",
+        "output": "153 samples 2026-12-27T02:56:08Z to 2026-12-27T05:47:37Z\n150 with load1 above 11\n143 of those with idle at least 15 percent\n1 sample(s) with idle under 5 percent",
+        "ranAt": "2026-12-27T05:50:35Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "claim": "Queued task manifests dispatched before the log began were still queued after it ended",
+      "source": {
+        "command": "python3 -I -c 'import json,glob;m=[json.load(open(f))[\"dispatchedAt\"] for f in glob.glob(\".ai-sdlc/dispatch/queue/*.dispatch.json\")];print(len(m),\"queued;\",sum(t<\"2026-12-27T02:56:08Z\" for t in m),\"dispatched before 2026-12-27T02:56:08Z\")'",
+        "output": "29 queued; 27 dispatched before 2026-12-27T02:56:08Z",
+        "ranAt": "2026-12-27T05:50:35Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "claim": "The watchdog reported a cap of 0 from load headroom with claimable tasks waiting during the night of the log",
+      "source": {
+        "command": "python3 -I -c 'import json\nd=json.load(open(\".ai-sdlc/dispatch/watchdog-report.json\"))\ndef w(o):\n  if isinstance(o,dict):\n    if o.get(\"id\")==\"executor-cap\": print(d[\"startedAt\"],o[\"since\"],o[\"detail\"])\n    for v in o.values(): w(v)\n  elif isinstance(o,list):\n    for v in o: w(v)\nw(d)'",
+        "output": "2026-12-27T05:50:25.608Z 2026-12-27T05:32:46.396Z cap 0 with 24 claimable of 29 queued (limited by load headroom)",
+        "ranAt": "2026-12-27T05:50:35Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "claim": "The configured maximum on this board is 5 executors",
+      "source": {
+        "command": "python3 -I -c 'import json;print(json.load(open(\".ai-sdlc/dispatch/config.json\"))[\"executors\"][\"max\"])'",
+        "output": "5",
+        "ranAt": "2026-12-27T05:50:35Z"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "claim": "The configured maximum has a code default and can be set by environment or board config",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 20,
+        "quote": "export const DEFAULT_EXECUTORS_MAX = 3;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "claim": "A board ceiling is a further limit beside the maximum, memory and load",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 113,
+        "quote": "const ceiling = readScaleCeiling(boardDir)?.max;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "claim": "A budget pacer is a further limit: it allows 0 executors when usage is over the line",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 55,
+        "quote": "if (paces.some((p) => p.ahead > p.margin)) return 0;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "claim": "The watchdog reports a cap of 0 only when tasks are queued, the in-flight count is below the slots and the board is not held, and then only if a task is claimable",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 681,
+        "quote": "if (cap.cap === 0 && queued > 0 && inflight < slots && readHold(ctx.boardDir) === null) {"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "claim": "When the cap is below the running count, idle executors above it are downed",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/ephemeral-tick.ts",
+        "line": 256,
+        "quote": "let surplus = live.length - deps.cap(live.length);"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "claim": "An executor holding a task is not downed when the cap falls",
+      "source": {
+        "file": "docs/operations/cli-hierarchy.md",
+        "line": 1894,
+        "quote": "an executor holding a task is never downed for scale"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "claim": "At most one full-scope test run holds the machine at a time",
+      "source": {
+        "file": "pipeline-cli/src/runtime/verify-slots.ts",
+        "line": 103,
+        "quote": "acquirers while it runs, so at most one full suite runs per machine."
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "claim": "Other verify runs share two slots",
+      "source": {
+        "file": "pipeline-cli/src/runtime/verify-slots.ts",
+        "line": 50,
+        "quote": "export const VERIFY_SLOT_COUNT = 2;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f24",
+      "kind": "fact",
+      "claim": "`cli-hierarchy up` checks the load only when resourceGate is on",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/up.ts",
+        "line": 666,
+        "quote": "const refusal = gateOn ? evaluateResourceGate(deps.resources()) : null;"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f25",
+      "kind": "fact",
+      "claim": "That check refuses when the one-minute load average is at or above the core count",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 151,
+        "quote": "if (snapshot.loadAvg1 >= snapshot.cpus) {"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f26",
+      "kind": "fact",
+      "claim": "resourceGate is off by default",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/pr-lifecycle-config.ts",
+        "line": 110,
+        "quote": "hierarchy: { resourceGate: false,"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f27",
+      "kind": "fact",
+      "claim": "The machine snapshot holds memory, load and core count, and no idle CPU figure",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/preflight.ts",
+        "line": 138,
+        "quote": "return { availableBytes, loadAvg1: os.loadavg()[0] ?? 0, cpus: os.cpus().length || 1 };"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f28",
+      "kind": "fact",
+      "claim": "The limits list has a load headroom row that describes it by cores not loaded",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/limits.ts",
+        "line": 199,
+        "quote": ": 'the running executors plus the cores not loaded',"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "f29",
+      "kind": "fact",
+      "claim": "The dispatch spawn step passes the machine snapshot to the cap",
+      "source": {
+        "file": "pipeline-cli/src/cli/hierarchy.ts",
+        "line": 467,
+        "quote": "resources: deps.resources(),"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "claim": "executor-cap.ts holds the cap rule",
+      "what": "executor-cap.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/executor-cap.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "claim": "preflight.ts holds the machine snapshot",
+      "what": "preflight.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/preflight.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "claim": "limits.ts holds the limits list",
+      "what": "limits.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/limits.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "claim": "handoff-readers.ts holds the watchdog cap-0 report",
+      "what": "handoff-readers.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/handoff-readers.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d5",
+      "kind": "dependency",
+      "claim": "up.ts makes the start-up resource check",
+      "what": "up.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/up.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d6",
+      "kind": "dependency",
+      "claim": "ephemeral-tick.ts starts and downs executors by the cap",
+      "what": "ephemeral-tick.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/ephemeral-tick.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d7",
+      "kind": "dependency",
+      "claim": "types.ts declares ResourceSnapshot",
+      "what": "types.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/types.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d8",
+      "kind": "dependency",
+      "claim": "The CLI wires the snapshot into the spawn cap",
+      "what": "cli/hierarchy.ts",
+      "exists": {
+        "path": "pipeline-cli/src/cli/hierarchy.ts"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "d9",
+      "kind": "dependency",
+      "claim": "The operations doc states the cap formula and would need the new rule",
+      "what": "cli-hierarchy.md",
+      "exists": {
+        "path": "docs/operations/cli-hierarchy.md"
+      },
+      "status": "checked"
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "claim": "15 percent idle CPU is enough room for one more executor on this machine",
+      "restsOn": ["f11", "f12"],
+      "falsifiedBy": "Idle CPU falls under 5 percent after a start that the rule allowed",
+      "status": "checked"
+    },
+    {
+      "id": "a2",
+      "kind": "assumption",
+      "claim": "Measuring idle CPU over 5 minutes and starting one executor at a time keeps the machine from being overloaded",
+      "restsOn": ["f2", "f12"],
+      "falsifiedBy": "The machine is overloaded after starts the rule allowed, for example idle under 5 percent or verify runs timing out",
+      "status": "checked"
+    },
+    {
+      "id": "a3",
+      "kind": "assumption",
+      "claim": "More executors finish more work, meaning the wait is not mainly for the disk or the test slots",
+      "restsOn": ["f13", "f22", "f23"],
+      "falsifiedBy": "The measured result after the change shows no more finished tasks per hour while verify-slot or disk waits grow",
+      "status": "checked"
+    },
+    {
+      "id": "f30",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A headroom of 0 gives a cap of exactly 0; a headroom equal to a running count above 0 does not",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/executor-cap.ts",
+        "line": 82,
+        "quote": "if (allowance <= 0 || headroom <= 0) return 0;"
+      }
+    },
+    {
+      "id": "f31",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The watchdog queue-to-claim row reports nothing when the cap is at or below the in-flight count",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 275,
+        "quote": "if (cap.cap <= inflight) return [];"
+      }
+    },
+    {
+      "id": "f32",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A full-scope verify run waits until no other verify holds a slot and blocks new ones",
+      "source": {
+        "file": "pipeline-cli/src/runtime/verify-slots.ts",
+        "line": 102,
+        "quote": "A full-scope run (AISDLC-1378): waits until no other verify holds a slot, and blocks new"
+      }
+    },
+    {
+      "id": "f33",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The watchdog builds its own machine snapshot, apart from preflight.ts",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog.ts",
+        "line": 122,
+        "quote": "const systemLoad = (): ResourceSnapshot => ({"
+      }
+    },
+    {
+      "id": "d10",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "watchdog.ts builds a snapshot the cap is computed from in the watchdog",
+      "what": "watchdog.ts",
+      "exists": {
+        "path": "pipeline-cli/src/hierarchy/watchdog.ts"
+      }
+    },
+    {
+      "id": "f34",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The watchdog computes the cap with the in-flight task count as the running-executor count",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/handoff-readers.ts",
+        "line": 96,
+        "quote": "live: inflight,"
+      }
+    },
+    {
+      "id": "f35",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The watchdog uses its own systemLoad snapshot unless one is injected",
+      "source": {
+        "file": "pipeline-cli/src/hierarchy/watchdog.ts",
+        "line": 202,
+        "quote": "resources: deps.resources ?? systemLoad,"
+      }
+    }
+  ],
+  "draft": "What should decide whether the dispatch session may start another executor: the load average, or how idle the CPU is?\n\nAn executor is an agent session that works on one task. The dispatch session starts them, up to a configured maximum.\n\n1. Requirement. The machine must not be overloaded by too many executors. That still holds. What is in question is the measurement, not the protection.\n\n2. Problem. Today the rule in `loadHeadroom` allows no new executor when less than one whole core is left after the one-minute load average is taken from the core count. On 12 cores that is any load above 11. On macOS the load average counts work that is ready to run, also when it still waits for a core. It does not measure how much of the CPU is unused. In the log of the night of 2026-12-26, on a machine with 12 cores, most samples with a load above 11 still had at least 15 percent idle CPU, and the board had tasks waiting.\n\n3. Options.\nA. Idle CPU. When the CPU was at least 15 percent idle on average over the last 5 minutes, one more executor may start. The 5 minutes then begin again, so each start is measured before the next. Under 15 percent this limit equals the number of running executors, so nothing new starts and none is stopped because of it. The configured maximum, the board ceiling, the budget pacer and the 4 GiB free memory floor stay. Cost: one change in the cap code and a small stored sample. Undo: put the old rule back in one pull request.\nB. Keep the load average. Cost: nothing is built. The queue keeps waiting while the CPU has room. Undo: nothing to undo.\nC. Remove the CPU limit and keep the configured maximum, the board ceiling, the budget pacer and the memory floor. Cost: a few lines are deleted. Nothing then stops a start on a CPU that is full. Undo: put the check back in one pull request.\n\nWhat would make us reject all of these: if the wait is for the disk or for the slots that limit test runs (two, and a full run takes both), more executors do not finish more work. The measured result after the change shows this.\n\n4. Recommendation: A. It keeps the protection and measures the thing that runs out.\n\n5. Counter-argument. The strongest case against A is that a high load may slow every test run, which was not measured, so a fifth executor may add waiting and not finished work. A survives because it adds one executor at a time, keeps the maximum, and stops at 15 percent idle.\n\n6. Trace. The rule is in `pipeline-cli/src/hierarchy/executor-cap.ts`, the machine snapshot in `pipeline-cli/src/hierarchy/preflight.ts`, its type in `pipeline-cli/src/hierarchy/types.ts`, and the limits list in `pipeline-cli/src/hierarchy/limits.ts`. `pipeline-cli/src/cli/hierarchy.ts` passes the snapshot to the cap, `pipeline-cli/src/hierarchy/ephemeral-tick.ts` starts and stops executors by the cap, and `pipeline-cli/src/hierarchy/handoff-readers.ts` makes the watchdog report. `pipeline-cli/src/hierarchy/watchdog.ts` builds its own machine snapshot, so it needs the idle CPU too. `docs/operations/cli-hierarchy.md` states the formula. The separate check that `cli-hierarchy up` can make before it starts the hierarchy is off by default, also reads the load average, and does not change here.\n\n7. Silent failure. The sample could stop being written, and then no executor would start. The watchdog today reports only a cap of exactly 0, and under A the cap equals the number of running executors, so it would stay silent while any executor is running. The change must therefore also make the watchdog report tasks that wait because of this limit when the cap is not 0.\n\nAssumption: 15 percent idle is enough room for one more executor on this machine. It is false if idle CPU falls under 5 percent after a start that this rule allowed.\n",
+  "structure": {
+    "situation": "About thirty tasks wait in the queue and two of five executors are running. A quarter of the CPU is idle, but the load average is above the core count, so nothing new starts.",
+    "links": [],
+    "options": [
+      {
+        "id": "idle-cpu",
+        "builds": {
+          "text": "One change in the cap code and a small stored sample.",
+          "quote": "Cost: one change in the cap code and a small stored sample."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Put the old rule back in one pull request.",
+          "quote": "Undo: put the old rule back in one pull request."
+        },
+        "effects": []
+      },
+      {
+        "id": "keep-load",
+        "builds": {
+          "text": "Nothing.",
+          "quote": "Cost: nothing is built."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Nothing to undo.",
+          "quote": "Undo: nothing to undo."
+        },
+        "effects": []
+      },
+      {
+        "id": "no-machine-limit",
+        "builds": {
+          "text": "A few lines are deleted.",
+          "quote": "Cost: a few lines are deleted."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Put the check back in one pull request.",
+          "quote": "Undo: put the check back in one pull request."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
