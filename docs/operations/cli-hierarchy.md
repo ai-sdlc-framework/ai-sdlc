@@ -1613,7 +1613,7 @@ The board claims eligible manifests in the order set by `ranking:` in `.ai-sdlc/
 Two tasks that change the same files do not raise throughput: the second pays a conflict round, a review round and CI runs. The claim therefore holds a queued task whose file set overlaps an inflight task's file set; `cli-dispatch board` and `status` show `overlaps inflight <id> on <paths>`. The spawn side reads the same eligibility (`peekQueueOrder`), so no executor starts for a held task. The task becomes eligible on the tick its blocker leaves `inflight/`, like `after`.
 
 - The candidate's files: its task frontmatter `references:` and `creates:` (a trailing `/` is a directory prefix).
-- An inflight task's files: the open PR's `files` in `pr-snapshot.json`, else `git diff --name-only <baseSha>` of its worktree, else its frontmatter `references:` and `creates:`.
+- An inflight task's files: the open PR's `files` in `pr-snapshot.json`, else `git diff --name-only <base>` of its worktree (committed and uncommitted), else its frontmatter `references:` and `creates:`. `<base>` is the merge base of the worktree's `HEAD` and the default branch (`origin/HEAD`, else `main` or `master`, remote-tracking first), so files that landed while the task waited in the queue do not count; the manifest's `baseSha` is used only when there is no merge base.
 - `OVERLAP_EXCLUDED_PATHS` (`pipeline-cli/src/dispatch/file-overlap.ts`) never count: `backlog/`, `spec/` (RFCs), `docs/rfcs/`, `docs/specs/`, review and dispatch state, `CHANGELOG.md`, `pnpm-lock.yaml`.
 - A candidate with no countable files degrades open, as before, and the claim logs once that it could not tell.
 - Ordering, the budget floor, sequence groups and `after` are unchanged.

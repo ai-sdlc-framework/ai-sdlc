@@ -166,14 +166,40 @@ export function snapshotFiles(boardDir: string, taskId: string): string[] | unde
   return found ? [...files] : undefined;
 }
 
-/** `git diff --name-only <baseSha>` in the worktree (committed and uncommitted); undefined on failure. */
+function git(worktree: string, args: string[]): string | undefined {
+  const r = spawnSync('git', ['-C', worktree, ...args], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout : undefined;
+}
+
+/**
+ * Merge base of the worktree's HEAD and the default branch: `origin/HEAD`'s target, else
+ * `main` / `master`, remote-tracking before local. Undefined when none of them gives one.
+ */
+function defaultMergeBase(worktree: string): string | undefined {
+  const head = git(worktree, ['symbolic-ref', '-q', 'refs/remotes/origin/HEAD'])?.trim();
+  const refs = [
+    ...(head ? [head] : []),
+    'refs/remotes/origin/main',
+    'refs/remotes/origin/master',
+    'refs/heads/main',
+    'refs/heads/master',
+  ];
+  for (const ref of refs) {
+    const base = git(worktree, ['merge-base', 'HEAD', ref])?.trim();
+    if (base) return base;
+  }
+  return undefined;
+}
+
+/**
+ * The files the task itself changed in its worktree (committed and uncommitted): the diff against
+ * the merge base with the default branch, else against `baseSha`; undefined on failure.
+ * `baseSha` is stored at queue time, so a diff against it also lists what landed since.
+ */
 export function worktreeDiffFiles(worktree: string, baseSha: string): string[] | undefined {
   if (!existsSync(worktree)) return undefined;
-  const r = spawnSync('git', ['-C', worktree, 'diff', '--name-only', baseSha], {
-    encoding: 'utf8',
-  });
-  if (r.status !== 0) return undefined;
-  return r.stdout.split('\n').filter(Boolean);
+  const base = defaultMergeBase(worktree) ?? baseSha;
+  return git(worktree, ['diff', '--name-only', base])?.split('\n').filter(Boolean);
 }
 
 /** Inputs of the inflight file set: the manifest fields the sources need. */
