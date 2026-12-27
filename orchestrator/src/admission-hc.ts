@@ -73,13 +73,32 @@ export interface AdmissionHumanCurveResult {
 
 const TRUSTED_ASSOCIATIONS = new Set<AuthorAssociation>(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
-export function deriveHcExplicit(input: Pick<AdmissionInput, 'labels'>): number {
-  const labels = input.labels;
-  if (labels.includes('high') || labels.includes('P0') || labels.includes('critical')) {
-    return 1.0;
-  }
-  if (labels.includes('low') || labels.includes('backlog')) return -1.0;
-  return 0;
+/**
+ * The one priority rule for both trackers (DEC-0682), keyed in lower case.
+ * `p0` to `p3` also count in the `priority:pN` and `priority/pN` spellings.
+ */
+const PRIORITY_SCORES = new Map<string, number>([
+  ...[1, 0.5, 0, -0.5].flatMap((score, n) =>
+    ['', 'priority:', 'priority/'].map((prefix): [string, number] => [`${prefix}p${n}`, score]),
+  ),
+  ['critical', 1],
+  ['high', 1],
+  ['medium', 0],
+  ['low', -1],
+  ['backlog', -1],
+]);
+
+/**
+ * Explicit-priority signal. The highest-scoring priority label wins. The
+ * tracker's priority field counts only when no label states a priority, so an
+ * item's default field value never overrides its labels.
+ */
+export function deriveHcExplicit(input: Pick<AdmissionInput, 'labels' | 'backlogContext'>): number {
+  const score = (value: string) => PRIORITY_SCORES.get(value.toLowerCase());
+  const fromLabels = input.labels.map(score).filter((s) => s !== undefined);
+  if (fromLabels.length > 0) return Math.max(...fromLabels);
+  const field = input.backlogContext?.priorityField ?? input.backlogContext?.priority;
+  return (field === undefined ? undefined : score(field)) ?? 0;
 }
 
 export function deriveHcConsensus(

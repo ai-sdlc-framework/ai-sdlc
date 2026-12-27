@@ -77,6 +77,11 @@ export interface AdmissionInput {
 export interface BacklogContext {
   /** Frontmatter `priority` field — operator's stated importance. */
   priority?: 'critical' | 'high' | 'medium' | 'low';
+  /**
+   * The priority field as written. `priority` above keeps only the four words,
+   * while the HC priority rule also reads `p0` to `p3` spellings.
+   */
+  priorityField?: string;
   /** Number of tasks this one is blocked by (frontmatter `dependencies`). */
   dependencyCount?: number;
   /** Number of file/RFC/URL references in the task body. */

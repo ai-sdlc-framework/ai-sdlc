@@ -54,6 +54,53 @@ describe('deriveHcExplicit', () => {
   });
 });
 
+describe('deriveHcExplicit priority rule (DEC-0682)', () => {
+  const rule: [string, number][] = [
+    ...['', 'priority:', 'priority/'].flatMap((prefix): [string, number][] => [
+      [`${prefix}p0`, 1],
+      [`${prefix}p1`, 0.5],
+      [`${prefix}p2`, 0],
+      [`${prefix}p3`, -0.5],
+    ]),
+    ['critical', 1],
+    ['high', 1],
+    ['medium', 0],
+    ['low', -1],
+    ['backlog', -1],
+  ];
+  const cases = rule.flatMap(([spelling, score]): [string, number][] => [
+    [spelling, score],
+    [spelling.toUpperCase(), score],
+  ]);
+
+  it.each(cases)('%s → %s from a label and from the priority field', (value, expected) => {
+    expect(deriveHcExplicit({ labels: [value] })).toBe(expected);
+    expect(deriveHcExplicit({ labels: [], backlogContext: { priorityField: value } })).toBe(
+      expected,
+    );
+  });
+
+  it('reads the normalised priority when the raw field is absent', () => {
+    expect(deriveHcExplicit({ labels: [], backlogContext: { priority: 'high' } })).toBe(1);
+  });
+
+  it('takes the highest score of several labels', () => {
+    expect(deriveHcExplicit({ labels: ['p3', 'priority/p1', 'bug'] })).toBe(0.5);
+    expect(deriveHcExplicit({ labels: ['low', 'p3'] })).toBe(-0.5);
+  });
+
+  it('lets a priority label win over the priority field', () => {
+    expect(
+      deriveHcExplicit({ labels: ['backlog'], backlogContext: { priorityField: 'medium' } }),
+    ).toBe(-1);
+  });
+
+  it('scores 0 without a priority label or field', () => {
+    expect(deriveHcExplicit({ labels: ['bug', 'priority:soon'] })).toBe(0);
+    expect(deriveHcExplicit({ labels: [], backlogContext: { priorityField: 'soon' } })).toBe(0);
+  });
+});
+
 describe('deriveHcConsensus', () => {
   it('untrusted author with 0 reactions → -1.0', () => {
     expect(deriveHcConsensus({ reactionCount: 0 })).toBe(-1.0);

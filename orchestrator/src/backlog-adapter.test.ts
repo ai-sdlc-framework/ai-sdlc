@@ -11,6 +11,7 @@ import {
   parseBodyReferences,
   type BacklogTaskSnapshot,
 } from './backlog-adapter.js';
+import { deriveHcExplicit } from './admission-hc.js';
 
 const FIXTURE = `---
 id: AISDLC-42
@@ -743,5 +744,13 @@ Test description.
     // Both frontmatter + body refs land in codeArea
     const m = mapBacklogTaskToAdmissionInput(snap);
     expect(m.codeArea).toBe('pipeline-cli/src/dor');
+  });
+});
+
+describe('priority field reaches the HC rule (DEC-0682)', () => {
+  it('keeps a pN spelling that the normalised priority drops', () => {
+    const { input } = mapBacklogTaskToAdmissionInput(snapWith({ labels: [], priority: 'P1' }));
+    expect(input.backlogContext?.priority).toBeUndefined();
+    expect(deriveHcExplicit(input)).toBe(0.5);
   });
 });
