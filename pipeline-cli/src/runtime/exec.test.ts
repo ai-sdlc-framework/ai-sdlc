@@ -31,6 +31,15 @@ describe('defaultRunner', () => {
     await expect(defaultRunner('node', ['-e', 'process.exit(7)'])).rejects.toThrow();
   });
 
+  it('sets signal when the timeout kills a child that traps it (AISDLC-1787)', async () => {
+    const r = await defaultRunner(
+      'node',
+      ['-e', 'process.on("SIGTERM", () => process.exit(143)); setInterval(() => {}, 1000)'],
+      { allowFailure: true, timeout: 2_000 },
+    );
+    expect(r.signal).toBe('SIGTERM');
+  });
+
   it('passes env overrides to child process', async () => {
     const r = await defaultRunner(
       'node',

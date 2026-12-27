@@ -109,3 +109,7 @@ See also: `docs/operations/codex-execution-path.md` for Codex CLI installation +
 ## The staged set
 
 A repository can select `reviewerSet: staged` for trusted work (RFC-0052). The staged set replaces the code, test and security fan-out with a pipeline: `review-planner` and `review-synthesizer` (default `opus`) bracket parallel read-only `review-executor` probes (default `haiku`, or `review-executor-codex` on the Codex harness). While the head-to-head comparison runs, the staged pass is advisory (`gating: false`) and the standard reviewers keep gating. See [`staged-review.md`](staged-review.md).
+
+### Why a staged run stopped
+
+Each run writes `<artifacts>/_staged-review/<task-id>/dispatch.json` (`cli-staged-review status --task-id <id> --artifacts-dir <dir>` prints it). `status` is the last step reached, `reason` says why the run fell back to the three-reviewer set, and `rejections` lists what was refused. When a phase process exits non-zero, is killed or prints no JSON, `failure` holds the phase, the exit code, the signal and the end of stderr. `execute` is allowed 60 minutes and the other phases 5. The `staged-trial` watchdog row reports a trial that stops finalizing (see [`cli-hierarchy.md`](cli-hierarchy.md)).

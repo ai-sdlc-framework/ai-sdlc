@@ -99,6 +99,14 @@ export interface ProbeCounts {
   skipped: number;
 }
 
+/** The phase process that stopped a run: it exited non-zero, was killed or printed no JSON. */
+export interface StagedPhaseFailure {
+  phase: string;
+  exitCode: number;
+  signal?: string;
+  stderrTail: string;
+}
+
 /**
  * The record of what the staged review did for one change. When the staged review could
  * not run (`status: 'fallback'`), `fallbackSet` names the set that handles the change
@@ -112,6 +120,7 @@ export interface StagedDispatchRecord {
   /** The set that handles the change when the staged review does not. */
   fallbackSet?: 'three';
   reason?: string;
+  failure?: StagedPhaseFailure;
   rejections: Rejection[];
   /** Where the plan that ran came from. */
   planSource?: 'planner' | 'fallback';

@@ -32,6 +32,7 @@ import {
   synthesizerPromptForRun,
   countProbes,
 } from './pipeline.js';
+import { parseDiff } from '../review-risk-map/diff.js';
 import { computeSeal, StagedIntegrityError } from './seal.js';
 import { RUN_FILES, readDispatchRecord, readRunJson, stagedRunDir } from './run-store.js';
 import type { LeafManifestEntry } from './leaves.js';
@@ -833,5 +834,39 @@ describe('synthesizer prompt and finalize', () => {
       fallbackSet: 'three',
       reason: 'invalid-verdict',
     });
+  });
+});
+
+describe('a renamed file with spaces in its name (AISDLC-1787)', () => {
+  const from = 'backlog/tasks/task one - a title.md';
+  const to = 'backlog/completed/task one - a title.md';
+
+  it('gives the path without the tab git appends, and the staged review plans it', async () => {
+    const fx = makeFixture();
+    const git = (...a: string[]) =>
+      execFileSync('git', a, { cwd: fx.repo, encoding: 'utf8', stdio: 'pipe' });
+    mkdirSync(join(fx.repo, 'backlog', 'tasks'), { recursive: true });
+    mkdirSync(join(fx.repo, 'backlog', 'completed'), { recursive: true });
+    const body = Array.from({ length: 20 }, (_, i) => `line ${i}`).join('\n');
+    writeFileSync(join(fx.repo, from), `status: In Progress\n${body}\n`);
+    git('add', '--', from);
+    git('commit', '-q', '-m', 'add task');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('mv', from, to);
+    writeFileSync(join(fx.repo, to), `status: Done\n${body}\n`);
+    git('add', '--', to);
+    git('commit', '-q', '-m', 'complete task');
+
+    const diff = git('diff', 'origin/main...HEAD');
+    expect(diff).toContain(`+++ b/${to}\t\n`);
+    expect(parseDiff(diff).map((f) => f.path)).toEqual([to]);
+
+    const prepared = await prepare(fx);
+    expect(prepared).toMatchObject({ ok: true });
+    const map = await readRunJson<ReviewRiskMap>(
+      stagedRunDir(fx.artifacts, TASK),
+      RUN_FILES.riskMap,
+    );
+    expect(map.hunks.map((h) => h.file)).toEqual([to]);
   });
 });

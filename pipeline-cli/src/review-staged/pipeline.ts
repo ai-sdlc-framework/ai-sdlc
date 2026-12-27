@@ -286,7 +286,13 @@ export async function prepareStagedReview(
   await updateDispatchRecord(
     runDir,
     base,
-    { status: 'prepared', rejections: [], reason: undefined, fallbackSet: undefined },
+    {
+      status: 'prepared',
+      rejections: [],
+      reason: undefined,
+      fallbackSet: undefined,
+      failure: undefined,
+    },
     opts.now,
   );
   return {

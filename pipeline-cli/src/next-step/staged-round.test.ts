@@ -15,7 +15,8 @@ import { makeHarness, makeState, type Harness } from '../__test-helpers/next-ste
 import type { ReviewerVerdict } from '../types.js';
 import { finalizeReview } from './review-finalize.js';
 import { prepareReview } from './review-prepare.js';
-import { advanceStagedRound } from './staged-round.js';
+import { readDispatchRecord, stagedRunDir } from '../review-staged/run-store.js';
+import { advanceStagedRound, EXECUTE_TIMEOUT_MS, PHASE_TIMEOUT_MS } from './staged-round.js';
 import type { NextStepState, ReviewRoundState, SpawnedReviewer } from './types.js';
 import { makeRecord, scriptRecord } from '../__test-helpers/verdict-record-script.js';
 
@@ -365,6 +366,60 @@ describe('advanceStagedRound, plan stage', () => {
       artifacts,
     );
     expect(res).toEqual({ kind: 'fallback', reason: 'adapter-cannot-enforce-scope' });
+  });
+});
+
+describe('a phase that exits non-zero (AISDLC-1787)', () => {
+  const planner = () => [
+    { agent: 'review-planner', agentId: 'p1', approved: false, outputFile: outputFile('p.txt') },
+  ];
+  const record = () => readDispatchRecord(stagedRunDir(artifacts, state.taskId));
+
+  it('gives the phase, the exit code and the end of stderr, in the reason and the record', async () => {
+    state.review = stagedReview();
+    h.runner.on(
+      (c, a) => a[1] === 'plan',
+      ok(JSON.stringify({ status: 'planned', source: 'planner', probes: 1, seal: 's1' })),
+    );
+    h.runner.on((c, a) => a[1] === 'execute', fail(`${'x'.repeat(2000)} the last words`, 137));
+    const res = await advanceStagedRound(h.ctx, state, planner(), artifacts);
+    if (res.kind !== 'fallback') throw new Error(res.kind);
+    expect(res.reason).toMatch(/^execute-failed \(exit 137\): x+ the last words$/);
+    expect(await record()).toMatchObject({
+      status: 'fallback',
+      fallbackSet: 'three',
+      reason: 'execute-failed',
+      failure: { phase: 'execute', exitCode: 137 },
+    });
+    const tail = (await record())!.failure!.stderrTail;
+    expect(tail).toHaveLength(1000);
+    expect(tail.endsWith('the last words')).toBe(true);
+  });
+
+  it('gives execute more time than the runner default', async () => {
+    state.review = stagedReview();
+    h.runner.on(
+      (c, a) => a[1] === 'plan',
+      ok(JSON.stringify({ status: 'planned', source: 'planner', probes: 1, seal: 's1' })),
+    );
+    h.runner.on((c, a) => a[1] === 'execute', fail('', 1));
+    await advanceStagedRound(h.ctx, state, planner(), artifacts);
+    const timeoutOf = (phase: string) =>
+      h.runner.calls.find((c) => c.args[1] === phase)?.opts?.timeout;
+    expect(timeoutOf('plan')).toBe(PHASE_TIMEOUT_MS);
+    expect(timeoutOf('execute')).toBe(EXECUTE_TIMEOUT_MS);
+  });
+
+  it('records a failed prepare', async () => {
+    vi.stubEnv('AI_SDLC_REVIEWER_SET', 'staged');
+    scriptReviewPlumbing();
+    h.runner.on(/cli-staged-review\.mjs/, fail('boom', 2));
+    await prepareReview(h.ctx, state, 1);
+    expect(await record()).toMatchObject({
+      status: 'fallback',
+      reason: 'prepare-failed',
+      failure: { phase: 'prepare', exitCode: 2, stderrTail: 'boom' },
+    });
   });
 });
 
