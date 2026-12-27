@@ -494,6 +494,15 @@ describe('verify with coverage (AISDLC-1185)', () => {
 });
 
 describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
+  let savedFull: string | undefined;
+  beforeEach(() => {
+    savedFull = process.env['AI_SDLC_VERIFY_FULL'];
+    delete process.env['AI_SDLC_VERIFY_FULL'];
+  });
+  afterEach(() => {
+    if (savedFull === undefined) delete process.env['AI_SDLC_VERIFY_FULL'];
+    else process.env['AI_SDLC_VERIFY_FULL'] = savedFull;
+  });
   const defaults = ['pnpm build', 'pnpm test', 'pnpm lint', 'pnpm format:check'];
   const mk = (record: unknown, changed: string[] = ['pipeline-cli/src/a.ts'], broken?: RegExp) => {
     const dir = mkdtempSync(join(tmpdir(), 'verify-narrow-'));
@@ -593,8 +602,12 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
 
   const fullCases: Array<[string, () => ReturnType<typeof mk>]> = [
     ['a changed path outside a package', () => mk(good, ['vitest.shared.mjs'])],
-    ['a failed previous record', () => mk({ ...good, ok: false })],
-    ['a dirty previous record', () => mk({ ...good, clean: false })],
+    ['a record that is not an object', () => mk('null')],
+    ['a package package.json', () => mk(good, ['pipeline-cli/package.json'])],
+    ['an unowned non-gate file', () => mk(good, ['Makefile'])],
+    ['the gate runner', () => mk(good, ['scripts/run-gate-tests.mjs'])],
+    ['another file under .ai-sdlc/', () => mk(good, ['.ai-sdlc/review-config.yaml'])],
+    ['the ledger of another task', () => mk(good, ['.ai-sdlc/reviews/other.jsonl'])],
     ['a non-ancestor head', () => mk(good, undefined, /merge-base/)],
     ['an unreadable record', () => mk('{not json')],
     ['a missing record', () => mk(undefined)],
@@ -606,6 +619,73 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
     const r = await run(m);
     expect(r.scope).toBe('full');
     expect(shellCmds(m.fr)).toContain("pnpm -r --no-bail --filter '!./pipeline-cli' test");
+    rmSync(m.dir, { recursive: true, force: true });
+  });
+
+  // The record is `record.json`, so the task's own ledger is `record.jsonl`.
+  const ledger = '.ai-sdlc/reviews/record.jsonl';
+
+  it.each([
+    ['a file under docs/', ['docs/a.md']],
+    ['a root script', ['scripts/check-x.test.mjs']],
+    ['docs plus the own ledger', ['docs/a.md', ledger]],
+  ])('shares the machine and runs the gates when only %s changed', async (_n, changed) => {
+    const m = mk(good, changed);
+    let exclusive: boolean | undefined;
+    const fake = m.fr.toRunner();
+    const r = await runVerifyCommands({
+      commands: defaults,
+      cwd: m.dir,
+      runner: async (c, a, o) => {
+        if (c === 'sh') exclusive ||= existsSync(join(m.dir, 'verify-slots', 'exclusive'));
+        return fake(c, a, o);
+      },
+      narrowFrom: m.recordFile,
+      slotsRoot: m.dir,
+    });
+    expect(r.scope).toBe('affected');
+    expect(exclusive).toBe(false);
+    expect(shellCmds(m.fr).join('\n')).toContain('pnpm test:gates');
+    rmSync(m.dir, { recursive: true, force: true });
+  });
+
+  it('matches the ledger against the lower-cased task id of the record', async () => {
+    const m = mk(undefined, ['.ai-sdlc/reviews/aisdlc-1.jsonl']);
+    const recordFile = join(m.dir, 'AISDLC-1.json');
+    writeFileSync(recordFile, JSON.stringify(good));
+    const r = await run({ ...m, recordFile });
+    expect(r.scope).toBe('affected');
+    expect(r.scopePackages).toEqual([]);
+    rmSync(m.dir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ['failed', { ...good, ok: false }],
+    ['dirty', { ...good, clean: false }],
+    ['head-less', { ok: true, clean: true }],
+  ])('uses the first-round scope after a %s record', async (_n, record) => {
+    const m = mk(record, ['pipeline-cli/src/a.ts', ledger]);
+    writeFileSync(join(m.dir, 'pipeline-cli/src/a.ts'), '');
+    m.fr.on(/merge-base origin\/main HEAD/, ok('mb1\n'));
+    const r = await run(m);
+    expect(r.scope).toBe('affected');
+    const cmds = shellCmds(m.fr);
+    expect(cmds.join('\n')).toContain(gateCommand('mb1'));
+    expect(cmds.join('\n')).toContain('vitest related --run');
+    expect(m.fr.calls.find((c) => c.command === 'pnpm')?.args).toContain('...[mb1]');
+    rmSync(m.dir, { recursive: true, force: true });
+  });
+
+  it('runs everything when the first-round scope of an unclean record is full', async () => {
+    const m = mk({ ...good, ok: false }, ['Makefile']);
+    expect((await run(m)).scope).toBe('full');
+    rmSync(m.dir, { recursive: true, force: true });
+  });
+
+  it('runs everything in a later round when AI_SDLC_VERIFY_FULL=1', async () => {
+    process.env['AI_SDLC_VERIFY_FULL'] = '1';
+    const m = mk(good);
+    expect((await run(m)).scope).toBe('full');
     rmSync(m.dir, { recursive: true, force: true });
   });
 

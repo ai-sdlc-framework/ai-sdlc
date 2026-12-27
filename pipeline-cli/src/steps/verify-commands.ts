@@ -9,7 +9,7 @@
  */
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { now } from '../clock.js';
 import { defaultRunner, type Runner } from '../runtime/exec.js';
 import { strippedSessionEnv } from '../hierarchy/session-env.js';
@@ -247,6 +247,43 @@ function owningPackageDir(cwd: string, file: string): string {
   return dir;
 }
 
+/** Git that never throws: a spawn failure reads as a non-zero exit. */
+function quietGit(runner: Runner, cwd: string) {
+  return (args: string[]) =>
+    runner('git', args, { cwd, allowFailure: true, env: strippedSessionEnv() }).catch(() => ({
+      code: 1,
+      stdout: '',
+      stderr: '',
+    }));
+}
+
+/**
+ * Tracked changes since `ref` plus untracked files, without the task's own review ledger: the
+ * review step writes it into the worktree between rounds (AISDLC-1817). `undefined` on a git
+ * failure.
+ */
+async function changedFiles(
+  runner: Runner,
+  cwd: string,
+  ref: string,
+  ledger?: string,
+): Promise<string[] | undefined> {
+  const git = quietGit(runner, cwd);
+  const diff = await git(['diff', '--name-only', ref]);
+  const untracked = await git(['ls-files', '--others', '--exclude-standard']);
+  if (diff.code !== 0 || untracked.code !== 0) return undefined;
+  return `${diff.stdout}\n${untracked.stdout}`
+    .split('\n')
+    .map((f) => f.trim())
+    .filter((f) => f !== '' && f !== ledger);
+}
+
+/** A forced-full path, or an unowned path that is neither gate-guarded nor documentation. */
+function forcesFull(cwd: string, file: string): boolean {
+  if (FORCE_FULL.test(file)) return true;
+  return owningPackageDir(cwd, file) === '.' && !GATE_OR_DOC.test(file);
+}
+
 /**
  * Scope of a first verify round (DEC-0423, extends DEC-0372): changed packages plus dependents,
  * related test files per touched package, gates selected from the diff. `undefined` means run
@@ -257,29 +294,14 @@ export async function firstRoundScope(
   runner: Runner,
   cwd: string,
   touched: readonly string[],
+  ledger?: string,
 ): Promise<FirstRoundScope | undefined> {
   if (process.env['AI_SDLC_VERIFY_FULL'] === '1') return undefined;
-  const git = (args: string[]) =>
-    runner('git', args, { cwd, allowFailure: true, env: strippedSessionEnv() }).catch(() => ({
-      code: 1,
-      stdout: '',
-      stderr: '',
-    }));
-  const mb = await git(['merge-base', 'origin/main', 'HEAD']);
+  const mb = await quietGit(runner, cwd)(['merge-base', 'origin/main', 'HEAD']);
   const base = mb.stdout.trim();
   if (mb.code !== 0 || !base) return undefined;
-  const diff = await git(['diff', '--name-only', base]);
-  const untracked = await git(['ls-files', '--others', '--exclude-standard']);
-  if (diff.code !== 0 || untracked.code !== 0) return undefined;
-  const files = `${diff.stdout}\n${untracked.stdout}`
-    .split('\n')
-    .map((f) => f.trim())
-    .filter(Boolean);
-  if (files.length === 0) return undefined;
-  for (const file of files) {
-    if (FORCE_FULL.test(file)) return undefined;
-    if (owningPackageDir(cwd, file) === '.' && !GATE_OR_DOC.test(file)) return undefined;
-  }
+  const files = await changedFiles(runner, cwd, base, ledger);
+  if (!files || files.length === 0 || files.some((f) => forcesFull(cwd, f))) return undefined;
   const packages = await pnpmAffected(runner, cwd, base);
   if (!packages) return undefined;
   const related: Record<string, string[]> = {};
@@ -355,44 +377,40 @@ export function expandVerifyCommands(
 }
 
 /**
- * Packages to run vitest for on a later round (AISDLC-1188, DEC-0372): those changed since the
- * previous clean pass plus their dependents. `undefined` means run everything; narrowing fails
- * closed on every doubt.
+ * Scope of a later round (AISDLC-1188, DEC-0372). After a clean pass, `packages` holds those
+ * changed since it plus their dependents; a readable record that is not a clean pass gives the
+ * scope of a first round (AISDLC-1817). `undefined` means run everything; it fails closed on an
+ * unreadable record, on git or pnpm failure and on every path a first round would run in full.
  */
-export async function affectedPackages(
+async function laterRoundScope(
   runner: Runner,
   cwd: string,
   recordFile: string,
-): Promise<string[] | undefined> {
-  let prevSha: string;
+  touched: readonly string[],
+): Promise<{ packages: string[]; first?: FirstRoundScope } | undefined> {
+  if (process.env['AI_SDLC_VERIFY_FULL'] === '1') return undefined;
+  let rec: Partial<VerifyRunResult>;
   try {
-    const rec = JSON.parse(readFileSync(recordFile, 'utf8')) as VerifyRunResult;
-    if (rec.ok !== true || rec.clean !== true || !rec.headSha) return undefined;
-    prevSha = rec.headSha;
+    const parsed: unknown = JSON.parse(readFileSync(recordFile, 'utf8'));
+    if (!parsed || typeof parsed !== 'object') return undefined;
+    rec = parsed;
   } catch {
     return undefined;
   }
-  const git = (args: string[]) =>
-    runner('git', args, { cwd, allowFailure: true, env: strippedSessionEnv() }).catch(() => ({
-      code: 1,
-      stdout: '',
-      stderr: '',
-    }));
-  if ((await git(['merge-base', '--is-ancestor', prevSha, 'HEAD'])).code !== 0) return undefined;
-  const diff = await git(['diff', '--name-only', prevSha]);
-  const untracked = await git(['ls-files', '--others', '--exclude-standard']);
-  if (diff.code !== 0 || untracked.code !== 0) return undefined;
-  const files = `${diff.stdout}\n${untracked.stdout}`
-    .split('\n')
-    .map((f) => f.trim())
-    .filter(Boolean);
-  for (const file of files) {
-    let dir = dirname(file);
-    while (dir !== '.' && !existsSync(join(cwd, dir, 'package.json'))) dir = dirname(dir);
-    if (dir === '.') return undefined;
+  // The record is `verify-runs/<task-id>.json`; ledger names are the lower-cased task id.
+  const ledger = `.ai-sdlc/reviews/${basename(recordFile, '.json').toLowerCase()}.jsonl`;
+  if (rec.ok !== true || rec.clean !== true || !rec.headSha) {
+    const first = await firstRoundScope(runner, cwd, touched, ledger);
+    return first ? { packages: first.packages, first } : undefined;
   }
-  if (files.length === 0) return [];
-  return pnpmAffected(runner, cwd, prevSha);
+  const git = quietGit(runner, cwd);
+  if ((await git(['merge-base', '--is-ancestor', rec.headSha, 'HEAD'])).code !== 0)
+    return undefined;
+  const files = await changedFiles(runner, cwd, rec.headSha, ledger);
+  if (!files || files.some((f) => forcesFull(cwd, f))) return undefined;
+  if (files.length === 0) return { packages: [] };
+  const packages = await pnpmAffected(runner, cwd, rec.headSha);
+  return packages ? { packages } : undefined;
 }
 
 async function gitOut(runner: Runner, cwd: string, args: string[]): Promise<string> {
@@ -452,7 +470,9 @@ export async function runVerifyCommands(opts: RunVerifyOptions): Promise<VerifyR
       const touched = await coveragePackages(runner, opts.cwd);
       let first: FirstRoundScope | undefined;
       if (opts.narrowFrom && hasFrameworkScripts) {
-        affected = await affectedPackages(runner, opts.cwd, opts.narrowFrom);
+        const later = await laterRoundScope(runner, opts.cwd, opts.narrowFrom, touched);
+        affected = later?.packages;
+        first = later?.first;
       } else if (hasFrameworkScripts) {
         first = await firstRoundScope(runner, opts.cwd, touched);
         affected = first?.packages;
