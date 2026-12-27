@@ -38,6 +38,12 @@ its own. Add this line to the new `CLAUDE.md`
 @AGENTS.md
 ```
 
+This line serves the Claude agents only. A [Codex reviewer](#codex-reviewers)
+receives the line itself, not the text of `AGENTS.md`. If you have no
+instructions that are only for Claude, make `CLAUDE.md` a symlink to `AGENTS.md`
+instead (the same documentation section describes it). Both then receive the
+text.
+
 ## Reviewer guidance and file rules
 
 **Reviewer guidance** goes in `.ai-sdlc/review-policy.md`. AI-SDLC adds its text
@@ -120,18 +126,24 @@ both of these are true:
    `.ai-sdlc/model-routing.yaml` decides, and without that key the harness is
    `codex`.
 
-A Codex reviewer sees less than the Claude agents today:
+A Codex reviewer does not load your files the way a Claude agent does. AI-SDLC
+writes them into the prompt it sends to Codex
+([what a Codex reviewer receives](../operations/cross-harness-review.md#what-a-codex-reviewer-receives-aisdlc-1786)):
 
-- The prompt it sends to Codex holds fixed review guidelines and the diff. It
-  does **not** hold your `CLAUDE.md` or your `.ai-sdlc/review-policy.md`.
-- The Codex CLI reads
-  [`AGENTS.md` files on its own](https://learn.chatgpt.com/docs/agent-configuration/agents-md),
-  from the project root down to the directory it runs in. The reviewers run it
-  from your main checkout, so conventions in the root `AGENTS.md` of that
-  checkout reach Codex.
+- The `CLAUDE.md` at the root of the repository, or the root `AGENTS.md` when
+  there is no `CLAUDE.md`.
+- `.ai-sdlc/review-policy.md`, when it exists.
 
-So if a Codex reviewer must know a convention, write it in `AGENTS.md` and import
-that file from `CLAUDE.md` with `@AGENTS.md`. Claude agents and Codex then read
-the same text. To run code and test review on Claude agents in every case, set
+Both are read from the base branch of the review, so a change to them applies
+once it is merged. AI-SDLC turns off Codex's own loading of `AGENTS.md` for
+these reviews.
+
+Nothing else is sent. **Imports are not expanded:** an `@path` line arrives as
+that line, not as the file it names. Nested `CLAUDE.md` files and
+`.claude/rules/` are not sent either. So write a rule that a Codex reviewer must
+enforce as text in the root `CLAUDE.md` or in `.ai-sdlc/review-policy.md`. If a
+file cannot be read, the review summary says `Conventions not read: ...`.
+
+To run code and test review on Claude agents in every case, set
 `AI_SDLC_REVIEWER_HARNESS=claude`, or `harness: claude` in
 `.ai-sdlc/model-routing.yaml`. The security reviewer is always a Claude agent.
