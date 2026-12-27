@@ -1731,7 +1731,7 @@ export function patchDoneVerdict(
   patch: Partial<
     Pick<
       DispatchVerdict,
-      'reviewerStartedAt' | 'reviewerCompletedAt' | 'signedAt' | 'prOpenedAt' | 'landed'
+      'reviewerStartedAt' | 'reviewerCompletedAt' | 'signedAt' | 'prOpenedAt' | 'landed' | 'fixesPr'
     >
   >,
 ): boolean {

@@ -415,6 +415,7 @@ export async function runDispatchCli(
         gatherDocsBump,
       } = await import('../hierarchy/reconcile.js');
       const { autoEnqueueFiled, readTaskOnMain } = await import('../hierarchy/filing-enqueue.js');
+      const { backfillFixesPr } = await import('../hierarchy/backfill-fixes-pr.js');
       const { readBlockedPaths } = await import('../hierarchy/auto-brief.js');
       const { createPlannerNotifier } = await import('../hierarchy/planner-notify.js');
       const { createForkLander, landForkPrs } = await import('../hierarchy/land-forks.js');
@@ -495,6 +496,10 @@ export async function runDispatchCli(
       // AISDLC-1156: a routing unchanged past the threshold re-escalates as a stall and notifies the operator.
       const runReconcile = (facts: ReconcilePr[]) => {
         fetchedMain = undefined;
+        // AISDLC-1761: verdicts from older versions lack `fixesPr`, which holds their followers.
+        for (const id of backfillFixesPr(boardDir, systemRun(), cwd)) {
+          process.stderr.write(`[reconcile] ${id}: fixesPr added to the done verdict\n`);
+        }
         const report = reconcile(facts, {
           boardDir,
           execute,
