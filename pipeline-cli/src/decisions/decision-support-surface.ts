@@ -97,7 +97,9 @@ export interface DecisionSupportView {
   };
   /**
    * The recorded counter-argument of the recommendation (AISDLC-1767), else the Stage C
-   * `counterArguments`. Empty when absent.
+   * `counterArguments`. Empty when absent. When Stage C recommends another option than
+   * `spec.recommendedOptionId` (AISDLC-1795): the Stage C ones, then the recorded one
+   * labelled with the option it is against.
    */
   counterArguments: string[];
   /** Each option's declared + Stage C-implied sub-decisions, normalized into a forest. */
@@ -149,8 +151,6 @@ export function buildDecisionSupportView(decision: Decision): DecisionSupportVie
     stageC?: StageCOutput;
   };
 
-  const recorded = recordedCounterArgument(decision);
-
   const view: DecisionSupportView = {
     decisionId: decision.metadata.id,
     problemSummary: decision.spec.summary,
@@ -162,7 +162,7 @@ export function buildDecisionSupportView(decision: Decision): DecisionSupportVie
       dependents: opt.dependents ?? [],
       declaredSubDecisions: opt.subDecisions ?? [],
     })),
-    counterArguments: recorded ? [recorded] : (evaluation.stageC?.counterArguments ?? []),
+    counterArguments: selectCounterArguments(decision, evaluation.stageC),
     subDecisionGraph: buildSubDecisionGraph(decision, evaluation.stageC),
   };
 
@@ -225,6 +225,23 @@ export function buildDecisionSupportView(decision: Decision): DecisionSupportVie
   }
 
   return view;
+}
+
+/**
+ * AISDLC-1795 — the recorded counter-argument is against `spec.recommendedOptionId`, the
+ * recommendation shown is Stage C's. It is printed bare only when the two do not differ.
+ */
+function selectCounterArguments(decision: Decision, stageC: StageCOutput | undefined): string[] {
+  const recorded = recordedCounterArgument(decision);
+  const fromStageC = stageC?.counterArguments ?? [];
+  if (!recorded) return fromStageC;
+
+  const recordedFor = decision.spec.recommendedOptionId;
+  const shownFor = stageC?.recommendation?.optionId;
+  if (recordedFor === undefined || shownFor === undefined || recordedFor === shownFor) {
+    return [recorded];
+  }
+  return [...fromStageC, `(against ${recordedFor}) ${recorded}`];
 }
 
 /**

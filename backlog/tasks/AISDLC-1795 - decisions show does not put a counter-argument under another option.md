@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1795
 title: 'fix(pipeline-cli): decisions show does not put a counter-argument under another option'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26'
 labels:
