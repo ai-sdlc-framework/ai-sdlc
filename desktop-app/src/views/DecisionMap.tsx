@@ -1,10 +1,11 @@
 /**
  * The decision map (AISDLC-1746): one box for each decision of the `decisions.graph` read and one
  * line for each link. The lines are drawn; the boxes are buttons, so each can be reached and
- * chosen with the keyboard and carries everything the drawing shows in its name.
+ * chosen with the keyboard and carries everything the drawing shows in its name. With no link to
+ * draw there is no drawing, only a sentence that says so (AISDLC-1803).
  */
 import { useEffect, useId, useMemo, useRef } from 'react';
-import { EmptyState, ErrorState, LoadingState } from '../design/index.js';
+import { ErrorState, LoadingState } from '../design/index.js';
 import { INFERRED } from './DecisionStructure.js';
 import { layoutMap, linkPath, type DecisionGraph, type GraphNode } from './decision-map-layout.js';
 import type { Loaded } from './use-view.js';
@@ -19,11 +20,25 @@ interface MapProps {
   marks: (id: string) => string[];
 }
 
+function Missing({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p className={styles.note}>Links left out because their decision does not exist: {count}</p>
+  );
+}
+
+/** `graph` is what is to be drawn, as {@link shownGraph} gives it. */
 export function DecisionMap({ graph, ...props }: MapProps & { graph: Loaded<DecisionGraph> }) {
   if (graph.kind === 'loading') return <LoadingState>Loading the map.</LoadingState>;
   if (graph.kind === 'failed')
     return <ErrorState role="status">Could not load the map: {graph.message}</ErrorState>;
-  if (graph.value.nodes.length === 0) return <EmptyState>No open decisions to map.</EmptyState>;
+  if (graph.value.links.length === 0)
+    return (
+      <>
+        <p className={styles.note}>{NO_LINKS_YET}</p>
+        <Missing count={graph.value.missingLinks} />
+      </>
+    );
   return <Drawing graph={graph.value} {...props} />;
 }
 
@@ -130,12 +145,7 @@ function Drawing({ graph, selected, onOpen, marks }: MapProps & { graph: Decisio
           only you can answer
         </span>
       </p>
-      {graph.links.length === 0 && <p className={styles.note}>{NO_LINKS_YET}</p>}
-      {graph.missingLinks > 0 && (
-        <p className={styles.note}>
-          Links left out because their decision does not exist: {graph.missingLinks}
-        </p>
-      )}
+      <Missing count={graph.missingLinks} />
       <div ref={scroll} className={styles.scroll} data-pane="map">
         <svg width={map.width} height={map.height}>
           <defs>

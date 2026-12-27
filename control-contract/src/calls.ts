@@ -423,6 +423,41 @@ const loadoutRow = z.object({
 
 // ── The calls ────────────────────────────────────────────────────────────────
 
+const graphNode = z.object({
+  id: z.string(),
+  summary: z.string().max(MAX_STRUCTURE_TEXT),
+  open: z.boolean(),
+  needsPerson: z.boolean(),
+  hasBlock: z.boolean(),
+  settles: count,
+  affects: count,
+  options: z
+    .array(
+      z.object({
+        id: z.string().max(MAX_STRUCTURE_TEXT),
+        effects: z
+          .array(
+            z.object({
+              kind: z.enum(['moot', 'changes', 'opens']),
+              target: z.string().optional(),
+              basis,
+            }),
+          )
+          .max(MAX_STRUCTURE_ITEMS),
+      }),
+    )
+    .max(MAX_STRUCTURE_ITEMS),
+  /** Opened by an automatic alarm; the map leaves it out (contract 1.18.0). */
+  alarm: z.boolean().optional(),
+});
+
+const graphLink = z.object({
+  from: z.string(),
+  to: z.string(),
+  type: z.enum(['settles', 'shapes', 'relates', 'rests-on']),
+  basis,
+});
+
 export const calls = {
   meta: {
     request: z.object({}),
@@ -666,44 +701,16 @@ export const calls = {
   'decisions.graph': {
     request: z.object({}),
     response: z.object({
-      nodes: z.array(
-        z.object({
-          id: z.string(),
-          summary: z.string().max(MAX_STRUCTURE_TEXT),
-          open: z.boolean(),
-          needsPerson: z.boolean(),
-          hasBlock: z.boolean(),
-          settles: count,
-          affects: count,
-          options: z
-            .array(
-              z.object({
-                id: z.string().max(MAX_STRUCTURE_TEXT),
-                effects: z
-                  .array(
-                    z.object({
-                      kind: z.enum(['moot', 'changes', 'opens']),
-                      target: z.string().optional(),
-                      basis,
-                    }),
-                  )
-                  .max(MAX_STRUCTURE_ITEMS),
-              }),
-            )
-            .max(MAX_STRUCTURE_ITEMS),
-        }),
-      ),
-      links: z.array(
-        z.object({
-          from: z.string(),
-          to: z.string(),
-          type: z.enum(['settles', 'shapes', 'relates', 'rests-on']),
-          basis,
-        }),
-      ),
+      nodes: z.array(graphNode),
+      links: z.array(graphLink),
       order: z.array(z.string()),
       withoutBlock: count,
       missingLinks: count,
+      /**
+       * What a map of everything adds to `nodes` and `links`: the settled decisions that have a
+       * link (contract 1.18.0, AISDLC-1803).
+       */
+      settled: z.object({ nodes: z.array(graphNode), links: z.array(graphLink) }).optional(),
     }),
   },
 

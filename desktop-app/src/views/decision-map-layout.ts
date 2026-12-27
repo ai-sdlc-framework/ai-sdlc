@@ -1,6 +1,7 @@
 /**
- * Where the decision map puts its boxes and lines (AISDLC-1746). Closed decisions stand in the
- * first column; open ones in columns by how many `settles` and `shapes` links lead to them in a row.
+ * Which boxes and lines the decision map draws and where (AISDLC-1746). Closed decisions stand
+ * first, in columns by how many links between them lead to them in a row; open ones follow, in
+ * columns by the `settles` and `shapes` links that do.
  */
 import type { CallResponse } from '@ai-sdlc/control-contract';
 
@@ -13,6 +14,26 @@ export interface MapBox {
   y: number;
   w: number;
   h: number;
+}
+
+/**
+ * What the map draws: the open decisions and what they rest on, with the other linked settled ones
+ * when `everything` is asked for. A decision an automatic alarm opened is never drawn. A service
+ * older than contract 1.18.0 sends neither `settled` nor `alarm`.
+ */
+export function shownGraph(graph: DecisionGraph, everything: boolean): DecisionGraph {
+  const extra = everything ? graph.settled : undefined;
+  const nodes = [...graph.nodes, ...(extra?.nodes ?? [])].filter((n) => !n.alarm);
+  const drawn = new Set(nodes.map((n) => n.id));
+  // A link sent again replaces the first: it is the quoted statement of it.
+  const links = new Map(
+    [...graph.links, ...(extra?.links ?? [])].map((l) => [`${l.from} ${l.to} ${l.type}`, l]),
+  );
+  return {
+    ...graph,
+    nodes,
+    links: [...links.values()].filter((l) => drawn.has(l.from) && drawn.has(l.to)),
+  };
 }
 
 /** Sizes in the units of the drawing. */
@@ -35,12 +56,10 @@ export function whyLine(n: GraphNode): string {
   return line[0]!.toUpperCase() + line.slice(1);
 }
 
-/** For each open decision, the longest chain of links leading to it; a loop is cut where met. */
-function depths(open: string[], links: GraphLink[]): Map<string, number> {
-  const before = new Map<string, string[]>(open.map((id) => [id, []]));
-  for (const l of links)
-    if ((l.type === 'settles' || l.type === 'shapes') && before.has(l.from))
-      before.get(l.to)?.push(l.from);
+/** For each of `ids`, the longest chain of links among them leading to it; a loop is cut where met. */
+function depths(ids: string[], links: GraphLink[]): Map<string, number> {
+  const before = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const l of links) if (before.has(l.from)) before.get(l.to)?.push(l.from);
   const done = new Map<string, number>();
   const path = new Set<string>();
   const depthOf = (id: string): number => {
@@ -54,7 +73,7 @@ function depths(open: string[], links: GraphLink[]): Map<string, number> {
     done.set(id, depth);
     return depth;
   };
-  for (const id of open) depthOf(id);
+  for (const id of ids) depthOf(id);
   return done;
 }
 
@@ -81,15 +100,21 @@ export function layoutMap(graph: DecisionGraph): {
   const nodes = new Map(graph.nodes.map((n) => [n.id, n]));
   const open = graph.order.filter((id) => nodes.get(id)?.open);
   const closed = graph.nodes.filter((n) => !n.open).map((n) => n.id);
-  const depth = depths(open, graph.links);
+  const depth = depths(
+    open,
+    graph.links.filter((l) => l.type === 'settles' || l.type === 'shapes'),
+  );
   const columns: string[][] = [];
   for (const id of open) (columns[depth.get(id)!] ??= []).push(id);
+  const closedDepth = depths(closed, graph.links);
+  const past: string[][] = [];
+  for (const id of closed) (past[closedDepth.get(id)!] ??= []).push(id);
+  // A loop can leave a depth unused.
+  const pastColumns = past.filter(Boolean);
 
   const boxes = new Map<string, MapBox>();
   const rowOf = new Map<string, number>();
-  let x = PAD;
-  const first = closed.length > 0 ? CLOSED.w + GAP.x : 0;
-  x += first;
+  let x = PAD + pastColumns.length * (CLOSED.w + GAP.x);
   for (const ids of columns) {
     const placed = rows(ids, (id) => {
       const from = graph.links.filter((l) => l.to === id).flatMap((l) => rowOf.get(l.from) ?? []);
@@ -103,16 +128,22 @@ export function layoutMap(graph: DecisionGraph): {
     x += OPEN.w + GAP.x;
   }
 
-  // A closed decision stands near the ones resting on it.
+  // A closed decision stands near those its links lead to, so the columns nearest the open ones
+  // are placed first.
   const near = (id: string) => {
     const to = graph.links.filter((l) => l.from === id).flatMap((l) => boxes.get(l.to)?.y ?? []);
     return to.length ? to.reduce((a, b) => a + b, 0) / to.length : 0;
   };
-  [...closed]
-    .sort((a, b) => near(a) - near(b))
-    .forEach((id, i) =>
-      boxes.set(id, { x: PAD, y: PAD / 2 + i * (CLOSED.h + CLOSED_GAP), ...CLOSED }),
-    );
+  for (let column = pastColumns.length - 1; column >= 0; column--)
+    pastColumns[column]!.map((id) => ({ id, at: near(id) }))
+      .sort((a, b) => a.at - b.at)
+      .forEach(({ id }, i) =>
+        boxes.set(id, {
+          x: PAD + column * (CLOSED.w + GAP.x),
+          y: PAD / 2 + i * (CLOSED.h + CLOSED_GAP),
+          ...CLOSED,
+        }),
+      );
 
   const all = [...boxes.values()];
   return {
