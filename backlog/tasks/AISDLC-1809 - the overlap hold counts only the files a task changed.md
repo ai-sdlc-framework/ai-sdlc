@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1809
 title: 'fix(pipeline-cli): the overlap hold counts only the files a task itself changed'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
