@@ -33,6 +33,7 @@ import {
   makeDecisionWithdrawnEvent,
   withEventLogLock,
 } from '../decisions/event-log.js';
+import { finishedAt } from './ephemeral-tick.js';
 import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { nextDecisionIdDurable } from '../decisions/remote-persist.js';
 import { persistBoardDecisionLog } from './decision-sync.js';
@@ -333,7 +334,7 @@ export function escalateUnprovenRotation(
 
 /**
  * AISDLC-1770: withdraw every open `session-rotation:` decision nobody can act on any more: its
- * session has left the roster, or the task it runs has a success verdict. Returns the withdrawn ids.
+ * session has left the roster, or the task it runs has a success verdict no older than the session. Returns the withdrawn ids.
  * A missing roster, or one with a rejected entry, proves no session is gone, so nothing is written.
  * @throws when the roster cannot be parsed.
  */
@@ -347,16 +348,12 @@ export function withdrawGoneRotations(workDir: string, boardDir: string, now: Da
       (d) => d.metadata.scope.startsWith(prefix) && !isClosedLifecycle(d.status.lifecycle),
     );
     if (open.length === 0) return [];
-    const succeeded = new Set(
-      collectVerdicts(boardDir)
-        .filter((v) => v.outcome === 'success')
-        .map((v) => v.taskId),
-    );
+    const successes = collectVerdicts(boardDir).filter((v) => v.outcome === 'success');
     const ids: string[] = [];
     for (const d of open) {
       const name = d.metadata.scope.slice(prefix.length);
       const session = roster.sessions.find((s) => s.name === name);
-      if (session && !(session.taskId && succeeded.has(session.taskId))) continue;
+      if (session && finishedAt(session, successes) === undefined) continue;
       appendDecisionEvent(
         // Nobody answered it: the condition cleared.
         makeDecisionWithdrawnEvent({

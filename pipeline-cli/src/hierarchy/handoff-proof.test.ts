@@ -278,16 +278,22 @@ describe('withdrawGoneRotations (AISDLC-1770)', () => {
     expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
 
     mkdirSync(path.join(boardDir, 'done'), { recursive: true });
-    writeFileSync(
-      path.join(boardDir, 'done', 'AISDLC-7.verdict.json'),
-      JSON.stringify({
-        schemaVersion: 'v1',
-        taskId: 'AISDLC-7',
-        outcome: 'success',
-        workerId: name,
-        completedAt: T0.toISOString(),
-      }),
-    );
+    const verdict = (completedAt: Date) =>
+      writeFileSync(
+        path.join(boardDir, 'done', 'AISDLC-7.verdict.json'),
+        JSON.stringify({
+          schemaVersion: 'v1',
+          taskId: 'AISDLC-7',
+          outcome: 'success',
+          workerId: name,
+          completedAt: completedAt.toISOString(),
+        }),
+      );
+    // A verdict of an earlier attempt says nothing about this session.
+    verdict(new Date(T0.getTime() - 60_000));
+    expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([]);
+
+    verdict(T0);
     expect(withdrawGoneRotations(tmp, boardDir, T0)).toEqual([id]);
   });
 
