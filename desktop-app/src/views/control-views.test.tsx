@@ -82,7 +82,7 @@ describe('Sessions view', () => {
     expect(fake.requests.map((r) => r.call)).not.toContain('hierarchy.paneTail');
   });
 
-  it('reads again while open and visible, with no event, and stops when closed', async () => {
+  it('reads again while open and visible, with no event, and stops with the project', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     const fake = new FakeService();
     fake.projects = [{ ...base, statusRows: rows }];
@@ -105,8 +105,13 @@ describe('Sessions view', () => {
     expect(reads()).toBe(before + 1);
 
     await click(
-      [...el.querySelectorAll('nav li button')].find((b) => b.textContent?.startsWith('Settings')),
+      [...el.querySelectorAll('nav li button')].find((b) => b.textContent?.startsWith('Worktrees')),
     );
+    // The menu lists the running sessions, so the read goes on while the project is open.
+    before = reads();
+    await poll();
+    expect(reads()).toBe(before + 1);
+    await click(el.querySelector('[aria-label^="Waiting for you"]'));
     before = reads();
     await poll();
     expect(reads()).toBe(before);

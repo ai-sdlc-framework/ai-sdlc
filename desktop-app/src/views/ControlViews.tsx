@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { CallResponse, EventSource } from '@ai-sdlc/control-contract';
 import {
   Button,
@@ -22,6 +22,7 @@ import { HierarchyControls } from './HierarchyControls.js';
 import { LoadoutSection } from './LoadoutSection.js';
 import { TranscriptsSection } from './TranscriptsSection.js';
 import { callWrite } from './write.js';
+import { SessionsContext, readSessions, type SessionsRead } from './sessions.js';
 import { ATTACH_ATTRIBUTE, AttachedTerminal, useAttachedTerminal } from './attached-terminal.js';
 import type { CreateTerm } from './xterm-term.js';
 import styles from './ControlViews.module.css';
@@ -159,26 +160,39 @@ export function SessionsView({ createTerm, ...props }: ViewProps & { createTerm?
   );
 }
 
-function Sessions({ api, project }: ViewProps) {
-  const { attached, toggle, slot } = useAttachedTerminal()!;
-  const selected = attached?.project === project ? attached.session : null;
-  const state = useRead(
+/** The sessions of a project, read again on events and every {@link SESSIONS_POLL_MS}. */
+export function useSessionsRead(api: ViewApi, project: string, available = true): SessionsRead {
+  return useRead(
     api,
     project,
-    async () => {
-      const rows: CallResponse<'hierarchy.status'>['items'] = [];
-      let cursor: string | undefined;
-      for (let i = 0; i < 50; i++) {
-        const page = await api.call('hierarchy.status', { cursor, limit: 200 }, project);
-        rows.push(...page.items);
-        if (page.cursor === null) break;
-        cursor = page.cursor;
-      }
-      return rows;
-    },
+    () => (available ? readSessions(api, project) : Promise.resolve([])),
     ['board', 'orchestrator'],
     SESSIONS_POLL_MS,
   );
+}
+
+/** Takes the read of the frame; on its own (the gallery) the view reads for itself. */
+function Sessions(props: ViewProps) {
+  const shared = useContext(SessionsContext);
+  return shared ? <SharedSessions {...props} state={shared} /> : <OwnSessions {...props} />;
+}
+
+function OwnSessions(props: ViewProps) {
+  return <SessionsBody {...props} state={useSessionsRead(props.api, props.project)} />;
+}
+
+function SharedSessions(props: ViewProps & { state: SessionsRead }) {
+  // Opening the view reads again, so it does not show a read that is one interval old.
+  const { load, reload } = props.state;
+  useEffect(() => {
+    if (load.kind !== 'loading') reload();
+  }, []);
+  return <SessionsBody {...props} />;
+}
+
+function SessionsBody({ api, project, state }: ViewProps & { state: SessionsRead }) {
+  const { attached, toggle, slot } = useAttachedTerminal()!;
+  const selected = attached?.project === project ? attached.session : null;
   return (
     <div className={styles.sessions}>
       <HierarchyControls
