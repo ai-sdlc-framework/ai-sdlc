@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1851
 title: 'fix(pipeline-cli): a cancelled gate run with the higher id is not read as a failure'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
