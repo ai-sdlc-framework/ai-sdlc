@@ -49,6 +49,7 @@ import { isClosedLifecycle, listDecisions } from '../decisions/projection.js';
 import { isClassCScope } from '../decisions/escalation-precheck.js';
 import { decisionLedgerRel } from '../decisions/evidence-ledger.js';
 import { readResearchRecord } from '../decisions/research-request.js';
+import { KPI_SCOPE } from '../kpi/episode-view.js';
 import { unreadTierNotices } from '../decisions/tier-notices.js';
 import { readSessionRegistry } from './registry.js';
 import { parseReviewerSetModeYaml } from '../steps/reviewer-set.js';
@@ -584,7 +585,8 @@ export function readDecisionAtOperator(ctx: WatchdogContext): PendingItem[] {
 /**
  * Decision to research (AISDLC-1754): an open decision the planner answers (the planner tier, or no
  * tier and a task scope) with no research run and no evidence ledger. A class-(c) scope waits on a
- * person and is left out. The time is when it reached the tier.
+ * person and is left out, and so is a KPI episode (AISDLC-1820): its owner records a cause with
+ * `kpi-ack`. The time is when it reached the tier.
  */
 export function readDecisionToResearch(ctx: WatchdogContext): PendingItem[] {
   const root = ctx.repoRoot;
@@ -597,6 +599,7 @@ export function readDecisionToResearch(ctx: WatchdogContext): PendingItem[] {
         d.status.lifecycle === 'open' &&
         (tier === 'design' || (!tier && d.metadata.scope.startsWith('task:'))) &&
         !isClassCScope(d.metadata.scope) &&
+        !d.metadata.scope.startsWith(KPI_SCOPE) &&
         readResearchRecord(research, d.metadata.id)?.status !== 'running' &&
         !existsSync(path.join(root, decisionLedgerRel(d.metadata.id)))
       );
