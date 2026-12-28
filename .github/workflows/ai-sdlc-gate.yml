@@ -71,19 +71,16 @@ on:
   # merge queue in Settings → Branches → main. See
   # docs/operations/merge-without-queue.md.
 
-# One in-flight gate run per PR; cancel superseded runs. AISDLC-876: a
-# `ready_for_review` event is the draft-to-ready flip on an UNCHANGED head SHA,
-# so it must not cancel the run already in flight (it queues behind it instead);
-# only head-changing events (opened, synchronize, reopened) cancel.
-# AISDLC-1462: a push immediately followed by the ready flip (Step 11) fires
-# `synchronize` and `ready_for_review` for ONE head, and GitHub does not create
-# the runs in event order; when the `synchronize` run is created second it
-# cancels the `ready_for_review` run. The duplicate stays (both events are needed
-# for the fire-once contract); consumers read the newest run per check name
-# (merge-if-eligible `supersededCancelledRows`, reconciler `dropSupersededCancelled`).
+# One gate run per PR; the newest run cancels the older one (AISDLC-1844).
+# A push followed by the ready flip fires `synchronize` and `ready_for_review`
+# for ONE head, in either creation order (AISDLC-1462). Each run reads the live
+# draft state (AISDLC-1301), so the survivor does the full work and the head is
+# tested once. The cancelled run's rollup is red (see `pr-ready`); consumers
+# read the newest run per check name (merge-if-eligible
+# `supersededCancelledRows`, reconciler `dropSupersededCancelled`).
 concurrency:
   group: ai-sdlc-gate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event.action != 'ready_for_review' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -1747,6 +1744,14 @@ jobs:
             dor-readiness-gate,
             rfc-lifecycle,
             issue-link
+
+      # AISDLC-1844: a cancelled run never posts a green rollup, even when every
+      # job it did start had finished or was skipped by the cancellation.
+      - name: A cancelled run never passes
+        if: cancelled()
+        run: |
+          echo "This gate run was cancelled; the newer run on this head decides."
+          exit 1
 
       # AISDLC-927: surface the shared installation quota so an exhausted budget
       # is visible in the run summary. /rate_limit itself is not metered.

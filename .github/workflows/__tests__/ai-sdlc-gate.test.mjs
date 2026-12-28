@@ -1073,10 +1073,6 @@ describe('AISDLC-1172: verdict-check job feeds pr-ready and posts ai-sdlc/attest
     assert.ok(shaCheck > -1 && repoCheck > shaCheck && run.indexOf('git fetch') > repoCheck);
   });
 
-  it('declares concurrency.cancel-in-progress (cancels except on ready_for_review)', () => {
-    assert.match(String(wf.concurrency['cancel-in-progress']), /ready_for_review/);
-  });
-
   it('gate workflow keeps a single pull_request trigger', () => {
     const on = wf.on ?? wf[true];
     assert.deepEqual(Object.keys(on), ['pull_request']);
@@ -1201,5 +1197,58 @@ describe('test-go operator module (AISDLC-1540)', () => {
     const text = readFileSync(WORKFLOW_PATH, 'utf-8');
     assert.ok(!/^\s*pull_request_target:/m.test(text));
     assert.ok(!/git push/.test(JSON.stringify(steps())));
+  });
+});
+
+describe('AISDLC-1844: a finished pull request is tested once', () => {
+  let wf;
+  before(() => {
+    wf = loadYaml(WORKFLOW_PATH);
+  });
+
+  /**
+   * GitHub's concurrency rule for runs of one group, in creation order: with
+   * `cancel-in-progress` true a new run cancels the unfinished older one. A run
+   * reads the live draft state at its start and does the full work unless draft.
+   */
+  function fullRuns(runs) {
+    assert.equal(wf.concurrency['cancel-in-progress'], true);
+    assert.doesNotMatch(wf.concurrency.group, /event\.action|head\.sha|run_id/);
+    const done = [];
+    let active;
+    for (const run of runs) {
+      assert.ok((wf.on ?? wf[true]).pull_request.types.includes(run.action), run.action);
+      if (active) done.push({ ...active, cancelled: active.endsAt > run.createdAt });
+      active = { ...run, endsAt: run.createdAt + (run.liveDraft ? 1 : 13) };
+    }
+    done.push({ ...active, cancelled: false });
+    return done.filter((r) => !r.cancelled && !r.liveDraft).map((r) => r.action);
+  }
+
+  for (const order of [
+    ['synchronize', 'ready_for_review'],
+    ['ready_for_review', 'synchronize'],
+  ]) {
+    it(`push then ready, runs created ${order.join(' then ')}: one full run`, () => {
+      const runs = order.map((action, i) => ({ action, createdAt: i * 0.1 }));
+      assert.deepEqual(fullRuns(runs), [order[1]]);
+    });
+  }
+
+  it('a draft that stays a while and is then marked ready still gets a full run', () => {
+    const runs = [
+      { action: 'synchronize', createdAt: 0, liveDraft: true },
+      { action: 'ready_for_review', createdAt: 60 },
+    ];
+    assert.deepEqual(fullRuns(runs), ['ready_for_review']);
+    assert.match(wf.jobs['build-test'].if, /needs\.detect\.outputs\.draft != 'true'/);
+  });
+
+  it('a cancelled run fails the rollup even when the aggregator passed', () => {
+    const rollup = wf.jobs['pr-ready'];
+    const guard = rollup.steps.find((step) => step.if === 'cancelled()');
+    assert.match(rollup.if, /always\(\)/);
+    assert.match(guard.run, /exit 1/);
+    assert.equal(guard['continue-on-error'], undefined);
   });
 });
