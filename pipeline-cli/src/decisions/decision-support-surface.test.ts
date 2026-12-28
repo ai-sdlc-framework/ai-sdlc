@@ -237,6 +237,47 @@ describe('buildDecisionSupportView', () => {
   });
 });
 
+// ── AISDLC-1795 ──────────────────────────────────────────────────────────────
+
+describe('buildDecisionSupportView recorded counter-argument (AISDLC-1795)', () => {
+  const RECORDED = 'This adds operator load.';
+  const STAGE_C = makeStageC().counterArguments;
+
+  function decisionWith(recommendedOptionId: string, stageC?: StageCOutput): Decision {
+    const base = baseDecision();
+    return baseDecision({
+      spec: { ...base.spec, recommendedOptionId },
+      status: {
+        lifecycle: 'open',
+        counterArgument: RECORDED,
+        ...(stageC ? { evaluation: { stageC } } : {}),
+      },
+    });
+  }
+
+  it('labels the recorded text with its own option when Stage C recommends another', () => {
+    const view = buildDecisionSupportView(decisionWith('opt-b', makeStageC()));
+    expect(view.counterArguments).toEqual([...STAGE_C, `(against opt-b) ${RECORDED}`]);
+    expect(renderDecisionSupportSurface(view)).toContain(`- (against opt-b) ${RECORDED}`);
+  });
+
+  it('labels the recorded text when Stage C produced no counter-arguments of its own', () => {
+    const stageC = makeStageC({ counterArguments: [] });
+    const view = buildDecisionSupportView(decisionWith('opt-b', stageC));
+    expect(view.counterArguments).toEqual([`(against opt-b) ${RECORDED}`]);
+  });
+
+  it('prints the recorded text bare when the options match', () => {
+    const view = buildDecisionSupportView(decisionWith('opt-a', makeStageC()));
+    expect(view.counterArguments).toEqual([RECORDED]);
+  });
+
+  it('prints the recorded text bare when there is no Stage C recommendation', () => {
+    const view = buildDecisionSupportView(decisionWith('opt-b'));
+    expect(view.counterArguments).toEqual([RECORDED]);
+  });
+});
+
 // ── buildSubDecisionGraph ────────────────────────────────────────────────────
 
 describe('buildSubDecisionGraph', () => {

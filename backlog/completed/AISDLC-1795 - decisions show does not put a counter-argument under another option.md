@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1795
 title: 'fix(pipeline-cli): decisions show does not put a counter-argument under another option'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-26'
 labels:
@@ -29,12 +29,41 @@ When the Stage C recommendation names another option than `spec.recommendedOptio
 
 ## Acceptance Criteria
 
-- [ ] #1 With differing options the recorded text carries the id of its own option (test).
-- [ ] #2 With matching options or no Stage C recommendation the output is as today (test).
-- [ ] #3 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 With differing options the recorded text carries the id of its own option (test).
+- [x] #2 With matching options or no Stage C recommendation the output is as today (test).
+- [x] #3 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** A review of AISDLC-1767 noted it; its verdict names the line. The operator asked on 2026-12-26 that recommended fixes are filed without waiting for a reply.
 - **Related.** AISDLC-1767.
 - **Control.** Display only.
+
+## Final Summary
+
+## Summary
+
+`cli-decisions show` now labels a recorded counter-argument with its own option, `(against &lt;id&gt;)`, when Stage C recommends a different option, and prints it after any Stage C counter-arguments. Output is unchanged when the options match or there is no Stage C recommendation.
+
+## Changes
+
+- pipeline-cli/src/decisions/decision-support-surface.ts
+- pipeline-cli/src/decisions/decision-support-surface.test.ts
+- backlog/tasks/AISDLC-1795 - decisions show does not put a counter-argument under another option.md
+
+## Design decisions
+
+The pull request is a draft. The full build, test, lint and format:check run passed before the commit and rebase; after the rebase only the build was re-run, and the pre-push hook passed with 100% patch coverage (10/10 lines). `backlog-drift check` showed no errors. The commit includes the task file's status change to In Progress, which was already in the worktree. The task file has not been moved to backlog/completed/; that is left to finalize.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (2157 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
