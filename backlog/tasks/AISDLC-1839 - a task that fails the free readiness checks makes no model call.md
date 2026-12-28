@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1839
 title: 'fix(pipeline-cli): a task that fails the free readiness checks makes no model call'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
