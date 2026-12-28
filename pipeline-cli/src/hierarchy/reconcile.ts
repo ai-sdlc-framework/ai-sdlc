@@ -52,6 +52,9 @@ import {
   isStandingTrustRefusal,
   PR_HOLD_LABEL,
 } from '../governance/merge-if-eligible.js';
+import { securityAlwaysFrom } from '../attestation/review-coverage.js';
+import { judgeVerdictRecord } from '../attestation/verdict-check.js';
+import { LEAVES_FILE, RECORD_FILE, VerdictRecordSchema } from '../attestation/verdict-record.js';
 import { isReviewAuthorityHold } from '../governance/rfc-review-authorities.js';
 import { localDiffChangedFiles } from '../governance/local-pr-diff.js';
 import type { CommandRunner } from './types.js';
@@ -2039,37 +2042,72 @@ export function normaliseCheck(c: RollupItem): PrCheck {
 
 const VERDICT_CHECK_NAME = 'Review verdict (code PRs)';
 
+/** Red checks that a missing verdict record alone produces: the job, the rollup, the status. */
+const VERDICT_ONLY_CHECKS = [VERDICT_CHECK_NAME, 'ai-sdlc/pr-ready', 'ai-sdlc/attestation'];
+
+/** `gh pr list` returns at most this many files per PR; a full page may be cut short. */
+const PR_FILES_PAGE = 100;
+
 /**
- * AISDLC-1232: the `verdict-check` job is red but the head's verdict ref was committed after
- * the job completed, so the job read the ref before it landed. Fail-closed on any lookup error.
+ * AISDLC-1232 / AISDLC-1832: the `verdict-check` job is red, nothing else failed, and the head's
+ * verdict record is valid now, so a rerun of the job is enough. The record's commit date says
+ * nothing about when the ref arrived, so it is not read. Fail-closed on any lookup error.
  */
-function verdictRefNewerThanCheck(
+function verdictValidDespiteRedCheck(
   run: CommandRunner,
   cwd: string,
-  headSha: string,
+  pr: {
+    number: number;
+    headSha: string;
+    baseRef: string;
+    files: readonly string[];
+  },
   checks: readonly PrCheck[],
 ): boolean {
-  const job = checks.find((c) => c.name === VERDICT_CHECK_NAME && c.conclusion === 'failure');
-  const done = Date.parse(job?.completedAt ?? '');
-  if (!job || !Number.isFinite(done)) return false;
+  const red = dropSupersededCancelled(checks).filter((c) => c.conclusion === 'failure');
+  if (!red.some((c) => c.name === VERDICT_CHECK_NAME)) return false;
+  if (red.some((c) => !VERDICT_ONLY_CHECKS.includes(c.name))) return false;
   // AISDLC-1440: a missing ref (404) is cached briefly, so one sha is not asked about every tick.
   const ref = cachedGh(
     run,
-    `verdict-ref|${cwd}|${headSha}`,
-    ['api', `repos/{owner}/{repo}/git/ref/ai-sdlc/verdicts/${headSha}`, '--jq', '.object.sha'],
+    `verdict-ref|${cwd}|${pr.headSha}`,
+    ['api', `repos/{owner}/{repo}/git/ref/ai-sdlc/verdicts/${pr.headSha}`, '--jq', '.object.sha'],
     { cwd },
     GH_READ_TTL_MS,
   );
   const sha = ref.status === 0 ? ref.stdout.trim() : '';
   if (!sha) return false;
-  // A commit's date never changes.
-  const when = cachedGh(
-    run,
-    `commit-date|${cwd}|${sha}`,
-    ['api', `repos/{owner}/{repo}/git/commits/${sha}`, '--jq', '.committer.date'],
-    { cwd },
-  );
-  return when.status === 0 && Date.parse(when.stdout.trim()) > done;
+  // A commit's files never change.
+  const read = (file: string): string | undefined => {
+    const r = cachedGh(
+      run,
+      `verdict-file|${cwd}|${sha}|${file}`,
+      [
+        'api',
+        '-H',
+        'Accept: application/vnd.github.raw+json',
+        `repos/{owner}/{repo}/contents/${file}?ref=${sha}`,
+      ],
+      { cwd },
+    );
+    return r.status === 0 ? r.stdout : undefined;
+  };
+  const text = read(RECORD_FILE);
+  const leaves = read(LEAVES_FILE);
+  if (text === undefined || leaves === undefined) return false;
+  const record = VerdictRecordSchema.safeParse(parse<unknown>(text));
+  if (!record.success) return false;
+  const config = run('git', ['show', `origin/${pr.baseRef}:.ai-sdlc/review-config.yaml`], { cwd });
+  return judgeVerdictRecord(record.data, leaves, {
+    headSha: pr.headSha,
+    pullRequest: pr.number,
+    changedPaths: pr.files.length > 0 && pr.files.length < PR_FILES_PAGE ? pr.files : null,
+    securityAlways: securityAlwaysFrom({
+      code: config.status ?? 1,
+      stdout: config.stdout,
+      stderr: config.stderr,
+    }),
+  }).ok;
 }
 
 /** AISDLC-953: first annotation message of a failed job, when the rollup gave no summary. */
@@ -2195,7 +2233,12 @@ export function gatherFacts(
     fillSummaryFromAnnotations(run, cwd, checks);
     const staleVerdictCheck =
       kind === 'task' && p.headRefOid !== undefined
-        ? verdictRefNewerThanCheck(run, cwd, p.headRefOid, checks)
+        ? verdictValidDespiteRedCheck(
+            run,
+            cwd,
+            { number: p.number, headSha: p.headRefOid, baseRef: p.baseRefName ?? target, files },
+            checks,
+          )
         : false;
     const queuedManifest = kind === 'task' ? readQueuedManifest(boardDir, taskId) : undefined;
     const inflightManifest = kind === 'task' ? readInflightManifest(boardDir, taskId) : undefined;
