@@ -10,7 +10,9 @@ import styles from './Markdown.module.css';
 
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /`([^`]+)`|\*\*((?:`[^`]*`|[^*])+)\*\*/g;
+  // The branches inside bold must stay disjoint (a code span, a backtick with no partner, any other
+  // character), or a `**` without its closing pair backtracks exponentially.
+  const re = /`([^`]+)`|\*\*((?:`[^`]*`|`(?![^`]*`)|[^*`])+)\*\*/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let n = 0;
