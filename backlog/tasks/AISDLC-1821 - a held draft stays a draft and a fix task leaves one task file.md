@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1821
 title: 'fix(pipeline-cli): a held draft stays a draft and a fix task leaves one task file'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
