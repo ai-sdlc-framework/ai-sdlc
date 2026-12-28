@@ -80,7 +80,7 @@
     "@types/vscode": "^1.150.0",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
