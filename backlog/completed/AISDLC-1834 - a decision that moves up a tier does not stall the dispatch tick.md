@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1834
 title: 'fix(decisions): a decision that moves up a tier does not stall the dispatch tick'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -33,11 +33,11 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A test with many `routing-changed` events of other decisions on the remote ref shows that only the files of the due decisions are read.
-- [ ] #2 A test shows that a move which is on `origin/main` or on the sync branch, but missing locally, is still not repeated (AISDLC-1343).
-- [ ] #3 A test shows that an id which is the start of a longer id does not match the longer one.
-- [ ] #4 The PR body gives the time of one call before and after on this repository's own event log.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test with many `routing-changed` events of other decisions on the remote ref shows that only the files of the due decisions are read.
+- [x] #2 A test shows that a move which is on `origin/main` or on the sync branch, but missing locally, is still not repeated (AISDLC-1343).
+- [x] #3 A test shows that an id which is the start of a longer id does not match the longer one.
+- [x] #4 The PR body gives the time of one call before and after on this repository's own event log.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -48,3 +48,31 @@ references:
 - **Related.** AISDLC-1343 added the read, AISDLC-1681.1 moved other slow parts out of the tick.
 - **Knowledge store.** `cli-context query` was run on 2026-12-28 and returned no entry.
 - **Control.** The rules for moving a decision and its audit record stay the same, so no control is weakened.
+
+## Final Summary
+
+## Summary
+
+The dispatch tick now reads only the remote `routing-changed` files of the decisions that are due, not every one. On this repository's event log one call went from 15.9-18.1 s to 0.8-1.1 s. Draft PR #4306 is open.
+
+## Changes
+
+- pipeline-cli/src/decisions/escalation-chain.ts
+- pipeline-cli/src/decisions/escalation-chain-promote.test.ts
+
+## Design decisions
+
+`pnpm build`, `test`, `lint` and `format:check` passed before the rebase onto origin/main and were not re-run in full after it; the pre-push patch-coverage gate passed on the rebased commit (6/6 lines). The first push was rejected by that gate because `pipeline-cli/src/cli/orchestrator.test.ts` ('runs N ticks when --max-ticks is set') timed out at 30 s with load average near 50. That file is not touched here; it passed alone (30/30) and the second push succeeded. The commit and PR scope is `pipeline-cli` because commitlint rejects `decisions`. The new tests are in `escalation-chain-promote.test.ts`, next to the existing AISDLC-1343 tests. The task file in the worktree has an uncommitted status change (To Do to In Progress) that was there before I started; I left it out of the commit.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (2491 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
