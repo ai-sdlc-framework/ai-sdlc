@@ -799,7 +799,8 @@ function DecisionRow({
   version,
   marks,
   why,
-}: Selection & { d: Item }) {
+  alarm,
+}: Selection & { d: Item; alarm?: boolean }) {
   const id = d.metadata.id;
   const reason = why?.(id) ?? null;
   const reasonId = useId();
@@ -819,7 +820,7 @@ function DecisionRow({
         <span className={styles.meta}>
           <StateBadge word={d.status.lifecycle} />
           <span className={styles.mono}>{id}</span>
-          {!isClosed(d) && (
+          {!isClosed(d) && !alarm && (
             <RowResearch
               api={api}
               project={project}
@@ -846,13 +847,62 @@ function DecisionRow({
   );
 }
 
-function DecisionList({ name, items, ...row }: Selection & { name: string; items: Item[] }) {
+function DecisionList({
+  name,
+  items,
+  ...row
+}: Selection & { name: string; items: Item[]; alarm?: boolean }) {
   return (
     <ul className={styles.list} aria-label={`${name} decisions list`}>
       {items.map((d) => (
         <DecisionRow key={d.metadata.id} {...row} d={d} />
       ))}
     </ul>
+  );
+}
+
+/** The heading of a group that expands: its name and count. */
+function GroupToggle({
+  name,
+  count,
+  expanded,
+  onToggle,
+}: {
+  name: string;
+  count: ReactNode;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.toggle}
+      data-nav
+      aria-expanded={expanded}
+      onClick={onToggle}
+    >
+      <span aria-hidden="true">{expanded ? '\u25be' : '\u25b8'}</span> {name}{' '}
+      <span className={styles.count}>{count}</span>
+    </button>
+  );
+}
+
+/** The open decisions an automatic alarm opened (AISDLC-1829): collapsed at first. */
+function AlarmGroup({ items, ...row }: Selection & { items: Item[] }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section aria-label="Alarms">
+      <h3 className={styles.group}>
+        <GroupToggle
+          name="Alarms"
+          count={items.length}
+          expanded={expanded}
+          onToggle={() => setExpanded((v) => !v)}
+        />
+      </h3>
+      <p className={styles.hint}>Opened automatically and handled by the dispatch session.</p>
+      {expanded && <DecisionList name="Alarm" items={items} {...row} alarm />}
+    </section>
   );
 }
 
@@ -871,26 +921,15 @@ function ClosedGroup({
     wrap.current?.querySelectorAll<HTMLElement>('li [data-nav]')[before.current]?.focus();
     before.current = null;
   }, [count]);
-  const heading = (
-    <>
-      Closed <span className={styles.count}>{list.total}</span>
-    </>
-  );
   return (
     <section ref={wrap} aria-label="Closed decisions">
       <h3 className={styles.group}>
         {list.total === 0 ? (
-          heading
+          <>
+            Closed <span className={styles.count}>{list.total}</span>
+          </>
         ) : (
-          <button
-            type="button"
-            className={styles.toggle}
-            data-nav
-            aria-expanded={expanded}
-            onClick={onToggle}
-          >
-            <span aria-hidden="true">{expanded ? '\u25be' : '\u25b8'}</span> {heading}
-          </button>
+          <GroupToggle name="Closed" count={list.total} expanded={expanded} onToggle={onToggle} />
         )}
       </h3>
       {list.total === 0 && <EmptyState>None.</EmptyState>}
@@ -988,7 +1027,11 @@ export function DecisionsView(props: ViewProps) {
     marks,
   };
   const known = [...groups.open, ...groups.closed.items];
+  // With no graph, or a service that sends no `alarm` mark, every open record stays in "Open".
+  const alarmIds = new Set(graph?.nodes.filter((n) => n.alarm).map((n) => n.id));
   const ordered = inOrder(groups.open, graph);
+  const toAnswer = ordered.filter((d) => !alarmIds.has(d.metadata.id));
+  const alarms = ordered.filter((d) => alarmIds.has(d.metadata.id));
   // With no links or effects anywhere the order is the list's own, so nothing is claimed.
   const computed = graph?.nodes.some((n) => n.open && n.hasBlock) ?? false;
   const why = (id: string) => {
@@ -1032,22 +1075,23 @@ export function DecisionsView(props: ViewProps) {
         )}
         <section aria-label="Open decisions">
           <h3 className={styles.group}>
-            Open <span className={styles.count}>{groups.openTotal}</span>
+            Open <span className={styles.count}>{groups.openTotal - alarms.length}</span>
           </h3>
           {computed && (
             <p className={styles.hint}>
               In the best order to answer: what settles the most others comes first.
             </p>
           )}
-          {groups.open.length === 0 ? (
+          {toAnswer.length === 0 ? (
             <EmptyState>None.</EmptyState>
           ) : (
-            <DecisionList name="Open" items={ordered} {...row} why={why} />
+            <DecisionList name="Open" items={toAnswer} {...row} why={why} />
           )}
           {groups.error !== null && (
             <ErrorState>Could not reload decisions: {groups.error}</ErrorState>
           )}
         </section>
+        {alarms.length > 0 && <AlarmGroup {...row} items={alarms} />}
         <ClosedGroup
           {...row}
           list={groups.closed}

@@ -328,7 +328,10 @@ describe('settled decisions, alarms and no links (AISDLC-1803)', () => {
       await vi.waitFor(() => expect(boxes(el)).toHaveLength(6));
       expect(box(el, 'DEC-0001')).toBeNull();
       expect(links(el)).toHaveLength(2);
-      expect(openRows(el)).toContain('DEC-0001');
+      expect(openRows(el)).not.toContain('DEC-0001');
+      const alarms = () => el.querySelector('section[aria-label="Alarms"]')!;
+      await click(alarms().querySelector('button')!);
+      expect(alarms().textContent).toContain('summary of DEC-0001');
     },
   );
 
