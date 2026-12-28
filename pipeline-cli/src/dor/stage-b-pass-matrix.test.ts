@@ -47,6 +47,7 @@ vi.mock('./evaluate.js', () => ({
   },
 }));
 
+const { evaluateIssue } = await import('./evaluate.js');
 const { evaluateIssueE2EDetailed } = await import('./composite.js');
 const { dorStageBPassJudgment, dorStageBJudgment, templatedClarification, ALL_GATES_PASS } =
   await import('./stage-b-judgment.js');
@@ -142,8 +143,16 @@ describe('relax path matrix', () => {
               const relaxActs =
                 live && source === 'backlog' && !stageAFails && judged === 'all-pass';
               expect(sp.getCallCount('refinement-reviewer')).toBe(
-                withSpawner ? (relaxActs ? 0 : 1) : 0,
+                withSpawner ? (relaxActs || stageAFails ? 0 : 1) : 0,
               );
+
+              // A Stage A failure makes no model call: the verdict is Stage A's own, so no
+              // task refused today can be admitted, at any confidence.
+              if (stageAFails) {
+                expect(p.requests).toHaveLength(0);
+                expect(r.stageBSource).toBe('none');
+                expect(r.verdict.gates.every((x) => x.stage === 'A')).toBe(true);
+              }
 
               // A Stage A failure is preserved exactly, at any confidence.
               for (const g of baseline.verdict.gates.filter(
@@ -164,7 +173,7 @@ describe('relax path matrix', () => {
               // Shadow, disabled and an unpromoted enforce change nothing.
               if (!live && mode !== 'enforce-no-promotion') {
                 expect(r.verdict.gates).toEqual(baseline.verdict.gates);
-                expect(r.stageBSource).toBe(withSpawner ? 'subagent' : 'none');
+                expect(r.stageBSource).toBe(withSpawner && !stageAFails ? 'subagent' : 'none');
               }
               // No gate is ever relaxed: every baseline fail stays a fail.
               for (const g of baseline.verdict.gates.filter((x) => x.verdict === 'fail')) {
@@ -183,6 +192,49 @@ describe('relax path matrix', () => {
               }
             });
           }
+});
+
+describe('a Stage A failure makes no model call (RFC-0011 section 4.4)', () => {
+  for (const kind of ['fail-high', 'fail-medium', 'fail-low'] as const) {
+    it(`${kind}: calls neither judgment nor spawner and returns the Stage A verdict`, async () => {
+      stageAKind = kind;
+      const input: IssueInput = { source: 'backlog', id: 'T-1', title: 't', body: 'b' };
+      const p = provider('all-pass');
+      const sp = spawner();
+      const report = vi.fn();
+      const r = await evaluateIssueE2EDetailed(input, {
+        stageB: { spawner: sp },
+        judgment: {
+          context: {
+            config: config('enforce'),
+            getProvider: () => p,
+            onCapabilityOutcome: report,
+          },
+        },
+      });
+      const { durationMs: _drop, ...stageA } = await evaluateIssue(input);
+      expect(p.requests).toHaveLength(0);
+      expect(sp.getCallCount('refinement-reviewer')).toBe(0);
+      expect(report).not.toHaveBeenCalled();
+      expect(r.stageBSource).toBe('none');
+      expect(r.verdict).toEqual(stageA);
+      expect(r.verdict.overallVerdict).toBe('needs-clarification');
+    });
+  }
+
+  it('a task that passes Stage A still calls the judgment and the spawner', async () => {
+    stageAKind = 'pass';
+    const input: IssueInput = { source: 'backlog', id: 'T-1', title: 't', body: 'b' };
+    const p = provider('unsure');
+    const sp = spawner();
+    const r = await evaluateIssueE2EDetailed(input, {
+      stageB: { spawner: sp },
+      judgment: { context: { config: config('enforce'), getProvider: () => p } },
+    });
+    expect(p.requests.length).toBeGreaterThan(0);
+    expect(sp.getCallCount('refinement-reviewer')).toBe(1);
+    expect(r.stageBSource).toBe('subagent');
+  });
 });
 
 describe('task origin gates the relax path (AISDLC-636.1)', () => {
