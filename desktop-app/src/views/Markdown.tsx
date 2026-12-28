@@ -1,15 +1,18 @@
-import type { ReactNode } from 'react';
-import styles from './TaskDetail.module.css';
+import { useMemo, type ReactNode } from 'react';
+import { headingId, parseMarkdown, type Block } from './markdown-parse.js';
+import styles from './Markdown.module.css';
 
 /**
- * A small Markdown subset for text from the repository: paragraphs, lists, `###` headings, fenced
- * code, **bold** and `inline code`. Every piece becomes a React text node, so raw HTML stays
- * visible text; no link, image or frame is created from it.
+ * A Markdown subset for text from the repository: paragraphs, headings, lists (nested, with check
+ * boxes), tables, block quotes, rules, fenced code, **bold** and `inline code`. Every piece becomes
+ * a React text node, so raw HTML stays visible text; no link, image or frame is created from it.
  */
 
 function inline(text: string, keyBase: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /`([^`]+)`|\*\*([^*]+)\*\*/g;
+  // The branches inside bold must stay disjoint (a code span, a backtick with no partner, any other
+  // character), or a `**` without its closing pair backtracks exponentially.
+  const re = /`([^`]+)`|\*\*((?:`[^`]*`|`(?![^`]*`)|[^*`])+)\*\*/g;
   let last = 0;
   let m: RegExpExecArray | null;
   let n = 0;
@@ -22,7 +25,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
           {m[1]}
         </code>
       ) : (
-        <strong key={key}>{m[2]}</strong>
+        <strong key={key}>{inline(m[2]!, key)}</strong>
       ),
     );
     last = m.index + m[0].length;
@@ -31,89 +34,112 @@ function inline(text: string, keyBase: string): ReactNode[] {
   return out;
 }
 
-type Block =
-  | { kind: 'p'; text: string }
-  | { kind: 'h'; level: number; text: string }
-  | { kind: 'ul' | 'ol'; items: string[] }
-  | { kind: 'code'; text: string };
-
-function blocks(src: string): Block[] {
-  const out: Block[] = [];
-  const lines = src.replace(/\r\n/g, '\n').split('\n');
-  let para: string[] = [];
-  const flush = () => {
-    if (para.length) out.push({ kind: 'p', text: para.join(' ') });
-    para = [];
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (/^\s*```/.test(line)) {
-      flush();
-      const code: string[] = [];
-      while (++i < lines.length && !/^\s*```/.test(lines[i]!)) code.push(lines[i]!);
-      out.push({ kind: 'code', text: code.join('\n') });
-      continue;
-    }
-    const h = /^(#{1,6})\s+(.*)$/.exec(line);
-    const li = /^\s*([-*]|\d+\.)\s+(.*)$/.exec(line);
-    if (!line.trim()) flush();
-    else if (h) {
-      flush();
-      out.push({ kind: 'h', level: h[1]!.length, text: h[2]! });
-    } else if (li) {
-      flush();
-      const kind = /\d/.test(li[1]!) ? 'ol' : 'ul';
-      const prev = out.at(-1);
-      if (prev && prev.kind === kind) prev.items.push(li[2]!);
-      else out.push({ kind, items: [li[2]!] });
-    } else if (/^\s+\S/.test(line) && !para.length && /^(ul|ol)$/.test(out.at(-1)?.kind ?? '')) {
-      const prev = out.at(-1) as { items: string[] };
-      prev.items[prev.items.length - 1] += ` ${line.trim()}`;
-    } else para.push(line.trim());
-  }
-  flush();
-  return out;
+interface Options {
+  /** The element level of a `#` heading is this plus one, up to `h6`. */
+  headingBase: number;
+  /** Set to give the top headings an id and make them focusable. */
+  idPrefix?: string;
 }
 
-export function Markdown({ text }: { text: string }) {
+function block(b: Block, key: string, opts: Options, id?: string): ReactNode {
+  switch (b.kind) {
+    case 'h': {
+      const Tag = `h${Math.min(b.level + opts.headingBase, 6)}` as 'h2';
+      return (
+        <Tag
+          key={key}
+          id={id}
+          tabIndex={id ? -1 : undefined}
+          className={styles.heading}
+          data-level={b.level}
+        >
+          {inline(b.text, key)}
+        </Tag>
+      );
+    }
+    case 'ul':
+    case 'ol': {
+      const Tag = b.kind;
+      return (
+        <Tag
+          key={key}
+          className={styles.list}
+          start={b.kind === 'ol' && b.start !== 1 ? b.start : undefined}
+        >
+          {b.items.map((it, j) => (
+            <li key={j} className={it.checked === undefined ? undefined : styles.task}>
+              {it.checked !== undefined && (
+                <input
+                  type="checkbox"
+                  className={styles.checkbox}
+                  checked={it.checked}
+                  disabled
+                  readOnly
+                  aria-label={it.checked ? 'Done' : 'Not done'}
+                />
+              )}
+              {inline(it.text, `${key}-${j}`)}
+              {it.blocks.map((c, k) => block(c, `${key}-${j}-${k}`, opts))}
+            </li>
+          ))}
+        </Tag>
+      );
+    }
+    case 'code':
+      return (
+        <pre key={key} className={styles.pre}>
+          {b.text}
+        </pre>
+      );
+    case 'quote':
+      return (
+        <blockquote key={key} className={styles.quote}>
+          {b.blocks.map((c, k) => block(c, `${key}-${k}`, opts))}
+        </blockquote>
+      );
+    case 'table':
+      return (
+        // A wide table scrolls sideways in its own block, which the keyboard can reach.
+        <div key={key} className={styles.tableScroll} role="region" aria-label="Table" tabIndex={0}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                {b.head.map((c, j) => (
+                  <th key={j}>{inline(c, `${key}-h${j}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {b.rows.map((row, r) => (
+                <tr key={r}>
+                  {row.map((c, j) => (
+                    <td key={j}>{inline(c, `${key}-${r}-${j}`)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    case 'hr':
+      return <hr key={key} className={styles.rule} />;
+    default:
+      return <p key={key}>{inline(b.text, key)}</p>;
+  }
+}
+
+export function Markdown({ text, headingBase = 2, idPrefix }: { text: string } & Partial<Options>) {
+  const parsed = useMemo(() => parseMarkdown(text), [text]);
   return (
     <div className={styles.markdown} data-testid="markdown">
-      {blocks(text).map((b, i) => {
-        const key = `b${i}`;
-        switch (b.kind) {
-          case 'h':
-            return (
-              <p
-                key={key}
-                role="heading"
-                // Below the title of the pane that holds the text.
-                aria-level={Math.min(b.level + 2, 6)}
-                className={styles.subheading}
-              >
-                {inline(b.text, key)}
-              </p>
-            );
-          case 'ul':
-          case 'ol': {
-            const Tag = b.kind;
-            return (
-              <Tag key={key} className={styles.mdList}>
-                {b.items.map((it, j) => (
-                  <li key={j}>{inline(it, `${key}-${j}`)}</li>
-                ))}
-              </Tag>
-            );
-          }
-          case 'code':
-            return (
-              <pre key={key} className={styles.pre}>
-                {b.text}
-              </pre>
-            );
-          default:
-            return <p key={key}>{inline(b.text, key)}</p>;
-        }
-      })}
+      {parsed.map((b, i) =>
+        block(
+          b,
+          `b${i}`,
+          { headingBase, idPrefix },
+          idPrefix && b.kind === 'h' ? headingId(idPrefix, i) : undefined,
+        ),
+      )}
     </div>
   );
 }

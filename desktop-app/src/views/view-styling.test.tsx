@@ -57,7 +57,7 @@ describe('every view uses the design system (no browser-default look)', () => {
     Plans: async (el) => {
       await click(buttonNamed(el, 'RFC-0066'));
       await vi.waitFor(() => expect(el.textContent).toContain('Open questions'));
-      el.querySelector('summary')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await click(buttonNamed(el, 'Read the full plan'));
       await vi.waitFor(() => expect(el.textContent).toContain('window on the local control'));
     },
     Tasks: async (el) => {

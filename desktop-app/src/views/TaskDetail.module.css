@@ -140,37 +140,8 @@
   accent-color: var(--color-accent);
 }
 
-.markdown {
-  max-width: var(--size-measure);
-  overflow-wrap: anywhere;
-}
-
-.markdown p {
-  margin: var(--space-1) 0;
-}
-
-.subheading {
-  font-weight: var(--font-weight-semibold);
-}
-
-.mdList {
-  margin: var(--space-1) 0;
-  padding-inline-start: var(--space-5);
-}
-
-.code {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-}
-
-.pre {
-  margin: var(--space-1) 0;
-  padding: var(--space-2);
-  overflow-x: auto;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+.checkbox {
+  accent-color: var(--color-accent);
 }
 
 .article {

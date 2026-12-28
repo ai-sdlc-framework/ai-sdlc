@@ -1,0 +1,109 @@
+.markdown {
+  max-width: var(--size-measure);
+  overflow-wrap: anywhere;
+}
+
+.markdown p {
+  margin: var(--space-1) 0;
+}
+
+.heading {
+  margin: var(--space-3) 0 var(--space-1);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.heading[data-level='1'] {
+  font-size: var(--font-size-2xl);
+}
+
+.heading[data-level='2'] {
+  margin-top: var(--space-5);
+  font-size: var(--font-size-xl);
+}
+
+.heading[data-level='3'] {
+  margin-top: var(--space-4);
+  font-size: var(--font-size-lg);
+}
+
+.heading[data-level='5'],
+.heading[data-level='6'] {
+  color: var(--color-text-muted);
+}
+
+.list {
+  margin: var(--space-1) 0;
+  padding-inline-start: var(--space-5);
+}
+
+ul.list {
+  list-style: disc;
+}
+
+ol.list {
+  list-style: decimal;
+}
+
+li.task {
+  list-style: none;
+}
+
+.checkbox {
+  margin: 0 var(--space-2) 0 0;
+  accent-color: var(--color-accent);
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+.pre {
+  margin: var(--space-2) 0;
+  padding: var(--space-2);
+  overflow-x: auto;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  overflow-wrap: normal;
+}
+
+.quote {
+  margin: var(--space-2) 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--space-1) solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.tableScroll {
+  margin: var(--space-2) 0;
+  overflow-x: auto;
+}
+
+/* A cell breaks between words; only a table that still does not fit scrolls. */
+.table {
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.table th,
+.table td {
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table th {
+  font-weight: var(--font-weight-semibold);
+}
+
+.rule {
+  margin: var(--space-4) 0;
+  border: 0;
+  border-top: var(--border-width) solid var(--color-border);
+}

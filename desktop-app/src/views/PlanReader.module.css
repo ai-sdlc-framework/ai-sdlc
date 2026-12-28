@@ -1,0 +1,114 @@
+.reader {
+  container-type: inline-size;
+}
+
+/* Stays at the top of the content area, over its padding. */
+.bar {
+  position: sticky;
+  top: calc(-1 * var(--space-4));
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  padding-top: var(--space-3);
+}
+
+/* The outline has no scroll area of its own; it moves with the document. */
+.outline {
+  flex: 0 0 var(--size-column);
+  min-width: 0;
+}
+
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.entry:hover {
+  background: var(--color-surface-hover);
+}
+
+.entry[data-depth='1'] {
+  padding-inline-start: var(--space-4);
+}
+
+.entry[data-depth='2'] {
+  padding-inline-start: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.entry[data-depth='3'] {
+  padding-inline-start: var(--space-6);
+  color: var(--color-text-muted);
+}
+
+.text {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--space-2);
+}
+
+/* A jump leaves the heading below the bar. */
+.text [id] {
+  scroll-margin-top: var(--space-7);
+}
+
+/* Prose keeps the reading measure; tables and code may take the whole width. */
+.text [data-testid='markdown'] {
+  max-width: none;
+}
+
+.text [data-testid='markdown'] > :not(pre, [role='region']) {
+  max-width: var(--size-measure);
+}
+
+@container (max-width: 48rem) {
+  .columns {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .outline {
+    flex: none;
+  }
+
+  .outline[data-open='false'] {
+    display: none;
+  }
+
+  .text {
+    flex: none;
+  }
+}

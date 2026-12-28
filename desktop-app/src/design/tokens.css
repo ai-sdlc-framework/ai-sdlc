@@ -343,6 +343,7 @@
   --motion-spin: 900ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
+  --z-sticky: 1;
   --z-overlay: 100;
   --z-popover: 110;
 }
