@@ -1835,7 +1835,10 @@ describe('AISDLC-1336: scaffolded workflows and first-merge rule', () => {
     expect(steps.some((s) => String(s.uses ?? '').startsWith('actions/checkout'))).toBe(false);
   });
 
-  it('AISDLC-1821: enable-auto-merge skips a pull request with the hold label', () => {
+  // The step needs a real jq, which the sandbox image of the CI self-test lacks.
+  const noJq = spawnSync('jq', ['--version']).status !== 0;
+
+  it.skipIf(noJq)('AISDLC-1821: enable-auto-merge skips a pull request with the hold label', () => {
     const text = WORKFLOWS_TEMPLATES.files['.github/workflows/auto-enable-auto-merge.yml']!;
     const doc = parseYaml(text) as {
       jobs: Record<string, { steps: (Step & { id?: string })[] }>;
@@ -1843,13 +1846,11 @@ describe('AISDLC-1336: scaffolded workflows and first-merge rule', () => {
     const guard = doc.jobs['enable-auto-merge']!.steps.find((s) => s.id === 'guard')!;
     const dir = mkdtempSync(join(tmpdir(), 'hold-guard-'));
     // `gh pr view` applies the step's own jq expression; `gh api` and `yq` give the author list.
-    const stubs = {
-      gh: '#!/bin/sh\nif [ "$1" = api ]; then echo x; exit 0; fi\nfor last; do :; done\njq -c "$last" "$FIXTURE"\n',
-      yq: '#!/bin/sh\ncat >/dev/null\necho \'["dev"]\'\n',
-    };
-    for (const [name, body] of Object.entries(stubs)) {
-      writeFileSync(join(dir, name), body, { mode: 0o755 });
-    }
+    // Shell functions, not executable files: the sandbox mounts /tmp noexec.
+    const stubs = [
+      'gh() { if [ "$1" = api ]; then echo x; return 0; fi; local last; for last; do :; done; jq -c "$last" "$FIXTURE"; }',
+      'yq() { cat >/dev/null; echo \'["dev"]\'; }',
+    ].join('\n');
     const run = (labels: { name: string }[]): string => {
       const fixture = join(dir, 'pr.json');
       const output = join(dir, `out-${labels.length}`);
@@ -1865,10 +1866,9 @@ describe('AISDLC-1336: scaffolded workflows and first-merge rule', () => {
           author: { login: 'dev' },
         }),
       );
-      const r = spawnSync('bash', ['-c', guard.run!], {
+      const r = spawnSync('bash', ['-c', `${stubs}\n${guard.run!}`], {
         env: {
           ...process.env,
-          PATH: `${dir}:${process.env.PATH}`,
           FIXTURE: fixture,
           GITHUB_OUTPUT: output,
           PR: '1',

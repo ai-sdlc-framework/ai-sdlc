@@ -63,6 +63,7 @@ const ARTIFACT_SCHEMA_FILES = {
   ReviewPlan: 'review-plan.v1.schema.json',
   ReviewRiskMap: 'review-risk-map.v1.schema.json',
   ReviewEvidence: 'review-evidence.v1.schema.json',
+  TrustedReviewers: 'trusted-reviewers.schema.json',
 } as const;
 
 export type ArtifactKind = keyof typeof ARTIFACT_SCHEMA_FILES;
@@ -302,6 +303,13 @@ export function validateReviewRiskMap<T = unknown>(data: unknown): ValidationRes
  */
 export function validateReviewEvidence<T = unknown>(data: unknown): ValidationResult<T> {
   return validateArtifact<T>('ReviewEvidence', data);
+}
+
+/**
+ * Convenience wrapper for the trusted-reviewers file.
+ */
+export function validateTrustedReviewers<T = unknown>(data: unknown): ValidationResult<T> {
+  return validateArtifact<T>('TrustedReviewers', data);
 }
 
 /**

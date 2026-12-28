@@ -26,6 +26,7 @@ export {
   validateReviewPlan,
   validateReviewRiskMap,
   validateReviewEvidence,
+  validateTrustedReviewers,
   formatValidationErrors,
   type ValidationResult,
   type ValidationError,
