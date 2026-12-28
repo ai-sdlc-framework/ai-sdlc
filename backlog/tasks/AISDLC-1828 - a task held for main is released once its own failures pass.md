@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1828
 title: 'fix(pipeline-cli): a task held for main is released once its own failures pass'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
