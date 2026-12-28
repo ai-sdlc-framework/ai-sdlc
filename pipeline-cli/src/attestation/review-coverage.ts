@@ -77,6 +77,15 @@ export function requiredReviewersFor(
 }
 
 /**
+ * AISDLC-1832: read `securityReview: always` out of a `git show <ref>:review-config.yaml` result.
+ * Fails closed: only a file definitely absent at the ref reads as false.
+ */
+export function securityAlwaysFrom(r: { code: number; stdout: string; stderr: string }): boolean {
+  if (r.code === 0) return parseSecurityReviewAlways(r.stdout);
+  return !isPathMissingGitError({ stderr: r.stderr });
+}
+
+/**
  * Whether `.ai-sdlc/review-config.yaml` at `ref` sets `securityReview: always`. Fails closed:
  * only a file definitely absent at `ref` reads as false; any other git error or a throwing
  * runner reads as true. Never throws.
@@ -91,8 +100,7 @@ export async function securityReviewAlwaysAt(
       cwd,
       allowFailure: true,
     });
-    if (r.code === 0) return parseSecurityReviewAlways(r.stdout);
-    return !isPathMissingGitError({ stderr: r.stderr });
+    return securityAlwaysFrom(r);
   } catch {
     return true;
   }

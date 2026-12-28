@@ -43,6 +43,7 @@ import {
   type LandingRecord,
   type ReconcilePr,
 } from './reconcile.js';
+import { finalizeVerdictRecord } from '../attestation/verdict-record.js';
 import type { CommandRunner } from './types.js';
 import { reviewAuthorityRefusal } from '../governance/rfc-review-authorities.js';
 import { removeFixtureDir } from '../__test-helpers/remove-fixture-dir.js';
@@ -1747,7 +1748,8 @@ describe('failing check on a live claim (AISDLC-1202)', () => {
 });
 
 describe('stale verdict-check (AISDLC-1232)', () => {
-  const sha = 'abc123';
+  const sha = 'a'.repeat(40);
+  const red = (name: string) => ({ name, status: 'COMPLETED', conclusion: 'FAILURE' });
   const checks = (completedAt: string) => [
     { name: 'Review verdict (code PRs)', conclusion: 'failure', completedAt },
     { name: 'ai-sdlc/pr-ready', conclusion: 'failure', summary: 'verdict missing' },
@@ -1765,42 +1767,71 @@ describe('stale verdict-check (AISDLC-1232)', () => {
         ...extra,
       },
     ]);
-  const gather = (withRef: boolean) => {
-    const run: CommandRunner = (_f, args) => {
+  const stored = (pullRequest = 5) =>
+    finalizeVerdictRecord(
+      {
+        verdict: 'approved',
+        reviewers: ['code-reviewer', 'test-reviewer', 'security-reviewer'].map((name) => ({
+          name,
+          harness: 'claude-code',
+          model: 'm',
+          independenceTier: 'isolated' as const,
+          verdict: 'approved' as const,
+        })),
+        coverage: {
+          policy: 'review-policy@builtin',
+          required: ['code-reviewer', 'test-reviewer', 'security-reviewer'],
+          satisfied: true,
+        },
+        leaves: [{ reviewer: 'code-reviewer' }],
+      },
+      { subject: { headSha: sha, treeSha: sha, baseSha: sha, repository: 'o/r', pullRequest } },
+    );
+  interface Scenario {
+    ref?: boolean;
+    record?: string;
+    leaves?: string;
+    lookupError?: boolean;
+    extra?: ReturnType<typeof red>[];
+  }
+  const gather = (s: Scenario = {}) => {
+    const good = stored();
+    const run: CommandRunner = (file, args) => {
       const a = args.join(' ');
       const ok = (stdout: string) => ({ status: 0, stdout, stderr: '' });
+      const no = { status: 1, stdout: '', stderr: 'x' };
+      if (file === 'git') return { status: 128, stdout: '', stderr: 'x' };
       if (a === 'api user --jq .login') return ok('me\n');
-      if (a.startsWith('pr list')) return ok(listOf());
+      if (a.startsWith('pr list')) return ok(listOf({ files: [{ path: 'src/a.ts' }] }));
       if (a.startsWith('pr view 5')) {
         return ok(
           JSON.stringify({
             statusCheckRollup: [
               {
-                name: 'Review verdict (code PRs)',
-                status: 'COMPLETED',
-                conclusion: 'FAILURE',
+                ...red('Review verdict (code PRs)'),
                 completedAt: '2026-10-14T00:00:00Z',
               },
-              {
-                name: 'ai-sdlc/pr-ready',
-                status: 'COMPLETED',
-                conclusion: 'FAILURE',
-                description: 'verdict missing',
-              },
+              { ...red('ai-sdlc/pr-ready'), description: 'verdict missing' },
+              // `gh` gives a commit status no description.
+              { context: 'ai-sdlc/attestation', state: 'FAILURE' },
+              ...(s.extra ?? []),
             ],
           }),
         );
       }
-      if (a.includes('/git/ref/'))
-        return withRef ? ok('refsha\n') : { status: 1, stdout: '', stderr: 'x' };
-      if (a.includes('/git/commits/')) return ok('2026-10-14T00:05:00Z\n');
-      return { status: 1, stdout: '', stderr: 'x' };
+      if (a.includes('/git/ref/')) return s.ref === false ? no : ok('refsha\n');
+      // The record commit predates the failed job: its date must not matter.
+      if (a.includes('/git/commits/')) return ok('2026-10-13T23:59:00Z\n');
+      if (s.lookupError && a.includes('/contents/')) return no;
+      if (a.includes('/contents/record.json')) return ok(s.record ?? JSON.stringify(good.record));
+      if (a.includes('/contents/leaves.jsonl')) return ok(s.leaves ?? good.leavesJsonl);
+      return no;
     };
     return gatherFacts(run, '/', board)!.find((f) => f.prNumber === 5)!;
   };
 
-  it('classifies a red verdict-check older than the verdict ref and reruns once, recording rerun', () => {
-    const f = gather(true);
+  it('reruns a red verdict-check once when the record is valid now, recording rerun', () => {
+    const f = gather();
     expect(f.staleVerdictCheck).toBe(true);
     expect(f.staleRerunCount).toBe(0);
     expect(decide(f).state).toBe('stale-verdict-check');
@@ -1826,11 +1857,21 @@ describe('stale verdict-check (AISDLC-1232)', () => {
       readFileSync(path.join(board, 'landing', '5', 'reentered.json'), 'utf-8'),
     ) as { action: string; headSha: string }[];
     expect(guard).toMatchObject([{ action: 'rerun', headSha: sha }]);
-    expect(gather(true).staleRerunCount).toBe(1);
+    const again = gather();
+    expect(again.staleRerunCount).toBe(1);
+    expect(decide(again).action).toBe('route-to-planner');
   });
 
-  it('keeps real-failure when the head has no verdict ref', () => {
-    const f = gather(false);
+  it.each<[string, Scenario]>([
+    ['the head has no verdict ref', { ref: false }],
+    ['the record fails the schema', { record: '{}' }],
+    ['the record is not JSON', { record: 'nope' }],
+    ['the record is for another PR', { record: JSON.stringify(stored(6).record) }],
+    ['the leaves do not match the record', { leaves: '{}\n' }],
+    ['the record lookup fails', { lookupError: true }],
+    ['a build check is red too', { extra: [red('Build & Test')] }],
+  ])('keeps real-failure when %s', (_name, scenario) => {
+    const f = gather(scenario);
     expect(f.staleVerdictCheck).toBeUndefined();
     const d = decide(f);
     expect(d.state).toBe('real-failure');

@@ -41,7 +41,7 @@ export interface PrFacts {
   autoMergeArmed?: boolean;
   /** An approved review verdict exists for the head. */
   approvedVerdict?: boolean;
-  /** AISDLC-1232: the head's verdict ref was written after the `verdict-check` job completed red. */
+  /** AISDLC-1832: the `verdict-check` job alone is red and the head's verdict record is valid now. */
   staleVerdictCheck?: boolean;
   checks?: PrCheck[];
   headBranch?: string;
