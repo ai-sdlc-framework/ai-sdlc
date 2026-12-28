@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1814
 title: 'fix(control-service): resource charts keep their history after a service restart'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
