@@ -111,9 +111,17 @@ function approvedResult(taskId: string): PipelineResult {
   };
 }
 
+// AISDLC-1835 — fake the filters that look for an open PR and a running
+// process, so no tick in this file starts `gh` or `ps`.
+const noHostProbes: Pick<OrchestratorAdapters, 'openPRExistsOpts' | 'alreadyInFlightOpts'> = {
+  openPRExistsOpts: { listOpenPRsByBranch: () => [] },
+  alreadyInFlightOpts: { listOpenPRs: () => [], detectSubprocess: false },
+};
+
 function fakeAdapters(ids: string[]): OrchestratorAdapters {
   const queue = [...ids];
   return {
+    ...noHostProbes,
     logger: silentLogger(),
     sleep: () => Promise.resolve(),
     frontier: () => queue.map((id) => ({ id, title: id })),
@@ -150,12 +158,13 @@ describe('cli-orchestrator router', () => {
       expect(out.ok).toBe(true);
       expect(out.mode).toBe('start');
       expect(out.ticksRun).toBe(2);
-    }, 30000);
+    });
 
     it('threads --spawner codex into start umbrella dispatch', async () => {
       process.env[ORCHESTRATOR_FLAG] = 'experimental';
       const calls: string[] = [];
       const adapters: OrchestratorAdapters = {
+        ...noHostProbes,
         logger: silentLogger(),
         sleep: () => Promise.resolve(),
         frontier: () => [{ id: 'AISDLC-START-CODEX', title: 'AISDLC-START-CODEX' }],
@@ -219,6 +228,7 @@ describe('cli-orchestrator router', () => {
       process.env[ORCHESTRATOR_FLAG] = 'experimental';
       const calls: string[] = [];
       const adapters: OrchestratorAdapters = {
+        ...noHostProbes,
         logger: silentLogger(),
         sleep: () => Promise.resolve(),
         frontier: () => [{ id: 'AISDLC-TICK-CODEX', title: 'AISDLC-TICK-CODEX' }],
@@ -467,6 +477,7 @@ describe('cli-orchestrator tick --continue-from-result (AISDLC-225)', () => {
     // Track what task IDs were dispatched
     const dispatchedIds: string[] = [];
     const adapters: OrchestratorAdapters = {
+      ...noHostProbes,
       logger: silentLogger(),
       sleep: () => Promise.resolve(),
       frontier: () => [{ id: 'AISDLC-777', title: 'Test task 777' }],
