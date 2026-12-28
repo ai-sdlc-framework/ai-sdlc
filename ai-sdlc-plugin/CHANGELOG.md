@@ -5,6 +5,30 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.57.0...ai-sdlc-plugin-v0.58.0) (2026-12-28)
+
+
+### Features
+
+* **orchestrator:** setup sets the session loadouts (AISDLC-1783) ([#4310](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4310)) ([54cbd55](https://github.com/ai-sdlc-framework/ai-sdlc/commit/54cbd552ddcc1c90ec40b6431676149ae8fb89a7))
+* **pipeline-cli:** a fork PR a maintainer approved merges when its checks are green (AISDLC-1758) ([#4094](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4094)) ([f4f671a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/f4f671a8bcc4da434ba96bbd9d8f22abc26eeb73))
+* rebuild and restart the control service and desktop app when main changes (AISDLC-1768) ([#4150](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4150)) ([afaedcb](https://github.com/ai-sdlc-framework/ai-sdlc/commit/afaedcb45fde2960da4b383295dc93c19f7e74b6))
+* record the counter-argument of a recommendation and show it on the Decisions screen (AISDLC-1767) ([#4151](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4151)) ([7293664](https://github.com/ai-sdlc-framework/ai-sdlc/commit/7293664eff21e7873d79d9a3ad0af4c7cee334e6))
+* the facts of a decision draft are generated from commands (AISDLC-1752) ([#4215](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4215)) ([0c52863](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0c52863f993c7363c26c436626752e1f3fbf5a84))
+* wait for main when a check is red outside the task change (AISDLC-1751) ([#4114](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4114)) ([8c61139](https://github.com/ai-sdlc-framework/ai-sdlc/commit/8c61139fb1fb56cc3022d670a4d097235d814dd1))
+
+
+### Bug Fixes
+
+* **pipeline-cli:** a planner-ordered round can resolve a rebase conflict (AISDLC-1788) ([#4188](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4188)) ([3430a67](https://github.com/ai-sdlc-framework/ai-sdlc/commit/3430a67a59508ae59a8eca2868fac985eb8f3466))
+* **pipeline-cli:** keep evidence ledgers valid when quoted code moves (AISDLC-1784) ([#4192](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4192)) ([70a855d](https://github.com/ai-sdlc-framework/ai-sdlc/commit/70a855d82bf4a601f3ad8791513fd79c0d60646a))
+* **pipeline-cli:** the caller check recognises a registered session on Windows (AISDLC-1807) ([#4229](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4229)) ([0b84f33](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0b84f33b46a27456e696697c9db88dc9d653a042))
+* **plugin:** refuse a second pull request before it opens (AISDLC-1799) ([#4207](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4207)) ([779d671](https://github.com/ai-sdlc-framework/ai-sdlc/commit/779d671214c40d991e2bc35a3f2a921c8df4a308))
+* **plugin:** run the shipped cli-context and report a dead hook (AISDLC-1766) ([#4117](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4117)) ([54b1fa4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/54b1fa48664f1904426c0417a84de5787ac9e9a0))
+* **plugin:** the approval guard reads redirects, heredocs and gh alias (AISDLC-1789) ([#4186](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4186)) ([55c968a](https://github.com/ai-sdlc-framework/ai-sdlc/commit/55c968a60215a9e06a87ee9cab2af630fbc44550))
+* the Codex reviewers receive the project conventions (AISDLC-1786) ([#4206](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4206)) ([e8474ed](https://github.com/ai-sdlc-framework/ai-sdlc/commit/e8474ed073c0b0fe05008b1b7fec3ce9a0ff6bbb))
+* the staged review trial completes its runs and reports a stall (AISDLC-1787) ([#4197](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4197)) ([db52724](https://github.com/ai-sdlc-framework/ai-sdlc/commit/db52724b74dd2ccb6961c8c5091446ba1bf45a40))
+
 ## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/ai-sdlc-plugin-v0.56.1...ai-sdlc-plugin-v0.57.0) (2026-12-26)
 
 

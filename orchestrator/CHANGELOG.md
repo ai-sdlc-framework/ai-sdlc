@@ -5,6 +5,30 @@
      conventional-commit messages and prepends a dated section when the
      rolling release PR lands. See docs/operations/release-flow.md. -->
 
+## [0.58.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.57.0...orchestrator-v0.58.0) (2026-12-28)
+
+
+### Features
+
+* fix(pipeline-cli): a held draft stays a draft and a fix task leaves one task file (AISDLC-1821) ([#4283](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4283)) ([025134e](https://github.com/ai-sdlc-framework/ai-sdlc/commit/025134e4ae1a11be313ff1174d46f1b3858d1602))
+* one validator covers every settings file the app shows (AISDLC-1822) ([#4284](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4284)) ([eb05646](https://github.com/ai-sdlc-framework/ai-sdlc/commit/eb056463192cdb4008a2adf9de46844a267f5070))
+* **orchestrator:** setup sets the session loadouts (AISDLC-1783) ([#4310](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4310)) ([54cbd55](https://github.com/ai-sdlc-framework/ai-sdlc/commit/54cbd552ddcc1c90ec40b6431676149ae8fb89a7))
+
+
+### Bug Fixes
+
+* **orchestrator:** priority labels score by one shared rule that ignores case (AISDLC-1775) ([#4232](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4232)) ([0a7f667](https://github.com/ai-sdlc-framework/ai-sdlc/commit/0a7f667898233dab6be1c7912763ff04410c68b1))
+* **pipeline-cli:** git ignores the decision log lock file (AISDLC-1771) ([#4236](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4236)) ([cba1cc7](https://github.com/ai-sdlc-framework/ai-sdlc/commit/cba1cc7ab1e8b7f13db45aaf37adb74083e77a58))
+* **plugin:** run the shipped cli-context and report a dead hook (AISDLC-1766) ([#4117](https://github.com/ai-sdlc-framework/ai-sdlc/issues/4117)) ([54b1fa4](https://github.com/ai-sdlc-framework/ai-sdlc/commit/54b1fa48664f1904426c0417a84de5787ac9e9a0))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @ai-sdlc/pipeline-cli bumped to 0.58.0
+    * @ai-sdlc/reference bumped to 0.58.0
+
 ## [0.57.0](https://github.com/ai-sdlc-framework/ai-sdlc/compare/orchestrator-v0.56.1...orchestrator-v0.57.0) (2026-12-26)
 
 
