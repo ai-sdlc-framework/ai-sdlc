@@ -13,12 +13,6 @@ references:
   - desktop-app/DESIGN.md
   - desktop-app/src/views/RfcsView.tsx
   - control-contract/src/calls.ts
-dispatchable: false
-dispatchableReason: >-
-  Waits on the operator to approve the mockup of the Plans progress bar.
-blocked:
-  reason: >-
-    Waits on the operator to approve the mockup of the Plans progress bar.
 ---
 
 ## Description
@@ -39,7 +33,7 @@ blocked:
 
 ## Acceptance Criteria
 
-- [ ] #1 The operator has approved the mockup, and the approval is recorded.
+- [x] #1 The operator has approved the mockup, and the approval is recorded.
 - [ ] #2 The bar and legend show the stage counts of the service, without retired plans (test).
 - [ ] #3 A legend entry filters the list and a second click clears the filter (test).
 - [ ] #4 The next step opens its plan (test).
@@ -51,6 +45,6 @@ blocked:
 ## Context
 
 - **Origin.** The operator asked on 2026-12-28 for progress of all plans at a glance with the next step.
-- **Design.** The planner drew the mockup on 2026-12-28; the operator approves it before this task starts.
+- **Design.** The planner drew the mockup on 2026-12-28 and the operator approved it the same day ("Mock up approved", in the planner session). Build the Plans view as drawn. The mockup is not committed: it is `mockup.html`, with `plans-light.png` and `plans-dark.png` beside it, in the artifacts folder `_drafts/desktop-plans-extensions-2026-12-28` of the main checkout. The Extensions view in the same file is not part of this task or of this approval.
 - **Overlap.** AISDLC-1816.1 changes the same view file; the board orders the two.
 - **Knowledge store.** `cli-context query` returned no entries for plan progress on 2026-12-28.
