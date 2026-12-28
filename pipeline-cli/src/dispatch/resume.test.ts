@@ -70,6 +70,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   removeFixtureDir(root);
 });
 
@@ -825,18 +826,24 @@ describe('cli-dispatch reenter and claim', () => {
     const cli2 = (argv: string[]) => cli(argv, withGh('AISDLC-823'));
     const inBoard = path.join(board, 'note.txt');
     writeFileSync(inBoard, 'in board');
-    const outside = path.join(process.cwd(), 'package.json');
+    // The temp folder is allowed, and the checkout itself may lie under it (red-on-main runs
+    // there): narrow it, so "outside" does not depend on where the checkout is (AISDLC-1828).
+    const temp = path.join(root, 'temp');
+    mkdirSync(temp);
+    vi.stubEnv('TMPDIR', temp);
+    const outside = path.join(root, 'outside.txt');
+    writeFileSync(outside, 'outside');
     const outsideRes = await cli2([...base, '--note-file', outside]);
     expect(outsideRes.exit).toBe(2);
     expect(outsideRes.stderr).toContain('--note-file must be under');
-    const big = path.join(root, 'big.txt');
+    const big = path.join(temp, 'big.txt');
     writeFileSync(big, 'x'.repeat(4000 * 4 + 1));
     vi.restoreAllMocks();
     const bigRes = await cli2([...base, '--note-file', big]);
     expect(bigRes.exit).toBe(2);
     expect(bigRes.stderr).toContain('note limit');
     vi.restoreAllMocks();
-    expect((await cli2([...base, '--note-file', path.join(root, 'missing.txt')])).exit).toBe(2);
+    expect((await cli2([...base, '--note-file', path.join(temp, 'missing.txt')])).exit).toBe(2);
     vi.restoreAllMocks();
     expect((await cli2([...base, '--note-file', inBoard])).exit).toBe(0);
   });

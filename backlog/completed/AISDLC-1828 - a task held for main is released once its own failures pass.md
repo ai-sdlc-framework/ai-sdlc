@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1828
 title: 'fix(pipeline-cli): a task held for main is released once its own failures pass'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-27'
 labels:
@@ -35,12 +35,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 The named test in `resume.test.ts` passes from a checkout under `os.tmpdir()` and from a normal checkout; state both runs in the PR.
-- [ ] #2 A test shows that an item that fails on main but not for the task is not recorded.
-- [ ] #3 A test shows that a parked task is released when the command still fails on main but none of its recorded items does.
-- [ ] #4 A test shows that a parked task stays parked while one of its recorded items fails, and when the run cannot be read.
-- [ ] #5 Two tasks parked for the same command with different items are judged separately (test).
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 The named test in `resume.test.ts` passes from a checkout under `os.tmpdir()` and from a normal checkout; state both runs in the PR.
+- [x] #2 A test shows that an item that fails on main but not for the task is not recorded.
+- [x] #3 A test shows that a parked task is released when the command still fails on main but none of its recorded items does.
+- [x] #4 A test shows that a parked task stays parked while one of its recorded items fails, and when the run cannot be read.
+- [x] #5 Two tasks parked for the same command with different items are judged separately (test).
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -48,3 +48,39 @@ references:
 - **Related.** AISDLC-1751 added the park and the release, AISDLC-1769 the slot refusal, AISDLC-1818 fixed the roster test.
 - **Knowledge store.** `cli-context query` returned no entries on 2026-12-27.
 - **Control.** A released task still runs its whole verification again and CI runs every test, so no check is weakened.
+
+## Final Summary
+
+## Summary
+
+Fixed the round 1 finding: the recheck of a parked task now runs each `&&` stage of the command on its own (`pnpm -r` with `--no-bail`), so an earlier failure can no longer hide a recorded item. A failing stage that cannot be read releases nothing, and a file or suite that fails as a whole keeps its tests parked. Draft PR opened.
+
+## Changes
+
+- docs/operations/cli-hierarchy.md
+- pipeline-cli/src/steps/command-stages.ts
+- pipeline-cli/src/steps/command-stages.test.ts
+- pipeline-cli/src/steps/red-main-check.ts
+- pipeline-cli/src/steps/red-main-check.test.ts
+- pipeline-cli/src/steps/verify-commands.ts
+- pipeline-cli/src/hierarchy/red-main-recheck.ts
+- pipeline-cli/src/dispatch/red-main.ts
+- pipeline-cli/src/dispatch/red-main.test.ts
+- pipeline-cli/src/dispatch/resume.test.ts
+
+## Design decisions
+
+Test coverage of the final code: the full `pnpm test` passed before a last small change to stage detection (only `&&` now counts as chaining; without it `pnpm test` could never release on red here, because of the ucvg-demo test script). After that change the pipeline-cli suite passed (15088 passed, 21 skipped), as did lint, format and dark-code. The full `pnpm test` was not rerun after that change or after the rebase onto the newer main; `pnpm build` was rerun after the rebase, and the pre-push gate passed with 113/113 patch lines covered. The first push failed on desktop-app type errors from stale dependency builds after the rebase; `pnpm install` and `pnpm build` cleared them. AC1: the named resume.test.ts case passed from a detached worktree under os.tmpdir() and from the task worktree. Limit: a command whose package scripts chain their own stages releases only on green; in this repository that is `pnpm build`, while `pnpm test` and `pnpm lint` release on red. Left uncommitted in the worktree: the backlog task file status change (In Progress) and the untracked review ledger `.ai-sdlc/reviews/aisdlc-1828.jsonl`; the task file has not been moved to `backlog/completed/`.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (29468 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)

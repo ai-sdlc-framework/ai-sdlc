@@ -195,6 +195,12 @@ export interface RunVerifyOptions {
   narrowFrom?: string;
   /** Run `commands` as given, without expanding `pnpm test` (AISDLC-1751: the run on main). */
   exact?: boolean;
+  /**
+   * From this index on the commands are the stages of `command` (AISDLC-1828): each runs whatever
+   * the earlier ones did, and `failing` is `command` with the items of all that failed, or none
+   * when one of them cannot be read.
+   */
+  stages?: { from: number; command: string };
 }
 
 const ROOT_TEST_CHAIN_REST =
@@ -523,7 +529,9 @@ async function runAll(
 ): Promise<VerifyRunResult> {
   const env = slot ? { AI_SDLC_VITEST_MAX_WORKERS: String(slot.workers) } : undefined;
   const results: VerifyCommandResult[] = [];
-  for (const command of opts.commands) {
+  const red: VerifyCommandResult[] = [];
+  for (const [index, command] of opts.commands.entries()) {
+    const stageOf = opts.stages && index >= opts.stages.from ? opts.stages.command : undefined;
     slot?.heartbeat(); // progress: a run stuck past the stale threshold is reported (AISDLC-1413)
     const started = now().getTime();
     const r = await runner('sh', ['-c', command], {
@@ -537,7 +545,7 @@ async function runAll(
     const tail = tailOf(output, VERIFY_TAIL_LINES);
     const testCounts = isTestCommand(command) ? parseTestCounts(output) : undefined;
     const failingItems =
-      r.code !== 0 ? parseFailingItems(command, output, rootsOf(opts.cwd)) : undefined;
+      r.code !== 0 ? parseFailingItems(stageOf ?? command, output, rootsOf(opts.cwd)) : undefined;
     const res: VerifyCommandResult = {
       command,
       exitCode: r.code,
@@ -552,8 +560,22 @@ async function runAll(
     const key = verifyKeyFor(command);
     if (key) verifications[key] = r.code === 0 ? 'passed' : 'failed';
     if (r.code !== 0) {
-      return { ok: false, results, verifications, failing: res, ...base };
+      if (stageOf === undefined) {
+        return { ok: false, results, verifications, failing: res, ...base };
+      }
+      red.push(res);
     }
+  }
+  if (red.length > 0) {
+    const readable = red.every((x) => x.failingItems && !x.timedOut);
+    const { failingItems: _, ...first } = red[0]!;
+    const failing: VerifyCommandResult = {
+      ...first,
+      command: opts.stages!.command,
+      timedOut: red.some((x) => x.timedOut),
+      ...(readable ? { failingItems: [...new Set(red.flatMap((x) => x.failingItems ?? []))] } : {}),
+    };
+    return { ok: false, results, verifications, failing, ...base };
   }
   return { ok: true, results, verifications, ...base };
 }
