@@ -504,7 +504,12 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
     else process.env['AI_SDLC_VERIFY_FULL'] = savedFull;
   });
   const defaults = ['pnpm build', 'pnpm test', 'pnpm lint', 'pnpm format:check'];
-  const mk = (record: unknown, changed: string[] = ['pipeline-cli/src/a.ts'], broken?: RegExp) => {
+  const mk = (
+    record: unknown,
+    changed: string[] = ['pipeline-cli/src/a.ts'],
+    broken?: RegExp,
+    untracked: string[] = [],
+  ) => {
     const dir = mkdtempSync(join(tmpdir(), 'verify-narrow-'));
     for (const p of ['pipeline-cli', 'orchestrator']) {
       mkdirSync(join(dir, p, 'src'), { recursive: true });
@@ -523,7 +528,7 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
       .on(/status --porcelain/, ok(''))
       .on(/list-coverage-packages/, ok('["pipeline-cli"]\n'))
       .on(/diff --name-only/, ok(changed.join('\n') + '\n'))
-      .on(/ls-files/, ok(''))
+      .on(/ls-files/, ok(untracked.join('\n')))
       .on(
         /^pnpm ls /,
         ok(
@@ -646,6 +651,12 @@ describe('verify narrowing (AISDLC-1188, DEC-0372)', () => {
     expect(r.scope).toBe('affected');
     expect(exclusive).toBe(false);
     expect(shellCmds(m.fr).join('\n')).toContain('pnpm test:gates');
+    rmSync(m.dir, { recursive: true, force: true });
+  });
+
+  it('ignores the own ledger when it is untracked', async () => {
+    const m = mk(good, ['docs/a.md'], undefined, [ledger]);
+    expect((await run(m)).scope).toBe('affected');
     rmSync(m.dir, { recursive: true, force: true });
   });
 
