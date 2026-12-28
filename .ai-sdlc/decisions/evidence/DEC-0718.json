@@ -1,0 +1,517 @@
+{
+  "schemaVersion": 1,
+  "ref": "DEC-0718",
+  "draftSha256": "297ee2cb632cc87a2af8b72492c19e9c3ee1e44aa0c67bdff7d1f5d7bb0995c9",
+  "researchedBy": "general-purpose (sonnet)",
+  "researchedAt": "2026-12-28T13:57:44.000Z",
+  "entries": [
+    {
+      "id": "g1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-1819 (\"fix(pipeline-cli): plans count only questions that are really open\") has status To Do and sits in backlog/tasks.",
+      "source": {
+        "command": "cat 'backlog/tasks/AISDLC-1819 - plans count only questions that are really open.md'",
+        "output": "{\"title\":\"fix(pipeline-cli): plans count only questions that are really open\",\"status\":\"To Do\",\"folder\":\"backlog/tasks\"}",
+        "ranAt": "2026-12-28T13:51:09.570Z"
+      }
+    },
+    {
+      "id": "g2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Task AISDLC-636 (\"RFC-0049 Group B: dor.stage-b judgment-first Definition-of-Ready Stage B with refinement-reviewer escalation\") has status Done and sits in backlog/completed.",
+      "source": {
+        "command": "cat 'backlog/completed/aisdlc-636 - dor stage-b judgment first with subagent escalation.md'",
+        "output": "{\"title\":\"RFC-0049 Group B: dor.stage-b judgment-first Definition-of-Ready Stage B with refinement-reviewer escalation\",\"status\":\"Done\",\"folder\":\"backlog/completed\"}",
+        "ranAt": "2026-12-28T13:51:09.580Z"
+      }
+    },
+    {
+      "id": "g3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0468 (\"The planner resolves RFC Open Questions with the decision rubric when they fall in class (a)/(b); class (c) stays with the operator\") is answered: option planner-by-class was chosen by operator on 2026-12-04 16:26:14 UTC. Its options are planner-by-class, after-promotion, keep.",
+      "source": {
+        "command": "node pipeline-cli/bin/cli-decisions.mjs show DEC-0468",
+        "output": "{\"summary\":\"The planner resolves RFC Open Questions with the decision rubric when they fall in class (a)/(b); class (c) stays with the operator\",\"lifecycle\":\"answered\",\"options\":[\"planner-by-class\",\"after-promotion\",\"keep\"],\"answeredOptionId\":\"planner-by-class\",\"answeredBy\":\"operator\",\"answeredAt\":\"2026-12-04T16:26:14.695Z\"}",
+        "ranAt": "2026-12-28T13:51:09.848Z"
+      }
+    },
+    {
+      "id": "g4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0011-definition-of-ready-gate.md line 801 reads \"10. **Q10: Cost per check?** Stage A is $0. With Sonnet 4.6 + cache, Stage B is ~$0.001-0.005 per LLM call. Per Section 4.4 industry data, ~40-60% of unready issues fail at Stage A (no LLM call), and well-formed issues pass Stage A but still incur one Stage B call. At 100 issues/week per project, total LLM cost is ~$0.05-$0.30/week — negligible. The deterministic-first split also makes this number bounded: cost scales with issue volume, not with rubric complexity. Confirm during Phase 2b.\".",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 801,
+        "quote": "10. **Q10: Cost per check?** Stage A is $0. With Sonnet 4.6 + cache, Stage B is ~$0.001-0.005 per LLM call. Per Section 4.4 industry data, ~40-60% of unready issues fail at Stage A (no LLM call), and well-formed issues pass Stage A but still incur one Stage B call. At 100 issues/week per project, total LLM cost is ~$0.05-$0.30/week — negligible. The deterministic-first split also makes this number bounded: cost scales with issue volume, not with rubric complexity. Confirm during Phase 2b."
+      }
+    },
+    {
+      "id": "g5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0011-definition-of-ready-gate.md line 45 reads \"| v3 | 2026-04-30 | dominique | All 10 open questions resolved (Section 13). Library-function-with-shims architecture (Section 5.0-5.2), pluggable resolver registry, dual-fanout notifications, two-stage staleness, three-tier confidence gating, grandfather-on-rubric-revision. Sign-off complete. |\".",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 45,
+        "quote": "| v3 | 2026-04-30 | dominique | All 10 open questions resolved (Section 13). Library-function-with-shims architecture (Section 5.0-5.2), pluggable resolver registry, dual-fanout notifications, two-stage staleness, three-tier confidence gating, grandfather-on-rubric-revision. Sign-off complete. |"
+      }
+    },
+    {
+      "id": "g6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0011-definition-of-ready-gate.md line 17 reads \"evidence: artifacts/_dor/calibration.jsonl (158 evaluations, all stage A)\".",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 17,
+        "quote": "evidence: artifacts/_dor/calibration.jsonl (158 evaluations, all stage A)"
+      }
+    },
+    {
+      "id": "g7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0011-definition-of-ready-gate.md line 801 reads \"10. **Q10: Cost per check?** Stage A is $0. With Sonnet 4.6 + cache, Stage B is ~$0.001-0.005 per LLM call. Per Section 4.4 industry data, ~40-60% of unready issues fail at Stage A (no LLM call), and well-formed issues pass Stage A but still incur one Stage B call. At 100 issues/week per project, total LLM cost is ~$0.05-$0.30/week — negligible. The deterministic-first split also makes this number bounded: cost scales with issue volume, not with rubric complexity. Confirm during Phase 2b.\".",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 801,
+        "quote": "10. **Q10: Cost per check?** Stage A is $0. With Sonnet 4.6 + cache, Stage B is ~$0.001-0.005 per LLM call. Per Section 4.4 industry data, ~40-60% of unready issues fail at Stage A (no LLM call), and well-formed issues pass Stage A but still incur one Stage B call. At 100 issues/week per project, total LLM cost is ~$0.05-$0.30/week — negligible. The deterministic-first split also makes this number bounded: cost scales with issue volume, not with rubric complexity. Confirm during Phase 2b."
+      }
+    },
+    {
+      "id": "g8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "spec/rfcs/RFC-0011-definition-of-ready-gate.md line 757 reads \"| **Phase 2b: Refinement-reviewer agent (Stage B)** | 1-2 wk | New plugin agent at `ai-sdlc-plugin/agents/refinement-reviewer.md`; binary-yes/no prompts per Stage B gate; structured verdict output combining Stage A + Stage B | Agent achieves ≥90% Stage B match and ≥95% end-to-end match against corpus; calibration log writes; shadow-mode eval against last 4 weeks of real issues shows <5% disagreement vs Stage-A-only baseline |\".",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 757,
+        "quote": "| **Phase 2b: Refinement-reviewer agent (Stage B)** | 1-2 wk | New plugin agent at `ai-sdlc-plugin/agents/refinement-reviewer.md`; binary-yes/no prompts per Stage B gate; structured verdict output combining Stage A + Stage B | Agent achieves ≥90% Stage B match and ≥95% end-to-end match against corpus; calibration log writes; shadow-mode eval against last 4 weeks of real issues shows <5% disagreement vs Stage-A-only baseline |"
+      }
+    },
+    {
+      "id": "f1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Stage A is deterministic with no LLM; Stage B is the LLM check and runs only if Stage A passes.",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 208,
+        "quote": "**Stage B — LLM checks (run only if Stage A passes):**"
+      }
+    },
+    {
+      "id": "f2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The gate rejects when the lifecycle is Draft / Ready for Review or the RFC has an unresolved question.",
+      "source": {
+        "file": "pipeline-cli/src/dor/upstream-oq-gate.ts",
+        "line": 522,
+        "quote": "const rejected = lifecycleBlocked || unresolvedOqCount > 0;"
+      }
+    },
+    {
+      "id": "f3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Exceptions: a task with blocked.reason skips the gate, and an assumes: dependency never rejects.",
+      "source": {
+        "file": "pipeline-cli/src/dor/upstream-oq-gate.ts",
+        "line": 632,
+        "quote": "if (kind === 'assumes') {"
+      }
+    },
+    {
+      "id": "f4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No file under backlog/tasks mentions RFC-0011 today, so an open Q10 would refuse no open task now.",
+      "source": {
+        "command": "git grep -c 'RFC-0011' -- backlog/tasks",
+        "output": "(no output, exit 1: no matches)",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Q1 to Q9 carry RESOLVED and Q10 (line 801) does not: with fenced blocks skipped the finder reports Q1-Q9 resolved and Q10 open.",
+      "source": {
+        "command": "node: findOqEntries on RFC-0011 with fenced blocks blanked (pipeline-cli/dist)",
+        "output": "771-775,787,798,799,800 resolved=true; 801 resolved=false",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "On the unchanged file the finder sees only Q1-Q5 (lines 771-775); Q6-Q10 are unseen.",
+      "source": {
+        "command": "node: findOqEntries on RFC-0011 (pipeline-cli/dist)",
+        "output": "771,772,773,774,775 resolved=true; no other entries",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The section ends early at the comment line 778 inside a yaml fence.",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 684,
+        "quote": "# .ai-sdlc/dor-config.yaml"
+      }
+    },
+    {
+      "id": "f8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The finder ends the section at the next level 1 or 2 heading-looking line without skipping fences.",
+      "source": {
+        "file": "pipeline-cli/src/dor/upstream-oq-gate.ts",
+        "line": 427,
+        "quote": "const nextHeadingMatch = after.match("
+      }
+    },
+    {
+      "id": "f9",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1819 will skip fenced blocks.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1819 - plans count only questions that are really open.md",
+        "line": 43,
+        "quote": "Skip fenced code blocks when `findOqEntries` looks for the section and for questions."
+      }
+    },
+    {
+      "id": "f10",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "AISDLC-1819 AC4 allows only RFC-0038 and RFC-0039 to have open questions.",
+      "source": {
+        "file": "backlog/tasks/AISDLC-1819 - plans count only questions that are really open.md",
+        "line": 54,
+        "quote": "#4 On the RFCs of this repository only RFC-0038 and RFC-0039 have open questions, one each"
+      }
+    },
+    {
+      "id": "f11",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "artifacts/_dor/calibration.jsonl has 1,648 lines, none with a \"stage\":\"B\" gate and none with a cost/usd/token JSON key; all 1648 have stageBSource none.",
+      "source": {
+        "command": "wc -l; grep -c '\"stage\":\"B\"'; grep -ciE '\"[a-z_]*(cost|usd|token)[a-z_]*\":'; grep stageBSource (artifacts/_dor/calibration.jsonl)",
+        "output": "1648 lines; 0; 0; 1648 \"stageBSource\":\"none\"",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f12",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "dor.stage-b model calls have run (shadow, jev) and their cost was logged: main artifacts 740 rows with costUsd (mean 0.0000352, max 0.000705), .ai-sdlc/artifacts 303 rows (mean 0.0000408).",
+      "source": {
+        "command": "python: costUsd of judgmentId dor.stage-b rows in artifacts/_judgment and .ai-sdlc/artifacts/_judgment log-*.jsonl",
+        "output": "740 costed rows 2026-11-09..12-22 sum 0.02607 max 0.000704676; 303 rows 12-23..12-28 sum 0.01235",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f13",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A committed eval records the cost of 78 dor.stage-b calls (jev-1.13.0, not Sonnet).",
+      "source": {
+        "file": ".ai-sdlc/judgment-evals/dor.stage-b-jev-jev-1.13.0-2026-11-08.json",
+        "line": 51,
+        "quote": "\"totalCostUsd\": 0.002873723999999999"
+      }
+    },
+    {
+      "id": "f14",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "More than one paid dor.stage-b call per task occurs: 484 paid calls over 382 task ids, 82 ids with more than one, maximum 6.",
+      "source": {
+        "command": "python: count rows with costUsd>0 by taskId in both judgment log folders",
+        "output": "484 paid, 382 tasks, AISDLC-1603: 6, AISDLC-1565: 5, 82 tasks >1",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f15",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "One evaluation can make a judgment call and also a subagent call.",
+      "source": {
+        "file": "pipeline-cli/src/dor/composite.ts",
+        "line": 227,
+        "quote": "const stageB = await evaluateStageB(input, stageA, opts.stageB);"
+      }
+    },
+    {
+      "id": "f16",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A second judgment, dor.stage-b-pass, can also be evaluated in one invocation.",
+      "source": {
+        "file": "pipeline-cli/src/dor/composite.ts",
+        "line": 273,
+        "quote": "const outcome = await evaluateJudgment(dorStageBPassJudgment, judgmentInput, {"
+      }
+    },
+    {
+      "id": "f17",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "A subagent evaluation is one spawn with no retry in evaluateStageB.",
+      "source": {
+        "file": "pipeline-cli/src/dor/stage-b.ts",
+        "line": 337,
+        "quote": "const raw = await opts.spawner.spawn(spawnOpts);"
+      }
+    },
+    {
+      "id": "f18",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0011 section 4.4 also carries the per-call estimate and the deterministic-first reason.",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 227,
+        "quote": "one cached LLM call (~$0.001-0.005)."
+      }
+    },
+    {
+      "id": "f19",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0011 has Engineering, Product and Operator sign-off owners.",
+      "source": {
+        "file": "spec/rfcs/RFC-0011-definition-of-ready-gate.md",
+        "line": 36,
+        "quote": "- [x] Product owner — Alexander Kline (2026-05-04)"
+      }
+    },
+    {
+      "id": "f20",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "RFC-0049 cites the RFC-0011 cost estimate as motivation, not as a rule.",
+      "source": {
+        "file": "spec/rfcs/RFC-0049-system-one-judgment-layer.md",
+        "line": 116,
+        "quote": "subagent run (RFC-0011 estimates about 30 s and $0.001 to $0.005) to answer one"
+      }
+    },
+    {
+      "id": "f21",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The RFC registry README records Q10 as a partial, non-blocking open question.",
+      "source": {
+        "file": "spec/rfcs/README.md",
+        "line": 635,
+        "quote": "Q10 confirmation deferred to Phase 2b — non-blocking"
+      }
+    },
+    {
+      "id": "f22",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Searches found no code, config or gate that reads the Q10 cost figure; hits are RFC prose, the registry, completed tasks and the agent prompt.",
+      "source": {
+        "command": "git grep for 0.001|0.005|cost per check|Q10 and (stage.?b|dor).*(cost|usd) over tracked files",
+        "output": "no rule/config/gate threshold on the figure; judgment-config.yaml and dor-config.yaml hold no cost field",
+        "ranAt": "2026-12-28T13:53:58.000Z"
+      }
+    },
+    {
+      "id": "f23",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The count check needs a counts entry and a decision record for each open question.",
+      "source": {
+        "file": "scripts/check-rfc-oq-counts.mjs",
+        "line": 11,
+        "quote": "it also fails when an unresolved question has no record in the"
+      }
+    },
+    {
+      "id": "d1",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The counter exists.",
+      "what": "open-question finder",
+      "exists": {
+        "path": "pipeline-cli/src/dor/upstream-oq-gate.ts"
+      }
+    },
+    {
+      "id": "d2",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The counts file exists.",
+      "what": "counts file",
+      "exists": {
+        "path": "spec/rfcs/open-question-counts.json"
+      }
+    },
+    {
+      "id": "d3",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The calibration log exists locally (not tracked by git).",
+      "what": "DoR calibration log",
+      "exists": {
+        "path": "artifacts/_dor/calibration.jsonl"
+      }
+    },
+    {
+      "id": "d4",
+      "kind": "dependency",
+      "status": "checked",
+      "claim": "The RFC exists.",
+      "what": "RFC-0011",
+      "exists": {
+        "path": "spec/rfcs/RFC-0011-definition-of-ready-gate.md"
+      }
+    },
+    {
+      "id": "a1",
+      "kind": "assumption",
+      "status": "checked",
+      "claim": "A real Stage B call costs too little to change the two-stage design; above 0.05 USD per call would falsify it.",
+      "restsOn": ["f12", "f13", "f18"],
+      "falsifiedBy": "A measured Stage B cost (Sonnet subagent path) above 0.05 USD per call."
+    },
+    {
+      "id": "n1",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The two judgment log folders hold 1,043 dor.stage-b rows with a cost: 484 paid (cost above 0) and 559 zero-cost cache hits, all jev-1.13.0 in shadow.",
+      "source": {
+        "command": "python: judgmentId dor.stage-b rows with costUsd in artifacts/_judgment and .ai-sdlc/artifacts/_judgment log-*.jsonl",
+        "output": "1043 rows; 484 paid; 559 zero, all cacheHit",
+        "ranAt": "2026-12-28T13:56:38.000Z"
+      }
+    },
+    {
+      "id": "n2",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "Paid calls: mean about 0.00008 USD, maximum about 0.0007 USD, from 2026-11-09 to 2026-12-28.",
+      "source": {
+        "command": "python: same rows, costUsd > 0",
+        "output": "mean 0.0000794; max 0.000705; 2026-11-09T15:58:56Z to 2026-12-28T13:36:09Z",
+        "ranAt": "2026-12-28T13:56:38.000Z"
+      }
+    },
+    {
+      "id": "n3",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "DEC-0468 is answered: the planner resolves class (a)/(b) RFC open questions.",
+      "source": {
+        "record": "DEC-0468"
+      }
+    },
+    {
+      "id": "n4",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No rule depends on the cost figure and no backlog task mentions RFC-0011.",
+      "source": {
+        "command": "git grep -c 'RFC-0011' -- backlog/tasks; git grep for the cost figure",
+        "output": "no matches in backlog/tasks; no rule or config reads the figure",
+        "ranAt": "2026-12-28T13:56:38.000Z"
+      }
+    },
+    {
+      "id": "n5",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The median task has 2 dor.stage-b rows in the logs; AISDLC-1262 has 123, of which 119 are cache hits.",
+      "source": {
+        "command": "python: judgmentId dor.stage-b rows per taskId in both judgment log folders",
+        "output": "587 tasks, median 2; AISDLC-1262: 123 rows, 119 cacheHit",
+        "ranAt": "2026-12-28T13:57:44.000Z"
+      }
+    },
+    {
+      "id": "n6",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "No cap on evaluations per issue was found: the only limit found is maxRoundsBeforeHumanTriage (3), which escalates clarification rounds to a person and does not limit evaluations.",
+      "source": {
+        "command": "git grep for maxEval|per issue|maxRounds|rate limit|budget in pipeline-cli/src/dor and judgment",
+        "output": "only maxRoundsBeforeHumanTriage and the Stage A time budget",
+        "ranAt": "2026-12-28T13:57:44.000Z"
+      }
+    },
+    {
+      "id": "n7",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "The result cache belongs to the judgment layer (now in shadow); the subagent path in stage-b.ts has none.",
+      "source": {
+        "command": "git grep createJudgmentCache; grep cache pipeline-cli/src/dor/stage-b.ts",
+        "output": "createJudgmentCache used by judgment context when defaults.cache; no cache in stage-b.ts",
+        "ranAt": "2026-12-28T13:57:44.000Z"
+      }
+    },
+    {
+      "id": "n8",
+      "kind": "fact",
+      "status": "checked",
+      "claim": "composite.ts runs the Stage B judgment and subagent without first stopping on a Stage A failure.",
+      "source": {
+        "file": "pipeline-cli/src/dor/composite.ts",
+        "line": 185,
+        "quote": "const judged = opts.judgment"
+      }
+    }
+  ],
+  "draft": "DEC-0718: RFC-0011 question 10, \"Cost per check?\", has an answer but no resolution marker. May it be marked resolved?\n\n1. Requirement. RFC-0011 describes the readiness gate, which checks a task before work starts. Stage A is a fixed set of code checks and costs nothing. Stage B asks a language model. Question 10 asks what one Stage B check costs. The counter of open questions exists so that a person sees what still needs an answer (AISDLC-1819), and the readiness gate refuses a task that requires an RFC with an open question.\n\n2. Problem. The RFC text of question 10 gives an estimate and a reason why the cost stays bounded, and ends with \"Confirm during Phase 2b.\" Questions 1 to 9 carry a RESOLVED marker and question 10 does not. The current counter does not see question 10, because a comment line inside a fenced code block ends the section early. AISDLC-1819 repairs the counter, and question 10 then counts as open. The trade-off is an honest count against a gate that refuses tasks over a question that leaves no choice to make.\n\n3. Evidence. The version 3 line of the RFC says \"All 10 open questions resolved\". Question 10 estimates the cost for Sonnet 4.6. That path was not measured: artifacts/_dor/calibration.jsonl has 1,648 lines, and none of them holds a Stage B gate result or a cost field. A different path was measured: dor.stage-b calls that ran in shadow with the provider jev have their cost in the judgment logs (artifacts/_judgment and .ai-sdlc/artifacts/_judgment). Those logs hold 1,043 rows with a cost, of which 484 are paid calls, with a mean of about 0.00008 USD per paid call and a maximum of about 0.0007 USD. The RFC header already says that the capability dor.stage-b is degraded. The RFC text says that an issue which fails Stage A makes no model call, but pipeline-cli/src/dor/composite.ts runs Stage B without stopping on a Stage A failure; the resolution says so.\n\n4. Options.\n- mark: write a resolution for question 10 that keeps the two-stage design as the answer, drops the claim that the cost is bounded, and says plainly which path was measured and which was not. It builds one changed paragraph in the RFC and three changed lines in the RFC index. Undoing it means editing that text again, which is easy.\n- open: keep question 10 open, record one open question for RFC-0011, file a question record and relax acceptance criterion 4 of AISDLC-1819. It builds one count entry and one question record. Undoing it means removing both, which is easy. No file in backlog/tasks mentions RFC-0011 today, so an open question would block no current task.\nDeleting question 10 was considered and left out, because the marker keeps the record of what was estimated and what was measured. What would make us reject both: a rule somewhere that depends on the cost figure. The search found none.\n\n5. Recommendation: mark. The design question is settled: a fixed set of code checks plus one language model stage. Cost follows the number of evaluations, and nothing found caps that number per issue: the median task has 2 dor.stage-b rows in the logs, and one task has 123, nearly all of them cache hits. Only the shadow path has that cache. What remains is a measurement, not a choice. Strongest case against: the text asked for a confirmation on Sonnet 4.6 that never happened, a marker can hide that, and keeping the question open would block nothing today. The recommendation survives because the resolution states that the Sonnet path is unmeasured. Trace: the RFC text, the counter in pipeline-cli/src/dor/upstream-oq-gate.ts, spec/rfcs/open-question-counts.json, spec/rfcs/README.md and artifacts/_dor/calibration.jsonl, which all exist. Silent failure: the Sonnet path is switched on later and costs far more than the estimate; calibration.jsonl has no cost field, so that log would not show it, and many evaluations of one issue would each be paid.\nAssumption: the real cost of a Stage B call stays small enough that nobody would change the two-stage design because of it. A measured cost above 0.05 USD per call would falsify it; that threshold is the author's own choice.\n\n6. Domain review. The sign-off section of RFC-0011 lists engineering, product and operator owners. The change records a cost fact and changes no design, so the planner decides it under DEC-0468. The change is reversible and loosens no gate: the current gate does not count question 10 as open today.\n",
+  "structure": {
+    "situation": "A new task names RFC-0011. Once the counter sees question 10, the readiness gate would refuse that task over a cost estimate that offers no design choice.",
+    "links": [],
+    "options": [
+      {
+        "id": "mark",
+        "builds": {
+          "text": "One changed paragraph in RFC-0011 and three lines in the RFC index.",
+          "quote": "It builds one changed paragraph in the RFC and three changed lines in the RFC index."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Edit the text again.",
+          "quote": "Undoing it means editing that text again, which is easy."
+        },
+        "effects": []
+      },
+      {
+        "id": "open",
+        "builds": {
+          "text": "One count entry and one question record.",
+          "quote": "It builds one count entry and one question record."
+        },
+        "undo": {
+          "level": "easy",
+          "text": "Remove both.",
+          "quote": "Undoing it means removing both, which is easy."
+        },
+        "effects": []
+      }
+    ]
+  }
+}
