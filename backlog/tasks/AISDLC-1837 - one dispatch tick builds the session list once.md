@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1837
 title: 'fix(hierarchy): one dispatch tick builds the session list once'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
