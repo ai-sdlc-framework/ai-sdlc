@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1851
 title: 'fix(pipeline-cli): a cancelled gate run with the higher id is not read as a failure'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -36,11 +36,11 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A test with the rows of PR #4313 (cancelled run with the higher id, surviving run in progress) classifies the PR as `pending`.
-- [ ] #2 The same rows with a passed rollup in the surviving run no longer classify as `real-failure`, and with a failed job in the surviving run they do.
-- [ ] #3 A test shows that a head whose runs were all cancelled is classified as before.
-- [ ] #4 The existing tests of AISDLC-1382, AISDLC-1462 and AISDLC-1712 pass unchanged.
-- [ ] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test with the rows of PR #4313 (cancelled run with the higher id, surviving run in progress) classifies the PR as `pending`.
+- [x] #2 The same rows with a passed rollup in the surviving run no longer classify as `real-failure`, and with a failed job in the surviving run they do.
+- [x] #3 A test shows that a head whose runs were all cancelled is classified as before.
+- [x] #4 The existing tests of AISDLC-1382, AISDLC-1462 and AISDLC-1712 pass unchanged.
+- [x] #5 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -49,3 +49,31 @@ references:
 - **Related.** AISDLC-1844 changes which gate run is cancelled in the workflow file; it does not change this classifier.
 - **Knowledge store.** `cli-context query` was run on 2026-12-28 and returned no entry.
 - **Control.** A failure of a run that finished still blocks, and a head is never read as green without a passed rollup, so no control is weakened.
+
+## Final Summary
+
+## Summary
+
+A cancelled gate run with the higher id is no longer read as a failure: an older run of the same workflow that was not cancelled now replaces it. Draft PR #4350 is open.
+
+## Changes
+
+- pipeline-cli/src/hierarchy/pr-state.ts
+- pipeline-cli/src/hierarchy/pr-state.test.ts
+
+## Design decisions
+
+Build and cli-verify passed before the rebase onto origin/main. The first push failed in the pre-push coverage run on a 30 s timeout in pipeline-cli/src/cli/orchestrator.test.ts, a file this change does not touch. That file passed alone (30/30) with load average around 20, and the second push passed all gates with 11/11 patch lines covered. The task file in the worktree still has an uncommitted status change (To Do to In Progress) that was there before my work; I did not commit it or move the file to backlog/completed/.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (4728 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
