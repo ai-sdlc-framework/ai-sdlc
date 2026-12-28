@@ -392,6 +392,8 @@ zero.
 - **Sidebar and menu column:** entries are full-width 2rem buttons with 0.375rem corners. Hover
   takes the Hover neutral; the selected entry takes the Selected tint, an indigo border and weight
   600. Column headings are uppercase Labels.
+- **Running sessions:** under Sessions, one indented monospace entry per session that is not
+  stopped: planner, dispatch, then the executors. It opens Sessions with that session attached.
 
 ### Project rail and back link
 

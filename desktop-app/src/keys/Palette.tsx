@@ -12,6 +12,7 @@ import {
 import styles from './Palette.module.css';
 
 const PLURAL: Record<(typeof ITEM_KINDS)[number], string> = {
+  session: 'running sessions',
   decision: 'decisions',
   rfc: 'RFCs',
   task: 'open tasks',

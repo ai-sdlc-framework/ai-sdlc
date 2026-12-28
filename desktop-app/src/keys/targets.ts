@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { str, rec } from '../views/DecisionsView.js';
+import { readSessions, runningSessions } from '../views/sessions.js';
 import { MENU_ENTRIES, type MenuEntry } from '../menu.js';
 import type { ProjectRow, ViewApi } from '../service.js';
 
@@ -7,7 +8,8 @@ import type { ProjectRow, ViewApi } from '../service.js';
 export const PALETTE_EVENT = 'ai-sdlc-palette';
 
 /** What the palette can go to (AISDLC-1604). Navigation only. */
-export type TargetKind = 'command' | 'project' | 'view' | 'decision' | 'rfc' | 'task' | 'issue';
+export type TargetKind =
+  'command' | 'project' | 'view' | 'session' | 'decision' | 'rfc' | 'task' | 'issue';
 
 export interface Target {
   key: string;
@@ -25,6 +27,7 @@ export const KIND_LABEL: Record<TargetKind, string> = {
   command: 'Command',
   project: 'Project',
   view: 'View',
+  session: 'Session',
   decision: 'Decision',
   rfc: 'RFC',
   task: 'Task',
@@ -32,7 +35,7 @@ export const KIND_LABEL: Record<TargetKind, string> = {
 };
 
 /** The kinds that are read from the service when the palette opens. */
-export const ITEM_KINDS = ['decision', 'rfc', 'task', 'issue'] as const;
+export const ITEM_KINDS = ['session', 'decision', 'rfc', 'task', 'issue'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 const LIMIT = 200;
@@ -105,6 +108,12 @@ type Reader = (api: ViewApi, project: string) => Promise<Target[]>;
 
 /** The calls are the ones the views and the waiting list already make; none is new. */
 const READERS: Record<ItemKind, Reader> = {
+  // A session has no detail to open: going to it attaches it in the Sessions view.
+  session: async (api, project) =>
+    runningSessions(await readSessions(api, project)).map(({ entry }) => ({
+      ...item('session', project, entry.name, `Running ${entry.role}`, 'Sessions'),
+      focusId: null,
+    })),
   decision: async (api, project) => {
     const r = await api.call('decisions.list', { limit: LIMIT }, project);
     return r.items.map((d) =>

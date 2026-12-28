@@ -1,14 +1,27 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { ViewApi } from '../service.js';
 import { TerminalPane } from './TerminalPane.js';
 import styles from './ControlViews.module.css';
 import { createXterm, type CreateTerm } from './xterm-term.js';
 
+export type Attach = (project: string, session: string) => void;
+
 interface Holder {
   attached: { project: string; session: string } | null;
   /** Attaches the session, or closes the pane when it is the attached one. */
   toggle: (project: string, session: string) => void;
+  /** Attaches the session; the attached one stays attached. */
+  attach: Attach;
   /** Where the pane is shown; the returned function takes it off the page again. */
   slot: (el: HTMLElement | null) => void | (() => void);
 }
@@ -31,6 +44,8 @@ export function AttachedTerminal(props: {
   api: ViewApi;
   keeps: (project: string) => boolean;
   createTerm?: CreateTerm;
+  /** Lets the owner of the holder attach from outside it (Go to anything). */
+  attachRef?: Ref<Attach>;
   children: ReactNode;
 }) {
   const [attached, setAttached] = useState<Holder['attached']>(null);
@@ -49,6 +64,12 @@ export function AttachedTerminal(props: {
       a?.project === project && a.session === session ? null : { project, session },
     );
   }, []);
+  const attach = useCallback((project: string, session: string) => {
+    setAttached((a) =>
+      a?.project === project && a.session === session ? a : { project, session },
+    );
+  }, []);
+  useImperativeHandle(props.attachRef, () => attach, [attach]);
   const slot = useCallback(
     (el: HTMLElement | null) => {
       if (!el) return;
@@ -69,7 +90,7 @@ export function AttachedTerminal(props: {
     button?.focus();
   };
   return (
-    <HolderContext.Provider value={{ attached, toggle, slot }}>
+    <HolderContext.Provider value={{ attached, toggle, attach, slot }}>
       {props.children}
       {attached &&
         createPortal(

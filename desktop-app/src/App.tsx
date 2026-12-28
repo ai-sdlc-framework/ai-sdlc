@@ -47,7 +47,9 @@ import { pickFolder as defaultPickFolder } from './pick-folder.js';
 import type { ProjectRow, ServiceStore, ViewApi } from './service.js';
 import { restartApp as defaultRestartApp } from './restart.js';
 import { UpdateNotice } from './UpdateNotice.js';
-import { AttachedTerminal } from './views/attached-terminal.js';
+import { AttachedTerminal, useAttachedTerminal, type Attach } from './views/attached-terminal.js';
+import { useSessionsRead } from './views/ControlViews.js';
+import { SessionsContext, runningSessions } from './views/sessions.js';
 import { ProjectView } from './views/index.js';
 import type { CreateTerm } from './views/xterm-term.js';
 import { ZOOM_EVENT, hasNativeMenu, zoomBy, type ZoomStep } from './zoom.js';
@@ -178,6 +180,9 @@ function Frame(props: {
   onEntry: (e: MenuEntry) => void;
 }) {
   const { entry } = props;
+  const sessions = useSessionsRead(props.api, props.project.id, props.project.available);
+  const running = sessions.load.kind === 'ready' ? runningSessions(sessions.load.value) : [];
+  const { attached, attach } = useAttachedTerminal()!;
   const [slotted, setSlotted] = useState(false);
   const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null);
   const backSlot = useMemo(
@@ -187,48 +192,77 @@ function Frame(props: {
   return (
     <BackContext.Provider value={backSlot}>
       <HeaderSlotContext.Provider value={headSlot}>
-        <MenuColumn aria-label={`Menu of ${props.project.id}`} data-pane="menu" tabIndex={-1}>
-          <SidebarHeading>{props.project.id}</SidebarHeading>
-          <ul className={styles.menu}>
-            {MENU_ENTRIES.map((e, i) => {
-              const key = viewBinding(i);
-              return (
-                <li key={e}>
-                  <MenuItem
-                    data-nav
-                    selected={e === entry}
-                    hint={keyLabel(key)}
-                    aria-keyshortcuts={ariaKeys(key)}
-                    tooltip={e}
-                    onClick={() => props.onEntry(e)}
-                  >
-                    {e}
-                  </MenuItem>
-                </li>
-              );
-            })}
-          </ul>
-        </MenuColumn>
-        <ContentPane aria-label={entry} id="content" data-pane="list">
-          {props.back && !slotted && <BackLink step={props.back} onBack={props.onBack} />}
-          <div className={styles.headingRow}>
-            <h2 className={styles.heading}>{entry}</h2>
-            <div ref={setHeadSlot} className={styles.headingActions} />
-          </div>
-          {props.project.available ? (
-            <ProjectView
-              key={`${entry}-${props.openNonce}`}
-              entry={entry}
-              api={props.api}
-              project={props.project.id}
-              focusId={props.focusId}
-            />
-          ) : (
-            <ErrorState role="status">
-              This project is not available: its folder no longer exists.
-            </ErrorState>
-          )}
-        </ContentPane>
+        <SessionsContext.Provider value={sessions}>
+          <MenuColumn aria-label={`Menu of ${props.project.id}`} data-pane="menu" tabIndex={-1}>
+            <SidebarHeading>{props.project.id}</SidebarHeading>
+            <ul className={styles.menu}>
+              {MENU_ENTRIES.map((e, i) => {
+                const key = viewBinding(i);
+                return (
+                  <li key={e}>
+                    <MenuItem
+                      data-nav
+                      selected={e === entry}
+                      hint={keyLabel(key)}
+                      aria-keyshortcuts={ariaKeys(key)}
+                      tooltip={e}
+                      onClick={() => props.onEntry(e)}
+                    >
+                      {e}
+                    </MenuItem>
+                    {e === 'Sessions' && running.length > 0 && (
+                      <ul aria-label="Running sessions" className={styles.submenu}>
+                        {running.map(({ entry: { name } }) => {
+                          const shown =
+                            entry === 'Sessions' &&
+                            attached?.project === props.project.id &&
+                            attached.session === name;
+                          return (
+                            <li key={name}>
+                              <MenuItem
+                                data-nav
+                                selected={shown}
+                                aria-current={shown ? 'true' : undefined}
+                                className={styles.sessionItem}
+                                tooltip={name}
+                                onClick={() => {
+                                  attach(props.project.id, name);
+                                  props.onEntry('Sessions');
+                                }}
+                              >
+                                {name}
+                              </MenuItem>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </MenuColumn>
+          <ContentPane aria-label={entry} id="content" data-pane="list">
+            {props.back && !slotted && <BackLink step={props.back} onBack={props.onBack} />}
+            <div className={styles.headingRow}>
+              <h2 className={styles.heading}>{entry}</h2>
+              <div ref={setHeadSlot} className={styles.headingActions} />
+            </div>
+            {props.project.available ? (
+              <ProjectView
+                key={`${entry}-${props.openNonce}`}
+                entry={entry}
+                api={props.api}
+                project={props.project.id}
+                focusId={props.focusId}
+              />
+            ) : (
+              <ErrorState role="status">
+                This project is not available: its folder no longer exists.
+              </ErrorState>
+            )}
+          </ContentPane>
+        </SessionsContext.Provider>
       </HeaderSlotContext.Provider>
     </BackContext.Provider>
   );
@@ -334,11 +368,13 @@ export function App({
   const addProjectRef = useRef(addProject);
   addProjectRef.current = addProject;
 
+  const attachRef = useRef<Attach>(null);
   const goTo = useCallback((t: Target) => {
     if (t.kind === 'command') {
       void addProjectRef.current();
       return;
     }
+    if (t.kind === 'session') attachRef.current?.(t.project, t.id);
     setBack(null);
     setSelected(t.project);
     setEntry(t.entry);
@@ -491,7 +527,12 @@ export function App({
     (selected === null || selected === id) && snap.projects.some((p) => p.id === id && p.available);
 
   return (
-    <AttachedTerminal api={store.api} keeps={keepsTerminal} createTerm={createTerm}>
+    <AttachedTerminal
+      api={store.api}
+      keeps={keepsTerminal}
+      createTerm={createTerm}
+      attachRef={attachRef}
+    >
       <a
         className="skip-link"
         href="#content"
