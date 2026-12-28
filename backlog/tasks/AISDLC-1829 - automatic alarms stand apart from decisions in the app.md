@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1829
 title: 'fix(desktop-app): automatic alarms stand apart from decisions in the app'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
