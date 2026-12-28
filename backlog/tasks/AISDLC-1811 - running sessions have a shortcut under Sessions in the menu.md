@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1811
 title: 'feat(desktop-app): running sessions have a shortcut under Sessions in the menu'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
