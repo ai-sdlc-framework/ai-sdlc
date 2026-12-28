@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1832
 title: 'fix(hierarchy): a review check that ran before its verdict record arrived is rerun, not sent back to a developer'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
