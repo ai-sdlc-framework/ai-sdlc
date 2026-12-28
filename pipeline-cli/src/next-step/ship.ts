@@ -60,7 +60,8 @@ import {
   MARKER_PREFIX,
 } from '../incremental-review/incremental.js';
 import { attachVerdictRecordDraft } from './review-finalize.js';
-import { runTrustedPush } from '../runtime/trusted-push.js';
+import { isSlotWaitRefusal, runTrustedPush } from '../runtime/trusted-push.js';
+import { VERIFY_SLOT_REFUSED_CAUSE } from '../runtime/verify-slots.js';
 import { buildVerdictRefspec } from './verdict-ref-push.js';
 import { markTaskDone } from './task-done.js';
 import { clearRejectedPush, saveRejectedPush } from './rejected-push.js';
@@ -399,7 +400,8 @@ const PUSH_ATTEMPTS = 2;
 const PUSH_FAILED_CAUSE = 'push-failed';
 /** The target PR's branch gained commits; not a mechanical shape, so no playbook rebases it. */
 const FIX_TARGET_MOVED_CAUSE = 'fix-target-moved';
-const PUSH_TIMEOUT_MS = 30 * 60_000;
+/** Above the hook's 30-minute slot wait plus its other gates, so the refusal is reported. */
+const PUSH_TIMEOUT_MS = 60 * 60_000;
 
 /**
  * Close the run: mark Done, push, open the DRAFT PR, flip it ready. Returns the
@@ -567,6 +569,7 @@ async function shipInner(
   // Step 11a — push. RFC-0061 Phase 2: no signing and no envelope check; the push fails for git
   // reasons only, and the verdict ref rides the same atomic push.
   let pushRc = 1;
+  let slotRefused = false;
   let pushErr = '';
   let diverged = false;
   // Read once, before any push or fetch of this run: a ref created by our own fetch was never
@@ -616,6 +619,9 @@ async function shipInner(
     pushRc = push.code;
     pushErr = (push.stderr || push.stdout).trim();
     if (pushRc === 0) break;
+    // AISDLC-1846: the retry limit is reached; another attempt would only wait again.
+    slotRefused = isSlotWaitRefusal(push);
+    if (slotRefused) break;
     // AISDLC-1717: nobody but this run may be overwritten on the target PR's branch, so a fix
     // task stops here; it never takes the lease fallback below.
     if (fixesPr !== undefined && /non-fast-forward|fetch first/i.test(pushErr)) {
@@ -683,8 +689,16 @@ async function shipInner(
       'aborted',
       diverged
         ? `non-fast-forward push to '${state.branch}'; cleanup is to delete the remote branch and rerun, but that is destructive, confirm with the operator first (no force-push is attempted)`
-        : `push to '${state.branch}' failed after ${PUSH_ATTEMPTS} attempts (last exit ${pushRc}); git output:\n${lastLines}`,
-      { cause: diverged ? PUSH_NON_FAST_FORWARD_CAUSE : PUSH_FAILED_CAUSE },
+        : slotRefused
+          ? `push to '${state.branch}' refused for a verify-slot wait; git output:\n${lastLines}`
+          : `push to '${state.branch}' failed after ${PUSH_ATTEMPTS} attempts (last exit ${pushRc}); git output:\n${lastLines}`,
+      {
+        cause: diverged
+          ? PUSH_NON_FAST_FORWARD_CAUSE
+          : slotRefused
+            ? VERIFY_SLOT_REFUSED_CAUSE
+            : PUSH_FAILED_CAUSE,
+      },
     );
   }
 

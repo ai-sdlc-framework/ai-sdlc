@@ -593,7 +593,8 @@ export function findHeldClaim(boardDir: string, workerId: string): string | unde
  *      (and is not `any`), whose `noClaimBefore` is in the future (OQ-7
  *      quota cool-down), or that fails the ordering rules (`blockedBy`,
  *      unmet `after`, busy `sequenceGroup`).
- *   3. Order the rest by `wave` (lower first), `priority` (lower first; a
+ *   3. Put tasks with an open pull request first (AISDLC-1846). Within that,
+ *      order by `wave` (lower first), `priority` (lower first; a
  *      manifest with no priority sorts after every one that has one), then
  *      enqueue time (file mtime, oldest first). Manifests without the new
  *      fields all tie on wave and priority, so they stay FIFO.
@@ -1204,10 +1205,56 @@ function orderEligible(
 
   if (rankingModeOf(boardDir) === 'effective-priority') sortEffective(boardDir, eligible, wallNow);
   else sortLegacy(eligible);
+  openPrFirst(boardDir, eligible);
   return eligible;
 }
 
 type Ranked = { fullPath: string; manifest: DispatchManifest; mtimeMs: number };
+
+/**
+ * AISDLC-1846: in both ranking modes a task with an open pull request goes before one without,
+ * so interrupted work finishes before new work starts. Stable: the mode's order holds within
+ * each half. It only reorders; eligibility was decided before.
+ */
+function openPrFirst(boardDir: string, eligible: Ranked[]): void {
+  const open = openPrLookup(boardDir);
+  const rank = new Map(eligible.map((e) => [e, open(e.manifest) ? 0 : 1]));
+  eligible.sort((a, b) => rank.get(a)! - rank.get(b)!);
+}
+
+/**
+ * Whether a queued manifest has an open pull request: the PR it resumes or fixes, or a task PR
+ * recorded under `landing/`. A PR recorded as landed or closed does not count.
+ */
+function openPrLookup(boardDir: string): (manifest: DispatchManifest) => boolean {
+  const dir = path.join(boardDir, 'landing');
+  const finished = new Set<number>();
+  const openTasks = new Set<string>();
+  for (const entry of safeReaddir(dir)) {
+    if (!/^\d+\.json$/.test(entry)) continue;
+    try {
+      const r = JSON.parse(readFileSync(path.join(dir, entry), 'utf-8')) as {
+        pr?: number;
+        kind?: string;
+        taskId?: string;
+        landed?: string;
+        closedUnlanded?: string;
+      };
+      if (r.landed || r.closedUnlanded) {
+        if (r.pr !== undefined) finished.add(r.pr);
+      } else if (r.kind === 'task' && r.taskId) {
+        openTasks.add(r.taskId.toLowerCase());
+      }
+    } catch {
+      /* unreadable record: no effect on the order */
+    }
+  }
+  return (manifest) => {
+    const pr = manifest.resume?.prNumber ?? manifest.fixesPr;
+    if (pr !== undefined) return !finished.has(pr);
+    return openTasks.has(manifest.taskId.toLowerCase());
+  };
+}
 
 /** Legacy order: wave, manifest priority, then enqueue time (stable sort, oldest first). */
 function sortLegacy(eligible: Ranked[]): void {
@@ -1253,6 +1300,7 @@ export function rankingShadow(
   const legacy = orderEligible(boardDir, candidates, undefined, now);
   const alt = [...legacy];
   sortEffective(boardDir, alt, now().getTime());
+  openPrFirst(boardDir, alt);
   return shadowLine(
     legacy.map((e) => e.manifest.taskId),
     alt.map((e) => e.manifest.taskId),

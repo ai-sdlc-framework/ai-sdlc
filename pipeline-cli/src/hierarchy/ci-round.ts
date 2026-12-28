@@ -53,7 +53,50 @@ function failedSteps(stdout: string): string[] {
   }
 }
 
+/** Reads of the failing run's log before the note is written without it (AISDLC-1846). */
+export const CI_LOG_ATTEMPTS = 3;
+const CI_LOG_PAUSE_MS = 2000;
+
+const FAILED_CHECK_RE = /^(FAILURE|TIMED_OUT|STARTUP_FAILURE|ERROR)$/;
+/** The merge rollup only repeats another check's failure. */
+const ROLLUP_CHECK = 'ai-sdlc/pr-ready';
+
+interface CheckRollup {
+  name?: string;
+  context?: string;
+  conclusion?: string;
+  state?: string;
+}
+
+/** Names of the failed check runs on the pull request; empty when they cannot be read. */
+function failedChecks(run: CommandRunner, cwd: string, pr: number): string[] {
+  try {
+    const r = run('gh', ['pr', 'view', String(pr), '--json', 'statusCheckRollup'], { cwd });
+    if (r.status !== 0) return [];
+    const checks =
+      (JSON.parse(r.stdout) as { statusCheckRollup?: CheckRollup[] }).statusCheckRollup ?? [];
+    const names = [
+      ...new Set(
+        checks
+          .filter((c) => FAILED_CHECK_RE.test(c.conclusion || c.state || ''))
+          .map((c) => c.name ?? c.context ?? '')
+          .filter((n) => n !== ''),
+      ),
+    ];
+    const jobs = names.filter((n) => n !== ROLLUP_CHECK);
+    return jobs.length > 0 ? jobs : names;
+  } catch {
+    return [];
+  }
+}
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 export interface CiNoteInput {
+  /** Wait between two reads of the log; tests inject a stand-in. */
+  sleep?: (ms: number) => void;
   pr: number;
   headSha: string;
   failingLine?: string;
@@ -107,15 +150,23 @@ export function findPlannerRuling(
 /** Build the note text. Never throws; a missing run or log is stated in the note. */
 export function buildCiRoundNote(run: CommandRunner, cwd: string, input: CiNoteInput): string {
   const { headSha } = input;
-  const runId = resolveGateRunId(run, cwd, headSha);
+  let runId: string | undefined;
   let steps: string[] = [];
   let log: string | undefined;
-  if (runId) {
-    const jobs = run('gh', ['run', 'view', runId, '--json', 'jobs'], { cwd });
-    if (jobs.status === 0) steps = failedSteps(jobs.stdout);
-    const l = run('gh', ['run', 'view', runId, '--log-failed'], { cwd });
-    if (l.status === 0 && l.stdout.trim() !== '') log = tailLog(l.stdout);
+  for (let attempt = 1; attempt <= CI_LOG_ATTEMPTS; attempt += 1) {
+    runId ||= resolveGateRunId(run, cwd, headSha);
+    if (runId) {
+      if (steps.length === 0) {
+        const jobs = run('gh', ['run', 'view', runId, '--json', 'jobs'], { cwd });
+        if (jobs.status === 0) steps = failedSteps(jobs.stdout);
+      }
+      const l = run('gh', ['run', 'view', runId, '--log-failed'], { cwd });
+      if (l.status === 0 && l.stdout.trim() !== '') log = tailLog(l.stdout);
+    }
+    if (log !== undefined) break;
+    if (attempt < CI_LOG_ATTEMPTS) (input.sleep ?? sleepSync)(CI_LOG_PAUSE_MS);
   }
+  if (steps.length === 0) steps = failedChecks(run, cwd, input.pr);
   const stepName = steps.length > 0 ? steps.join('; ') : (input.failingLine ?? 'unknown step');
   const ruling = findPlannerRuling(run, cwd, input.pr, input.since, input.trustedLogins);
   if (ruling) {
