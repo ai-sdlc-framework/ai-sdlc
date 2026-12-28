@@ -189,7 +189,7 @@ describe('Resources view: stale and stopped', () => {
     stub.state.down = true;
     await wait(RESOURCES_POLL_MS);
     const now = card(el, 'Now').textContent!;
-    expect(now).toContain('The control service is not running. Start it with:');
+    expect(now).toContain('The control service is not running. Download ai-sdlc-service');
     expect(now).toContain('cli-hierarchy service install');
     expect(now).toContain('Not live. These values are 12 seconds old.');
     expect(card(el, 'Limits').textContent).toContain('Not live');

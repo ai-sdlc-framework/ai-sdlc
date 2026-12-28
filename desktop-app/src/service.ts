@@ -14,6 +14,9 @@ import { readProjectNotices } from './home/notices.js';
 import { openTransport, type SocketFactory } from './ws-transport.js';
 
 export const INSTALL_HINT = 'cli-hierarchy service install';
+/** How to get the service without a checkout (AISDLC-1848). */
+export const DOWNLOAD_HINT =
+  'Download ai-sdlc-service for your platform from the desktop app release on GitHub, unpack it and run ./ai-sdlc-service install inside your project';
 /** What a call fails with while there is no connection. */
 export const NOT_CONNECTED = 'Not connected to the service.';
 
@@ -75,7 +78,7 @@ export function unsupportedMessage(e: UnsupportedContractError): string {
     : `This app is older than the service: the service speaks contract ${e.serviceContractVersion}, this app knows major version ${e.clientMajor}. Update the app.`;
 }
 
-const notInstalledMessage = `The local service is not installed or is not answering. Install it with: ${INSTALL_HINT}`;
+const notInstalledMessage = `The local service is not installed or is not answering. ${DOWNLOAD_HINT}. From a checkout: ${INSTALL_HINT}`;
 
 async function pages<T>(
   fetchPage: (cursor?: string) => Promise<{ items: T[]; next: string | null }>,

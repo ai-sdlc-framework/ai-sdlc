@@ -4,7 +4,21 @@
 
 These builds are **unsigned** (macOS builds carry an ad-hoc signature only and are not notarized). Your operating system warns on first run; the steps below accept that warning for this app. Verify the download against `SHA256SUMS.txt` first (`shasum -a 256 -c SHA256SUMS.txt --ignore-missing` on macOS or Linux; `Get-FileHash <file>` on Windows).
 
-**Prerequisite: the control service.** The app connects to the local control service and shows nothing without it. Install it with `cli-hierarchy service install`. Without a repository checkout that works once `@ai-sdlc/control-service` and `@ai-sdlc/control-contract` are on npm (AISDLC-1574); until then the service installs only from a checkout.
+### First: the control service (macOS and Linux)
+
+The app connects to the local control service and shows nothing without it. Each release carries it prebuilt, with its own Node runtime: `ai-sdlc-service_<version>_<platform>.tar.gz` for `macos-arm64` (Apple Silicon), `macos-x64` (Intel) and `linux-x64`. You need no Node, pnpm or copy of the source. There is no Windows archive yet.
+
+Set the version of this release and your platform, then run this **inside the project you want to see**:
+
+```sh
+VERSION=<version>            # the number of this release, for example 0.6.0
+PLATFORM=macos-arm64         # or macos-x64, linux-x64
+curl -LO "https://github.com/ai-sdlc-framework/ai-sdlc/releases/download/desktop-app-v$VERSION/ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
+tar -xzf "ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
+"./ai-sdlc-service_${VERSION}_$PLATFORM/ai-sdlc-service" install
+```
+
+`install` copies the service to `~/.local/share/ai-sdlc/service/<version>`, so the download can be deleted, starts it as a launchd job and registers the project when it has a `.ai-sdlc/` folder. Check it with `ai-sdlc-service status` (`job: installed`, `service: answering`); `ai-sdlc-service remove` removes the job. On Linux there is no launchd: `install` prints the command to run under your own supervisor.
 
 ### macOS (`.dmg`: `aarch64` for Apple Silicon, `x64` for Intel)
 

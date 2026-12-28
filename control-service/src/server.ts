@@ -439,7 +439,17 @@ export async function startControlService(opts: ControlServiceOptions): Promise<
             home,
           });
         } else if (call === 'update.status') {
-          result = updateView(path.dirname(tokenFile), running);
+          // With no checkout and no commit (a release archive) nothing is followed, so the records
+          // a checkout on this machine may have left are not this service's.
+          result =
+            running.checkout || running.commit
+              ? updateView(path.dirname(tokenFile), running)
+              : {
+                  behind: false,
+                  autoUpdate: true,
+                  build: { status: 'none' },
+                  newerBuildWaiting: false,
+                };
         } else if (call === 'projects.add') {
           const before = new Set(served.keys());
           result = addProject(parsed.data as { root: string }, {

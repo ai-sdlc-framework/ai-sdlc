@@ -5,10 +5,13 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load } from 'js-yaml';
+import { NODE_VERSION } from '../../../scripts/build-service-archive.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf-8');
@@ -51,7 +54,11 @@ describe('desktop bundle jobs', () => {
     assert.match(gate, /github\.event_name == 'workflow_dispatch'/);
     assert.match(gate, /desktop-app--release_created/);
     assert.equal(workflow.jobs['desktop-bundle'].needs, 'desktop-release');
-    assert.deepEqual(workflow.jobs['desktop-publish'].needs, ['desktop-release', 'desktop-bundle']);
+    assert.deepEqual(workflow.jobs['desktop-publish'].needs, [
+      'desktop-release',
+      'desktop-bundle',
+      'service-archive',
+    ]);
   });
 
   it('has a workflow_dispatch recovery input for an existing tag', () => {
@@ -102,6 +109,83 @@ describe('desktop bundle jobs', () => {
   });
 });
 
+describe('control service archives (AISDLC-1848)', () => {
+  const service = load(read('.github/workflows/service-archive.yml'));
+  const platforms = ['linux-x64', 'macos-arm64', 'macos-x64'];
+  const app = ['a_aarch64.dmg', 'a_x64.dmg', 'a.exe', 'a.AppImage', 'a.deb'];
+  const archives = platforms.map((p) => `ai-sdlc-service_1.2.3_${p}.tar.gz`);
+  const publish = workflow.jobs['desktop-publish'].steps.find((s) => /Checksum/.test(s.name));
+
+  /** Runs the publish script over `files` with a `gh` that only records. */
+  function runPublish(files) {
+    const dir = mkdtempSync(join(tmpdir(), 'publish-'));
+    mkdirSync(join(dir, 'bundles'));
+    mkdirSync(join(dir, 'bin'));
+    mkdirSync(join(dir, 'desktop-app'));
+    writeFileSync(join(dir, 'desktop-app', 'RELEASE_NOTES.md'), 'notes\n');
+    for (const f of files) writeFileSync(join(dir, 'bundles', f), f);
+    writeFileSync(join(dir, 'bin', 'gh'), '#!/bin/sh\necho "$@" >> gh.log\n', { mode: 0o755 });
+    const r = spawnSync('bash', ['-c', publish.run], {
+      cwd: dir,
+      encoding: 'utf-8',
+      env: {
+        PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+        TAG: 'desktop-app-v1.2.3',
+        GITHUB_REPOSITORY: 'o/r',
+      },
+    });
+    let sums = '';
+    try {
+      sums = readFileSync(join(dir, 'upload', 'SHA256SUMS.txt'), 'utf-8');
+    } catch {
+      /* the script stopped before it */
+    }
+    rmSync(dir, { recursive: true, force: true });
+    return { status: r.status, sums };
+  }
+
+  it('attaches eight files and sums all of them', () => {
+    const { status, sums } = runPublish([...app, ...archives]);
+    assert.equal(status, 0);
+    const listed = sums
+      .trim()
+      .split('\n')
+      .map((l) => l.split(/\s+/)[1]);
+    assert.deepEqual(listed.sort(), [...app, ...archives].sort());
+  });
+
+  it('fails when any one file is missing', () => {
+    const all = [...app, ...archives];
+    for (const missing of all) {
+      assert.notEqual(runPublish(all.filter((f) => f !== missing)).status, 0, missing);
+    }
+  });
+
+  it('fails when a platform is missing although the count is eight', () => {
+    const other = [...app, archives[0], archives[1], 'ai-sdlc-service_1.2.3_other.tar.gz'];
+    assert.notEqual(runPublish(other).status, 0);
+  });
+
+  it('builds and verifies every platform, read-only, with pinned actions and no secret', () => {
+    assert.deepEqual(service.permissions, { contents: 'read' });
+    assert.doesNotMatch(JSON.stringify(service), /secrets\.|GH_TOKEN|gh release/);
+    for (const job of [service.jobs.build, service.jobs.verify]) {
+      assert.deepEqual(job.strategy.matrix.include.map((m) => m.platform).sort(), platforms);
+      for (const step of job.steps) {
+        if (step.uses) assert.match(step.uses, /@[0-9a-f]{40}$/);
+      }
+    }
+    assert.ok(
+      !service.jobs.verify.steps.some((s) => /checkout|setup-node|pnpm/.test(s.uses ?? '')),
+    );
+    const node = service.jobs.build.steps.find((s) => /setup-node/.test(s.uses ?? ''));
+    assert.equal(node.with['node-version'], NODE_VERSION);
+    const on = service.on ?? service[true];
+    assert.equal(on.pull_request, undefined);
+    assert.deepEqual(on.push['branches-ignore'], ['main']);
+  });
+});
+
 describe('macOS ad-hoc signature, no notarization', () => {
   const conf = json('desktop-app/src-tauri/tauri.conf.json');
 
@@ -128,8 +212,8 @@ describe('install notes', () => {
       assert.match(text, /xattr -dr com\.apple\.quarantine/);
       assert.match(text, /Run anyway/);
       assert.match(text, /chmod \+x/);
-      assert.match(text, /cli-hierarchy service install/);
-      assert.match(text, /AISDLC-1574/);
+      assert.match(text, /ai-sdlc-service"? install/);
+      assert.match(text, /curl -LO/);
     }
     assert.match(notes, /support\.apple\.com\/guide\/mac-help\/mh40616/);
     assert.match(notes, /learn\.microsoft\.com\/en-us\/windows\/apps/);

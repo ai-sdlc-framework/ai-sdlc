@@ -1,0 +1,102 @@
+name: Service archive
+
+# AISDLC-1848: the prebuilt control service, one archive per platform, each built and checked on its
+# own platform. release.yml calls this for a desktop app release and attaches the archives. A push of
+# a branch that changes the packaging runs the same jobs; nothing here publishes anything.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'The ref to build.'
+        type: string
+        required: true
+      version:
+        description: 'The version the archives carry.'
+        type: string
+        required: true
+  push:
+    branches-ignore: [main]
+    paths:
+      - .github/workflows/service-archive.yml
+      - scripts/build-service-archive.mjs
+      - scripts/service-archive-*.mjs
+      - pipeline-cli/src/hierarchy/control-service-job.ts
+      - pipeline-cli/src/hierarchy/service-release.ts
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, os: macos-latest }
+          - { platform: macos-x64, os: macos-15-intel }
+          # The oldest glibc a runner offers, so the native modules load on more machines.
+          - { platform: linux-x64, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          # The same version as NODE_VERSION of the build script: native modules are built here.
+          node-version: 22.23.2
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter '@ai-sdlc/control-service...'
+      - run: pnpm --filter '@ai-sdlc/control-service...' build
+      - name: Build the archive
+        env:
+          VERSION: ${{ inputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          VERSION="${VERSION:-0.0.0-branch.${GITHUB_SHA::9}}"
+          node scripts/build-service-archive.mjs --version "$VERSION" --platform "$PLATFORM" --out upload
+          cp scripts/service-archive-smoke.mjs scripts/service-archive-job-check.mjs upload/
+          ls -l upload/*.tar.gz | awk '{ print "size: " $5 " bytes " $NF }' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: service-${{ matrix.platform }}
+          path: upload/
+          if-no-files-found: error
+
+  # No checkout and no setup step: what the archive holds is all there is.
+  verify:
+    name: Verify (${{ matrix.platform }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, os: macos-latest }
+          - { platform: macos-x64, os: macos-15-intel }
+          - { platform: linux-x64, os: ubuntu-22.04 }
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: service-${{ matrix.platform }}
+          path: artifact
+      - name: Unpack, start the service and call meta
+        run: |
+          set -euo pipefail
+          mkdir unpacked home
+          tar -xzf artifact/ai-sdlc-service_*.tar.gz -C unpacked
+          ROOT="$(echo "$PWD"/unpacked/ai-sdlc-service_*)"
+          env -i HOME="$PWD/home" PATH=/usr/bin:/bin \
+            "$ROOT/node/bin/node" artifact/service-archive-smoke.mjs "$ROOT"
+      - name: Install, status and remove as a launchd job
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          ROOT="$(echo "$PWD"/unpacked/ai-sdlc-service_*)"
+          "$ROOT/node/bin/node" artifact/service-archive-job-check.mjs artifact/ai-sdlc-service_*.tar.gz

@@ -118,14 +118,23 @@ export function readServiceState(file: string): ServiceState | undefined {
   return undefined;
 }
 
+/**
+ * The launchd label. `AI_SDLC_SERVICE_LABEL` gives a second job beside an installed one (the release
+ * check, AISDLC-1848); a value that is not a plain label is ignored.
+ */
+export function controlServiceLabel(env: Record<string, string | undefined> = process.env): string {
+  const label = env.AI_SDLC_SERVICE_LABEL;
+  return label && /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(label) ? label : CONTROL_SERVICE_LABEL;
+}
+
 /** Where the launchd job's plist lives. */
-export function controlServicePlistPath(home: string): string {
-  return path.join(home, 'Library', 'LaunchAgents', `${CONTROL_SERVICE_LABEL}.plist`);
+export function controlServicePlistPath(home: string, label = CONTROL_SERVICE_LABEL): string {
+  return path.join(home, 'Library', 'LaunchAgents', `${label}.plist`);
 }
 
 /** Whether the job is installed: its plist exists. Read-only. */
 export function controlServiceJobInstalled(env: Record<string, string | undefined>): boolean {
-  return existsSync(controlServicePlistPath(env.HOME || os.homedir()));
+  return existsSync(controlServicePlistPath(env.HOME || os.homedir(), controlServiceLabel(env)));
 }
 
 /** Whether the root of a registered project is still a directory. */

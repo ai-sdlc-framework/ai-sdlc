@@ -6,17 +6,32 @@ For the person who runs a machine with ai-sdlc projects on it. The design is RFC
 
 The control service (`@ai-sdlc/control-service`, the program `ai-sdlc-control-service`) is one Node process per machine. It serves the read calls of `pipeline-cli`, change events and a closed set of write calls to clients over one WebSocket connection each. The desktop app (`desktop-app/`) is the client.
 
-It is not a scheduler. It runs no tick, sweep or reconcile (its one timed work is the [resource sampler](#12-the-resource-sampler)), it has no model and no project state of its own: every read is a read of the project's files, every write runs the function the CLI runs. Stopping it loses nothing; the sessions, the board and the watchdog do not depend on it (RFC-0064). It is opt-in: nothing installs it except `cli-hierarchy service install`.
+It is not a scheduler. It runs no tick, sweep or reconcile (its one timed work is the [resource sampler](#12-the-resource-sampler)), it has no model and no project state of its own: every read is a read of the project's files, every write runs the function the CLI runs. Stopping it loses nothing; the sessions, the board and the watchdog do not depend on it (RFC-0064). It is opt-in: nothing installs it except `service install`.
 
 ## 2. Install, remove, status
 
+Each `desktop-app-v<version>` release carries the service prebuilt for `macos-arm64`, `macos-x64` and `linux-x64`, with its own Node runtime. Run this inside the project you want to see:
+
 ```bash
-cli-hierarchy service install   # write the job and start it
-cli-hierarchy service remove    # stop and remove the job; the registry stays
-cli-hierarchy service status    # installed or not, answering or not, versions, projects
+VERSION=<version>            # the number of the release
+PLATFORM=macos-arm64         # or macos-x64, linux-x64
+curl -LO "https://github.com/ai-sdlc-framework/ai-sdlc/releases/download/desktop-app-v$VERSION/ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
+tar -xzf "ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
+"./ai-sdlc-service_${VERSION}_$PLATFORM/ai-sdlc-service" install
 ```
 
-- `install` writes the launchd agent `com.ai-sdlc.control-service` (`~/Library/LaunchAgents/com.ai-sdlc.control-service.plist`, mode 0600, `RunAtLoad` and `KeepAlive`) and loads it. Without launchd it prints the command to run under your own supervisor and writes no job. When `@ai-sdlc/control-service` cannot be found it exits non-zero and writes nothing; from a checkout, build it first with `pnpm --filter @ai-sdlc/control-service build`.
+The launcher takes `install`, `remove` and `status`, which are those of `cli-hierarchy service`:
+
+```bash
+ai-sdlc-service install   # write the job and start it
+ai-sdlc-service remove    # stop and remove the job; the registry stays
+ai-sdlc-service status    # installed or not, answering or not, versions, projects
+```
+
+- From an archive, `install` first copies the content to `$XDG_DATA_HOME/ai-sdlc/service/<version>` (else `~/.local/share/ai-sdlc/service/<version>`) and the job runs from there, so the download can be deleted; the launcher is in that folder for later `status` and `remove`. Installing a newer version replaces the job; older version folders stay until you delete them.
+- The archives are unsigned like the app; `SHA256SUMS.txt` of the release covers them. A service from an archive does not follow `main` (section 14); update it by installing a newer release.
+- There is no Windows archive.
+- `install` writes the launchd agent `com.ai-sdlc.control-service` (`~/Library/LaunchAgents/com.ai-sdlc.control-service.plist`, mode 0600, `RunAtLoad` and `KeepAlive`) and loads it. Without launchd it prints the command to run under your own supervisor and writes no job. When the service cannot be found it exits non-zero and writes nothing.
 - `status` prints `job: installed|not installed`, `service: answering|not answering`, the versions when it answers, the running commit and the commit of main (section 14), and the registered projects; a root that no longer exists is marked `(unavailable)`.
 - The service writes its log to `control-service.log` in the configuration directory (`$XDG_CONFIG_HOME/ai-sdlc`, else `~/.config/ai-sdlc`).
 
@@ -61,20 +76,14 @@ When the job is installed, the gap watchdog's `component-liveness` row adds a `c
 
 A second item, `control-service-version`, is raised for any live service, with or without the job, when main has had source changes of the service that the running build lacks for more than 30 minutes (section 14). It is sent to the planner.
 
-## 9. Build and run the unsigned desktop app
+## 9. The unsigned desktop app
 
-From a checkout:
-
-1. `pnpm install && pnpm build` (this builds the control service).
-2. In the project you want to see: `node <checkout>/pipeline-cli/bin/cli-hierarchy.mjs service install`, then `... service status` (`job: installed`, `service: answering`).
-3. The web client alone: `pnpm --filter @ai-sdlc/desktop-app build`. The Tauri shell needs the Rust toolchain and, on macOS, the Xcode command line tools: `pnpm --filter @ai-sdlc/desktop-app tauri:dev` runs a development build; `pnpm --filter @ai-sdlc/desktop-app tauri:build` builds the app without a bundle.
-
-Each `desktop-app-v<version>` GitHub release carries unsigned bundles; the first-run steps for macOS, Windows and Linux are in [`desktop-app/RELEASE_NOTES.md`](../../desktop-app/RELEASE_NOTES.md). The service must be installed first.
+Each `desktop-app-v<version>` GitHub release carries unsigned bundles; the first-run steps for macOS, Windows and Linux are in [`desktop-app/RELEASE_NOTES.md`](../../desktop-app/RELEASE_NOTES.md). The service must be installed first (section 2). To build the app or the service from source, see [For contributors](#for-contributors-run-from-a-checkout).
 
 ## 10. Troubleshooting
 
-- **The app says "The local service is not installed or is not answering."** Run `cli-hierarchy service status`. `job: not installed`: run `cli-hierarchy service install`. Installed but `not answering`: read `control-service.log` in the configuration directory, then `ai-sdlc doctor`; `KeepAlive` restarts a crashed service.
-- **The app says the service is older than the app, or the app is older than the service.** The contract major versions differ (the contract is `@ai-sdlc/control-contract`; `status` prints both versions). Update the service and run `cli-hierarchy service install` again, or update the app, as the message says.
+- **The app says "The local service is not installed or is not answering."** Run `cli-hierarchy service status`. `job: not installed`: install it (section 2). Installed but `not answering`: read `control-service.log` in the configuration directory, then `ai-sdlc doctor`; `KeepAlive` restarts a crashed service.
+- **The app says the service is older than the app, or the app is older than the service.** The contract major versions differ (the contract is `@ai-sdlc/control-contract`; `status` prints both versions). Install the service of the newer release again (section 2), or update the app, as the message says.
 - **A project shows `unavailable`.** Its folder no longer exists; restore it, or ignore the entry. `remove` does not clean the registry.
 - **A call is refused 401.** The token changed because the service restarted; reconnect so the client reads the file again.
 
@@ -136,7 +145,7 @@ Disk use is what the last disk report measured (`disk-report.json` on the board,
 
 ## 14. How a running service and app follow main
 
-This applies to a checkout of this repository only, where the control service was built at least once (`control-service/dist` exists). Any other project never builds. Updates of released, installed apps are not covered: they need a signed update feed.
+This applies to a checkout of this repository only (never to a service installed from a release archive), where the control service was built at least once (`control-service/dist` exists). Any other project never builds. Updates of released, installed apps are not covered: they need a signed update feed.
 
 1. **Trigger.** When `check-orchestrator-state.sh` moves the main checkout, it runs `cli-self-update request` with the old and new commit and does not wait. A build starts only when the sync changed a source of the control service, the desktop app or a package they are built from (Markdown and test files do not count). A sync during a build leads to one more build afterwards.
 2. **Build.** One background process at the lowest priority builds in a clone under `update/` in the configuration directory, in dependency order, only the packages whose source changed and those that depend on them. The desktop app's binary is rebuilt (`tauri build --no-bundle`) when the checkout already has `desktop-app/src-tauri/target/release/ai-sdlc-desktop`; this needs the Rust toolchain.
@@ -147,8 +156,6 @@ This applies to a checkout of this repository only, where the control service wa
 **What to look at.** `cli-hierarchy service status` and the app show the running commit, main, and a failed build with its error. The full output of the last build is `update/build.log` in the configuration directory.
 
 **Off switch.** `node pipeline-cli/bin/cli-self-update.mjs off` (and `on` again). It writes `update/settings.json`.
-
-**First time.** A service or app that runs from before this update does not know how to follow main. Run `pnpm install && pnpm build` once, then `cli-hierarchy service install`, run `pnpm --filter @ai-sdlc/desktop-app tauri:build`, and restart the app.
 
 ## 15. Transcript retention and disk use (contract 1.20.0)
 
@@ -162,3 +169,12 @@ The transcripts of agent sessions under `~/.claude/projects` are the full record
 
 **Measurement.** The service measures the folder at most once an hour, started by the resource sampler and never by a request, and stores the result in `~/.ai-sdlc/transcripts/size.json`. A project's `memory` folder counts in the size and not in the files a lower number deletes. The same figures are the row `disk.transcriptBytes` of `resources.limits` and the `agent transcripts` line of the disk report (`ai-sdlc doctor --only disk-machine`), which measures for itself when the stored figures are older than an hour.
 
+## For contributors: run from a checkout
+
+1. `pnpm install && pnpm build` (this builds the control service).
+2. In the project you want to see: `node <checkout>/pipeline-cli/bin/cli-hierarchy.mjs service install`, then `... service status` (`job: installed`, `service: answering`).
+3. The web client alone: `pnpm --filter @ai-sdlc/desktop-app build`. The Tauri shell needs the Rust toolchain and, on macOS, the Xcode command line tools: `pnpm --filter @ai-sdlc/desktop-app tauri:dev` runs a development build; `pnpm --filter @ai-sdlc/desktop-app tauri:build` builds the app without a bundle.
+
+**First time following main.** A service or app that runs from before this update does not know how to follow main. Run `pnpm install && pnpm build` once, then `cli-hierarchy service install`, run `pnpm --filter @ai-sdlc/desktop-app tauri:build`, and restart the app.
+
+The archives are built by `scripts/build-service-archive.mjs` in `.github/workflows/service-archive.yml`, which also runs on a push of a branch that changes the packaging and publishes nothing. `AI_SDLC_SERVICE_LABEL` and `AI_SDLC_SERVICE_PORT` give `service install` a second job beside an installed one (`scripts/service-archive-job-check.mjs` uses them).

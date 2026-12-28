@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { readServiceState } from '@ai-sdlc/pipeline-cli/control-registry';
@@ -72,6 +72,40 @@ describe('the running build and the restart for a new one (AISDLC-1768)', () => 
     await drain;
     await write;
     expect(answered).toBe(true);
+    ws.close();
+    await service.close();
+  });
+});
+
+describe('a service from a release archive (AISDLC-1848)', () => {
+  it('follows nothing and reports no records a checkout left behind', async () => {
+    const fx = createFixture();
+    const configDir = path.dirname(fx.tokenFile);
+    mkdirSync(path.join(configDir, 'update'), { recursive: true });
+    writeFileSync(
+      path.join(configDir, 'update', 'state.json'),
+      JSON.stringify({
+        root: '/gone',
+        built: {},
+        lastBuild: { status: 'failed', commit: 'abc', at: 'now' },
+      }),
+    );
+    const service = await startControlService({
+      projectRoot: fx.root,
+      port: 0,
+      tokenFile: fx.tokenFile,
+      home: fx.home,
+      // No build record and no `.git`: what an unpacked archive looks like.
+      build: { infoFile: path.join(fx.home, 'build-info.json'), checkout: fx.home },
+    });
+    const { client, ws } = await open(service);
+    await client.connect();
+    expect(await client.call('update.status', {})).toEqual({
+      behind: false,
+      autoUpdate: true,
+      build: { status: 'none' },
+      newerBuildWaiting: false,
+    });
     ws.close();
     await service.close();
   });

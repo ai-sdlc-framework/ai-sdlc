@@ -2,6 +2,26 @@
 
 The RFC-0066 desktop app: a React and Vite web client inside a Tauri shell (system web view, Rust core). The client talks to the local control service (`@ai-sdlc/control-service`) over WebSocket with the token the service writes to `~/.config/ai-sdlc/control-service.token`. The client's files ship in the app bundle; the service serves none.
 
+## Install
+
+Download two things from the same `desktop-app-v<version>` release: the app for your platform and, on macOS or Linux, the control service archive `ai-sdlc-service_<version>_<platform>.tar.gz` (`macos-arm64`, `macos-x64` or `linux-x64`). The service first, run inside the project you want to see:
+
+```sh
+VERSION=<version>            # the number of the release
+PLATFORM=macos-arm64         # or macos-x64, linux-x64
+curl -LO "https://github.com/ai-sdlc-framework/ai-sdlc/releases/download/desktop-app-v$VERSION/ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
+tar -xzf "ai-sdlc-service_${VERSION}_$PLATFORM.tar.gz"
+"./ai-sdlc-service_${VERSION}_$PLATFORM/ai-sdlc-service" install
+```
+
+Then install the app (next section). Details and the Linux case are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
+
+## The app: an unsigned build
+
+Each `desktop-app-v<version>` GitHub release carries bundles built by `release.yml`: a macOS `.dmg` for Apple Silicon (`aarch64`) and one for Intel (`x64`), a Windows NSIS `.exe`, a Linux `.AppImage` and `.deb`, the three control service archives, and `SHA256SUMS.txt` over all eight files. The release is never marked Latest (the plugin release keeps that flag). The macOS app is ad-hoc signed (`bundle.macOS.signingIdentity` is `-`, [Tauri: ad-hoc signing](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing)) and not notarized; no signing secret is read. Update feeds and a tray icon are out of scope. To rebuild the bundles for an existing tag, run the Release workflow with `desktop_app_tag` set to that tag.
+
+The first-run steps for an unsigned app on each platform, with their sources, are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); the release workflow appends that file to the release body. In short: macOS needs System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine /Applications/AI-SDLC.app`); Windows SmartScreen needs More info, Run anyway; a Linux AppImage needs `chmod +x`. All of them need the control service installed first (above).
+
 ## The Rust core
 
 The core (`src-tauri/src/lib.rs`) hosts the web view and has two commands: `read_token`, which reads the service's token file and returns the token, and `restart_app`, which starts the app again into a newer build. It runs no other program and opens no other file except its own log. The capability file of the app window (`src-tauri/capabilities/main.json`) grants only `allow-read-token`, `allow-restart-app`, the dialog plugin's `dialog:allow-open` (the folder picker of "Add project") and the log plugin's `log:allow-log`. No shell, no file-system scope, no remote origin. `scripts/tauri-config.test.ts` asserts this against the configuration files.
@@ -21,19 +41,7 @@ While a terminal pane is mounted (AISDLC-1683), `info` records starting with `te
 - Shows the RFC's per-project menu (Decisions, Plans, Tasks, Knowledge, Memories, Sessions, Worktrees, Settings) with empty views; the views are AISDLC-1563 and AISDLC-1564.
 - Has a `Resources` entry that shows the whole machine (AISDLC-1737): the newest sample against its limits and the sentence that says why work is held, use by project, session and task, charts over one hour, 24 hours and 14 days, and the configured limits. It reads every 10 seconds while the window is visible and changes nothing.
 
-## Typing checks (AISDLC-1706)
-
-`test:e2e` runs the built page in WebKit against a throwaway control service and a real tmux session on a private socket: a click, then typing, in the pane. The Tauri core is stood in for, so it covers nothing native: no window activation, no click on an inactive window, no throttling of a hidden window.
-
-```sh
-pnpm build
-pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit   # once
-pnpm --filter @ai-sdlc/desktop-app test:e2e
-```
-
-`native:focus-check` covers the native windows with a person at the keyboard: it starts the built app against its own service and tmux session, asks for each step and reads the typed marker back. What is typed is visible; only the session's `got:` line counts. A step has no time limit: Return in the Terminal window skips it, and the result says whether a terminal was attached to the session in that step, so a step nobody reached is not read as lost typing. Ctrl-C or closing the Terminal window stops the test app and removes its folder and tmux server. It takes the keyboard focus, so run it only on the operator's go, with the operator's app and service closed (the script's header has the commands).
-
-## Commands
+## For contributors: build from a checkout
 
 The web client alone needs Node and pnpm:
 
@@ -44,7 +52,7 @@ pnpm --filter @ai-sdlc/desktop-app test
 pnpm --filter @ai-sdlc/desktop-app build        # type-check and bundle the client into dist/
 ```
 
-The Tauri shell also needs the [Rust toolchain](https://rustup.rs) and, on macOS, the Xcode command line tools. Start the service first (`cli-hierarchy service install`), then:
+The Tauri shell also needs the [Rust toolchain](https://rustup.rs) and, on macOS, the Xcode command line tools. Start the service first (below), then:
 
 ```sh
 # Run the unsigned development build with live reload
@@ -56,16 +64,20 @@ pnpm --filter @ai-sdlc/desktop-app tauri:build
 
 A development build is unsigned; signing is AISDLC-1573. The terminal, writes, a tray icon and an update feed are out of scope for this version.
 
-## Download an unsigned build
+### Typing checks (AISDLC-1706)
 
-Each `desktop-app-v<version>` GitHub release carries bundles built by `release.yml`: a macOS `.dmg` for Apple Silicon (`aarch64`) and one for Intel (`x64`), a Windows NSIS `.exe`, a Linux `.AppImage` and `.deb`, and `SHA256SUMS.txt`. The release is never marked Latest (the plugin release keeps that flag). The macOS app is ad-hoc signed (`bundle.macOS.signingIdentity` is `-`, [Tauri: ad-hoc signing](https://v2.tauri.app/distribute/sign/macos/#ad-hoc-signing)) and not notarized; no signing secret is read. Update feeds and a tray icon are out of scope. To rebuild the bundles for an existing tag, run the Release workflow with `desktop_app_tag` set to that tag.
+`test:e2e` runs the built page in WebKit against a throwaway control service and a real tmux session on a private socket: a click, then typing, in the pane. The Tauri core is stood in for, so it covers nothing native: no window activation, no click on an inactive window, no throttling of a hidden window.
 
-The first-run steps for an unsigned app on each platform, with their sources, are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md); the release workflow appends that file to the release body. In short: macOS needs System Settings, Privacy & Security, Open Anyway (or `xattr -dr com.apple.quarantine /Applications/AI-SDLC.app`); Windows SmartScreen needs More info, Run anyway; a Linux AppImage needs `chmod +x`. All of them need the control service installed first with `cli-hierarchy service install`.
+```sh
+pnpm build
+pnpm --filter @ai-sdlc/desktop-app exec playwright install webkit   # once
+pnpm --filter @ai-sdlc/desktop-app test:e2e
+```
 
-## From a checkout
+`native:focus-check` covers the native windows with a person at the keyboard: it starts the built app against its own service and tmux session, asks for each step and reads the typed marker back. What is typed is visible; only the session's `got:` line counts. A step has no time limit: Return in the Terminal window skips it, and the result says whether a terminal was attached to the session in that step, so a step nobody reached is not read as lost typing. Ctrl-C or closing the Terminal window stops the test app and removes its folder and tmux server. It takes the keyboard focus, so run it only on the operator's go, with the operator's app and service closed (the script's header has the commands).
+
+### The service from a checkout
 
 1. Clone the repository and run `pnpm install && pnpm build` (this builds the control service).
 2. From inside the project you want to see, run `node <checkout>/pipeline-cli/bin/cli-hierarchy.mjs service install`. It loads the launchd job and registers that project when it has a `.ai-sdlc/` directory; from elsewhere it registers nothing, and you add a project later from the app.
 3. Check it with `... service status` (`job: installed`, `service: answering`), then start the app.
-
-A user without a checkout needs the control packages on npm (AISDLC-1574); the release does not wait for that.
