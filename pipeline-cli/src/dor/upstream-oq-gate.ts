@@ -363,6 +363,33 @@ const RESOLUTION_MARKERS = [
   /RESOLVED[:\s]/i,
 ];
 
+/** AISDLC-1819: `1. ✅ <question> <answer>`; a check mark later in the line does not count. */
+const ANSWERED_ITEM_RE = /^\d+\.\s+✅\s*\S/u;
+
+/** An opening or closing code fence line. A backtick fence's info string has no backtick. */
+const FENCE_RE = /^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$/;
+
+/**
+ * AISDLC-1819: empty every line of a fenced block, keeping line numbers. A fence
+ * that is never closed is left as text, so a typo cannot hide real questions.
+ */
+function blankFencedBlocks(content: string): string {
+  const lines = content.split('\n');
+  let open: { at: number; fence: string } | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i]?.match(FENCE_RE);
+    if (!m) continue;
+    const [, fence = '', rest = ''] = m;
+    if (!open) {
+      open = { at: i, fence };
+    } else if (fence.startsWith(open.fence) && rest.trim() === '') {
+      lines.fill('', open.at, i + 1);
+      open = null;
+    }
+  }
+  return lines.join('\n');
+}
+
 /**
  * Scan the §OQ section of an RFC body for unresolved open questions.
  *
@@ -414,15 +441,16 @@ export function oqId(text: string): string | null {
 
 /** Every question of the RFC's Open Questions section, resolved or not. */
 export function findOqEntries(rfcContent: string): OqEntry[] {
-  const sectionMatch = rfcContent.match(OQ_SECTION_RE);
+  const text = blankFencedBlocks(rfcContent);
+  const sectionMatch = text.match(OQ_SECTION_RE);
   if (!sectionMatch || sectionMatch.index === undefined) return [];
 
   const headingEnd = sectionMatch.index + sectionMatch[0].length;
   // Line number (1-based) of the Open Questions heading itself.
-  const baseLine = rfcContent.slice(0, headingEnd).split('\n').length;
+  const baseLine = text.slice(0, headingEnd).split('\n').length;
   // Grab everything after the OQ heading until the next heading of the same
   // or a shallower level, so `### OQ-n` sub-headings stay inside a `##` section.
-  const after = rfcContent.slice(headingEnd);
+  const after = text.slice(headingEnd);
   const level = Math.min(3, sectionMatch[0].match(/^#+/)?.[0].length ?? 2);
   const nextHeadingMatch = after.match(new RegExp(`^#{1,${level}}\\s`, 'm'));
   const oqSectionText = nextHeadingMatch ? after.slice(0, nextHeadingMatch.index) : after;
@@ -478,7 +506,8 @@ export function findOqEntries(rfcContent: string): OqEntry[] {
   // (AISDLC-296 inline code-review MAJOR fix).
   return blocks.map((block) => {
     const blockText = [block.heading, ...block.lines].join('\n');
-    const resolved = RESOLUTION_MARKERS.some((re) => re.test(blockText));
+    const resolved =
+      ANSWERED_ITEM_RE.test(block.heading) || RESOLUTION_MARKERS.some((re) => re.test(blockText));
     return { line: block.line, text: block.heading, resolved };
   });
 }

@@ -44,17 +44,22 @@ function openCount(filePath: string): number {
   }
 }
 
+/** The id in the RFC template's frontmatter; the template is not a plan. */
+const TEMPLATE_ID = 'RFC-NNNN';
+
 /** The RFCs, then the documents of `plans.docsDir` when it is set. */
 function summaries(projectRoot: string): Plan[] {
   const { rfcDir } = resolveRfcDir(projectRoot);
-  const rfcs = buildRfcIndex({ rfcDir, decisions: [] }).map((e) => ({
-    id: e.rfcId,
-    title: e.title,
-    lifecycle: e.lifecycle,
-    openQuestions: openCount(e.filePath),
-    filePath: e.filePath,
-    isDoc: false,
-  }));
+  const rfcs = buildRfcIndex({ rfcDir, decisions: [] })
+    .filter((e) => e.rfcId !== TEMPLATE_ID)
+    .map((e) => ({
+      id: e.rfcId,
+      title: e.title,
+      lifecycle: e.lifecycle,
+      openQuestions: openCount(e.filePath),
+      filePath: e.filePath,
+      isDoc: false,
+    }));
   const docs = readPlanDocs(projectRoot).map((d) => ({
     ...d,
     openQuestions: openCount(d.filePath),
@@ -63,7 +68,7 @@ function summaries(projectRoot: string): Plan[] {
   return [...rfcs, ...docs];
 }
 
-/** The number of a plan id; the template (`RFC-NNNN`) has none and sorts last. */
+/** The number of a plan id; an id without one sorts last. */
 const planNumber = (id: string): number => Number(/\d+/.exec(id)?.[0] ?? -1);
 
 const retired = (p: Plan): boolean => p.isDoc && isRetired(p.lifecycle);
