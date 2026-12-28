@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1839
 title: 'fix(pipeline-cli): a task that fails the free readiness checks makes no model call'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-28'
 labels:
@@ -32,12 +32,12 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A test shows that a task whose overall Stage A verdict is `needs-clarification` calls neither the judgment nor the spawner.
-- [ ] #2 A test shows that the verdict of such a task equals the Stage A verdict and reports `stageBSource: 'none'`.
-- [ ] #3 A test shows that a task which passes Stage A still runs the judgment and the spawner as before.
-- [ ] #4 No task that is refused today is admitted after the change; a test covers each Stage A confidence level.
-- [ ] #5 RFC-0011 question 10 no longer says that Stage B runs after a Stage A failure.
-- [ ] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test shows that a task whose overall Stage A verdict is `needs-clarification` calls neither the judgment nor the spawner.
+- [x] #2 A test shows that the verdict of such a task equals the Stage A verdict and reports `stageBSource: 'none'`.
+- [x] #3 A test shows that a task which passes Stage A still runs the judgment and the spawner as before.
+- [x] #4 No task that is refused today is admitted after the change; a test covers each Stage A confidence level.
+- [x] #5 RFC-0011 question 10 no longer says that Stage B runs after a Stage A failure.
+- [x] #6 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
@@ -46,3 +46,32 @@ references:
 - **Known cost.** The author of a failing task sees only the Stage A findings in the first round, as section 4.4 intends. Shadow data for `dor.stage-b` no longer includes tasks that failed Stage A.
 - **Knowledge store.** `cli-context query` was run on 2026-12-28 and returned no entry.
 - **Control.** No gate is loosened: a Stage A failure is still refused.
+
+## Final Summary
+
+## Summary
+
+A task whose Stage A verdict is needs-clarification now returns that verdict with stageBSource 'none', without calling the dor.stage-b judgment or the subagent. RFC-0011 question 10 is updated to match, and draft PR 4331 is open.
+
+## Changes
+
+- pipeline-cli/src/dor/composite.ts
+- pipeline-cli/src/dor/stage-b-pass-matrix.test.ts
+- spec/rfcs/RFC-0011-definition-of-ready-gate.md
+
+## Design decisions
+
+A Stage A failure at medium or low confidence could previously be overridden by a subagent pass; it is now refused, as RFC-0011 section 4.4 requires. No dor.stage-b capability outcome is reported for such evaluations, because Stage B was never due. Build, test, lint and format ran before the rebase onto origin/main; the pre-push hook then passed on the rebased commit, with 100% patch coverage on composite.ts. The push waited about 17 minutes for the local exclusive verify slot held by the AISDLC-1830 run. The task file in /Users/dominique/Documents/dev/ai-sdlc/ai-sdlc/.worktrees/aisdlc-1839/backlog/tasks/ has an uncommitted status change (To Do to In Progress) that I did not make and left out of the commit.
+
+## Verification
+
+- `pnpm build` — passed
+- `pnpm test` — passed (770 passed)
+- `pnpm lint` — passed
+- `pnpm format:check` — passed
+
+- 2 reviews approved (harness: correctness-reviewer=claude-code, security-reviewer=claude-code; harness: claude in model-routing.yaml (source: yaml) — using Claude-native agents for all reviewers)
+
+## Follow-up
+
+(none)
