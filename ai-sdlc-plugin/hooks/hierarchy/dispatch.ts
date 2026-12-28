@@ -1092,6 +1092,7 @@ async function runReenter(
       'reenter',
       ...request.args,
       ...(await boardArgs(p, state)),
+      ...workDirArgs(state),
     ]);
     if (!r.ok && LOCK_HELD_RE.test(r.stderr)) {
       note(state, `reenter ${request.target} for ${sender} waits for the reconcile lock`);

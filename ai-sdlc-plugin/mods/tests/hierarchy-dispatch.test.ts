@@ -937,7 +937,7 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
     expect(classify('reentered the queue').kind).toBe('unknown');
   });
 
-  it('runs cli-dispatch reenter with exactly the request arguments and the board dir, and replies', async () => {
+  it('runs cli-dispatch reenter with the request arguments, the board dir and the work dir, and replies', async () => {
     const s = setup(EMPTY_TICK, {
       reenter: { exitCode: 0, stdout: '{"ok":true,"kind":"manifest","taskId":"AISDLC-9"}\n' },
       boardDir: '/b/dispatch',
@@ -962,6 +962,8 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
       'DEC-0462',
       '--board-dir',
       '/b/dispatch',
+      '--work-dir',
+      '/proj',
     ]);
     expect(sends(s)).toEqual([
       {
@@ -1092,6 +1094,7 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
     await s.receive('planner', 'reenter 3216 --push-only');
     await s.receive('planner', 'reenter 3216 --note-file ruling.md');
     await s.receive('planner', 'reenter 3216 --note-file /tmp/missing.md');
+    await s.receive('planner', 'reenter 3216 --work-dir /tmp/elsewhere');
     expect(reenterRuns(s)).toHaveLength(0);
     const texts = sends(s).map((a: any) => `${a.to}|${a.text}`);
     expect(texts).toEqual([
@@ -1102,6 +1105,7 @@ describe('reenter request from the planner (AISDLC-1488)', () => {
       expect.stringMatching(
         /^planner\|reenter refused: --note-file \/tmp\/missing\.md is not a readable/,
       ),
+      expect.stringMatching(/^planner\|reenter refused: unknown argument --work-dir\./),
     ]);
   });
 
@@ -1204,6 +1208,8 @@ describe('every reenter request gets one reply (AISDLC-1498)', () => {
     release();
     await ticking;
     expect(reenterRuns(s)).toHaveLength(1);
+    // AISDLC-1827: the queued request states the project directory too.
+    expect(reenterRuns(s)[0]!.slice(-2)).toEqual(['--work-dir', '/proj']);
     expect(s.kv.get(QUEUE_KEY)).toEqual([]);
     expect(sends(s)[1]).toEqual({ to: 'planner', text: 'reenter 3203 ran: {"ok":true}' });
   });

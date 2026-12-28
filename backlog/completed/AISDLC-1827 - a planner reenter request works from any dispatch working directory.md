@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1827
 title: 'fix(hooks): a planner reenter request works from any dispatch working directory'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-27'
 labels:
@@ -30,13 +30,17 @@ references:
 
 ## Acceptance Criteria
 
-- [ ] #1 A test shows that a `reenter` request from the planner runs `cli-dispatch reenter` with `--work-dir <project directory>` and the board directory.
-- [ ] #2 A test shows that a request read from the stored queue after a tick passes the same argument.
-- [ ] #3 A `reenter` line that itself contains `--work-dir` is still refused.
-- [ ] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
+- [x] #1 A test shows that a `reenter` request from the planner runs `cli-dispatch reenter` with `--work-dir <project directory>` and the board directory.
+- [x] #2 A test shows that a request read from the stored queue after a tick passes the same argument.
+- [x] #3 A `reenter` line that itself contains `--work-dir` is still refused.
+- [x] #4 `pnpm build && pnpm test && pnpm lint && pnpm format:check` pass.
 
 ## Context
 
 - **Origin.** Planner session of 2026-12-27, PR #4248 (AISDLC-1810).
 - **Related.** AISDLC-1488 and AISDLC-1498 added the request; AISDLC-1481 lets the planner run the PR form itself, which is the workaround; AISDLC-1453 fixed the same refusal for the reconciler.
 - **Knowledge store.** `cli-context query` was run on 2026-12-27; no entry is cited.
+
+## Final Summary
+
+`runReenter` passes `--work-dir <project directory>` to `cli-dispatch reenter`, so the caller check no longer depends on the child's working directory. `HOOKS_MODULE_BUILD` is 10. The host must be reloaded to use the change.
