@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1816
 title: 'feat(desktop-app): a plan opens in a full width markdown reader'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
