@@ -805,6 +805,49 @@ describe('open-question counting rule (AISDLC-1320)', () => {
     expect(ass.rejected).toBe(false);
   });
 
+  describe('fenced blocks and answered items (AISDLC-1819)', () => {
+    const example = (fence: string) =>
+      `${fence}markdown\n## Open Questions\n\n1. Placeholder one\n${fence}\n`;
+
+    it.each(['```', '~~~', '````'])('ignores a %s example and keeps file lines', (fence) => {
+      const rfc = `# RFC\n\n${example(fence)}\n## Open Questions\n\n1. Real one\n`;
+      expect(findUnresolvedOqEntries(rfc)).toEqual([{ line: 11, text: '1. Real one' }]);
+    });
+
+    it('ignores a fenced list and heading inside the section', () => {
+      const rfc = head + '```text\n## Not a heading\n1. Example\n```\n1. Real one\n';
+      expect(findUnresolvedOqEntries(rfc)).toEqual([{ line: 9, text: '1. Real one' }]);
+    });
+
+    it('a shorter fence does not close a longer one', () => {
+      const rfc = head + '````md\n```\n1. Example\n```\n````\n';
+      expect(findUnresolvedOqEntries(rfc)).toEqual([]);
+    });
+
+    it('does not hide questions behind a fence that is never closed', () => {
+      const rfc = '# RFC\n\n```\n\n## Open Questions\n\n1. Real one\n';
+      expect(findUnresolvedOqs(rfc)).toEqual(['1. Real one']);
+    });
+
+    it('a check mark right after the number answers the item, later in the text it does not', () => {
+      const rfc = head + '1. ✅ **Billing?** YES, by default.\n2. Does the ✅ render?\n';
+      expect(findUnresolvedOqs(rfc)).toEqual(['2. Does the ✅ render?']);
+    });
+
+    it('the DoR gate still refuses a task that requires an RFC with a real open question', () => {
+      const res = checkUpstreamOqs({
+        taskId: 'T-1',
+        frontmatter: 'requires:\n  - RFC-9952\n',
+        body: '',
+        workDir: '/nonexistent',
+        readRfcFile: () =>
+          `---\nlifecycle: Implemented\n---\n${example('```')}\n## Open Questions\n\n1. ✅ Done? Yes.\n2. Open?\n`,
+      });
+      expect(res.rejected).toBe(true);
+      expect(res.rfcChecks[0]?.unresolvedOqCount).toBe(1);
+    });
+  });
+
   describe('real RFC files', () => {
     const dir = join(__dirname, '../../../spec/rfcs');
     const files = readdirSync(dir).filter((f) => f.endsWith('.md'));

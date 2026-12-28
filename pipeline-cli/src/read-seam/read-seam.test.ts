@@ -278,6 +278,10 @@ function rfcProject(): string {
     `---\ntitle: Beta\nlifecycle: Signed Off\n---\n# Beta\n\n${'é'.repeat(MAX_TEXT_BYTES)}\n`,
   );
   writeFileSync(join(dir, 'README.md'), '# not an rfc');
+  writeFileSync(
+    join(dir, 'RFC-0001-template.md'),
+    '---\nid: RFC-NNNN\ntitle: Template\n---\n## Open Questions\n\n1. Placeholder\n',
+  );
   return root;
 }
 
