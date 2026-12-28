@@ -924,6 +924,17 @@ in `<board>/config.json` next to what is there:
 
 Name the plugins your own machine has; `cli-hierarchy loadout` lists them.
 
+`ai-sdlc setup` applies this set for you (AISDLC-1783), with the plugin and server names
+`cli-hierarchy loadout` lists on that machine and `connectors: false`. It writes only a role
+that has no entry, never the planner. To undo it for a role, switch things back on:
+
+```bash
+cli-hierarchy loadout set executor --plugin <name>=on --mcp <name>=on --connectors on
+```
+
+Repeat `--plugin` and `--mcp` for each name; add `--apply` to restart running sessions. A role
+switched fully back on has no entry, so a later `ai-sdlc setup` applies the set to it again.
+
 Measured with a headless one-word prompt (`claude -p`) from the project root, two runs each.
 Memory is the peak resident size summed over the process tree.
 

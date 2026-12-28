@@ -24,6 +24,7 @@ describe('setup with no MCP client', () => {
         runInitAdd: () => ({ exitCode: 0, output: '' }),
         runDoctor: () => ({ exitCode: 0, output: '' }),
         runCommand: () => ({ stdout: '', exitCode: 1 }),
+        runLoadout: () => ({ stdout: '', exitCode: 1 }),
         env: {},
       });
       const text = renderSetupReport(r).join('\n');
