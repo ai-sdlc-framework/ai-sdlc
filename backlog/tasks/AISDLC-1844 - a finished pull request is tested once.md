@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1844
 title: 'fix(ci): a finished pull request is tested once, not twice'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-28'
 labels:
