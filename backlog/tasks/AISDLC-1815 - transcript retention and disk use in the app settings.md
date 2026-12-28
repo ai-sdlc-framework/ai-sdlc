@@ -1,7 +1,7 @@
 ---
 id: AISDLC-1815
 title: 'feat(desktop-app): transcript retention is set in the app and its disk use is watched'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-27'
 labels:
