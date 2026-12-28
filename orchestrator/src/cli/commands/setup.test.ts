@@ -25,6 +25,7 @@ function adapters(over: Partial<SetupAdapters> = {}): SetupAdapters {
     runCommand: () => ({ stdout: '', exitCode: 1 }),
     env: {},
     runDoctor: () => ({ exitCode: 0, output: '' }),
+    runLoadout: () => ({ stdout: '', exitCode: 1 }),
     ...over,
   };
 }

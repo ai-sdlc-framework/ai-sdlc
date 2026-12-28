@@ -49,6 +49,24 @@ leave `AGENT_MERGE` empty: init then writes `allowMerge: never`.
 The report's "Merge settings" section prints both values with the reason. A
 team may raise the review count.
 
+## Session loadouts (AISDLC-1783)
+
+The `loadout` step applies the [suggested set](../../docs/operations/cli-hierarchy.md#suggested-set)
+to `operator-dispatch` and `executor` sessions through `cli-hierarchy loadout`:
+no MCP server beyond the `ai-sdlc` one, no other plugin, no claude.ai account
+connectors. A role that already has an entry is left as it is, and the planner is
+never written. When the command is missing or fails, the step is `skipped` with
+the reason and setup continues.
+
+Undo it for one role (`cli-hierarchy loadout` lists the names):
+
+```bash
+cli-hierarchy loadout set executor --plugin <name>=on --mcp <name>=on --connectors on
+```
+
+A role switched fully back on has no entry, so a later `setup` applies the
+suggested set to it again.
+
 ## Implementation contract
 
 ```bash

@@ -28,6 +28,7 @@ import {
 import { parse as parseYaml } from 'yaml';
 import { resolveWebhookSecret } from '@ai-sdlc/pipeline-cli/webhook-secret';
 import { writeRuntimeGitignore } from '../../runtime-gitignore.js';
+import { cliHierarchyBin, loadoutStep, type LoadoutRunner } from './setup-loadout.js';
 
 export type SetupStatus = 'done' | 'skipped' | 'not-possible';
 
@@ -40,6 +41,7 @@ export interface SetupStep {
     | 'gitignore'
     | 'backlog'
     | 'mcp'
+    | 'loadout'
     | 'doctor';
   status: SetupStatus;
   reason: string;
@@ -66,6 +68,8 @@ export interface SetupAdapters {
     cmd: string,
     args: string[],
   ) => { stdout: string; exitCode: number; stderr?: string };
+  /** Run `cli-hierarchy <args>` in `projectDir`. */
+  runLoadout: LoadoutRunner;
   /** Environment used for the webhook secret check. Defaults to `process.env`. */
   env?: Record<string, string | undefined>;
   pinVersion?: string;
@@ -469,6 +473,9 @@ export function runSetup(
     });
   }
 
+  // After `mcp`, so the server that step registers is in the listing.
+  steps.push(loadoutStep(projectDir, adapters.runLoadout));
+
   const d = adapters.runDoctor(projectDir);
   steps.push(
     d.exitCode === 0
@@ -538,9 +545,11 @@ function spawnSelf(args: string[], cwd: string): { exitCode: number; output: str
 function runExternal(
   cmd: string,
   args: string[],
+  cwd?: string,
 ): { stdout: string; exitCode: number; stderr?: string } {
   try {
     const stdout = execFileSync(cmd, args, {
+      cwd,
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -558,7 +567,8 @@ export const productionSetupAdapters: SetupAdapters = {
       dir,
     ),
   runInitAdd: (dir, feature) => spawnSelf(['init', '--add', feature, '--yes', '--skip-mcp'], dir),
-  runCommand: runExternal,
+  runCommand: (cmd, args) => runExternal(cmd, args),
+  runLoadout: (dir, args) => runExternal(process.execPath, [cliHierarchyBin(), ...args], dir),
   runDoctor: (dir) => spawnSelf(['doctor'], dir),
 };
 
